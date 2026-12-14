@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.api
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
@@ -26,14 +27,21 @@ class ServerClock(
     fun now(): Double = monotonicNow() + offset
 
     private suspend fun measure() {
-        val sent = monotonicNow()
-        val serverTime = try {
-            (client.call("time") as? JsonPrimitive)?.doubleOrNull
-        } catch (_: MaException) {
-            null
-        } catch (_: NotConnectedException) {
-            null
-        } ?: return
-        offset = serverTime - (sent + monotonicNow()) / 2
+        var attempt = 0
+        while (true) {
+            val sent = monotonicNow()
+            val serverTime = try {
+                (client.call("time") as? JsonPrimitive)?.doubleOrNull
+            } catch (_: MaException) {
+                null
+            } catch (_: NotConnectedException) {
+                null
+            }
+            if (serverTime != null) {
+                offset = serverTime - (sent + monotonicNow()) / 2
+                return
+            }
+            delay(reconnectDelay(attempt++))
+        }
     }
 }

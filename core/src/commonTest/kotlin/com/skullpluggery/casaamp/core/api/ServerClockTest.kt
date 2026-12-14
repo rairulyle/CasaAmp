@@ -35,6 +35,19 @@ class ServerClockTest {
         assertEquals(2, server.received.count { it["command"]?.jsonPrimitive?.content == "time" })
     }
 
+    @Test fun retriesTimeUntilItSucceeds() = runTest {
+        var failing = true
+        server.on("time") { if (failing) Reply.Fail(999, "boom") else Reply.Ok(JsonPrimitive(1000.0)) }
+        val signedIn = signedIn(server)
+        val clock = ServerClock(signedIn.client, signedIn.session, backgroundScope) { localNow() }
+        runCurrent()
+        assertEquals(localNow(), clock.now(), 1e-9)
+        failing = false
+        advanceTimeBy(1_001)
+        assertEquals(1000.001, clock.now(), 1e-6)
+        assertEquals(2, server.received.count { it["command"]?.jsonPrimitive?.content == "time" })
+    }
+
     @Test fun offsetStaysZeroWhenTimeFails() = runTest {
         server.on("time") { Reply.Fail(999, "boom") }
         val signedIn = signedIn(server)

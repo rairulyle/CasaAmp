@@ -18,11 +18,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 
 val TransportHeight = 64.dp
@@ -71,19 +68,4 @@ private fun TransportButton(
     iconSize: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.size(size),
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
-        colors = CasaFocus.colors(),
-        border = CasaFocus.border(CasaSpace.pillShape),
-        scale = CasaFocus.scale,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = stringResource(label),
-            modifier = Modifier.size(iconSize).align(Alignment.Center),
-        )
-    }
-}
+) = CasaIconButton(icon, stringResource(label), onClick, size, iconSize, modifier)

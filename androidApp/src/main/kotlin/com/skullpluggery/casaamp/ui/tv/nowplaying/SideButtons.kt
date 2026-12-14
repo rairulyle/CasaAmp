@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -26,15 +25,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
-import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.RepeatMode
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
@@ -133,24 +128,18 @@ private fun SideButton(
                 modifier = Modifier.widthIn(max = labelMaxWidth),
             )
         }
-        Surface(
+        CasaIconButton(
+            icon = icon,
+            contentDescription = label,
             onClick = onClick,
-            modifier = modifier.size(buttonSize).onFocusChanged { focused = it.isFocused },
-            shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
-            colors = CasaFocus.colors(),
-            border = CasaFocus.border(CasaSpace.pillShape),
-            scale = CasaFocus.scale,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = when (active) {
-                    true -> CasaColors.playing
-                    false -> CasaColors.textTertiary
-                    null -> LocalContentColor.current
-                },
-                modifier = Modifier.size(iconSize).align(Alignment.Center),
-            )
-        }
+            size = buttonSize,
+            iconSize = iconSize,
+            modifier = modifier.onFocusChanged { focused = it.isFocused },
+            tint = when (active) {
+                true -> CasaColors.playing
+                false -> CasaColors.textTertiary
+                null -> null
+            },
+        )
     }
 }

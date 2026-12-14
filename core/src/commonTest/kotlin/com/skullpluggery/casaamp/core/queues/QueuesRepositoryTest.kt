@@ -1,0 +1,195 @@
+package com.skullpluggery.casaamp.core.queues
+
+import com.skullpluggery.casaamp.core.Fixtures
+import com.skullpluggery.casaamp.core.SignedIn
+import com.skullpluggery.casaamp.core.api.FakeMaServer
+import com.skullpluggery.casaamp.core.api.Reply
+import com.skullpluggery.casaamp.core.api.ServerClock
+import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.RepeatMode
+import com.skullpluggery.casaamp.core.signedIn
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class QueuesRepositoryTest {
+    private val server = FakeMaServer()
+    private var queuesJson = Fixtures.QUEUES
+    private val sent = mutableListOf<Pair<String, JsonObject?>>()
+
+    init {
+        server.on("player_queues/all") { Reply.Ok(maJson.parseToJsonElement(queuesJson)) }
+        server.on("time") { Reply.Ok(JsonPrimitive(1000.0)) }
+        server.on("player_queues/items") { args ->
+            sent += "player_queues/items" to args
+            Reply.Ok(maJson.parseToJsonElement(Fixtures.QUEUE_ITEMS))
+        }
+        COMMANDS.forEach { command ->
+            server.on(command) { args ->
+                sent += command to args
+                Reply.Ok(null)
+            }
+        }
+    }
+
+    private class Ready(val repository: QueuesRepository, val clock: ServerClock, val signedIn: SignedIn)
+
+    private suspend fun TestScope.ready(): Ready {
+        val signedIn = signedIn(server)
+        val clock = ServerClock(signedIn.client, signedIn.session, backgroundScope) {
+            400.0 + testScheduler.currentTime / 1000.0
+        }
+        val repository = QueuesRepository(signedIn.client, signedIn.session, clock, backgroundScope)
+        runCurrent()
+        return Ready(repository, clock, signedIn)
+    }
+
+    private fun allCalls() = server.received.count { it["command"]?.jsonPrimitive?.content == "player_queues/all" }
+
+    private suspend fun TestScope.event(name: String, objectId: String, data: String) {
+        server.push("""{"event":"$name","object_id":"$objectId","data":$data}""")
+        runCurrent()
+    }
+
+    @Test fun loadsQueuesWhenReadyAndRefetchesOnNewSeq() = runTest {
+        val repository = ready().repository
+        assertEquals(setOf("living", "kitchen"), repository.queues.value.keys)
+        assertEquals(1, allCalls())
+        queuesJson = "[${Fixtures.EMPTY_QUEUE}]"
+        server.drop(); advanceTimeBy(1_001); runCurrent()
+        assertEquals(2, allCalls())
+        assertEquals(setOf("kitchen"), repository.queues.value.keys)
+    }
+
+    @Test fun queueUpdatedReplacesQueue() = runTest {
+        val repository = ready().repository
+        val shuffled = Fixtures.PLAYING_QUEUE.replace("\"shuffle_enabled\":false", "\"shuffle_enabled\":true")
+        event("queue_updated", "living", shuffled)
+        assertEquals(true, repository.queues.value.getValue("living").shuffleEnabled)
+        event("queue_added", "den", """{"queue_id":"den","display_name":"Den"}""")
+        assertEquals(setOf("living", "kitchen", "den"), repository.queues.value.keys)
+        event("queue_updated", "living", "42")
+        assertEquals(true, repository.queues.value.getValue("living").shuffleEnabled)
+    }
+
+    @Test fun queueTimeUpdatedSetsElapsedAndStampsServerNow() = runTest {
+        val (repository, clock) = ready().let { it.repository to it.clock }
+        advanceTimeBy(3_000)
+        event("queue_time_updated", "living", "95.5")
+        val queue = repository.queues.value.getValue("living")
+        assertEquals(95.5, queue.elapsedTime)
+        assertEquals(1003.0, queue.elapsedTimeLastUpdated, 1e-9)
+        assertEquals(clock.now(), queue.elapsedTimeLastUpdated, 1e-9)
+        val before = repository.queues.value
+        event("queue_time_updated", "nowhere", "5.0")
+        event("queue_time_updated", "living", "\"soon\"")
+        assertEquals(before, repository.queues.value)
+    }
+
+    @Test fun queueItemsUpdatedEmitsItemsChanged() = runTest {
+        val repository = ready().repository
+        val changed = mutableListOf<String>()
+        backgroundScope.launch { repository.itemsChanged.collect { changed += it } }
+        runCurrent()
+        event("queue_items_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"items\":6", "\"items\":7"))
+        assertEquals(listOf("living"), changed)
+        assertEquals(7, repository.queues.value.getValue("living").itemCount)
+    }
+
+    @Test fun itemsPagesWithOffsetAndLimit() = runTest {
+        val repository = ready().repository
+        val items = repository.items("living", offset = 500, limit = 250)
+        assertEquals(6, items.size)
+        assertEquals("qi-2", items[1].queueItemId)
+        repository.items("living", offset = 0)
+        assertEquals(
+            listOf(
+                args { put("queue_id", "living"); put("offset", 500); put("limit", 250) },
+                args { put("queue_id", "living"); put("offset", 0); put("limit", 500) },
+            ),
+            sent.map { it.second },
+        )
+    }
+
+    @Test fun commandsSendTheReferenceNamesAndArguments() = runTest {
+        val repository = ready().repository
+        val cases: List<Triple<suspend () -> Unit, String, JsonObject>> = listOf(
+            Triple({ repository.playPause("living") }, "player_queues/play_pause", args { put("queue_id", "living") }),
+            Triple({ repository.next("living") }, "player_queues/next", args { put("queue_id", "living") }),
+            Triple({ repository.previous("living") }, "player_queues/previous", args { put("queue_id", "living") }),
+            Triple(
+                { repository.skip("living", -10) },
+                "player_queues/skip",
+                args { put("queue_id", "living"); put("seconds", -10) },
+            ),
+            Triple(
+                { repository.seek("living", 90) },
+                "player_queues/seek",
+                args { put("queue_id", "living"); put("position", 90) },
+            ),
+            Triple(
+                { repository.playIndex("living", "qi-4") },
+                "player_queues/play_index",
+                args { put("queue_id", "living"); put("index", "qi-4") },
+            ),
+            Triple(
+                { repository.setShuffle("living", true) },
+                "player_queues/shuffle",
+                args { put("queue_id", "living"); put("shuffle_enabled", true) },
+            ),
+            Triple(
+                { repository.setRepeat("living", RepeatMode.ONE) },
+                "player_queues/repeat",
+                args { put("queue_id", "living"); put("repeat_mode", "one") },
+            ),
+            Triple(
+                { repository.moveItem("living", "qi-5", 0) },
+                "player_queues/move_item",
+                args { put("queue_id", "living"); put("queue_item_id", "qi-5"); put("pos_shift", 0) },
+            ),
+            Triple(
+                { repository.deleteItem("living", "qi-3") },
+                "player_queues/delete_item",
+                args { put("queue_id", "living"); put("item_id_or_index", "qi-3") },
+            ),
+            Triple({ repository.clear("living") }, "player_queues/clear", args { put("queue_id", "living") }),
+            Triple(
+                { repository.transfer("living", "kitchen") },
+                "player_queues/transfer",
+                args { put("source_queue_id", "living"); put("target_queue_id", "kitchen") },
+            ),
+        )
+        cases.forEach { (action, command, expected) ->
+            sent.clear()
+            action()
+            assertEquals(listOf(command to expected), sent.toList(), command)
+        }
+    }
+
+    @Test fun clearsWhenSignedOut() = runTest {
+        val ready = ready()
+        ready.signedIn.session.signOut(); runCurrent()
+        assertEquals(emptyMap(), ready.repository.queues.value)
+    }
+
+    private fun args(build: JsonObjectBuilder.() -> Unit) = buildJsonObject(build)
+
+    private companion object {
+        val COMMANDS = listOf(
+            "play_pause", "next", "previous", "skip", "seek", "play_index", "shuffle", "repeat",
+            "move_item", "delete_item", "clear", "transfer",
+        ).map { "player_queues/$it" }
+    }
+}

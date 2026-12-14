@@ -15,6 +15,7 @@ import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
+import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
@@ -56,4 +57,5 @@ val appModule = module {
     }
     viewModelOf(::ConnectViewModel)
     viewModelOf(::PlaybackViewModel)
+    viewModelOf(::SettingsViewModel)
 }

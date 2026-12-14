@@ -32,6 +32,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -155,12 +156,23 @@ private fun SpeakerButton(speaker: Player?, playing: Boolean, onClick: () -> Uni
                         .background(if (playing) CasaColors.playing else CasaColors.textTertiary, CircleShape),
                 )
             }
-            Text(
-                text = speaker?.name ?: stringResource(R.string.action_speakers),
-                style = CasaType.body,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column {
+                Text(
+                    text = speaker?.name ?: stringResource(R.string.action_speakers),
+                    style = CasaType.body,
+                    color = if (speaker?.available == false) CasaColors.textTertiary else LocalContentColor.current,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (speaker?.available == false) {
+                    Text(
+                        text = stringResource(R.string.speaker_unavailable),
+                        style = CasaType.caption,
+                        color = CasaColors.textTertiary,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

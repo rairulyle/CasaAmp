@@ -53,6 +53,7 @@
     <string name="speaker_paused">Paused</string>
     <string name="speaker_idle">Idle</string>
     <string name="speaker_unavailable">Unavailable</string>
+    <string name="speaker_name_unavailable">%1$s · Unavailable</string>
     <string name="speaker_grouped_with">Grouped with %1$s</string>
     <string name="speaker_volume_down">Volume down</string>
     <string name="speaker_volume_up">Volume up</string>

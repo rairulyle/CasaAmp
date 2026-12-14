@@ -98,14 +98,14 @@ class SpeakerActions(
 )
 
 @Composable
-fun SpeakersPanel(visible: Boolean, speakers: List<SpeakerRow>, actions: SpeakerActions, onClose: () -> Unit) {
+fun SpeakersPanel(visible: Boolean, loaded: Boolean, speakers: List<SpeakerRow>, actions: SpeakerActions, onClose: () -> Unit) {
     SidePanel(visible = visible, title = stringResource(R.string.action_speakers), onClose = onClose) {
-        SpeakersContent(speakers = speakers, actions = actions)
+        SpeakersContent(loaded = loaded, speakers = speakers, actions = actions)
     }
 }
 
 @Composable
-private fun ColumnScope.SpeakersContent(speakers: List<SpeakerRow>, actions: SpeakerActions) {
+private fun ColumnScope.SpeakersContent(loaded: Boolean, speakers: List<SpeakerRow>, actions: SpeakerActions) {
     val latest by rememberUpdatedState(speakers)
     val messageFocus = remember { FocusRequester() }
     val rowFocus = remember { mutableMapOf<String, FocusRequester>() }
@@ -119,7 +119,10 @@ private fun ColumnScope.SpeakersContent(speakers: List<SpeakerRow>, actions: Spe
     }
 
     if (empty) {
-        PanelMessage(text = stringResource(R.string.speakers_none), focus = messageFocus)
+        PanelMessage(
+            text = stringResource(if (loaded) R.string.speakers_none else R.string.speakers_connecting),
+            focus = messageFocus,
+        )
     } else {
         val scroll = rememberScrollState()
         Column(
@@ -520,7 +523,7 @@ private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, {})
 private fun SpeakersPanelPreview(speakers: List<SpeakerRow>) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaColors.background)) {
-            SpeakersPanel(visible = true, speakers = speakers, actions = previewActions, onClose = {})
+            SpeakersPanel(visible = true, loaded = true, speakers = speakers, actions = previewActions, onClose = {})
         }
     }
 }

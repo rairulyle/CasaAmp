@@ -59,6 +59,10 @@ private const val TOKEN_PREFIX = "casaamp-dev-token-"
 private val imageSizes = setOf(0, 80, 160, 256, 512, 1024)
 private const val ORIGINAL_IMAGE_SIZE = 600
 private val hexId = Regex("[0-9a-f]{64}")
+private val libraryKinds = listOf("artists", "albums", "tracks", "playlists", "radios")
+private val chunkedCommands = setOf("music/playlists/playlist_tracks")
+private const val CHUNK_SIZE = 500
+private const val SLOW_MUSIC_MILLIS = 1_500L
 
 private class Connection {
     val outgoing = Channel<String>(Channel.UNLIMITED)
@@ -66,7 +70,13 @@ private class Connection {
     @Volatile var token: String? = null
 }
 
-class DevServer(private val port: Int, bigQueue: Boolean = false, private val eventDelayMillis: Long = 0) {
+class DevServer(
+    private val port: Int,
+    bigQueue: Boolean = false,
+    private val eventDelayMillis: Long = 0,
+    private val musicDelayMillis: Long = 0,
+    private val flaky: Boolean = false,
+) {
     private val subscribers = ConcurrentHashMap.newKeySet<Connection>()
     private val revokedTokens = ConcurrentHashMap.newKeySet<String>()
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -79,6 +89,8 @@ class DevServer(private val port: Int, bigQueue: Boolean = false, private val ev
         val text = event.toString()
         heldEvents.get()?.add(text) ?: broadcast(text)
     }
+
+    private val library get() = world.library
 
     var boundPort: Int = port
         private set
@@ -115,7 +127,42 @@ class DevServer(private val port: Int, bigQueue: Boolean = false, private val ev
         "player_queues/transfer" to action { args ->
             world.queueTransfer(args.text("source_queue_id"), args.text("target_queue_id"), args.bool("auto_play"))
         },
-    )
+        "player_queues/play_media" to action { args ->
+            val startItem = when (val start = args["start_item"]) {
+                is JsonObject -> start.optionalText("item_id")
+                else -> args.optionalText("start_item")
+            }
+            val media = args["media"] ?: throw missing("media")
+            world.playMedia(args.text("queue_id"), media, args.optionalText("option"), startItem)
+        },
+        "music/recommendations" to { _ -> library.recommendations() },
+        "music/recommendations/items" to { args ->
+            val itemId = args.text("item_id")
+            if (flaky && itemId == library.flakyRowId) throw DevError(1, "Provider recommendations is not available")
+            library.recommendationItems(itemId)
+        },
+        "music/search" to { args ->
+            val mediaTypes = args["media_types"]?.let { args.texts("media_types") }
+            library.search(args.text("search_query"), mediaTypes, args.number("limit", 25))
+        },
+        "music/albums/album_tracks" to { args -> library.albumTracks(args.text("item_id")) },
+        "music/artists/artist_albums" to { args -> library.artistAlbums(args.text("item_id")) },
+        "music/artists/artist_tracks" to { args -> library.artistTracks(args.text("item_id")) },
+        "music/playlists/playlist_tracks" to { args -> library.playlistTracks(args.text("item_id")) },
+    ) + libraryKinds.flatMap { kind ->
+        listOf(
+            "music/$kind/library_items" to { args: JsonObject ->
+                library.libraryItems(
+                    kind,
+                    limit = args.number("limit", 500),
+                    offset = args.number("offset", 0),
+                    orderBy = args.optionalText("order_by") ?: "sort_name",
+                    albumArtistsOnly = args.bool("album_artists_only") ?: false,
+                )
+            },
+            "music/$kind/get" to { args: JsonObject -> library.get(kind, args.text("item_id")) },
+        )
+    }
 
     private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "time")
     private val readCommands = sessionCommands + setOf("players/all", "player_queues/all", "player_queues/items")
@@ -200,31 +247,50 @@ class DevServer(private val port: Int, bigQueue: Boolean = false, private val ev
         val messageId = (message["message_id"] as? JsonPrimitive)?.content ?: return
         val command = (message["command"] as? JsonPrimitive)?.content.orEmpty()
         val args = message["args"] as? JsonObject ?: JsonObject(emptyMap())
-        if (command !in readCommands) println("$command $args")
+        if (command !in readCommands && !command.startsWith("music/")) println("$command $args")
         val held = if (eventDelayMillis > 0) mutableListOf<String>() else null
         heldEvents.set(held)
-        val reply = try {
-            val result = execute(connection, command, args)
-            buildJsonObject {
-                put("message_id", messageId)
-                put("result", result ?: JsonNull)
-                put("partial", false)
-            }
+        val replies = try {
+            results(messageId, command, execute(connection, command, args))
         } catch (e: DevError) {
-            failure(messageId, e.code, e.message)
+            listOf(failure(messageId, e.code, e.message))
         } catch (e: Exception) {
-            failure(messageId, 999, e.message)
+            listOf(failure(messageId, 999, e.message))
         } finally {
             heldEvents.remove()
         }
-        connection.outgoing.trySend(reply.toString())
+        val send = { replies.forEach { connection.outgoing.trySend(it.toString()) } }
+        if (musicDelayMillis > 0 && command.startsWith("music/")) {
+            background.launch {
+                delay(musicDelayMillis)
+                send()
+            }
+        } else {
+            send()
+        }
         if (!held.isNullOrEmpty()) {
             background.launch {
                 delay(eventDelayMillis)
                 held.forEach(::broadcast)
             }
         }
-        if (command == "auth/logout" && "result" in reply) disconnectToken(connection.token)
+        if (command == "auth/logout" && "result" in replies.last()) disconnectToken(connection.token)
+    }
+
+    /* Like the real server, a generator command's list goes out in partial replies of 500,
+       always followed by a final reply with the rest (possibly empty). */
+    private fun results(messageId: String, command: String, result: JsonElement?): List<JsonObject> {
+        fun reply(value: JsonElement?, partial: Boolean) = buildJsonObject {
+            put("message_id", messageId)
+            put("result", value ?: JsonNull)
+            put("partial", partial)
+        }
+        if (command !in chunkedCommands || result !is JsonArray) return listOf(reply(result, partial = false))
+        val full = result.size / CHUNK_SIZE
+        val partials = (0 until full).map { chunk ->
+            reply(JsonArray(result.subList(chunk * CHUNK_SIZE, (chunk + 1) * CHUNK_SIZE)), partial = true)
+        }
+        return partials + reply(JsonArray(result.drop(full * CHUNK_SIZE)), partial = false)
     }
 
     private fun broadcast(text: String) = subscribers.forEach { it.outgoing.trySend(text) }
@@ -305,6 +371,8 @@ private fun JsonObject.primitive(name: String): JsonPrimitive = this[name] as? J
 
 private fun JsonObject.text(name: String): String = primitive(name).takeIf { it.isString }?.content ?: throw missing(name)
 
+private fun JsonObject.optionalText(name: String): String? = (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
 private fun JsonObject.texts(name: String): List<String> =
     (this[name] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }
 
@@ -342,6 +410,8 @@ fun main() {
         port = System.getenv("CASAAMP_DEV_PORT")?.toIntOrNull() ?: 8095,
         bigQueue = System.getenv("CASAAMP_DEV_BIG_QUEUE") == "1",
         eventDelayMillis = System.getenv("CASAAMP_DEV_EVENT_DELAY_MS")?.toLongOrNull() ?: 0,
+        musicDelayMillis = if (System.getenv("CASAAMP_DEV_SLOW") == "1") SLOW_MUSIC_MILLIS else 0,
+        flaky = System.getenv("CASAAMP_DEV_FLAKY") == "1",
     )
     server.start()
     Runtime.getRuntime().addShutdownHook(Thread(server::stop))

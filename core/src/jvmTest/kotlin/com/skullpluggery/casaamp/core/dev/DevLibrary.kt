@@ -1,0 +1,357 @@
+package com.skullpluggery.casaamp.core.dev
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.security.MessageDigest
+import kotlin.random.Random
+
+internal data class Format(val contentType: String, val sampleRate: Int, val bitDepth: Int)
+
+private val formats = listOf(Format("flac", 44_100, 16), Format("flac", 48_000, 24), Format("flac", 96_000, 24))
+private val radioFormat = Format("mp3", 44_100, 16)
+
+private fun sha256(text: String): String =
+    MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+private val articles = listOf("the ", "a ", "an ")
+
+internal class Art(val path: String) {
+    val proxyId = sha256("$IMAGE_PROVIDER/$path")
+}
+
+internal sealed class LibraryItem(val itemId: String, val name: String, val mediaType: String, val art: Art?) {
+    val uri: String get() = "$LIBRARY://$mediaType/$itemId"
+    val sortName: String get() = articles.fold(name.lowercase()) { key, article -> key.removePrefix(article) }
+}
+
+internal class Artist(itemId: String, name: String, art: Art?) : LibraryItem(itemId, name, "artist", art)
+
+internal class Album(
+    itemId: String,
+    name: String,
+    val artist: Artist,
+    val year: Int,
+    val albumType: String,
+    val format: Format,
+    art: Art?,
+) : LibraryItem(itemId, name, "album", art) {
+    val tracks = mutableListOf<Track>()
+}
+
+internal sealed class Playable(itemId: String, name: String, mediaType: String, art: Art?) :
+    LibraryItem(itemId, name, mediaType, art) {
+    abstract val duration: Int?
+    abstract val format: Format
+}
+
+internal class Track(
+    itemId: String,
+    name: String,
+    val artist: Artist,
+    val album: Album,
+    val trackNumber: Int,
+    override val duration: Int,
+    art: Art?,
+) : Playable(itemId, name, "track", art) {
+    override val format: Format get() = album.format
+}
+
+internal class Radio(itemId: String, name: String, art: Art?) : Playable(itemId, name, "radio", art) {
+    override val duration: Int? = null
+    override val format: Format = radioFormat
+}
+
+internal class Playlist(itemId: String, name: String, art: Art?, val tracks: List<Track>) :
+    LibraryItem(itemId, name, "playlist", art)
+
+internal class Row(
+    val itemId: String,
+    val name: String,
+    val icon: String,
+    val items: List<LibraryItem>,
+    val enabledByDefault: Boolean = true,
+)
+
+/* Every name below is invented for the dev server; none is a real artist, album, song or station. */
+private val artistNames = listOf(
+    "The Brindlewick Orchestra", "Hollin Vey", "Corvin Ashgrove Trio", "Saffa Quillon", "Oskar Vellmond",
+    "Junebug Paraffin", "The Extraordinarily Patient Lighthouse Keepers of Wenmouth", "Ilsa Thornequist",
+    "Marrow & Moss", "Teodor Blanchflower", "Velvet Kettle Society", "Pim Oddenhaver",
+    "Ottoline Spurge and the Sunday Morning Ensemble", "Grey Meridian", "Nadja Fennimore", "The Copper Thimbles",
+    "Lumen Hargreave", "Wrenfield Static", "Quentin Applebarrow", "Small Harbour Radio Club", "Eliza Moonquarry",
+    "Fen & Farthing", "Ruben Castellane-Holt", "The Paper Comets",
+)
+
+private class FixedAlbum(val title: String, val artistIndex: Int)
+
+private val fixedAlbums = mapOf(
+    1 to FixedAlbum("Lanterns Over Quill Bay", 3),
+    6 to FixedAlbum("Everything We Carried Across the Frozen Estuary That Winter (Deluxe Anniversary Edition)", 6),
+    19 to FixedAlbum("A Brief and Entirely Incomplete History of Kettles, Volume Two", 12),
+    33 to FixedAlbum("Twelve Hundred Small Studies", 4),
+    47 to FixedAlbum("Songs the Lighthouse Keepers Hum When Nobody Is Listening at All", 6),
+)
+
+private val adjectives = listOf(
+    "Copper", "Slow", "Hollow", "Velvet", "Northern", "Folded", "Quiet", "Amber",
+    "Glass", "Distant", "Paper", "Silver", "Borrowed", "Crooked", "Sleepless", "Tidal",
+)
+private val nouns = listOf(
+    "Orchard", "Harbour", "Window", "Comet", "Staircase", "Meridian", "Kettle", "Ferry", "Thimble", "Weather",
+    "Lantern", "Estuary", "Chapel", "Signal", "Compass", "Garden", "Tram", "Lighthouse", "Postcard", "Attic",
+)
+private val places = listOf(
+    "Ostrel", "Velmora", "Wenmouth", "Harrowgate Fen", "Port Ellery", "Saltgrave", "Thistlecombe", "Marrowby",
+    "Lindqvist Hollow", "Quill Bay",
+)
+private val longTrackTitles = listOf(
+    "If the Ferry Leaves Without Us We Will Simply Walk Along the Shore",
+    "Everything I Meant to Say at the Station but Said to the Pigeons Instead",
+    "A Long Letter to the Lighthouse Keeper's Cat, Unsent",
+)
+private val playlistSpecs = listOf(
+    "Sunday Kettle Mornings" to 24,
+    "Night Ferry to Ostrel" to 40,
+    "Quill & Ink: Songs for Writing" to 18,
+    "Loud Enough for the Neighbours" to 33,
+    "Seven Small Studies" to 7,
+    "The Very Long Drive North" to 1_300,
+)
+private val radioNames = listOf(
+    "Quillfield FM", "Radio Saltgrave 97.4", "The Lighthouse Hour", "Velmora Jazz Wireless",
+    "Static Orchard Community Radio",
+)
+
+private const val SEED = 2026
+private const val ALBUM_COUNT = 60
+private val albumsWithoutArt = setOf("8", "27", "52")
+private const val ARTIST_WITHOUT_ART = "18"
+private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
+
+class DevLibrary {
+    private val random = Random(SEED)
+
+    internal val artists: List<Artist> = artistNames.mapIndexed { i, name ->
+        val id = "${i + 1}"
+        Artist(id, name, if (id == ARTIST_WITHOUT_ART) null else Art("artists/$id.png"))
+    }
+
+    internal val albums: List<Album> = generateAlbums()
+    internal val tracks: List<Track> = generateTracks()
+
+    internal val playlists: List<Playlist> = playlistSpecs.mapIndexed { i, (name, size) ->
+        val id = "${i + 1}"
+        val order = Random(SEED + i)
+        val picked = generateSequence { tracks.shuffled(order) }.flatten().take(size).toList()
+        Playlist(id, name, Art("playlists/$id.png"), picked)
+    }
+
+    internal val radios: List<Radio> = radioNames.mapIndexed { i, name ->
+        val id = "${i + 1}"
+        Radio(id, name, Art("radios/$id.png"))
+    }
+
+    internal val bigPlaylist: Playlist get() = playlists.last()
+
+    private val rows = listOf(
+        Row(
+            "recently_played", "Recently played", "mdi-motion-play",
+            listOf(album("3"), artist("5"), playlist("2"), track("40"), album("12"), radio("1"), artist("7"),
+                track("100"), album("33"), playlist("6")),
+        ),
+        Row("recently_added_albums", "Recently added albums", "mdi-album", albums.takeLast(12).reversed()),
+        Row(
+            "random_artists", "Random artists", "mdi-account-music",
+            listOf("7", "18", "2", "13", "21", "4", "10", "24", "15", "9").map(::artist),
+        ),
+        Row("favorite_playlists", "Favorite playlists", "mdi-playlist-music", playlists),
+        Row("favorite_radio", "Favorite radio stations", "mdi-radio", radios),
+        Row(
+            "most_played_tracks", "Most played tracks", "mdi-repeat",
+            tracks.filterIndexed { i, _ -> i % 37 == 0 }.take(10), enabledByDefault = false,
+        ),
+        Row("recent_favorite_tracks", "Recently favorited tracks", "mdi-heart", emptyList()),
+    )
+
+    val flakyRowId: String = rows.filter { it.enabledByDefault }[1].itemId
+
+    private val proxyIds: Set<String> =
+        (artists + albums + tracks + playlists + radios).mapNotNull { it.art?.proxyId }.toSet()
+
+    fun hasImage(proxyId: String): Boolean = proxyId in proxyIds
+
+    fun recommendations(): JsonArray = JsonArray(rows.map(::rowJson))
+
+    fun recommendationItems(itemId: String): JsonArray =
+        JsonArray(rows.firstOrNull { it.itemId == itemId }?.items.orEmpty().map(::mappingJson))
+
+    fun libraryItems(kind: String, limit: Int, offset: Int, orderBy: String, albumArtistsOnly: Boolean): JsonArray {
+        val items = itemsOf(kind).filter { item ->
+            !albumArtistsOnly || item !is Artist || albums.any { it.artist === item }
+        }
+        val ordered = when (orderBy) {
+            "sort_name" -> items.sortedBy { it.sortName }
+            "sort_name_desc" -> items.sortedByDescending { it.sortName }
+            "name" -> items.sortedBy { it.name }
+            "name_desc" -> items.sortedByDescending { it.name }
+            else -> items
+        }
+        return JsonArray(ordered.drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
+    }
+
+    fun get(kind: String, itemId: String): JsonObject = fullJson(find(kind, itemId), deep = true)
+
+    fun albumTracks(itemId: String): JsonArray = JsonArray(album(itemId).tracks.map { fullJson(it) })
+
+    fun artistAlbums(itemId: String): JsonArray {
+        val artist = artist(itemId)
+        return JsonArray(albums.filter { it.artist === artist }.map { fullJson(it) })
+    }
+
+    fun artistTracks(itemId: String): JsonArray = JsonArray(tracksBy(artist(itemId)).map { fullJson(it) })
+
+    fun playlistTracks(itemId: String): JsonArray =
+        JsonArray(playlist(itemId).tracks.mapIndexed { i, track -> fullJson(track, position = i + 1) })
+
+    fun search(query: String, mediaTypes: List<String>?, limit: Int): JsonObject {
+        val needle = query.trim().lowercase()
+        fun group(mediaType: String, items: List<LibraryItem>): JsonArray {
+            if (needle.isEmpty() || (mediaTypes != null && mediaType !in mediaTypes)) return JsonArray(emptyList())
+            return JsonArray(items.filter { needle in it.name.lowercase() }.take(limit).map { fullJson(it) })
+        }
+        val none = JsonArray(emptyList())
+        return buildJsonObject {
+            put("artists", group("artist", artists))
+            put("albums", group("album", albums))
+            put("genres", none)
+            put("tracks", group("track", tracks))
+            put("playlists", group("playlist", playlists))
+            put("radio", group("radio", radios))
+            put("audiobooks", none)
+            put("podcasts", none)
+            put("sound_effects", none)
+        }
+    }
+
+    internal fun resolve(uri: String): List<Playable> {
+        val (provider, mediaType, itemId) = uriPattern.matchEntire(uri)?.destructured
+            ?: throw DevError(14, "Invalid uri: $uri")
+        if (provider != LIBRARY) throw DevError(2, "Item $uri not found")
+        return when (mediaType) {
+            "artist" -> tracksBy(artist(itemId))
+            "album" -> album(itemId).tracks
+            "playlist" -> playlist(itemId).tracks
+            "track" -> listOf(track(itemId))
+            "radio" -> listOf(radio(itemId))
+            else -> throw DevError(13, "Can not play $uri")
+        }
+    }
+
+    private fun tracksBy(artist: Artist) = tracks.filter { it.artist === artist }
+
+    private fun itemsOf(kind: String): List<LibraryItem> = when (kind) {
+        "artists" -> artists
+        "albums" -> albums
+        "tracks" -> tracks
+        "playlists" -> playlists
+        "radios" -> radios
+        else -> throw DevError(12, "Invalid command: music/$kind")
+    }
+
+    private fun find(kind: String, itemId: String): LibraryItem =
+        itemsOf(kind).firstOrNull { it.itemId == itemId } ?: throw DevError(2, "Item $itemId not found in $kind")
+
+    private fun artist(itemId: String) = find("artists", itemId) as Artist
+
+    private fun album(itemId: String) = find("albums", itemId) as Album
+
+    private fun track(itemId: String) = find("tracks", itemId) as Track
+
+    private fun playlist(itemId: String) = find("playlists", itemId) as Playlist
+
+    private fun radio(itemId: String) = find("radios", itemId) as Radio
+
+    private fun generateAlbums(): List<Album> {
+        val titles = mutableSetOf<String>()
+        return (1..ALBUM_COUNT).map { n ->
+            val id = "$n"
+            val fixed = fixedAlbums[n]
+            val title = fixed?.title
+                ?: generateSequence { albumTitle() }.first { it !in titles && fixedAlbums.values.none { f -> f.title == it } }
+            titles += title
+            val roll = random.nextInt(100)
+            val albumType = when {
+                fixed != null -> "album"
+                roll < 8 -> "compilation"
+                roll < 18 -> "single"
+                roll < 30 -> "ep"
+                else -> "album"
+            }
+            Album(
+                itemId = id,
+                name = title,
+                artist = artists[fixed?.artistIndex ?: ((n - 1) % artists.size)],
+                year = random.nextInt(1971, 2027),
+                albumType = albumType,
+                format = formats[random.nextInt(formats.size)],
+                art = if (id in albumsWithoutArt) null else Art("albums/$id.png"),
+            )
+        }
+    }
+
+    private fun generateTracks(): List<Track> {
+        var next = 1
+        return albums.flatMap { album ->
+            val count = when (album.albumType) {
+                "single" -> 4
+                "ep" -> random.nextInt(4, 7)
+                "compilation" -> random.nextInt(10, 13)
+                else -> random.nextInt(7, 13)
+            }
+            (1..count).map { number ->
+                val id = "${next++}"
+                val title = if (number == 1 && fixedAlbums.values.any { it.title == album.name }) album.name else trackTitle()
+                val artist = if (album.albumType == "compilation") artists[random.nextInt(artists.size)] else album.artist
+                Track(id, title, artist, album, number, random.nextInt(25, 41), album.art?.let { Art("tracks/$id.png") })
+                    .also(album.tracks::add)
+            }
+        }
+    }
+
+    private fun albumTitle(): String {
+        val adjective = adjectives.random(random)
+        val noun = nouns.random(random)
+        val place = places.random(random)
+        return when (random.nextInt(8)) {
+            0 -> "$adjective ${plural(noun)}"
+            1 -> "${plural(noun)} of $place"
+            2 -> "Songs from $place"
+            3 -> "$adjective Hours in $place"
+            4 -> "The $noun Sessions"
+            5 -> place
+            6 -> "Live at the $adjective $noun"
+            else -> "$adjective $noun"
+        }
+    }
+
+    private fun plural(noun: String) = if (noun.endsWith("ry")) noun.dropLast(1) + "ies" else noun + "s"
+
+    private fun trackTitle(): String {
+        val adjective = adjectives.random(random)
+        val noun = nouns.random(random)
+        val place = places.random(random)
+        return when (random.nextInt(41)) {
+            0 -> longTrackTitles.random(random)
+            in 1..12 -> "$adjective $noun"
+            in 13..17 -> "The $noun"
+            in 18..23 -> "$noun in $place"
+            in 24..27 -> "$adjective $noun (Reprise)"
+            in 28..31 -> "Waltz for a $adjective $noun"
+            in 32..35 -> "$noun Song"
+            in 36..38 -> "Leaving $place"
+            else -> "Under the $adjective $noun"
+        }
+    }
+}

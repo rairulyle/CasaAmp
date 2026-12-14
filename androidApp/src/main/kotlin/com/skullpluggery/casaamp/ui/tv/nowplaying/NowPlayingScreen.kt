@@ -149,7 +149,8 @@ fun NowPlayingScreen(
         if (track == null) {
             NothingPlaying(
                 title = stringResource(if (state == null) R.string.mini_no_speakers else R.string.mini_nothing_playing),
-                speakerName = state?.speakerName.orEmpty(),
+                speakerName = state?.let { speakerLabel(it) }.orEmpty(),
+                speakerAvailable = state?.speakerAvailable != false,
                 modifier = Modifier.align(Alignment.Center),
             )
         } else {
@@ -174,7 +175,8 @@ fun NowPlayingScreen(
                 .padding(end = CasaSpace.edgeHorizontal, bottom = CasaSpace.edgeVertical),
         ) {
             SideButtons(
-                speakerName = state?.speakerName ?: stringResource(R.string.action_speakers),
+                speakerName = state?.let { speakerLabel(it) } ?: stringResource(R.string.action_speakers),
+                speakerAvailable = state?.speakerAvailable != false,
                 modes = track?.takeIf { it.hasQueue }?.let { PlaybackModes(it.shuffle, it.repeat) },
                 showQueue = track == null || track.hasQueue,
                 speakerFocus = speakerFocus,
@@ -343,7 +345,11 @@ private fun QualityBadge(label: String) {
 }
 
 @Composable
-private fun NothingPlaying(title: String, speakerName: String, modifier: Modifier = Modifier) {
+private fun speakerLabel(state: NowPlaying): String =
+    if (state.speakerAvailable) state.speakerName else stringResource(R.string.speaker_name_unavailable, state.speakerName)
+
+@Composable
+private fun NothingPlaying(title: String, speakerName: String, speakerAvailable: Boolean, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -353,7 +359,11 @@ private fun NothingPlaying(title: String, speakerName: String, modifier: Modifie
         Spacer(modifier = Modifier.height(CasaSpace.medium))
         Text(text = title, style = CasaType.screenTitle, color = CasaColors.text, textAlign = TextAlign.Center)
         if (speakerName.isNotEmpty()) {
-            Text(text = speakerName, style = CasaType.body, color = CasaColors.textSecondary)
+            Text(
+                text = speakerName,
+                style = CasaType.body,
+                color = if (speakerAvailable) CasaColors.textSecondary else CasaColors.textTertiary,
+            )
         }
     }
 }

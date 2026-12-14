@@ -47,6 +47,7 @@ class PlaybackModes(val shuffle: Boolean, val repeat: RepeatMode)
 @Composable
 fun SideButtons(
     speakerName: String,
+    speakerAvailable: Boolean,
     modes: PlaybackModes?,
     showQueue: Boolean,
     speakerFocus: FocusRequester,
@@ -66,6 +67,7 @@ fun SideButtons(
             icon = Icons.Rounded.Speaker,
             label = speakerName,
             alwaysLabelled = true,
+            dimmed = !speakerAvailable,
             onClick = onOpenSpeakers,
             modifier = Modifier.focusRequester(speakerFocus),
         )
@@ -110,6 +112,7 @@ private fun SideButton(
     modifier: Modifier = Modifier,
     active: Boolean? = null,
     alwaysLabelled: Boolean = false,
+    dimmed: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     Row(
@@ -120,7 +123,11 @@ private fun SideButton(
             Text(
                 text = label,
                 style = CasaType.body,
-                color = if (focused) CasaColors.text else CasaColors.textSecondary,
+                color = when {
+                    focused -> CasaColors.text
+                    dimmed -> CasaColors.textTertiary
+                    else -> CasaColors.textSecondary
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = labelMaxWidth),

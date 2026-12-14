@@ -47,7 +47,7 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
             } catch (_: MaException) {
                 show(R.string.playback_failed)
             } catch (_: NotConnectedException) {
-                show(R.string.playback_failed)
+                show(R.string.playback_not_connected)
             }
         }
     }

@@ -63,6 +63,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
+import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 
 private const val DETAILS_WIDTH_FRACTION = 0.4f
@@ -95,6 +96,7 @@ class NowPlayingActions(
 fun NowPlayingScreen(
     state: NowPlaying?,
     @StringRes message: Int?,
+    reconnecting: Boolean,
     position: () -> Double,
     actions: NowPlayingActions,
     panelOpen: Boolean,
@@ -183,6 +185,7 @@ fun NowPlayingScreen(
                 onOpenQueue = { onOpenQueue(listOf(queueFocus, speakerFocus, screenFocus)) },
             )
         }
+        Box(modifier = Modifier.align(Alignment.TopCenter)) { ReconnectBanner(visible = reconnecting) }
         Row(modifier = Modifier.fillMaxSize()) {
             Spacer(modifier = Modifier.fillMaxWidth(DETAILS_WIDTH_FRACTION))
             ActionMessage(
@@ -369,6 +372,7 @@ private fun NowPlayingPreview(state: NowPlaying?, controlsVisible: Boolean) {
         NowPlayingScreen(
             state = state,
             message = null,
+            reconnecting = false,
             position = { 55.0 },
             actions = previewActions,
             panelOpen = false,

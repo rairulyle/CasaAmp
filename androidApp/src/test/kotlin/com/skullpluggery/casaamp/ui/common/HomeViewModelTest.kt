@@ -29,7 +29,7 @@ private const val BASE_URL = "https://music.example.com"
 
 private fun ready(seq: Int) = SessionState.Ready(SERVER, "demo", seq, BASE_URL)
 
-private fun row(id: String) = HomeRow(itemId = id, provider = "recommendations", name = id, subtitle = null)
+private fun row(id: String) = HomeRow(itemId = id, provider = "recommendations", name = id, subtitle = null, enabledByDefault = true)
 
 private fun album(id: String) = MediaItem(itemId = id, provider = "library", name = id, mediaType = MediaType.ALBUM)
 

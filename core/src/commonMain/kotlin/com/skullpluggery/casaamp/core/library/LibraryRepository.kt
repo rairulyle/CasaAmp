@@ -16,7 +16,13 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-data class HomeRow(val itemId: String, val provider: String, val name: String, val subtitle: String?)
+data class HomeRow(
+    val itemId: String,
+    val provider: String,
+    val name: String,
+    val subtitle: String?,
+    val enabledByDefault: Boolean,
+)
 
 data class SearchResults(
     val artists: List<MediaItem>,
@@ -62,8 +68,8 @@ private fun typePath(mediaType: MediaType): String? = when (mediaType) {
 class LibraryRepository(private val client: MaClient) {
     suspend fun homeRows(): List<HomeRow> =
         decodeList<RecommendationFolder>(client.call("music/recommendations"))
-            .filter { it.enabledByDefault }
-            .map { HomeRow(it.itemId, it.provider, it.name, it.subtitle) }
+            .map { HomeRow(it.itemId, it.provider, it.name, it.subtitle, it.enabledByDefault) }
+            .sortedByDescending { it.enabledByDefault }
 
     suspend fun rowItems(row: HomeRow): List<MediaItem> =
         items("music/recommendations/items") {

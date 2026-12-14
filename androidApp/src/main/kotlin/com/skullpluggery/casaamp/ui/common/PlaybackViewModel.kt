@@ -1,0 +1,53 @@
+package com.skullpluggery.casaamp.ui.common
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.playback.QueueList
+import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.model.Player
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
+
+private val messageDuration = 4.seconds
+
+class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
+    val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
+    val selected: StateFlow<Player?> = speaker.selected
+    val speakers: StateFlow<List<Player>> = speaker.speakers
+    val queueList: StateFlow<QueueList?> = speaker.queueList
+
+    private val _message = MutableStateFlow<Int?>(null)
+    val message: StateFlow<Int?> = _message.asStateFlow()
+    private var messageTimer: Job? = null
+
+    fun act(block: suspend SelectedSpeaker.() -> Unit) {
+        viewModelScope.launch {
+            try {
+                speaker.block()
+            } catch (_: MaException) {
+                show(R.string.playback_failed)
+            } catch (_: NotConnectedException) {
+                show(R.string.playback_failed)
+            }
+        }
+    }
+
+    private fun show(@StringRes text: Int) {
+        messageTimer?.cancel()
+        _message.value = text
+        messageTimer = viewModelScope.launch {
+            delay(messageDuration)
+            _message.value = null
+        }
+    }
+}

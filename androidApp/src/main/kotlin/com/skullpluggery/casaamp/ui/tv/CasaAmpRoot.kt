@@ -1,31 +1,56 @@
 package com.skullpluggery.casaamp.ui.tv
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
+import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
+import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
+import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
+import com.skullpluggery.casaamp.ui.tv.frame.MiniPlayer
+import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
+import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
+import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.shell.ShellScreen
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
+private const val TRANSITION_MILLIS = 220
+
+private fun fade(): ContentTransform =
+    fadeIn(tween(TRANSITION_MILLIS)) togetherWith fadeOut(tween(TRANSITION_MILLIS))
+
 @Composable
 fun CasaAmpRoot() {
     val session = koinInject<MaSession>()
     val state by session.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     Surface(modifier = Modifier.fillMaxSize()) {
-        when (state) {
-            is SessionState.SignedOut -> ConnectRoute()
-            else -> ShellScreen(state = state, onSignOut = { scope.launch { session.signOut() } })
-        }
+        if (state is SessionState.SignedOut) ConnectRoute() else SignedInRoot()
     }
 }
 
@@ -40,4 +65,85 @@ private fun ConnectRoute() {
         ui = ui,
         onSignIn = viewModel::signIn,
     )
+}
+
+private fun NavBackStack<NavKey>.navigate(destination: Destination) {
+    val target = when (destination) {
+        Destination.Home -> listOf(Destination.Home)
+        Destination.Settings -> listOf(Destination.Home, Destination.Settings)
+        Destination.NowPlaying -> this + destination
+    }
+    if (target == this) return
+    clear()
+    addAll(target)
+}
+
+@Composable
+private fun SignedInRoot() {
+    val playback = koinViewModel<PlaybackViewModel>()
+    val backStack = rememberNavBackStack(Destination.Home)
+    val navigate: (Destination) -> Unit = { backStack.navigate(it) }
+    val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
+        FramedRoute(playback, destination, navigate, content)
+    }
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
+        transitionSpec = { fade() },
+        popTransitionSpec = { fade() },
+        predictivePopTransitionSpec = { fade() },
+        entryProvider = entryProvider {
+            entry<Destination.Home> { framed(Destination.Home) { HomeScreen() } }
+            entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute() } }
+            entry<Destination.NowPlaying> { NowPlayingRoute(playback) }
+        },
+    )
+}
+
+@Composable
+private fun FramedRoute(
+    playback: PlaybackViewModel,
+    destination: Destination,
+    onNavigate: (Destination) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
+    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val speaker by playback.selected.collectAsStateWithLifecycle()
+    val message by playback.message.collectAsStateWithLifecycle()
+    BrowseFrame(
+        current = destination,
+        onNavigate = onNavigate,
+        banner = { ReconnectBanner(visible = state is SessionState.Connecting) },
+        miniPlayer = {
+            MiniPlayer(
+                nowPlaying = nowPlaying,
+                speaker = speaker,
+                message = message,
+                onOpen = { onNavigate(Destination.NowPlaying) },
+                onPlayPause = { playback.act { playPause() } },
+            )
+        },
+        content = content,
+    )
+}
+
+@Composable
+private fun SettingsRoute() {
+    val session = koinInject<MaSession>()
+    val state by session.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    ShellScreen(state = state, onSignOut = { scope.launch { session.signOut() } })
+}
+
+@Composable
+private fun NowPlayingRoute(playback: PlaybackViewModel) {
+    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(
+            text = nowPlaying?.title?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.mini_nothing_playing),
+            style = CasaType.hero,
+        )
+    }
 }

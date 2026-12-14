@@ -47,13 +47,14 @@ class LibraryRepositoryTest {
 
     private fun array(vararg json: String) = maJson.parseToJsonElement(json.joinToString(",", "[", "]")).jsonArray
 
-    @Test fun homeRowsKeepsOnlyEnabledRows() = runTest {
+    @Test fun homeRowsPutDefaultRowsFirst() = runTest {
         reply("music/recommendations", Fixtures.RECOMMENDATIONS)
         val rows = repository().homeRows()
         assertEquals(
             listOf(
-                HomeRow("recently_played", "recommendations", "Recently played", null),
-                HomeRow("made_for_you", "spotify--abc", "Made for you", "Mixes picked for you"),
+                HomeRow("recently_played", "recommendations", "Recently played", null, enabledByDefault = true),
+                HomeRow("made_for_you", "spotify--abc", "Made for you", "Mixes picked for you", enabledByDefault = true),
+                HomeRow("forgotten_albums", "recommendations", "Forgotten albums", null, enabledByDefault = false),
             ),
             rows,
         )
@@ -65,7 +66,7 @@ class LibraryRepositoryTest {
             "music/recommendations/items",
             "[${Fixtures.ALBUM_SUMMARY},${Fixtures.FOLDER_ITEM},${Fixtures.TRACK_WITHOUT_ALBUM}]",
         )
-        val row = HomeRow("made_for_you", "spotify--abc", "Made for you", null)
+        val row = HomeRow("made_for_you", "spotify--abc", "Made for you", null, enabledByDefault = true)
         val items = repository().rowItems(row)
         assertEquals(listOf("21", "31"), items.map { it.itemId })
         assertEquals(

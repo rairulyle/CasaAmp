@@ -1,0 +1,480 @@
+package com.skullpluggery.casaamp.core.playback
+
+import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.Fixtures
+import com.skullpluggery.casaamp.core.api.FakeMaServer
+import com.skullpluggery.casaamp.core.api.Reply
+import com.skullpluggery.casaamp.core.api.ServerClock
+import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.model.AudioFormat
+import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.queues.QueuesRepository
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.signedIn
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val SERVER_TIME = 1_700_000_010.5
+
+private const val ATTIC_DISABLED = """{"player_id":"attic","name":"Attic","enabled":false}"""
+private const val AIRPLAY_PROTOCOL = """{"player_id":"proto","name":"Bedroom AirPlay","type":"protocol"}"""
+private const val DEN = """{"player_id":"den","name":"Den"}"""
+private const val CELLAR_UNAVAILABLE = """{"player_id":"cellar","name":"Cellar","available":false}"""
+
+private val LIVING_IDLE = Fixtures.LIVING_ROOM.replace("\"playback_state\":\"playing\"", "\"playback_state\":\"idle\"")
+private val KITCHEN_SYNCED = Fixtures.KITCHEN.replace("\"synced_to\":null", "\"synced_to\":\"living\"")
+
+private const val BIG_QUEUE =
+    """{"queue_id":"living","active":true,"items":1200,"current_index":730,"state":"playing",""" +
+        """"current_item":{"queue_id":"living","queue_item_id":"b-730","name":"Item 730","duration":200}}"""
+
+private fun bigQueueItems(offset: Int, limit: Int) =
+    (offset until minOf(offset + limit, 1200)).joinToString(",", "[", "]") { index ->
+        """{"queue_id":"living","queue_item_id":"b-$index","name":"Item $index","duration":200}"""
+    }
+
+private fun players(vararg json: String) = json.joinToString(",", "[", "]")
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SelectedSpeakerTest {
+    private val server = FakeMaServer()
+    private var playersJson = Fixtures.PLAYERS
+    private var queuesJson = Fixtures.QUEUES
+    private var itemsJson: (offset: Int, limit: Int) -> String = { _, _ -> Fixtures.QUEUE_ITEMS }
+    private val settings = MapSettings()
+    private val sent = mutableListOf<Pair<String, JsonObject?>>()
+
+    init {
+        server.on("players/all") { Reply.Ok(maJson.parseToJsonElement(playersJson)) }
+        server.on("player_queues/all") { Reply.Ok(maJson.parseToJsonElement(queuesJson)) }
+        server.on("time") { Reply.Ok(JsonPrimitive(SERVER_TIME)) }
+        server.on("player_queues/items") { args ->
+            sent += "player_queues/items" to args
+            val offset = args!!["offset"]!!.jsonPrimitive.int
+            val limit = args["limit"]!!.jsonPrimitive.int
+            Reply.Ok(maJson.parseToJsonElement(itemsJson(offset, limit)))
+        }
+        COMMANDS.forEach { command ->
+            server.on(command) { args ->
+                sent += command to args
+                Reply.Ok(null)
+            }
+        }
+    }
+
+    private class Stack(
+        val players: PlayersRepository,
+        val queues: QueuesRepository,
+        val clock: ServerClock,
+        val session: MaSession,
+        val speaker: SelectedSpeaker,
+    )
+
+    private suspend fun TestScope.stack(settings: MapSettings = this@SelectedSpeakerTest.settings): Stack {
+        val signedIn = signedIn(server)
+        val clock = ServerClock(signedIn.client, signedIn.session, backgroundScope) {
+            testScheduler.currentTime / 1000.0
+        }
+        val players = PlayersRepository(signedIn.client, signedIn.session, backgroundScope)
+        val queues = QueuesRepository(signedIn.client, signedIn.session, clock, backgroundScope)
+        val speaker = SelectedSpeaker(players, queues, clock, signedIn.session, settings, backgroundScope)
+        runCurrent()
+        return Stack(players, queues, clock, signedIn.session, speaker)
+    }
+
+    private suspend fun TestScope.speaker() = stack().speaker
+
+    private suspend fun TestScope.event(name: String, objectId: String, data: String) {
+        server.push("""{"event":"$name","object_id":"$objectId","data":$data}""")
+        runCurrent()
+    }
+
+    private fun commands() = sent.map { it.first }.filterNot { it == "player_queues/items" }
+    private fun sentArgs(command: String) = sent.filter { it.first == command }.map { it.second!! }
+    private fun itemOffsets() = sentArgs("player_queues/items").map { it["offset"]!!.jsonPrimitive.int }
+    private fun JsonObject.string(key: String) = getValue(key).jsonPrimitive.content
+    private fun SelectedSpeaker.selectedId() = selected.value?.playerId
+    private fun volumesSent() = sentArgs("players/cmd/volume_set").map { it["volume_level"]!!.jsonPrimitive.int }
+    private fun playingQueueRepeating(mode: String) =
+        Fixtures.PLAYING_QUEUE.replace("\"repeat_mode\":\"all\"", "\"repeat_mode\":\"$mode\"")
+
+    @Test fun listsOnlySelectableSpeakersSortedByName() = runTest {
+        playersJson = players(Fixtures.PLAYERS.removeSurrounding("[", "]"), ATTIC_DISABLED, AIRPLAY_PROTOCOL)
+        val speaker = speaker()
+        assertEquals(listOf("kitchen", "living", "patio"), speaker.speakers.value.map { it.playerId })
+        assertFalse(speaker.speakers.value.last().available)
+    }
+
+    @Test fun defaultsToStoredThenPlayingThenFirstAvailable() = runTest {
+        val stored = stack(MapSettings("selected_player" to "kitchen")).speaker
+        assertEquals("kitchen", stored.selectedId())
+
+        val playing = stack(MapSettings("selected_player" to "office")).speaker
+        assertEquals("living", playing.selectedId())
+
+        playersJson = players(LIVING_IDLE, Fixtures.KITCHEN, CELLAR_UNAVAILABLE)
+        val firstAvailable = stack(MapSettings()).speaker
+        assertEquals(listOf("cellar", "kitchen", "living"), firstAvailable.speakers.value.map { it.playerId })
+        assertEquals("kitchen", firstAvailable.selectedId())
+    }
+
+    @Test fun selectionIsStoredAndSurvivesANewInstance() = runTest {
+        val stack = stack()
+        stack.speaker.select("kitchen")
+        runCurrent()
+        assertEquals("kitchen", stack.speaker.selectedId())
+        assertEquals("kitchen", settings.getStringOrNull("selected_player"))
+
+        stack.speaker.select("patio")
+        stack.speaker.select("office")
+        runCurrent()
+        assertEquals("kitchen", stack.speaker.selectedId())
+        assertEquals("kitchen", settings.getStringOrNull("selected_player"))
+
+        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, backgroundScope)
+        runCurrent()
+        assertEquals("kitchen", again.selectedId())
+    }
+
+    @Test fun movesOffASpeakerThatDisappears() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, Fixtures.KITCHEN, DEN)
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        event("player_removed", "kitchen", "null")
+        assertEquals("living", speaker.selectedId())
+        assertEquals("living", speaker.nowPlaying.value?.player?.playerId)
+
+        event("player_updated", "living", LIVING_IDLE)
+        assertEquals("living", speaker.selectedId())
+    }
+
+    @Test fun keepsAnUnavailableSelectedSpeakerButNowPlayingSaysSo() = runTest {
+        val speaker = speaker()
+        assertEquals(true, speaker.nowPlaying.value?.isPlaying)
+        event("player_updated", "living", Fixtures.LIVING_ROOM.replace("\"available\":true", "\"available\":false"))
+        assertEquals("living", speaker.selectedId())
+        val nowPlaying = speaker.nowPlaying.value!!
+        assertFalse(nowPlaying.player.available)
+        assertFalse(nowPlaying.isPlaying)
+    }
+
+    @Test fun nowPlayingFromQueueItem() = runTest {
+        val nowPlaying = speaker().nowPlaying.value!!
+        assertEquals("Neon Rain", nowPlaying.title)
+        assertEquals("The Lanterns · Midnight Avenue", nowPlaying.subtitle)
+        assertEquals(
+            "https://music.example.com/imageproxy/${Fixtures.PROXY_ID}?size=512",
+            nowPlaying.artUrl(ArtSize.S512),
+        )
+        assertEquals(215, nowPlaying.duration)
+        assertEquals(AudioFormat("flac", 96000, 24, 2), nowPlaying.audioFormat)
+        assertEquals("living", nowPlaying.queue?.queueId)
+        assertTrue(nowPlaying.hasQueue)
+        assertTrue(nowPlaying.canSeek)
+        assertTrue(nowPlaying.isPlaying)
+    }
+
+    @Test fun nowPlayingFromCurrentMediaWhenNoQueueItem() = runTest {
+        queuesJson = "[${Fixtures.EMPTY_QUEUE}]"
+        val nowPlaying = speaker().nowPlaying.value!!
+        assertEquals("Neon Rain", nowPlaying.title)
+        assertEquals("The Lanterns · Midnight Avenue", nowPlaying.subtitle)
+        assertEquals(
+            "https://music.example.com/imageproxy/${Fixtures.PROXY_ID}?size=512&fmt=jpeg",
+            nowPlaying.artUrl(ArtSize.S512),
+        )
+        assertEquals(215, nowPlaying.duration)
+        assertFalse(nowPlaying.hasQueue)
+        assertFalse(nowPlaying.canSeek)
+        assertTrue(nowPlaying.isPlaying)
+        assertNull(nowPlaying.audioFormat)
+    }
+
+    @Test fun nothingPlayingGivesEmptyTitle() = runTest {
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        val nowPlaying = speaker.nowPlaying.value!!
+        assertEquals("kitchen", nowPlaying.player.playerId)
+        assertEquals("", nowPlaying.title)
+        assertEquals("", nowPlaying.subtitle)
+        assertNull(nowPlaying.artUrl(ArtSize.S512))
+        assertNull(nowPlaying.duration)
+        assertFalse(nowPlaying.isPlaying)
+        assertFalse(nowPlaying.hasQueue)
+        assertFalse(nowPlaying.canSeek)
+        assertEquals(0.0, speaker.position())
+
+        speaker.next(); speaker.previous(); speaker.skip(10); speaker.seek(30)
+        assertEquals(emptyList(), commands())
+    }
+
+    @Test fun syncedSpeakerUsesItsLeadersQueue() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, KITCHEN_SYNCED)
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        val nowPlaying = speaker.nowPlaying.value!!
+        assertEquals("kitchen", nowPlaying.player.playerId)
+        assertEquals("living", nowPlaying.queue?.queueId)
+        assertEquals("Neon Rain", nowPlaying.title)
+        assertTrue(nowPlaying.hasQueue)
+    }
+
+    @Test fun activeSourceNamingAnotherQueueIsFollowed() = runTest {
+        val kitchenOnLivingQueue = Fixtures.KITCHEN.replace("\"active_source\":null", "\"active_source\":\"living\"")
+        playersJson = players(Fixtures.LIVING_ROOM, kitchenOnLivingQueue)
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        val nowPlaying = speaker.nowPlaying.value!!
+        assertEquals("living", nowPlaying.queue?.queueId)
+        assertEquals("Neon Rain", nowPlaying.title)
+        assertTrue(nowPlaying.hasQueue)
+    }
+
+    @Test fun transportGoesToTheActiveQueue() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, KITCHEN_SYNCED)
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        speaker.playPause()
+        speaker.next()
+        speaker.previous()
+        speaker.skip(-10)
+        speaker.seek(90)
+        assertEquals(
+            listOf("play_pause", "next", "previous", "skip", "seek").map { "player_queues/$it" },
+            commands(),
+        )
+        assertTrue(sent.all { it.second!!.string("queue_id") == "living" })
+        assertEquals(-10, sentArgs("player_queues/skip").single()["seconds"]!!.jsonPrimitive.int)
+        assertEquals(90, sentArgs("player_queues/seek").single()["position"]!!.jsonPrimitive.int)
+    }
+
+    @Test fun playPauseOnNonQueueSourceUsesPlayerCommand() = runTest {
+        playersJson =
+            players(Fixtures.LIVING_ROOM.replace("\"active_source\":\"living\"", "\"active_source\":\"line_in\""))
+        val speaker = speaker()
+        val nowPlaying = speaker.nowPlaying.value!!
+        assertFalse(nowPlaying.hasQueue)
+        assertEquals("Neon Rain", nowPlaying.title)
+        speaker.playPause()
+        speaker.next()
+        speaker.seek(20)
+        assertEquals(listOf("players/cmd/play_pause"), commands())
+        assertEquals("living", sent.single().second!!.string("player_id"))
+    }
+
+    @Test fun queueActionsGoToTheActiveQueue() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, KITCHEN_SYNCED)
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        speaker.play("qi-4")
+        speaker.playNext("qi-5")
+        speaker.move("qi-3", -1)
+        speaker.remove("qi-6")
+        speaker.clearQueue()
+        assertEquals(
+            listOf("play_index", "move_item", "move_item", "delete_item", "clear").map { "player_queues/$it" },
+            commands(),
+        )
+        assertTrue(sent.all { it.second!!.string("queue_id") == "living" })
+        assertEquals("qi-4", sentArgs("player_queues/play_index").single().string("index"))
+        val moves = sentArgs("player_queues/move_item")
+        assertEquals(
+            listOf("qi-5" to 0, "qi-3" to -1),
+            moves.map { it.string("queue_item_id") to it["pos_shift"]!!.jsonPrimitive.int },
+        )
+        assertEquals("qi-6", sentArgs("player_queues/delete_item").single().string("item_id_or_index"))
+    }
+
+    @Test fun actionsWithNoSelectionDoNothing() = runTest {
+        playersJson = players(Fixtures.OFFICE_HIDDEN)
+        val speaker = speaker()
+        assertNull(speaker.selected.value)
+        assertNull(speaker.nowPlaying.value)
+        assertEquals(0.0, speaker.position())
+        speaker.watchQueue(true); runCurrent()
+        assertNull(speaker.queueList.value)
+        speaker.loadMoreQueue(); runCurrent()
+
+        speaker.playPause(); speaker.next(); speaker.previous(); speaker.skip(10); speaker.seek(10)
+        speaker.toggleShuffle(); speaker.cycleRepeat()
+        speaker.play("qi-1"); speaker.playNext("qi-1"); speaker.move("qi-1", 1); speaker.remove("qi-1")
+        speaker.clearQueue()
+        speaker.changeVolume("office", 5); speaker.toggleMuted("office")
+        speaker.toggleGroup("office"); speaker.moveQueueTo("office")
+        assertFalse(speaker.canGroup("office"))
+        assertFalse(speaker.isGrouped("office"))
+        assertEquals(emptyList(), sent.toList())
+    }
+
+    @Test fun cycleRepeatOrder() = runTest {
+        val speaker = speaker()
+        speaker.cycleRepeat()
+        event("queue_updated", "living", playingQueueRepeating("one"))
+        speaker.cycleRepeat()
+        event("queue_updated", "living", playingQueueRepeating("off"))
+        speaker.cycleRepeat()
+        assertEquals(listOf("one", "off", "all"), sentArgs("player_queues/repeat").map { it.string("repeat_mode") })
+
+        speaker.toggleShuffle()
+        assertEquals("true", sentArgs("player_queues/shuffle").single().string("shuffle_enabled"))
+    }
+
+    @Test fun positionAdvancesWithTheClock() = runTest {
+        val speaker = speaker()
+        assertEquals(50.0, speaker.position(), 1e-6)
+        advanceTimeBy(5_000)
+        assertEquals(55.0, speaker.position(), 1e-6)
+    }
+
+    @Test fun watchQueueLoadsUntilCurrentItemIsCovered() = runTest {
+        queuesJson = "[$BIG_QUEUE]"
+        itemsJson = ::bigQueueItems
+        val speaker = speaker()
+        assertNull(speaker.queueList.value)
+        speaker.watchQueue(true); runCurrent()
+        val list = speaker.queueList.value!!
+        assertEquals(listOf(0, 500), itemOffsets())
+        assertTrue(sentArgs("player_queues/items").all { it["limit"]!!.jsonPrimitive.int == 500 })
+        assertEquals("living", list.queueId)
+        assertEquals(1000, list.items.size)
+        assertEquals(1200, list.total)
+        assertEquals("b-730", list.currentItemId)
+
+        speaker.watchQueue(false); runCurrent()
+        assertNull(speaker.queueList.value)
+    }
+
+    @Test fun loadMoreAppendsNextPage() = runTest {
+        queuesJson = "[$BIG_QUEUE]"
+        itemsJson = ::bigQueueItems
+        val speaker = speaker()
+        speaker.watchQueue(true); runCurrent()
+        speaker.loadMoreQueue(); runCurrent()
+        val items = speaker.queueList.value!!.items
+        assertEquals(1200, items.size)
+        assertEquals((0 until 1200).map { "b-$it" }, items.map { it.queueItemId })
+        speaker.loadMoreQueue(); runCurrent()
+        assertEquals(listOf(0, 500, 1000), itemOffsets())
+    }
+
+    @Test fun itemsChangedReloadsTheWatchedQueue() = runTest {
+        val speaker = speaker()
+        speaker.watchQueue(true); runCurrent()
+        assertEquals(6, speaker.queueList.value!!.items.size)
+        assertEquals("qi-2", speaker.queueList.value!!.currentItemId)
+
+        val fewer = maJson.parseToJsonElement(Fixtures.QUEUE_ITEMS).jsonArray.drop(1).joinToString(",", "[", "]")
+        itemsJson = { _, _ -> fewer }
+        event("queue_items_updated", "kitchen", Fixtures.EMPTY_QUEUE)
+        assertEquals(1, itemOffsets().size)
+        event("queue_items_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"items\":6", "\"items\":5"))
+        assertEquals(listOf(0, 0), itemOffsets())
+        assertEquals(5, speaker.queueList.value!!.items.size)
+        assertEquals(5, speaker.queueList.value!!.total)
+    }
+
+    @Test fun quickVolumePressesAccumulate() = runTest {
+        val kitchenAt40 = Fixtures.KITCHEN.replace("\"volume_level\":20", "\"volume_level\":40")
+        playersJson = players(Fixtures.LIVING_ROOM, kitchenAt40, Fixtures.PATIO)
+        val speaker = speaker()
+        repeat(3) { launch { speaker.changeVolume("kitchen", 5) } }
+        runCurrent()
+        assertEquals(listOf(45, 50, 55), volumesSent())
+        assertTrue(sentArgs("players/cmd/volume_set").all { it.string("player_id") == "kitchen" })
+
+        speaker.changeVolume("kitchen", 60)
+        speaker.changeVolume("patio", 5)
+        assertEquals(listOf(45, 50, 55, 100), volumesSent())
+
+        speaker.toggleMuted("kitchen")
+        assertEquals("false", sentArgs("players/cmd/volume_mute").single().string("muted"))
+    }
+
+    @Test fun toggleGroupAddsOrRemoves() = runTest {
+        val speaker = speaker()
+        speaker.toggleGroup("kitchen")
+        val grouped = Fixtures.LIVING_ROOM.replace("\"group_members\":[]", "\"group_members\":[\"living\",\"kitchen\"]")
+        event("player_updated", "living", grouped)
+        assertTrue(speaker.isGrouped("kitchen"))
+        speaker.toggleGroup("kitchen")
+        speaker.toggleGroup("patio")
+        val calls = sentArgs("players/cmd/set_members")
+        assertEquals(2, calls.size)
+        assertTrue(calls.all { it.string("target_player") == "living" })
+        fun JsonObject.ids(key: String) = getValue(key).jsonArray.map { it.jsonPrimitive.content }
+        fun JsonObject.change() = ids("player_ids_to_add") to ids("player_ids_to_remove")
+        assertEquals(listOf("kitchen") to emptyList<String>(), calls[0].change())
+        assertEquals(emptyList<String>() to listOf("kitchen"), calls[1].change())
+    }
+
+    @Test fun canGroupHonoursPlayerIdsAndProviderIds() = runTest {
+        val patioAvailable = Fixtures.PATIO.replace("\"available\":false", "\"available\":true")
+        playersJson = players(Fixtures.LIVING_ROOM, Fixtures.KITCHEN, patioAvailable)
+        val speaker = speaker()
+        assertTrue(speaker.canGroup("kitchen"))
+        assertFalse(speaker.canGroup("patio"))
+        assertFalse(speaker.canGroup("living"))
+
+        val groupsWithSonos =
+            Fixtures.LIVING_ROOM.replace("\"can_group_with\":[\"kitchen\"]", "\"can_group_with\":[\"sonos--ghi\"]")
+        event("player_updated", "living", groupsWithSonos)
+        assertTrue(speaker.canGroup("patio"))
+        assertFalse(speaker.canGroup("kitchen"))
+    }
+
+    @Test fun moveQueueToTransfersThenSelects() = runTest {
+        val speaker = speaker()
+        speaker.moveQueueTo("kitchen"); runCurrent()
+        val transfer = sentArgs("player_queues/transfer").single()
+        assertEquals("living" to "kitchen", transfer.string("source_queue_id") to transfer.string("target_queue_id"))
+        assertEquals("kitchen", speaker.selectedId())
+        assertEquals("kitchen", settings.getStringOrNull("selected_player"))
+    }
+
+    @Test fun reconnectRestoresEverything() = runTest {
+        val speaker = speaker()
+        speaker.watchQueue(true); runCurrent()
+        assertEquals(6, speaker.queueList.value!!.items.size)
+
+        val lounge = Fixtures.LIVING_ROOM.replace("\"name\":\"Living Room\"", "\"name\":\"Lounge\"")
+        playersJson = players(lounge, Fixtures.KITCHEN)
+        val liveQueue = Fixtures.PLAYING_QUEUE
+            .replace("\"name\":\"Neon Rain\"", "\"name\":\"Neon Rain (Live)\"")
+            .replace("\"items\":6", "\"items\":5")
+        queuesJson = "[$liveQueue]"
+        val fewer = maJson.parseToJsonElement(Fixtures.QUEUE_ITEMS).jsonArray.drop(1).joinToString(",", "[", "]")
+        itemsJson = { _, _ -> fewer }
+        server.drop(); advanceTimeBy(1_001); runCurrent()
+
+        assertEquals(listOf("Kitchen", "Lounge"), speaker.speakers.value.map { it.name })
+        assertEquals("living", speaker.selectedId())
+        assertEquals("Neon Rain (Live)", speaker.nowPlaying.value?.title)
+        assertEquals("Lounge", speaker.nowPlaying.value?.player?.name)
+        val list = speaker.queueList.value!!
+        assertEquals(5, list.items.size)
+        assertEquals(5, list.total)
+    }
+
+    private companion object {
+        val COMMANDS = listOf(
+            "play_pause", "next", "previous", "skip", "seek", "play_index", "shuffle", "repeat",
+            "move_item", "delete_item", "clear", "transfer",
+        ).map { "player_queues/$it" } +
+            listOf("play_pause", "volume_set", "volume_mute", "set_members").map { "players/cmd/$it" }
+    }
+}

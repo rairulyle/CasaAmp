@@ -127,6 +127,7 @@ private val radioNames = listOf(
 )
 
 private const val SEED = 2026
+internal const val RECOMMENDATIONS = "recommendations"
 private const val ALBUM_COUNT = 60
 private val albumsWithoutArt = setOf("8", "27", "52")
 private const val ARTIST_WITHOUT_ART = "18"
@@ -186,8 +187,10 @@ class DevLibrary {
 
     fun recommendations(): JsonArray = JsonArray(rows.map(::rowJson))
 
-    fun recommendationItems(itemId: String): JsonArray =
-        JsonArray(rows.firstOrNull { it.itemId == itemId }?.items.orEmpty().map(::mappingJson))
+    fun recommendationItems(provider: String, itemId: String): JsonArray {
+        val row = rows.firstOrNull { it.itemId == itemId }?.takeIf { provider == RECOMMENDATIONS }
+        return JsonArray(row?.items.orEmpty().map(::mappingJson))
+    }
 
     fun libraryItems(kind: String, limit: Int, offset: Int, orderBy: String, albumArtistsOnly: Boolean): JsonArray {
         val items = itemsOf(kind).filter { item ->

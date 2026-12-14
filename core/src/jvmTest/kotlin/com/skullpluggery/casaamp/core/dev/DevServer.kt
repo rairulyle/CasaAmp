@@ -137,9 +137,10 @@ class DevServer(
         },
         "music/recommendations" to { _ -> library.recommendations() },
         "music/recommendations/items" to { args ->
+            val provider = args.text("provider")
             val itemId = args.text("item_id")
             if (flaky && itemId == library.flakyRowId) throw DevError(1, "Provider recommendations is not available")
-            library.recommendationItems(itemId)
+            library.recommendationItems(provider, itemId)
         },
         "music/search" to { args ->
             val mediaTypes = args["media_types"]?.let { args.texts("media_types") }

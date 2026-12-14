@@ -56,6 +56,8 @@ class SelectedSpeaker(
         .map { all -> all.filter(::isListed).sortedWith(byName) }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    val speakersLoaded: StateFlow<Boolean> = players.loaded
+
     /* Falling back to the previous pick before re-running the defaults keeps a fallback speaker
        steady while the chosen one is gone, instead of hopping to whichever speaker plays next. */
     val selected: StateFlow<Player?> = combine(speakers, chosenId, ::Pair)

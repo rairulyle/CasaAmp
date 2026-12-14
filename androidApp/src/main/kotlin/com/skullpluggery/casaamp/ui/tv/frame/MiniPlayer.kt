@@ -58,7 +58,7 @@ private val speakerIconSize = 20.dp
 fun MiniPlayer(
     nowPlaying: NowPlaying?,
     speaker: Player?,
-    hasSpeakers: Boolean,
+    @StringRes noSpeaker: Int,
     @StringRes message: Int?,
     onOpen: () -> Unit,
     onPlayPause: () -> Unit,
@@ -94,8 +94,7 @@ fun MiniPlayer(
                 Row(modifier = Modifier.height(barHeight), verticalAlignment = Alignment.CenterVertically) {
                     BarContent(
                         title = when {
-                            !hasSpeakers -> stringResource(R.string.mini_no_speakers)
-                            speaker == null -> stringResource(R.string.mini_no_speaker_available)
+                            speaker == null -> stringResource(noSpeaker)
                             track == null -> stringResource(R.string.mini_nothing_playing)
                             else -> track.title
                         },
@@ -218,13 +217,18 @@ internal val previewNowPlaying = NowPlaying(
 )
 
 @Composable
-private fun MiniPlayerPreview(nowPlaying: NowPlaying?, speaker: Player?, hasSpeakers: Boolean = true, message: Int? = null) {
+private fun MiniPlayerPreview(
+    nowPlaying: NowPlaying?,
+    speaker: Player?,
+    noSpeaker: Int = R.string.mini_no_speaker_available,
+    message: Int? = null,
+) {
     CasaAmpTheme {
         Box(modifier = Modifier.background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
             MiniPlayer(
                 nowPlaying = nowPlaying,
                 speaker = speaker,
-                hasSpeakers = hasSpeakers,
+                noSpeaker = noSpeaker,
                 message = message,
                 onOpen = {},
                 onPlayPause = {},
@@ -253,7 +257,8 @@ private fun MiniPlayerNothingPlayingPreview() =
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun MiniPlayerNoSpeakersPreview() = MiniPlayerPreview(nowPlaying = null, speaker = null, hasSpeakers = false)
+private fun MiniPlayerNoSpeakersPreview() =
+    MiniPlayerPreview(nowPlaying = null, speaker = null, noSpeaker = R.string.mini_no_speakers)
 
 @Preview(device = "id:tv_1080p")
 @Composable

@@ -95,6 +95,7 @@ class NowPlayingActions(
 @Composable
 fun NowPlayingScreen(
     state: NowPlaying?,
+    @StringRes noSpeaker: Int,
     @StringRes message: Int?,
     reconnecting: Boolean,
     position: () -> Double,
@@ -148,7 +149,7 @@ fun NowPlayingScreen(
     ) {
         if (track == null) {
             NothingPlaying(
-                title = stringResource(if (state == null) R.string.mini_no_speakers else R.string.mini_nothing_playing),
+                title = stringResource(if (state == null) noSpeaker else R.string.mini_nothing_playing),
                 speakerName = state?.let { speakerLabel(it) }.orEmpty(),
                 speakerAvailable = state?.speakerAvailable != false,
                 modifier = Modifier.align(Alignment.Center),
@@ -381,6 +382,7 @@ private fun NowPlayingPreview(state: NowPlaying?, controlsVisible: Boolean) {
     CasaAmpTheme {
         NowPlayingScreen(
             state = state,
+            noSpeaker = R.string.mini_no_speaker_available,
             message = null,
             reconnecting = false,
             position = { 55.0 },

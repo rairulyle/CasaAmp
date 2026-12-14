@@ -156,7 +156,7 @@ private fun FramedRoute(
     val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val speaker by playback.selected.collectAsStateWithLifecycle()
-    val speakers by playback.speakers.collectAsStateWithLifecycle()
+    val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     BrowseFrame(
         current = destination,
@@ -166,7 +166,7 @@ private fun FramedRoute(
             MiniPlayer(
                 nowPlaying = nowPlaying,
                 speaker = speaker,
-                hasSpeakers = speakers.isNotEmpty(),
+                noSpeaker = noSpeaker,
                 message = message,
                 onOpen = { onNavigate(Destination.NowPlaying) },
                 onPlayPause = { playback.act { playPause() } },
@@ -195,6 +195,7 @@ private fun NowPlayingRoute(
 ) {
     val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         NowPlayingActions(
@@ -208,6 +209,7 @@ private fun NowPlayingRoute(
     }
     NowPlayingScreen(
         state = nowPlaying,
+        noSpeaker = noSpeaker,
         message = message,
         reconnecting = state is SessionState.Connecting,
         position = playback::position,
@@ -246,6 +248,7 @@ private fun QueuePanelRoute(visible: Boolean, playback: PlaybackViewModel, onClo
 @Composable
 private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, onClose: () -> Unit) {
     val rows by playback.speakerRows.collectAsStateWithLifecycle()
+    val loaded by playback.speakersLoaded.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         SpeakerActions(
             select = playback::select,
@@ -255,5 +258,5 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, on
             moveQueueTo = { id -> playback.act { moveQueueTo(id) } },
         )
     }
-    SpeakersPanel(visible = visible, speakers = rows, actions = actions, onClose = onClose)
+    SpeakersPanel(visible = visible, loaded = loaded, speakers = rows, actions = actions, onClose = onClose)
 }

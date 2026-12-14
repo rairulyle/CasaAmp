@@ -45,6 +45,8 @@ private data class VolumeMask(
 class PlayersRepository(private val client: MaClient, session: MaSession, private val scope: CoroutineScope) {
     private val _players = MutableStateFlow<List<Player>>(emptyList())
     val players: StateFlow<List<Player>> = _players.asStateFlow()
+    private val _loaded = MutableStateFlow(false)
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
     /* Guards every write to `_players` together with `masks`, so a mask and the level it hides never disagree. */
     private val lock = Mutex()
@@ -59,6 +61,7 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
                     is SessionState.SignedOut -> lock.withLock {
                         masks.clear()
                         _players.value = emptyList()
+                        _loaded.value = false
                     }
                     is SessionState.Connecting -> Unit
                 }
@@ -106,7 +109,10 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
 
     private suspend fun follow() = client.followSnapshot(
         "players/all",
-        onSnapshot = { reply -> lock.withLock { _players.value = decodeList<Player>(reply).map(::masked) } },
+        onSnapshot = { reply ->
+            lock.withLock { _players.value = decodeList<Player>(reply).map(::masked) }
+            _loaded.value = true
+        },
         onEvent = ::apply,
     )
 

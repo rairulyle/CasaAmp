@@ -19,6 +19,8 @@ object CasaColors {
     val track = Color.White.copy(alpha = 0.25f)
     val playing = Color(0xFF5BD68A)
     val error = Color(0xFFFF8A80)
+    val scrim = Color.Black.copy(alpha = 0.55f)
+    val panel = Color(0xFF17171D).copy(alpha = 0.96f)
 }
 
 object CasaType {
@@ -41,5 +43,6 @@ object CasaSpace {
     val focusRingWidth = 3.dp
     val cardShape = RoundedCornerShape(8.dp)
     val largeArtShape = RoundedCornerShape(16.dp)
+    val panelShape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
     val pillShape = CircleShape
 }

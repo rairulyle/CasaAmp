@@ -107,6 +107,7 @@ private fun FramedRoute(
     val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val speaker by playback.selected.collectAsStateWithLifecycle()
+    val speakers by playback.speakers.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     BrowseFrame(
         current = destination,
@@ -116,6 +117,7 @@ private fun FramedRoute(
             MiniPlayer(
                 nowPlaying = nowPlaying,
                 speaker = speaker,
+                hasSpeakers = speakers.isNotEmpty(),
                 message = message,
                 onOpen = { onNavigate(Destination.NowPlaying) },
                 onPlayPause = { playback.act { playPause() } },

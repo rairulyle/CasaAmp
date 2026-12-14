@@ -1,0 +1,151 @@
+package com.skullpluggery.casaamp.core.players
+
+import com.skullpluggery.casaamp.core.Fixtures
+import com.skullpluggery.casaamp.core.api.FakeMaServer
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.Reply
+import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.SignedIn
+import com.skullpluggery.casaamp.core.signedIn
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlayersRepositoryTest {
+    private val server = FakeMaServer()
+    private var playersJson = Fixtures.PLAYERS
+    private val sent = mutableListOf<Pair<String, JsonObject?>>()
+
+    init {
+        server.on("players/all") { Reply.Ok(maJson.parseToJsonElement(playersJson)) }
+        listOf("volume_set", "volume_mute", "set_members", "play_pause").forEach { command ->
+            server.on("players/cmd/$command") { args ->
+                sent += command to args
+                Reply.Ok(null)
+            }
+        }
+    }
+
+    private suspend fun TestScope.ready(): Pair<PlayersRepository, SignedIn> {
+        val signedIn = signedIn(server)
+        val repository = PlayersRepository(signedIn.client, signedIn.session, backgroundScope)
+        runCurrent()
+        return repository to signedIn
+    }
+
+    private fun PlayersRepository.ids() = players.value.map { it.playerId }
+    private fun PlayersRepository.player(id: String) = players.value.first { it.playerId == id }
+    private fun allCalls() = server.received.count { it["command"]?.jsonPrimitive?.content == "players/all" }
+
+    private suspend fun TestScope.event(name: String, objectId: String, data: String) {
+        server.push("""{"event":"$name","object_id":"$objectId","data":$data}""")
+        runCurrent()
+    }
+
+    @Test fun loadsPlayersWhenReady() = runTest {
+        val (repository) = ready()
+        assertEquals(listOf("living", "kitchen", "patio", "office", "web-1"), repository.ids())
+        assertEquals(1, allCalls())
+    }
+
+    @Test fun refetchesOnEveryNewSeq() = runTest {
+        val (repository) = ready()
+        playersJson = "[${Fixtures.KITCHEN}]"
+        server.drop(); advanceTimeBy(1_001); runCurrent()
+        assertEquals(2, allCalls())
+        assertEquals(listOf("kitchen"), repository.ids())
+    }
+
+    @Test fun playerUpdatedReplacesThatPlayer() = runTest {
+        val (repository) = ready()
+        event("player_updated", "kitchen", Fixtures.KITCHEN.replace("\"Kitchen\"", "\"Galley\""))
+        assertEquals("Galley", repository.player("kitchen").name)
+        assertEquals(listOf("living", "kitchen", "patio", "office", "web-1"), repository.ids())
+    }
+
+    @Test fun playerAddedAppends() = runTest {
+        val (repository) = ready()
+        event("player_added", "den", """{"player_id":"den","name":"Den"}""")
+        assertEquals(listOf("living", "kitchen", "patio", "office", "web-1", "den"), repository.ids())
+    }
+
+    @Test fun playerRemovedDrops() = runTest {
+        val (repository) = ready()
+        event("player_removed", "patio", "null")
+        assertEquals(listOf("living", "kitchen", "office", "web-1"), repository.ids())
+    }
+
+    @Test fun eventForUnknownShapeIsIgnored() = runTest {
+        val (repository) = ready()
+        val before = repository.players.value
+        event("player_updated", "kitchen", "42")
+        event("player_updated", "kitchen", """{"name":"no id"}""")
+        event("player_added", "x", "null")
+        event("queue_time_updated", "living", "12.5")
+        assertEquals(before, repository.players.value)
+    }
+
+    @Test fun clearsWhenSignedOut() = runTest {
+        val (repository, signedIn) = ready()
+        signedIn.session.signOut(); runCurrent()
+        assertEquals(emptyList(), repository.players.value)
+    }
+
+    @Test fun setVolumeSendsCoercedLevelAndUpdatesOptimistically() = runTest {
+        val (repository) = ready()
+        var levelSeenByServer: Int? = null
+        server.on("players/cmd/volume_set") { args ->
+            sent += "volume_set" to args
+            levelSeenByServer = repository.player("kitchen").volumeLevel
+            Reply.Ok(null)
+        }
+        repository.setVolume("kitchen", 130)
+        val args = sent.single().second!!
+        assertEquals("kitchen", args["player_id"]!!.jsonPrimitive.content)
+        assertEquals(100, args["volume_level"]!!.jsonPrimitive.int)
+        assertEquals(100, levelSeenByServer)
+        assertEquals(100, repository.player("kitchen").volumeLevel)
+        repository.setVolume("kitchen", -5)
+        assertEquals(0, sent.last().second!!["volume_level"]!!.jsonPrimitive.int)
+    }
+
+    @Test fun failedCommandRestoresServerValue() = runTest {
+        val (repository) = ready()
+        server.on("players/cmd/volume_set") { Reply.Fail(11, "player command failed") }
+        val error = assertFailsWith<MaException> { repository.setVolume("kitchen", 60) }
+        assertEquals(11, error.errorCode)
+        assertEquals(20, repository.player("kitchen").volumeLevel)
+    }
+
+    @Test fun setMembersSendsBothLists() = runTest {
+        val (repository) = ready()
+        repository.setMembers("living", add = listOf("kitchen"), remove = listOf("patio"))
+        repository.setMembers("living")
+        val (command, args) = sent[0]
+        assertEquals("set_members", command)
+        assertEquals("living", args!!["target_player"]!!.jsonPrimitive.content)
+        assertEquals(listOf("kitchen"), args["player_ids_to_add"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("patio"), args["player_ids_to_remove"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(emptyList(), sent[1].second!!["player_ids_to_add"]!!.jsonArray)
+        assertEquals(emptyList(), sent[1].second!!["player_ids_to_remove"]!!.jsonArray)
+    }
+
+    @Test fun muteAndPlayPauseSendPlayerCommands() = runTest {
+        val (repository) = ready()
+        repository.setMuted("kitchen", false)
+        repository.playPause("living")
+        assertEquals(listOf("volume_mute", "play_pause"), sent.map { it.first })
+        assertEquals(false, sent[0].second!!["muted"]!!.jsonPrimitive.content.toBooleanStrict())
+        assertEquals("living", sent[1].second!!["player_id"]!!.jsonPrimitive.content)
+    }
+}

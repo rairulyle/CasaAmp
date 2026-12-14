@@ -69,8 +69,8 @@ import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
-import com.skullpluggery.casaamp.ui.common.KeyThrottle
-import com.skullpluggery.casaamp.ui.common.rememberKeyThrottle
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
+import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -87,7 +87,6 @@ private val controlIconSize = 20.dp
 private val pillIconSize = 18.dp
 private val levelTrackHeight = 4.dp
 private val levelNumberWidth = 32.dp
-private val confirmKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 class SpeakerActions(
     val select: (String) -> Unit,
@@ -401,14 +400,6 @@ private fun Modifier.leftOr(fallback: FocusRequester): Modifier {
     }
 }
 
-/* TV Surfaces ignore OK key repeats, so held volume buttons act on the repeats themselves, throttled. */
-private fun Modifier.repeatingClick(throttle: KeyThrottle, onClick: () -> Unit) =
-    onPreviewKeyEvent { event ->
-        if (event.key !in confirmKeys) return@onPreviewKeyEvent false
-        if (throttle.accepts(event)) onClick()
-        true
-    }
-
 @Composable
 private fun ControlButton(
     icon: ImageVector,
@@ -417,25 +408,16 @@ private fun ControlButton(
     modifier: Modifier = Modifier,
     repeats: Boolean = false,
     tint: Color? = null,
-) {
-    val throttle = rememberKeyThrottle(VOLUME_REPEAT_MILLIS)
-    val keys = if (repeats) Modifier.repeatingClick(throttle, onClick) else Modifier
-    Surface(
-        onClick = onClick,
-        modifier = modifier.then(keys).size(controlSize),
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
-        colors = CasaFocus.colors(),
-        border = CasaFocus.border(CasaSpace.pillShape),
-        scale = CasaFocus.scale,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = stringResource(label),
-            tint = tint ?: LocalContentColor.current,
-            modifier = Modifier.size(controlIconSize).align(Alignment.Center),
-        )
-    }
-}
+) = CasaIconButton(
+    icon = icon,
+    contentDescription = stringResource(label),
+    onClick = onClick,
+    size = controlSize,
+    iconSize = controlIconSize,
+    modifier = modifier,
+    tint = tint,
+    repeatIntervalMillis = VOLUME_REPEAT_MILLIS.takeIf { repeats },
+)
 
 @Composable
 private fun Pill(
@@ -444,30 +426,14 @@ private fun Pill(
     active: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
-        colors = CasaFocus.colors(),
-        border = CasaFocus.border(CasaSpace.pillShape),
-        scale = CasaFocus.scale,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
-            horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (active) CasaColors.playing else LocalContentColor.current,
-                modifier = Modifier.size(pillIconSize),
-            )
-            Text(text = stringResource(label), style = CasaType.caption, maxLines = 1)
-        }
-    }
-}
+) = CasaPill(
+    text = stringResource(label),
+    onClick = onClick,
+    modifier = modifier,
+    style = CasaType.caption,
+    icon = icon,
+    iconTint = if (active) CasaColors.playing else null,
+)
 
 private val previewSpeakers = listOf(
     SpeakerRow(

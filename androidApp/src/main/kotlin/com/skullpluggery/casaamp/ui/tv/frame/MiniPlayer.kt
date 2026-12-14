@@ -41,6 +41,7 @@ import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.ui.common.Artwork
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -177,22 +178,13 @@ private fun SpeakerButton(speaker: Player?, playing: Boolean, onClick: () -> Uni
 }
 
 @Composable
-private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.size(barHeight),
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
-        colors = CasaFocus.colors(),
-        border = CasaFocus.border(CasaSpace.pillShape),
-        scale = CasaFocus.scale,
-    ) {
-        Icon(
-            imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            contentDescription = stringResource(if (playing) R.string.action_pause else R.string.action_play),
-            modifier = Modifier.size(playPauseIconSize).align(Alignment.Center),
-        )
-    }
-}
+private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) = CasaIconButton(
+    icon = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+    contentDescription = stringResource(if (playing) R.string.action_pause else R.string.action_play),
+    onClick = onClick,
+    size = barHeight,
+    iconSize = playPauseIconSize,
+)
 
 internal val previewSpeaker = Player(playerId = "living", name = "Living Room")
 

@@ -1,8 +1,10 @@
 package com.skullpluggery.casaamp.core
 
 import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.api.ConnectionState
 import com.skullpluggery.casaamp.core.api.KtorSocketFactory
 import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -17,12 +19,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -84,6 +89,31 @@ class LiveServerSmokeTest {
             runCatching { socket.close() }
         }
         session.signOut()
+    }
+
+    @Test
+    fun realServerRejectsAnInvalidToken() = liveTest {
+        client.connect(ServerAddress.parse(url)!!)
+        try {
+            step("connect") { withTimeout(10.seconds) { client.state.filterIsInstance<ConnectionState.Connected>().first() } }
+            val code = step("auth") {
+                try {
+                    client.call(
+                        "auth",
+                        buildJsonObject {
+                            put("token", "casaamp-invalid-token")
+                            put("device_name", "casaamp-smoke-test")
+                        },
+                    )
+                    null
+                } catch (e: MaException) {
+                    e.errorCode
+                }
+            }
+            assertTrue(code == 20 || code == 23, "error code $code")
+        } finally {
+            client.disconnect()
+        }
     }
 
     private fun liveTest(block: suspend () -> Unit) = runBlocking { withTimeout(30.seconds) { block() } }

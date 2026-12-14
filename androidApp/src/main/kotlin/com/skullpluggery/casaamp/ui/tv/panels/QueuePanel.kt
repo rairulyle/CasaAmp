@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -186,6 +188,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
             val items = queue!!.items
             val current = items.indexOfFirst { it.queueItemId == queue.currentItemId }
             val neighbourOf = { index: Int -> (items.getOrNull(index + 1) ?: items.getOrNull(index - 1))?.queueItemId }
+            var playBlockedUntil by remember { mutableLongStateOf(0L) }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -210,13 +213,16 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                         canMoveDown = index < queue.total - 1,
                         focusRequested = focusTarget == id,
                         onFocusRequestHandled = { focusTarget = null },
-                        onPlay = { actions.play(id) },
+                        onPlay = { if (SystemClock.uptimeMillis() >= playBlockedUntil) actions.play(id) },
                         onPlayNext = {
                             focusTarget = neighbourOf(index)
                             actions.playNext(id)
                         },
                         onMove = { shift -> actions.move(id, shift) },
                         onRemove = {
+                            /* The OK press or key repeat that hit Remove can land on the row that takes focus next
+                               and would play it. */
+                            playBlockedUntil = SystemClock.uptimeMillis() + PLAY_AFTER_REMOVE_MILLIS
                             focusTarget = neighbourOf(index)
                             actions.remove(id)
                         },
@@ -241,6 +247,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
 }
 
 private const val MORE_KEY = "more"
+private const val PLAY_AFTER_REMOVE_MILLIS = 500L
 
 @Composable
 private fun RetryButton(onRetry: () -> Unit, modifier: Modifier = Modifier) =

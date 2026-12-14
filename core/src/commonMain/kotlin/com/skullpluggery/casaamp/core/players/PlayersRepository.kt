@@ -9,13 +9,17 @@ import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -23,22 +27,39 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlin.time.Duration.Companion.seconds
 
-/* Levels requested by volume_set commands still in flight, in send order, and the last level the
-   server reported meanwhile. Player events for earlier presses must not overwrite a newer request. */
-private data class VolumeRequests(val targets: List<Int>, val serverLevel: Int?)
+private val volumeMaskHold = 2.seconds
 
-class PlayersRepository(private val client: MaClient, session: MaSession, scope: CoroutineScope) {
+/* The last level requested for a player, shown over what the server reports until the server reports
+   that level or `volumeMaskHold` has passed since the last reply: a speaker can report the level of an
+   earlier press from a device callback that lands after the reply to a later one. */
+private data class VolumeMask(
+    val level: Int,
+    val serverLevel: Int?,
+    val inFlight: Int,
+    val request: Int,
+    val failed: Boolean = false,
+)
+
+class PlayersRepository(private val client: MaClient, session: MaSession, private val scope: CoroutineScope) {
     private val _players = MutableStateFlow<List<Player>>(emptyList())
     val players: StateFlow<List<Player>> = _players.asStateFlow()
-    private val volumeRequests = MutableStateFlow<Map<String, VolumeRequests>>(emptyMap())
+
+    /* Guards every write to `_players` together with `masks`, so a mask and the level it hides never disagree. */
+    private val lock = Mutex()
+    private val masks = mutableMapOf<String, VolumeMask>()
+    private var requests = 0
 
     init {
         scope.launch {
             session.state.collectLatest { state ->
                 when (state) {
                     is SessionState.Ready -> follow()
-                    is SessionState.SignedOut -> _players.value = emptyList()
+                    is SessionState.SignedOut -> lock.withLock {
+                        masks.clear()
+                        _players.value = emptyList()
+                    }
                     is SessionState.Connecting -> Unit
                 }
             }
@@ -47,19 +68,21 @@ class PlayersRepository(private val client: MaClient, session: MaSession, scope:
 
     suspend fun setVolume(playerId: String, level: Int) {
         val target = level.coerceIn(0, 100)
-        val shown = players.value.firstOrNull { it.playerId == playerId }?.volumeLevel
-        volumeRequests.update { all ->
-            val requests = all[playerId] ?: VolumeRequests(emptyList(), shown)
-            all + (playerId to requests.copy(targets = requests.targets + target))
+        val request = lock.withLock {
+            val previous = masks[playerId]
+            val shown = _players.value.firstOrNull { it.playerId == playerId }?.volumeLevel
+            val mask = VolumeMask(target, previous?.serverLevel ?: shown, (previous?.inFlight ?: 0) + 1, ++requests)
+            masks[playerId] = mask
+            showLevel(playerId, target)
+            mask.request
         }
-        updatePlayer(playerId) { it.copy(volumeLevel = target) }
+        var failed = true
         try {
             client.call("players/cmd/volume_set", playerArgs(playerId) { put("volume_level", target) })
-        } catch (e: Exception) {
-            settleVolume(playerId, target, failed = true)
-            throw e
+            failed = false
+        } finally {
+            withContext(NonCancellable) { settle(playerId, request, failed) }
         }
-        settleVolume(playerId, target, failed = false)
     }
 
     suspend fun setMuted(playerId: String, muted: Boolean) {
@@ -83,44 +106,57 @@ class PlayersRepository(private val client: MaClient, session: MaSession, scope:
 
     private suspend fun follow() = client.followSnapshot(
         "players/all",
-        onSnapshot = { reply -> _players.value = decodeList<Player>(reply).map(::withRequestedVolume) },
+        onSnapshot = { reply -> lock.withLock { _players.value = decodeList<Player>(reply).map(::masked) } },
         onEvent = ::apply,
     )
 
-    private fun apply(event: Incoming.Event) {
+    private suspend fun apply(event: Incoming.Event) {
         when (event.event) {
-            "player_added", "player_updated" ->
-                decodePlayer(event.data)?.let { upsert(withRequestedVolume(it)) }
-            "player_removed" -> event.objectId?.let { id -> _players.update { list -> list.filterNot { it.playerId == id } } }
+            "player_added", "player_updated" -> decodePlayer(event.data)?.let { player ->
+                lock.withLock { upsert(masked(player)) }
+            }
+            "player_removed" -> event.objectId?.let { id ->
+                lock.withLock { _players.update { list -> list.filterNot { it.playerId == id } } }
+            }
         }
     }
 
     private fun decodePlayer(data: JsonElement?): Player? =
         runCatching { maJson.decodeFromJsonElement(Player.serializer(), data as JsonObject) }.getOrNull()
 
-    private fun withRequestedVolume(player: Player): Player {
-        val requests = volumeRequests.updateAndGet { all ->
-            val pending = all[player.playerId] ?: return@updateAndGet all
-            all + (player.playerId to pending.copy(serverLevel = player.volumeLevel))
-        }[player.playerId]
-        val requested = requests?.targets?.lastOrNull() ?: return player
-        return player.copy(volumeLevel = requested)
+    private fun masked(player: Player): Player {
+        val mask = masks[player.playerId] ?: return player
+        if (player.volumeLevel == mask.level) {
+            masks.remove(player.playerId)
+            return player
+        }
+        masks[player.playerId] = mask.copy(serverLevel = player.volumeLevel)
+        return player.copy(volumeLevel = mask.level)
     }
 
-    private fun settleVolume(playerId: String, target: Int, failed: Boolean) {
-        var settled: VolumeRequests? = null
-        volumeRequests.update { all ->
-            val requests = all[playerId] ?: return@update all
-            val remaining = requests.copy(targets = requests.targets - target)
-            settled = remaining
-            if (remaining.targets.isEmpty()) all - playerId else all + (playerId to remaining)
-        }
-        val remaining = settled ?: return
+    private suspend fun settle(playerId: String, request: Int, failed: Boolean) = lock.withLock {
+        val mask = masks[playerId] ?: return@withLock
+        val settled = mask.copy(inFlight = mask.inFlight - 1, failed = mask.failed || (failed && request == mask.request))
         when {
-            remaining.targets.isNotEmpty() -> updatePlayer(playerId) { it.copy(volumeLevel = remaining.targets.last()) }
-            failed -> updatePlayer(playerId) { it.copy(volumeLevel = remaining.serverLevel) }
+            settled.inFlight > 0 -> masks[playerId] = settled
+            settled.failed -> unmask(playerId, settled)
+            else -> {
+                masks[playerId] = settled
+                scope.launch {
+                    delay(volumeMaskHold)
+                    lock.withLock { masks[playerId]?.takeIf { it.request == settled.request }?.let { unmask(playerId, it) } }
+                }
+            }
         }
     }
+
+    private fun unmask(playerId: String, mask: VolumeMask) {
+        masks.remove(playerId)
+        showLevel(playerId, mask.serverLevel)
+    }
+
+    private fun showLevel(playerId: String, level: Int?) =
+        _players.update { list -> list.map { if (it.playerId == playerId) it.copy(volumeLevel = level) else it } }
 
     private fun upsert(player: Player) = _players.update { list ->
         if (list.any { it.playerId == player.playerId }) {
@@ -129,9 +165,6 @@ class PlayersRepository(private val client: MaClient, session: MaSession, scope:
             list + player
         }
     }
-
-    private fun updatePlayer(playerId: String, change: (Player) -> Player) =
-        _players.update { list -> list.map { if (it.playerId == playerId) change(it) else it } }
 
     private fun playerArgs(playerId: String, extra: JsonObjectBuilder.() -> Unit = {}) =
         buildJsonObject {

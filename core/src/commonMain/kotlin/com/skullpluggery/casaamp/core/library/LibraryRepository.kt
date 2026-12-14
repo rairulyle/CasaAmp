@@ -1,0 +1,114 @@
+package com.skullpluggery.casaamp.core.library
+
+import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.decodeList
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+data class HomeRow(val itemId: String, val provider: String, val name: String, val subtitle: String?)
+
+data class SearchResults(
+    val artists: List<MediaItem>,
+    val albums: List<MediaItem>,
+    val tracks: List<MediaItem>,
+    val playlists: List<MediaItem>,
+    val radio: List<MediaItem>,
+) {
+    val isEmpty: Boolean
+        get() = artists.isEmpty() && albums.isEmpty() && tracks.isEmpty() && playlists.isEmpty() && radio.isEmpty()
+}
+
+enum class LibraryKind(val path: String) {
+    ARTISTS("artists"),
+    ALBUMS("albums"),
+    PLAYLISTS("playlists"),
+    TRACKS("tracks"),
+    RADIO("radios"),
+}
+
+@Serializable
+private data class RecommendationFolder(
+    @SerialName("item_id") val itemId: String,
+    val provider: String = "",
+    val name: String = "",
+    val subtitle: String? = null,
+    @SerialName("enabled_by_default") val enabledByDefault: Boolean = true,
+)
+
+private fun typePath(mediaType: MediaType): String = when (mediaType) {
+    MediaType.ARTIST -> LibraryKind.ARTISTS.path
+    MediaType.ALBUM -> LibraryKind.ALBUMS.path
+    MediaType.TRACK -> LibraryKind.TRACKS.path
+    MediaType.PLAYLIST -> LibraryKind.PLAYLISTS.path
+    MediaType.RADIO -> LibraryKind.RADIO.path
+    MediaType.FOLDER, MediaType.UNKNOWN -> throw IllegalArgumentException("no getter for $mediaType")
+}
+
+class LibraryRepository(private val client: MaClient) {
+    suspend fun homeRows(): List<HomeRow> =
+        decodeList<RecommendationFolder>(client.call("music/recommendations"))
+            .filter { it.enabledByDefault }
+            .map { HomeRow(it.itemId, it.provider, it.name, it.subtitle) }
+
+    suspend fun rowItems(row: HomeRow): List<MediaItem> =
+        items("music/recommendations/items") {
+            put("provider", row.provider)
+            put("item_id", row.itemId)
+        }.filter { it.mediaType != MediaType.FOLDER }
+
+    suspend fun library(kind: LibraryKind, offset: Int, limit: Int): List<MediaItem> =
+        items("music/${kind.path}/library_items") {
+            put("limit", limit)
+            put("offset", offset)
+            put("order_by", "sort_name")
+            if (kind == LibraryKind.ARTISTS) put("album_artists_only", true)
+        }
+
+    suspend fun search(query: String, limit: Int = 10): SearchResults {
+        val reply = client.call(
+            "music/search",
+            buildJsonObject {
+                put("search_query", query)
+                put("limit", limit)
+            },
+        ) as? JsonObject
+        fun group(key: String) = decodeList<MediaItem>(reply?.get(key))
+        return SearchResults(group("artists"), group("albums"), group("tracks"), group("playlists"), group("radio"))
+    }
+
+    suspend fun item(mediaType: MediaType, itemId: String, provider: String): MediaItem {
+        val reply = client.call("music/${typePath(mediaType)}/get", itemArgs(itemId, provider))
+        return maJson.decodeFromJsonElement(MediaItem.serializer(), reply ?: JsonNull)
+    }
+
+    suspend fun albumTracks(itemId: String, provider: String): List<MediaItem> =
+        children("music/albums/album_tracks", itemId, provider)
+
+    suspend fun artistAlbums(itemId: String, provider: String): List<MediaItem> =
+        children("music/artists/artist_albums", itemId, provider)
+
+    suspend fun artistTracks(itemId: String, provider: String): List<MediaItem> =
+        children("music/artists/artist_tracks", itemId, provider)
+
+    suspend fun playlistTracks(itemId: String, provider: String): List<MediaItem> =
+        children("music/playlists/playlist_tracks", itemId, provider)
+
+    private suspend fun children(command: String, itemId: String, provider: String): List<MediaItem> =
+        decodeList(client.call(command, itemArgs(itemId, provider)))
+
+    private suspend fun items(command: String, args: JsonObjectBuilder.() -> Unit): List<MediaItem> =
+        decodeList(client.call(command, buildJsonObject(args)))
+
+    private fun itemArgs(itemId: String, provider: String) = buildJsonObject {
+        put("item_id", itemId)
+        put("provider_instance_id_or_domain", provider)
+    }
+}

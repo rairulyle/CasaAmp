@@ -203,7 +203,7 @@ private fun Field(
             else -> false
         }
     }
-        .focusRing(CasaSpace.cardShape)
+        .focusRing(CasaSpace.cardShape, CasaFocus.FOCUSED_SCALE_WIDE)
         .background(if (focused) CasaColors.glassFocused else CasaColors.glass, CasaSpace.cardShape)
     val placeholderText = placeholder?.let { stringResource(it) }
     val decorator = TextFieldDecorator { innerTextField ->

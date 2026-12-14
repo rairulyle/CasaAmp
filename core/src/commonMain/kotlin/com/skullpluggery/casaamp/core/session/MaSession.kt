@@ -53,7 +53,7 @@ sealed interface SessionState {
     data class Ready(val server: ServerInfo, val username: String, val seq: Int, val baseUrl: String) : SessionState
 }
 
-enum class SignInError { INVALID_ADDRESS, UNREACHABLE, SERVER_TOO_OLD, WRONG_CREDENTIALS, BUSY }
+enum class SignInError { INVALID_ADDRESS, UNREACHABLE, SERVER_TOO_OLD, WRONG_CREDENTIALS, FAILED, BUSY }
 
 sealed interface SignInResult {
     data object Success : SignInResult
@@ -62,6 +62,7 @@ sealed interface SignInResult {
 
 private val connectTimeout = 10.seconds
 private val readyTimeout = 10.seconds
+private val logoutTimeout = 5.seconds
 private val tokenRejectedCodes = setOf(20, 23)
 
 private class SignInFailure(val error: SignInError) : Exception()
@@ -117,7 +118,7 @@ class MaSession(
 
     suspend fun signOut() {
         try {
-            client.call("auth/logout")
+            withTimeoutOrNull(logoutTimeout) { client.call("auth/logout") }
         } catch (_: MaException) {
         } catch (_: NotConnectedException) {
         } finally {
@@ -149,7 +150,7 @@ class MaSession(
             state.first { it is SessionState.Ready || it is SessionState.SignedOut }
         }
         return if (outcome is SessionState.SignedOut) {
-            SignInResult.Failed(SignInError.WRONG_CREDENTIALS)
+            SignInResult.Failed(SignInError.FAILED)
         } else {
             SignInResult.Success
         }
@@ -175,12 +176,13 @@ class MaSession(
         } catch (_: NotConnectedException) {
             throw SignInFailure(SignInError.UNREACHABLE)
         } catch (_: MaException) {
-            throw SignInFailure(SignInError.WRONG_CREDENTIALS)
+            throw SignInFailure(SignInError.FAILED)
         }
-        return reply
-            ?.takeIf { (it["success"] as? JsonPrimitive)?.booleanOrNull == true }
+        val success = (reply?.get("success") as? JsonPrimitive)?.booleanOrNull
+        if (success == false) throw SignInFailure(SignInError.WRONG_CREDENTIALS)
+        return reply?.takeIf { success == true }
             ?.let { (it["access_token"] as? JsonPrimitive)?.contentOrNull }
-            ?: throw SignInFailure(SignInError.WRONG_CREDENTIALS)
+            ?: throw SignInFailure(SignInError.FAILED)
     }
 
     private suspend fun abandon() = withContext(NonCancellable) {

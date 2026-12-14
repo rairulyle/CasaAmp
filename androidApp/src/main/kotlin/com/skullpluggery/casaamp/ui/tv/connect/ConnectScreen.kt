@@ -60,6 +60,7 @@ private fun SignInError.message(): Int? = when (this) {
     SignInError.UNREACHABLE -> R.string.error_unreachable
     SignInError.SERVER_TOO_OLD -> R.string.error_server_too_old
     SignInError.WRONG_CREDENTIALS -> R.string.error_wrong_credentials
+    SignInError.FAILED -> R.string.error_sign_in_failed
     SignInError.BUSY -> null
 }
 

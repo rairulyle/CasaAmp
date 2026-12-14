@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.session
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.ConnectionState
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,8 +47,8 @@ class MaSessionTest {
     private val settings = MapSettings()
     private val store = SettingsSessionStore(settings)
 
-    private fun TestScope.newSession() =
-        MaSession(MaClient(server, backgroundScope), store, "CasaAmp test", backgroundScope)
+    private fun TestScope.newSession(client: MaClient = MaClient(server, backgroundScope)) =
+        MaSession(client, store, "CasaAmp test", backgroundScope)
 
     @Test fun startsSignedOutWithNothingStored() = runTest {
         val session = newSession()
@@ -255,5 +256,75 @@ class MaSessionTest {
         val session = newSession()
         server.acceptLogin(); session.start(); session.signIn(" music.example.com/ ", "dev", "pw")
         assertEquals(URL, (session.state.value as SessionState.Ready).baseUrl)
+    }
+
+    @Test fun loginServerErrorIsFailedNotWrongCredentials() = runTest {
+        val session = newSession()
+        server.on("auth/login") { Reply.Fail(999, null) }
+        session.start()
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.signIn(URL, "dev", "pw"))
+        assertEquals(SessionState.SignedOut(), session.state.value)
+        assertNull(store.load())
+    }
+
+    @Test fun loginSuccessFalseIsWrongCredentials() = runTest {
+        val session = newSession()
+        server.on("auth/login") { Reply.Ok(buildJsonObject { put("success", false); put("error", "x") }) }
+        session.start()
+        assertEquals(SignInResult.Failed(SignInError.WRONG_CREDENTIALS), session.signIn(URL, "dev", "pw"))
+    }
+
+    @Test fun tokenRejectedRightAfterLoginIsFailed() = runTest {
+        val session = newSession()
+        server.acceptLogin(); server.on("auth") { Reply.Fail(23, "Invalid or expired token") }
+        session.start()
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.signIn(URL, "dev", "pw"))
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+    }
+
+    @Test fun signOutReturnsWhenServerIsSilent() = runTest {
+        val session = newSession()
+        server.acceptLogin(); server.on("auth/logout") { Reply.Silent }; session.start(); session.signIn(URL, "dev", "pw")
+        val before = currentTime
+        session.signOut()
+        assertEquals(5_000, currentTime - before)
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+        assertEquals(StoredSession(URL, "dev", null), store.load())
+    }
+
+    @Test fun signInCancelledByCallerLeavesSignedOutAndFree() = runTest {
+        val client = MaClient(server, backgroundScope)
+        val session = newSession(client)
+        server.on("auth/login") { Reply.Silent }; session.start()
+        val first = async { session.signIn(URL, "dev", "pw") }; runCurrent()
+        first.cancel(); runCurrent()
+        assertEquals(SessionState.SignedOut(), session.state.value)
+        assertEquals(ConnectionState.Disconnected, client.state.value)
+        server.acceptLogin()
+        assertEquals(SignInResult.Success, session.signIn(URL, "dev", "pw"))
+    }
+
+    @Test fun signOutWhileAuthInFlightEndsSignedOut() = runTest {
+        val session = newSession()
+        server.acceptLogin(); server.on("auth") { Reply.Silent }; session.start()
+        val signIn = async { session.signIn(URL, "dev", "pw") }; runCurrent()
+        session.signOut()
+        assertEquals(SignInResult.Failed(SignInError.FAILED), signIn.await())
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+        assertEquals(StoredSession(URL, "dev", null), store.load())
+        val opens = server.openCount
+        advanceTimeBy(60_000)
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+        assertEquals(opens, server.openCount)
+    }
+
+    @Test fun reconnectDuringLoginIsUnreachable() = runTest {
+        val session = newSession()
+        server.on("auth/login") { Reply.Silent }; session.start()
+        val signIn = async { session.signIn(URL, "dev", "pw") }; runCurrent()
+        server.drop(); runCurrent()
+        assertEquals(SignInResult.Failed(SignInError.UNREACHABLE), signIn.await())
+        assertEquals(SessionState.SignedOut(), session.state.value)
+        assertNull(store.load())
     }
 }

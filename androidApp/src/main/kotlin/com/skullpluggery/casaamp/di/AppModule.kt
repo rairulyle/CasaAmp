@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.di
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import com.russhwolf.settings.SharedPreferencesSettings
 import com.skullpluggery.casaamp.core.api.KtorSocketFactory
 import com.skullpluggery.casaamp.core.api.MaClient
@@ -42,7 +43,7 @@ val appModule = module {
         SettingsSessionStore(SharedPreferencesSettings(androidContext().getSharedPreferences("session", Context.MODE_PRIVATE)))
     }
     single { MaSession(get(), get(), deviceName = "CasaAmp on ${Build.MODEL}", scope = get()) }
-    single { ServerClock(get(), get(), get()) { System.currentTimeMillis() / 1000.0 } }
+    single { ServerClock(get(), get(), get()) { SystemClock.elapsedRealtime() / 1000.0 } }
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
     single {

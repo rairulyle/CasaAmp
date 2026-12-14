@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -24,11 +27,20 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.playback.defaultPlayOption
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
+import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
+import com.skullpluggery.casaamp.ui.common.theme.CasaColors
+import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
+import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
 import com.skullpluggery.casaamp.ui.tv.frame.MiniPlayer
@@ -75,8 +87,8 @@ private fun ConnectRoute() {
 private fun NavBackStack<NavKey>.navigate(destination: Destination) {
     val target = when (destination) {
         Destination.Home -> listOf(Destination.Home)
-        Destination.Settings -> listOf(Destination.Home, Destination.Settings)
-        Destination.NowPlaying -> this + destination
+        Destination.Search, Destination.Library, Destination.Settings -> listOf(Destination.Home, destination)
+        Destination.NowPlaying, is Destination.Item -> this + destination
     }
     if (target == this) return
     clear()
@@ -84,6 +96,14 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination) {
 }
 
 private enum class Panel { Queue, Speakers }
+
+/* An entry leaving with the pop transition is no longer on the back stack, so the section is remembered from when it opened. */
+private fun NavBackStack<NavKey>.railSectionOf(destination: Destination): Destination {
+    val stack = filterIsInstance<Destination>()
+    return stack.take(stack.indexOf(destination) + 1).lastOrNull { it in railSections } ?: Destination.Home
+}
+
+private val railSections = listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Settings)
 
 /* The control that opened a panel can leave the screen while the panel is open, and an unattached requester throws. */
 private fun FocusRequester.tryRequestFocus() = runCatching { requestFocus() }.getOrDefault(false)
@@ -120,7 +140,8 @@ private fun SignedInNavigation(
     val backStack = rememberNavBackStack(Destination.Home)
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
-        FramedRoute(playback, destination, navigate, { openPanel(Panel.Speakers, listOf(it)) }, content)
+        val section = remember(destination) { backStack.railSectionOf(destination) }
+        FramedRoute(playback, section, navigate, { openPanel(Panel.Speakers, listOf(it)) }, content)
     }
     NavDisplay(
         backStack = backStack,
@@ -130,7 +151,10 @@ private fun SignedInNavigation(
         popTransitionSpec = { fade() },
         predictivePopTransitionSpec = { fade() },
         entryProvider = entryProvider {
-            entry<Destination.Home> { framed(Destination.Home) { HomeScreen() } }
+            entry<Destination.Home> { framed(Destination.Home) { HomeRoute(playback, navigate) } }
+            entry<Destination.Search> { framed(Destination.Search) { TitleOnlyScreen(stringResource(R.string.search_title)) } }
+            entry<Destination.Library> { framed(Destination.Library) { TitleOnlyScreen(stringResource(R.string.library_title)) } }
+            entry<Destination.Item> { framed(it) { TitleOnlyScreen(it.name) } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute() } }
             entry<Destination.NowPlaying> {
                 NowPlayingRoute(
@@ -174,6 +198,40 @@ private fun FramedRoute(
             )
         },
         content = content,
+    )
+}
+
+@Composable
+private fun HomeRoute(playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
+    val viewModel = koinViewModel<HomeViewModel>()
+    val rows by viewModel.rows.collectAsStateWithLifecycle()
+    val baseUrl by viewModel.baseUrl.collectAsStateWithLifecycle()
+    HomeScreen(
+        rows = rows,
+        baseUrl = baseUrl,
+        onItem = { item -> openOrPlay(item, playback, onNavigate) },
+        onRetry = viewModel::retry,
+    )
+}
+
+private fun openOrPlay(item: MediaItem, playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
+    when (item.mediaType) {
+        MediaType.TRACK, MediaType.RADIO -> playback.playMedia(listOf(item.uri), defaultPlayOption(item.mediaType))
+        MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST ->
+            onNavigate(Destination.Item(item.mediaType, item.itemId, item.provider, item.name, item.art?.proxyId))
+        MediaType.FOLDER, MediaType.UNKNOWN -> Unit
+    }
+}
+
+@Composable
+private fun TitleOnlyScreen(title: String) {
+    Text(
+        text = title,
+        style = CasaType.screenTitle,
+        color = CasaColors.text,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = CasaSpace.control),
     )
 }
 

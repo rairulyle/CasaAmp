@@ -11,15 +11,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -30,10 +34,13 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
-import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 
 private enum class FrameArea { Content, MiniPlayer, Rail }
+
+/* Content that loads after the frame placed its first focus calls this once it has something to
+   focus. Focus moves into the content only if the user has not pressed a key since the frame appeared. */
+val LocalClaimContentFocus = staticCompositionLocalOf<() -> Unit> { {} }
 
 /* Each destination composes its own frame, so the area that last had focus is saved with the
    destination: coming back from Now Playing puts focus on the mini-player again. A new destination
@@ -51,12 +58,25 @@ fun BrowseFrame(
     val contentFocus = remember { FocusRequester() }
     val miniPlayerFocus = remember { FocusRequester() }
 
+    var keyPressed by remember { mutableStateOf(false) }
+    val claimContentFocus = remember {
+        { if (!keyPressed && focusedArea != FrameArea.Content) contentFocus.requestFocus() }
+    }
+
     InitialFocusEffect {
         val requesters = mapOf(FrameArea.Rail to railFocus, FrameArea.Content to contentFocus, FrameArea.MiniPlayer to miniPlayerFocus)
         (listOf(focusedArea) + FrameArea.entries).firstOrNull { requesters.getValue(it).requestFocus() }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(CasaColors.background)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CasaColors.background)
+            .onPreviewKeyEvent {
+                keyPressed = true
+                false
+            },
+    ) {
         banner()
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxSize().padding(start = RailCollapsedWidth)) {
@@ -65,9 +85,10 @@ fun BrowseFrame(
                         .weight(1f)
                         .fillMaxWidth()
                         .padding(top = CasaSpace.edgeVertical, end = CasaSpace.edgeHorizontal)
+                        .focusRestorer()
                         .area(FrameArea.Content, contentFocus) { focusedArea = it },
                 ) {
-                    content()
+                    CompositionLocalProvider(LocalClaimContentFocus provides claimContentFocus) { content() }
                 }
                 Box(
                     modifier = Modifier
@@ -124,7 +145,7 @@ private fun FramePreview(reconnecting: Boolean, speakerFound: Boolean = true, pl
                     onOpenSpeakers = {},
                 )
             },
-            content = { HomeScreen() },
+            content = {},
         )
     }
 }

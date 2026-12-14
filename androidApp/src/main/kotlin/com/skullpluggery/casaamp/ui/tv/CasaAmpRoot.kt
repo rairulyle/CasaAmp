@@ -40,7 +40,6 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
 import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
 import com.skullpluggery.casaamp.ui.tv.panels.QueuePanel
 import com.skullpluggery.casaamp.ui.tv.panels.SpeakerActions
-import com.skullpluggery.casaamp.ui.tv.panels.SpeakerEntry
 import com.skullpluggery.casaamp.ui.tv.panels.SpeakersPanel
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import org.koin.compose.koinInject
@@ -244,22 +243,7 @@ private fun QueuePanelRoute(visible: Boolean, playback: PlaybackViewModel, onClo
 
 @Composable
 private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, onClose: () -> Unit) {
-    val speakers by playback.speakers.collectAsStateWithLifecycle()
-    val selected by playback.selected.collectAsStateWithLifecycle()
-    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
-    val hasMusic = (nowPlaying?.queue?.itemCount ?: 0) > 0
-    val entries = speakers.map { player ->
-        val id = player.playerId
-        val grouped = playback.isGrouped(id)
-        SpeakerEntry(
-            player = player,
-            selected = id == selected?.playerId,
-            grouped = grouped,
-            groupable = grouped || playback.canGroup(id),
-            canMoveHere = hasMusic && player.available && id != selected?.playerId,
-            leaderName = player.syncedTo?.let { leader -> speakers.firstOrNull { it.playerId == leader }?.name },
-        )
-    }
+    val rows by playback.speakerRows.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         SpeakerActions(
             select = playback::select,
@@ -269,5 +253,5 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, on
             moveQueueTo = { id -> playback.act { moveQueueTo(id) } },
         )
     }
-    SpeakersPanel(visible = visible, speakers = entries, actions = actions, onClose = onClose)
+    SpeakersPanel(visible = visible, speakers = rows, actions = actions, onClose = onClose)
 }

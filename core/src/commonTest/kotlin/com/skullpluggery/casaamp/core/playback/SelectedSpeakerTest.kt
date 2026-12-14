@@ -543,6 +543,33 @@ class SelectedSpeakerTest {
         assertEquals(listOf("kitchen"), call.getValue("player_ids_to_remove").jsonArray.map { it.jsonPrimitive.content })
     }
 
+    @Test fun speakerRowsReflectSelectionGroupingAndStatus() = runTest {
+        val denPaused = """{"player_id":"den","name":"Den","playback_state":"paused"}"""
+        val bath = """{"player_id":"bath","name":"Bath"}"""
+        playersJson = players(LIVING_LEADING_KITCHEN, KITCHEN_SYNCED, denPaused, bath, Fixtures.PATIO)
+        val speaker = speaker()
+        val rows = speaker.speakerRows.value.associateBy { it.player.playerId }
+        assertEquals(listOf("bath", "den", "kitchen", "living", "patio"), speaker.speakerRows.value.map { it.player.playerId })
+
+        fun SpeakerRow.flags() = listOf(selected, grouped, canGroup, canReceiveQueue)
+        assertEquals(listOf(false, false, false, true), rows.getValue("bath").flags())
+        assertEquals(SpeakerStatus.Idle, rows.getValue("bath").status)
+        assertEquals(listOf(false, false, true, true), rows.getValue("den").flags())
+        assertEquals(SpeakerStatus.Paused, rows.getValue("den").status)
+        assertEquals(listOf(false, true, true, true), rows.getValue("kitchen").flags())
+        assertEquals(SpeakerStatus.Grouped("Living Room"), rows.getValue("kitchen").status)
+        assertEquals(listOf(true, false, false, false), rows.getValue("living").flags())
+        assertEquals(SpeakerStatus.Playing("Neon Rain"), rows.getValue("living").status)
+        assertEquals(listOf(false, false, false, false), rows.getValue("patio").flags())
+        assertEquals(SpeakerStatus.Unavailable, rows.getValue("patio").status)
+
+        speaker.select("den"); runCurrent()
+        val afterSelect = speaker.speakerRows.value.associateBy { it.player.playerId }
+        assertTrue(afterSelect.getValue("den").selected)
+        assertFalse(afterSelect.getValue("living").selected)
+        assertFalse(afterSelect.getValue("kitchen").grouped)
+    }
+
     @Test fun canGroupHonoursPlayerIdsAndProviderIds() = runTest {
         val patioAvailable = Fixtures.PATIO.replace("\"available\":false", "\"available\":true")
         playersJson = players(Fixtures.LIVING_ROOM, Fixtures.KITCHEN, patioAvailable)

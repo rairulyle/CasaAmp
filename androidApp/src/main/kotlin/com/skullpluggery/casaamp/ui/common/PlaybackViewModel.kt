@@ -30,6 +30,8 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
     val message: StateFlow<Int?> = _message.asStateFlow()
     private var messageTimer: Job? = null
 
+    fun position(): Double = speaker.position()
+
     fun act(block: suspend SelectedSpeaker.() -> Unit) {
         viewModelScope.launch {
             try {

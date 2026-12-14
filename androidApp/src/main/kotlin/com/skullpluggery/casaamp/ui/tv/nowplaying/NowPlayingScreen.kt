@@ -1,0 +1,285 @@
+package com.skullpluggery.casaamp.ui.tv.nowplaying
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.model.AudioFormat
+import com.skullpluggery.casaamp.core.model.PlayerQueue
+import com.skullpluggery.casaamp.core.model.RepeatMode
+import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.ui.common.Artwork
+import com.skullpluggery.casaamp.ui.common.formatTime
+import com.skullpluggery.casaamp.ui.common.qualityLabel
+import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.common.theme.CasaColors
+import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
+import com.skullpluggery.casaamp.ui.common.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
+import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
+
+private const val DETAILS_WIDTH_FRACTION = 0.4f
+private val placeholderArtSize = 200.dp
+private val badgeBorderWidth = 1.dp
+private val badgePaddingVertical = 2.dp
+
+class NowPlayingActions(
+    val playPause: () -> Unit,
+    val next: () -> Unit,
+    val previous: () -> Unit,
+    val skip: (Int) -> Unit,
+    val toggleShuffle: () -> Unit,
+    val cycleRepeat: () -> Unit,
+)
+
+@Composable
+fun NowPlayingScreen(
+    state: NowPlaying?,
+    position: () -> Double,
+    actions: NowPlayingActions,
+    onOpenQueue: () -> Unit,
+    onOpenSpeakers: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val track = state?.takeIf { it.title.isNotEmpty() }
+    val firstControlFocus = remember { FocusRequester() }
+    val speakerFocus = remember { FocusRequester() }
+
+    BackHandler(onBack = onBack)
+    InitialFocusEffect { firstControlFocus.requestFocus() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CasaColors.background),
+    ) {
+        if (track == null) {
+            NothingPlaying(
+                title = stringResource(if (state == null) R.string.mini_no_speakers else R.string.mini_nothing_playing),
+                speakerName = state?.player?.name.orEmpty(),
+                modifier = Modifier.align(Alignment.Center),
+            )
+        } else {
+            TrackDetails(
+                track = track,
+                position = position,
+                actions = actions,
+                controlsVisible = true,
+                playPauseFocus = firstControlFocus,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(DETAILS_WIDTH_FRACTION)
+                    .padding(start = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical, bottom = CasaSpace.edgeVertical),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = CasaSpace.edgeHorizontal, bottom = CasaSpace.edgeVertical),
+        ) {
+            SideButtons(
+                speakerName = state?.player?.name ?: stringResource(R.string.action_speakers),
+                modes = track?.queue?.takeIf { track.hasQueue }?.let { PlaybackModes(it.shuffleEnabled, it.repeatMode) },
+                showQueue = track == null || track.hasQueue,
+                speakerFocus = if (track == null) firstControlFocus else speakerFocus,
+                onOpenSpeakers = onOpenSpeakers,
+                onToggleShuffle = actions.toggleShuffle,
+                onCycleRepeat = actions.cycleRepeat,
+                onOpenQueue = onOpenQueue,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrackDetails(
+    track: NowPlaying,
+    position: () -> Double,
+    actions: NowPlayingActions,
+    controlsVisible: Boolean,
+    playPauseFocus: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    val duration = track.duration?.takeIf { it > 0 }
+    val elapsed = rememberPosition(position)
+    val barFocus = remember { FocusRequester() }
+    val seekable = controlsVisible && track.canSeek && duration != null
+    Column(modifier = modifier, verticalArrangement = Arrangement.Bottom) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
+            Artwork(
+                url = track.artUrl(ArtSize.S1024),
+                modifier = Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true),
+                shape = CasaSpace.largeArtShape,
+            )
+        }
+        Spacer(modifier = Modifier.height(CasaSpace.large))
+        Text(text = track.title, style = CasaType.hero, color = CasaColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (track.subtitle.isNotEmpty()) {
+            Text(
+                text = track.subtitle,
+                style = CasaType.rowTitle,
+                color = CasaColors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.height(CasaSpace.medium))
+        if (duration != null) {
+            ProgressBar(
+                position = elapsed,
+                duration = duration,
+                seekable = seekable,
+                onSkip = actions.skip,
+                down = playPauseFocus,
+                modifier = Modifier.focusRequester(barFocus),
+            )
+            Spacer(modifier = Modifier.height(CasaSpace.small))
+        }
+        TimeRow(
+            track = track,
+            elapsed = elapsed,
+            duration = duration,
+            controlsVisible = controlsVisible,
+            playPauseFocus = playPauseFocus,
+            up = if (seekable) barFocus else FocusRequester.Default,
+            actions = actions,
+        )
+    }
+}
+
+@Composable
+private fun TimeRow(
+    track: NowPlaying,
+    elapsed: State<Double>,
+    duration: Int?,
+    controlsVisible: Boolean,
+    playPauseFocus: FocusRequester,
+    up: FocusRequester,
+    actions: NowPlayingActions,
+) {
+    Box(modifier = Modifier.fillMaxWidth().height(TransportHeight)) {
+        if (duration != null) {
+            ElapsedTime(position = elapsed, modifier = Modifier.align(Alignment.CenterStart))
+            Text(
+                text = formatTime(duration.toDouble()),
+                style = CasaType.timecode,
+                color = CasaColors.textSecondary,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
+        AnimatedContent(
+            targetState = controlsVisible,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            contentAlignment = Alignment.Center,
+            label = "timeRowCentre",
+            modifier = Modifier.align(Alignment.Center),
+        ) { visible ->
+            if (visible) {
+                Transport(
+                    isPlaying = track.isPlaying,
+                    hasQueue = track.hasQueue,
+                    playPauseFocus = playPauseFocus,
+                    up = up,
+                    onPrevious = actions.previous,
+                    onPlayPause = actions.playPause,
+                    onNext = actions.next,
+                )
+            } else {
+                qualityLabel(track.audioFormat)?.let { QualityBadge(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QualityBadge(label: String) {
+    Text(
+        text = label,
+        style = CasaType.badge,
+        color = CasaColors.textSecondary,
+        modifier = Modifier
+            .border(badgeBorderWidth, CasaColors.track, CasaSpace.pillShape)
+            .padding(horizontal = CasaSpace.small, vertical = badgePaddingVertical),
+    )
+}
+
+@Composable
+private fun NothingPlaying(title: String, speakerName: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+    ) {
+        Artwork(url = null, modifier = Modifier.size(placeholderArtSize), shape = CasaSpace.largeArtShape)
+        Spacer(modifier = Modifier.height(CasaSpace.medium))
+        Text(text = title, style = CasaType.screenTitle, color = CasaColors.text, textAlign = TextAlign.Center)
+        if (speakerName.isNotEmpty()) {
+            Text(text = speakerName, style = CasaType.body, color = CasaColors.textSecondary)
+        }
+    }
+}
+
+private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {})
+
+private val previewTrack = previewNowPlaying.copy(
+    queue = PlayerQueue(queueId = "living", shuffleEnabled = true, repeatMode = RepeatMode.ALL),
+    audioFormat = AudioFormat(contentType = "flac", sampleRate = 48000, bitDepth = 24),
+)
+
+@Composable
+private fun NowPlayingPreview(state: NowPlaying?) {
+    CasaAmpTheme {
+        NowPlayingScreen(
+            state = state,
+            position = { 55.0 },
+            actions = previewActions,
+            onOpenQueue = {},
+            onOpenSpeakers = {},
+            onBack = {},
+        )
+    }
+}
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun NowPlayingControlsPreview() = NowPlayingPreview(previewTrack)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun NowPlayingNothingPreview() =
+    NowPlayingPreview(previewTrack.copy(title = "", subtitle = "", isPlaying = false))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun NowPlayingExternalPreview() = NowPlayingPreview(
+    previewTrack.copy(hasQueue = false, canSeek = false, queue = null, audioFormat = null),
+)

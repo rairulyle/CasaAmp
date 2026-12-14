@@ -163,4 +163,52 @@ class MaSessionTest {
         store.save(StoredSession(URL, "dev", null)); session.start(); runCurrent()
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
     }
+
+    @Test fun authTimeoutRetriesOnTheSameConnection() = runTest {
+        val session = newSession()
+        store.save(StoredSession(URL, "dev", "tok-1"))
+        var calls = 0
+        server.on("auth") { if (calls++ == 0) Reply.Silent else Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        session.start(); advanceTimeBy(30_000)
+        assertEquals(SessionState.Connecting(URL), session.state.value)
+        advanceTimeBy(1_001)
+        assertIs<SessionState.Ready>(session.state.value)
+        assertEquals(1, server.openCount)
+        assertEquals("tok-1", store.load()!!.token)
+    }
+
+    @Test fun unexpectedAuthErrorRetriesWithBackoff() = runTest {
+        val session = newSession()
+        store.save(StoredSession(URL, "dev", "tok-1"))
+        var calls = 0
+        server.on("auth") { if (calls++ < 2) Reply.Fail(999, "boom") else Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        session.start(); runCurrent()
+        assertEquals(SessionState.Connecting(URL), session.state.value)
+        advanceTimeBy(1_000 + 2_000 + 1)
+        assertIs<SessionState.Ready>(session.state.value)
+        assertEquals(3, calls)
+        assertEquals(1, server.openCount)
+    }
+
+    @Test fun signInReturnsSuccessWhenAuthStallsAfterLogin() = runTest {
+        val session = newSession()
+        server.on("auth/login") { Reply.Ok(buildJsonObject { put("success", true); put("access_token", "tok-1") }) }
+        server.on("auth") { Reply.Silent }
+        session.start()
+        assertEquals(SignInResult.Success, session.signIn(URL, "dev", "pw"))
+        assertEquals(10_000, currentTime)
+        assertEquals(SessionState.Connecting(URL), session.state.value)
+        assertEquals(StoredSession(URL, "dev", "tok-1"), store.load())
+    }
+
+    @Test fun droppedConnectionCancelsAuthRetry() = runTest {
+        val session = newSession()
+        store.save(StoredSession(URL, "dev", "tok-1"))
+        var calls = 0
+        server.on("auth") { if (calls++ == 0) Reply.Fail(999, "boom") else Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        session.start(); runCurrent()
+        server.drop(); advanceTimeBy(1_001)
+        assertEquals(2, (session.state.value as SessionState.Ready).seq)
+        assertEquals(2, calls)
+    }
 }

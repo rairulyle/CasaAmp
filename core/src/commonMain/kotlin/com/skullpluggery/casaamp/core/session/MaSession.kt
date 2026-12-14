@@ -5,10 +5,12 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.api.reconnectDelay
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +62,7 @@ sealed interface SignInResult {
 }
 
 private val connectTimeout = 10.seconds
+private val readyTimeout = 10.seconds
 private val tokenRejectedCodes = setOf(20, 23)
 
 private class SignInFailure(val error: SignInError) : Exception()
@@ -141,11 +144,13 @@ class MaSession(
                 current.value = session
             }
         }
-        val outcome = state.first { it is SessionState.Ready || it is SessionState.SignedOut }
-        return if (outcome is SessionState.Ready) {
-            SignInResult.Success
-        } else {
+        val outcome = withTimeoutOrNull(readyTimeout) {
+            state.first { it is SessionState.Ready || it is SessionState.SignedOut }
+        }
+        return if (outcome is SessionState.SignedOut) {
             SignInResult.Failed(SignInError.WRONG_CREDENTIALS)
+        } else {
+            SignInResult.Success
         }
     }
 
@@ -193,18 +198,26 @@ class MaSession(
     }
 
     private suspend fun authenticate(connection: ConnectionState.Connected, session: StoredSession) {
-        try {
-            client.call(
-                "auth",
-                buildJsonObject {
-                    put("token", session.token)
-                    put("device_name", deviceName)
-                },
-            )
-            publish(session, SessionState.Ready(connection.server, session.username, connection.seq))
-        } catch (e: MaException) {
-            if (e.errorCode in tokenRejectedCodes) lock.withLock { if (current.value === session) endSession(session) }
-        } catch (_: NotConnectedException) {
+        var attempt = 0
+        while (true) {
+            try {
+                client.call(
+                    "auth",
+                    buildJsonObject {
+                        put("token", session.token)
+                        put("device_name", deviceName)
+                    },
+                )
+                publish(session, SessionState.Ready(connection.server, session.username, connection.seq))
+                return
+            } catch (e: MaException) {
+                if (e.errorCode in tokenRejectedCodes) {
+                    lock.withLock { if (current.value === session) endSession(session) }
+                    return
+                }
+            } catch (_: NotConnectedException) {
+            }
+            delay(reconnectDelay(attempt++))
         }
     }
 

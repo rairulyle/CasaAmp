@@ -25,6 +25,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val URL = "https://music.example.com"
+private val HOME = ServerInfo("srv", "2.10.16", 65, "Home")
 
 private fun FakeMaServer.acceptLogin() {
     on("auth/login") {
@@ -174,7 +175,7 @@ class MaSessionTest {
         val session = newSession()
         server.acceptLogin(); session.start(); session.signIn(URL, "dev", "pw")
         server.drop(); runCurrent()
-        assertEquals(SessionState.Connecting(URL), session.state.value)
+        assertEquals(SessionState.Connecting(URL, HOME), session.state.value)
         advanceTimeBy(1_001)
         assertEquals(2, (session.state.value as SessionState.Ready).seq)
         assertEquals(2, server.received.count { it["command"]!!.jsonPrimitive.content == "auth" })
@@ -241,5 +242,18 @@ class MaSessionTest {
         server.drop(); advanceTimeBy(1_001)
         assertEquals(2, (session.state.value as SessionState.Ready).seq)
         assertEquals(2, calls)
+    }
+
+    @Test fun connectingKeepsLastServerAfterDrop() = runTest {
+        val session = newSession()
+        server.acceptLogin(); session.start(); session.signIn(URL, "dev", "pw")
+        server.drop(); runCurrent()
+        assertEquals(SessionState.Connecting(URL, HOME), session.state.value)
+    }
+
+    @Test fun readyCarriesBaseUrl() = runTest {
+        val session = newSession()
+        server.acceptLogin(); session.start(); session.signIn(" music.example.com/ ", "dev", "pw")
+        assertEquals(URL, (session.state.value as SessionState.Ready).baseUrl)
     }
 }

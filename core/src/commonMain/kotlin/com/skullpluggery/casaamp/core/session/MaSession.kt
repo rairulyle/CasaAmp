@@ -49,8 +49,8 @@ data class Prefill(val baseUrl: String, val username: String)
 
 sealed interface SessionState {
     data class SignedOut(val prefill: Prefill? = null) : SessionState
-    data class Connecting(val baseUrl: String) : SessionState
-    data class Ready(val server: ServerInfo, val username: String, val seq: Int) : SessionState
+    data class Connecting(val baseUrl: String, val server: ServerInfo? = null) : SessionState
+    data class Ready(val server: ServerInfo, val username: String, val seq: Int, val baseUrl: String) : SessionState
 }
 
 enum class SignInError { INVALID_ADDRESS, UNREACHABLE, SERVER_TOO_OLD, WRONG_CREDENTIALS, BUSY }
@@ -194,7 +194,7 @@ class MaSession(
         if (connection is ConnectionState.Connected) {
             authenticate(connection, session)
         } else {
-            publish(session, SessionState.Connecting(session.baseUrl))
+            publish(session) { SessionState.Connecting(session.baseUrl, lastServer()) }
         }
     }
 
@@ -209,7 +209,7 @@ class MaSession(
                         put("device_name", deviceName)
                     },
                 )
-                publish(session, SessionState.Ready(connection.server, session.username, connection.seq))
+                publish(session) { SessionState.Ready(connection.server, session.username, connection.seq, session.baseUrl) }
                 return
             } catch (e: MaException) {
                 if (e.errorCode in tokenRejectedCodes) {
@@ -222,8 +222,14 @@ class MaSession(
         }
     }
 
-    private suspend fun publish(session: StoredSession, state: SessionState) = lock.withLock {
-        if (current.value === session) _state.value = state
+    private suspend fun publish(session: StoredSession, state: () -> SessionState) = lock.withLock {
+        if (current.value === session) _state.value = state()
+    }
+
+    private fun lastServer(): ServerInfo? = when (val state = _state.value) {
+        is SessionState.Ready -> state.server
+        is SessionState.Connecting -> state.server
+        is SessionState.SignedOut -> null
     }
 
     private fun endSession(session: StoredSession?) {

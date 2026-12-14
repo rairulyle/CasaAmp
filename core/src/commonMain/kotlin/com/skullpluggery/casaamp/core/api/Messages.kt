@@ -12,7 +12,11 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-val maJson: Json = Json { ignoreUnknownKeys = true }
+val maJson: Json = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+    explicitNulls = false
+}
 
 @Serializable
 data class ServerInfo(

@@ -83,7 +83,7 @@ class HomeViewModel(
         if (!keepShown) shelves.value = Loadable.Loading
         val rows = attempt { loadRows() }
         if (rows == null) {
-            shelves.value = Loadable.Failed
+            if (!keepShown || !hasShownRows()) shelves.value = Loadable.Failed
             return@coroutineScope
         }
         val shown = (shelves.value as? Loadable.Ready)?.value.orEmpty().associate { it.row to it.items }
@@ -99,6 +99,8 @@ class HomeViewModel(
             }
         }
     }
+
+    private fun hasShownRows() = (visible(shelves.value) as? Loadable.Ready)?.value?.isNotEmpty() == true
 
     private suspend fun <T> attempt(block: suspend () -> T): T? = try {
         block()

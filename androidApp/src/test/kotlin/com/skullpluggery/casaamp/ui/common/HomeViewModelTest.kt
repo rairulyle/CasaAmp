@@ -182,6 +182,17 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun failedReloadKeepsShownRows() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        val shown = viewModel.rows.value
+        library.rows = { throw NotConnectedException() }
+
+        session.value = ready(2)
+        runCurrent()
+        assertEquals(shown, viewModel.rows.value)
+    }
+
+    @Test
     fun signingOutForgetsTheRows() = runTest(dispatcher) {
         val viewModel = viewModel()
 

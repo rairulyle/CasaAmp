@@ -1,0 +1,182 @@
+package com.skullpluggery.casaamp.core.api
+
+import com.skullpluggery.casaamp.core.server.ServerAddress
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.produceIn
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
+
+sealed interface ConnectionState {
+    data object Disconnected : ConnectionState
+    data class Connecting(val attempt: Int) : ConnectionState
+    data class Connected(val server: ServerInfo, val seq: Int) : ConnectionState
+}
+
+class MaException(val errorCode: Int, val details: String?) : Exception(details)
+class NotConnectedException : Exception()
+
+fun reconnectDelay(attempt: Int): Duration = if (attempt >= 4) 15.seconds else (1 shl attempt).seconds
+
+private val helloTimeout = 10.seconds
+
+class MaClient(
+    private val sockets: MaSocketFactory,
+    private val scope: CoroutineScope,
+    private val callTimeout: Duration = 30.seconds,
+) {
+    private class PendingCall(val reply: CompletableDeferred<JsonElement?>) {
+        val partials = mutableListOf<JsonArray>()
+    }
+
+    private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
+    val state: StateFlow<ConnectionState> = _state.asStateFlow()
+
+    private val _events = MutableSharedFlow<Incoming.Event>(extraBufferCapacity = 64)
+    val events: SharedFlow<Incoming.Event> = _events.asSharedFlow()
+
+    private var loop: Job? = null
+    private var seq = 0
+
+    /* Guards `open` and `pending` together: a pending call exists only while `open` is set, so a
+       call registered before a drop is always failed by it and a call made after sees no socket. */
+    private val lock = Mutex()
+    private var open: MaSocket? = null
+    private val pending = mutableMapOf<String, PendingCall>()
+
+    fun connect(address: ServerAddress) {
+        val previous = loop
+        loop = scope.launch {
+            previous?.cancelAndJoin()
+            runLoop(address.wsUrl)
+        }
+    }
+
+    fun disconnect() {
+        loop?.cancel()
+        _state.value = ConnectionState.Disconnected
+    }
+
+    suspend fun call(command: String, args: JsonObject? = null): JsonElement? {
+        val messageId = Uuid.random().toString()
+        val reply = CompletableDeferred<JsonElement?>()
+        val socket = lock.withLock { open?.also { pending[messageId] = PendingCall(reply) } }
+            ?: throw NotConnectedException()
+        try {
+            sendOrFail(socket, encodeCommand(messageId, command, args))
+            return withTimeout(callTimeout) { reply.await() }
+        } catch (_: TimeoutCancellationException) {
+            throw NotConnectedException()
+        } finally {
+            withContext(NonCancellable) { lock.withLock { pending.remove(messageId) } }
+        }
+    }
+
+    private suspend fun sendOrFail(socket: MaSocket, text: String) {
+        try {
+            socket.send(text)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            throw NotConnectedException()
+        }
+    }
+
+    private suspend fun runLoop(url: String) {
+        try {
+            var attempt = 0
+            while (true) {
+                _state.value = ConnectionState.Connecting(attempt)
+                if (attempt > 0) delay(reconnectDelay(attempt - 1))
+                attempt = if (runSession(url)) 1 else attempt + 1
+            }
+        } finally {
+            _state.value = ConnectionState.Disconnected
+        }
+    }
+
+    private suspend fun runSession(url: String): Boolean {
+        val socket = try {
+            sockets.open(url)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return false
+        }
+        var connected = false
+        try {
+            coroutineScope {
+                val frames = socket.incoming.mapNotNull(::parseIncoming).produceIn(this)
+                val hello = withTimeoutOrNull(helloTimeout) {
+                    frames.receiveAsFlow().filterIsInstance<Incoming.Hello>().firstOrNull()
+                }
+                if (hello == null) {
+                    frames.cancel()
+                    return@coroutineScope
+                }
+                lock.withLock { open = socket }
+                connected = true
+                _state.value = ConnectionState.Connected(hello.server, ++seq)
+                frames.receiveAsFlow().collect(::dispatch)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        } finally {
+            withContext(NonCancellable) {
+                lock.withLock {
+                    open = null
+                    pending.values.forEach { it.reply.completeExceptionally(NotConnectedException()) }
+                    pending.clear()
+                }
+                runCatching { socket.close() }
+            }
+        }
+        return connected
+    }
+
+    private suspend fun dispatch(frame: Incoming) {
+        when (frame) {
+            is Incoming.Event -> _events.emit(frame)
+            is Incoming.Result -> lock.withLock {
+                val call = pending[frame.messageId] ?: return@withLock
+                when {
+                    frame.partial -> (frame.result as? JsonArray)?.let(call.partials::add)
+                    call.partials.isEmpty() -> call.reply.complete(frame.result)
+                    else -> call.reply.complete(JsonArray(call.partials.flatten() + (frame.result as? JsonArray).orEmpty()))
+                }
+            }
+            is Incoming.Failure -> lock.withLock {
+                pending[frame.messageId]?.reply?.completeExceptionally(MaException(frame.errorCode, frame.details))
+            }
+            is Incoming.Hello -> Unit
+        }
+    }
+}

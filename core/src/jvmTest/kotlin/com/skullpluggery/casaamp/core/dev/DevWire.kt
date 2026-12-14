@@ -222,13 +222,13 @@ internal fun mappingJson(item: LibraryItem) = buildJsonObject {
     put("year", (item as? Album)?.year)
 }
 
-/* Summary items are what library_items sends by default: keys whose value would be null are left out,
-   provider_mappings is empty and metadata keeps only the images. */
+/* Summary items are what library_items sends by default: keys whose value would be null are left out
+   and metadata keeps only the images. */
 internal fun summaryJson(item: LibraryItem): JsonElement = buildJsonObject {
     putIdentity(item)
     put("available", true)
     put("favorite", false)
-    putJsonArray("provider_mappings") {}
+    putJsonArray("provider_mappings") { add(providerMappingJson(item)) }
     putJsonObject("metadata") { item.art?.let { art -> putJsonArray("images") { add(artJson(art)) } } }
     putDetails(item) { mappingJson(it) }
 }.withoutNulls()

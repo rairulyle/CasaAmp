@@ -10,6 +10,9 @@ import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,13 +41,12 @@ class PlayersRepository(private val client: MaClient, session: MaSession, scope:
         scope.launch {
             session.state.collectLatest { state ->
                 when (state) {
-                    is SessionState.Ready -> refresh()
+                    is SessionState.Ready -> follow()
                     is SessionState.SignedOut -> _players.value = emptyList()
                     is SessionState.Connecting -> Unit
                 }
             }
         }
-        scope.launch { client.events.collect(::apply) }
     }
 
     suspend fun setVolume(playerId: String, level: Int) {
@@ -83,15 +85,22 @@ class PlayersRepository(private val client: MaClient, session: MaSession, scope:
         client.call("players/cmd/play_pause", playerArgs(playerId))
     }
 
-    private suspend fun refresh() {
-        val reply = try {
-            client.call("players/all")
-        } catch (_: MaException) {
-            return
-        } catch (_: NotConnectedException) {
-            return
-        }
-        _players.value = decodeList<Player>(reply).map(::withRequestedVolume)
+    /* Events are subscribed to before the snapshot is requested and applied after it, in order, so an
+       event that lands while the snapshot is in flight is not overwritten by it. The session leaving
+       Ready cancels this, which drops every event still buffered. */
+    private suspend fun follow() = coroutineScope {
+        val events = Channel<Incoming.Event>(Channel.UNLIMITED)
+        launch(start = CoroutineStart.UNDISPATCHED) { client.events.collect(events::send) }
+        load()?.let { snapshot -> _players.value = snapshot.map(::withRequestedVolume) }
+        for (event in events) apply(event)
+    }
+
+    private suspend fun load(): List<Player>? = try {
+        decodeList<Player>(client.call("players/all"))
+    } catch (_: MaException) {
+        null
+    } catch (_: NotConnectedException) {
+        null
     }
 
     private fun apply(event: Incoming.Event) {

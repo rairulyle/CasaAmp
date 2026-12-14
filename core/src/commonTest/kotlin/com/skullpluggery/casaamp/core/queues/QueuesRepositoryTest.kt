@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.RepeatMode
+import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -178,10 +179,33 @@ class QueuesRepositoryTest {
         }
     }
 
+    @Test fun eventDuringRefetchIsNotLost() = runTest {
+        server.on("player_queues/all") { Reply.Silent }
+        val repository = ready().repository
+        event("queue_added", "den", """{"queue_id":"den","display_name":"Den"}""")
+        replyToLast("player_queues/all", queuesJson)
+        assertEquals(setOf("living", "kitchen", "den"), repository.queues.value.keys)
+    }
+
+    @Test fun eventsAfterSignOutAreIgnored() = runTest {
+        val ready = ready()
+        ready.signedIn.session.signOut(); runCurrent()
+        ready.signedIn.client.connect(ServerAddress.parse("https://music.example.com")!!); runCurrent()
+        event("queue_added", "den", """{"queue_id":"den","display_name":"Den"}""")
+        assertEquals(emptyMap(), ready.repository.queues.value)
+    }
+
     @Test fun clearsWhenSignedOut() = runTest {
         val ready = ready()
         ready.signedIn.session.signOut(); runCurrent()
         assertEquals(emptyMap(), ready.repository.queues.value)
+    }
+
+    private suspend fun TestScope.replyToLast(command: String, resultJson: String) {
+        val messageId = server.received.last { it["command"]?.jsonPrimitive?.content == command }
+            .getValue("message_id").jsonPrimitive.content
+        server.push("""{"message_id":"$messageId","result":$resultJson}""")
+        runCurrent()
     }
 
     private fun args(build: JsonObjectBuilder.() -> Unit) = buildJsonObject(build)

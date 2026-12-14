@@ -13,6 +13,9 @@ import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -46,13 +49,12 @@ class QueuesRepository(
         scope.launch {
             session.state.collectLatest { state ->
                 when (state) {
-                    is SessionState.Ready -> refresh()
+                    is SessionState.Ready -> follow()
                     is SessionState.SignedOut -> _queues.value = emptyMap()
                     is SessionState.Connecting -> Unit
                 }
             }
         }
-        scope.launch { client.events.collect(::apply) }
     }
 
     suspend fun items(queueId: String, offset: Int, limit: Int = 500): List<QueueItem> =
@@ -110,15 +112,19 @@ class QueuesRepository(
         client.call("player_queues/$name", queueArgs(queueId, extra))
     }
 
-    private suspend fun refresh() {
-        val reply = try {
-            client.call("player_queues/all")
-        } catch (_: MaException) {
-            return
-        } catch (_: NotConnectedException) {
-            return
-        }
-        _queues.value = decodeList<PlayerQueue>(reply).associateBy { it.queueId }
+    private suspend fun follow() = coroutineScope {
+        val events = Channel<Incoming.Event>(Channel.UNLIMITED)
+        launch(start = CoroutineStart.UNDISPATCHED) { client.events.collect(events::send) }
+        load()?.let { snapshot -> _queues.value = snapshot.associateBy { it.queueId } }
+        for (event in events) apply(event)
+    }
+
+    private suspend fun load(): List<PlayerQueue>? = try {
+        decodeList<PlayerQueue>(client.call("player_queues/all"))
+    } catch (_: MaException) {
+        null
+    } catch (_: NotConnectedException) {
+        null
     }
 
     private fun apply(event: Incoming.Event) {

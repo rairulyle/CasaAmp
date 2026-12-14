@@ -32,6 +32,8 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.kotlin.test.junit)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.ktor.server.cio)
+            implementation(libs.ktor.server.websockets)
         }
     }
 }

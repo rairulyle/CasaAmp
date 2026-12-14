@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.playback
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.Fixtures
 import com.skullpluggery.casaamp.core.api.FakeMaServer
+import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
@@ -25,6 +26,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -301,6 +303,26 @@ class SelectedSpeakerTest {
         speaker.skip(10)
         speaker.skip(-5)
         assertEquals(listOf(60, 70, 65), seekPositions())
+    }
+
+    @Test fun skipAfterAFailedSeekUsesTheLivePosition() = runTest {
+        var failing = true
+        server.on("player_queues/seek") { args ->
+            sent += "player_queues/seek" to args
+            if (failing) Reply.Fail(999, "busy").also { failing = false } else Reply.Ok(null)
+        }
+        val speaker = speaker()
+        assertFailsWith<MaException> { speaker.skip(10) }
+        speaker.skip(10)
+        assertEquals(listOf(60, 60), seekPositions())
+    }
+
+    @Test fun skipLongAfterTheLastOneUsesTheLivePosition() = runTest {
+        val speaker = speaker()
+        speaker.skip(10)
+        advanceTimeBy(3_000)
+        speaker.skip(10)
+        assertEquals(listOf(60, 63), seekPositions())
     }
 
     @Test fun skipTargetResetsWhenTheServerReportsANewPosition() = runTest {

@@ -48,6 +48,7 @@ class SelectedSpeaker(
 ) {
     private val chosenId = MutableStateFlow(settings.getStringOrNull(SELECTED_PLAYER_KEY))
     private val transport = Transport(players, queues, clock)
+    private val mutes = InFlight<Boolean>()
 
     val speakers: StateFlow<List<Player>> = players.players
         .map { all -> all.filter(::isListed).sortedWith(byName) }
@@ -147,7 +148,7 @@ class SelectedSpeaker(
     suspend fun toggleMuted(playerId: String) {
         if (selected.value == null) return
         val player = player(playerId) ?: return
-        players.setMuted(playerId, !(player.volumeMuted ?: false))
+        mutes.send(playerId, player.volumeMuted ?: false, Boolean::not) { players.setMuted(playerId, it) }
     }
 
     fun canGroup(playerId: String): Boolean = canJoin(groupTarget(), player(playerId))

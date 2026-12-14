@@ -209,6 +209,45 @@ class PlayersRepositoryTest {
         runCurrent()
     }
 
+    @Test fun eventAfterTheReplyDoesNotStepBack() = runTest {
+        playersJson = "[${kitchenAt(40)}]"
+        val (repository) = ready()
+        listOf(45, 50, 55).forEach { level -> launch { repository.setVolume("kitchen", level) } }
+        runCurrent()
+        assertEquals(3, volumeCommandIds().size)
+        event("player_updated", "kitchen", kitchenAt(45))
+        assertEquals(55, repository.player("kitchen").volumeLevel)
+        event("player_updated", "kitchen", kitchenAt(50))
+        assertEquals(55, repository.player("kitchen").volumeLevel)
+        event("player_updated", "kitchen", kitchenAt(55))
+        assertEquals(55, repository.player("kitchen").volumeLevel)
+        event("player_updated", "kitchen", kitchenAt(30))
+        assertEquals(30, repository.player("kitchen").volumeLevel)
+    }
+
+    @Test fun maskLiftsTwoSecondsAfterTheLastReply() = runTest {
+        val (repository) = ready()
+        repository.setVolume("kitchen", 50)
+        advanceTimeBy(1_000)
+        repository.setVolume("kitchen", 55)
+        event("player_updated", "kitchen", kitchenAt(54))
+        advanceTimeBy(1_900); runCurrent()
+        assertEquals(55, repository.player("kitchen").volumeLevel)
+        advanceTimeBy(200); runCurrent()
+        assertEquals(54, repository.player("kitchen").volumeLevel)
+    }
+
+    @Test fun requestedVolumeSurvivesARefetch() = runTest {
+        val (repository) = ready()
+        repository.setVolume("kitchen", 55)
+        server.drop(); advanceTimeBy(1_001); runCurrent()
+        assertEquals(2, allCalls())
+        assertEquals(55, repository.player("kitchen").volumeLevel)
+        event("player_updated", "kitchen", kitchenAt(55))
+        event("player_updated", "kitchen", kitchenAt(35))
+        assertEquals(35, repository.player("kitchen").volumeLevel)
+    }
+
     private fun kitchenAt(level: Int) = Fixtures.KITCHEN.replace("\"volume_level\":20", "\"volume_level\":$level")
 
     private fun volumeCommandIds() = server.received

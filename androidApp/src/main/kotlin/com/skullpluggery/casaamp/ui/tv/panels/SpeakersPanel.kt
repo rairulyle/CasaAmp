@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -70,6 +69,8 @@ import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
+import com.skullpluggery.casaamp.ui.common.KeyThrottle
+import com.skullpluggery.casaamp.ui.common.rememberKeyThrottle
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -398,16 +399,10 @@ private fun Modifier.leftOr(fallback: FocusRequester): Modifier {
 }
 
 /* TV Surfaces ignore OK key repeats, so held volume buttons act on the repeats themselves, throttled. */
-private fun Modifier.repeatingClick(lastAt: () -> Long, setLastAt: (Long) -> Unit, onClick: () -> Unit) =
+private fun Modifier.repeatingClick(throttle: KeyThrottle, onClick: () -> Unit) =
     onPreviewKeyEvent { event ->
         if (event.key !in confirmKeys) return@onPreviewKeyEvent false
-        if (event.type == KeyEventType.KeyDown) {
-            val native = event.nativeKeyEvent
-            if (native.repeatCount == 0 || native.eventTime - lastAt() >= VOLUME_REPEAT_MILLIS) {
-                setLastAt(native.eventTime)
-                onClick()
-            }
-        }
+        if (throttle.accepts(event)) onClick()
         true
     }
 
@@ -420,12 +415,8 @@ private fun ControlButton(
     repeats: Boolean = false,
     tint: Color? = null,
 ) {
-    val lastAt = remember { mutableLongStateOf(0L) }
-    val keys = if (repeats) {
-        Modifier.repeatingClick({ lastAt.longValue }, { lastAt.longValue = it }, onClick)
-    } else {
-        Modifier
-    }
+    val throttle = rememberKeyThrottle(VOLUME_REPEAT_MILLIS)
+    val keys = if (repeats) Modifier.repeatingClick(throttle, onClick) else Modifier
     Surface(
         onClick = onClick,
         modifier = modifier.then(keys).size(controlSize),

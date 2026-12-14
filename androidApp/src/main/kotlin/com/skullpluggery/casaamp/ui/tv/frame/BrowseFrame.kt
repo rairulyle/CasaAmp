@@ -11,18 +11,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,9 +29,9 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
-import kotlinx.coroutines.flow.first
 
 private enum class FrameArea { Content, MiniPlayer, Rail }
 
@@ -54,13 +51,9 @@ fun BrowseFrame(
     val contentFocus = remember { FocusRequester() }
     val miniPlayerFocus = remember { FocusRequester() }
 
-    val window = LocalWindowInfo.current
-    LaunchedEffect(Unit) {
-        // Focus given before the window has focus is replaced by the default focus when it gets it.
-        snapshotFlow { window.isWindowFocused }.first { it }
-        val order = listOf(focusedArea) + FrameArea.entries
+    InitialFocusEffect {
         val requesters = mapOf(FrameArea.Rail to railFocus, FrameArea.Content to contentFocus, FrameArea.MiniPlayer to miniPlayerFocus)
-        order.firstOrNull { requesters.getValue(it).requestFocus() }
+        (listOf(focusedArea) + FrameArea.entries).firstOrNull { requesters.getValue(it).requestFocus() }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(CasaColors.background)) {

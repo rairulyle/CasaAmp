@@ -20,6 +20,7 @@
     <string name="home_empty">Your music will show here.</string>
     <string name="mini_nothing_playing">Nothing playing</string>
     <string name="mini_no_speakers">No speakers found</string>
+    <string name="mini_no_speaker_available">No speaker available</string>
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
     <string name="action_previous">Previous</string>

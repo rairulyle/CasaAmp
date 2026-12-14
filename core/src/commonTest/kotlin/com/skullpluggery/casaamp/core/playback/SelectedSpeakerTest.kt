@@ -388,6 +388,39 @@ class SelectedSpeakerTest {
         assertEquals(5, speaker.queueList.value!!.total)
     }
 
+    @Test fun staleVolumeEventsDoNotStepBack() = runTest {
+        fun kitchenAt(level: Int) = Fixtures.KITCHEN.replace("\"volume_level\":20", "\"volume_level\":$level")
+        playersJson = players(Fixtures.LIVING_ROOM, kitchenAt(40))
+        server.on("players/cmd/volume_set") { args ->
+            sent += "players/cmd/volume_set" to args
+            Reply.Silent
+        }
+        val stack = stack()
+        val speaker = stack.speaker
+        speaker.select("kitchen"); runCurrent()
+        fun shown() = stack.players.players.value.first { it.playerId == "kitchen" }.volumeLevel to
+            speaker.selected.value?.volumeLevel
+
+        repeat(3) { launch { speaker.changeVolume("kitchen", 5) } }
+        runCurrent()
+        assertEquals(listOf(45, 50, 55), volumesSent())
+        assertEquals(55 to 55, shown())
+        event("player_updated", "kitchen", kitchenAt(45))
+        assertEquals(55 to 55, shown())
+        event("player_updated", "kitchen", kitchenAt(50))
+        assertEquals(55 to 55, shown())
+
+        event("player_updated", "kitchen", kitchenAt(55))
+        server.received
+            .filter { it["command"]?.jsonPrimitive?.content == "players/cmd/volume_set" }
+            .map { it.getValue("message_id").jsonPrimitive.content }
+            .forEach { server.push("""{"message_id":"$it","result":null}""") }
+        runCurrent()
+        assertEquals(55 to 55, shown())
+        event("player_updated", "kitchen", kitchenAt(30))
+        assertEquals(30 to 30, shown())
+    }
+
     @Test fun quickVolumePressesAccumulate() = runTest {
         val kitchenAt40 = Fixtures.KITCHEN.replace("\"volume_level\":20", "\"volume_level\":40")
         playersJson = players(Fixtures.LIVING_ROOM, kitchenAt40, Fixtures.PATIO)

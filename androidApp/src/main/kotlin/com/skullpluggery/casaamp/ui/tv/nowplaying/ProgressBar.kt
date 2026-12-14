@@ -25,13 +25,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.ui.common.formatTime
+import com.skullpluggery.casaamp.ui.common.rememberKeyThrottle
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
@@ -40,6 +39,7 @@ import kotlinx.coroutines.delay
 
 const val SKIP_SECONDS = 10
 private const val TICK_MILLIS = 250L
+private const val SKIP_REPEAT_MILLIS = 300L
 private val barHeight = 24.dp
 private val trackHeight = 4.dp
 private val trackHeightFocused = 8.dp
@@ -68,6 +68,7 @@ fun ProgressBar(
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) CasaFocus.FOCUSED_SCALE_WIDE else 1f, label = "barScale")
+    val throttle = rememberKeyThrottle(SKIP_REPEAT_MILLIS)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -87,7 +88,7 @@ fun ProgressBar(
                     Key.DirectionRight -> SKIP_SECONDS
                     else -> return@onKeyEvent false
                 }
-                if (event.type == KeyEventType.KeyDown) onSkip(step)
+                if (throttle.accepts(event)) onSkip(step)
                 true
             }
             .focusable()

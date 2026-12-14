@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
+import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
@@ -16,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
 val appModule = module {
@@ -32,4 +34,5 @@ val appModule = module {
         SettingsSessionStore(SharedPreferencesSettings(androidContext().getSharedPreferences("session", Context.MODE_PRIVATE)))
     }
     single { MaSession(get(), get(), deviceName = "CasaAmp on ${Build.MODEL}", scope = get()) }
+    viewModelOf(::ConnectViewModel)
 }

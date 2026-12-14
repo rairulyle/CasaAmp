@@ -399,6 +399,23 @@ class SelectedSpeakerTest {
         assertEquals("true", sentArgs("player_queues/shuffle").single().string("shuffle_enabled"))
     }
 
+    @Test fun quickTogglesBuildOnTheValueInFlight() = runTest {
+        listOf("player_queues/shuffle", "player_queues/repeat", "players/cmd/volume_mute").forEach { command ->
+            server.on(command) { args ->
+                sent += command to args
+                Reply.Silent
+            }
+        }
+        val speaker = speaker()
+        repeat(2) { backgroundScope.launch { speaker.toggleShuffle() } }
+        repeat(3) { backgroundScope.launch { speaker.cycleRepeat() } }
+        repeat(2) { backgroundScope.launch { speaker.toggleMuted("kitchen") } }
+        runCurrent()
+        assertEquals(listOf("true", "false"), sentArgs("player_queues/shuffle").map { it.string("shuffle_enabled") })
+        assertEquals(listOf("one", "off", "all"), sentArgs("player_queues/repeat").map { it.string("repeat_mode") })
+        assertEquals(listOf("false", "true"), sentArgs("players/cmd/volume_mute").map { it.string("muted") })
+    }
+
     @Test fun positionAdvancesWithTheClock() = runTest {
         val speaker = speaker()
         assertEquals(50.0, speaker.position(), 1e-6)

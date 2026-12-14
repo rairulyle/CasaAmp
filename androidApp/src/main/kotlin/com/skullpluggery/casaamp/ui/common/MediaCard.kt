@@ -73,8 +73,6 @@ private val playIconSize = 22.dp
 private val skeletonTitleWidth = 220.dp
 private const val SKELETON_CARDS = 7
 
-/* Room around each card for the focus ring and scale, which a lazy row would otherwise clip. */
-private val shelfFocusRoom = 12.dp
 private val nextCardPeek = 96.dp
 
 private val MediaItem.playsOnClick get() = mediaType == MediaType.TRACK || mediaType == MediaType.RADIO
@@ -167,7 +165,7 @@ fun MediaShelf(
     val restoreTarget = restoreIndex.coerceAtMost(items.lastIndex)
     val density = LocalDensity.current
     val spec = remember(density) {
-        with(density) { KeepInViewSpec(shelfFocusRoom.toPx(), nextCardPeek.toPx()) }
+        with(density) { KeepInViewSpec(CasaSpace.control.toPx(), nextCardPeek.toPx()) }
     }
     Column(modifier = modifier) {
         ShelfTitle(title)
@@ -179,7 +177,8 @@ fun MediaShelf(
                     .onFocusChanged { if (!it.hasFocus) focused.index?.let { restoreIndex = it } }
                     .focusRestorer(lastFocused)
                     .focusGroup(),
-                contentPadding = PaddingValues(horizontal = shelfFocusRoom, vertical = shelfFocusRoom),
+                // Room for the focus ring and scale, which a lazy row would otherwise clip.
+                contentPadding = PaddingValues(CasaSpace.control),
                 horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
             ) {
                 itemsIndexed(items, key = { _, item -> item.uri }, contentType = { _, _ -> "card" }) { index, item ->
@@ -203,7 +202,7 @@ fun MediaShelf(
 
 /* Where a shelf's cards start below its top: a fixed title height keeps it exact whatever the font metrics. */
 @Composable
-fun mediaShelfCardTop(): Dp = shelfTitleHeight() + shelfFocusRoom
+fun mediaShelfCardTop(): Dp = shelfTitleHeight() + CasaSpace.control
 
 @Composable
 private fun shelfTitleHeight(): Dp = with(LocalDensity.current) { CasaType.rowTitle.lineHeight.toDp() }
@@ -216,7 +215,7 @@ private fun ShelfTitle(title: String) {
         color = CasaColors.text,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(horizontal = shelfFocusRoom).height(shelfTitleHeight()),
+        modifier = Modifier.padding(horizontal = CasaSpace.control).height(shelfTitleHeight()),
     )
 }
 
@@ -233,14 +232,14 @@ fun SkeletonShelf(title: String?, modifier: Modifier = Modifier) {
             ShelfTitle(title)
         } else {
             Box(
-                modifier = Modifier.padding(horizontal = shelfFocusRoom).height(shelfTitleHeight()),
+                modifier = Modifier.padding(horizontal = CasaSpace.control).height(shelfTitleHeight()),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Box(modifier = Modifier.size(skeletonTitleWidth, CasaSpace.large * 0.75f).background(CasaColors.glass, CasaSpace.cardShape))
             }
         }
         Row(
-            modifier = Modifier.padding(shelfFocusRoom),
+            modifier = Modifier.padding(CasaSpace.control),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
         ) {
             repeat(SKELETON_CARDS) {

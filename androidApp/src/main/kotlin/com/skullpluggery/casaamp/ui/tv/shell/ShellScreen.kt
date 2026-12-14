@@ -9,10 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -32,16 +29,13 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 @Composable
 fun ShellScreen(state: SessionState, onSignOut: () -> Unit) {
     val ready = state as? SessionState.Ready
-    var lastReady by remember { mutableStateOf(ready) }
-    LaunchedEffect(ready) {
-        if (ready != null) lastReady = ready
-    }
-    val shown = ready ?: lastReady
+    val connecting = state as? SessionState.Connecting
+    val server = ready?.server ?: connecting?.server
     val signOut = remember { FocusRequester() }
     LaunchedEffect(Unit) { signOut.requestFocus() }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (state is SessionState.Connecting) {
+        if (connecting != null) {
             Text(
                 text = stringResource(R.string.shell_reconnecting),
                 style = MaterialTheme.typography.titleMedium,
@@ -58,12 +52,11 @@ fun ShellScreen(state: SessionState, onSignOut: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                text = shown?.let { it.server.name ?: stringResource(R.string.app_name) }
-                    ?: (state as? SessionState.Connecting)?.baseUrl.orEmpty(),
+                text = server?.let { it.name ?: stringResource(R.string.app_name) } ?: connecting?.baseUrl.orEmpty(),
                 style = MaterialTheme.typography.displaySmall,
             )
-            shown?.let {
-                Text(text = it.server.serverVersion, style = MaterialTheme.typography.titleMedium)
+            server?.let { Text(text = it.serverVersion, style = MaterialTheme.typography.titleMedium) }
+            ready?.let {
                 Text(
                     text = stringResource(R.string.shell_signed_in_as, it.username),
                     style = MaterialTheme.typography.bodyLarge,
@@ -90,8 +83,10 @@ private fun ShellPreview(state: SessionState) {
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ShellReadyPreview() = ShellPreview(SessionState.Ready(previewServer, username = "listener", seq = 1))
+private fun ShellReadyPreview() = ShellPreview(
+    SessionState.Ready(previewServer, username = "listener", seq = 1, baseUrl = "https://music.example.com"),
+)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ShellConnectingPreview() = ShellPreview(SessionState.Connecting("https://music.example.com"))
+private fun ShellConnectingPreview() = ShellPreview(SessionState.Connecting("https://music.example.com", previewServer))

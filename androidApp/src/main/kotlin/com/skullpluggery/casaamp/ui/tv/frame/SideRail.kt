@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,6 +35,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -48,7 +51,8 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 
 val RailCollapsedWidth = 96.dp
-private val railStart = 24.dp
+private val railStart = CasaSpace.large
+private val railIconSize = 24.dp
 
 private class RailItem(val destination: Destination, val icon: ImageVector, @StringRes val label: Int)
 
@@ -63,8 +67,10 @@ fun SideRail(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var railWidth by remember { mutableIntStateOf(0) }
     Box(modifier = modifier.fillMaxHeight()) {
         AnimatedVisibility(visible = expanded, enter = fadeIn(), exit = fadeOut()) {
+            val opaqueUntil = railWidth + with(LocalDensity.current) { railStart.toPx() }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -73,6 +79,7 @@ fun SideRail(
                             0f to CasaColors.background,
                             0.3f to CasaColors.background.copy(alpha = 0.9f),
                             1f to CasaColors.background.copy(alpha = 0.6f),
+                            startX = opaqueUntil,
                         ),
                     ),
             )
@@ -80,6 +87,7 @@ fun SideRail(
         Column(
             modifier = Modifier
                 .fillMaxHeight()
+                .onSizeChanged { railWidth = it.width }
                 .onFocusChanged { expanded = it.hasFocus }
                 .focusRestorer(selectedFocus)
                 .focusGroup()
@@ -122,8 +130,8 @@ private fun RailEntry(
         border = CasaFocus.border(CasaSpace.pillShape),
         scale = CasaFocus.scale,
     ) {
-        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(imageVector = item.icon, contentDescription = label.takeUnless { expanded }, modifier = Modifier.size(24.dp))
+        Row(modifier = Modifier.padding(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
+            Icon(imageVector = item.icon, contentDescription = label.takeUnless { expanded }, modifier = Modifier.size(railIconSize))
             AnimatedVisibility(
                 visible = expanded,
                 enter = fadeIn() + expandHorizontally(),
@@ -132,7 +140,7 @@ private fun RailEntry(
                 Text(
                     text = label,
                     style = CasaType.body,
-                    modifier = Modifier.padding(start = 12.dp, end = CasaSpace.small),
+                    modifier = Modifier.padding(start = CasaSpace.control, end = CasaSpace.small),
                 )
             }
         }

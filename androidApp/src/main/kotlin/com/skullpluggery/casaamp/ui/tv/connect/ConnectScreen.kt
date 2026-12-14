@@ -63,6 +63,7 @@ import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.focusRing
 import kotlinx.coroutines.launch
 
+private val formMaxWidth = 560.dp
 private val verticalFocusMoves = mapOf(Key.DirectionDown to FocusDirection.Down, Key.DirectionUp to FocusDirection.Up)
 private val openKeyboardKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
@@ -102,7 +103,7 @@ fun ConnectScreen(
 
     Box(modifier = Modifier.fillMaxSize().background(CasaColors.background), contentAlignment = Alignment.Center) {
         Column(
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+            modifier = Modifier.widthIn(max = formMaxWidth).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.large),
         ) {
             Text(text = stringResource(R.string.connect_title), style = CasaType.screenTitle, color = CasaColors.text)
@@ -114,16 +115,23 @@ fun ConnectScreen(
                 focusRequester = addressFocus,
             )
             Field(state = username, label = R.string.connect_username, focusRequester = usernameFocus)
-            Field(
-                state = password,
-                label = R.string.connect_password,
-                keyboardType = KeyboardType.Password,
-                onDone = onSignIn,
-                focusRequester = passwordFocus,
-            )
-            Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                ui.error?.message()?.let {
-                    Text(text = stringResource(it), style = CasaType.body, color = CasaColors.error)
+            Column {
+                Field(
+                    state = password,
+                    label = R.string.connect_password,
+                    keyboardType = KeyboardType.Password,
+                    onDone = onSignIn,
+                    focusRequester = passwordFocus,
+                )
+                Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    ui.error?.message()?.let {
+                        Text(
+                            text = stringResource(it),
+                            style = CasaType.body,
+                            color = CasaColors.error,
+                            modifier = Modifier.padding(top = CasaSpace.large),
+                        )
+                    }
                 }
             }
             Surface(
@@ -137,7 +145,7 @@ fun ConnectScreen(
                 Text(
                     text = stringResource(if (ui.signingIn) R.string.connect_signing_in else R.string.connect_sign_in),
                     style = CasaType.body,
-                    modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
                 )
             }
         }
@@ -199,7 +207,7 @@ private fun Field(
         .background(if (focused) CasaColors.glassFocused else CasaColors.glass, CasaSpace.cardShape)
     val placeholderText = placeholder?.let { stringResource(it) }
     val decorator = TextFieldDecorator { innerTextField ->
-        Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+        Box(modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control)) {
             if (placeholderText != null && state.text.isEmpty()) {
                 Text(text = placeholderText, style = CasaType.rowTitle, color = CasaColors.textTertiary)
             }

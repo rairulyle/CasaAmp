@@ -32,10 +32,12 @@ object CasaSpace {
     val edgeHorizontal = 48.dp
     val edgeVertical = 27.dp
     val small = 8.dp
+    val control = 12.dp
     val medium = 16.dp
     val large = 24.dp
     val focusRingWidth = 3.dp
     const val FOCUS_SCALE = 1.05f
+    const val FOCUS_SCALE_WIDE = 1.02f
     val cardShape = RoundedCornerShape(8.dp)
     val largeArtShape = RoundedCornerShape(16.dp)
     val pillShape = CircleShape

@@ -35,10 +35,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -58,6 +60,7 @@ import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 
 private const val DETAILS_WIDTH_FRACTION = 0.4f
+private const val TITLE_MAX_LINES = 2
 private val placeholderArtSize = 200.dp
 private val badgeBorderWidth = 1.dp
 private val badgePaddingVertical = 2.dp
@@ -189,15 +192,23 @@ private fun TrackDetails(
             )
         }
         Spacer(modifier = Modifier.height(CasaSpace.large))
-        Text(text = track.title, style = CasaType.hero, color = CasaColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (track.subtitle.isNotEmpty()) {
+        Column(modifier = Modifier.height(titleBlockHeight())) {
             Text(
-                text = track.subtitle,
-                style = CasaType.rowTitle,
-                color = CasaColors.textSecondary,
-                maxLines = 1,
+                text = track.title,
+                style = CasaType.hero,
+                color = CasaColors.text,
+                maxLines = TITLE_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (track.subtitle.isNotEmpty()) {
+                Text(
+                    text = track.subtitle,
+                    style = CasaType.rowTitle,
+                    color = CasaColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Spacer(modifier = Modifier.height(CasaSpace.medium))
         if (duration != null) {
@@ -221,6 +232,11 @@ private fun TrackDetails(
             actions = actions,
         )
     }
+}
+
+@Composable
+private fun titleBlockHeight(): Dp = with(LocalDensity.current) {
+    CasaType.hero.lineHeight.toDp() * TITLE_MAX_LINES + CasaType.rowTitle.lineHeight.toDp()
 }
 
 @Composable

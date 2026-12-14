@@ -140,7 +140,7 @@ class MaSessionTest {
         val session = newSession()
         store.save(StoredSession(URL, "dev", "tok-1"))
         server.refuse = true; session.start(); runCurrent()
-        assertEquals(SessionState.Connecting(URL), session.state.value)
+        assertEquals(SessionState.Connecting(URL, "dev"), session.state.value)
         assertEquals(SignInResult.Failed(SignInError.BUSY), session.signIn(URL, "dev", "pw"))
         assertEquals(StoredSession(URL, "dev", "tok-1"), store.load())
     }
@@ -166,7 +166,7 @@ class MaSessionTest {
         val session = newSession()
         store.save(StoredSession(URL, "dev", "tok-1")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         server.refuse = true; session.start(); advanceTimeBy(60_000)
-        assertEquals(SessionState.Connecting(URL), session.state.value)
+        assertEquals(SessionState.Connecting(URL, "dev"), session.state.value)
         assertEquals("tok-1", store.load()!!.token)
         server.refuse = false; advanceTimeBy(15_001)
         assertIs<SessionState.Ready>(session.state.value)
@@ -176,7 +176,7 @@ class MaSessionTest {
         val session = newSession()
         server.acceptLogin(); session.start(); session.signIn(URL, "dev", "pw")
         server.drop(); runCurrent()
-        assertEquals(SessionState.Connecting(URL, HOME), session.state.value)
+        assertEquals(SessionState.Connecting(URL, "dev", HOME), session.state.value)
         advanceTimeBy(1_001)
         assertEquals(2, (session.state.value as SessionState.Ready).seq)
         assertEquals(2, server.received.count { it["command"]!!.jsonPrimitive.content == "auth" })
@@ -203,7 +203,7 @@ class MaSessionTest {
         var calls = 0
         server.on("auth") { if (calls++ == 0) Reply.Silent else Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         session.start(); advanceTimeBy(30_000)
-        assertEquals(SessionState.Connecting(URL), session.state.value)
+        assertEquals(SessionState.Connecting(URL, "dev"), session.state.value)
         advanceTimeBy(1_001)
         assertIs<SessionState.Ready>(session.state.value)
         assertEquals(1, server.openCount)
@@ -216,7 +216,7 @@ class MaSessionTest {
         var calls = 0
         server.on("auth") { if (calls++ < 2) Reply.Fail(999, "boom") else Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         session.start(); runCurrent()
-        assertEquals(SessionState.Connecting(URL), session.state.value)
+        assertEquals(SessionState.Connecting(URL, "dev"), session.state.value)
         advanceTimeBy(1_000 + 2_000 + 1)
         assertIs<SessionState.Ready>(session.state.value)
         assertEquals(3, calls)
@@ -230,8 +230,18 @@ class MaSessionTest {
         session.start()
         assertEquals(SignInResult.Success, session.signIn(URL, "dev", "pw"))
         assertEquals(10_000, currentTime)
-        assertEquals(SessionState.Connecting(URL), session.state.value)
+        assertEquals(SessionState.Connecting(URL, "dev"), session.state.value)
         assertEquals(StoredSession(URL, "dev", "tok-1"), store.load())
+    }
+
+    @Test fun connectingDuringSignInCarriesTheUsernameBeingSignedIn() = runTest {
+        val session = newSession()
+        store.save(StoredSession(URL, "earlier", null))
+        server.on("auth/login") { Reply.Ok(buildJsonObject { put("success", true); put("access_token", "tok-1") }) }
+        server.on("auth") { Reply.Silent }
+        session.start()
+        session.signIn(URL, "listener", "pw")
+        assertEquals(SessionState.Connecting(URL, "listener"), session.state.value)
     }
 
     @Test fun droppedConnectionCancelsAuthRetry() = runTest {
@@ -249,7 +259,7 @@ class MaSessionTest {
         val session = newSession()
         server.acceptLogin(); session.start(); session.signIn(URL, "dev", "pw")
         server.drop(); runCurrent()
-        assertEquals(SessionState.Connecting(URL, HOME), session.state.value)
+        assertEquals(SessionState.Connecting(URL, "dev", HOME), session.state.value)
     }
 
     @Test fun readyCarriesBaseUrl() = runTest {

@@ -49,7 +49,7 @@ data class Prefill(val baseUrl: String, val username: String)
 
 sealed interface SessionState {
     data class SignedOut(val prefill: Prefill? = null) : SessionState
-    data class Connecting(val baseUrl: String, val server: ServerInfo? = null) : SessionState
+    data class Connecting(val baseUrl: String, val username: String, val server: ServerInfo? = null) : SessionState
     data class Ready(val server: ServerInfo, val username: String, val seq: Int, val baseUrl: String) : SessionState
 }
 
@@ -101,7 +101,7 @@ class MaSession(
             return
         }
         current.value = stored
-        _state.value = SessionState.Connecting(stored.baseUrl)
+        _state.value = SessionState.Connecting(stored.baseUrl, stored.username)
         client.connect(address)
     }
 
@@ -142,7 +142,7 @@ class MaSession(
             lock.withLock {
                 val session = StoredSession(address.baseUrl, username, token)
                 store.save(session)
-                _state.value = SessionState.Connecting(session.baseUrl)
+                _state.value = SessionState.Connecting(session.baseUrl, session.username)
                 current.value = session
             }
         }
@@ -196,7 +196,7 @@ class MaSession(
         if (connection is ConnectionState.Connected) {
             authenticate(connection, session)
         } else {
-            publish(session) { SessionState.Connecting(session.baseUrl, lastServer()) }
+            publish(session) { SessionState.Connecting(session.baseUrl, session.username, lastServer()) }
         }
     }
 

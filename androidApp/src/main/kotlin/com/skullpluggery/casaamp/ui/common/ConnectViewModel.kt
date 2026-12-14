@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -56,7 +57,9 @@ class ConnectViewModel(private val session: MaSession) : ViewModel() {
         val prefill = (session.state.value as? SessionState.SignedOut)?.prefill
         val texts = listOf(prefill?.baseUrl.orEmpty(), prefill?.username.orEmpty(), "")
         submitted = texts
-        listOf(address, username, password).zip(texts).forEach { (field, text) -> field.setTextAndPlaceCursorAtEnd(text) }
+        Snapshot.withMutableSnapshot {
+            listOf(address, username, password).zip(texts).forEach { (field, text) -> field.setTextAndPlaceCursorAtEnd(text) }
+        }
     }
 
     fun signIn() {

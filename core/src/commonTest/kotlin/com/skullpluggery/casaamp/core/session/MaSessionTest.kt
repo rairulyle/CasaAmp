@@ -1,0 +1,166 @@
+package com.skullpluggery.casaamp.core.session
+
+import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.api.FakeMaServer
+import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.Reply
+import com.skullpluggery.casaamp.core.api.ServerInfo
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val URL = "https://music.example.com"
+
+private fun FakeMaServer.acceptLogin() {
+    on("auth/login") {
+        Reply.Ok(
+            buildJsonObject {
+                put("success", true)
+                put("access_token", "tok-1")
+                putJsonObject("user") { put("username", "dev") }
+            }
+        )
+    }
+    on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MaSessionTest {
+    private val server = FakeMaServer()
+    private val settings = MapSettings()
+    private val store = SettingsSessionStore(settings)
+
+    private fun TestScope.newSession() =
+        MaSession(MaClient(server, backgroundScope), store, "CasaAmp test", backgroundScope)
+
+    @Test fun startsSignedOutWithNothingStored() = runTest {
+        val session = newSession()
+        session.start(); runCurrent()
+        assertEquals(SessionState.SignedOut(), session.state.value)
+    }
+
+    @Test fun signInStoresTokenAndBecomesReady() = runTest {
+        val session = newSession()
+        server.acceptLogin(); session.start()
+        assertEquals(SignInResult.Success, session.signIn(" music.example.com/ ", "dev", "s3cret"))
+        assertEquals(StoredSession(URL, "dev", "tok-1"), store.load())
+        val ready = session.state.value as SessionState.Ready
+        assertEquals("dev" to 1, ready.username to ready.seq)
+        val login = server.received.first { it["command"]!!.jsonPrimitive.content == "auth/login" }["args"]!!.jsonObject
+        assertEquals("CasaAmp test", login["device_name"]!!.jsonPrimitive.content)
+        assertFalse(settings.keys.any { settings.getStringOrNull(it) == "s3cret" })
+    }
+
+    @Test fun wrongPasswordStoresNothing() = runTest {
+        val session = newSession()
+        server.on("auth/login") { Reply.Ok(buildJsonObject { put("success", false); put("error", "Invalid") }) }
+        session.start()
+        assertEquals(SignInResult.Failed(SignInError.WRONG_CREDENTIALS), session.signIn(URL, "dev", "nope"))
+        assertNull(store.load())
+        assertEquals(SessionState.SignedOut(), session.state.value)
+    }
+
+    @Test fun badAddressNeverConnects() = runTest {
+        val session = newSession()
+        session.start()
+        assertEquals(SignInResult.Failed(SignInError.INVALID_ADDRESS), session.signIn("ftp://x", "dev", "pw"))
+        assertEquals(0, server.openCount)
+    }
+
+    @Test fun unreachableServerFailsAfter10Seconds() = runTest {
+        val session = newSession()
+        server.refuse = true; session.start()
+        assertEquals(SignInResult.Failed(SignInError.UNREACHABLE), session.signIn(URL, "dev", "pw"))
+        assertEquals(10_000, currentTime)
+        advanceTimeBy(60_000); assertEquals(SessionState.SignedOut(), session.state.value)
+    }
+
+    @Test fun oldServerIsRefused() = runTest {
+        val session = newSession()
+        server.helloJson = """{"server_id":"srv","server_version":"2.9.0","schema_version":44}"""
+        session.start()
+        assertEquals(SignInResult.Failed(SignInError.SERVER_TOO_OLD), session.signIn(URL, "dev", "pw"))
+    }
+
+    @Test fun serverSupportTable() {
+        fun ok(version: String, schema: Int) = isServerSupported(ServerInfo("s", version, schema))
+        assertTrue(ok("2.10.16", 65)); assertTrue(ok("2.10.7", 45)); assertTrue(ok("2.11.0b3", 87)); assertTrue(ok("3.0.0.dev0", 140))
+        assertFalse(ok("2.10.6", 65)); assertFalse(ok("2.10.16", 44)); assertFalse(ok("garbage", 65))
+    }
+
+    @Test fun secondSignInWhileRunningIsBusy() = runTest {   // Review Focus 5
+        val session = newSession()
+        server.on("auth/login") { Reply.Silent }; session.start()
+        val first = async { session.signIn(URL, "dev", "pw") }; runCurrent()
+        assertEquals(SignInResult.Failed(SignInError.BUSY), session.signIn(URL, "dev", "pw"))
+        first.cancel()
+        assertEquals(1, server.received.count { it["command"]!!.jsonPrimitive.content == "auth/login" })
+    }
+
+    @Test fun resumesStoredToken() = runTest {
+        val session = newSession()
+        store.save(StoredSession(URL, "dev", "tok-1")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        session.start(); runCurrent()
+        assertIs<SessionState.Ready>(session.state.value)
+        assertEquals("tok-1", server.received.single()["args"]!!.jsonObject["token"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun rejectedTokenSignsOutAndKeepsPrefill() = runTest {   // Review Focus 3
+        val session = newSession()
+        store.save(StoredSession(URL, "dev", "tok-old")); server.on("auth") { Reply.Fail(23, "Invalid or expired token") }
+        session.start(); runCurrent()
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+        assertEquals(StoredSession(URL, "dev", null), store.load())
+        advanceTimeBy(60_000); assertEquals(1, server.openCount)
+    }
+
+    @Test fun unreachableAtStartKeepsSessionAndRetries() = runTest {   // Review Focus 4
+        val session = newSession()
+        store.save(StoredSession(URL, "dev", "tok-1")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        server.refuse = true; session.start(); advanceTimeBy(60_000)
+        assertEquals(SessionState.Connecting(URL), session.state.value)
+        assertEquals("tok-1", store.load()!!.token)
+        server.refuse = false; advanceTimeBy(15_001)
+        assertIs<SessionState.Ready>(session.state.value)
+    }
+
+    @Test fun reconnectReauthenticatesWithNewSeq() = runTest {
+        val session = newSession()
+        server.acceptLogin(); session.start(); session.signIn(URL, "dev", "pw")
+        server.drop(); runCurrent()
+        assertEquals(SessionState.Connecting(URL), session.state.value)
+        advanceTimeBy(1_001)
+        assertEquals(2, (session.state.value as SessionState.Ready).seq)
+        assertEquals(2, server.received.count { it["command"]!!.jsonPrimitive.content == "auth" })
+    }
+
+    @Test fun signOutClearsTokenAndDisconnects() = runTest {
+        val session = newSession()
+        server.acceptLogin(); server.on("auth/logout") { Reply.Ok(null) }; session.start(); session.signIn(URL, "dev", "pw")
+        session.signOut()
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+        assertEquals(StoredSession(URL, "dev", null), store.load())
+        advanceTimeBy(60_000); assertEquals(1, server.openCount)
+    }
+
+    @Test fun startWithoutTokenOffersPrefill() = runTest {
+        val session = newSession()
+        store.save(StoredSession(URL, "dev", null)); session.start(); runCurrent()
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+    }
+}

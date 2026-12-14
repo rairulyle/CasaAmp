@@ -19,13 +19,15 @@ import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import java.util.concurrent.TimeUnit
 
 val appModule = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single {
         HttpClient(OkHttp) {
-            // The ping is what notices a silent network drop, such as the TV sleeping, so the client reconnects.
-            install(WebSockets) { pingIntervalMillis = 15_000 }
+            // The ping is what notices a silent network drop, such as the TV sleeping; OkHttp ignores the plugin's ping setting.
+            engine { config { pingInterval(15, TimeUnit.SECONDS) } }
+            install(WebSockets)
         }
     }
     single<MaSocketFactory> { KtorSocketFactory(get()) }

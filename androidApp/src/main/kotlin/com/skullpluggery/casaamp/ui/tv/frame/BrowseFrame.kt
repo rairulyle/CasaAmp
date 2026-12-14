@@ -117,7 +117,7 @@ private fun FramePreview(reconnecting: Boolean, speakerFound: Boolean = true, pl
                 MiniPlayer(
                     nowPlaying = previewNowPlaying.takeIf { speakerFound && playing },
                     speaker = previewSpeaker.takeIf { speakerFound },
-                    hasSpeakers = speakerFound,
+                    noSpeaker = R.string.mini_no_speakers,
                     message = null,
                     onOpen = {},
                     onPlayPause = {},

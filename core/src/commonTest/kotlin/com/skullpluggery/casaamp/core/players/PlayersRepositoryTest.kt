@@ -120,6 +120,18 @@ class PlayersRepositoryTest {
         assertEquals(3, allCalls())
     }
 
+    @Test fun loadedOnceTheFirstListArrives() = runTest {
+        server.on("players/all") { Reply.Silent }
+        val (repository, signedIn) = ready()
+        assertEquals(false, repository.loaded.value)
+        replyToLast("players/all", playersJson)
+        assertEquals(true, repository.loaded.value)
+        server.drop(); runCurrent()
+        assertEquals(true, repository.loaded.value)
+        signedIn.session.signOut(); runCurrent()
+        assertEquals(false, repository.loaded.value)
+    }
+
     @Test fun eventDuringRefetchIsNotLost() = runTest {
         server.on("players/all") { Reply.Silent }
         val (repository) = ready()

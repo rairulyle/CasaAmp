@@ -15,7 +15,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
@@ -24,9 +27,17 @@ private val messageDuration = 4.seconds
 class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
     val selected: StateFlow<Player?> = speaker.selected
-    val speakers: StateFlow<List<Player>> = speaker.speakers
     val speakerRows: StateFlow<List<SpeakerRow>> = speaker.speakerRows
+    val speakersLoaded: StateFlow<Boolean> = speaker.speakersLoaded
     val queueList: StateFlow<QueueList?> = speaker.queueList
+
+    val noSpeakerMessage: StateFlow<Int> = combine(speaker.speakersLoaded, speaker.speakers) { loaded, listed ->
+        when {
+            !loaded -> R.string.speakers_connecting
+            listed.isEmpty() -> R.string.mini_no_speakers
+            else -> R.string.mini_no_speaker_available
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, R.string.speakers_connecting)
 
     private val _message = MutableStateFlow<Int?>(null)
     val message: StateFlow<Int?> = _message.asStateFlow()

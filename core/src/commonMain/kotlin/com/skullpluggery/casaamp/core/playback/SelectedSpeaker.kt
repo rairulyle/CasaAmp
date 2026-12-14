@@ -221,7 +221,13 @@ class SelectedSpeaker(
     }
 
     suspend fun skip(seconds: Int) {
-        transportQueue()?.let { queues.skip(it.queueId, seconds) }
+        val queue = transportQueue() ?: return
+        val duration = nowPlaying.value?.duration?.takeIf { it > 0 }
+        if (duration == null) {
+            queues.skip(queue.queueId, seconds)
+        } else {
+            queues.seek(queue.queueId, (position() + seconds).toInt().coerceIn(0, duration - 1))
+        }
     }
 
     suspend fun seek(position: Int) {

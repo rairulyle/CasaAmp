@@ -83,6 +83,8 @@ private val artistNames = listOf(
     "Lumen Hargreave", "Wrenfield Static", "Quentin Applebarrow", "Small Harbour Radio Club", "Eliza Moonquarry",
     "Fen & Farthing", "Ruben Castellane-Holt", "The Paper Comets",
 )
+private const val GUEST_ARTIST = "Tamsin Gale-Ferrow"
+private const val GUEST_TRACK_NUMBER = 3
 
 private class FixedAlbum(val title: String, val artistIndex: Int)
 
@@ -133,7 +135,7 @@ private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
 class DevLibrary {
     private val random = Random(SEED)
 
-    internal val artists: List<Artist> = artistNames.mapIndexed { i, name ->
+    internal val artists: List<Artist> = (artistNames + GUEST_ARTIST).mapIndexed { i, name ->
         val id = "${i + 1}"
         Artist(id, name, if (id == ARTIST_WITHOUT_ART) null else Art("artists/$id.png"))
     }
@@ -292,7 +294,7 @@ class DevLibrary {
             Album(
                 itemId = id,
                 name = title,
-                artist = artists[fixed?.artistIndex ?: ((n - 1) % artists.size)],
+                artist = artists[fixed?.artistIndex ?: ((n - 1) % artistNames.size)],
                 year = random.nextInt(1971, 2027),
                 albumType = albumType,
                 format = formats[random.nextInt(formats.size)],
@@ -313,7 +315,11 @@ class DevLibrary {
             (1..count).map { number ->
                 val id = "${next++}"
                 val title = if (number == 1 && fixedAlbums.values.any { it.title == album.name }) album.name else trackTitle()
-                val artist = if (album.albumType == "compilation") artists[random.nextInt(artists.size)] else album.artist
+                val artist = when {
+                    album.albumType != "compilation" -> album.artist
+                    number == GUEST_TRACK_NUMBER -> artists.last()
+                    else -> artists[random.nextInt(artistNames.size)]
+                }
                 Track(id, title, artist, album, number, random.nextInt(25, 41), album.art?.let { Art("tracks/$id.png") })
                     .also(album.tracks::add)
             }

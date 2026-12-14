@@ -4,18 +4,22 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
+import kotlinx.coroutines.flow.first
 
 object CasaFocus {
     private val ring = BorderStroke(CasaSpace.focusRingWidth, CasaColors.focusRing)
@@ -60,4 +64,14 @@ fun Modifier.focusRing(shape: Shape): Modifier = composed {
             scaleY = scale
         }
         .border(CasaSpace.focusRingWidth, if (focused) CasaColors.focusRing else Color.Transparent, shape)
+}
+
+@Composable
+fun InitialFocusEffect(request: () -> Unit) {
+    val window = LocalWindowInfo.current
+    LaunchedEffect(Unit) {
+        // Focus given before the window has focus is replaced by the default focus when it gets it.
+        snapshotFlow { window.isWindowFocused }.first { it }
+        request()
+    }
 }

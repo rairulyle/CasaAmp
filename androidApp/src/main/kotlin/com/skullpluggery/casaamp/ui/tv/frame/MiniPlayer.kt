@@ -16,9 +16,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -46,6 +50,7 @@ private val artSize = 56.dp
 private val speakerMaxWidth = 240.dp
 private val stateDotSize = 8.dp
 private val playPauseIconSize = 36.dp
+private val speakerIconSize = 20.dp
 
 @Composable
 fun MiniPlayer(
@@ -55,8 +60,10 @@ fun MiniPlayer(
     @StringRes message: Int?,
     onOpen: () -> Unit,
     onPlayPause: () -> Unit,
+    onOpenSpeakers: (returnFocus: FocusRequester) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val speakerFocus = remember { FocusRequester() }
     val track = nowPlaying?.takeIf { it.title.isNotEmpty() }
     Column(modifier = modifier.fillMaxWidth()) {
         Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
@@ -92,18 +99,22 @@ fun MiniPlayer(
                         },
                         subtitle = track?.subtitle.orEmpty(),
                         artUrl = track?.artUrl(ArtSize.S160),
-                        speaker = speaker,
-                        playing = track?.isPlaying == true,
                     )
                 }
             }
+            SpeakerButton(
+                speaker = speaker,
+                playing = track?.isPlaying == true,
+                onClick = { onOpenSpeakers(speakerFocus) },
+                modifier = Modifier.focusRequester(speakerFocus),
+            )
             if (track != null) PlayPauseButton(playing = track.isPlaying, onClick = onPlayPause)
         }
     }
 }
 
 @Composable
-private fun RowScope.BarContent(title: String, subtitle: String, artUrl: String?, speaker: Player?, playing: Boolean) {
+private fun RowScope.BarContent(title: String, subtitle: String, artUrl: String?) {
     Artwork(url = artUrl, modifier = Modifier.padding(start = (barHeight - artSize) / 2).size(artSize), shape = CasaSpace.cardShape)
     Column(modifier = Modifier.weight(1f).padding(horizontal = CasaSpace.medium)) {
         Text(text = title, style = CasaType.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -117,21 +128,35 @@ private fun RowScope.BarContent(title: String, subtitle: String, artUrl: String?
             )
         }
     }
-    if (speaker != null) {
+}
+
+@Composable
+private fun SpeakerButton(speaker: Player?, playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(barHeight),
+        shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
+        colors = CasaFocus.colors(),
+        border = CasaFocus.border(CasaSpace.cardShape),
+        scale = CasaFocus.scale,
+    ) {
         Row(
-            modifier = Modifier.padding(end = CasaSpace.large).widthIn(max = speakerMaxWidth),
+            modifier = Modifier.height(barHeight).padding(horizontal = CasaSpace.large).widthIn(max = speakerMaxWidth),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(stateDotSize)
-                    .background(if (playing) CasaColors.playing else CasaColors.textTertiary, CircleShape),
-            )
+            if (speaker == null) {
+                Icon(imageVector = Icons.Rounded.Speaker, contentDescription = null, modifier = Modifier.size(speakerIconSize))
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(stateDotSize)
+                        .background(if (playing) CasaColors.playing else CasaColors.textTertiary, CircleShape),
+                )
+            }
             Text(
-                text = speaker.name,
-                style = CasaType.caption,
-                color = CasaColors.textSecondary,
+                text = speaker?.name ?: stringResource(R.string.action_speakers),
+                style = CasaType.body,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -185,6 +210,7 @@ private fun MiniPlayerPreview(nowPlaying: NowPlaying?, speaker: Player?, hasSpea
                 message = message,
                 onOpen = {},
                 onPlayPause = {},
+                onOpenSpeakers = {},
             )
         }
     }

@@ -36,6 +36,12 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
 
     fun loadMoreQueue() = speaker.loadMoreQueue()
 
+    fun select(playerId: String) = speaker.select(playerId)
+
+    fun canGroup(playerId: String) = speaker.canGroup(playerId)
+
+    fun isGrouped(playerId: String) = speaker.isGrouped(playerId)
+
     fun act(block: suspend SelectedSpeaker.() -> Unit) {
         viewModelScope.launch {
             try {

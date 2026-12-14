@@ -30,6 +30,8 @@ enum class MediaType {
     @SerialName("unknown") UNKNOWN,
 }
 
+enum class PlayOption(val wire: String) { PLAY("play"), REPLACE("replace"), NEXT("next"), ADD("add") }
+
 @Serializable
 data class MediaImage(
     val type: String = "",

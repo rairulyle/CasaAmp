@@ -9,6 +9,8 @@ import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.AudioFormat
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -21,9 +23,11 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -705,6 +709,62 @@ class SelectedSpeakerTest {
         assertEquals("kitchen", settings.getStringOrNull("selected_player"))
     }
 
+    @Test fun playMediaTargetsTheLeadersQueueWithOption() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, KITCHEN_SYNCED)
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        assertTrue(speaker.playMedia(listOf("library://album/21"), PlayOption.NEXT))
+        val expected = buildJsonObject {
+            put("queue_id", "living")
+            put("media", "library://album/21")
+            put("option", "next")
+        }
+        assertEquals(listOf("player_queues/play_media" to expected), sent.toList())
+    }
+
+    @Test fun playMediaSendsAListForSeveralUris() = runTest {
+        val speaker = speaker()
+        assertTrue(speaker.playMedia(listOf("library://track/1", "library://track/2"), PlayOption.ADD))
+        val args = sentArgs("player_queues/play_media").single()
+        assertEquals(listOf("library://track/1", "library://track/2"), args.getValue("media").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("add", args.string("option"))
+        assertEquals("living", args.string("queue_id"))
+    }
+
+    @Test fun playMediaWithStartItem() = runTest {
+        val speaker = speaker()
+        assertTrue(speaker.playMedia(listOf("library://playlist/8"), PlayOption.REPLACE, startItem = "library://track/104"))
+        val expected = buildJsonObject {
+            put("queue_id", "living")
+            put("media", "library://playlist/8")
+            put("option", "replace")
+            put("start_item", "library://track/104")
+        }
+        assertEquals(expected, sentArgs("player_queues/play_media").single())
+    }
+
+    @Test fun playMediaWithNoSpeakerReturnsFalseAndSendsNothing() = runTest {
+        playersJson = players(Fixtures.OFFICE_HIDDEN)
+        val speaker = speaker()
+        assertFalse(speaker.playMedia(listOf("library://track/1"), PlayOption.PLAY))
+        assertEquals(emptyList(), sent.toList())
+    }
+
+    @Test fun playMediaOnUnavailableSpeakerReturnsFalse() = runTest {
+        val speaker = speaker()
+        event("player_updated", "living", Fixtures.LIVING_ROOM.replace("\"available\":true", "\"available\":false"))
+        assertEquals("living", speaker.selectedId())
+        assertFalse(speaker.playMedia(listOf("library://track/1"), PlayOption.PLAY))
+        assertEquals(emptyList(), sent.toList())
+    }
+
+    @Test fun defaultPlayOptionByType() {
+        assertEquals(PlayOption.PLAY, defaultPlayOption(MediaType.TRACK))
+        listOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.RADIO).forEach {
+            assertEquals(PlayOption.REPLACE, defaultPlayOption(it), it.name)
+        }
+    }
+
     @Test fun reconnectRestoresEverything() = runTest {
         val speaker = speaker()
         speaker.watchQueue(true); runCurrent()
@@ -732,7 +792,7 @@ class SelectedSpeakerTest {
     private companion object {
         val COMMANDS = listOf(
             "play_pause", "next", "previous", "skip", "seek", "play_index", "shuffle", "repeat",
-            "move_item", "delete_item", "clear", "transfer",
+            "move_item", "delete_item", "clear", "transfer", "play_media",
         ).map { "player_queues/$it" } +
             listOf("play_pause", "volume_set", "volume_mute", "set_members").map { "players/cmd/$it" }
     }

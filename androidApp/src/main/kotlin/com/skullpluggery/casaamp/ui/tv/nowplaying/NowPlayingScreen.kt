@@ -2,11 +2,15 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,12 +23,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +62,16 @@ private val placeholderArtSize = 200.dp
 private val badgeBorderWidth = 1.dp
 private val badgePaddingVertical = 2.dp
 
+private val revealOnlyKeys = setOf(
+    Key.DirectionUp,
+    Key.DirectionDown,
+    Key.DirectionLeft,
+    Key.DirectionRight,
+    Key.DirectionCenter,
+    Key.Enter,
+    Key.NumPadEnter,
+)
+
 class NowPlayingActions(
     val playPause: () -> Unit,
     val next: () -> Unit,
@@ -69,18 +89,42 @@ fun NowPlayingScreen(
     onOpenQueue: () -> Unit,
     onOpenSpeakers: () -> Unit,
     onBack: () -> Unit,
+    controls: ControlsVisibility = rememberControlsVisibility(),
 ) {
     val track = state?.takeIf { it.title.isNotEmpty() }
+    val screenFocus = remember { FocusRequester() }
     val firstControlFocus = remember { FocusRequester() }
     val speakerFocus = remember { FocusRequester() }
+    val swallowed = remember { mutableSetOf<Key>() }
 
-    BackHandler(onBack = onBack)
-    InitialFocusEffect { firstControlFocus.requestFocus() }
+    BackHandler { if (controls.visible) controls.hide() else onBack() }
+    InitialFocusEffect { screenFocus.requestFocus() }
+    LaunchedEffect(controls.visible) {
+        if (controls.visible) firstControlFocus.requestFocus() else screenFocus.requestFocus()
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(CasaColors.background),
+            .background(CasaColors.background)
+            .onPreviewKeyEvent { event ->
+                when {
+                    event.key == Key.Back -> false
+                    event.type == KeyEventType.KeyDown -> {
+                        val revealing = !controls.visible
+                        controls.poke()
+                        when {
+                            event.key in swallowed -> true
+                            revealing && event.key in revealOnlyKeys -> swallowed.add(event.key)
+                            else -> false
+                        }
+                    }
+                    event.type == KeyEventType.KeyUp -> swallowed.remove(event.key)
+                    else -> false
+                }
+            }
+            .focusRequester(screenFocus)
+            .focusable(),
     ) {
         if (track == null) {
             NothingPlaying(
@@ -93,7 +137,7 @@ fun NowPlayingScreen(
                 track = track,
                 position = position,
                 actions = actions,
-                controlsVisible = true,
+                controlsVisible = controls.visible,
                 playPauseFocus = firstControlFocus,
                 modifier = Modifier
                     .fillMaxHeight()
@@ -101,7 +145,10 @@ fun NowPlayingScreen(
                     .padding(start = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical, bottom = CasaSpace.edgeVertical),
             )
         }
-        Box(
+        AnimatedVisibility(
+            visible = controls.visible,
+            enter = fadeIn() + slideInHorizontally { it / 4 },
+            exit = fadeOut() + slideOutHorizontally { it / 4 },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = CasaSpace.edgeHorizontal, bottom = CasaSpace.edgeVertical),
@@ -256,7 +303,7 @@ private val previewTrack = previewNowPlaying.copy(
 )
 
 @Composable
-private fun NowPlayingPreview(state: NowPlaying?) {
+private fun NowPlayingPreview(state: NowPlaying?, controlsVisible: Boolean) {
     CasaAmpTheme {
         NowPlayingScreen(
             state = state,
@@ -265,21 +312,27 @@ private fun NowPlayingPreview(state: NowPlaying?) {
             onOpenQueue = {},
             onOpenSpeakers = {},
             onBack = {},
+            controls = rememberControlsVisibility(initiallyVisible = controlsVisible),
         )
     }
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun NowPlayingControlsPreview() = NowPlayingPreview(previewTrack)
+private fun NowPlayingRestingPreview() = NowPlayingPreview(previewTrack, controlsVisible = false)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun NowPlayingControlsPreview() = NowPlayingPreview(previewTrack, controlsVisible = true)
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun NowPlayingNothingPreview() =
-    NowPlayingPreview(previewTrack.copy(title = "", subtitle = "", isPlaying = false))
+    NowPlayingPreview(previewTrack.copy(title = "", subtitle = "", isPlaying = false), controlsVisible = true)
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun NowPlayingExternalPreview() = NowPlayingPreview(
     previewTrack.copy(hasQueue = false, canSeek = false, queue = null, audioFormat = null),
+    controlsVisible = true,
 )

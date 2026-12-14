@@ -421,6 +421,8 @@ class DevServerTest {
                 },
                 "$kind list items carry a provider mapping with an audio format",
             )
+            val artists = raw.flatMap { it.jsonObject.getValue("artists").jsonArray }.map { it.jsonObject }
+            assertTrue(artists.none { "image" in it || "year" in it }, "$kind list items name artists without image or year")
         }
     }
 

@@ -193,6 +193,29 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun reconnectCancelsTheLoadInFlight() = runTest(dispatcher) {
+        library.items[played] = {
+            delay(5_000)
+            listOf(album("stale"))
+        }
+        val viewModel = viewModel()
+        library.items[played] = { listOf(album("a2")) }
+
+        session.value = ready(2)
+        runCurrent()
+        advanceUntilIdle()
+        assertEquals(
+            Loadable.Ready(
+                listOf(
+                    HomeShelf(played, Loadable.Ready(listOf(album("a2")))),
+                    HomeShelf(added, Loadable.Ready(listOf(album("b1")))),
+                ),
+            ),
+            viewModel.rows.value,
+        )
+    }
+
+    @Test
     fun signingOutForgetsTheRows() = runTest(dispatcher) {
         val viewModel = viewModel()
 

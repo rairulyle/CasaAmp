@@ -10,8 +10,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextFieldLabelScope
@@ -23,8 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +49,6 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 private val verticalFocusMoves = mapOf(Key.DirectionDown to FocusDirection.Down, Key.DirectionUp to FocusDirection.Up)
@@ -69,20 +65,20 @@ private fun SignInError.message(): Int? = when (this) {
 
 @Composable
 fun ConnectScreen(
+    address: TextFieldState,
+    username: TextFieldState,
+    password: TextFieldState,
     ui: ConnectViewModel.UiState,
-    onAddressChange: (String) -> Unit,
-    onUsernameChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
     onSignIn: () -> Unit,
 ) {
-    val address = remember { FocusRequester() }
-    val username = remember { FocusRequester() }
-    val password = remember { FocusRequester() }
+    val addressFocus = remember { FocusRequester() }
+    val usernameFocus = remember { FocusRequester() }
+    val passwordFocus = remember { FocusRequester() }
     val button = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        listOf(ui.address to address, ui.username to username, ui.password to password)
-            .firstOrNull { (value, _) -> value.isEmpty() }
+        listOf(address to addressFocus, username to usernameFocus, password to passwordFocus)
+            .firstOrNull { (state, _) -> state.text.isEmpty() }
             ?.second
             ?.requestFocus()
             ?: button.requestFocus()
@@ -95,26 +91,19 @@ fun ConnectScreen(
         ) {
             Text(text = stringResource(R.string.connect_title), style = MaterialTheme.typography.headlineMedium)
             Field(
-                value = ui.address,
-                onValueChange = onAddressChange,
+                state = address,
                 label = R.string.connect_address,
                 placeholder = R.string.connect_address_hint,
                 keyboardType = KeyboardType.Uri,
-                focusRequester = address,
+                focusRequester = addressFocus,
             )
+            Field(state = username, label = R.string.connect_username, focusRequester = usernameFocus)
             Field(
-                value = ui.username,
-                onValueChange = onUsernameChange,
-                label = R.string.connect_username,
-                focusRequester = username,
-            )
-            Field(
-                value = ui.password,
-                onValueChange = onPasswordChange,
+                state = password,
                 label = R.string.connect_password,
                 keyboardType = KeyboardType.Password,
                 onDone = onSignIn,
-                focusRequester = password,
+                focusRequester = passwordFocus,
             )
             ui.error?.message()?.let {
                 Text(
@@ -137,11 +126,11 @@ fun ConnectScreen(
 /* The keyboard opens only on OK so that D-pad up and down move between fields without it popping
    up. A state-based text field shows the keyboard only when its input session starts with
    showKeyboardOnFocus, and the software keyboard controller cannot show it, so OK restarts the
-   session by turning that option off and back on. */
+   session by turning that option off and back on. After a Compose upgrade, re-check on a TV that
+   OK on a focused field opens the keyboard and that moving focus with the D-pad does not. */
 @Composable
 private fun Field(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     @StringRes label: Int,
     focusRequester: FocusRequester,
     @StringRes placeholder: Int? = null,
@@ -152,14 +141,6 @@ private fun Field(
     val keyboard = LocalSoftwareKeyboardController.current
     var typing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val state = rememberTextFieldState(value)
-    val latest by rememberUpdatedState(value)
-    LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }.filter { it != latest }.collect(onValueChange)
-    }
-    LaunchedEffect(value) {
-        if (value.isEmpty()) state.clearText()
-    }
     val keyboardOptions = KeyboardOptions(
         keyboardType = keyboardType,
         imeAction = if (onDone == null) ImeAction.Next else ImeAction.Done,
@@ -215,10 +196,21 @@ private fun Field(
 }
 
 @Composable
-private fun ConnectPreview(ui: ConnectViewModel.UiState) {
+private fun ConnectPreview(
+    ui: ConnectViewModel.UiState,
+    address: String = "",
+    username: String = "",
+    password: String = "",
+) {
     CasaAmpTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
-            ConnectScreen(ui = ui, onAddressChange = {}, onUsernameChange = {}, onPasswordChange = {}, onSignIn = {})
+            ConnectScreen(
+                address = TextFieldState(address),
+                username = TextFieldState(username),
+                password = TextFieldState(password),
+                ui = ui,
+                onSignIn = {},
+            )
         }
     }
 }
@@ -230,11 +222,15 @@ private fun ConnectEmptyPreview() = ConnectPreview(ConnectViewModel.UiState())
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun ConnectSigningInPreview() = ConnectPreview(
-    ConnectViewModel.UiState(address = "https://music.example.com", username = "listener", password = "secret", signingIn = true),
+    ConnectViewModel.UiState(signingIn = true),
+    address = "https://music.example.com",
+    username = "listener",
 )
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun ConnectErrorPreview() = ConnectPreview(
-    ConnectViewModel.UiState(address = "https://music.example.com", username = "listener", error = SignInError.WRONG_CREDENTIALS),
+    ConnectViewModel.UiState(error = SignInError.WRONG_CREDENTIALS),
+    address = "https://music.example.com",
+    username = "listener",
 )

@@ -34,10 +34,10 @@ private fun ConnectRoute() {
     val viewModel = koinViewModel<ConnectViewModel>()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     ConnectScreen(
+        address = viewModel.address,
+        username = viewModel.username,
+        password = viewModel.password,
         ui = ui,
-        onAddressChange = viewModel::onAddressChange,
-        onUsernameChange = viewModel::onUsernameChange,
-        onPasswordChange = viewModel::onPasswordChange,
         onSignIn = viewModel::signIn,
     )
 }

@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.PlayerQueue
+import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
@@ -99,7 +100,18 @@ class LiveDecodeCheck {
         playerCounts(players)
 
         stage = "queues"
-        compare<PlayerQueue>("player_queues/all", read("player_queues/all"))
+        val queues = read("player_queues/all")
+        compare<PlayerQueue>("player_queues/all", queues)
+
+        stage = "queue items"
+        decodeList<PlayerQueue>(queues).withIndex().filter { it.value.itemCount > 0 }.forEach { (index, queue) ->
+            val args = buildJsonObject {
+                put("queue_id", queue.queueId)
+                put("limit", 20)
+                put("offset", 0)
+            }
+            compare<QueueItem>("player_queues/items[queue $index]", read("player_queues/items", args))
+        }
 
         stage = "recommendations"
         val folders = read("music/recommendations")

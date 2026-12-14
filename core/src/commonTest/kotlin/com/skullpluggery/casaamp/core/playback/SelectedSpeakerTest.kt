@@ -278,6 +278,30 @@ class SelectedSpeakerTest {
         assertEquals(listOf(0), seekPositions())
     }
 
+    @Test fun twoQuickSkipsAddUp() = runTest {
+        val speaker = speaker()
+        speaker.skip(10)
+        speaker.skip(10)
+        speaker.skip(-5)
+        assertEquals(listOf(60, 70, 65), seekPositions())
+    }
+
+    @Test fun skipTargetResetsWhenTheServerReportsANewPosition() = runTest {
+        val speaker = speaker()
+        speaker.skip(10)
+        event("queue_time_updated", "living", "100.0")
+        speaker.skip(10)
+        assertEquals(listOf(60, 110), seekPositions())
+    }
+
+    @Test fun skipTargetResetsOnTrackChange() = runTest {
+        val speaker = speaker()
+        speaker.skip(10)
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"queue_item_id\":\"qi-2\"", "\"queue_item_id\":\"qi-9\""))
+        speaker.skip(10)
+        assertEquals(listOf(60, 60), seekPositions())
+    }
+
     @Test fun skipWithUnknownDurationStaysRelative() = runTest {
         playersJson = Fixtures.PLAYERS.replace("\"duration\":215", "\"duration\":null")
         queuesJson = Fixtures.QUEUES.replace("\"duration\":215", "\"duration\":null")

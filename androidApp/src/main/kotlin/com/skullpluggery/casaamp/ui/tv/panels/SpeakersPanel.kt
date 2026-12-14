@@ -1,11 +1,13 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Input
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -30,14 +33,20 @@ import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -45,6 +54,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,6 +117,7 @@ private fun ColumnScope.SpeakersContent(speakers: List<SpeakerEntry>, actions: S
     val messageFocus = remember { FocusRequester() }
     val rowFocus = remember { mutableMapOf<String, FocusRequester>() }
     val focusOf = { id: String -> rowFocus.getOrPut(id) { FocusRequester() } }
+    var expandedId by remember { mutableStateOf<String?>(null) }
     val empty = speakers.isEmpty()
 
     LaunchedEffect(empty) {
@@ -125,16 +136,21 @@ private fun ColumnScope.SpeakersContent(speakers: List<SpeakerEntry>, actions: S
                 .fadingEdges(top = scroll.canScrollBackward, bottom = scroll.canScrollForward)
                 .verticalScroll(scroll)
                 .padding(CasaSpace.small),
-            verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+            verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
-            speakers.forEachIndexed { index, entry ->
-                SpeakerCard(
-                    entry = entry,
-                    rowFocus = focusOf(entry.player.playerId),
-                    previous = speakers.getOrNull(index - 1)?.let { focusOf(it.player.playerId) },
-                    next = speakers.getOrNull(index + 1)?.let { focusOf(it.player.playerId) },
-                    actions = actions,
-                )
+            speakers.forEach { entry ->
+                val id = entry.player.playerId
+                key(id) {
+                    SpeakerCard(
+                        entry = entry,
+                        rowFocus = focusOf(id),
+                        expanded = expandedId == id,
+                        onExpandedChange = { open ->
+                            if (open) expandedId = id else if (expandedId == id) expandedId = null
+                        },
+                        actions = actions,
+                    )
+                }
             }
         }
     }
@@ -144,68 +160,84 @@ private fun ColumnScope.SpeakersContent(speakers: List<SpeakerEntry>, actions: S
 private fun SpeakerCard(
     entry: SpeakerEntry,
     rowFocus: FocusRequester,
-    previous: FocusRequester?,
-    next: FocusRequester?,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     actions: SpeakerActions,
 ) {
     val player = entry.player
     val id = player.playerId
     val volumeDownFocus = remember { FocusRequester() }
+    var rowFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(expanded) { if (expanded) volumeDownFocus.requestFocus() }
+    if (expanded) BackHandler { rowFocus.requestFocus() }
+
     Column(
         modifier = Modifier
-            .background(if (entry.selected) CasaColors.glass else Color.Transparent, CasaSpace.cardShape)
+            .background(if (expanded) CasaColors.glass else Color.Transparent, CasaSpace.cardShape)
+            .onFocusChanged { if (!it.hasFocus) onExpandedChange(false) }
             .focusGroup(),
     ) {
         Surface(
-            onClick = { actions.select(id) },
-            enabled = player.available,
+            onClick = { if (player.available) actions.select(id) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(rowHeight)
                 .focusRequester(rowFocus)
-                .focusProperties {
-                    up = previous ?: FocusRequester.Default
-                    down = next ?: FocusRequester.Default
-                    if (player.available) right = volumeDownFocus
+                .onFocusChanged {
+                    rowFocused = it.isFocused
+                    if (it.isFocused) onExpandedChange(false)
+                }
+                .onPreviewKeyEvent { event ->
+                    val opens = player.available && event.key == Key.DirectionRight
+                    if (opens && event.type == KeyEventType.KeyDown) onExpandedChange(true)
+                    opens
                 },
             shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
             colors = CasaFocus.colors(container = Color.Transparent),
             border = CasaFocus.border(CasaSpace.cardShape),
             scale = CasaFocus.wideScale,
         ) {
-            SpeakerRowContent(entry)
+            SpeakerRowContent(entry = entry, expanded = expanded, showChevron = rowFocused && player.available)
         }
-        if (player.available) {
-            VolumeControls(
-                player = player,
-                firstFocus = volumeDownFocus,
-                rowFocus = rowFocus,
-                onChange = { delta -> actions.changeVolume(id, delta) },
-                onToggleMuted = { actions.toggleMuted(id) },
-            )
-            if (entry.groupable || entry.canMoveHere) {
-                Row(
-                    modifier = Modifier.padding(start = CasaSpace.small, end = CasaSpace.small, bottom = CasaSpace.small),
-                    horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-                ) {
-                    if (entry.groupable) {
-                        Pill(
-                            icon = Icons.Rounded.Link,
-                            label = R.string.speaker_group,
-                            active = entry.grouped,
-                            onClick = { actions.toggleGroup(id) },
-                        )
-                    }
-                    if (entry.canMoveHere) {
-                        Pill(
-                            icon = Icons.AutoMirrored.Rounded.Input,
-                            label = R.string.speaker_move_here,
-                            active = false,
-                            onClick = {
-                                rowFocus.requestFocus()
-                                actions.moveQueueTo(id)
-                            },
-                        )
+        if (expanded) {
+            Column(
+                modifier = Modifier.padding(CasaSpace.small),
+                verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+            ) {
+                VolumeControls(
+                    player = player,
+                    firstFocus = volumeDownFocus,
+                    rowFocus = rowFocus,
+                    onChange = { delta -> actions.changeVolume(id, delta) },
+                    onToggleMuted = { actions.toggleMuted(id) },
+                )
+                if (entry.groupable || entry.canMoveHere) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+                        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+                    ) {
+                        if (entry.groupable) {
+                            Pill(
+                                icon = Icons.Rounded.Link,
+                                label = R.string.speaker_group,
+                                active = entry.grouped,
+                                onClick = { actions.toggleGroup(id) },
+                                modifier = Modifier.leftOr(rowFocus),
+                            )
+                        }
+                        if (entry.canMoveHere) {
+                            Pill(
+                                icon = Icons.AutoMirrored.Rounded.Input,
+                                label = R.string.speaker_move_here,
+                                active = false,
+                                onClick = {
+                                    rowFocus.requestFocus()
+                                    actions.moveQueueTo(id)
+                                },
+                                modifier = Modifier.leftOr(rowFocus),
+                            )
+                        }
                     }
                 }
             }
@@ -214,7 +246,7 @@ private fun SpeakerCard(
 }
 
 @Composable
-private fun SpeakerRowContent(entry: SpeakerEntry) {
+private fun SpeakerRowContent(entry: SpeakerEntry, expanded: Boolean, showChevron: Boolean) {
     val player = entry.player
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
@@ -224,11 +256,21 @@ private fun SpeakerRowContent(entry: SpeakerEntry) {
         Icon(
             imageVector = if (player.groupMembers.size > 1) Icons.Rounded.SpeakerGroup else Icons.Rounded.Speaker,
             contentDescription = null,
-            tint = if (entry.selected) CasaColors.playing else LocalContentColor.current,
+            tint = when {
+                !player.available -> CasaColors.textTertiary
+                entry.selected -> CasaColors.playing
+                else -> LocalContentColor.current
+            },
             modifier = Modifier.size(speakerIconSize),
         )
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = player.name, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = player.name,
+                style = CasaType.body,
+                color = if (player.available) CasaColors.text else CasaColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 text = speakerStatus(entry),
                 style = CasaType.caption,
@@ -237,14 +279,42 @@ private fun SpeakerRowContent(entry: SpeakerEntry) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (entry.selected) {
+        if (player.available && !expanded) CompactVolume(level = player.volumeLevel, muted = player.volumeMuted == true)
+        Icon(
+            imageVector = Icons.Rounded.Check,
+            contentDescription = if (entry.selected) stringResource(R.string.speaker_selected) else null,
+            tint = CasaColors.playing,
+            modifier = Modifier.size(controlIconSize).alpha(if (entry.selected) 1f else 0f),
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            modifier = Modifier.size(controlIconSize).alpha(if (showChevron) 1f else 0f),
+        )
+    }
+}
+
+@Composable
+private fun CompactVolume(level: Int?, muted: Boolean) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (muted) {
             Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = stringResource(R.string.speaker_selected),
-                tint = CasaColors.playing,
-                modifier = Modifier.size(controlIconSize),
+                imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
+                contentDescription = stringResource(R.string.speaker_muted),
+                tint = CasaColors.error,
+                modifier = Modifier.size(pillIconSize),
             )
         }
+        Text(
+            text = level?.toString() ?: "–",
+            style = CasaType.timecode,
+            color = if (muted) CasaColors.textTertiary else CasaColors.textSecondary,
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(min = levelNumberWidth),
+        )
     }
 }
 
@@ -271,7 +341,6 @@ private fun VolumeControls(
 ) {
     val muted = player.volumeMuted == true
     Row(
-        modifier = Modifier.padding(start = CasaSpace.small, end = CasaSpace.small, bottom = CasaSpace.small),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -329,6 +398,16 @@ private fun VolumeLevel(level: Int?, muted: Boolean, modifier: Modifier = Modifi
     }
 }
 
+@Composable
+private fun Modifier.leftOr(fallback: FocusRequester): Modifier {
+    val focusManager = LocalFocusManager.current
+    return onPreviewKeyEvent { event ->
+        if (event.key != Key.DirectionLeft) return@onPreviewKeyEvent false
+        if (event.type == KeyEventType.KeyDown && !focusManager.moveFocus(FocusDirection.Left)) fallback.requestFocus()
+        true
+    }
+}
+
 /* TV Surfaces ignore OK key repeats, so held volume buttons act on the repeats themselves, throttled. */
 private fun Modifier.repeatingClick(lastAt: () -> Long, setLastAt: (Long) -> Unit, onClick: () -> Unit) =
     onPreviewKeyEvent { event ->
@@ -376,9 +455,16 @@ private fun ControlButton(
 }
 
 @Composable
-private fun Pill(icon: ImageVector, @StringRes label: Int, active: Boolean, onClick: () -> Unit) {
+private fun Pill(
+    icon: ImageVector,
+    @StringRes label: Int,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         onClick = onClick,
+        modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
         colors = CasaFocus.colors(),
         border = CasaFocus.border(CasaSpace.pillShape),

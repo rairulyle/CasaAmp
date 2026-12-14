@@ -66,6 +66,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
+import kotlin.math.floor
 
 val MediaCardWidth = 160.dp
 private val playGlyphSize = 36.dp
@@ -73,7 +74,6 @@ private val playIconSize = 22.dp
 private val skeletonTitleWidth = 220.dp
 private const val SKELETON_CARDS = 7
 
-private val nextCardPeek = 96.dp
 
 private val MediaItem.playsOnClick get() = mediaType == MediaType.TRACK || mediaType == MediaType.RADIO
 
@@ -131,18 +131,15 @@ private fun PlayGlyph(modifier: Modifier) {
     }
 }
 
-/* Scrolls a shelf only as far as needed to show the focused card with room for its focus ring,
-   and on the trailing side part of the next card, so the row reads as going on. */
+/* Scrolls a shelf a whole card at a time, so the first card always lines up with the shelf's title and
+   the card before it is fully out of view: a sliver of it next to the rail reads as a glitch. The width
+   left after the last whole slot shows part of the next card, so the row reads as going on. */
 @OptIn(ExperimentalFoundationApi::class)
-private class KeepInViewSpec(private val leading: Float, private val trailing: Float) : BringIntoViewSpec {
+private class CardSlotSpec(private val room: Float, private val pitch: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-        val before = offset - leading
-        val after = offset + size + trailing - containerSize
-        return when {
-            before < 0 -> before
-            after > 0 -> minOf(after, before)
-            else -> 0f
-        }
+        val lastSlot = floor((containerSize - size - 2 * room) / pitch).coerceAtLeast(0f)
+        val slot = ((offset - room) / pitch).coerceIn(0f, lastSlot)
+        return offset - (room + slot * pitch)
     }
 }
 
@@ -164,9 +161,8 @@ fun MediaShelf(
     val lastFocused = remember { FocusRequester() }
     val restoreTarget = items.firstOrNull { it.uri == restoreUri }?.uri ?: items.firstOrNull()?.uri
     val density = LocalDensity.current
-    val spec = remember(density) {
-        with(density) { KeepInViewSpec(CasaSpace.control.toPx(), nextCardPeek.toPx()) }
-    }
+    val pitch = with(density) { MediaCardWidth.roundToPx() + CasaSpace.large.roundToPx() }
+    val spec = remember(density) { CardSlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
     Column(modifier = modifier) {
         ShelfTitle(title)
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
@@ -177,8 +173,14 @@ fun MediaShelf(
                     .onFocusChanged { if (!it.hasFocus) focused.uri?.let { restoreUri = it } }
                     .focusRestorer(lastFocused)
                     .focusGroup(),
-                // Room for the focus ring and scale, which a lazy row would otherwise clip.
-                contentPadding = PaddingValues(CasaSpace.control),
+                /* Room for the focus ring and scale, which a lazy row would otherwise clip. The extra card
+                   width at the end lets the last card scroll to a whole slot. */
+                contentPadding = PaddingValues(
+                    start = CasaSpace.control,
+                    top = CasaSpace.control,
+                    end = CasaSpace.control + MediaCardWidth + CasaSpace.large,
+                    bottom = CasaSpace.control,
+                ),
                 horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
             ) {
                 items(items, key = { it.uri }, contentType = { "card" }) { item ->

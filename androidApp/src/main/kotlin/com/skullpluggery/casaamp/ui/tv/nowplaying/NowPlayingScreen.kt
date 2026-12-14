@@ -235,20 +235,20 @@ private fun TimeRow(
 ) {
     Box(modifier = Modifier.fillMaxWidth().height(TransportHeight)) {
         if (duration != null) {
-            ElapsedTime(position = elapsed, modifier = Modifier.align(Alignment.CenterStart))
+            ElapsedTime(position = elapsed, modifier = Modifier.align(Alignment.TopStart))
             Text(
                 text = formatTime(duration.toDouble()),
                 style = CasaType.timecode,
                 color = CasaColors.textSecondary,
-                modifier = Modifier.align(Alignment.CenterEnd),
+                modifier = Modifier.align(Alignment.TopEnd),
             )
         }
         AnimatedContent(
             targetState = controlsVisible,
             transitionSpec = { fadeIn() togetherWith fadeOut() },
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.TopCenter,
             label = "timeRowCentre",
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier.align(Alignment.TopCenter),
         ) { visible ->
             if (visible) {
                 Transport(

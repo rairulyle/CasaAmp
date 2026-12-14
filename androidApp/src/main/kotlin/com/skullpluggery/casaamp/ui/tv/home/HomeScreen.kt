@@ -155,7 +155,7 @@ private fun Message(text: String, action: @Composable () -> Unit = {}) {
 }
 
 private val previewRows = listOf("Recently played", "Recently added albums", "Random artists").map {
-    HomeRow(itemId = it, provider = "recommendations", name = it, subtitle = null)
+    HomeRow(itemId = it, provider = "recommendations", name = it, subtitle = null, enabledByDefault = true)
 }
 
 @Composable

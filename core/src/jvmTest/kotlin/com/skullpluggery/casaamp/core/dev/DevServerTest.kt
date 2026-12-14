@@ -325,6 +325,7 @@ class DevServerTest {
                 "Favorite playlists",
                 "Favorite radio stations",
                 "Recently favorited tracks",
+                "Most played tracks",
             ),
             rows.map { it.name },
         )

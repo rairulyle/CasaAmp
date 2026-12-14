@@ -13,7 +13,7 @@ A fake Music Assistant 2.10.16 server for checks on the emulator, so browsing, p
 - `CASAAMP_DEV_PORT=9000` picks another port.
 - `CASAAMP_DEV_BIG_QUEUE=1` gives Kitchen a 1,200-item queue (the start of the 1,300-track playlist, stopped at item 641) for paging checks.
 - `CASAAMP_DEV_SLOW=1` sends every `music/*` reply 1.5 s late, to see loading states.
-- `CASAAMP_DEV_FLAKY=1` makes the items call of the second Home row ("Recently added albums") fail with error 1, to see a row drop out.
+- `CASAAMP_DEV_FLAKY=1` makes the items call of the second Home row ("Recently added albums") fail with error 1, to see a row drop out. The real server answers a failed row with an empty list instead; the dev library has both kinds of row (an error with this switch, and "Recently favorited tracks", which is always empty).
 - `CASAAMP_DEV_EVENT_DELAY_MS=400` sends each command's reply first and the events it caused that many milliseconds later (default 0: events first, then the reply). Real speakers often report a change from a later device callback; this shows how the app copes with late events. Events from time passing (track changes) are not delayed.
 - Every command that changes something is printed with its arguments, so you can count what the app sent (for example, seeks while a key is held). `music/*` reads are not printed.
 - Stop it with Ctrl+C. Every start begins from the same world; nothing is saved.

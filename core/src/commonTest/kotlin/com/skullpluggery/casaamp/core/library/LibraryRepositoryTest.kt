@@ -13,9 +13,11 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -112,7 +114,12 @@ class LibraryRepositoryTest {
         assertEquals(listOf("8"), results.playlists.map { it.itemId })
         assertEquals(listOf("3"), results.radio.map { it.itemId })
         assertFalse(results.isEmpty)
-        assertEquals(listOf("music/search" to args { put("search_query", "lan"); put("limit", 10) }), sent.toList())
+        val expected = args {
+            put("search_query", "lan")
+            put("limit", 10)
+            putJsonArray("media_types") { listOf("artist", "album", "track", "playlist", "radio").forEach(::add) }
+        }
+        assertEquals(listOf("music/search" to expected), sent.toList())
     }
 
     @Test fun searchWithNoResultsIsEmpty() = runTest {

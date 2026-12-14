@@ -11,8 +11,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 data class HomeRow(val itemId: String, val provider: String, val name: String, val subtitle: String?)
 
@@ -45,6 +47,8 @@ private data class RecommendationFolder(
 )
 
 private const val INVALID_DATA = 3
+
+private val searchedTypes = listOf("artist", "album", "track", "playlist", "radio")
 
 private fun typePath(mediaType: MediaType): String? = when (mediaType) {
     MediaType.ARTIST -> LibraryKind.ARTISTS.path
@@ -81,6 +85,7 @@ class LibraryRepository(private val client: MaClient) {
             buildJsonObject {
                 put("search_query", query)
                 put("limit", limit)
+                putJsonArray("media_types") { searchedTypes.forEach(::add) }
             },
         ) as? JsonObject
         fun group(key: String) = decodeList<MediaItem>(reply?.get(key))

@@ -13,7 +13,7 @@ class ServerClock(
     private val client: MaClient,
     session: MaSession,
     scope: CoroutineScope,
-    private val localNow: () -> Double,
+    private val monotonicNow: () -> Double,
 ) {
     @Volatile private var offset = 0.0
 
@@ -23,10 +23,10 @@ class ServerClock(
         }
     }
 
-    fun now(): Double = localNow() + offset
+    fun now(): Double = monotonicNow() + offset
 
     private suspend fun measure() {
-        val sent = localNow()
+        val sent = monotonicNow()
         val serverTime = try {
             (client.call("time") as? JsonPrimitive)?.doubleOrNull
         } catch (_: MaException) {
@@ -34,6 +34,6 @@ class ServerClock(
         } catch (_: NotConnectedException) {
             null
         } ?: return
-        offset = serverTime - (sent + localNow()) / 2
+        offset = serverTime - (sent + monotonicNow()) / 2
     }
 }

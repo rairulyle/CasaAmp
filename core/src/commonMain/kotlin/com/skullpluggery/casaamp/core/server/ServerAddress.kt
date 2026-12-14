@@ -18,12 +18,19 @@ data class ServerAddress private constructor(val baseUrl: String) {
             val (host, port) = authorityPattern.matchEntire(authority)?.destructured ?: return null
             if (port.isNotEmpty() && port.toInt() !in 1..65535) return null
             if (explicitScheme == null && host in supportedSchemes) return null
-            val scheme = explicitScheme
-                ?: if (host == "localhost" || host.isIpv4() || port.isNotEmpty()) "http" else "https"
+            val scheme = explicitScheme ?: if (host.isLocal()) "http" else "https"
             return if (scheme in supportedSchemes) ServerAddress("$scheme://$authority") else null
         }
 
-        private fun String.isIpv4() =
-            split('.').let { parts -> parts.size == 4 && parts.all { it.toIntOrNull() in 0..255 } }
+        private fun String.isLocal() =
+            this == "localhost" || '.' !in this || endsWith(".local") || ipv4Octets()?.isPrivate() == true
+
+        private fun String.ipv4Octets(): List<Int>? =
+            split('.').takeIf { it.size == 4 }?.map { part -> part.toIntOrNull()?.takeIf { it in 0..255 } ?: return null }
+
+        private fun List<Int>.isPrivate(): Boolean {
+            val (a, b) = this
+            return a == 10 || a == 127 || (a == 172 && b in 16..31) || (a == 192 && b == 168) || (a == 169 && b == 254)
+        }
     }
 }

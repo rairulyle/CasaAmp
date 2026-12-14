@@ -37,10 +37,16 @@ class ServerAddressTest {
         ).forEach { assertNull(ServerAddress.parse(it), it) }
     }
 
-    @Test fun explicitPortWithoutSchemeMeansHttp() {
+    @Test fun defaultsToHttpOnlyForLocalHosts() {
         assertEquals("http://nas:8095", base("nas:8095"))
-        assertEquals("http://music.example.com:8095", base("music.example.com:8095"))
+        assertEquals("https://music.example.com:8095", base("music.example.com:8095"))
         assertEquals("https://music.example.com:8443", base("https://music.example.com:8443"))
         assertEquals("http://192.168.1.10:8095", base("HTTP://192.168.1.10:8095/path?q=1"))
+        assertEquals("http://nas.local", base("nas.local"))
+        assertEquals("http://10.0.0.5", base("10.0.0.5"))
+        assertEquals("http://172.20.1.1:8095", base("172.20.1.1:8095"))
+        assertEquals("https://172.32.0.1", base("172.32.0.1"))
+        assertEquals("https://8.8.8.8:8095", base("8.8.8.8:8095"))
+        assertEquals("http://127.0.0.1:8095", base("127.0.0.1:8095"))
     }
 }

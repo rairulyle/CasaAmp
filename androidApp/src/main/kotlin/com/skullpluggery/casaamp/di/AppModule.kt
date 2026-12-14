@@ -1,0 +1,35 @@
+package com.skullpluggery.casaamp.di
+
+import android.content.Context
+import android.os.Build
+import com.russhwolf.settings.SharedPreferencesSettings
+import com.skullpluggery.casaamp.core.api.KtorSocketFactory
+import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.MaSocketFactory
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionStore
+import com.skullpluggery.casaamp.core.session.SettingsSessionStore
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.websocket.WebSockets
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.koin.android.ext.koin.androidContext
+import org.koin.dsl.module
+
+val appModule = module {
+    single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+    single {
+        HttpClient(OkHttp) {
+            // The ping is what notices a silent network drop, such as the TV sleeping, so the client reconnects.
+            install(WebSockets) { pingIntervalMillis = 15_000 }
+        }
+    }
+    single<MaSocketFactory> { KtorSocketFactory(get()) }
+    single { MaClient(get(), get()) }
+    single<SessionStore> {
+        SettingsSessionStore(SharedPreferencesSettings(androidContext().getSharedPreferences("session", Context.MODE_PRIVATE)))
+    }
+    single { MaSession(get(), get(), deviceName = "CasaAmp on ${Build.MODEL}", scope = get()) }
+}

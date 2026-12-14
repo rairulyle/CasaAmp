@@ -161,7 +161,7 @@ class SelectedSpeakerTest {
         speaker.select("kitchen"); runCurrent()
         event("player_removed", "kitchen", "null")
         assertEquals("living", speaker.selectedId())
-        assertEquals("living", speaker.nowPlaying.value?.player?.playerId)
+        assertEquals("living", speaker.nowPlaying.value?.speakerId)
 
         event("player_updated", "living", LIVING_IDLE)
         assertEquals("living", speaker.selectedId())
@@ -173,7 +173,7 @@ class SelectedSpeakerTest {
         event("player_updated", "living", Fixtures.LIVING_ROOM.replace("\"available\":true", "\"available\":false"))
         assertEquals("living", speaker.selectedId())
         val nowPlaying = speaker.nowPlaying.value!!
-        assertFalse(nowPlaying.player.available)
+        assertFalse(nowPlaying.speakerAvailable)
         assertFalse(nowPlaying.isPlaying)
     }
 
@@ -187,10 +187,24 @@ class SelectedSpeakerTest {
         )
         assertEquals(215, nowPlaying.duration)
         assertEquals(AudioFormat("flac", 96000, 24, 2), nowPlaying.audioFormat)
-        assertEquals("living", nowPlaying.queue?.queueId)
+        assertEquals("living", nowPlaying.queueId)
         assertTrue(nowPlaying.hasQueue)
         assertTrue(nowPlaying.canSeek)
         assertTrue(nowPlaying.isPlaying)
+    }
+
+    @Test fun nowPlayingDoesNotReEmitOnUnrelatedPlayerChanges() = runTest {
+        val speaker = speaker()
+        val seen = mutableListOf<NowPlaying?>()
+        backgroundScope.launch { speaker.nowPlaying.collect { seen += it } }
+        runCurrent()
+        event("player_updated", "kitchen", Fixtures.KITCHEN.replace("\"volume_level\":20", "\"volume_level\":25"))
+        event("player_updated", "living", Fixtures.LIVING_ROOM.replace("\"volume_level\":35", "\"volume_level\":40"))
+        event("queue_time_updated", "living", "41.0")
+        assertEquals(1, seen.size)
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"shuffle_enabled\":false", "\"shuffle_enabled\":true"))
+        assertEquals(2, seen.size)
+        assertTrue(seen.last()!!.shuffle)
     }
 
     @Test fun nowPlayingFromCurrentMediaWhenNoQueueItem() = runTest {
@@ -213,7 +227,7 @@ class SelectedSpeakerTest {
         val speaker = speaker()
         speaker.select("kitchen"); runCurrent()
         val nowPlaying = speaker.nowPlaying.value!!
-        assertEquals("kitchen", nowPlaying.player.playerId)
+        assertEquals("kitchen", nowPlaying.speakerId)
         assertEquals("", nowPlaying.title)
         assertEquals("", nowPlaying.subtitle)
         assertNull(nowPlaying.artUrl(ArtSize.S512))
@@ -232,8 +246,8 @@ class SelectedSpeakerTest {
         val speaker = speaker()
         speaker.select("kitchen"); runCurrent()
         val nowPlaying = speaker.nowPlaying.value!!
-        assertEquals("kitchen", nowPlaying.player.playerId)
-        assertEquals("living", nowPlaying.queue?.queueId)
+        assertEquals("kitchen", nowPlaying.speakerId)
+        assertEquals("living", nowPlaying.queueId)
         assertEquals("Neon Rain", nowPlaying.title)
         assertTrue(nowPlaying.hasQueue)
     }
@@ -244,7 +258,7 @@ class SelectedSpeakerTest {
         val speaker = speaker()
         speaker.select("kitchen"); runCurrent()
         val nowPlaying = speaker.nowPlaying.value!!
-        assertEquals("living", nowPlaying.queue?.queueId)
+        assertEquals("living", nowPlaying.queueId)
         assertEquals("Neon Rain", nowPlaying.title)
         assertTrue(nowPlaying.hasQueue)
     }
@@ -612,7 +626,7 @@ class SelectedSpeakerTest {
         assertEquals(listOf("Kitchen", "Lounge"), speaker.speakers.value.map { it.name })
         assertEquals("living", speaker.selectedId())
         assertEquals("Neon Rain (Live)", speaker.nowPlaying.value?.title)
-        assertEquals("Lounge", speaker.nowPlaying.value?.player?.name)
+        assertEquals("Lounge", speaker.nowPlaying.value?.speakerName)
         val list = speaker.queueList.value!!
         assertEquals(5, list.items.size)
         assertEquals(5, list.total)

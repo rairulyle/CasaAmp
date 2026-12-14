@@ -1,20 +1,9 @@
 package com.skullpluggery.casaamp.core.playback
 
 import com.russhwolf.settings.Settings
-import com.skullpluggery.casaamp.core.api.MaException
-import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerClock
-import com.skullpluggery.casaamp.core.image.ArtSize
-import com.skullpluggery.casaamp.core.image.artworkUrl
-import com.skullpluggery.casaamp.core.image.serverImageUrl
-import com.skullpluggery.casaamp.core.model.AudioFormat
-import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
-import com.skullpluggery.casaamp.core.model.PlayerMedia
-import com.skullpluggery.casaamp.core.model.PlayerQueue
-import com.skullpluggery.casaamp.core.model.QueueItem
-import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -23,47 +12,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.updateAndGet
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 private const val SELECTED_PLAYER_KEY = "selected_player"
-private const val QUEUE_PAGE_SIZE = 500
-
-data class NowPlaying(
-    val player: Player,
-    val queue: PlayerQueue?,
-    val title: String,
-    val subtitle: String,
-    val baseUrl: String,
-    val image: MediaImage?,
-    val imageUrl: String?,
-    val duration: Int?,
-    val isPlaying: Boolean,
-    val canSeek: Boolean,
-    val hasQueue: Boolean,
-    val audioFormat: AudioFormat?,
-) {
-    fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
-}
-
-data class QueueList(val queueId: String, val items: List<QueueItem>, val total: Int, val currentItemId: String?)
-
-private data class LoadedQueue(val queueId: String, val items: List<QueueItem>)
-
-/* The server reports a seek only with its next event, so a skip made before then builds on the last target sent. */
-private data class SkipTarget(val queueId: String, val itemId: String?, val stamp: Double, val position: Int)
 
 private val byName = compareBy(String.CASE_INSENSITIVE_ORDER, Player::name)
 
@@ -82,72 +38,16 @@ private fun baseUrlOf(state: SessionState) = when (state) {
     is SessionState.SignedOut -> ""
 }
 
-private fun subtitleOf(media: PlayerMedia?) =
-    listOfNotNull(media?.artist, media?.album).filter { it.isNotEmpty() }.joinToString(" · ")
-
-private fun nowPlayingOf(
-    player: Player,
-    all: List<Player>,
-    queues: Map<String, PlayerQueue>,
-    baseUrl: String,
-): NowPlaying {
-    val leader = leaderOf(player, all)
-    val queue = leader.activeSource?.let(queues::get) ?: queues[leader.playerId]
-    val queueIsSource = leader.activeSource == null || leader.activeSource == queue?.queueId
-    val item = queue?.currentItem?.takeIf { queueIsSource }
-    val media = leader.currentMedia
-    if (item == null) {
-        return NowPlaying(
-            player = player,
-            queue = queue,
-            title = media?.title.orEmpty(),
-            subtitle = subtitleOf(media),
-            baseUrl = baseUrl,
-            image = null,
-            imageUrl = media?.imageUrl,
-            duration = media?.duration,
-            isPlaying = player.available && leader.playbackState == PlaybackState.PLAYING,
-            canSeek = false,
-            hasQueue = false,
-            audioFormat = null,
-        )
-    }
-    val duration = item.duration ?: media?.duration
-    return NowPlaying(
-        player = player,
-        queue = queue,
-        title = item.title,
-        subtitle = item.subtitle,
-        baseUrl = baseUrl,
-        image = item.art,
-        imageUrl = media?.imageUrl,
-        duration = duration,
-        isPlaying = player.available && queue.state == PlaybackState.PLAYING,
-        canSeek = (duration ?: 0) > 0,
-        hasQueue = true,
-        audioFormat = item.streamDetails?.audioFormat,
-    )
-}
-
-private fun nextRepeat(mode: RepeatMode) = when (mode) {
-    RepeatMode.OFF, RepeatMode.UNKNOWN -> RepeatMode.ALL
-    RepeatMode.ALL -> RepeatMode.ONE
-    RepeatMode.ONE -> RepeatMode.OFF
-}
-
 class SelectedSpeaker(
     private val players: PlayersRepository,
     private val queues: QueuesRepository,
-    private val clock: ServerClock,
+    clock: ServerClock,
     session: MaSession,
     private val settings: Settings,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
 ) {
     private val chosenId = MutableStateFlow(settings.getStringOrNull(SELECTED_PLAYER_KEY))
-    private val watching = MutableStateFlow(false)
-    private val loaded = MutableStateFlow<LoadedQueue?>(null)
-    private val queueLoading = Mutex()
-    private val lastSkip = MutableStateFlow<SkipTarget?>(null)
+    private val transport = Transport(players, queues, clock)
 
     val speakers: StateFlow<List<Player>> = players.players
         .map { all -> all.filter(::isListed).sortedWith(byName) }
@@ -161,30 +61,22 @@ class SelectedSpeaker(
 
     val nowPlaying: StateFlow<NowPlaying?> =
         combine(selected, players.players, queues.queues, session.state) { player, all, queueMap, state ->
-            player?.let { nowPlayingOf(it, all, queueMap, baseUrlOf(state)) }
+            player?.let { nowPlayingOf(sourceOf(it, all, queueMap), baseUrlOf(state)) }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    val queueList: StateFlow<QueueList?> = combine(loaded, queues.queues) { page, queueMap ->
-        page?.let {
-            val queue = queueMap[it.queueId]
-            QueueList(it.queueId, it.items, queue?.itemCount ?: it.items.size, queue?.currentItem?.queueItemId)
-        }
-    }.stateIn(scope, SharingStarted.Eagerly, null)
+    private val queueWatcher = QueueWatcher(
+        queues = queues,
+        queueId = nowPlaying.map { it?.queueId }.distinctUntilChanged(),
+        readySeq = session.state.map { (it as? SessionState.Ready)?.seq }.filterNotNull(),
+        scope = scope,
+    )
+
+    val queueList: StateFlow<QueueList?> = queueWatcher.list
 
     val speakerRows: StateFlow<List<SpeakerRow>> =
         combine(speakers, selected, players.players, nowPlaying) { listed, chosen, all, now ->
-            speakerRows(listed, chosen, all, hasMusic = (now?.queue?.itemCount ?: 0) > 0)
+            speakerRows(listed, chosen, all, hasMusic = (now?.queueItemCount ?: 0) > 0)
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
-
-    init {
-        val readySeq = session.state.map { (it as? SessionState.Ready)?.seq }.filterNotNull()
-        val activeQueueId = nowPlaying.map { it?.queue?.queueId }.distinctUntilChanged()
-        scope.launch {
-            combine(watching, activeQueueId, readySeq) { watch, queueId, seq -> (if (watch) queueId else null) to seq }
-                .distinctUntilChanged()
-                .collectLatest { (queueId) -> watchItems(queueId) }
-        }
-    }
 
     fun select(playerId: String) {
         if (speakers.value.none { it.playerId == playerId && it.available }) return
@@ -192,67 +84,38 @@ class SelectedSpeaker(
         chosenId.value = playerId
     }
 
-    fun position(): Double = transportQueue()?.positionAt(clock.now()) ?: 0.0
+    fun position(): Double = selectedSource()?.let(transport::position) ?: 0.0
 
-    fun watchQueue(watching: Boolean) {
-        this.watching.value = watching
-    }
+    fun watchQueue(watching: Boolean) = queueWatcher.watch(watching)
 
-    fun loadMoreQueue() {
-        if (!watching.value) return
-        scope.launch {
-            queueLoading.withLock {
-                val current = loaded.value ?: return@withLock
-                val total = queues.queues.value[current.queueId]?.itemCount ?: return@withLock
-                if (current.items.size >= total) return@withLock
-                val page = fetchPage(current.queueId, current.items.size) ?: return@withLock
-                loaded.compareAndSet(current, current.copy(items = (current.items + page).distinctBy { it.queueItemId }))
-            }
-        }
-    }
+    fun loadMoreQueue() = queueWatcher.loadMore()
 
     suspend fun playPause() {
-        val now = nowPlaying.value ?: return
-        val queueId = transportQueue()?.queueId
-        if (queueId != null) queues.playPause(queueId) else players.playPause(now.player.playerId)
+        selectedSource()?.let { transport.playPause(it) }
     }
 
     suspend fun next() {
-        transportQueue()?.let { queues.next(it.queueId) }
+        selectedSource()?.let { transport.next(it) }
     }
 
     suspend fun previous() {
-        transportQueue()?.let { queues.previous(it.queueId) }
+        selectedSource()?.let { transport.previous(it) }
     }
 
     suspend fun skip(seconds: Int) {
-        val queue = transportQueue() ?: return
-        val duration = nowPlaying.value?.duration?.takeIf { it > 0 }
-        if (duration == null) {
-            queues.skip(queue.queueId, seconds)
-            return
-        }
-        val itemId = queue.currentItem?.queueItemId
-        val target = lastSkip.updateAndGet { last ->
-            val base = last
-                ?.takeIf { it.queueId == queue.queueId && it.itemId == itemId && it.stamp == queue.elapsedTimeLastUpdated }
-                ?.position?.toDouble()
-                ?: queue.positionAt(clock.now())
-            SkipTarget(queue.queueId, itemId, queue.elapsedTimeLastUpdated, (base + seconds).toInt().coerceIn(0, duration - 1))
-        }!!
-        queues.seek(queue.queueId, target.position)
+        selectedSource()?.let { transport.skip(it, seconds) }
     }
 
     suspend fun seek(position: Int) {
-        transportQueue()?.let { queues.seek(it.queueId, position) }
+        selectedSource()?.let { transport.seek(it, position) }
     }
 
     suspend fun toggleShuffle() {
-        transportQueue()?.let { queues.setShuffle(it.queueId, !it.shuffleEnabled) }
+        selectedSource()?.let { transport.toggleShuffle(it) }
     }
 
     suspend fun cycleRepeat() {
-        transportQueue()?.let { queues.setRepeat(it.queueId, nextRepeat(it.repeatMode)) }
+        selectedSource()?.let { transport.cycleRepeat(it) }
     }
 
     suspend fun play(queueItemId: String) {
@@ -310,36 +173,11 @@ class SelectedSpeaker(
 
     private fun groupTarget() = selected.value?.let { leaderOf(it, players.players.value) }
 
-    private fun activeQueueId() = nowPlaying.value?.queue?.queueId
-
-    private fun transportQueue() = nowPlaying.value?.takeIf { it.hasQueue }?.queue
-
-    private suspend fun watchItems(queueId: String?) {
-        if (queueId == null) {
-            loaded.value = null
-            return
-        }
-        if (loaded.value?.queueId != queueId) loaded.value = null
-        merge(flowOf(queueId), queues.itemsChanged.filter { it == queueId }).collectLatest { reload(queueId) }
+    private fun selectedSource(): PlaybackSource? {
+        val chosen = selected.value ?: return null
+        val all = players.players.value
+        return sourceOf(all.firstOrNull { it.playerId == chosen.playerId } ?: chosen, all, queues.queues.value)
     }
 
-    private suspend fun reload(queueId: String) = queueLoading.withLock {
-        val alreadyLoaded = loaded.value?.takeIf { it.queueId == queueId }?.items?.size ?: 0
-        val currentIndex = queues.queues.value[queueId]?.currentIndex ?: 0
-        val wanted = maxOf(alreadyLoaded, currentIndex + 1)
-        val items = mutableListOf<QueueItem>()
-        do {
-            val page = fetchPage(queueId, items.size) ?: return@withLock
-            items += page
-        } while (page.size == QUEUE_PAGE_SIZE && items.size < wanted)
-        loaded.value = LoadedQueue(queueId, items.distinctBy { it.queueItemId })
-    }
-
-    private suspend fun fetchPage(queueId: String, offset: Int): List<QueueItem>? = try {
-        queues.items(queueId, offset, QUEUE_PAGE_SIZE)
-    } catch (_: MaException) {
-        null
-    } catch (_: NotConnectedException) {
-        null
-    }
+    private fun activeQueueId() = selectedSource()?.queue?.queueId
 }

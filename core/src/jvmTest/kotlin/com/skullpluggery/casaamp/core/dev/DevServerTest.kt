@@ -90,7 +90,7 @@ class DevServerTest {
     fun playPauseRoundTrip() = devTest {
         signIn()
         val playing = speaker.nowPlaying.awaitFirst { it?.isPlaying == true }!!
-        assertEquals(DevWorld.LIVING_ROOM, playing.player.playerId)
+        assertEquals(DevWorld.LIVING_ROOM, playing.speakerId)
         speaker.playPause()
         speaker.nowPlaying.awaitFirst { it?.isPlaying == false }
         speaker.playPause()
@@ -100,11 +100,12 @@ class DevServerTest {
     @Test
     fun nextAdvancesTheCurrentItem() = devTest {
         signIn()
-        val before = speaker.nowPlaying.awaitFirst { it?.hasQueue == true }!!.queue!!
+        speaker.nowPlaying.awaitFirst { it?.hasQueue == true }
+        val before = queues.queues.value.getValue(DevWorld.LIVING_ROOM)
         val expected = queueItems(DevWorld.LIVING_ROOM)[before.currentIndex!! + 1]
         speaker.next()
-        val after = speaker.nowPlaying.awaitFirst { it?.queue?.currentItem?.queueItemId == expected.queueItemId }!!
-        assertEquals(expected.title, after.title)
+        queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.currentItem?.queueItemId == expected.queueItemId }
+        val after = speaker.nowPlaying.awaitFirst { it?.title == expected.title }!!
         assertTrue(after.isPlaying)
     }
 
@@ -146,7 +147,7 @@ class DevServerTest {
     @Test
     fun groupingKitchenWithLivingRoom() = devTest {
         signIn()
-        speaker.nowPlaying.awaitFirst { it?.player?.playerId == DevWorld.LIVING_ROOM }
+        speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.LIVING_ROOM }
         assertTrue(speaker.canGroup(DevWorld.KITCHEN))
         speaker.toggleGroup(DevWorld.KITCHEN)
         val grouped = players.players.awaitFirst { list ->
@@ -173,7 +174,7 @@ class DevServerTest {
         val moved = queues.queues.awaitFirst { it[DevWorld.KITCHEN]?.itemCount == 14 && it[DevWorld.LIVING_ROOM]?.itemCount == 0 }
         assertEquals(PlaybackState.PLAYING, moved.getValue(DevWorld.KITCHEN).state)
         assertEquals(PlaybackState.IDLE, moved.getValue(DevWorld.LIVING_ROOM).state)
-        val nowPlaying = speaker.nowPlaying.awaitFirst { it?.player?.playerId == DevWorld.KITCHEN }!!
+        val nowPlaying = speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.KITCHEN }!!
         assertTrue(nowPlaying.isPlaying)
         assertEquals(14, queueItems(DevWorld.KITCHEN).size)
     }

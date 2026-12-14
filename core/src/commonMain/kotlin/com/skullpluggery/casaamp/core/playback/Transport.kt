@@ -1,0 +1,70 @@
+package com.skullpluggery.casaamp.core.playback
+
+import com.skullpluggery.casaamp.core.api.ServerClock
+import com.skullpluggery.casaamp.core.model.RepeatMode
+import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.queues.QueuesRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.updateAndGet
+
+/* The server reports a seek only with its next event, so a skip made before then builds on the last target sent. */
+private data class SkipTarget(val queueId: String, val itemId: String?, val stamp: Double, val position: Int)
+
+private fun nextRepeat(mode: RepeatMode) = when (mode) {
+    RepeatMode.OFF, RepeatMode.UNKNOWN -> RepeatMode.ALL
+    RepeatMode.ALL -> RepeatMode.ONE
+    RepeatMode.ONE -> RepeatMode.OFF
+}
+
+internal class Transport(
+    private val players: PlayersRepository,
+    private val queues: QueuesRepository,
+    private val clock: ServerClock,
+) {
+    private val lastSkip = MutableStateFlow<SkipTarget?>(null)
+
+    fun position(source: PlaybackSource): Double = source.transportQueue?.positionAt(clock.now()) ?: 0.0
+
+    suspend fun playPause(source: PlaybackSource) {
+        val queue = source.transportQueue
+        if (queue != null) queues.playPause(queue.queueId) else players.playPause(source.player.playerId)
+    }
+
+    suspend fun next(source: PlaybackSource) {
+        source.transportQueue?.let { queues.next(it.queueId) }
+    }
+
+    suspend fun previous(source: PlaybackSource) {
+        source.transportQueue?.let { queues.previous(it.queueId) }
+    }
+
+    suspend fun skip(source: PlaybackSource, seconds: Int) {
+        val queue = source.transportQueue ?: return
+        val duration = source.duration?.takeIf { it > 0 }
+        if (duration == null) {
+            queues.skip(queue.queueId, seconds)
+            return
+        }
+        val itemId = queue.currentItem?.queueItemId
+        val target = lastSkip.updateAndGet { last ->
+            val base = last
+                ?.takeIf { it.queueId == queue.queueId && it.itemId == itemId && it.stamp == queue.elapsedTimeLastUpdated }
+                ?.position?.toDouble()
+                ?: queue.positionAt(clock.now())
+            SkipTarget(queue.queueId, itemId, queue.elapsedTimeLastUpdated, (base + seconds).toInt().coerceIn(0, duration - 1))
+        }!!
+        queues.seek(queue.queueId, target.position)
+    }
+
+    suspend fun seek(source: PlaybackSource, position: Int) {
+        source.transportQueue?.let { queues.seek(it.queueId, position) }
+    }
+
+    suspend fun toggleShuffle(source: PlaybackSource) {
+        source.transportQueue?.let { queues.setShuffle(it.queueId, !it.shuffleEnabled) }
+    }
+
+    suspend fun cycleRepeat(source: PlaybackSource) {
+        source.transportQueue?.let { queues.setRepeat(it.queueId, nextRepeat(it.repeatMode)) }
+    }
+}

@@ -37,6 +37,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -185,8 +186,13 @@ private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) {
 internal val previewSpeaker = Player(playerId = "living", name = "Living Room")
 
 internal val previewNowPlaying = NowPlaying(
-    player = previewSpeaker,
-    queue = null,
+    speakerId = previewSpeaker.playerId,
+    speakerName = previewSpeaker.name,
+    speakerAvailable = true,
+    queueId = "living",
+    shuffle = false,
+    repeat = RepeatMode.OFF,
+    queueItemCount = 14,
     title = "Northern Lights",
     subtitle = "The Example Band · Quiet Hours",
     baseUrl = "https://music.example.com",

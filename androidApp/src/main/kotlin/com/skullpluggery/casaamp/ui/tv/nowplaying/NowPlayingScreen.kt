@@ -53,7 +53,6 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.AudioFormat
-import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.ui.common.Artwork
@@ -148,7 +147,7 @@ fun NowPlayingScreen(
         if (track == null) {
             NothingPlaying(
                 title = stringResource(if (state == null) R.string.mini_no_speakers else R.string.mini_nothing_playing),
-                speakerName = state?.player?.name.orEmpty(),
+                speakerName = state?.speakerName.orEmpty(),
                 modifier = Modifier.align(Alignment.Center),
             )
         } else {
@@ -173,8 +172,8 @@ fun NowPlayingScreen(
                 .padding(end = CasaSpace.edgeHorizontal, bottom = CasaSpace.edgeVertical),
         ) {
             SideButtons(
-                speakerName = state?.player?.name ?: stringResource(R.string.action_speakers),
-                modes = track?.queue?.takeIf { track.hasQueue }?.let { PlaybackModes(it.shuffleEnabled, it.repeatMode) },
+                speakerName = state?.speakerName ?: stringResource(R.string.action_speakers),
+                modes = track?.takeIf { it.hasQueue }?.let { PlaybackModes(it.shuffle, it.repeat) },
                 showQueue = track == null || track.hasQueue,
                 speakerFocus = speakerFocus,
                 queueFocus = queueFocus,
@@ -359,7 +358,8 @@ private fun NothingPlaying(title: String, speakerName: String, modifier: Modifie
 private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {})
 
 private val previewTrack = previewNowPlaying.copy(
-    queue = PlayerQueue(queueId = "living", shuffleEnabled = true, repeatMode = RepeatMode.ALL),
+    shuffle = true,
+    repeat = RepeatMode.ALL,
     audioFormat = AudioFormat(contentType = "flac", sampleRate = 48000, bitDepth = 24),
 )
 
@@ -396,6 +396,6 @@ private fun NowPlayingNothingPreview() =
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun NowPlayingExternalPreview() = NowPlayingPreview(
-    previewTrack.copy(hasQueue = false, canSeek = false, queue = null, audioFormat = null),
+    previewTrack.copy(hasQueue = false, canSeek = false, queueId = null, audioFormat = null),
     controlsVisible = true,
 )

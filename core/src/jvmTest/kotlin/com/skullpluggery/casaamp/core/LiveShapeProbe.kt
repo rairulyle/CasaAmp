@@ -190,6 +190,92 @@ class LiveShapeProbe {
         }
     }
 
+    /* Runs apart from recordsReplyShapes so a home-row check sends only sign-in, the two
+       recommendation reads and the two queue reads, and keeps the other recorded files. */
+    @Test
+    fun recordsHomeRowAndQueueItemShapes() = runBlocking {
+        try {
+            withTimeout(5.minutes) { probeHomeAndQueues() }
+        } catch (e: Throwable) {
+            throw AssertionError("probe failed at $stage: ${e::class.simpleName}")
+        }
+    }
+
+    private suspend fun probeHomeAndQueues() {
+        outDir.mkdirs()
+        stage = "sign-in"
+        check(session.signIn(url, username, password) == SignInResult.Success)
+
+        stage = "recommendation-items"
+        val rows = (client.call("music/recommendations") as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+            .filter { (it["enabled_by_default"] as? JsonPrimitive)?.booleanOrNull != false }
+            .take(12)
+        write("14-recommendation-items.txt", "music/recommendations/items\n" + rows.map { rowShape(it) }.joinToString("\n"))
+
+        stage = "queue-items"
+        val queues = (client.call("player_queues/all") as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+            .withIndex()
+            .filter { ((it.value["items"] as? JsonPrimitive)?.intOrNull ?: 0) > 0 }
+            .take(3)
+        val queueText = if (queues.isEmpty()) {
+            "SKIPPED: no queue has items\n"
+        } else {
+            queues.map { (index, queue) ->
+                val args = buildJsonObject {
+                    put("queue_id", queue.str("queue_id"))
+                    put("limit", 10)
+                }
+                "queue $index\n" + (readOrError("player_queues/items", args).fold({ shapeText(it) }, { "${it.message}\n" }))
+            }.joinToString("\n")
+        }
+        write("15-queue-items.txt", "player_queues/items (limit=10)\n$queueText")
+
+        stage = "sign-out"
+        session.signOut()
+    }
+
+    private suspend fun rowShape(row: JsonObject): String {
+        val provider = row.str("provider")
+        val label = if (provider == "recommendations") row.str("item_id") else "provider-row"
+        val header = "row $label (type: ${row.str("type")})\n"
+        val args = buildJsonObject {
+            put("provider", provider)
+            put("item_id", row.str("item_id"))
+        }
+        return header + readOrError("music/recommendations/items", args).fold(
+            { result ->
+                val items = (result as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+                val mediaTypes = items.mapNotNull { it.str("media_type") }.toSortedSet()
+                listOf(
+                    "  media_types: ${mediaTypes.joinToString(", ", "{", "}")}",
+                    "  artists array: " + tally(items) { it["artists"] is JsonArray },
+                    "  album object: " + tally(items) { it["album"] is JsonObject },
+                    "  top-level image: " + tally(items) { it["image"] is JsonObject },
+                    "  metadata.images: " + tally(items) { (it["metadata"] as? JsonObject)?.get("images") is JsonArray },
+                    "  provider_mappings: " + tally(items) { it["provider_mappings"] is JsonArray },
+                ).joinToString("\n", postfix = "\n") + shapeText(result)
+            },
+            { "${it.message}\n" },
+        )
+    }
+
+    private fun tally(items: List<JsonObject>, test: (JsonObject) -> Boolean): String {
+        val hits = items.count(test)
+        return when (hits) {
+            0 -> if (items.isEmpty()) "n/a (no items)" else "no"
+            items.size -> "yes"
+            else -> "mixed ($hits of ${items.size})"
+        }
+    }
+
+    private suspend fun readOrError(command: String, args: JsonObject): Result<JsonElement?> = try {
+        Result.success(client.call(command, args))
+    } catch (e: MaException) {
+        Result.failure(IllegalStateException("ERROR ${e.errorCode}"))
+    } catch (_: NotConnectedException) {
+        Result.failure(IllegalStateException("ERROR not-connected"))
+    }
+
     private suspend fun probeAll() {
         outDir.mkdirs()
         outDir.listFiles()?.forEach { it.delete() }

@@ -76,11 +76,6 @@ private fun pick(listed: List<Player>, chosenId: String?, previousId: String?): 
         ?: listed.firstOrNull { it.available && it.playbackState == PlaybackState.PLAYING }
         ?: listed.firstOrNull { it.available }
 
-private fun leaderOf(player: Player, all: List<Player>): Player {
-    val leaderId = player.syncedTo ?: player.activeGroup ?: return player
-    return all.firstOrNull { it.playerId == leaderId } ?: player
-}
-
 private fun baseUrlOf(state: SessionState) = when (state) {
     is SessionState.Ready -> state.baseUrl
     is SessionState.Connecting -> state.baseUrl
@@ -175,6 +170,11 @@ class SelectedSpeaker(
             QueueList(it.queueId, it.items, queue?.itemCount ?: it.items.size, queue?.currentItem?.queueItemId)
         }
     }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    val speakerRows: StateFlow<List<SpeakerRow>> =
+        combine(speakers, selected, players.players, nowPlaying) { listed, chosen, all, now ->
+            speakerRows(listed, chosen, all, hasMusic = (now?.queue?.itemCount ?: 0) > 0)
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     init {
         val readySeq = session.state.map { (it as? SessionState.Ready)?.seq }.filterNotNull()
@@ -287,16 +287,9 @@ class SelectedSpeaker(
         players.setMuted(playerId, !(player.volumeMuted ?: false))
     }
 
-    fun canGroup(playerId: String): Boolean {
-        val target = groupTarget() ?: return false
-        val candidate = player(playerId)?.takeIf { it.available && it.playerId != target.playerId } ?: return false
-        return candidate.playerId in target.canGroupWith || candidate.provider in target.canGroupWith
-    }
+    fun canGroup(playerId: String): Boolean = canJoin(groupTarget(), player(playerId))
 
-    fun isGrouped(playerId: String): Boolean {
-        val target = groupTarget() ?: return false
-        return playerId != target.playerId && playerId in target.groupMembers
-    }
+    fun isGrouped(playerId: String): Boolean = isMemberOf(groupTarget(), playerId)
 
     suspend fun toggleGroup(playerId: String) {
         val target = groupTarget() ?: return

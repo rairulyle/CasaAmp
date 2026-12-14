@@ -34,10 +34,19 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.ktor.server.cio)
             implementation(libs.ktor.server.websockets)
+            implementation(libs.slf4j.nop)
         }
     }
 }
 
 tasks.withType<Test>().configureEach {
     inputs.property("casaampLive", providers.environmentVariable("CASAAMP_LIVE").orElse(""))
+}
+
+tasks.register<JavaExec>("devServer") {
+    group = "application"
+    description = "Runs the fake Music Assistant server for on-device checks (see docs/dev-server.md)."
+    val testCompilation = kotlin.jvm().compilations.getByName("test")
+    classpath = files(testCompilation.output.allOutputs, testCompilation.runtimeDependencyFiles)
+    mainClass.set("com.skullpluggery.casaamp.core.dev.DevServerKt")
 }

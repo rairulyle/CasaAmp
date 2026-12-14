@@ -8,7 +8,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.updateAndGet
 
 /* The server reports a seek only with its next event, so a skip made before then builds on the last target sent. */
-private data class SkipTarget(val queueId: String, val itemId: String?, val stamp: Double, val position: Int)
+private data class SkipTarget(
+    val queueId: String,
+    val itemId: String?,
+    val stamp: Double,
+    val position: Int,
+    val sentAt: Double,
+)
+
+private const val SKIP_BUILD_WINDOW = 2.0
 
 private fun nextRepeat(mode: RepeatMode) = when (mode) {
     RepeatMode.OFF, RepeatMode.UNKNOWN -> RepeatMode.ALL
@@ -48,14 +56,24 @@ internal class Transport(
             return
         }
         val itemId = queue.currentItem?.queueItemId
+        val now = clock.now()
         val target = lastSkip.updateAndGet { last ->
             val base = last
-                ?.takeIf { it.queueId == queue.queueId && it.itemId == itemId && it.stamp == queue.elapsedTimeLastUpdated }
+                ?.takeIf {
+                    it.queueId == queue.queueId && it.itemId == itemId &&
+                        it.stamp == queue.elapsedTimeLastUpdated && now - it.sentAt in 0.0..SKIP_BUILD_WINDOW
+                }
                 ?.position?.toDouble()
-                ?: queue.positionAt(clock.now())
-            SkipTarget(queue.queueId, itemId, queue.elapsedTimeLastUpdated, (base + seconds).toInt().coerceIn(0, duration - 1))
+                ?: queue.positionAt(now)
+            val position = (base + seconds).toInt().coerceIn(0, duration - 1)
+            SkipTarget(queue.queueId, itemId, queue.elapsedTimeLastUpdated, position, now)
         }!!
-        queues.seek(queue.queueId, target.position)
+        try {
+            queues.seek(queue.queueId, target.position)
+        } catch (e: Exception) {
+            lastSkip.compareAndSet(target, null)
+            throw e
+        }
     }
 
     suspend fun seek(source: PlaybackSource, position: Int) {

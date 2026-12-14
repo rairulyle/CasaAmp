@@ -12,9 +12,11 @@ A fake Music Assistant 2.10.16 server for checks on the emulator, so playback, q
 - Sign in with username `demo`, password `demo`. These are fixed test values, not secrets.
 - `CASAAMP_DEV_PORT=9000` picks another port.
 - `CASAAMP_DEV_BIG_QUEUE=1` gives Kitchen a 1,200-item queue (stopped at item 641) for paging checks.
+- `CASAAMP_DEV_EVENT_DELAY_MS=400` sends each command's reply first and the events it caused that many milliseconds later (default 0: events first, then the reply). Real speakers often report a change from a later device callback; this shows how the app copes with late events. Events from time passing (track changes) are not delayed.
+- Every command that changes something is printed with its arguments, so you can count what the app sent (for example, seeks while a key is held).
 - Stop it with Ctrl+C. Every start begins from the same world; nothing is saved.
 
-Tests use it directly: `DevServer(0).apply { start() }`, then `boundPort`, `world` and `stop()`.
+Tests use it directly: `DevServer(0).apply { start() }`, then `boundPort`, `world` and `stop()`. `DevServer(0, eventDelayMillis = 400)` is the event delay switch.
 
 ## The world
 

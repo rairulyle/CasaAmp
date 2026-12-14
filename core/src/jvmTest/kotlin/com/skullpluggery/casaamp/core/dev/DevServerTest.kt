@@ -32,7 +32,10 @@ import io.ktor.http.contentType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -50,6 +53,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
 class DevServerTest {
@@ -142,6 +147,36 @@ class DevServerTest {
             },
         )
         players.players.awaitFirst { list -> list.any { it.playerId == DevWorld.BEDROOM && it.volumeLevel == before + 10 } }
+    }
+
+    @Test
+    fun delayedEventsFollowTheReply() = devTest {
+        val delayed = DevServer(0, eventDelayMillis = 400).apply { start() }
+        val delayedClient = MaClient(KtorSocketFactory(http), scope)
+        val delayedSession = MaSession(delayedClient, SettingsSessionStore(MapSettings()), "casaamp-dev-test", scope)
+        try {
+            delayedSession.start()
+            assertEquals(SignInResult.Success, delayedSession.signIn("http://127.0.0.1:${delayed.boundPort}", "demo", "demo"))
+            coroutineScope {
+                val bedroomUpdated = async {
+                    delayedClient.events.first { it.event == "player_updated" && it.objectId == DevWorld.BEDROOM }
+                    System.nanoTime()
+                }
+                yield()
+                delayedClient.call(
+                    "players/cmd/volume_set",
+                    buildJsonObject {
+                        put("player_id", DevWorld.BEDROOM)
+                        put("volume_level", 70)
+                    },
+                )
+                val replied = System.nanoTime()
+                assertFalse(bedroomUpdated.isCompleted)
+                assertTrue((bedroomUpdated.await() - replied).nanoseconds >= 300.milliseconds)
+            }
+        } finally {
+            delayed.stop()
+        }
     }
 
     @Test

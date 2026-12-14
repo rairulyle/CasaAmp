@@ -66,13 +66,19 @@ private class Connection {
     @Volatile var token: String? = null
 }
 
-class DevServer(private val port: Int, bigQueue: Boolean = false) {
+class DevServer(private val port: Int, bigQueue: Boolean = false, private val eventDelayMillis: Long = 0) {
     private val subscribers = ConcurrentHashMap.newKeySet<Connection>()
     private val revokedTokens = ConcurrentHashMap.newKeySet<String>()
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
 
-    val world = DevWorld(bigQueue) { event -> subscribers.forEach { it.outgoing.trySend(event.toString()) } }
+    /* Commands run synchronously on the thread that answers them, so the events a command emits can be held per thread. */
+    private val heldEvents = ThreadLocal<MutableList<String>?>()
+
+    val world = DevWorld(bigQueue) { event ->
+        val text = event.toString()
+        heldEvents.get()?.add(text) ?: broadcast(text)
+    }
 
     var boundPort: Int = port
         private set
@@ -112,6 +118,7 @@ class DevServer(private val port: Int, bigQueue: Boolean = false) {
     )
 
     private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "time")
+    private val readCommands = sessionCommands + setOf("players/all", "player_queues/all", "player_queues/items")
 
     fun start() {
         val started = embeddedServer(CIO, port = port, host = "127.0.0.1") { module() }.start(wait = false)
@@ -193,6 +200,9 @@ class DevServer(private val port: Int, bigQueue: Boolean = false) {
         val messageId = (message["message_id"] as? JsonPrimitive)?.content ?: return
         val command = (message["command"] as? JsonPrimitive)?.content.orEmpty()
         val args = message["args"] as? JsonObject ?: JsonObject(emptyMap())
+        if (command !in readCommands) println("$command $args")
+        val held = if (eventDelayMillis > 0) mutableListOf<String>() else null
+        heldEvents.set(held)
         val reply = try {
             val result = execute(connection, command, args)
             buildJsonObject {
@@ -204,10 +214,20 @@ class DevServer(private val port: Int, bigQueue: Boolean = false) {
             failure(messageId, e.code, e.message)
         } catch (e: Exception) {
             failure(messageId, 999, e.message)
+        } finally {
+            heldEvents.remove()
         }
         connection.outgoing.trySend(reply.toString())
+        if (!held.isNullOrEmpty()) {
+            background.launch {
+                delay(eventDelayMillis)
+                held.forEach(::broadcast)
+            }
+        }
         if (command == "auth/logout" && "result" in reply) disconnectToken(connection.token)
     }
+
+    private fun broadcast(text: String) = subscribers.forEach { it.outgoing.trySend(text) }
 
     private fun failure(messageId: String, code: Int, details: String?) = buildJsonObject {
         put("message_id", messageId)
@@ -321,6 +341,7 @@ fun main() {
     val server = DevServer(
         port = System.getenv("CASAAMP_DEV_PORT")?.toIntOrNull() ?: 8095,
         bigQueue = System.getenv("CASAAMP_DEV_BIG_QUEUE") == "1",
+        eventDelayMillis = System.getenv("CASAAMP_DEV_EVENT_DELAY_MS")?.toLongOrNull() ?: 0,
     )
     server.start()
     Runtime.getRuntime().addShutdownHook(Thread(server::stop))

@@ -423,6 +423,16 @@ class SelectedSpeakerTest {
         assertEquals(55.0, speaker.position(), 1e-6)
     }
 
+    @Test fun positionFreezesWhileNotReady() = runTest {
+        val speaker = speaker()
+        advanceTimeBy(2_000)
+        assertEquals(52.0, speaker.position(), 1e-6)
+        server.refuse = true
+        server.drop(); runCurrent()
+        advanceTimeBy(5_000)
+        assertEquals(52.0, speaker.position(), 1e-6)
+    }
+
     @Test fun watchQueueLoadsUntilCurrentItemIsCovered() = runTest {
         queuesJson = "[$BIG_QUEUE]"
         itemsJson = ::bigQueueItems

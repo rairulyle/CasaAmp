@@ -42,9 +42,9 @@ data class MediaImage(
 @Serializable
 data class AudioFormat(
     @SerialName("content_type") val contentType: String = "?",
-    @SerialName("sample_rate") val sampleRate: Int = 0,
-    @SerialName("bit_depth") val bitDepth: Int = 0,
-    val channels: Int = 0,
+    @SerialName("sample_rate") val sampleRate: Int = 44100,
+    @SerialName("bit_depth") val bitDepth: Int = 16,
+    val channels: Int = 2,
 )
 
 @Serializable
@@ -100,7 +100,7 @@ data class QueueItem(
     @SerialName("streamdetails") val streamDetails: StreamDetails? = null,
     val available: Boolean = true,
 ) {
-    val title: String get() = mediaItem?.name ?: name
+    val title: String get() = mediaItem?.name?.takeIf { it.isNotEmpty() } ?: name
 
     val subtitle: String
         get() = mediaItem?.let { item ->

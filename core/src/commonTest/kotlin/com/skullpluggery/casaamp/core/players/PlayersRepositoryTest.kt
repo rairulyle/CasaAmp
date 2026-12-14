@@ -73,6 +73,12 @@ class PlayersRepositoryTest {
         assertEquals(listOf("living", "kitchen", "patio", "office", "web-1"), repository.ids())
     }
 
+    @Test fun playerUpdatedForAnUnknownPlayerAddsIt() = runTest {
+        val (repository) = ready()
+        event("player_updated", "den", """{"player_id":"den","name":"Den"}""")
+        assertEquals(listOf("living", "kitchen", "patio", "office", "web-1", "den"), repository.ids())
+    }
+
     @Test fun playerAddedAppends() = runTest {
         val (repository) = ready()
         event("player_added", "den", """{"player_id":"den","name":"Den"}""")

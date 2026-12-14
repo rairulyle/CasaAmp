@@ -56,4 +56,5 @@ dependencies {
     implementation(libs.ktor.client.websockets)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

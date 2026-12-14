@@ -1,11 +1,23 @@
 package com.skullpluggery.casaamp.ui.tv.nav
 
 import androidx.navigation3.runtime.NavKey
+import com.skullpluggery.casaamp.core.model.MediaType
 import kotlinx.serialization.Serializable
 
 @Serializable
 sealed interface Destination : NavKey {
     @Serializable data object Home : Destination
+    @Serializable data object Search : Destination
+    @Serializable data object Library : Destination
     @Serializable data object Settings : Destination
     @Serializable data object NowPlaying : Destination
+
+    @Serializable
+    data class Item(
+        val mediaType: MediaType,
+        val itemId: String,
+        val provider: String,
+        val name: String,
+        val artProxyId: String?,
+    ) : Destination
 }

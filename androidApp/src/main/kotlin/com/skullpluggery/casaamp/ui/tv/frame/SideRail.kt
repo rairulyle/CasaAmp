@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,7 +58,11 @@ private val railIconSize = 24.dp
 
 private class RailItem(val destination: Destination, val icon: ImageVector, @StringRes val label: Int)
 
-private val topItems = listOf(RailItem(Destination.Home, Icons.Rounded.Home, R.string.nav_home))
+private val topItems = listOf(
+    RailItem(Destination.Home, Icons.Rounded.Home, R.string.nav_home),
+    RailItem(Destination.Search, Icons.Rounded.Search, R.string.nav_search),
+    RailItem(Destination.Library, Icons.Rounded.LibraryMusic, R.string.nav_library),
+)
 private val bottomItems = listOf(RailItem(Destination.Settings, Icons.Rounded.Settings, R.string.nav_settings))
 
 @Composable

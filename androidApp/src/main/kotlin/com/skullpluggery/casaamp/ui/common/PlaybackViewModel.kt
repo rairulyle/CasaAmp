@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
+import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.Player
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -63,6 +64,10 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
                 show(R.string.playback_not_connected)
             }
         }
+    }
+
+    fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null) = act {
+        if (!this.playMedia(uris, option, startItem)) show(R.string.playback_pick_speaker)
     }
 
     private fun show(@StringRes text: Int) {

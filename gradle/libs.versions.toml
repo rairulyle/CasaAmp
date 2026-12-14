@@ -9,7 +9,6 @@ ktor = "3.5.2"
 koin = "4.2.2"
 settings = "1.3.0"
 turbine = "1.2.1"
-junit = "4.13.2"
 compose-bom = "2026.09.00"
 tv-material = "1.1.0"
 activity-compose = "1.13.0"
@@ -26,7 +25,6 @@ settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "set
 settings-test = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "settings" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
-junit = { module = "junit:junit", version.ref = "junit" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin" }

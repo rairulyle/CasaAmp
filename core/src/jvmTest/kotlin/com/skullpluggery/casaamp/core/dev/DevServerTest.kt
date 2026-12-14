@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.PagedList
+import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.PlaybackState
@@ -424,6 +425,29 @@ class DevServerTest {
             val artists = raw.flatMap { it.jsonObject.getValue("artists").jsonArray }.map { it.jsonObject }
             assertTrue(artists.none { "image" in it || "year" in it }, "$kind list items name artists without image or year")
         }
+    }
+
+    @Test
+    fun trackOnlyArtistIsLeftOutOfAlbumArtists() = devTest {
+        signIn()
+        val guest = "Tamsin Gale-Ferrow"
+        assertTrue(library.library(LibraryKind.ARTISTS, 0, 500).none { it.name == guest })
+        val everyone = decodeList<MediaItem>(
+            client.call(
+                "music/artists/library_items",
+                buildJsonObject {
+                    put("limit", 500)
+                    put("album_artists_only", false)
+                },
+            ),
+        )
+        assertEquals(25, everyone.size)
+        val found = library.search("tamsin").artists.single()
+        assertEquals(guest, found.name)
+        assertEquals(emptyList(), library.artistAlbums(found.itemId, "library"))
+        val tracks = library.artistTracks(found.itemId, "library")
+        assertTrue(tracks.size in 2..3)
+        assertTrue(tracks.all { track -> track.album?.itemId != null && track.artists.single().name == guest })
     }
 
     @Test

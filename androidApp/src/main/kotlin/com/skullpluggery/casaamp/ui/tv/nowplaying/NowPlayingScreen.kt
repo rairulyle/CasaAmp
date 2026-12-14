@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -297,7 +298,7 @@ private fun TimeRow(
         }
         AnimatedContent(
             targetState = controlsVisible,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = { fadeIn() togetherWith fadeOut() using SizeTransform(clip = false) },
             contentAlignment = Alignment.TopCenter,
             label = "timeRowCentre",
             modifier = Modifier.align(Alignment.TopCenter),

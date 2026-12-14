@@ -121,6 +121,7 @@ private fun FramePreview(reconnecting: Boolean, speakerFound: Boolean = true, pl
                     message = null,
                     onOpen = {},
                     onPlayPause = {},
+                    onOpenSpeakers = {},
                 )
             },
             content = { HomeScreen() },

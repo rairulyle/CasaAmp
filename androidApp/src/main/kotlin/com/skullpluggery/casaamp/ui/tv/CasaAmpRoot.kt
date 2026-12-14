@@ -39,6 +39,9 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
 import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
 import com.skullpluggery.casaamp.ui.tv.panels.QueuePanel
+import com.skullpluggery.casaamp.ui.tv.panels.SpeakerActions
+import com.skullpluggery.casaamp.ui.tv.panels.SpeakerEntry
+import com.skullpluggery.casaamp.ui.tv.panels.SpeakersPanel
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -81,7 +84,7 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination) {
     addAll(target)
 }
 
-private enum class Panel { Queue }
+private enum class Panel { Queue, Speakers }
 
 @Composable
 private fun SignedInRoot() {
@@ -102,6 +105,7 @@ private fun SignedInRoot() {
     Box(modifier = Modifier.fillMaxSize()) {
         SignedInNavigation(playback, panelOpen = panel != null, openPanel = openPanel)
         QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
+        SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
     }
 }
 
@@ -114,7 +118,7 @@ private fun SignedInNavigation(
     val backStack = rememberNavBackStack(Destination.Home)
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
-        FramedRoute(playback, destination, navigate, content)
+        FramedRoute(playback, destination, navigate, { openPanel(Panel.Speakers, it) }, content)
     }
     NavDisplay(
         backStack = backStack,
@@ -131,7 +135,7 @@ private fun SignedInNavigation(
                     playback = playback,
                     panelOpen = panelOpen,
                     onOpenQueue = { openPanel(Panel.Queue, it) },
-                    onOpenSpeakers = {},
+                    onOpenSpeakers = { openPanel(Panel.Speakers, it) },
                     onBack = { backStack.removeLastOrNull() },
                 )
             }
@@ -144,6 +148,7 @@ private fun FramedRoute(
     playback: PlaybackViewModel,
     destination: Destination,
     onNavigate: (Destination) -> Unit,
+    onOpenSpeakers: (FocusRequester) -> Unit,
     content: @Composable () -> Unit,
 ) {
     val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
@@ -163,6 +168,7 @@ private fun FramedRoute(
                 message = message,
                 onOpen = { onNavigate(Destination.NowPlaying) },
                 onPlayPause = { playback.act { playPause() } },
+                onOpenSpeakers = onOpenSpeakers,
             )
         },
         content = content,
@@ -231,4 +237,34 @@ private fun QueuePanelRoute(visible: Boolean, playback: PlaybackViewModel, onClo
         actions = actions,
         onClose = onClose,
     )
+}
+
+@Composable
+private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, onClose: () -> Unit) {
+    val speakers by playback.speakers.collectAsStateWithLifecycle()
+    val selected by playback.selected.collectAsStateWithLifecycle()
+    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val hasMusic = (nowPlaying?.queue?.itemCount ?: 0) > 0
+    val entries = speakers.map { player ->
+        val id = player.playerId
+        val grouped = playback.isGrouped(id)
+        SpeakerEntry(
+            player = player,
+            selected = id == selected?.playerId,
+            grouped = grouped,
+            groupable = grouped || playback.canGroup(id),
+            canMoveHere = hasMusic && player.available && id != selected?.playerId,
+            leaderName = player.syncedTo?.let { leader -> speakers.firstOrNull { it.playerId == leader }?.name },
+        )
+    }
+    val actions = remember(playback) {
+        SpeakerActions(
+            select = playback::select,
+            changeVolume = { id, delta -> playback.act { changeVolume(id, delta) } },
+            toggleMuted = { id -> playback.act { toggleMuted(id) } },
+            toggleGroup = { id -> playback.act { toggleGroup(id) } },
+            moveQueueTo = { id -> playback.act { moveQueueTo(id) } },
+        )
+    }
+    SpeakersPanel(visible = visible, speakers = entries, actions = actions, onClose = onClose)
 }

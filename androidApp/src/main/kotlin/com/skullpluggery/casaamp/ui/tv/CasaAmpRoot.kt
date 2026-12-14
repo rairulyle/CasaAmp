@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,6 +27,7 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
+import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
@@ -35,8 +35,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.MiniPlayer
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
-import com.skullpluggery.casaamp.ui.tv.shell.ShellScreen
-import kotlinx.coroutines.launch
+import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -131,10 +130,10 @@ private fun FramedRoute(
 
 @Composable
 private fun SettingsRoute() {
-    val session = koinInject<MaSession>()
-    val state by session.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    ShellScreen(state = state, onSignOut = { scope.launch { session.signOut() } })
+    val viewModel = koinViewModel<SettingsViewModel>()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
+    SettingsScreen(state = state, signingOut = signingOut, onSignOut = viewModel::signOut)
 }
 
 @Composable

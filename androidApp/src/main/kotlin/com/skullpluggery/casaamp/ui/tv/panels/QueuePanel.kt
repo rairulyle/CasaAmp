@@ -82,6 +82,7 @@ private val markerSize = 20.dp
 class QueueActions(
     val watch: (Boolean) -> Unit,
     val loadMore: () -> Unit,
+    val retry: () -> Unit,
     val play: (String) -> Unit,
     val playNext: (String) -> Unit,
     val move: (String, Int) -> Unit,
@@ -89,7 +90,7 @@ class QueueActions(
     val clear: () -> Unit,
 )
 
-private enum class QueuePhase { Loading, Empty, Items }
+private enum class QueuePhase { Loading, Failed, Empty, Items }
 
 private enum class Placement { Played, Current, Upcoming }
 
@@ -143,6 +144,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
     var positioned by remember { mutableStateOf(false) }
     val phase = when {
         queue == null -> QueuePhase.Loading
+        queue.items.isEmpty() && queue.failed -> QueuePhase.Failed
         queue.items.isEmpty() -> QueuePhase.Empty
         else -> QueuePhase.Items
     }
@@ -169,7 +171,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
     val loadedCount = queue?.items?.size ?: 0
     val total = queue?.total ?: 0
     LaunchedEffect(loadedCount, total) {
-        if (loadedCount == 0 || loadedCount >= total) return@LaunchedEffect
+        if (loadedCount == 0 || loadedCount >= total || queue?.failed == true) return@LaunchedEffect
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .first { it >= loadedCount - LOAD_MORE_AHEAD }
         actions.loadMore()
@@ -178,6 +180,15 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
     when (phase) {
         QueuePhase.Loading -> PanelMessage(text = stringResource(R.string.queue_loading), focus = messageFocus)
         QueuePhase.Empty -> PanelMessage(text = stringResource(R.string.queue_empty), focus = messageFocus)
+        QueuePhase.Failed -> {
+            Text(
+                text = stringResource(R.string.queue_failed),
+                style = CasaType.body,
+                color = CasaColors.textSecondary,
+                modifier = Modifier.padding(horizontal = CasaSpace.small, vertical = CasaSpace.medium),
+            )
+            RetryButton(onRetry = actions.retry, modifier = Modifier.focusRequester(messageFocus))
+        }
         QueuePhase.Items -> {
             val items = queue!!.items
             val current = items.indexOfFirst { it.queueItemId == queue.currentItemId }
@@ -219,7 +230,9 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                         modifier = Modifier.animateItem(),
                     )
                 }
-                if (items.size < queue.total) {
+                if (queue.failed) {
+                    item(key = MORE_KEY) { RetryButton(onRetry = actions.retry) }
+                } else if (items.size < queue.total) {
                     item(key = MORE_KEY) {
                         Text(
                             text = stringResource(R.string.queue_loading),
@@ -235,6 +248,24 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
 }
 
 private const val MORE_KEY = "more"
+
+@Composable
+private fun RetryButton(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onRetry,
+        modifier = modifier.padding(CasaSpace.small),
+        shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
+        colors = CasaFocus.colors(),
+        border = CasaFocus.border(CasaSpace.pillShape),
+        scale = CasaFocus.scale,
+    ) {
+        Text(
+            text = stringResource(R.string.queue_retry),
+            style = CasaType.body,
+            modifier = Modifier.padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
+        )
+    }
+}
 
 @Composable
 private fun QueueRow(
@@ -431,7 +462,7 @@ private val previewItems = (1..14).map { n ->
     )
 }
 
-private val previewActions = QueueActions({}, {}, {}, {}, { _, _ -> }, {}, {})
+private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {})
 
 @Composable
 private fun QueuePanelPreview(queue: QueueList?) {
@@ -455,3 +486,8 @@ private fun QueuePanelEmptyPreview() =
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun QueuePanelLoadingPreview() = QueuePanelPreview(queue = null)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun QueuePanelFailedPreview() =
+    QueuePanelPreview(QueueList(queueId = "living", items = emptyList(), total = 14, currentItemId = null, failed = true))

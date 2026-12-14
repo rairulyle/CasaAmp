@@ -229,6 +229,7 @@ private fun QueuePanelRoute(visible: Boolean, playback: PlaybackViewModel, onClo
         QueueActions(
             watch = playback::watchQueue,
             loadMore = playback::loadMoreQueue,
+            retry = playback::retryQueue,
             play = { id -> playback.act { play(id) } },
             playNext = { id -> playback.act { playNext(id) } },
             move = { id, shift -> playback.act { move(id, shift) } },

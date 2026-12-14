@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
+import kotlin.concurrent.Volatile
 
 private const val SELECTED_PLAYER_KEY = "selected_player"
 
@@ -42,13 +43,14 @@ class SelectedSpeaker(
     private val players: PlayersRepository,
     private val queues: QueuesRepository,
     clock: ServerClock,
-    session: MaSession,
+    private val session: MaSession,
     private val settings: Settings,
     scope: CoroutineScope,
 ) {
     private val chosenId = MutableStateFlow(settings.getStringOrNull(SELECTED_PLAYER_KEY))
     private val transport = Transport(players, queues, clock)
     private val mutes = InFlight<Boolean>()
+    @Volatile private var lastPosition = 0.0
 
     val speakers: StateFlow<List<Player>> = players.players
         .map { all -> all.filter(::isListed).sortedWith(byName) }
@@ -85,7 +87,11 @@ class SelectedSpeaker(
         chosenId.value = playerId
     }
 
-    fun position(): Double = selectedSource()?.let(transport::position) ?: 0.0
+    /* Without a connection nothing reports a pause or a track change, so the position stops where it was last shown. */
+    fun position(): Double {
+        if (session.state.value !is SessionState.Ready) return lastPosition
+        return (selectedSource()?.let(transport::position) ?: 0.0).also { lastPosition = it }
+    }
 
     fun watchQueue(watching: Boolean) = queueWatcher.watch(watching)
 

@@ -20,7 +20,7 @@ suspend fun MaClient.followSnapshot(
     launch(start = CoroutineStart.UNDISPATCHED) { this@followSnapshot.events.collect(events::send) }
     var attempt = 0
     while (true) {
-        while (events.tryReceive().isSuccess) Unit
+        while (events.tryReceive().isSuccess) {}
         val reply = try {
             call(command)
         } catch (_: MaException) {

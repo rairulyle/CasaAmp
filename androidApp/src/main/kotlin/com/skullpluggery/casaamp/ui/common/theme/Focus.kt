@@ -22,6 +22,9 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import kotlinx.coroutines.flow.first
 
 object CasaFocus {
+    const val FOCUSED_SCALE = 1.05f
+    const val FOCUSED_SCALE_WIDE = 1.02f
+
     private val ring = BorderStroke(CasaSpace.focusRingWidth, CasaColors.focusRing)
 
     @Composable
@@ -33,9 +36,9 @@ object CasaFocus {
         focusedDisabledBorder = Border(ring, shape = shape),
     )
 
-    val scale = scaleOf(CasaSpace.FOCUS_SCALE)
+    val scale = scaleOf(FOCUSED_SCALE)
 
-    val wideScale = scaleOf(CasaSpace.FOCUS_SCALE_WIDE)
+    val wideScale = scaleOf(FOCUSED_SCALE_WIDE)
 
     private fun scaleOf(focused: Float) = ClickableSurfaceDefaults.scale(
         scale = 1f,
@@ -58,9 +61,9 @@ object CasaFocus {
     )
 }
 
-fun Modifier.focusRing(shape: Shape): Modifier = composed {
+fun Modifier.focusRing(shape: Shape, focusedScale: Float = CasaFocus.FOCUSED_SCALE): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) CasaSpace.FOCUS_SCALE else 1f, label = "focusScale")
+    val scale by animateFloatAsState(if (focused) focusedScale else 1f, label = "focusScale")
     this
         .onFocusChanged { focused = it.hasFocus }
         .graphicsLayer {

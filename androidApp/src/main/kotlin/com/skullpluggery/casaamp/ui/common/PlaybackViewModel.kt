@@ -49,6 +49,8 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
 
     fun loadMoreQueue() = speaker.loadMoreQueue()
 
+    fun retryQueue() = speaker.retryQueue()
+
     fun select(playerId: String) = speaker.select(playerId)
 
     fun act(block: suspend SelectedSpeaker.() -> Unit) {

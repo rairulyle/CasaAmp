@@ -43,6 +43,8 @@
     <string name="queue_clear_confirm">Press again to clear</string>
     <string name="queue_loading">Loading…</string>
     <string name="queue_empty">The queue is empty.</string>
+    <string name="queue_failed">Couldn\'t load the queue.</string>
+    <string name="queue_retry">Retry</string>
     <string name="queue_now_playing">Now playing</string>
     <string name="queue_play_next">Play next</string>
     <string name="queue_move_up">Move up</string>

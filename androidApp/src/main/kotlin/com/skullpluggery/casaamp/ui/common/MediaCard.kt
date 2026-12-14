@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -31,7 +31,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -146,7 +146,7 @@ private class KeepInViewSpec(private val leading: Float, private val trailing: F
     }
 }
 
-private class FocusedCard(var index: Int? = null)
+private class FocusedCard(var uri: String? = null)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -159,10 +159,10 @@ fun MediaShelf(
 ) {
     /* The focused card is noted without state and only becomes the restore target when focus leaves
        the shelf or a card is opened, so moving along a shelf recomposes nothing. */
-    var restoreIndex by rememberSaveable { mutableIntStateOf(0) }
+    var restoreUri by rememberSaveable { mutableStateOf<String?>(null) }
     val focused = remember { FocusedCard() }
     val lastFocused = remember { FocusRequester() }
-    val restoreTarget = restoreIndex.coerceAtMost(items.lastIndex)
+    val restoreTarget = items.firstOrNull { it.uri == restoreUri }?.uri ?: items.firstOrNull()?.uri
     val density = LocalDensity.current
     val spec = remember(density) {
         with(density) { KeepInViewSpec(CasaSpace.control.toPx(), nextCardPeek.toPx()) }
@@ -174,25 +174,25 @@ fun MediaShelf(
                 state = rememberLazyListState(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onFocusChanged { if (!it.hasFocus) focused.index?.let { restoreIndex = it } }
+                    .onFocusChanged { if (!it.hasFocus) focused.uri?.let { restoreUri = it } }
                     .focusRestorer(lastFocused)
                     .focusGroup(),
                 // Room for the focus ring and scale, which a lazy row would otherwise clip.
                 contentPadding = PaddingValues(CasaSpace.control),
                 horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
             ) {
-                itemsIndexed(items, key = { _, item -> item.uri }, contentType = { _, _ -> "card" }) { index, item ->
+                items(items, key = { it.uri }, contentType = { "card" }) { item ->
                     val url = remember(baseUrl, item) { artworkUrl(baseUrl, item.art, ArtSize.S256) }
                     MediaCard(
                         item = item,
                         artUrl = url,
                         onClick = {
-                            restoreIndex = index
+                            restoreUri = item.uri
                             onItem(item)
                         },
                         modifier = Modifier
-                            .onFocusChanged { if (it.hasFocus) focused.index = index }
-                            .then(if (index == restoreTarget) Modifier.focusRequester(lastFocused) else Modifier),
+                            .onFocusChanged { if (it.hasFocus) focused.uri = item.uri }
+                            .then(if (item.uri == restoreTarget) Modifier.focusRequester(lastFocused) else Modifier),
                     )
                 }
             }

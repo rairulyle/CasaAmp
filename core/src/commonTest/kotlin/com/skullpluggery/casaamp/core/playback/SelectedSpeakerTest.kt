@@ -109,6 +109,7 @@ class SelectedSpeakerTest {
     private fun itemOffsets() = sentArgs("player_queues/items").map { it["offset"]!!.jsonPrimitive.int }
     private fun JsonObject.string(key: String) = getValue(key).jsonPrimitive.content
     private fun SelectedSpeaker.selectedId() = selected.value?.playerId
+    private fun seekPositions() = sentArgs("player_queues/seek").map { it["position"]!!.jsonPrimitive.int }
     private fun volumesSent() = sentArgs("players/cmd/volume_set").map { it["volume_level"]!!.jsonPrimitive.int }
     private fun playingQueueRepeating(mode: String) =
         Fixtures.PLAYING_QUEUE.replace("\"repeat_mode\":\"all\"", "\"repeat_mode\":\"$mode\"")
@@ -255,12 +256,35 @@ class SelectedSpeakerTest {
         speaker.skip(-10)
         speaker.seek(90)
         assertEquals(
-            listOf("play_pause", "next", "previous", "skip", "seek").map { "player_queues/$it" },
+            listOf("play_pause", "next", "previous", "seek", "seek").map { "player_queues/$it" },
             commands(),
         )
         assertTrue(sent.all { it.second!!.string("queue_id") == "living" })
-        assertEquals(-10, sentArgs("player_queues/skip").single()["seconds"]!!.jsonPrimitive.int)
-        assertEquals(90, sentArgs("player_queues/seek").single()["position"]!!.jsonPrimitive.int)
+        assertEquals(listOf(40, 90), seekPositions())
+    }
+
+    @Test fun skipForwardNearTheEndClampsInsideTheTrack() = runTest {
+        queuesJson = Fixtures.QUEUES.replace("\"elapsed_time\":40.0", "\"elapsed_time\":200.0")
+        val speaker = speaker()
+        speaker.skip(10)
+        assertEquals(listOf(214), seekPositions())
+        assertTrue(sentArgs("player_queues/skip").isEmpty())
+    }
+
+    @Test fun skipBackNearTheStartClampsToZero() = runTest {
+        queuesJson = Fixtures.QUEUES.replace("\"elapsed_time\":40.0", "\"elapsed_time\":0.0")
+        val speaker = speaker()
+        speaker.skip(-30)
+        assertEquals(listOf(0), seekPositions())
+    }
+
+    @Test fun skipWithUnknownDurationStaysRelative() = runTest {
+        playersJson = Fixtures.PLAYERS.replace("\"duration\":215", "\"duration\":null")
+        queuesJson = Fixtures.QUEUES.replace("\"duration\":215", "\"duration\":null")
+        val speaker = speaker()
+        speaker.skip(30)
+        assertEquals(30, sentArgs("player_queues/skip").single()["seconds"]!!.jsonPrimitive.int)
+        assertTrue(seekPositions().isEmpty())
     }
 
     @Test fun playPauseOnNonQueueSourceUsesPlayerCommand() = runTest {

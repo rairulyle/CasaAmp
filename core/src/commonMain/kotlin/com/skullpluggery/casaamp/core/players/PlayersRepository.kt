@@ -85,16 +85,21 @@ class PlayersRepository(private val client: MaClient, session: MaSession, scope:
 
     private fun apply(event: Incoming.Event) {
         when (event.event) {
-            "player_added" -> decodePlayer(event.data)?.let { added ->
-                _players.update { list -> list.filterNot { it.playerId == added.playerId } + added }
-            }
-            "player_updated" -> decodePlayer(event.data)?.let { updated -> updatePlayer(updated.playerId) { updated } }
+            "player_added", "player_updated" -> decodePlayer(event.data)?.let(::upsert)
             "player_removed" -> event.objectId?.let { id -> _players.update { list -> list.filterNot { it.playerId == id } } }
         }
     }
 
     private fun decodePlayer(data: JsonElement?): Player? =
         runCatching { maJson.decodeFromJsonElement(Player.serializer(), data as JsonObject) }.getOrNull()
+
+    private fun upsert(player: Player) = _players.update { list ->
+        if (list.any { it.playerId == player.playerId }) {
+            list.map { if (it.playerId == player.playerId) player else it }
+        } else {
+            list + player
+        }
+    }
 
     private fun updatePlayer(playerId: String, change: (Player) -> Player) =
         _players.update { list -> list.map { if (it.playerId == playerId) change(it) else it } }

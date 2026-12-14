@@ -66,6 +66,15 @@ class ModelsTest {
         assertEquals(AudioFormat("flac", 96000, 24, 2), format)
     }
 
+    @Test fun audioFormatDefaultsMatchTheServer() {
+        assertEquals(AudioFormat("?", 44100, 16, 2), maJson.decodeFromString<AudioFormat>("{}"))
+    }
+
+    @Test fun queueItemTitleFallsBackToNameWhenMediaItemNameIsEmpty() {
+        val item = QueueItem(queueItemId = "i", queueId = "q", name = "Night Radio", mediaItem = MediaItem(itemId = "r"))
+        assertEquals("Night Radio", item.title)
+    }
+
     @Test fun artPrefersItemImageThenThumbThenAlbum() {
         val own = thumb("own")
         val album = MediaItem(itemId = "a", image = thumb("album"))

@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.model.Player
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -24,6 +25,7 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
     val selected: StateFlow<Player?> = speaker.selected
     val speakers: StateFlow<List<Player>> = speaker.speakers
+    val speakerRows: StateFlow<List<SpeakerRow>> = speaker.speakerRows
     val queueList: StateFlow<QueueList?> = speaker.queueList
 
     private val _message = MutableStateFlow<Int?>(null)
@@ -37,10 +39,6 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
     fun loadMoreQueue() = speaker.loadMoreQueue()
 
     fun select(playerId: String) = speaker.select(playerId)
-
-    fun canGroup(playerId: String) = speaker.canGroup(playerId)
-
-    fun isGrouped(playerId: String) = speaker.isGrouped(playerId)
 
     fun act(block: suspend SelectedSpeaker.() -> Unit) {
         viewModelScope.launch {

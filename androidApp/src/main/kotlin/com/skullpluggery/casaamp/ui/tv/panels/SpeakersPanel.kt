@@ -68,7 +68,8 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
-import com.skullpluggery.casaamp.core.model.PlayerMedia
+import com.skullpluggery.casaamp.core.playback.SpeakerRow
+import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -87,15 +88,6 @@ private val levelTrackHeight = 4.dp
 private val levelNumberWidth = 32.dp
 private val confirmKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
-class SpeakerEntry(
-    val player: Player,
-    val selected: Boolean,
-    val grouped: Boolean,
-    val groupable: Boolean,
-    val canMoveHere: Boolean,
-    val leaderName: String?,
-)
-
 class SpeakerActions(
     val select: (String) -> Unit,
     val changeVolume: (String, Int) -> Unit,
@@ -105,14 +97,14 @@ class SpeakerActions(
 )
 
 @Composable
-fun SpeakersPanel(visible: Boolean, speakers: List<SpeakerEntry>, actions: SpeakerActions, onClose: () -> Unit) {
+fun SpeakersPanel(visible: Boolean, speakers: List<SpeakerRow>, actions: SpeakerActions, onClose: () -> Unit) {
     SidePanel(visible = visible, title = stringResource(R.string.action_speakers), onClose = onClose) {
         SpeakersContent(speakers = speakers, actions = actions)
     }
 }
 
 @Composable
-private fun ColumnScope.SpeakersContent(speakers: List<SpeakerEntry>, actions: SpeakerActions) {
+private fun ColumnScope.SpeakersContent(speakers: List<SpeakerRow>, actions: SpeakerActions) {
     val latest by rememberUpdatedState(speakers)
     val messageFocus = remember { FocusRequester() }
     val rowFocus = remember { mutableMapOf<String, FocusRequester>() }
@@ -158,7 +150,7 @@ private fun ColumnScope.SpeakersContent(speakers: List<SpeakerEntry>, actions: S
 
 @Composable
 private fun SpeakerCard(
-    entry: SpeakerEntry,
+    entry: SpeakerRow,
     rowFocus: FocusRequester,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
@@ -212,12 +204,13 @@ private fun SpeakerCard(
                     onChange = { delta -> actions.changeVolume(id, delta) },
                     onToggleMuted = { actions.toggleMuted(id) },
                 )
-                if (entry.groupable || entry.canMoveHere) {
+                val groupable = entry.grouped || entry.canGroup
+                if (groupable || entry.canReceiveQueue) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
                         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
                     ) {
-                        if (entry.groupable) {
+                        if (groupable) {
                             Pill(
                                 icon = Icons.Rounded.Link,
                                 label = if (entry.grouped) R.string.speaker_ungroup else R.string.speaker_group,
@@ -226,7 +219,7 @@ private fun SpeakerCard(
                                 modifier = Modifier.leftOr(rowFocus),
                             )
                         }
-                        if (entry.canMoveHere) {
+                        if (entry.canReceiveQueue) {
                             Pill(
                                 icon = Icons.AutoMirrored.Rounded.Input,
                                 label = R.string.speaker_move_here,
@@ -246,7 +239,7 @@ private fun SpeakerCard(
 }
 
 @Composable
-private fun SpeakerRowContent(entry: SpeakerEntry, expanded: Boolean, showChevron: Boolean) {
+private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron: Boolean) {
     val player = entry.player
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
@@ -272,7 +265,7 @@ private fun SpeakerRowContent(entry: SpeakerEntry, expanded: Boolean, showChevro
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = speakerStatus(entry),
+                text = speakerStatus(entry.status),
                 style = CasaType.caption,
                 color = if (player.available) CasaColors.textSecondary else CasaColors.textTertiary,
                 maxLines = 1,
@@ -319,16 +312,12 @@ private fun CompactVolume(level: Int?, muted: Boolean) {
 }
 
 @Composable
-private fun speakerStatus(entry: SpeakerEntry): String {
-    val player = entry.player
-    return when {
-        !player.available -> stringResource(R.string.speaker_unavailable)
-        entry.leaderName != null -> stringResource(R.string.speaker_grouped_with, entry.leaderName)
-        player.playbackState == PlaybackState.PLAYING ->
-            player.currentMedia?.title?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.speaker_playing)
-        player.playbackState == PlaybackState.PAUSED -> stringResource(R.string.speaker_paused)
-        else -> stringResource(R.string.speaker_idle)
-    }
+private fun speakerStatus(status: SpeakerStatus): String = when (status) {
+    is SpeakerStatus.Playing -> status.title ?: stringResource(R.string.speaker_playing)
+    SpeakerStatus.Paused -> stringResource(R.string.speaker_paused)
+    SpeakerStatus.Idle -> stringResource(R.string.speaker_idle)
+    SpeakerStatus.Unavailable -> stringResource(R.string.speaker_unavailable)
+    is SpeakerStatus.Grouped -> stringResource(R.string.speaker_grouped_with, status.leaderName)
 }
 
 @Composable
@@ -487,15 +476,15 @@ private fun Pill(
 }
 
 private val previewSpeakers = listOf(
-    SpeakerEntry(
+    SpeakerRow(
         player = Player(playerId = "bedroom", name = "Bedroom", playbackState = PlaybackState.PAUSED, volumeLevel = 30),
         selected = false,
         grouped = false,
-        groupable = false,
-        canMoveHere = true,
-        leaderName = null,
+        canGroup = false,
+        canReceiveQueue = true,
+        status = SpeakerStatus.Paused,
     ),
-    SpeakerEntry(
+    SpeakerRow(
         player = Player(
             playerId = "kitchen",
             name = "Kitchen",
@@ -506,39 +495,38 @@ private val previewSpeakers = listOf(
         ),
         selected = false,
         grouped = true,
-        groupable = true,
-        canMoveHere = true,
-        leaderName = "Living Room",
+        canGroup = true,
+        canReceiveQueue = true,
+        status = SpeakerStatus.Grouped("Living Room"),
     ),
-    SpeakerEntry(
+    SpeakerRow(
         player = Player(
             playerId = "living",
             name = "Living Room",
             playbackState = PlaybackState.PLAYING,
             volumeLevel = 60,
             groupMembers = listOf("living", "kitchen"),
-            currentMedia = PlayerMedia(title = "Northern Lights"),
         ),
         selected = true,
         grouped = false,
-        groupable = false,
-        canMoveHere = false,
-        leaderName = null,
+        canGroup = false,
+        canReceiveQueue = false,
+        status = SpeakerStatus.Playing("Northern Lights"),
     ),
-    SpeakerEntry(
+    SpeakerRow(
         player = Player(playerId = "office", name = "Office", available = false),
         selected = false,
         grouped = false,
-        groupable = false,
-        canMoveHere = false,
-        leaderName = null,
+        canGroup = false,
+        canReceiveQueue = false,
+        status = SpeakerStatus.Unavailable,
     ),
 )
 
 private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, {})
 
 @Composable
-private fun SpeakersPanelPreview(speakers: List<SpeakerEntry>) {
+private fun SpeakersPanelPreview(speakers: List<SpeakerRow>) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaColors.background)) {
             SpeakersPanel(visible = true, speakers = speakers, actions = previewActions, onClose = {})

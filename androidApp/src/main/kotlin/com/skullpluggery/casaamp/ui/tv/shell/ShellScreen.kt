@@ -89,4 +89,4 @@ private fun ShellReadyPreview() = ShellPreview(
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ShellConnectingPreview() = ShellPreview(SessionState.Connecting("https://music.example.com", previewServer))
+private fun ShellConnectingPreview() = ShellPreview(SessionState.Connecting("https://music.example.com", "listener", previewServer))

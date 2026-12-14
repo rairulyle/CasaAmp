@@ -9,14 +9,17 @@ data class ServerAddress private constructor(val baseUrl: String) {
 
     companion object {
         private val supportedSchemes = setOf("http", "https")
+        private val authorityPattern = Regex("([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::([0-9]{1,5}))?")
 
         fun parse(input: String): ServerAddress? {
             val trimmed = input.trim()
             val explicitScheme = trimmed.substringBefore("://", "").lowercase().ifEmpty { null }
             val authority = trimmed.substringAfter("://").takeWhile { it !in "/?#" }.lowercase()
-            val host = authority.substringBefore(':')
-            if (host.isEmpty() || authority.any(Char::isWhitespace)) return null
-            val scheme = explicitScheme ?: if (host == "localhost" || host.isIpv4()) "http" else "https"
+            val (host, port) = authorityPattern.matchEntire(authority)?.destructured ?: return null
+            if (port.isNotEmpty() && port.toInt() !in 1..65535) return null
+            if (explicitScheme == null && host in supportedSchemes) return null
+            val scheme = explicitScheme
+                ?: if (host == "localhost" || host.isIpv4() || port.isNotEmpty()) "http" else "https"
             return if (scheme in supportedSchemes) ServerAddress("$scheme://$authority") else null
         }
 

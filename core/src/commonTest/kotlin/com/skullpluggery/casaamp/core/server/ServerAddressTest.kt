@@ -27,4 +27,20 @@ class ServerAddressTest {
         assertEquals("wss://music.example.com/sendspin", secure.sendspinUrl)
         assertEquals("ws://192.168.1.10:8095/ws", ServerAddress.parse("192.168.1.10:8095")!!.wsUrl)
     }
+
+    @Test fun rejectsTypos() {
+        listOf(
+            "http//music.example.com", "http:/music.example.com", "https//music.example.com",
+            "192.168.1.10:", "music.example.com:abc", "192.168.1.10;8095",
+            "user@music.example.com", "music.example.com:0", "music.example.com:65536",
+            "music.example.com:123456", "-music.example.com", "music.example.com.", "[::1]:8095",
+        ).forEach { assertNull(ServerAddress.parse(it), it) }
+    }
+
+    @Test fun explicitPortWithoutSchemeMeansHttp() {
+        assertEquals("http://nas:8095", base("nas:8095"))
+        assertEquals("http://music.example.com:8095", base("music.example.com:8095"))
+        assertEquals("https://music.example.com:8443", base("https://music.example.com:8443"))
+        assertEquals("http://192.168.1.10:8095", base("HTTP://192.168.1.10:8095/path?q=1"))
+    }
 }

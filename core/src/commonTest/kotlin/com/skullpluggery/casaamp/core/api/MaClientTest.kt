@@ -2,15 +2,21 @@ package com.skullpluggery.casaamp.core.api
 
 import app.cash.turbine.test
 import com.skullpluggery.casaamp.core.server.ServerAddress
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.jsonPrimitive
@@ -24,8 +30,10 @@ import kotlin.test.assertTrue
 class MaClientTest {
     private val server = FakeMaServer()
 
+    private fun address(host: String) = ServerAddress.parse("https://$host")!!
+
     private fun TestScope.connectedClient() =
-        MaClient(server, backgroundScope).apply { connect(ServerAddress.parse("https://music.example.com")!!) }
+        MaClient(server, backgroundScope).apply { connect(address("music.example.com")) }
 
     private suspend fun MaClient.awaitConnected() = state.filterIsInstance<ConnectionState.Connected>().first()
 
@@ -117,6 +125,70 @@ class MaClientTest {
         client.disconnect(); advanceTimeBy(60_000)
         assertEquals(ConnectionState.Disconnected, client.state.value)
         assertEquals(1, server.openCount)
+    }
+
+    @Test fun connectWithSameAddressIsNoOp() = runTest {
+        val client = connectedClient()
+        client.awaitConnected()
+        client.connect(address("music.example.com"))
+        runCurrent()
+        assertEquals(1, (client.state.value as ConnectionState.Connected).seq)
+        assertEquals(1, server.openCount)
+    }
+
+    @Test fun connectWithDifferentAddressReplacesConnectionWithoutDisconnected() = runTest {
+        val client = MaClient(server, backgroundScope)
+        val states = mutableListOf<ConnectionState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { client.state.toList(states) }
+        client.connect(address("music.example.com"))
+        client.awaitConnected()
+        client.connect(address("other.example.com"))
+        client.state.first { it is ConnectionState.Connected && it.seq == 2 }
+        val afterFirstConnected = states.dropWhile { it !is ConnectionState.Connected }
+        assertTrue(afterFirstConnected.none { it == ConnectionState.Disconnected }, "states: $states")
+        assertEquals("wss://other.example.com/ws", server.openedUrls.last())
+    }
+
+    @Test fun disconnectThenConnectDoesNotLeaveStaleDisconnected() = runTest {
+        val client = MaClient(server, backgroundScope)
+        client.connect(address("music.example.com"))
+        client.connect(address("other.example.com"))
+        client.disconnect()
+        client.connect(address("third.example.com"))
+        runCurrent()
+        assertIs<ConnectionState.Connected>(client.state.value)
+        advanceTimeBy(60_000)
+        assertIs<ConnectionState.Connected>(client.state.value)
+        assertEquals(1, server.openSocketCount)
+    }
+
+    @Test fun disconnectFailsPendingCall() = runTest {
+        server.on("players/all") { Reply.Silent }
+        val client = connectedClient()
+        client.awaitConnected()
+        val call = async { runCatching { client.call("players/all") } }
+        runCurrent(); client.disconnect(); runCurrent()
+        assertIs<NotConnectedException>(call.await().exceptionOrNull())
+    }
+
+    @Test fun reconnectsAfterSocketIsCancelled() = runTest {
+        val client = connectedClient()
+        client.awaitConnected()
+        server.drop(CancellationException("ping timeout")); runCurrent()
+        assertIs<ConnectionState.Connecting>(client.state.value)
+        advanceTimeBy(1_001)
+        assertEquals(2, (client.state.value as ConnectionState.Connected).seq)
+    }
+
+    @Test fun slowEventCollectorDoesNotStallReplies() = runTest {
+        server.on("players/all") { Reply.Ok(JsonNull) }
+        val client = connectedClient()
+        client.awaitConnected()
+        backgroundScope.launch { client.events.collect { awaitCancellation() } }
+        runCurrent()
+        repeat(300) { server.push("""{"event":"player_updated","object_id":"p$it","data":{}}""") }
+        assertEquals(JsonNull, client.call("players/all"))
+        assertTrue(currentTime < 1_000)
     }
 
     @Test fun reconnectDelayValues() = assertEquals(

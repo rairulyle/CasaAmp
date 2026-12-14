@@ -1,13 +1,14 @@
 package com.skullpluggery.casaamp.core.library
 
 import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.decodeList
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
@@ -43,13 +44,15 @@ private data class RecommendationFolder(
     @SerialName("enabled_by_default") val enabledByDefault: Boolean = true,
 )
 
-private fun typePath(mediaType: MediaType): String = when (mediaType) {
+private const val INVALID_DATA = 3
+
+private fun typePath(mediaType: MediaType): String? = when (mediaType) {
     MediaType.ARTIST -> LibraryKind.ARTISTS.path
     MediaType.ALBUM -> LibraryKind.ALBUMS.path
     MediaType.TRACK -> LibraryKind.TRACKS.path
     MediaType.PLAYLIST -> LibraryKind.PLAYLISTS.path
     MediaType.RADIO -> LibraryKind.RADIO.path
-    MediaType.FOLDER, MediaType.UNKNOWN -> throw IllegalArgumentException("no getter for $mediaType")
+    MediaType.FOLDER, MediaType.UNKNOWN -> null
 }
 
 class LibraryRepository(private val client: MaClient) {
@@ -85,8 +88,13 @@ class LibraryRepository(private val client: MaClient) {
     }
 
     suspend fun item(mediaType: MediaType, itemId: String, provider: String): MediaItem {
-        val reply = client.call("music/${typePath(mediaType)}/get", itemArgs(itemId, provider))
-        return maJson.decodeFromJsonElement(MediaItem.serializer(), reply ?: JsonNull)
+        val path = typePath(mediaType) ?: throw invalidData()
+        val reply = client.call("music/$path/get", itemArgs(itemId, provider)) ?: throw invalidData()
+        return try {
+            maJson.decodeFromJsonElement(MediaItem.serializer(), reply)
+        } catch (_: SerializationException) {
+            throw invalidData()
+        }
     }
 
     suspend fun albumTracks(itemId: String, provider: String): List<MediaItem> =
@@ -106,6 +114,8 @@ class LibraryRepository(private val client: MaClient) {
 
     private suspend fun items(command: String, args: JsonObjectBuilder.() -> Unit): List<MediaItem> =
         decodeList(client.call(command, buildJsonObject(args)))
+
+    private fun invalidData() = MaException(errorCode = INVALID_DATA, details = null)
 
     private fun itemArgs(itemId: String, provider: String) = buildJsonObject {
         put("item_id", itemId)

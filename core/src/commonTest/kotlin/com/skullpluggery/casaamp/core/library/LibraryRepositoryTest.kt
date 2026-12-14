@@ -143,6 +143,27 @@ class LibraryRepositoryTest {
         )
     }
 
+    @Test fun itemWithNullReplyIsInvalidData() = runTest {
+        reply("music/albums/get", "null")
+        reply("music/tracks/get", """{"name":"no id"}""")
+        val repository = repository()
+        listOf(MediaType.ALBUM, MediaType.TRACK).forEach { type ->
+            val error = assertFailsWith<MaException> { repository.item(type, "21", "library") }
+            assertEquals(3, error.errorCode)
+            assertNull(error.details)
+        }
+    }
+
+    @Test fun itemOfUnsupportedTypeIsInvalidData() = runTest {
+        val repository = repository()
+        listOf(MediaType.FOLDER, MediaType.UNKNOWN).forEach { type ->
+            val error = assertFailsWith<MaException> { repository.item(type, "21", "library") }
+            assertEquals(3, error.errorCode)
+            assertNull(error.details)
+        }
+        assertEquals(emptyList(), sent.toList())
+    }
+
     @Test fun childListsSendItemAndProvider() = runTest {
         val commands = listOf(
             "music/albums/album_tracks",

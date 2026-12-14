@@ -1,0 +1,42 @@
+package com.skullpluggery.casaamp.ui.common.theme
+
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+object CasaColors {
+    val background = Color(0xFF0B0B0F)
+    val glass = Color.White.copy(alpha = 0.08f)
+    val glassFocused = Color.White.copy(alpha = 0.16f)
+    val text = Color.White
+    val textSecondary = Color.White.copy(alpha = 0.70f)
+    val textTertiary = Color.White.copy(alpha = 0.45f)
+    val focusRing = Color.White
+    val playing = Color(0xFF5BD68A)
+    val error = Color(0xFFFF8A80)
+}
+
+object CasaType {
+    val hero = TextStyle(fontSize = 40.sp, lineHeight = 48.sp, fontWeight = FontWeight.SemiBold)
+    val screenTitle = TextStyle(fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold)
+    val rowTitle = TextStyle(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium)
+    val body = TextStyle(fontSize = 16.sp, lineHeight = 24.sp)
+    val caption = TextStyle(fontSize = 14.sp, lineHeight = 20.sp)
+}
+
+object CasaSpace {
+    val edgeHorizontal = 48.dp
+    val edgeVertical = 27.dp
+    val small = 8.dp
+    val medium = 16.dp
+    val large = 24.dp
+    val focusRingWidth = 3.dp
+    const val FOCUS_SCALE = 1.05f
+    val cardShape = RoundedCornerShape(8.dp)
+    val largeArtShape = RoundedCornerShape(16.dp)
+    val pillShape = CircleShape
+}

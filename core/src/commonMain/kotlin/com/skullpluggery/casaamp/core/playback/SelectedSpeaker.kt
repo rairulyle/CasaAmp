@@ -2,6 +2,8 @@ package com.skullpluggery.casaamp.core.playback
 
 import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.api.ServerClock
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.players.PlayersRepository
@@ -38,6 +40,9 @@ private fun baseUrlOf(state: SessionState) = when (state) {
     is SessionState.Connecting -> state.baseUrl
     is SessionState.SignedOut -> ""
 }
+
+fun defaultPlayOption(mediaType: MediaType): PlayOption =
+    if (mediaType == MediaType.TRACK) PlayOption.PLAY else PlayOption.REPLACE
 
 class SelectedSpeaker(
     private val players: PlayersRepository,
@@ -127,6 +132,15 @@ class SelectedSpeaker(
 
     suspend fun cycleRepeat() {
         selectedSource()?.let { transport.cycleRepeat(it) }
+    }
+
+    suspend fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null): Boolean {
+        val chosen = selected.value ?: return false
+        val all = players.players.value
+        val player = all.firstOrNull { it.playerId == chosen.playerId } ?: chosen
+        if (!player.available) return false
+        queues.playMedia(leaderOf(player, all).playerId, uris, option, startItem)
+        return true
     }
 
     suspend fun play(queueItemId: String) {

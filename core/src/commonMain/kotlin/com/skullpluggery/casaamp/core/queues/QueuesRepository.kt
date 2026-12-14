@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.followSnapshot
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.model.RepeatMode
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -93,6 +95,13 @@ class QueuesRepository(
         command("delete_item", queueId) { put("item_id_or_index", queueItemId) }
 
     suspend fun clear(queueId: String) = command("clear", queueId)
+
+    suspend fun playMedia(queueId: String, uris: List<String>, option: PlayOption, startItem: String?) =
+        command("play_media", queueId) {
+            put("media", uris.singleOrNull()?.let(::JsonPrimitive) ?: JsonArray(uris.map(::JsonPrimitive)))
+            put("option", option.wire)
+            startItem?.let { put("start_item", it) }
+        }
 
     suspend fun transfer(sourceQueueId: String, targetQueueId: String) {
         client.call(

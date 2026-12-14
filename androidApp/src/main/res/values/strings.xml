@@ -33,6 +33,19 @@
     <string name="repeat_all">Repeat all</string>
     <string name="repeat_one">Repeat one</string>
     <string name="playback_failed">That didn\'t work. The speaker may be unavailable.</string>
+    <plurals name="queue_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <string name="queue_clear">Clear</string>
+    <string name="queue_clear_confirm">Press again to clear</string>
+    <string name="queue_loading">Loading…</string>
+    <string name="queue_empty">The queue is empty.</string>
+    <string name="queue_now_playing">Now playing</string>
+    <string name="queue_play_next">Play next</string>
+    <string name="queue_move_up">Move up</string>
+    <string name="queue_move_down">Move down</string>
+    <string name="queue_remove">Remove</string>
     <string name="settings_title">Settings</string>
     <string name="settings_server">Server</string>
     <string name="settings_version">Version</string>

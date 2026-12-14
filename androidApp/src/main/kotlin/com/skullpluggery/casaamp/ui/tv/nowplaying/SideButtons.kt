@@ -50,6 +50,7 @@ fun SideButtons(
     modes: PlaybackModes?,
     showQueue: Boolean,
     speakerFocus: FocusRequester,
+    queueFocus: FocusRequester,
     onOpenSpeakers: () -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
@@ -88,6 +89,7 @@ fun SideButtons(
                 label = stringResource(R.string.action_queue),
                 alwaysLabelled = true,
                 onClick = onOpenQueue,
+                modifier = Modifier.focusRequester(queueFocus),
             )
         }
     }

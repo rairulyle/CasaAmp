@@ -5,10 +5,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -32,6 +37,8 @@ import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
+import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
+import com.skullpluggery.casaamp.ui.tv.panels.QueuePanel
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -74,9 +81,36 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination) {
     addAll(target)
 }
 
+private enum class Panel { Queue }
+
 @Composable
 private fun SignedInRoot() {
     val playback = koinViewModel<PlaybackViewModel>()
+    var panel by remember { mutableStateOf<Panel?>(null) }
+    var panelOpener by remember { mutableStateOf<FocusRequester?>(null) }
+    val openPanel = { opened: Panel, opener: FocusRequester ->
+        panelOpener = opener
+        panel = opened
+    }
+    val closePanel = { panel = null }
+    LaunchedEffect(panel) {
+        if (panel == null) {
+            panelOpener?.requestFocus()
+            panelOpener = null
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        SignedInNavigation(playback, panelOpen = panel != null, openPanel = openPanel)
+        QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
+    }
+}
+
+@Composable
+private fun SignedInNavigation(
+    playback: PlaybackViewModel,
+    panelOpen: Boolean,
+    openPanel: (Panel, FocusRequester) -> Unit,
+) {
     val backStack = rememberNavBackStack(Destination.Home)
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
@@ -92,7 +126,15 @@ private fun SignedInRoot() {
         entryProvider = entryProvider {
             entry<Destination.Home> { framed(Destination.Home) { HomeScreen() } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute() } }
-            entry<Destination.NowPlaying> { NowPlayingRoute(playback, onBack = { backStack.removeLastOrNull() }) }
+            entry<Destination.NowPlaying> {
+                NowPlayingRoute(
+                    playback = playback,
+                    panelOpen = panelOpen,
+                    onOpenQueue = { openPanel(Panel.Queue, it) },
+                    onOpenSpeakers = {},
+                    onBack = { backStack.removeLastOrNull() },
+                )
+            }
         },
     )
 }
@@ -136,7 +178,13 @@ private fun SettingsRoute() {
 }
 
 @Composable
-private fun NowPlayingRoute(playback: PlaybackViewModel, onBack: () -> Unit) {
+private fun NowPlayingRoute(
+    playback: PlaybackViewModel,
+    panelOpen: Boolean,
+    onOpenQueue: (FocusRequester) -> Unit,
+    onOpenSpeakers: (FocusRequester) -> Unit,
+    onBack: () -> Unit,
+) {
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val actions = remember(playback) {
@@ -154,8 +202,33 @@ private fun NowPlayingRoute(playback: PlaybackViewModel, onBack: () -> Unit) {
         message = message,
         position = playback::position,
         actions = actions,
-        onOpenQueue = {},
-        onOpenSpeakers = {},
+        panelOpen = panelOpen,
+        onOpenQueue = onOpenQueue,
+        onOpenSpeakers = onOpenSpeakers,
         onBack = onBack,
+    )
+}
+
+@Composable
+private fun QueuePanelRoute(visible: Boolean, playback: PlaybackViewModel, onClose: () -> Unit) {
+    val queue by playback.queueList.collectAsStateWithLifecycle()
+    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val actions = remember(playback) {
+        QueueActions(
+            watch = playback::watchQueue,
+            loadMore = playback::loadMoreQueue,
+            play = { id -> playback.act { play(id) } },
+            playNext = { id -> playback.act { playNext(id) } },
+            move = { id, shift -> playback.act { move(id, shift) } },
+            remove = { id -> playback.act { remove(id) } },
+            clear = { playback.act { clearQueue() } },
+        )
+    }
+    QueuePanel(
+        visible = visible,
+        queue = queue,
+        baseUrl = nowPlaying?.baseUrl.orEmpty(),
+        actions = actions,
+        onClose = onClose,
     )
 }

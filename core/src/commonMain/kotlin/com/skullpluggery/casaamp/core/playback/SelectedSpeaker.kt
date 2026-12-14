@@ -288,18 +288,18 @@ class SelectedSpeaker(
     }
 
     fun canGroup(playerId: String): Boolean {
-        val target = selected.value ?: return false
+        val target = groupTarget() ?: return false
         val candidate = player(playerId)?.takeIf { it.available && it.playerId != target.playerId } ?: return false
         return candidate.playerId in target.canGroupWith || candidate.provider in target.canGroupWith
     }
 
     fun isGrouped(playerId: String): Boolean {
-        val target = selected.value ?: return false
+        val target = groupTarget() ?: return false
         return playerId != target.playerId && playerId in target.groupMembers
     }
 
     suspend fun toggleGroup(playerId: String) {
-        val target = selected.value ?: return
+        val target = groupTarget() ?: return
         when {
             isGrouped(playerId) -> players.setMembers(target.playerId, remove = listOf(playerId))
             canGroup(playerId) -> players.setMembers(target.playerId, add = listOf(playerId))
@@ -314,6 +314,8 @@ class SelectedSpeaker(
     }
 
     private fun player(playerId: String) = players.players.value.firstOrNull { it.playerId == playerId }
+
+    private fun groupTarget() = selected.value?.let { leaderOf(it, players.players.value) }
 
     private fun activeQueueId() = nowPlaying.value?.queue?.queueId
 

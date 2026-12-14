@@ -37,6 +37,9 @@ private const val DEN = """{"player_id":"den","name":"Den"}"""
 private const val CELLAR_UNAVAILABLE = """{"player_id":"cellar","name":"Cellar","available":false}"""
 
 private val LIVING_IDLE = Fixtures.LIVING_ROOM.replace("\"playback_state\":\"playing\"", "\"playback_state\":\"idle\"")
+private val LIVING_LEADING_KITCHEN = Fixtures.LIVING_ROOM
+    .replace("\"group_members\":[]", "\"group_members\":[\"living\",\"kitchen\"]")
+    .replace("\"can_group_with\":[\"kitchen\"]", "\"can_group_with\":[\"kitchen\",\"den\"]")
 private val KITCHEN_SYNCED = Fixtures.KITCHEN.replace("\"synced_to\":null", "\"synced_to\":\"living\"")
 
 private const val BIG_QUEUE =
@@ -513,6 +516,31 @@ class SelectedSpeakerTest {
         fun JsonObject.change() = ids("player_ids_to_add") to ids("player_ids_to_remove")
         assertEquals(listOf("kitchen") to emptyList<String>(), calls[0].change())
         assertEquals(emptyList<String>() to listOf("kitchen"), calls[1].change())
+    }
+
+    @Test fun groupingFromASelectedChildTargetsTheLeader() = runTest {
+        playersJson = players(LIVING_LEADING_KITCHEN, KITCHEN_SYNCED, DEN)
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        assertFalse(speaker.canGroup("living"))
+        assertFalse(speaker.isGrouped("living"))
+        assertTrue(speaker.canGroup("den"))
+        speaker.toggleGroup("living")
+        speaker.toggleGroup("den")
+        val call = sentArgs("players/cmd/set_members").single()
+        assertEquals("living", call.string("target_player"))
+        assertEquals(listOf("den"), call.getValue("player_ids_to_add").jsonArray.map { it.jsonPrimitive.content })
+    }
+
+    @Test fun selectedChildCanLeaveItsGroup() = runTest {
+        playersJson = players(LIVING_LEADING_KITCHEN, KITCHEN_SYNCED, DEN)
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        assertTrue(speaker.isGrouped("kitchen"))
+        speaker.toggleGroup("kitchen")
+        val call = sentArgs("players/cmd/set_members").single()
+        assertEquals("living", call.string("target_player"))
+        assertEquals(listOf("kitchen"), call.getValue("player_ids_to_remove").jsonArray.map { it.jsonPrimitive.content })
     }
 
     @Test fun canGroupHonoursPlayerIdsAndProviderIds() = runTest {

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.dev
 
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -72,6 +73,7 @@ internal class Row(
     val icon: String,
     val items: List<LibraryItem>,
     val enabledByDefault: Boolean = true,
+    val wire: (LibraryItem) -> JsonElement = ::mappingJson,
 )
 
 /* Every name below is invented for the dev server; none is a real artist, album, song or station. */
@@ -164,7 +166,10 @@ class DevLibrary {
             listOf(album("3"), artist("5"), playlist("2"), track("40"), album("12"), radio("1"), artist("7"),
                 track("100"), album("33"), playlist("6")),
         ),
-        Row("recently_added_albums", "Recently added albums", "mdi-album", albums.takeLast(12).reversed()),
+        Row(
+            "recently_added_albums", "Recently added albums", "mdi-album", albums.takeLast(12).reversed(),
+            wire = ::summaryJson,
+        ),
         Row(
             "random_artists", "Random artists", "mdi-account-music",
             listOf("7", "18", "2", "13", "21", "4", "10", "24", "15", "9").map(::artist),
@@ -189,7 +194,7 @@ class DevLibrary {
 
     fun recommendationItems(provider: String, itemId: String): JsonArray {
         val row = rows.firstOrNull { it.itemId == itemId }?.takeIf { provider == RECOMMENDATIONS }
-        return JsonArray(row?.items.orEmpty().map(::mappingJson))
+        return JsonArray(row?.let { it.items.map(it.wire) }.orEmpty())
     }
 
     fun libraryItems(kind: String, limit: Int, offset: Int, orderBy: String, albumArtistsOnly: Boolean): JsonArray {

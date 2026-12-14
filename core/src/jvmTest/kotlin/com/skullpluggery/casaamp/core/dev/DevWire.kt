@@ -1,7 +1,10 @@
 package com.skullpluggery.casaamp.core.dev
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
@@ -9,6 +12,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import java.time.LocalDate
 
 internal const val LIBRARY = "library"
 internal const val IMAGE_PROVIDER = "dev_library"
@@ -96,15 +100,16 @@ internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int): JsonOb
 }
 
 private fun currentMediaJson(queue: Queue, item: Item) = buildJsonObject {
-    val track = item.track
-    put("uri", "$LIBRARY://track/${track.itemId}")
-    put("media_type", "track")
-    put("title", track.title)
-    put("artist", track.artist.name)
-    put("album", track.album.name)
-    put("album_artist", track.artist.name)
-    put("image_url", "$STREAM_SERVER/imageproxy/${track.proxyId}?size=512&fmt=jpeg")
-    put("duration", track.duration)
+    val media = item.media
+    val track = media as? Track
+    put("uri", media.uri)
+    put("media_type", media.mediaType)
+    put("title", media.name)
+    put("artist", track?.artist?.name)
+    put("album", track?.album?.name)
+    put("album_artist", track?.album?.artist?.name)
+    put("image_url", media.art?.let { "$STREAM_SERVER/imageproxy/${it.proxyId}?size=512&fmt=jpeg" })
+    put("duration", media.duration)
     put("source_id", queue.queueId)
     put("queue_item_id", item.queueItemId)
     put("elapsed_time", queue.elapsed.toInt())
@@ -150,35 +155,27 @@ internal fun queueJson(queue: Queue, owner: Speaker): JsonObject {
 }
 
 internal fun itemJson(queueId: String, item: Item, index: Int) = buildJsonObject {
-    val track = item.track
+    val media = item.media
     put("queue_id", queueId)
     put("queue_item_id", item.queueItemId)
-    put("name", "${track.artist.name} - ${track.title}")
-    put("duration", track.duration)
+    put("name", if (media is Track) "${media.artist.name} - ${media.name}" else media.name)
+    put("duration", media.duration)
     put("sort_index", index)
-    put("streamdetails", streamDetailsJson(track))
-    put("media_item", trackJson(track))
-    put("image", imageJson(track))
+    put("streamdetails", streamDetailsJson(media))
+    put("media_item", fullJson(media))
+    put("image", media.art?.let(::artJson) ?: JsonNull)
     put("index", index)
     put("available", true)
     putJsonObject("extra_attributes") {}
 }
 
-private fun streamDetailsJson(track: Track) = buildJsonObject {
+private fun streamDetailsJson(media: Playable) = buildJsonObject {
     put("provider", LIBRARY)
-    put("item_id", track.itemId)
-    putJsonObject("audio_format") {
-        put("content_type", track.format.contentType)
-        put("codec_type", track.format.contentType)
-        put("sample_rate", track.format.sampleRate)
-        put("bit_depth", track.format.bitDepth)
-        put("channels", 2)
-        put("output_format_str", track.format.contentType)
-        put("bit_rate", 0)
-    }
-    put("media_type", "track")
-    put("stream_type", "custom")
-    put("duration", track.duration)
+    put("item_id", media.itemId)
+    put("audio_format", audioFormatJson(media.format))
+    put("media_type", media.mediaType)
+    put("stream_type", if (media is Radio) "icy" else "custom")
+    put("duration", media.duration)
     put("size", JsonNull)
     put("stream_metadata", JsonNull)
     put("loudness", JsonNull)
@@ -188,63 +185,149 @@ private fun streamDetailsJson(track: Track) = buildJsonObject {
     put("stream_title", JsonNull)
 }
 
-private fun trackJson(track: Track) = buildJsonObject {
-    put("item_id", track.itemId)
-    put("provider", LIBRARY)
-    put("name", track.title)
-    put("version", "")
-    put("sort_name", track.title.lowercase())
-    put("uri", "$LIBRARY://track/${track.itemId}")
-    putJsonArray("external_ids") {}
-    put("is_playable", true)
-    put("media_type", "track")
-    putJsonArray("provider_mappings") {
-        addJsonObject {
-            put("item_id", track.itemId)
-            put("provider_domain", "filesystem_local")
-            put("provider_instance", "filesystem_local--dev")
-            put("available", true)
-            put("in_library", true)
-            putJsonObject("audio_format") {
-                put("content_type", track.format.contentType)
-                put("sample_rate", track.format.sampleRate)
-                put("bit_depth", track.format.bitDepth)
-                put("channels", 2)
-                put("bit_rate", 0)
-            }
-        }
-    }
-    putJsonObject("metadata") { putJsonArray("images") { add(imageJson(track)) } }
-    put("favorite", false)
-    put("position", JsonNull)
-    put("date_added", JsonNull)
-    put("duration", track.duration)
-    putJsonArray("artists") { add(mappingJson("artist", track.artist, null)) }
-    put("last_played", 0)
-    put("album", mappingJson("album", track.album, imageJson(track)))
-    put("disc_number", 1)
-    put("track_number", track.trackNumber)
+private fun audioFormatJson(format: Format?) = buildJsonObject {
+    put("content_type", format?.contentType ?: "?")
+    put("codec_type", format?.contentType ?: "?")
+    put("sample_rate", format?.sampleRate ?: 44_100)
+    put("bit_depth", format?.bitDepth ?: 16)
+    put("channels", 2)
+    put("output_format_str", format?.contentType ?: "?")
+    put("bit_rate", 0)
 }
 
-private fun mappingJson(mediaType: String, named: Named, image: JsonObject?) = buildJsonObject {
-    put("item_id", named.id)
-    put("provider", LIBRARY)
-    put("name", named.name)
-    put("version", "")
-    put("sort_name", named.name.lowercase())
-    put("uri", "$LIBRARY://$mediaType/${named.id}")
-    putJsonArray("external_ids") {}
-    put("is_playable", true)
-    put("media_type", mediaType)
-    put("available", true)
-    put("image", image ?: JsonNull)
-    put("year", JsonNull)
-}
-
-private fun imageJson(track: Track) = buildJsonObject {
+internal fun artJson(art: Art) = buildJsonObject {
     put("type", "thumb")
-    put("path", track.imagePath)
+    put("path", art.path)
     put("provider", IMAGE_PROVIDER)
     put("remotely_accessible", false)
-    put("proxy_id", track.proxyId)
+    put("proxy_id", art.proxyId)
+}
+
+private fun JsonObjectBuilder.putIdentity(item: LibraryItem) {
+    put("item_id", item.itemId)
+    put("provider", LIBRARY)
+    put("name", item.name)
+    put("version", "")
+    put("sort_name", item.sortName)
+    put("uri", item.uri)
+    putJsonArray("external_ids") {}
+    put("is_playable", true)
+    put("media_type", item.mediaType)
+}
+
+internal fun mappingJson(item: LibraryItem) = buildJsonObject {
+    putIdentity(item)
+    put("available", true)
+    put("image", item.art?.let(::artJson) ?: JsonNull)
+    put("year", (item as? Album)?.year)
+}
+
+/* Summary items are what library_items sends by default: keys whose value would be null are left out,
+   provider_mappings is empty and metadata keeps only the images. */
+internal fun summaryJson(item: LibraryItem): JsonElement = buildJsonObject {
+    putIdentity(item)
+    put("available", true)
+    put("favorite", false)
+    putJsonArray("provider_mappings") {}
+    putJsonObject("metadata") { item.art?.let { art -> putJsonArray("images") { add(artJson(art)) } } }
+    putDetails(item) { mappingJson(it) }
+}.withoutNulls()
+
+internal fun fullJson(item: LibraryItem, deep: Boolean = false, position: Int? = null): JsonObject = buildJsonObject {
+    putIdentity(item)
+    putJsonArray("provider_mappings") { add(providerMappingJson(item)) }
+    put("metadata", metadataJson(item))
+    put("favorite", false)
+    put("position", position)
+    put("date_added", dateAdded(item))
+    putDetails(item) { if (deep) fullJson(it) else mappingJson(it) }
+}
+
+private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryItem) -> JsonElement) {
+    when (item) {
+        is Artist -> put("artist_type", "singer")
+        is Album -> {
+            put("year", item.year)
+            putJsonArray("artists") { add(related(item.artist)) }
+            put("album_type", item.albumType)
+        }
+        is Track -> {
+            put("duration", item.duration)
+            putJsonArray("artists") { add(related(item.artist)) }
+            put("last_played", 0)
+            put("album", related(item.album))
+            put("disc_number", 1)
+            put("track_number", item.trackNumber)
+        }
+        is Playlist -> {
+            put("owner", "Demo Listener")
+            put("is_editable", true)
+            put("is_dynamic", false)
+            putJsonArray("supported_mediatypes") { add("track") }
+        }
+        is Radio -> {
+            put("duration", 0)
+            put("is_dynamic", false)
+        }
+    }
+}
+
+private fun providerMappingJson(item: LibraryItem) = buildJsonObject {
+    val domain = when (item) {
+        is Playlist -> "builtin"
+        is Radio -> "radiobrowser"
+        else -> "filesystem_local"
+    }
+    put("item_id", item.itemId)
+    put("provider_domain", domain)
+    put("provider_instance", "$domain--dev")
+    put("available", true)
+    put("in_library", true)
+    put("is_unique", JsonNull)
+    put("audio_format", audioFormatJson((item as? Playable)?.format ?: (item as? Album)?.format))
+    put("url", JsonNull)
+    put("details", JsonNull)
+}
+
+private val emptyMetadataKeys = listOf(
+    "artist_entity_type", "chapters", "collections", "copyright", "description", "description_language", "explicit",
+    "genres", "grouping", "has_transcript", "label", "languages", "last_refresh", "life_span", "links", "lrc_lyrics",
+    "lyrics", "mood", "performers", "popularity", "preview", "release_date", "review", "style", "transcript",
+    "transcript_cues",
+)
+
+private fun metadataJson(item: LibraryItem) = buildJsonObject {
+    emptyMetadataKeys.forEach { put(it, JsonNull) }
+    putJsonArray("images") { item.art?.let { add(artJson(it)) } }
+}
+
+private fun dateAdded(item: LibraryItem): String {
+    val day = LocalDate.of(2025, 1, 1).plusDays(item.itemId.toLong() * 3 % 700)
+    return "${day}T09:30:00+00:00"
+}
+
+internal fun rowJson(row: Row) = buildJsonObject {
+    put("item_id", row.itemId)
+    put("provider", "recommendations")
+    put("name", row.name)
+    put("version", "")
+    put("sort_name", row.name.lowercase())
+    put("uri", "recommendations://${row.itemId}")
+    putJsonArray("external_ids") {}
+    put("is_playable", false)
+    put("media_type", "folder")
+    put("path", "recommendations://${row.itemId}")
+    put("image", JsonNull)
+    put("icon", row.icon)
+    putJsonArray("items") {}
+    put("subtitle", JsonNull)
+    put("type", "default")
+    put("enabled_by_default", row.enabledByDefault)
+    put("supports_provider_filter", false)
+}
+
+private fun JsonElement.withoutNulls(): JsonElement = when (this) {
+    is JsonObject -> JsonObject(filterValues { it !is JsonNull }.mapValues { (_, value) -> value.withoutNulls() })
+    is JsonArray -> JsonArray(map { it.withoutNulls() })
+    else -> this
 }

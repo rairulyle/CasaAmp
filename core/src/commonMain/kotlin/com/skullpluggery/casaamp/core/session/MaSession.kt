@@ -108,6 +108,7 @@ class MaSession(
     suspend fun signIn(addressInput: String, username: String, password: String): SignInResult {
         if (!busy.tryLock()) return SignInResult.Failed(SignInError.BUSY)
         try {
+            if (!isSignedOut()) return SignInResult.Failed(SignInError.BUSY)
             val address = ServerAddress.parse(addressInput) ?: return SignInResult.Failed(SignInError.INVALID_ADDRESS)
             return signInTo(address, username, password)
         } finally {
@@ -125,8 +126,9 @@ class MaSession(
         }
     }
 
+    private suspend fun isSignedOut() = lock.withLock { current.value == null && _state.value is SessionState.SignedOut }
+
     private suspend fun signInTo(address: ServerAddress, username: String, password: String): SignInResult {
-        lock.withLock { current.value = null }
         val token = try {
             obtainToken(address, username, password)
         } catch (e: SignInFailure) {

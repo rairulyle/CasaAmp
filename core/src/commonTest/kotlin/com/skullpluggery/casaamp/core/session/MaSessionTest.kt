@@ -112,6 +112,26 @@ class MaSessionTest {
         assertEquals(1, server.received.count { it["command"]!!.jsonPrimitive.content == "auth/login" })
     }
 
+    @Test fun signInWhileSignedInIsBusy() = runTest {
+        val session = newSession()
+        server.acceptLogin(); session.start(); session.signIn(URL, "dev", "pw")
+        val opens = server.openCount
+        assertEquals(SignInResult.Failed(SignInError.BUSY), session.signIn("https://other.example.com", "dev", "pw"))
+        assertIs<SessionState.Ready>(session.state.value)
+        assertEquals(StoredSession(URL, "dev", "tok-1"), store.load())
+        assertEquals(opens, server.openCount)
+        assertEquals(1, server.received.count { it["command"]!!.jsonPrimitive.content == "auth/login" })
+    }
+
+    @Test fun signInWhileReconnectingIsBusy() = runTest {
+        val session = newSession()
+        store.save(StoredSession(URL, "dev", "tok-1"))
+        server.refuse = true; session.start(); runCurrent()
+        assertEquals(SessionState.Connecting(URL), session.state.value)
+        assertEquals(SignInResult.Failed(SignInError.BUSY), session.signIn(URL, "dev", "pw"))
+        assertEquals(StoredSession(URL, "dev", "tok-1"), store.load())
+    }
+
     @Test fun resumesStoredToken() = runTest {
         val session = newSession()
         store.save(StoredSession(URL, "dev", "tok-1")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }

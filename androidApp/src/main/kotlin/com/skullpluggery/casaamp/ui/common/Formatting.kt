@@ -16,6 +16,7 @@ fun formatTime(seconds: Double): String {
 
 fun qualityLabel(format: AudioFormat?): String? {
     val codec = format?.contentType?.takeUnless { it.isBlank() || it == "?" } ?: return null
+    if (format.sampleRate <= 0 || format.bitDepth <= 0) return null
     val kiloHertz = if (format.sampleRate % HZ_PER_KHZ == 0) {
         (format.sampleRate / HZ_PER_KHZ).toString()
     } else {

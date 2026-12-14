@@ -17,4 +17,10 @@ class QualityLabelTest {
         assertNull(qualityLabel(AudioFormat(contentType = "?")))
         assertNull(qualityLabel(null))
     }
+
+    @Test
+    fun isMissingWhenBitDepthOrSampleRateIsZero() {
+        assertNull(qualityLabel(AudioFormat(contentType = "flac", sampleRate = 0, bitDepth = 24)))
+        assertNull(qualityLabel(AudioFormat(contentType = "flac", sampleRate = 48000, bitDepth = 0)))
+    }
 }

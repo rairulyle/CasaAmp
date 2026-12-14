@@ -42,6 +42,16 @@ class MessagesTest {
         listOf("not json", "[]", "{}", """{"message_id":5}""").forEach { assertNull(parseIncoming(it), it) }
     }
 
+    @Test fun malformedFramesNeverThrow() {
+        listOf(
+            """{"message_id":"m1","error_code":"not a number","details":"x"}""",
+            """{"message_id":"m1","error_code":{"code":1}}""",
+            """{"message_id":7,"result":1}""",
+            """[{"message_id":"m1","result":1}]""",
+            "",
+        ).forEach { parseIncoming(it) }
+    }
+
     @Test fun encodesCommands() {
         assertEquals(
             buildJsonObject {

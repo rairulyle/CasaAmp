@@ -17,7 +17,10 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.jsonPrimitive
@@ -217,6 +220,54 @@ class MaClientTest {
         assertFalse(MaClient(server, backgroundScope).verify())
         assertEquals(0, server.openCount)
     }
+
+    @Test fun cancelledCallRemovesItsPendingEntry() = runTest {
+        var calls = 0
+        server.on("players/all") { if (calls++ == 0) Reply.Silent else Reply.Ok(JsonPrimitive("second")) }
+        val client = connectedClient()
+        client.awaitConnected()
+        val first = launch { client.call("players/all") }
+        runCurrent(); first.cancel(); runCurrent()
+        server.pushLateReply(server.received.single().messageId())
+        assertEquals(JsonPrimitive("second"), client.call("players/all"))
+        assertEquals(1, (client.state.value as ConnectionState.Connected).seq)
+    }
+
+    @Test fun lateReplyAfterTimeoutIsIgnored() = runTest {
+        var calls = 0
+        server.on("players/all") { if (calls++ == 0) Reply.Silent else Reply.Ok(JsonPrimitive("second")) }
+        val client = connectedClient()
+        client.awaitConnected()
+        assertFailsWith<NotConnectedException> { client.call("players/all") }
+        server.pushLateReply(server.received.single().messageId())
+        assertEquals(JsonPrimitive("second"), client.call("players/all"))
+        assertEquals(1, (client.state.value as ConnectionState.Connected).seq)
+    }
+
+    @Test fun sendThrowingFailsTheCall() = runTest {
+        val client = connectedClient()
+        client.awaitConnected()
+        server.sendFails = true
+        assertFailsWith<NotConnectedException> { client.call("players/all") }
+        assertTrue(currentTime < 1_000)
+    }
+
+    @Test fun sendStuckIsBoundedByCallTimeout() = runTest {
+        val client = connectedClient()
+        client.awaitConnected()
+        server.sendHangs = true
+        assertFailsWith<NotConnectedException> { client.call("players/all") }
+        assertEquals(30_000, currentTime)
+    }
+
+    private fun JsonObject.messageId() = getValue("message_id").jsonPrimitive.content
+
+    private suspend fun FakeMaServer.pushLateReply(messageId: String) = push(
+        buildJsonObject {
+            put("message_id", messageId)
+            put("result", "late")
+        }.toString()
+    )
 
     @Test fun reconnectDelayValues() = assertEquals(
         listOf(1, 2, 4, 8, 15, 15),

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.api
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -21,6 +22,8 @@ sealed interface Reply {
 
 class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
     var refuse = false
+    var sendFails = false
+    var sendHangs = false
     var openCount = 0
     val received = mutableListOf<JsonObject>()
     val openedUrls = mutableListOf<String>()
@@ -60,6 +63,8 @@ class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
         override val incoming: Flow<String> = frames.receiveAsFlow()
 
         override suspend fun send(text: String) {
+            if (sendFails) throw IllegalStateException("send failed")
+            if (sendHangs) awaitCancellation()
             val frame = maJson.parseToJsonElement(text).jsonObject
             received += frame
             val messageId = frame.getValue("message_id").jsonPrimitive.content

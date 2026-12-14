@@ -37,7 +37,7 @@ fun ShellScreen(state: SessionState, onSignOut: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize()) {
         if (connecting != null) {
             Text(
-                text = stringResource(R.string.shell_reconnecting),
+                text = stringResource(R.string.frame_reconnecting),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier

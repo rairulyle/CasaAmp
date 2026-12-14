@@ -6,10 +6,15 @@ import com.russhwolf.settings.SharedPreferencesSettings
 import com.skullpluggery.casaamp.core.api.KtorSocketFactory
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
+import com.skullpluggery.casaamp.core.api.ServerClock
+import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
+import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
@@ -36,5 +41,19 @@ val appModule = module {
         SettingsSessionStore(SharedPreferencesSettings(androidContext().getSharedPreferences("session", Context.MODE_PRIVATE)))
     }
     single { MaSession(get(), get(), deviceName = "CasaAmp on ${Build.MODEL}", scope = get()) }
+    single { ServerClock(get(), get(), get()) { System.currentTimeMillis() / 1000.0 } }
+    single { PlayersRepository(get(), get(), get()) }
+    single { QueuesRepository(get(), get(), get(), get()) }
+    single {
+        SelectedSpeaker(
+            players = get(),
+            queues = get(),
+            clock = get(),
+            session = get(),
+            settings = SharedPreferencesSettings(androidContext().getSharedPreferences("player", Context.MODE_PRIVATE)),
+            scope = get(),
+        )
+    }
     viewModelOf(::ConnectViewModel)
+    viewModelOf(::PlaybackViewModel)
 }

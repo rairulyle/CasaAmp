@@ -33,12 +33,16 @@ object CasaFocus {
         focusedDisabledBorder = Border(ring, shape = shape),
     )
 
-    val scale = ClickableSurfaceDefaults.scale(
+    val scale = scaleOf(CasaSpace.FOCUS_SCALE)
+
+    val wideScale = scaleOf(CasaSpace.FOCUS_SCALE_WIDE)
+
+    private fun scaleOf(focused: Float) = ClickableSurfaceDefaults.scale(
         scale = 1f,
-        focusedScale = CasaSpace.FOCUS_SCALE,
+        focusedScale = focused,
         pressedScale = 1f,
         disabledScale = 1f,
-        focusedDisabledScale = CasaSpace.FOCUS_SCALE,
+        focusedDisabledScale = focused,
     )
 
     @Composable

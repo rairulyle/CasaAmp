@@ -7,7 +7,6 @@ data class StoredSession(val baseUrl: String, val username: String, val token: S
 interface SessionStore {
     fun load(): StoredSession?
     fun save(session: StoredSession)
-    fun clear()
 }
 
 private const val BASE_URL = "base_url"
@@ -26,6 +25,4 @@ class SettingsSessionStore(private val settings: Settings) : SessionStore {
         settings.putString(USERNAME, session.username)
         session.token?.let { settings.putString(TOKEN, it) } ?: settings.remove(TOKEN)
     }
-
-    override fun clear() = listOf(BASE_URL, USERNAME, TOKEN).forEach(settings::remove)
 }

@@ -2,9 +2,8 @@ package com.skullpluggery.casaamp.core.queues
 
 import com.skullpluggery.casaamp.core.api.Incoming
 import com.skullpluggery.casaamp.core.api.MaClient
-import com.skullpluggery.casaamp.core.api.MaException
-import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerClock
+import com.skullpluggery.casaamp.core.api.followSnapshot
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.QueueItem
@@ -13,9 +12,6 @@ import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -112,20 +108,11 @@ class QueuesRepository(
         client.call("player_queues/$name", queueArgs(queueId, extra))
     }
 
-    private suspend fun follow() = coroutineScope {
-        val events = Channel<Incoming.Event>(Channel.UNLIMITED)
-        launch(start = CoroutineStart.UNDISPATCHED) { client.events.collect(events::send) }
-        load()?.let { snapshot -> _queues.value = snapshot.associateBy { it.queueId } }
-        for (event in events) apply(event)
-    }
-
-    private suspend fun load(): List<PlayerQueue>? = try {
-        decodeList<PlayerQueue>(client.call("player_queues/all"))
-    } catch (_: MaException) {
-        null
-    } catch (_: NotConnectedException) {
-        null
-    }
+    private suspend fun follow() = client.followSnapshot(
+        "player_queues/all",
+        onSnapshot = { reply -> _queues.value = decodeList<PlayerQueue>(reply).associateBy { it.queueId } },
+        onEvent = ::apply,
+    )
 
     private fun apply(event: Incoming.Event) {
         when (event.event) {

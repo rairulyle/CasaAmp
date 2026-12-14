@@ -179,6 +179,22 @@ class QueuesRepositoryTest {
         }
     }
 
+    @Test fun failedLoadIsRetriedWhileReady() = runTest {
+        var failures = 2
+        server.on("player_queues/all") {
+            if (failures-- > 0) Reply.Fail(999, "busy") else Reply.Ok(maJson.parseToJsonElement(queuesJson))
+        }
+        val repository = ready().repository
+        assertEquals(emptyMap(), repository.queues.value)
+        advanceTimeBy(1_001); runCurrent()
+        assertEquals(2, allCalls())
+        advanceTimeBy(2_001); runCurrent()
+        assertEquals(3, allCalls())
+        assertEquals(setOf("living", "kitchen"), repository.queues.value.keys)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(3, allCalls())
+    }
+
     @Test fun eventDuringRefetchIsNotLost() = runTest {
         server.on("player_queues/all") { Reply.Silent }
         val repository = ready().repository

@@ -103,6 +103,23 @@ class PlayersRepositoryTest {
         assertEquals(before, repository.players.value)
     }
 
+    @Test fun failedLoadIsRetriedWhileReady() = runTest {
+        var failures = 2
+        server.on("players/all") {
+            if (failures-- > 0) Reply.Fail(999, "busy") else Reply.Ok(maJson.parseToJsonElement(playersJson))
+        }
+        val (repository) = ready()
+        assertEquals(emptyList(), repository.players.value)
+        advanceTimeBy(1_001); runCurrent()
+        assertEquals(2, allCalls())
+        assertEquals(emptyList(), repository.players.value)
+        advanceTimeBy(2_001); runCurrent()
+        assertEquals(3, allCalls())
+        assertEquals(listOf("living", "kitchen", "patio", "office", "web-1"), repository.ids())
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(3, allCalls())
+    }
+
     @Test fun eventDuringRefetchIsNotLost() = runTest {
         server.on("players/all") { Reply.Silent }
         val (repository) = ready()

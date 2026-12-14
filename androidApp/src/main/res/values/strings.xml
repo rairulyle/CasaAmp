@@ -22,6 +22,15 @@
     <string name="mini_no_speakers">No speakers found</string>
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
+    <string name="action_previous">Previous</string>
+    <string name="action_next">Next</string>
+    <string name="action_queue">Queue</string>
+    <string name="action_speakers">Speakers</string>
+    <string name="shuffle_on">Shuffle on</string>
+    <string name="shuffle_off">Shuffle off</string>
+    <string name="repeat_off">Repeat off</string>
+    <string name="repeat_all">Repeat all</string>
+    <string name="repeat_one">Repeat one</string>
     <string name="playback_failed">That didn\'t work. The speaker may be unavailable.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_server">Server</string>

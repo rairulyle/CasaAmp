@@ -412,6 +412,16 @@ class DevServerTest {
         assertTrue(counts.getValue(LibraryKind.ALBUMS).mapNotNull { it.year }.distinct().size > 20)
         val second = library.library(LibraryKind.ALBUMS, 10, 5)
         assertEquals(counts.getValue(LibraryKind.ALBUMS).drop(10).take(5), second)
+        listOf("tracks", "albums").forEach { kind ->
+            val raw = client.call("music/$kind/library_items", buildJsonObject { put("limit", 20) })!!.jsonArray
+            assertTrue(
+                raw.all { item ->
+                    val mapping = item.jsonObject.getValue("provider_mappings").jsonArray.single().jsonObject
+                    "audio_format" in mapping && "provider_domain" in mapping && "in_library" in mapping
+                },
+                "$kind list items carry a provider mapping with an audio format",
+            )
+        }
     }
 
     @Test

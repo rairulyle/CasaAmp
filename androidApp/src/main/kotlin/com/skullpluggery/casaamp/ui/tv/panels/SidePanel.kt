@@ -28,10 +28,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -41,6 +48,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
 private const val WIDTH_FRACTION = 0.4f
 private const val SLIDE_MILLIS = 240
+private val fadeLength = 32.dp
 
 @Composable
 fun SidePanel(
@@ -53,7 +61,7 @@ fun SidePanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val open by rememberUpdatedState(visible)
-    BackHandler(enabled = visible, onBack = onClose)
+    if (visible) BackHandler(onBack = onClose)
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(SLIDE_MILLIS)),
@@ -110,6 +118,25 @@ private fun PanelHeader(title: String, subtitle: String?, action: @Composable Ro
         action()
     }
 }
+
+fun Modifier.fadingEdges(top: Boolean, bottom: Boolean): Modifier =
+    if (!top && !bottom) {
+        this
+    } else {
+        graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+            drawContent()
+            val fade = fadeLength.toPx() / size.height
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to if (top) Color.Transparent else Color.Black,
+                    fade to Color.Black,
+                    1f - fade to Color.Black,
+                    1f to if (bottom) Color.Transparent else Color.Black,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
 
 /* The only focusable thing in a panel with nothing listed, so focus stays inside the panel. */
 @Composable

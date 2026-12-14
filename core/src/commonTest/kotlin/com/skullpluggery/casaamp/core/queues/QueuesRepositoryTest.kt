@@ -23,6 +23,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class QueuesRepositoryTest {
@@ -97,6 +99,24 @@ class QueuesRepositoryTest {
         event("queue_time_updated", "nowhere", "5.0")
         event("queue_time_updated", "living", "\"soon\"")
         assertEquals(before, repository.queues.value)
+    }
+
+    @Test fun timeEventBeforeTheClockIsMeasuredKeepsTheServerStamp() = runTest {
+        var failing = true
+        server.on("time") { if (failing) Reply.Fail(999, "boom") else Reply.Ok(JsonPrimitive(1000.0)) }
+        val (repository, clock) = ready().let { it.repository to it.clock }
+        assertFalse(clock.measured)
+        val before = repository.queues.value.getValue("living")
+        event("queue_time_updated", "living", "95.5")
+        assertEquals(before, repository.queues.value.getValue("living"))
+
+        failing = false
+        advanceTimeBy(1_001); runCurrent()
+        assertTrue(clock.measured)
+        event("queue_time_updated", "living", "95.5")
+        val queue = repository.queues.value.getValue("living")
+        assertEquals(95.5, queue.elapsedTime)
+        assertEquals(clock.now(), queue.elapsedTimeLastUpdated, 1e-9)
     }
 
     @Test fun queueItemsUpdatedEmitsItemsChanged() = runTest {

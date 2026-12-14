@@ -122,6 +122,8 @@ class QueuesRepository(
                 _itemsChanged.tryEmit(queue.queueId)
             }
             "queue_time_updated" -> {
+                // Until the clock is measured, the server's last elapsed time and stamp stay as a pair.
+                if (!clock.measured) return
                 val queueId = event.objectId ?: return
                 val elapsed = (event.data as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull ?: return
                 val stamp = clock.now()

@@ -18,6 +18,9 @@ class ServerClock(
 ) {
     @Volatile private var offset = 0.0
 
+    @Volatile var measured = false
+        private set
+
     init {
         scope.launch {
             session.state.collectLatest { state -> if (state is SessionState.Ready) measure() }
@@ -39,6 +42,7 @@ class ServerClock(
             }
             if (serverTime != null) {
                 offset = serverTime - (sent + monotonicNow()) / 2
+                measured = true
                 return
             }
             delay(reconnectDelay(attempt++))

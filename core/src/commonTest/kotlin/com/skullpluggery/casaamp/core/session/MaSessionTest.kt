@@ -97,10 +97,21 @@ class MaSessionTest {
         assertEquals(SignInResult.Failed(SignInError.SERVER_TOO_OLD), session.signIn(URL, "dev", "pw"))
     }
 
+    @Test fun unparseableServerVersionIsRefusedAndDisconnects() = runTest {
+        val session = newSession()
+        server.helloJson = """{"server_id":"srv","server_version":"99999999999.0.0","schema_version":65}"""
+        session.start()
+        assertEquals(SignInResult.Failed(SignInError.SERVER_TOO_OLD), session.signIn(URL, "dev", "pw"))
+        runCurrent()
+        assertEquals(SessionState.SignedOut(), session.state.value)
+        assertEquals(0, server.openSocketCount)
+        assertNull(store.load())
+    }
+
     @Test fun serverSupportTable() {
         fun ok(version: String, schema: Int) = isServerSupported(ServerInfo("s", version, schema))
         assertTrue(ok("2.10.16", 65)); assertTrue(ok("2.10.7", 45)); assertTrue(ok("2.11.0b3", 87)); assertTrue(ok("3.0.0.dev0", 140))
-        assertFalse(ok("2.10.6", 65)); assertFalse(ok("2.10.16", 44)); assertFalse(ok("garbage", 65))
+        assertFalse(ok("2.10.6", 65)); assertFalse(ok("2.10.16", 44)); assertFalse(ok("garbage", 65)); assertFalse(ok("99999999999.0.0", 65))
     }
 
     @Test fun secondSignInWhileRunningIsBusy() = runTest {   // Review Focus 5

@@ -7,7 +7,6 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.api.reconnectDelay
 import com.skullpluggery.casaamp.core.server.ServerAddress
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -37,7 +36,7 @@ const val MIN_SERVER_VERSION = "2.10.7"
 private val versionPrefix = Regex("""^(\d+)\.(\d+)\.(\d+)""")
 
 private fun leadingVersion(version: String): List<Int>? =
-    versionPrefix.find(version)?.groupValues?.drop(1)?.map(String::toInt)
+    versionPrefix.find(version)?.groupValues?.drop(1)?.map { it.toIntOrNull() ?: return null }
 
 fun isServerSupported(server: ServerInfo): Boolean {
     val version = leadingVersion(server.serverVersion) ?: return false
@@ -134,7 +133,7 @@ class MaSession(
         } catch (e: SignInFailure) {
             abandon()
             return SignInResult.Failed(e.error)
-        } catch (e: CancellationException) {
+        } catch (e: Throwable) {
             abandon()
             throw e
         }

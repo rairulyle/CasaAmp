@@ -1,0 +1,192 @@
+package com.skullpluggery.casaamp.ui.common
+
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.library.HomeRow
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.session.SessionState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+private val SERVER = ServerInfo("srv", "2.10.16", 65, "Home")
+private const val BASE_URL = "https://music.example.com"
+
+private fun ready(seq: Int) = SessionState.Ready(SERVER, "demo", seq, BASE_URL)
+
+private fun row(id: String) = HomeRow(itemId = id, provider = "recommendations", name = id, subtitle = null)
+
+private fun album(id: String) = MediaItem(itemId = id, provider = "library", name = id, mediaType = MediaType.ALBUM)
+
+private val played = row("recently_played")
+private val added = row("recently_added")
+
+private class FakeLibrary {
+    var rows: suspend () -> List<HomeRow> = { listOf(played, added) }
+    val items = mutableMapOf<HomeRow, suspend () -> List<MediaItem>>(
+        played to { listOf(album("a1")) },
+        added to { listOf(album("b1")) },
+    )
+    var rowsCalls = 0
+
+    suspend fun homeRows(): List<HomeRow> {
+        rowsCalls++
+        return rows()
+    }
+
+    suspend fun rowItems(row: HomeRow): List<MediaItem> = items.getValue(row)()
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val library = FakeLibrary()
+    private val session = MutableStateFlow<SessionState>(ready(1))
+
+    @BeforeTest
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun TestScope.viewModel() =
+        HomeViewModel(library::homeRows, library::rowItems, session).also { runCurrent() }
+
+    @Test
+    fun rowsLoadIndependently() = runTest(dispatcher) {
+        library.items[played] = {
+            delay(5_000)
+            listOf(album("a1"))
+        }
+        val viewModel = viewModel()
+
+        assertEquals(
+            Loadable.Ready(listOf(HomeShelf(played, Loadable.Loading), HomeShelf(added, Loadable.Ready(listOf(album("b1")))))),
+            viewModel.rows.value,
+        )
+
+        advanceTimeBy(5_001)
+        assertEquals(
+            Loadable.Ready(
+                listOf(
+                    HomeShelf(played, Loadable.Ready(listOf(album("a1")))),
+                    HomeShelf(added, Loadable.Ready(listOf(album("b1")))),
+                ),
+            ),
+            viewModel.rows.value,
+        )
+    }
+
+    @Test
+    fun aFailedRowIsLeftOut() = runTest(dispatcher) {
+        library.items[played] = { throw MaException(1, "Provider recommendations is not available") }
+        val viewModel = viewModel()
+
+        assertEquals(Loadable.Ready(listOf(HomeShelf(added, Loadable.Ready(listOf(album("b1")))))), viewModel.rows.value)
+    }
+
+    @Test
+    fun anEmptyRowIsLeftOut() = runTest(dispatcher) {
+        library.items[added] = { emptyList() }
+        val viewModel = viewModel()
+
+        assertEquals(Loadable.Ready(listOf(HomeShelf(played, Loadable.Ready(listOf(album("a1")))))), viewModel.rows.value)
+    }
+
+    @Test
+    fun noRowsAtAllIsReadyAndEmpty() = runTest(dispatcher) {
+        library.rows = { emptyList() }
+        val viewModel = viewModel()
+
+        assertEquals(Loadable.Ready(emptyList()), viewModel.rows.value)
+    }
+
+    @Test
+    fun everyRowFailingShowsFailed() = runTest(dispatcher) {
+        library.items[played] = { throw MaException(1, null) }
+        library.items[added] = { throw NotConnectedException() }
+        val viewModel = viewModel()
+
+        assertEquals(Loadable.Failed, viewModel.rows.value)
+    }
+
+    @Test
+    fun failedRowsCallShowsFailedAndRetryLoadsAgain() = runTest(dispatcher) {
+        library.rows = { throw NotConnectedException() }
+        val viewModel = viewModel()
+        assertEquals(Loadable.Failed, viewModel.rows.value)
+
+        library.rows = {
+            delay(1_000)
+            listOf(added)
+        }
+        viewModel.retry()
+        runCurrent()
+        assertEquals(Loadable.Loading, viewModel.rows.value)
+
+        advanceUntilIdle()
+        assertEquals(Loadable.Ready(listOf(HomeShelf(added, Loadable.Ready(listOf(album("b1")))))), viewModel.rows.value)
+        assertEquals(2, library.rowsCalls)
+    }
+
+    @Test
+    fun reloadsAfterAReconnect() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        library.items[added] = { listOf(album("b2")) }
+
+        session.value = SessionState.Connecting(BASE_URL, "demo", SERVER)
+        runCurrent()
+        assertEquals(1, library.rowsCalls)
+
+        session.value = ready(2)
+        runCurrent()
+        assertEquals(2, library.rowsCalls)
+        assertEquals(
+            Loadable.Ready(
+                listOf(
+                    HomeShelf(played, Loadable.Ready(listOf(album("a1")))),
+                    HomeShelf(added, Loadable.Ready(listOf(album("b2")))),
+                ),
+            ),
+            viewModel.rows.value,
+        )
+    }
+
+    @Test
+    fun aReloadKeepsWhatIsShownUntilItsRowsArrive() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        val shown = viewModel.rows.value
+        library.rows = {
+            delay(1_000)
+            listOf(played, added)
+        }
+
+        session.value = ready(2)
+        runCurrent()
+        assertEquals(shown, viewModel.rows.value)
+    }
+
+    @Test
+    fun signingOutForgetsTheRows() = runTest(dispatcher) {
+        val viewModel = viewModel()
+
+        session.value = SessionState.SignedOut()
+        runCurrent()
+        assertEquals(Loadable.Loading, viewModel.rows.value)
+    }
+}

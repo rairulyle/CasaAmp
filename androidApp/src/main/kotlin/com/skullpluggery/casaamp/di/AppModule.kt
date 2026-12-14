@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.api.KtorSocketFactory
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerClock
+import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
@@ -15,6 +16,7 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
+import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import io.ktor.client.HttpClient
@@ -24,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 import java.util.concurrent.TimeUnit
@@ -46,6 +49,7 @@ val appModule = module {
     single { ServerClock(get(), get(), get()) { SystemClock.elapsedRealtime() / 1000.0 } }
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
+    single { LibraryRepository(get()) }
     single {
         SelectedSpeaker(
             players = get(),
@@ -59,4 +63,5 @@ val appModule = module {
     viewModelOf(::ConnectViewModel)
     viewModelOf(::PlaybackViewModel)
     viewModelOf(::SettingsViewModel)
+    viewModel { HomeViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
 }

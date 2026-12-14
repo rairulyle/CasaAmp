@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -60,6 +61,9 @@ data class NowPlaying(
 data class QueueList(val queueId: String, val items: List<QueueItem>, val total: Int, val currentItemId: String?)
 
 private data class LoadedQueue(val queueId: String, val items: List<QueueItem>)
+
+/* The server reports a seek only with its next event, so a skip made before then builds on the last target sent. */
+private data class SkipTarget(val queueId: String, val itemId: String?, val stamp: Double, val position: Int)
 
 private val byName = compareBy(String.CASE_INSENSITIVE_ORDER, Player::name)
 
@@ -148,6 +152,7 @@ class SelectedSpeaker(
     private val watching = MutableStateFlow(false)
     private val loaded = MutableStateFlow<LoadedQueue?>(null)
     private val queueLoading = Mutex()
+    private val lastSkip = MutableStateFlow<SkipTarget?>(null)
 
     val speakers: StateFlow<List<Player>> = players.players
         .map { all -> all.filter(::isListed).sortedWith(byName) }
@@ -225,9 +230,17 @@ class SelectedSpeaker(
         val duration = nowPlaying.value?.duration?.takeIf { it > 0 }
         if (duration == null) {
             queues.skip(queue.queueId, seconds)
-        } else {
-            queues.seek(queue.queueId, (position() + seconds).toInt().coerceIn(0, duration - 1))
+            return
         }
+        val itemId = queue.currentItem?.queueItemId
+        val target = lastSkip.updateAndGet { last ->
+            val base = last
+                ?.takeIf { it.queueId == queue.queueId && it.itemId == itemId && it.stamp == queue.elapsedTimeLastUpdated }
+                ?.position?.toDouble()
+                ?: queue.positionAt(clock.now())
+            SkipTarget(queue.queueId, itemId, queue.elapsedTimeLastUpdated, (base + seconds).toInt().coerceIn(0, duration - 1))
+        }!!
+        queues.seek(queue.queueId, target.position)
     }
 
     suspend fun seek(position: Int) {

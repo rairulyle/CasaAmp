@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.SignedIn
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -102,6 +103,22 @@ class PlayersRepositoryTest {
         assertEquals(before, repository.players.value)
     }
 
+    @Test fun eventDuringRefetchIsNotLost() = runTest {
+        server.on("players/all") { Reply.Silent }
+        val (repository) = ready()
+        event("player_added", "den", """{"player_id":"den","name":"Den"}""")
+        replyToLast("players/all", playersJson)
+        assertEquals(listOf("living", "kitchen", "patio", "office", "web-1", "den"), repository.ids())
+    }
+
+    @Test fun eventsAfterSignOutAreIgnored() = runTest {
+        val (repository, signedIn) = ready()
+        signedIn.session.signOut(); runCurrent()
+        signedIn.client.connect(ServerAddress.parse("https://music.example.com")!!); runCurrent()
+        event("player_added", "den", """{"player_id":"den","name":"Den"}""")
+        assertEquals(emptyList(), repository.players.value)
+    }
+
     @Test fun clearsWhenSignedOut() = runTest {
         val (repository, signedIn) = ready()
         signedIn.session.signOut(); runCurrent()
@@ -166,6 +183,13 @@ class PlayersRepositoryTest {
         assertEquals(45, repository.player("kitchen").volumeLevel)
         event("player_updated", "kitchen", kitchenAt(30))
         assertEquals(30, repository.player("kitchen").volumeLevel)
+    }
+
+    private suspend fun TestScope.replyToLast(command: String, resultJson: String) {
+        val messageId = server.received.last { it["command"]?.jsonPrimitive?.content == command }
+            .getValue("message_id").jsonPrimitive.content
+        server.push("""{"message_id":"$messageId","result":$resultJson}""")
+        runCurrent()
     }
 
     private fun kitchenAt(level: Int) = Fixtures.KITCHEN.replace("\"volume_level\":20", "\"volume_level\":$level")

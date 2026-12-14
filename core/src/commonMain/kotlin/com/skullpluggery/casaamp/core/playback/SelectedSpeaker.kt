@@ -206,7 +206,7 @@ class SelectedSpeaker(
                 val total = queues.queues.value[current.queueId]?.itemCount ?: return@withLock
                 if (current.items.size >= total) return@withLock
                 val page = fetchPage(current.queueId, current.items.size) ?: return@withLock
-                if (loaded.value === current) loaded.value = current.copy(items = current.items + page)
+                loaded.compareAndSet(current, current.copy(items = (current.items + page).distinctBy { it.queueItemId }))
             }
         }
     }
@@ -337,7 +337,7 @@ class SelectedSpeaker(
             val page = fetchPage(queueId, items.size) ?: return@withLock
             items += page
         } while (page.size == QUEUE_PAGE_SIZE && items.size < wanted)
-        loaded.value = LoadedQueue(queueId, items)
+        loaded.value = LoadedQueue(queueId, items.distinctBy { it.queueItemId })
     }
 
     private suspend fun fetchPage(queueId: String, offset: Int): List<QueueItem>? = try {

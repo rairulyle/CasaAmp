@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -14,6 +15,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -37,6 +40,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -61,6 +67,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 
 private const val DETAILS_WIDTH_FRACTION = 0.4f
 private const val TITLE_MAX_LINES = 2
+private val messageMaxWidth = 480.dp
 private val placeholderArtSize = 200.dp
 private val badgeBorderWidth = 1.dp
 private val badgePaddingVertical = 2.dp
@@ -87,6 +94,7 @@ class NowPlayingActions(
 @Composable
 fun NowPlayingScreen(
     state: NowPlaying?,
+    @StringRes message: Int?,
     position: () -> Double,
     actions: NowPlayingActions,
     onOpenQueue: () -> Unit,
@@ -165,6 +173,34 @@ fun NowPlayingScreen(
                 onToggleShuffle = actions.toggleShuffle,
                 onCycleRepeat = actions.cycleRepeat,
                 onOpenQueue = onOpenQueue,
+            )
+        }
+        Row(modifier = Modifier.fillMaxSize()) {
+            Spacer(modifier = Modifier.fillMaxWidth(DETAILS_WIDTH_FRACTION))
+            ActionMessage(
+                message = message,
+                modifier = Modifier
+                    .align(Alignment.Bottom)
+                    .padding(start = CasaSpace.large, bottom = CasaSpace.edgeVertical),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActionMessage(@StringRes message: Int?, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .height(TransportHeight)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        message?.let {
+            Text(
+                text = stringResource(it),
+                style = CasaType.body,
+                color = CasaColors.error,
+                modifier = Modifier.widthIn(max = messageMaxWidth),
             )
         }
     }
@@ -323,6 +359,7 @@ private fun NowPlayingPreview(state: NowPlaying?, controlsVisible: Boolean) {
     CasaAmpTheme {
         NowPlayingScreen(
             state = state,
+            message = null,
             position = { 55.0 },
             actions = previewActions,
             onOpenQueue = {},

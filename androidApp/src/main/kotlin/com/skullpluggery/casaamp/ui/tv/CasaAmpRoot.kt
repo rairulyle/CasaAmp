@@ -136,6 +136,7 @@ private fun SettingsRoute() {
 @Composable
 private fun NowPlayingRoute(playback: PlaybackViewModel, onBack: () -> Unit) {
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val message by playback.message.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         NowPlayingActions(
             playPause = { playback.act { playPause() } },
@@ -148,6 +149,7 @@ private fun NowPlayingRoute(playback: PlaybackViewModel, onBack: () -> Unit) {
     }
     NowPlayingScreen(
         state = nowPlaying,
+        message = message,
         position = playback::position,
         actions = actions,
         onOpenQueue = {},

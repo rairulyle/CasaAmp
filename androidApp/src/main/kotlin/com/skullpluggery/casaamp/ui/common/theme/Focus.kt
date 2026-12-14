@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.ClickableSurfaceScale
 import kotlinx.coroutines.flow.first
 
 object CasaFocus {
@@ -36,9 +37,9 @@ object CasaFocus {
         focusedDisabledBorder = Border(ring, shape = shape),
     )
 
-    val scale = scaleOf(FOCUSED_SCALE)
+    val scale: ClickableSurfaceScale = scaleOf(FOCUSED_SCALE)
 
-    val wideScale = scaleOf(FOCUSED_SCALE_WIDE)
+    val wideScale: ClickableSurfaceScale = scaleOf(FOCUSED_SCALE_WIDE)
 
     private fun scaleOf(focused: Float) = ClickableSurfaceDefaults.scale(
         scale = 1f,

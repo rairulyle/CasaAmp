@@ -349,6 +349,13 @@ class DevServerTest {
     }
 
     @Test
+    fun rowItemsNeedAProvider() = devTest {
+        signIn()
+        val withoutProvider = buildJsonObject { put("item_id", "recently_played") }
+        assertEquals(3, errorCodeOf { client.call("music/recommendations/items", withoutProvider) })
+    }
+
+    @Test
     fun flakyServerFailsTheSecondRow() = devTest {
         withServer(DevServer(0, flaky = true)) { client ->
             val flakyLibrary = LibraryRepository(client)

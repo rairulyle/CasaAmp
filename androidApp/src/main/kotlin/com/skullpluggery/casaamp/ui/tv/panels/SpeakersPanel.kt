@@ -220,7 +220,7 @@ private fun SpeakerCard(
                         if (entry.groupable) {
                             Pill(
                                 icon = Icons.Rounded.Link,
-                                label = R.string.speaker_group,
+                                label = if (entry.grouped) R.string.speaker_ungroup else R.string.speaker_group,
                                 active = entry.grouped,
                                 onClick = { actions.toggleGroup(id) },
                                 modifier = Modifier.leftOr(rowFocus),

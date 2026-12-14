@@ -35,3 +35,7 @@ kotlin {
         }
     }
 }
+
+tasks.withType<Test>().configureEach {
+    inputs.property("casaampLive", providers.environmentVariable("CASAAMP_LIVE").orElse(""))
+}

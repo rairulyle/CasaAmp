@@ -193,6 +193,7 @@ private fun NowPlayingRoute(
     onOpenSpeakers: (List<FocusRequester>) -> Unit,
     onBack: () -> Unit,
 ) {
+    val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val actions = remember(playback) {
@@ -208,6 +209,7 @@ private fun NowPlayingRoute(
     NowPlayingScreen(
         state = nowPlaying,
         message = message,
+        reconnecting = state is SessionState.Connecting,
         position = playback::position,
         actions = actions,
         panelOpen = panelOpen,

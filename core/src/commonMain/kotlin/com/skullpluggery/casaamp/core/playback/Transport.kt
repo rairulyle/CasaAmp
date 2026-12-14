@@ -22,6 +22,8 @@ internal class Transport(
     private val clock: ServerClock,
 ) {
     private val lastSkip = MutableStateFlow<SkipTarget?>(null)
+    private val shuffles = InFlight<Boolean>()
+    private val repeats = InFlight<RepeatMode>()
 
     fun position(source: PlaybackSource): Double = source.transportQueue?.positionAt(clock.now()) ?: 0.0
 
@@ -61,10 +63,12 @@ internal class Transport(
     }
 
     suspend fun toggleShuffle(source: PlaybackSource) {
-        source.transportQueue?.let { queues.setShuffle(it.queueId, !it.shuffleEnabled) }
+        val queue = source.transportQueue ?: return
+        shuffles.send(queue.queueId, queue.shuffleEnabled, Boolean::not) { queues.setShuffle(queue.queueId, it) }
     }
 
     suspend fun cycleRepeat(source: PlaybackSource) {
-        source.transportQueue?.let { queues.setRepeat(it.queueId, nextRepeat(it.repeatMode)) }
+        val queue = source.transportQueue ?: return
+        repeats.send(queue.queueId, queue.repeatMode, ::nextRepeat) { queues.setRepeat(queue.queueId, it) }
     }
 }

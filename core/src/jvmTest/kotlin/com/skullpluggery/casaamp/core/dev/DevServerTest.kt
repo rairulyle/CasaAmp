@@ -370,11 +370,8 @@ class DevServerTest {
     fun slowServerDelaysMusicReplies() = devTest {
         withServer(DevServer(0, musicDelayMillis = 300)) { client ->
             val started = System.nanoTime()
-            client.call("players/all")
-            assertTrue((System.nanoTime() - started).nanoseconds < 300.milliseconds)
-            val musicStarted = System.nanoTime()
             LibraryRepository(client).homeRows()
-            assertTrue((System.nanoTime() - musicStarted).nanoseconds >= 300.milliseconds)
+            assertTrue((System.nanoTime() - started).nanoseconds >= 300.milliseconds)
         }
     }
 

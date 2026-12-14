@@ -17,12 +17,14 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -189,6 +191,31 @@ class MaClientTest {
         repeat(300) { server.push("""{"event":"player_updated","object_id":"p$it","data":{}}""") }
         assertEquals(JsonNull, client.call("players/all"))
         assertTrue(currentTime < 1_000)
+    }
+
+    @Test fun verifyTrueWhenServerAnswersTime() = runTest {
+        server.on("time") { Reply.Ok(JsonPrimitive(1_765_700_000.25)) }
+        val client = connectedClient()
+        client.awaitConnected()
+        assertTrue(client.verify())
+        advanceTimeBy(60_000)
+        assertEquals(1, server.openCount)
+    }
+
+    @Test fun verifyFalseAndReconnectsWhenSilent() = runTest {
+        server.on("time") { Reply.Silent }
+        val client = connectedClient()
+        client.awaitConnected()
+        assertFalse(client.verify())
+        assertEquals(3_000, currentTime)
+        advanceTimeBy(1_001)
+        assertEquals(2, server.openCount)
+        assertEquals(2, (client.state.value as ConnectionState.Connected).seq)
+    }
+
+    @Test fun verifyFalseWhenDisconnected() = runTest {
+        assertFalse(MaClient(server, backgroundScope).verify())
+        assertEquals(0, server.openCount)
     }
 
     @Test fun reconnectDelayValues() = assertEquals(

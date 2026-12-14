@@ -5,7 +5,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -27,7 +26,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -98,16 +96,37 @@ class MaClient(
         desired.value = null
     }
 
-    suspend fun call(command: String, args: JsonObject? = null): JsonElement? {
+    suspend fun call(command: String, args: JsonObject? = null): JsonElement? =
+        (exchange(command, args, callTimeout) {} ?: throw NotConnectedException()).result
+
+    suspend fun verify(timeout: Duration = 3.seconds): Boolean = try {
+        exchange("time", null, timeout) { socket -> runCatching { socket.close() } } != null
+    } catch (_: MaException) {
+        true
+    } catch (_: NotConnectedException) {
+        false
+    }
+
+    private class Answer(val result: JsonElement?)
+
+    // withTimeoutOrNull, not withTimeout: a caller's own timeout must reach the caller, not become NotConnectedException.
+    private suspend fun exchange(
+        command: String,
+        args: JsonObject?,
+        timeout: Duration,
+        onSilence: suspend (MaSocket) -> Unit,
+    ): Answer? {
         val messageId = Uuid.random().toString()
         val reply = CompletableDeferred<JsonElement?>()
         val socket = lock.withLock { open?.also { pending[messageId] = PendingCall(reply) } }
             ?: throw NotConnectedException()
         try {
-            sendOrFail(socket, encodeCommand(messageId, command, args))
-            return withTimeout(callTimeout) { reply.await() }
-        } catch (_: TimeoutCancellationException) {
-            throw NotConnectedException()
+            val answer = withTimeoutOrNull(timeout) {
+                sendOrFail(socket, encodeCommand(messageId, command, args))
+                Answer(reply.await())
+            }
+            if (answer == null) onSilence(socket)
+            return answer
         } finally {
             withContext(NonCancellable) { lock.withLock { pending.remove(messageId) } }
         }

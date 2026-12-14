@@ -86,20 +86,23 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination) {
 
 private enum class Panel { Queue, Speakers }
 
+/* The control that opened a panel can leave the screen while the panel is open, and an unattached requester throws. */
+private fun FocusRequester.tryRequestFocus() = runCatching { requestFocus() }.getOrDefault(false)
+
 @Composable
 private fun SignedInRoot() {
     val playback = koinViewModel<PlaybackViewModel>()
     var panel by remember { mutableStateOf<Panel?>(null) }
-    var panelOpener by remember { mutableStateOf<FocusRequester?>(null) }
-    val openPanel = { opened: Panel, opener: FocusRequester ->
-        panelOpener = opener
+    var returnFocus by remember { mutableStateOf(emptyList<FocusRequester>()) }
+    val openPanel = { opened: Panel, targets: List<FocusRequester> ->
+        returnFocus = targets
         panel = opened
     }
     val closePanel = { panel = null }
     LaunchedEffect(panel) {
         if (panel == null) {
-            panelOpener?.requestFocus()
-            panelOpener = null
+            returnFocus.firstOrNull { it.tryRequestFocus() }
+            returnFocus = emptyList()
         }
     }
     Box(modifier = Modifier.fillMaxSize()) {
@@ -113,12 +116,12 @@ private fun SignedInRoot() {
 private fun SignedInNavigation(
     playback: PlaybackViewModel,
     panelOpen: Boolean,
-    openPanel: (Panel, FocusRequester) -> Unit,
+    openPanel: (Panel, List<FocusRequester>) -> Unit,
 ) {
     val backStack = rememberNavBackStack(Destination.Home)
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
-        FramedRoute(playback, destination, navigate, { openPanel(Panel.Speakers, it) }, content)
+        FramedRoute(playback, destination, navigate, { openPanel(Panel.Speakers, listOf(it)) }, content)
     }
     NavDisplay(
         backStack = backStack,
@@ -187,8 +190,8 @@ private fun SettingsRoute() {
 private fun NowPlayingRoute(
     playback: PlaybackViewModel,
     panelOpen: Boolean,
-    onOpenQueue: (FocusRequester) -> Unit,
-    onOpenSpeakers: (FocusRequester) -> Unit,
+    onOpenQueue: (List<FocusRequester>) -> Unit,
+    onOpenSpeakers: (List<FocusRequester>) -> Unit,
     onBack: () -> Unit,
 ) {
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()

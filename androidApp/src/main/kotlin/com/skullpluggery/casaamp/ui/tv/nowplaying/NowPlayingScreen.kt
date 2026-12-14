@@ -99,8 +99,8 @@ fun NowPlayingScreen(
     position: () -> Double,
     actions: NowPlayingActions,
     panelOpen: Boolean,
-    onOpenQueue: (returnFocus: FocusRequester) -> Unit,
-    onOpenSpeakers: (returnFocus: FocusRequester) -> Unit,
+    onOpenQueue: (returnFocus: List<FocusRequester>) -> Unit,
+    onOpenSpeakers: (returnFocus: List<FocusRequester>) -> Unit,
     onBack: () -> Unit,
     controls: ControlsVisibility = rememberControlsVisibility(),
 ) {
@@ -115,7 +115,11 @@ fun NowPlayingScreen(
     InitialFocusEffect { screenFocus.requestFocus() }
     LaunchedEffect(panelOpen) { controls.hold(panelOpen) }
     LaunchedEffect(controls.visible) {
-        if (controls.visible) firstControlFocus.requestFocus() else screenFocus.requestFocus()
+        when {
+            !controls.visible -> screenFocus.requestFocus()
+            track == null -> speakerFocus.requestFocus()
+            else -> firstControlFocus.requestFocus()
+        }
     }
 
     Box(
@@ -160,7 +164,6 @@ fun NowPlayingScreen(
                     .padding(start = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical, bottom = CasaSpace.edgeVertical),
             )
         }
-        val speakerButtonFocus = if (track == null) firstControlFocus else speakerFocus
         AnimatedVisibility(
             visible = controls.visible,
             enter = fadeIn() + slideInHorizontally { it / 4 },
@@ -173,12 +176,12 @@ fun NowPlayingScreen(
                 speakerName = state?.player?.name ?: stringResource(R.string.action_speakers),
                 modes = track?.queue?.takeIf { track.hasQueue }?.let { PlaybackModes(it.shuffleEnabled, it.repeatMode) },
                 showQueue = track == null || track.hasQueue,
-                speakerFocus = speakerButtonFocus,
+                speakerFocus = speakerFocus,
                 queueFocus = queueFocus,
-                onOpenSpeakers = { onOpenSpeakers(speakerButtonFocus) },
+                onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },
                 onToggleShuffle = actions.toggleShuffle,
                 onCycleRepeat = actions.cycleRepeat,
-                onOpenQueue = { onOpenQueue(queueFocus) },
+                onOpenQueue = { onOpenQueue(listOf(queueFocus, speakerFocus, screenFocus)) },
             )
         }
         Row(modifier = Modifier.fillMaxSize()) {

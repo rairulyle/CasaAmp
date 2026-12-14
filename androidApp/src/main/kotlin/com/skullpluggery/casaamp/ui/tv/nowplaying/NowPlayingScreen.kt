@@ -98,8 +98,9 @@ fun NowPlayingScreen(
     @StringRes message: Int?,
     position: () -> Double,
     actions: NowPlayingActions,
-    onOpenQueue: () -> Unit,
-    onOpenSpeakers: () -> Unit,
+    panelOpen: Boolean,
+    onOpenQueue: (returnFocus: FocusRequester) -> Unit,
+    onOpenSpeakers: (returnFocus: FocusRequester) -> Unit,
     onBack: () -> Unit,
     controls: ControlsVisibility = rememberControlsVisibility(),
 ) {
@@ -107,10 +108,12 @@ fun NowPlayingScreen(
     val screenFocus = remember { FocusRequester() }
     val firstControlFocus = remember { FocusRequester() }
     val speakerFocus = remember { FocusRequester() }
+    val queueFocus = remember { FocusRequester() }
     val swallowed = remember { mutableSetOf<Key>() }
 
     BackHandler { if (controls.visible) controls.hide() else onBack() }
     InitialFocusEffect { screenFocus.requestFocus() }
+    LaunchedEffect(panelOpen) { controls.hold(panelOpen) }
     LaunchedEffect(controls.visible) {
         if (controls.visible) firstControlFocus.requestFocus() else screenFocus.requestFocus()
     }
@@ -157,6 +160,7 @@ fun NowPlayingScreen(
                     .padding(start = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical, bottom = CasaSpace.edgeVertical),
             )
         }
+        val speakerButtonFocus = if (track == null) firstControlFocus else speakerFocus
         AnimatedVisibility(
             visible = controls.visible,
             enter = fadeIn() + slideInHorizontally { it / 4 },
@@ -169,11 +173,12 @@ fun NowPlayingScreen(
                 speakerName = state?.player?.name ?: stringResource(R.string.action_speakers),
                 modes = track?.queue?.takeIf { track.hasQueue }?.let { PlaybackModes(it.shuffleEnabled, it.repeatMode) },
                 showQueue = track == null || track.hasQueue,
-                speakerFocus = if (track == null) firstControlFocus else speakerFocus,
-                onOpenSpeakers = onOpenSpeakers,
+                speakerFocus = speakerButtonFocus,
+                queueFocus = queueFocus,
+                onOpenSpeakers = { onOpenSpeakers(speakerButtonFocus) },
                 onToggleShuffle = actions.toggleShuffle,
                 onCycleRepeat = actions.cycleRepeat,
-                onOpenQueue = onOpenQueue,
+                onOpenQueue = { onOpenQueue(queueFocus) },
             )
         }
         Row(modifier = Modifier.fillMaxSize()) {
@@ -363,6 +368,7 @@ private fun NowPlayingPreview(state: NowPlaying?, controlsVisible: Boolean) {
             message = null,
             position = { 55.0 },
             actions = previewActions,
+            panelOpen = false,
             onOpenQueue = {},
             onOpenSpeakers = {},
             onBack = {},

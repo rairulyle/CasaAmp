@@ -23,14 +23,25 @@ class ControlsVisibility(
     var visible by mutableStateOf(initiallyVisible)
         private set
     private var timer: Job? = null
+    private var held = false
 
     fun poke() {
         visible = true
         timer?.cancel()
-        timer = scope.launch {
-            delay(hideAfter)
-            visible = false
+        timer = if (held) {
+            null
+        } else {
+            scope.launch {
+                delay(hideAfter)
+                visible = false
+            }
         }
+    }
+
+    fun hold(held: Boolean) {
+        if (this.held == held) return
+        this.held = held
+        poke()
     }
 
     fun hide() {

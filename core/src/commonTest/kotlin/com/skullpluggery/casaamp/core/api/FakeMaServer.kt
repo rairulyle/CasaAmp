@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.api
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -22,6 +23,9 @@ class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
     var refuse = false
     var openCount = 0
     val received = mutableListOf<JsonObject>()
+    val openedUrls = mutableListOf<String>()
+    val openSocketCount get() = sockets.count { !it.closed }
+    private val sockets = mutableListOf<FakeSocket>()
     private val handlers = mutableMapOf<String, (JsonObject?) -> Reply>()
     private var current: FakeSocket? = null
 
@@ -35,17 +39,24 @@ class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
         current?.frames?.close()
     }
 
+    fun drop(cause: CancellationException) {
+        current?.frames?.cancel(cause)
+    }
+
     override suspend fun open(url: String): MaSocket {
         openCount++
+        openedUrls += url
         if (refuse) throw IllegalStateException("connection refused")
         return FakeSocket().also { socket ->
             current = socket
+            sockets += socket
             helloJson?.let(socket.frames::trySend)
         }
     }
 
     private inner class FakeSocket : MaSocket {
         val frames = Channel<String>(Channel.UNLIMITED)
+        var closed = false
         override val incoming: Flow<String> = frames.receiveAsFlow()
 
         override suspend fun send(text: String) {
@@ -58,6 +69,7 @@ class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
         }
 
         override suspend fun close() {
+            closed = true
             frames.close()
         }
     }

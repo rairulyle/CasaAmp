@@ -4,18 +4,20 @@ import com.skullpluggery.casaamp.core.server.ServerAddress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapNotNull
@@ -47,6 +49,12 @@ fun reconnectDelay(attempt: Int): Duration = if (attempt >= 4) 15.seconds else (
 
 private val helloTimeout = 10.seconds
 
+/* A Ktor socket throws CancellationException from its channels on ping timeout or engine
+   shutdown; only the caller's own cancellation may escape, anything else counts as a socket failure. */
+private suspend fun rethrowIfOwnCancellation(e: Exception) {
+    if (e is CancellationException) currentCoroutineContext().ensureActive()
+}
+
 class MaClient(
     private val sockets: MaSocketFactory,
     private val scope: CoroutineScope,
@@ -59,10 +67,13 @@ class MaClient(
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
 
-    private val _events = MutableSharedFlow<Incoming.Event>(extraBufferCapacity = 64)
+    private val _events = MutableSharedFlow<Incoming.Event>(
+        extraBufferCapacity = 256,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
     val events: SharedFlow<Incoming.Event> = _events.asSharedFlow()
 
-    private var loop: Job? = null
+    private val desired = MutableStateFlow<ServerAddress?>(null)
     private var seq = 0
 
     /* Guards `open` and `pending` together: a pending call exists only while `open` is set, so a
@@ -71,17 +82,20 @@ class MaClient(
     private var open: MaSocket? = null
     private val pending = mutableMapOf<String, PendingCall>()
 
-    fun connect(address: ServerAddress) {
-        val previous = loop
-        loop = scope.launch {
-            previous?.cancelAndJoin()
-            runLoop(address.wsUrl)
+    init {
+        scope.launch {
+            desired.collectLatest { address ->
+                if (address == null) _state.value = ConnectionState.Disconnected else runLoop(address.wsUrl)
+            }
         }
     }
 
+    fun connect(address: ServerAddress) {
+        desired.value = address
+    }
+
     fun disconnect() {
-        loop?.cancel()
-        _state.value = ConnectionState.Disconnected
+        desired.value = null
     }
 
     suspend fun call(command: String, args: JsonObject? = null): JsonElement? {
@@ -102,32 +116,26 @@ class MaClient(
     private suspend fun sendOrFail(socket: MaSocket, text: String) {
         try {
             socket.send(text)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            rethrowIfOwnCancellation(e)
             throw NotConnectedException()
         }
     }
 
     private suspend fun runLoop(url: String) {
-        try {
-            var attempt = 0
-            while (true) {
-                _state.value = ConnectionState.Connecting(attempt)
-                if (attempt > 0) delay(reconnectDelay(attempt - 1))
-                attempt = if (runSession(url)) 1 else attempt + 1
-            }
-        } finally {
-            _state.value = ConnectionState.Disconnected
+        var attempt = 0
+        while (true) {
+            _state.value = ConnectionState.Connecting(attempt)
+            if (attempt > 0) delay(reconnectDelay(attempt - 1))
+            attempt = if (runSession(url)) 1 else attempt + 1
         }
     }
 
     private suspend fun runSession(url: String): Boolean {
         val socket = try {
             sockets.open(url)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            rethrowIfOwnCancellation(e)
             return false
         }
         var connected = false
@@ -146,9 +154,8 @@ class MaClient(
                 _state.value = ConnectionState.Connected(hello.server, ++seq)
                 frames.receiveAsFlow().collect(::dispatch)
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            rethrowIfOwnCancellation(e)
         } finally {
             withContext(NonCancellable) {
                 lock.withLock {
@@ -164,7 +171,7 @@ class MaClient(
 
     private suspend fun dispatch(frame: Incoming) {
         when (frame) {
-            is Incoming.Event -> _events.emit(frame)
+            is Incoming.Event -> _events.tryEmit(frame)
             is Incoming.Result -> lock.withLock {
                 val call = pending[frame.messageId] ?: return@withLock
                 when {

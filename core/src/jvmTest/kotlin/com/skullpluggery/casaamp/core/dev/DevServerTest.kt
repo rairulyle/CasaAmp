@@ -350,6 +350,32 @@ class DevServerTest {
     }
 
     @Test
+    fun recentlyAddedAlbumsAreFullAlbumsLikeTheRealServer() = devTest {
+        signIn()
+        val row = library.homeRows().first { it.itemId == "recently_added_albums" }
+        val raw = client.call(
+            "music/recommendations/items",
+            buildJsonObject {
+                put("provider", row.provider)
+                put("item_id", row.itemId)
+            },
+        )!!.jsonArray.map { it.jsonObject }
+        assertTrue(raw.all { "image" !in it && "provider_mappings" in it && "metadata" in it })
+        assertTrue(raw.any { "images" in it.getValue("metadata").jsonObject })
+        val albums = library.rowItems(row)
+        assertTrue(albums.all { it.artistNames.isNotEmpty() })
+        assertTrue(albums.any { it.art != null })
+        val played = client.call(
+            "music/recommendations/items",
+            buildJsonObject {
+                put("provider", RECOMMENDATIONS)
+                put("item_id", "recently_played")
+            },
+        )!!.jsonArray.map { it.jsonObject }
+        assertTrue(played.all { "image" in it && "artists" !in it })
+    }
+
+    @Test
     fun rowItemsNeedAProvider() = devTest {
         signIn()
         val withoutProvider = buildJsonObject { put("item_id", "recently_played") }

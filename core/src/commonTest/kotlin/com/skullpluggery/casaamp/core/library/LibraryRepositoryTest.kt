@@ -1,0 +1,211 @@
+package com.skullpluggery.casaamp.core.library
+
+import com.skullpluggery.casaamp.core.Fixtures
+import com.skullpluggery.casaamp.core.api.FakeMaServer
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.Reply
+import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.signedIn
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.put
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LibraryRepositoryTest {
+    private val server = FakeMaServer()
+    private val sent = mutableListOf<Pair<String, JsonObject?>>()
+
+    private fun reply(command: String, json: String) = answer(command) { Reply.Ok(maJson.parseToJsonElement(json)) }
+
+    private fun answer(command: String, reply: () -> Reply) = server.on(command) { args ->
+        sent += command to args
+        reply()
+    }
+
+    private suspend fun TestScope.repository(): LibraryRepository {
+        val signedIn = signedIn(server)
+        runCurrent()
+        return LibraryRepository(signedIn.client)
+    }
+
+    private fun args(build: JsonObjectBuilder.() -> Unit) = buildJsonObject(build)
+
+    private fun array(vararg json: String) = maJson.parseToJsonElement(json.joinToString(",", "[", "]")).jsonArray
+
+    @Test fun homeRowsKeepsOnlyEnabledRows() = runTest {
+        reply("music/recommendations", Fixtures.RECOMMENDATIONS)
+        val rows = repository().homeRows()
+        assertEquals(
+            listOf(
+                HomeRow("recently_played", "recommendations", "Recently played", null),
+                HomeRow("made_for_you", "spotify--abc", "Made for you", "Mixes picked for you"),
+            ),
+            rows,
+        )
+        assertEquals(listOf("music/recommendations" to null), sent.toList())
+    }
+
+    @Test fun rowItemsSendsProviderAndItemIdAndDropsFolders() = runTest {
+        reply(
+            "music/recommendations/items",
+            "[${Fixtures.ALBUM_SUMMARY},${Fixtures.FOLDER_ITEM},${Fixtures.TRACK_WITHOUT_ALBUM}]",
+        )
+        val row = HomeRow("made_for_you", "spotify--abc", "Made for you", null)
+        val items = repository().rowItems(row)
+        assertEquals(listOf("21", "31"), items.map { it.itemId })
+        assertEquals(
+            listOf("music/recommendations/items" to args { put("provider", "spotify--abc"); put("item_id", "made_for_you") }),
+            sent.toList(),
+        )
+    }
+
+    @Test fun librarySendsPagingAndOrder() = runTest {
+        val replies = mapOf(
+            LibraryKind.ARTISTS to Fixtures.ARTIST_SUMMARY,
+            LibraryKind.ALBUMS to Fixtures.ALBUM_SUMMARY,
+            LibraryKind.PLAYLISTS to Fixtures.PLAYLIST_SUMMARY,
+            LibraryKind.TRACKS to Fixtures.TRACK_WITHOUT_ALBUM,
+            LibraryKind.RADIO to Fixtures.RADIO_SUMMARY,
+        )
+        replies.forEach { (kind, json) -> reply("music/${kind.path}/library_items", "[$json]") }
+        val repository = repository()
+        val names = LibraryKind.entries.map { repository.library(it, offset = 200, limit = 100).single().name }
+        assertEquals(listOf("The Lanterns", "Midnight Avenue", "Late Drives", "Loose Single", "Night Radio"), names)
+
+        fun paging(extra: JsonObjectBuilder.() -> Unit = {}) = args {
+            put("limit", 100)
+            put("offset", 200)
+            put("order_by", "sort_name")
+            extra()
+        }
+        assertEquals(
+            listOf(
+                "music/artists/library_items" to paging { put("album_artists_only", true) },
+                "music/albums/library_items" to paging(),
+                "music/playlists/library_items" to paging(),
+                "music/tracks/library_items" to paging(),
+                "music/radios/library_items" to paging(),
+            ),
+            sent.toList(),
+        )
+    }
+
+    @Test fun searchDecodesEveryGroup() = runTest {
+        reply("music/search", Fixtures.SEARCH)
+        val results = repository().search("lan")
+        assertEquals(listOf("5"), results.artists.map { it.itemId })
+        assertEquals(listOf("21", "21"), results.albums.map { it.itemId })
+        assertEquals(listOf("2", "31"), results.tracks.map { it.itemId })
+        assertEquals(listOf("8"), results.playlists.map { it.itemId })
+        assertEquals(listOf("3"), results.radio.map { it.itemId })
+        assertFalse(results.isEmpty)
+        assertEquals(listOf("music/search" to args { put("search_query", "lan"); put("limit", 10) }), sent.toList())
+    }
+
+    @Test fun searchWithNoResultsIsEmpty() = runTest {
+        reply("music/search", """{"artists":[],"albums":[],"tracks":[],"playlists":[],"radio":[],"genres":[]}""")
+        assertTrue(repository().search("zzz", limit = 3).isEmpty)
+    }
+
+    @Test fun searchSkipsMalformedItems() = runTest {
+        reply("music/search", """{"albums":[${Fixtures.ALBUM_SUMMARY},{"name":"no id"},42],"radio":"oops"}""")
+        val results = repository().search("mid")
+        assertEquals(listOf("21"), results.albums.map { it.itemId })
+        assertEquals(emptyList(), results.radio)
+        assertEquals(emptyList(), results.artists)
+    }
+
+    @Test fun itemUsesTheTypedGetter() = runTest {
+        reply("music/albums/get", Fixtures.ALBUM_FULL)
+        reply("music/radios/get", Fixtures.RADIO_SUMMARY)
+        val repository = repository()
+        assertEquals("Midnight Avenue", repository.item(MediaType.ALBUM, "21", "library").name)
+        assertEquals("Night Radio", repository.item(MediaType.RADIO, "3", "library").name)
+        assertEquals(
+            listOf(
+                "music/albums/get" to args { put("item_id", "21"); put("provider_instance_id_or_domain", "library") },
+                "music/radios/get" to args { put("item_id", "3"); put("provider_instance_id_or_domain", "library") },
+            ),
+            sent.toList(),
+        )
+    }
+
+    @Test fun childListsSendItemAndProvider() = runTest {
+        val commands = listOf(
+            "music/albums/album_tracks",
+            "music/artists/artist_albums",
+            "music/artists/artist_tracks",
+            "music/playlists/playlist_tracks",
+        )
+        commands.forEach { reply(it, "[${Fixtures.TRACK_WITHOUT_ALBUM}]") }
+        val repository = repository()
+        val lists = listOf(
+            repository.albumTracks("21", "library"),
+            repository.artistAlbums("21", "library"),
+            repository.artistTracks("21", "library"),
+            repository.playlistTracks("21", "library"),
+        )
+        assertTrue(lists.all { list -> list.single().itemId == "31" })
+        val expected = args { put("item_id", "21"); put("provider_instance_id_or_domain", "library") }
+        assertEquals(commands.map { it to expected }, sent.toList())
+    }
+
+    @Test fun playlistTracksJoinsChunkedReply() = runTest {
+        answer("music/playlists/playlist_tracks") {
+            Reply.Chunked(
+                partials = listOf(
+                    array(Fixtures.playlistTrack(1), Fixtures.playlistTrack(2)),
+                    array(Fixtures.playlistTrack(3), Fixtures.playlistTrack(4)),
+                ),
+                last = array(Fixtures.playlistTrack(5)),
+            )
+        }
+        val tracks = repository().playlistTracks("8", "library")
+        assertEquals((1..5).map { "Track $it" }, tracks.map { it.name })
+    }
+
+    @Test fun decodesSummaryFullAndMappingItems() = runTest {
+        reply("music/albums/get", Fixtures.ALBUM_FULL)
+        reply("music/albums/library_items", "[${Fixtures.ALBUM_SUMMARY},${Fixtures.ALBUM_MAPPING}]")
+        reply("music/albums/album_tracks", "[${Fixtures.TRACK_WITHOUT_ALBUM}]")
+        val repository = repository()
+
+        val full = repository.item(MediaType.ALBUM, "21", "library")
+        val (summary, mapping) = repository.library(LibraryKind.ALBUMS, 0, 100)
+        assertEquals(listOf("Midnight Avenue"), listOf(full, summary, mapping).map { it.name }.distinct())
+        assertEquals(listOf(MediaType.ALBUM), listOf(full, summary, mapping).map { it.mediaType }.distinct())
+        assertEquals("/music/midnight-thumb.jpg", full.art?.path)
+        assertEquals("/music/midnight-thumb.jpg", summary.art?.path)
+        assertEquals("/music/midnight.jpg", mapping.art?.path)
+        assertTrue(listOf(full, summary, mapping).all { it.art?.proxyId == Fixtures.ALBUM_PROXY_ID })
+        assertEquals("The Lanterns", full.artistNames)
+        assertEquals(2021, full.year)
+
+        val track = repository.albumTracks("21", "library").single()
+        assertNull(track.album)
+        assertNull(track.art)
+        assertEquals("The Lanterns", track.artistNames)
+        assertEquals(180, track.duration)
+    }
+
+    @Test fun serverErrorReachesCaller() = runTest {
+        answer("music/search") { Reply.Fail(999, "boom") }
+        answer("music/albums/library_items") { Reply.Fail(999, "boom") }
+        val repository = repository()
+        assertEquals(999, assertFailsWith<MaException> { repository.search("lan") }.errorCode)
+        assertFailsWith<MaException> { repository.library(LibraryKind.ALBUMS, 0, 100) }
+    }
+}

@@ -24,7 +24,6 @@ import kotlinx.coroutines.sync.withLock
 
 private const val QUEUE_PAGE_SIZE = 500
 
-/* `queueId` is null when there is no queue to watch; `failed` when the last page fetch failed. */
 data class QueueList(
     val queueId: String?,
     val items: List<QueueItem>,
@@ -35,8 +34,6 @@ data class QueueList(
 
 private data class LoadedQueue(val queueId: String?, val items: List<QueueItem>, val failed: Boolean = false)
 
-/* Pages in the items of the watched queue: from the start until the current item is covered,
-   more on request, and again from the start whenever the server reports its items changed. */
 internal class QueueWatcher(
     private val queues: QueuesRepository,
     queueId: Flow<String?>,

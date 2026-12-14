@@ -1,0 +1,39 @@
+package com.skullpluggery.casaamp.core.api
+
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlin.concurrent.Volatile
+
+class ServerClock(
+    private val client: MaClient,
+    session: MaSession,
+    scope: CoroutineScope,
+    private val localNow: () -> Double,
+) {
+    @Volatile private var offset = 0.0
+
+    init {
+        scope.launch {
+            session.state.collectLatest { state -> if (state is SessionState.Ready) measure() }
+        }
+    }
+
+    fun now(): Double = localNow() + offset
+
+    private suspend fun measure() {
+        val sent = localNow()
+        val serverTime = try {
+            (client.call("time") as? JsonPrimitive)?.doubleOrNull
+        } catch (_: MaException) {
+            null
+        } catch (_: NotConnectedException) {
+            null
+        } ?: return
+        offset = serverTime - (sent + localNow()) / 2
+    }
+}

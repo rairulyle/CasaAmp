@@ -420,6 +420,18 @@ class SelectedSpeakerTest {
         assertEquals(listOf(0, 500, 1000), itemOffsets())
     }
 
+    @Test fun duplicateItemsAcrossPagesAreDropped() = runTest {
+        queuesJson = "[$BIG_QUEUE]"
+        itemsJson = { offset, limit -> bigQueueItems((offset - 1).coerceAtLeast(0), limit) }
+        val speaker = speaker()
+        speaker.watchQueue(true); runCurrent()
+        assertEquals((0 until 999).map { "b-$it" }, speaker.queueList.value!!.items.map { it.queueItemId })
+        speaker.loadMoreQueue(); runCurrent()
+        val ids = speaker.queueList.value!!.items.map { it.queueItemId }
+        assertEquals(ids.distinct(), ids)
+        assertEquals((0 until 1200).map { "b-$it" }, ids)
+    }
+
     @Test fun itemsChangedReloadsTheWatchedQueue() = runTest {
         val speaker = speaker()
         speaker.watchQueue(true); runCurrent()

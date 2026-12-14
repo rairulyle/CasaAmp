@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -22,9 +24,16 @@ import kotlinx.coroutines.sync.withLock
 
 private const val QUEUE_PAGE_SIZE = 500
 
-data class QueueList(val queueId: String, val items: List<QueueItem>, val total: Int, val currentItemId: String?)
+/* `queueId` is null when there is no queue to watch; `failed` when the last page fetch failed. */
+data class QueueList(
+    val queueId: String?,
+    val items: List<QueueItem>,
+    val total: Int,
+    val currentItemId: String?,
+    val failed: Boolean = false,
+)
 
-private data class LoadedQueue(val queueId: String, val items: List<QueueItem>)
+private data class LoadedQueue(val queueId: String?, val items: List<QueueItem>, val failed: Boolean = false)
 
 /* Pages in the items of the watched queue: from the start until the current item is covered,
    more on request, and again from the start whenever the server reports its items changed. */
@@ -37,19 +46,20 @@ internal class QueueWatcher(
     private val watching = MutableStateFlow(false)
     private val loaded = MutableStateFlow<LoadedQueue?>(null)
     private val loading = Mutex()
+    private val reloads = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     val list: StateFlow<QueueList?> = combine(loaded, queues.queues) { page, queueMap ->
         page?.let {
-            val queue = queueMap[it.queueId]
-            QueueList(it.queueId, it.items, queue?.itemCount ?: it.items.size, queue?.currentItem?.queueItemId)
+            val queue = it.queueId?.let(queueMap::get)
+            QueueList(it.queueId, it.items, queue?.itemCount ?: it.items.size, queue?.currentItem?.queueItemId, it.failed)
         }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     init {
         scope.launch {
-            combine(watching, queueId, readySeq) { watch, id, seq -> (if (watch) id else null) to seq }
+            combine(watching, queueId, readySeq) { watch, id, seq -> Triple(watch, id, seq) }
                 .distinctUntilChanged()
-                .collectLatest { (id) -> watchItems(id) }
+                .collectLatest { (watch, id) -> if (watch) watchItems(id) else loaded.value = null }
         }
     }
 
@@ -62,30 +72,45 @@ internal class QueueWatcher(
         scope.launch {
             loading.withLock {
                 val current = loaded.value ?: return@withLock
-                val total = queues.queues.value[current.queueId]?.itemCount ?: return@withLock
+                val queueId = current.queueId ?: return@withLock
+                val total = queues.queues.value[queueId]?.itemCount ?: return@withLock
                 if (current.items.size >= total) return@withLock
-                val page = fetchPage(current.queueId, current.items.size) ?: return@withLock
-                loaded.compareAndSet(current, current.copy(items = (current.items + page).distinctBy { it.queueItemId }))
+                val page = fetchPage(queueId, current.items.size)
+                val next = if (page == null) {
+                    current.copy(failed = true)
+                } else {
+                    LoadedQueue(queueId, (current.items + page).distinctBy { it.queueItemId })
+                }
+                loaded.compareAndSet(current, next)
             }
         }
     }
 
+    fun retry() {
+        val current = loaded.value?.takeIf { it.failed } ?: return
+        if (current.items.isEmpty()) reloads.tryEmit(Unit) else loadMore()
+    }
+
     private suspend fun watchItems(queueId: String?) {
         if (queueId == null) {
-            loaded.value = null
+            loaded.value = LoadedQueue(null, emptyList())
             return
         }
         if (loaded.value?.queueId != queueId) loaded.value = null
-        merge(flowOf(queueId), queues.itemsChanged.filter { it == queueId }).collectLatest { reload(queueId) }
+        merge(flowOf(Unit), queues.itemsChanged.filter { it == queueId }.map {}, reloads).collectLatest { reload(queueId) }
     }
 
     private suspend fun reload(queueId: String) = loading.withLock {
-        val alreadyLoaded = loaded.value?.takeIf { it.queueId == queueId }?.items?.size ?: 0
+        val previous = loaded.value?.takeIf { it.queueId == queueId }
         val currentIndex = queues.queues.value[queueId]?.currentIndex ?: 0
-        val wanted = maxOf(alreadyLoaded, currentIndex + 1)
+        val wanted = maxOf(previous?.items?.size ?: 0, currentIndex + 1)
         val items = mutableListOf<QueueItem>()
         do {
-            val page = fetchPage(queueId, items.size) ?: return@withLock
+            val page = fetchPage(queueId, items.size)
+            if (page == null) {
+                loaded.value = (previous ?: LoadedQueue(queueId, emptyList())).copy(failed = true)
+                return@withLock
+            }
             items += page
         } while (page.size == QUEUE_PAGE_SIZE && items.size < wanted)
         loaded.value = LoadedQueue(queueId, items.distinctBy { it.queueItemId })

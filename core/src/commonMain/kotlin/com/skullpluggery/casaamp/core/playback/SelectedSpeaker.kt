@@ -99,6 +99,8 @@ class SelectedSpeaker(
 
     fun loadMoreQueue() = queueWatcher.loadMore()
 
+    fun retryQueue() = queueWatcher.retry()
+
     suspend fun playPause() {
         selectedSource()?.let { transport.playPause(it) }
     }
@@ -188,5 +190,5 @@ class SelectedSpeaker(
         return sourceOf(all.firstOrNull { it.playerId == chosen.playerId } ?: chosen, all, queues.queues.value)
     }
 
-    private fun activeQueueId() = selectedSource()?.queue?.queueId
+    private fun activeQueueId() = selectedSource()?.activeQueue?.queueId
 }

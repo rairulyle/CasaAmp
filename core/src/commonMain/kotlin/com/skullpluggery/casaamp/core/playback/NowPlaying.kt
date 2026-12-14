@@ -34,11 +34,12 @@ data class NowPlaying(
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
 }
 
-/* A speaker and what it plays: its group leader's active queue, which transport commands go to
-   only while that queue is the leader's source and has a current item. */
-internal class PlaybackSource(val player: Player, val leader: Player, val queue: PlayerQueue?) {
-    private val queueIsSource = leader.activeSource == null || leader.activeSource == queue?.queueId
-    val transportQueue: PlayerQueue? = queue?.takeIf { queueIsSource && it.currentItem != null }
+/* A speaker and what it plays: its group leader's queue, while that queue is the leader's source.
+   Transport commands go to the queue only while it also has a current item. */
+internal class PlaybackSource(val player: Player, val leader: Player, queue: PlayerQueue?) {
+    val activeQueue: PlayerQueue? =
+        queue?.takeIf { leader.activeSource == null || leader.activeSource == it.queueId }
+    val transportQueue: PlayerQueue? = activeQueue?.takeIf { it.currentItem != null }
     val duration: Int? = transportQueue?.currentItem?.duration ?: leader.currentMedia?.duration
 }
 
@@ -52,7 +53,7 @@ private fun subtitleOf(media: PlayerMedia?) =
 
 internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
     val player = source.player
-    val queue = source.queue
+    val queue = source.activeQueue
     val item = source.transportQueue?.currentItem
     val media = source.leader.currentMedia
     val state = source.transportQueue?.state ?: source.leader.playbackState

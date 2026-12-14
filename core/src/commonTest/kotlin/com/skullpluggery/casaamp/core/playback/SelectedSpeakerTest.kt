@@ -372,8 +372,8 @@ class SelectedSpeakerTest {
         assertNull(speaker.nowPlaying.value)
         assertEquals(0.0, speaker.position())
         speaker.watchQueue(true); runCurrent()
-        assertNull(speaker.queueList.value)
-        speaker.loadMoreQueue(); runCurrent()
+        assertEquals(QueueList(null, emptyList(), 0, null), speaker.queueList.value)
+        speaker.loadMoreQueue(); speaker.retryQueue(); runCurrent()
 
         speaker.playPause(); speaker.next(); speaker.previous(); speaker.skip(10); speaker.seek(10)
         speaker.toggleShuffle(); speaker.cycleRepeat()
@@ -474,6 +474,54 @@ class SelectedSpeakerTest {
         val ids = speaker.queueList.value!!.items.map { it.queueItemId }
         assertEquals(ids.distinct(), ids)
         assertEquals((0 until 1200).map { "b-$it" }, ids)
+    }
+
+    @Test fun nonQueueSourceHasNoQueueToWatch() = runTest {
+        playersJson =
+            players(Fixtures.LIVING_ROOM.replace("\"active_source\":\"living\"", "\"active_source\":\"line_in\""))
+        val speaker = speaker()
+        speaker.watchQueue(true); runCurrent()
+        assertEquals(QueueList(null, emptyList(), 0, null), speaker.queueList.value)
+        assertTrue(itemOffsets().isEmpty())
+        speaker.clearQueue(); speaker.moveQueueTo("kitchen")
+        assertEquals(emptyList(), commands())
+    }
+
+    @Test fun failedQueueLoadIsReportedAndRetried() = runTest {
+        var failing = true
+        server.on("player_queues/items") { args ->
+            sent += "player_queues/items" to args
+            if (failing) Reply.Fail(999, "busy") else Reply.Ok(maJson.parseToJsonElement(Fixtures.QUEUE_ITEMS))
+        }
+        val speaker = speaker()
+        speaker.watchQueue(true); runCurrent()
+        assertEquals(QueueList("living", emptyList(), 6, "qi-2", failed = true), speaker.queueList.value)
+        failing = false
+        speaker.retryQueue(); runCurrent()
+        val list = speaker.queueList.value!!
+        assertEquals(6, list.items.size)
+        assertFalse(list.failed)
+    }
+
+    @Test fun failedPageIsReportedAndRetried() = runTest {
+        queuesJson = "[$BIG_QUEUE]"
+        var failing = false
+        server.on("player_queues/items") { args ->
+            sent += "player_queues/items" to args
+            val offset = args!!["offset"]!!.jsonPrimitive.int
+            if (failing && offset >= 1000) Reply.Fail(999, "busy")
+            else Reply.Ok(maJson.parseToJsonElement(bigQueueItems(offset, args["limit"]!!.jsonPrimitive.int)))
+        }
+        val speaker = speaker()
+        speaker.watchQueue(true); runCurrent()
+        failing = true
+        speaker.loadMoreQueue(); runCurrent()
+        assertEquals(1000, speaker.queueList.value!!.items.size)
+        assertTrue(speaker.queueList.value!!.failed)
+        failing = false
+        speaker.retryQueue(); runCurrent()
+        assertEquals(1200, speaker.queueList.value!!.items.size)
+        assertFalse(speaker.queueList.value!!.failed)
     }
 
     @Test fun itemsChangedReloadsTheWatchedQueue() = runTest {

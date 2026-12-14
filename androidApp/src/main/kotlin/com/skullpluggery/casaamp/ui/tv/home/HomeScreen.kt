@@ -99,10 +99,15 @@ private fun ClaimFocusOnceFocusable(focusable: Boolean) {
     }
 }
 
+private class FocusedShelf(var key: String? = null)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaItem) -> Unit) {
+    /* As in a shelf, the focused shelf is noted without state and becomes the restore target only when
+       focus leaves the column or a card is opened, so moving up and down recomposes nothing. */
     var lastShelf by rememberSaveable { mutableStateOf<String?>(null) }
+    val focused = remember { FocusedShelf() }
     val lastShelfFocus = remember { FocusRequester() }
     val restorer = if (shelves.any { it.row.key == lastShelf && it.items is Loadable.Ready }) {
         Modifier.focusRestorer(lastShelfFocus)
@@ -114,7 +119,12 @@ private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaIte
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
         LazyColumn(
             state = rememberLazyListState(),
-            modifier = Modifier.bleedToEnd(CasaSpace.edgeHorizontal).fillMaxSize().then(restorer).focusGroup(),
+            modifier = Modifier
+                .bleedToEnd(CasaSpace.edgeHorizontal)
+                .fillMaxSize()
+                .onFocusChanged { if (!it.hasFocus) focused.key?.let { lastShelf = it } }
+                .then(restorer)
+                .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
         ) {
             items(shelves, key = { it.row.key }, contentType = { if (it.items is Loadable.Ready) "shelf" else "skeleton" }) { shelf ->
@@ -122,9 +132,12 @@ private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaIte
                     row = shelf.row,
                     items = shelf.items,
                     baseUrl = baseUrl,
-                    onItem = onItem,
+                    onItem = { item ->
+                        lastShelf = shelf.row.key
+                        onItem(item)
+                    },
                     modifier = Modifier
-                        .onFocusChanged { if (it.hasFocus) lastShelf = shelf.row.key }
+                        .onFocusChanged { if (it.hasFocus) focused.key = shelf.row.key }
                         .then(if (shelf.row.key == lastShelf) Modifier.focusRequester(lastShelfFocus) else Modifier),
                 )
             }

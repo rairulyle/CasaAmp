@@ -28,6 +28,9 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
+private val detailsMaxWidth = 640.dp
+private val detailLabelWidth = 160.dp
+
 private class Detail(@StringRes val label: Int, val value: String)
 
 private fun detailsOf(state: SessionState): List<Detail> {
@@ -50,7 +53,7 @@ fun SettingsScreen(state: SessionState, signingOut: Boolean, onSignOut: () -> Un
         Text(text = stringResource(R.string.settings_title), style = CasaType.screenTitle, color = CasaColors.text)
         Column(
             modifier = Modifier
-                .widthIn(max = 640.dp)
+                .widthIn(max = detailsMaxWidth)
                 .fillMaxWidth()
                 .background(CasaColors.glass, CasaSpace.cardShape)
                 .padding(horizontal = CasaSpace.large, vertical = CasaSpace.medium),
@@ -62,7 +65,7 @@ fun SettingsScreen(state: SessionState, signingOut: Boolean, onSignOut: () -> Un
                         text = stringResource(detail.label),
                         style = CasaType.body,
                         color = CasaColors.textSecondary,
-                        modifier = Modifier.width(160.dp),
+                        modifier = Modifier.width(detailLabelWidth),
                     )
                     Text(
                         text = detail.value,
@@ -84,7 +87,7 @@ fun SettingsScreen(state: SessionState, signingOut: Boolean, onSignOut: () -> Un
             Text(
                 text = stringResource(if (signingOut) R.string.settings_signing_out else R.string.settings_sign_out),
                 style = CasaType.body,
-                modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
             )
         }
     }

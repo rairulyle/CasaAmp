@@ -43,6 +43,9 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
 private val barHeight = 80.dp
 private val artSize = 56.dp
+private val speakerMaxWidth = 240.dp
+private val stateDotSize = 8.dp
+private val playPauseIconSize = 36.dp
 
 @Composable
 fun MiniPlayer(
@@ -54,9 +57,16 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     val track = nowPlaying?.takeIf { it.title.isNotEmpty() }
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-            message?.let { Text(text = stringResource(it), style = CasaType.body, color = CasaColors.error) }
+            message?.let {
+                Text(
+                    text = stringResource(it),
+                    style = CasaType.body,
+                    color = CasaColors.error,
+                    modifier = Modifier.padding(bottom = CasaSpace.small),
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth().height(barHeight),
@@ -69,7 +79,7 @@ fun MiniPlayer(
                 shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
                 colors = CasaFocus.colors(),
                 border = CasaFocus.border(CasaSpace.cardShape),
-                scale = CasaFocus.scale,
+                scale = CasaFocus.wideScale,
             ) {
                 Row(modifier = Modifier.height(barHeight), verticalAlignment = Alignment.CenterVertically) {
                     BarContent(
@@ -92,7 +102,7 @@ fun MiniPlayer(
 
 @Composable
 private fun RowScope.BarContent(title: String, subtitle: String, artUrl: String?, speaker: Player?, playing: Boolean) {
-    Artwork(url = artUrl, modifier = Modifier.padding(start = 12.dp).size(artSize), shape = CasaSpace.cardShape)
+    Artwork(url = artUrl, modifier = Modifier.padding(start = (barHeight - artSize) / 2).size(artSize), shape = CasaSpace.cardShape)
     Column(modifier = Modifier.weight(1f).padding(horizontal = CasaSpace.medium)) {
         Text(text = title, style = CasaType.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (subtitle.isNotEmpty()) {
@@ -107,13 +117,13 @@ private fun RowScope.BarContent(title: String, subtitle: String, artUrl: String?
     }
     if (speaker != null) {
         Row(
-            modifier = Modifier.padding(end = CasaSpace.large).widthIn(max = 240.dp),
+            modifier = Modifier.padding(end = CasaSpace.large).widthIn(max = speakerMaxWidth),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(stateDotSize)
                     .background(if (playing) CasaColors.playing else CasaColors.textTertiary, CircleShape),
             )
             Text(
@@ -140,7 +150,7 @@ private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) {
         Icon(
             imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             contentDescription = stringResource(if (playing) R.string.action_pause else R.string.action_play),
-            modifier = Modifier.size(36.dp).align(Alignment.Center),
+            modifier = Modifier.size(playPauseIconSize).align(Alignment.Center),
         )
     }
 }

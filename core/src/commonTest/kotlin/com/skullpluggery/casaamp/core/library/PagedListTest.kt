@@ -58,6 +58,25 @@ class PagedListTest {
         assertEquals(PagedList.State(listOf(1, 2, 3)), paged.state.value)
     }
 
+    @Test fun cancelledLoadLeavesTheListUsable() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val paged = PagedList(3) { offset, limit ->
+            requests += offset to limit
+            gate.await()
+            (offset until offset + limit).toList()
+        }
+        val job = launch { paged.loadMore() }
+        runCurrent()
+        assertTrue(paged.state.value.loading)
+        job.cancel()
+        runCurrent()
+        assertFalse(paged.state.value.loading)
+        gate.complete(Unit)
+        paged.loadMore()
+        assertEquals(PagedList.State(listOf(0, 1, 2)), paged.state.value)
+        assertEquals(listOf(0 to 3, 0 to 3), requests)
+    }
+
     @Test fun failureIsRetriedOnTheSamePage() = runTest {
         var failing = false
         val paged = PagedList(3) { offset, limit ->

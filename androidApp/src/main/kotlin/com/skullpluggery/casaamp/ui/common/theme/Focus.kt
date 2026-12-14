@@ -1,0 +1,63 @@
+package com.skullpluggery.casaamp.ui.common.theme
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+
+object CasaFocus {
+    private val ring = BorderStroke(CasaSpace.focusRingWidth, CasaColors.focusRing)
+
+    @Composable
+    fun border(shape: Shape) = ClickableSurfaceDefaults.border(
+        border = Border.None,
+        focusedBorder = Border(ring, shape = shape),
+        pressedBorder = Border(ring, shape = shape),
+        disabledBorder = Border.None,
+        focusedDisabledBorder = Border(ring, shape = shape),
+    )
+
+    val scale = ClickableSurfaceDefaults.scale(
+        scale = 1f,
+        focusedScale = CasaSpace.FOCUS_SCALE,
+        pressedScale = 1f,
+        disabledScale = 1f,
+        focusedDisabledScale = CasaSpace.FOCUS_SCALE,
+    )
+
+    @Composable
+    fun colors(container: Color = CasaColors.glass, content: Color = CasaColors.text) = ClickableSurfaceDefaults.colors(
+        containerColor = container,
+        contentColor = content,
+        focusedContainerColor = CasaColors.glassFocused,
+        focusedContentColor = CasaColors.text,
+        pressedContainerColor = CasaColors.glassFocused,
+        pressedContentColor = CasaColors.text,
+        disabledContainerColor = container,
+        disabledContentColor = CasaColors.textTertiary,
+    )
+}
+
+fun Modifier.focusRing(shape: Shape): Modifier = composed {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) CasaSpace.FOCUS_SCALE else 1f, label = "focusScale")
+    this
+        .onFocusChanged { focused = it.hasFocus }
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .border(CasaSpace.focusRingWidth, if (focused) CasaColors.focusRing else Color.Transparent, shape)
+}

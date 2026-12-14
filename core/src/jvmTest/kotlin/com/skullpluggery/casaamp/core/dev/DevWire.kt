@@ -311,15 +311,15 @@ private fun dateAdded(item: LibraryItem): String {
 
 internal fun rowJson(row: Row) = buildJsonObject {
     put("item_id", row.itemId)
-    put("provider", "recommendations")
+    put("provider", RECOMMENDATIONS)
     put("name", row.name)
     put("version", "")
     put("sort_name", row.name.lowercase())
-    put("uri", "recommendations://${row.itemId}")
+    put("uri", "$RECOMMENDATIONS://${row.itemId}")
     putJsonArray("external_ids") {}
     put("is_playable", false)
     put("media_type", "folder")
-    put("path", "recommendations://${row.itemId}")
+    put("path", "$RECOMMENDATIONS://${row.itemId}")
     put("image", JsonNull)
     put("icon", row.icon)
     putJsonArray("items") {}

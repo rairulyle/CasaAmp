@@ -61,6 +61,8 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.ui.common.Artwork
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
+import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
@@ -116,23 +118,14 @@ private fun ClearButton(onClear: () -> Unit) {
             armed = false
         }
     }
-    Surface(
+    CasaPill(
+        text = stringResource(if (armed) R.string.queue_clear_confirm else R.string.queue_clear),
+        textColor = if (armed) CasaColors.error else null,
         onClick = {
             if (armed) onClear()
             armed = !armed
         },
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
-        colors = CasaFocus.colors(),
-        border = CasaFocus.border(CasaSpace.pillShape),
-        scale = CasaFocus.scale,
-    ) {
-        Text(
-            text = stringResource(if (armed) R.string.queue_clear_confirm else R.string.queue_clear),
-            style = CasaType.body,
-            color = if (armed) CasaColors.error else CasaColors.text,
-            modifier = Modifier.padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
-        )
-    }
+    )
 }
 
 @Composable
@@ -250,22 +243,8 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
 private const val MORE_KEY = "more"
 
 @Composable
-private fun RetryButton(onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onRetry,
-        modifier = modifier.padding(CasaSpace.small),
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
-        colors = CasaFocus.colors(),
-        border = CasaFocus.border(CasaSpace.pillShape),
-        scale = CasaFocus.scale,
-    ) {
-        Text(
-            text = stringResource(R.string.queue_retry),
-            style = CasaType.body,
-            modifier = Modifier.padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
-        )
-    }
-}
+private fun RetryButton(onRetry: () -> Unit, modifier: Modifier = Modifier) =
+    CasaPill(text = stringResource(R.string.queue_retry), onClick = onRetry, modifier = modifier.padding(CasaSpace.small))
 
 @Composable
 private fun QueueRow(
@@ -430,21 +409,15 @@ private fun ActionButton(
     onFocused: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    CasaIconButton(
+        icon = icon,
+        contentDescription = stringResource(label),
         onClick = onClick,
+        size = actionSize,
+        iconSize = actionIconSize,
+        modifier = modifier.onFocusChanged { if (it.isFocused) onFocused(label) },
         enabled = enabled,
-        modifier = modifier.size(actionSize).onFocusChanged { if (it.isFocused) onFocused(label) },
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
-        colors = CasaFocus.colors(),
-        border = CasaFocus.border(CasaSpace.pillShape),
-        scale = CasaFocus.scale,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = stringResource(label),
-            modifier = Modifier.size(actionIconSize).align(Alignment.Center),
-        )
-    }
+    )
 }
 
 private val previewItems = (1..14).map { n ->

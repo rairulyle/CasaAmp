@@ -1,6 +1,6 @@
 # Dev server
 
-A fake Music Assistant 2.10.16 server for checks on the emulator, so playback, queues, grouping and volume can be changed freely without touching a real server. It is test code under `core/src/jvmTest/.../core/dev/`; nothing in the app depends on it.
+A fake Music Assistant 2.10.16 server for checks on the emulator, so browsing, playback, queues, grouping and volume can be exercised freely without touching a real server. It is test code under `core/src/jvmTest/.../core/dev/`; nothing in the app depends on it.
 
 ## Run it
 
@@ -11,12 +11,14 @@ A fake Music Assistant 2.10.16 server for checks on the emulator, so playback, q
 - Serves `http://127.0.0.1:8095`, bound to loopback only. The emulator reaches it as `http://10.0.2.2:8095`; enter that address on the sign-in screen.
 - Sign in with username `demo`, password `demo`. These are fixed test values, not secrets.
 - `CASAAMP_DEV_PORT=9000` picks another port.
-- `CASAAMP_DEV_BIG_QUEUE=1` gives Kitchen a 1,200-item queue (stopped at item 641) for paging checks.
+- `CASAAMP_DEV_BIG_QUEUE=1` gives Kitchen a 1,200-item queue (the start of the 1,300-track playlist, stopped at item 641) for paging checks.
+- `CASAAMP_DEV_SLOW=1` sends every `music/*` reply 1.5 s late, to see loading states.
+- `CASAAMP_DEV_FLAKY=1` makes the items call of the second Home row ("Recently added albums") fail with error 1, to see a row drop out.
 - `CASAAMP_DEV_EVENT_DELAY_MS=400` sends each command's reply first and the events it caused that many milliseconds later (default 0: events first, then the reply). Real speakers often report a change from a later device callback; this shows how the app copes with late events. Events from time passing (track changes) are not delayed.
-- Every command that changes something is printed with its arguments, so you can count what the app sent (for example, seeks while a key is held).
+- Every command that changes something is printed with its arguments, so you can count what the app sent (for example, seeks while a key is held). `music/*` reads are not printed.
 - Stop it with Ctrl+C. Every start begins from the same world; nothing is saved.
 
-Tests use it directly: `DevServer(0).apply { start() }`, then `boundPort`, `world` and `stop()`. `DevServer(0, eventDelayMillis = 400)` is the event delay switch.
+Tests use it directly: `DevServer(0).apply { start() }`, then `boundPort`, `world` and `stop()`. The switches are constructor parameters too: `eventDelayMillis = 400`, `musicDelayMillis = 1_500` (slow), `flaky = true`.
 
 ## The world
 
@@ -31,7 +33,20 @@ All names are invented.
 | Garage Subwoofer | `hide_in_ui`, so the app does not list it |
 | Lobby Web Player | `private`, so the app does not list it |
 
-Tracks are 25 to 40 s long, so track changes can be watched. Each item has its own artwork (`proxy_id`) and an audio format of FLAC 16/44.1, 24/48 or 24/96.
+The queues hold library tracks. Tracks are 25 to 40 s long, so track changes can be watched.
+
+### The library
+
+Generated from a fixed seed, so every start (and every screenshot) is the same. All names are invented.
+
+- 24 artists, one without artwork ("Wrenfield Static"). One name is long enough to truncate ("The Extraordinarily Patient Lighthouse Keepers of Wenmouth").
+- 60 albums: 45 albums, 6 EPs, 6 singles, 3 compilations, 4 to 12 tracks each, years 1971 to 2026, each in FLAC 16/44.1, 24/48 or 24/96. Albums 8, 27 and 52 have no artwork (nor do their tracks). A few titles are long (album 6, 19, 47). On a compilation each track has its own artist.
+- 486 tracks.
+- 6 playlists; "The Very Long Drive North" has 1,300 tracks (repeating the library), so it arrives in partial replies.
+- 5 radio stations.
+- Apart from those, every item has artwork with its own `proxy_id`, served by `/imageproxy/`.
+- Home (`music/recommendations`) has 7 rows: Recently played (a mix of every kind), Recently added albums, Random artists, Favorite playlists, Favorite radio stations, Most played tracks (`enabled_by_default` false, so the app hides it) and Recently favorited tracks (its items call returns an empty list).
+- The search word "quill" finds something of every kind.
 
 ## What it imitates
 
@@ -39,6 +54,11 @@ Tracks are 25 to 40 s long, so track changes can be watched. Each item has its o
 - Errors: a command before `auth` gets 20, a bad token 23, an unknown command 12, an unavailable player 10, an empty queue 8, a seek past the end 12.
 - `players/all`, `players/cmd/play_pause`, `volume_set`, `volume_mute`, `set_members`.
 - `player_queues/all`, `items` (`limit`, `offset`), `play_pause`, `next`, `previous`, `skip`, `seek`, `play_index`, `shuffle`, `repeat`, `move_item`, `delete_item`, `clear`, `transfer`.
+- `player_queues/play_media`: `media` as a uri, an item object with a `uri`, or a list of those. An artist plays the artist's tracks, an album or playlist its tracks in order, a track or radio station itself. `option`: `play` inserts after the current item and starts it, `replace` replaces the queue and starts at the first item, `next` inserts after the current item without changing what plays, `replace_next` replaces what comes after the current item, `add` appends (no `option` means `play`). `start_item` (an item id or uri) starts at that track within what was resolved. A bad uri gets 14, an unknown item 2. A radio station never ends and cannot be seeked.
+- `music/recommendations`, `music/recommendations/items` (`provider`, `item_id`).
+- `music/{artists,albums,tracks,playlists,radios}/library_items` (`limit`, `offset`, `order_by` `sort_name`/`name` and their `_desc`, `album_artists_only`) as summary items: null-valued keys left out, empty `provider_mappings`, `metadata` with only the images, album and artists as item mappings. `sort_name` drops a leading "the", "a" or "an".
+- `music/{type}s/get`, `album_tracks`, `artist_albums`, `artist_tracks`, `playlist_tracks` as full items (`metadata.images`, no top-level `image`); playlist tracks carry `position` (from 1) and come in partial replies of 500. An unknown item gets 2.
+- `music/search` (`search_query`, `media_types`, `limit` per type, default 25): case-insensitive substring match on names, full items, every result key present; a blank query finds nothing.
 - The events the real server sends for those: `player_updated` (whole player), `queue_updated` (whole queue), `queue_items_updated` followed by `queue_updated`, `queue_time_updated` (bare float) on start, seek and skip. Events only flow after `auth`.
 - The full wire shapes of players, queues and items, including the legacy alias keys (`state`, `group_childs`, `display_name`, `hide_player_in_ui`, `extra_data`).
 - Grouping: the leader's `group_members` lists its own id first; a member's `synced_to` is the leader and its `active_source` is the leader's queue.
@@ -50,7 +70,8 @@ Tracks are 25 to 40 s long, so track changes can be watched. Each item has its o
 ## What it does not imitate
 
 - Audio. Nothing plays; time just passes.
-- Library, search, recommendations, `play_media` and every other command not listed above (they get error 12).
+- Every command not listed above (they get error 12), including favourites, playlist editing, browse, lyrics, podcasts and audiobooks. Playing something does not change Recently played.
 - Group volume commands, sleep timers, player options, Sendspin.
 - Token expiry. Any token the dev server issued is accepted after a restart until it is revoked, and revocations are forgotten on restart.
-- Partial (chunked) replies, the outbound queue limit and the 25 s heartbeat timing beyond Ktor's own pings.
+- Partial replies for anything but `playlist_tracks`, the outbound queue limit and the 25 s heartbeat timing beyond Ktor's own pings.
+- Server-side search ranking and caching, shuffle-aware `add`, and the per-type default when `option` is missing.

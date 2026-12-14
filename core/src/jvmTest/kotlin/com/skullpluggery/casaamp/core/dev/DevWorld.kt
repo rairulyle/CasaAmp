@@ -7,7 +7,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
-import java.security.MessageDigest
 import java.util.UUID
 import kotlin.random.Random
 
@@ -21,26 +20,7 @@ private val webFeatures = speakerFeatures - "set_members"
 
 internal enum class State(val wire: String) { IDLE("idle"), PAUSED("paused"), PLAYING("playing") }
 
-internal data class Format(val contentType: String, val sampleRate: Int, val bitDepth: Int)
-
-private val formats = listOf(Format("flac", 44_100, 16), Format("flac", 48_000, 24), Format("flac", 96_000, 24))
-
-internal class Named(val id: String, val name: String)
-
-internal class Track(
-    val itemId: String,
-    val title: String,
-    val artist: Named,
-    val album: Named,
-    val trackNumber: Int,
-    val duration: Int,
-    val format: Format,
-) {
-    val imagePath = "covers/$itemId.png"
-    val proxyId = sha256("$IMAGE_PROVIDER/$imagePath")
-}
-
-internal class Item(val queueItemId: String, val track: Track)
+internal class Item(val queueItemId: String, val media: Playable)
 
 internal class Speaker(
     val playerId: String,
@@ -71,35 +51,13 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
     fun position(at: Double) = if (state == State.PLAYING) elapsed + (at - lastUpdated) else elapsed
 }
 
-private fun sha256(text: String): String =
-    MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
-
-/* Every name below is invented for the dev server; none is a real artist, album or song. */
-private val artists = listOf(
-    Named("901", "The Brindlewick Orchestra"),
-    Named("902", "Hollin Vey"),
-    Named("903", "Corvin Ashgrove Trio"),
-    Named("904", "Saffa Quillon"),
-    Named("905", "Oskar Vellmond"),
-)
-private val albums = listOf(
-    Named("801", "Lanterns Over Quill Bay"),
-    Named("802", "Paper Tides of Ostrel"),
-    Named("803", "Small Hours in Velmora"),
-    Named("804", "Static Orchards"),
-    Named("805", "Twelve Hundred Small Studies"),
-)
-private val adjectives = listOf("Copper", "Slow", "Hollow", "Velvet", "Northern", "Folded", "Quiet", "Amber", "Glass", "Distant")
-private val nouns = listOf("Orchard", "Harbour", "Window", "Comet", "Staircase", "Meridian", "Kettle", "Ferry", "Thimble", "Weather")
-
 class DevWorld(
     bigQueue: Boolean = false,
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
     private val emit: (JsonObject) -> Unit = {},
 ) {
     private val lock = Any()
-    private var trackCount = 0
-    private val tracksByProxyId = mutableMapOf<String, Track>()
+    val library = DevLibrary()
 
     private val speakers = listOf(
         Speaker(LIVING_ROOM, "Living Room", canGroupWith = listOf(SPEAKERS_PROVIDER), volume = 35),
@@ -115,13 +73,13 @@ class DevWorld(
     init {
         val started = now()
         queues.getValue(LIVING_ROOM).apply {
-            items += (0 until 14).map { newItem(it % 2, it / 2 + 1) }
+            items += library.tracks.take(14).map(::newItem)
             currentIndex = 3
             state = State.PLAYING
             lastUpdated = started
         }
         queues.getValue(BEDROOM).apply {
-            items += (0 until 6).map { newItem(2, it + 1) }
+            items += library.tracks.subList(14, 20).map(::newItem)
             currentIndex = 1
             state = State.PAUSED
             elapsed = 12.0
@@ -129,29 +87,66 @@ class DevWorld(
         }
         if (bigQueue) {
             queues.getValue(KITCHEN).apply {
-                items += (0 until 1_200).map { newItem(4, it + 1, "Study No. ${it + 1}") }
+                items += library.bigPlaylist.tracks.take(1_200).map(::newItem)
                 currentIndex = 640
                 lastUpdated = started
             }
         }
     }
 
-    private fun newItem(albumIndex: Int, trackNumber: Int, title: String? = null): Item {
-        val n = trackCount++
-        val track = Track(
-            itemId = "${1001 + n}",
-            title = title ?: "${adjectives[n % adjectives.size]} ${nouns[(n / adjectives.size + n) % nouns.size]}",
-            artist = artists[albumIndex],
-            album = albums[albumIndex],
-            trackNumber = trackNumber,
-            duration = 25 + (n * 7) % 16,
-            format = formats[n % formats.size],
-        )
-        tracksByProxyId[track.proxyId] = track
-        return Item(UUID.randomUUID().toString().replace("-", ""), track)
+    private fun newItem(media: Playable) = Item(UUID.randomUUID().toString().replace("-", ""), media)
+
+    fun hasImage(proxyId: String): Boolean = library.hasImage(proxyId)
+
+    fun playMedia(queueId: String, media: JsonElement, option: String?, startItem: String?) = synchronized(lock) {
+        val queue = controllable(queueId)
+        val playables = mediaUris(media).flatMap(library::resolve)
+        if (playables.isEmpty()) throw DevError(2, "No playable items found")
+        val start = playables.indexOfFirst { it.itemId == startItem || it.uri == startItem }.coerceAtLeast(0)
+        val items = playables.map(::newItem)
+        val afterCurrent = (queue.currentIndex ?: -1) + 1
+        when (option ?: "play") {
+            "play" -> {
+                queue.items.addAll(afterCurrent, items)
+                loadAndStart(queue, afterCurrent + start)
+            }
+            "replace" -> {
+                queue.items.clear()
+                queue.items += items
+                loadAndStart(queue, start)
+            }
+            "next" -> {
+                queue.items.addAll(afterCurrent, items)
+                queueItemsUpdated(queue)
+            }
+            "replace_next" -> {
+                queue.items.subList(afterCurrent, queue.items.size).clear()
+                queue.items += items
+                queueItemsUpdated(queue)
+            }
+            "add" -> {
+                queue.items += items
+                queueItemsUpdated(queue)
+            }
+            else -> throw DevError(3, "Invalid option: $option")
+        }
     }
 
-    fun hasImage(proxyId: String): Boolean = synchronized(lock) { proxyId in tracksByProxyId }
+    private fun loadAndStart(queue: Queue, index: Int) {
+        queue.currentIndex = index
+        queue.elapsed = 0.0
+        queue.lastUpdated = now()
+        queue.state = State.PLAYING
+        queueItemsUpdated(queue)
+        queueTimeUpdated(queue)
+        playersOf(queue).forEach(::playerUpdated)
+    }
+
+    private fun mediaUris(media: JsonElement): List<String> = when (media) {
+        is JsonArray -> media.flatMap(::mediaUris)
+        is JsonObject -> listOfNotNull((media["uri"] as? JsonPrimitive)?.content)
+        is JsonPrimitive -> listOf(media.content)
+    }
 
     fun players(returnUnavailable: Boolean = true): JsonArray = synchronized(lock) {
         JsonArray(speakers.values.filter { returnUnavailable || it.available }.map(::playerJson))
@@ -175,7 +170,7 @@ class DevWorld(
     private fun advanceFinished(queue: Queue, at: Double) {
         var changed = false
         while (queue.state == State.PLAYING) {
-            val duration = queue.current?.track?.duration ?: break
+            val duration = queue.current?.media?.duration ?: break
             if (queue.position(at) < duration) break
             val endedAt = queue.lastUpdated + (duration - queue.elapsed)
             val index = queue.currentIndex!!
@@ -415,7 +410,7 @@ class DevWorld(
 
     /* Like the real server, a queue seek restarts the current item at the position, so it resumes a paused queue. */
     private fun seekTo(queue: Queue, position: Int) {
-        val duration = queue.current?.track?.duration ?: throw DevError(12, "Queue has no item to seek in")
+        val duration = queue.current?.media?.duration ?: throw DevError(12, "Queue has no item to seek in")
         if (position > duration) throw DevError(12, "Position $position exceeds the item duration $duration")
         val wasPlaying = queue.state == State.PLAYING
         queue.elapsed = position.coerceAtLeast(0).toDouble()

@@ -16,6 +16,7 @@ object CasaColors {
     val textSecondary = Color.White.copy(alpha = 0.70f)
     val textTertiary = Color.White.copy(alpha = 0.45f)
     val focusRing = Color.White
+    val track = Color.White.copy(alpha = 0.25f)
     val playing = Color(0xFF5BD68A)
     val error = Color(0xFFFF8A80)
 }
@@ -26,6 +27,8 @@ object CasaType {
     val rowTitle = TextStyle(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium)
     val body = TextStyle(fontSize = 16.sp, lineHeight = 24.sp)
     val caption = TextStyle(fontSize = 14.sp, lineHeight = 20.sp)
+    val timecode = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontFeatureSettings = "tnum")
+    val badge = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
 }
 
 object CasaSpace {

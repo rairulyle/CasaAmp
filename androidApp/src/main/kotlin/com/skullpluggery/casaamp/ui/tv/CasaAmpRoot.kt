@@ -5,13 +5,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -21,20 +19,19 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
 import com.skullpluggery.casaamp.ui.tv.frame.MiniPlayer
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
+import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -95,7 +92,7 @@ private fun SignedInRoot() {
         entryProvider = entryProvider {
             entry<Destination.Home> { framed(Destination.Home) { HomeScreen() } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute() } }
-            entry<Destination.NowPlaying> { NowPlayingRoute(playback) }
+            entry<Destination.NowPlaying> { NowPlayingRoute(playback, onBack = { backStack.removeLastOrNull() }) }
         },
     )
 }
@@ -137,12 +134,24 @@ private fun SettingsRoute() {
 }
 
 @Composable
-private fun NowPlayingRoute(playback: PlaybackViewModel) {
+private fun NowPlayingRoute(playback: PlaybackViewModel, onBack: () -> Unit) {
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
-            text = nowPlaying?.title?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.mini_nothing_playing),
-            style = CasaType.hero,
+    val actions = remember(playback) {
+        NowPlayingActions(
+            playPause = { playback.act { playPause() } },
+            next = { playback.act { next() } },
+            previous = { playback.act { previous() } },
+            skip = { seconds -> playback.act { skip(seconds) } },
+            toggleShuffle = { playback.act { toggleShuffle() } },
+            cycleRepeat = { playback.act { cycleRepeat() } },
         )
     }
+    NowPlayingScreen(
+        state = nowPlaying,
+        position = playback::position,
+        actions = actions,
+        onOpenQueue = {},
+        onOpenSpeakers = {},
+        onBack = onBack,
+    )
 }

@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.SignedIn
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -131,6 +132,51 @@ class PlayersRepositoryTest {
         val error = assertFailsWith<MaException> { repository.setVolume("kitchen", 60) }
         assertEquals(11, error.errorCode)
         assertEquals(20, repository.player("kitchen").volumeLevel)
+    }
+
+    @Test fun failedVolumeCommandStillRollsBack() = runTest {
+        val (repository) = ready()
+        server.on("players/cmd/volume_set") { Reply.Silent }
+        val failures = mutableListOf<Int>()
+        listOf(45, 50).forEach { level ->
+            launch {
+                try {
+                    repository.setVolume("kitchen", level)
+                } catch (e: MaException) {
+                    failures += e.errorCode
+                }
+            }
+        }
+        runCurrent()
+        event("player_updated", "kitchen", kitchenAt(25))
+        assertEquals(50, repository.player("kitchen").volumeLevel)
+
+        val (first, second) = volumeCommandIds()
+        failVolumeCommand(first)
+        assertEquals(50, repository.player("kitchen").volumeLevel)
+        failVolumeCommand(second)
+        assertEquals(listOf(11, 11), failures)
+        assertEquals(25, repository.player("kitchen").volumeLevel)
+    }
+
+    @Test fun serverVolumeWinsOnceCommandsHaveSettled() = runTest {
+        val (repository) = ready()
+        repository.setVolume("kitchen", 45)
+        event("player_updated", "kitchen", kitchenAt(45))
+        assertEquals(45, repository.player("kitchen").volumeLevel)
+        event("player_updated", "kitchen", kitchenAt(30))
+        assertEquals(30, repository.player("kitchen").volumeLevel)
+    }
+
+    private fun kitchenAt(level: Int) = Fixtures.KITCHEN.replace("\"volume_level\":20", "\"volume_level\":$level")
+
+    private fun volumeCommandIds() = server.received
+        .filter { it["command"]?.jsonPrimitive?.content == "players/cmd/volume_set" }
+        .map { it.getValue("message_id").jsonPrimitive.content }
+
+    private suspend fun TestScope.failVolumeCommand(messageId: String) {
+        server.push("""{"message_id":"$messageId","error_code":11,"details":"player command failed"}""")
+        runCurrent()
     }
 
     @Test fun setMembersSendsBothLists() = runTest {

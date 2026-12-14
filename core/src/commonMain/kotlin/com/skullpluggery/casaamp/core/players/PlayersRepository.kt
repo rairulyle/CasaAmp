@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -24,9 +25,14 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
+/* Levels requested by volume_set commands still in flight, in send order, and the last level the
+   server reported meanwhile. Player events for earlier presses must not overwrite a newer request. */
+private data class VolumeRequests(val targets: List<Int>, val serverLevel: Int?)
+
 class PlayersRepository(private val client: MaClient, session: MaSession, scope: CoroutineScope) {
     private val _players = MutableStateFlow<List<Player>>(emptyList())
     val players: StateFlow<List<Player>> = _players.asStateFlow()
+    private val volumeRequests = MutableStateFlow<Map<String, VolumeRequests>>(emptyMap())
 
     init {
         scope.launch {
@@ -43,14 +49,19 @@ class PlayersRepository(private val client: MaClient, session: MaSession, scope:
 
     suspend fun setVolume(playerId: String, level: Int) {
         val target = level.coerceIn(0, 100)
-        val previous = players.value.firstOrNull { it.playerId == playerId }?.volumeLevel
+        val shown = players.value.firstOrNull { it.playerId == playerId }?.volumeLevel
+        volumeRequests.update { all ->
+            val requests = all[playerId] ?: VolumeRequests(emptyList(), shown)
+            all + (playerId to requests.copy(targets = requests.targets + target))
+        }
         updatePlayer(playerId) { it.copy(volumeLevel = target) }
         try {
             client.call("players/cmd/volume_set", playerArgs(playerId) { put("volume_level", target) })
         } catch (e: Exception) {
-            updatePlayer(playerId) { if (it.volumeLevel == target) it.copy(volumeLevel = previous) else it }
+            settleVolume(playerId, target, failed = true)
             throw e
         }
+        settleVolume(playerId, target, failed = false)
     }
 
     suspend fun setMuted(playerId: String, muted: Boolean) {
@@ -80,18 +91,43 @@ class PlayersRepository(private val client: MaClient, session: MaSession, scope:
         } catch (_: NotConnectedException) {
             return
         }
-        _players.value = decodeList(reply)
+        _players.value = decodeList<Player>(reply).map(::withRequestedVolume)
     }
 
     private fun apply(event: Incoming.Event) {
         when (event.event) {
-            "player_added", "player_updated" -> decodePlayer(event.data)?.let(::upsert)
+            "player_added", "player_updated" ->
+                decodePlayer(event.data)?.let { upsert(withRequestedVolume(it)) }
             "player_removed" -> event.objectId?.let { id -> _players.update { list -> list.filterNot { it.playerId == id } } }
         }
     }
 
     private fun decodePlayer(data: JsonElement?): Player? =
         runCatching { maJson.decodeFromJsonElement(Player.serializer(), data as JsonObject) }.getOrNull()
+
+    private fun withRequestedVolume(player: Player): Player {
+        val requests = volumeRequests.updateAndGet { all ->
+            val pending = all[player.playerId] ?: return@updateAndGet all
+            all + (player.playerId to pending.copy(serverLevel = player.volumeLevel))
+        }[player.playerId]
+        val requested = requests?.targets?.lastOrNull() ?: return player
+        return player.copy(volumeLevel = requested)
+    }
+
+    private fun settleVolume(playerId: String, target: Int, failed: Boolean) {
+        var settled: VolumeRequests? = null
+        volumeRequests.update { all ->
+            val requests = all[playerId] ?: return@update all
+            val remaining = requests.copy(targets = requests.targets - target)
+            settled = remaining
+            if (remaining.targets.isEmpty()) all - playerId else all + (playerId to remaining)
+        }
+        val remaining = settled ?: return
+        when {
+            remaining.targets.isNotEmpty() -> updatePlayer(playerId) { it.copy(volumeLevel = remaining.targets.last()) }
+            failed -> updatePlayer(playerId) { it.copy(volumeLevel = remaining.serverLevel) }
+        }
+    }
 
     private fun upsert(player: Player) = _players.update { list ->
         if (list.any { it.playerId == player.playerId }) {

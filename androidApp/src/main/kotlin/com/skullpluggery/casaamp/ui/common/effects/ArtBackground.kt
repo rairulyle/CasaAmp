@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.ui.common.effects
 
-import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -15,7 +14,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -30,21 +28,13 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import coil3.SingletonImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import coil3.asImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.transformations
-import coil3.size.Size
-import coil3.toBitmap
-import coil3.transform.Transformation
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -76,14 +66,10 @@ private val shadeStops = floatArrayOf(0f, 0.55f, 1f)
 private val shadeAlphas = floatArrayOf(0.05f, 0.42f, 0.5f)
 private val neutralTop = Color(0xFF1B1B24)
 
-/* `drifting` moves the image slowly; at rest nothing here redraws. */
+/* The softened artwork of `LocalArtwork`. `drifting` moves the image slowly; at rest nothing here redraws. */
 @Composable
-fun ArtBackground(artUrl: String?, dim: Float, drifting: Boolean, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val art by produceState<ImageBitmap?>(initialValue = null, artUrl) {
-        value = artUrl?.let { loadSoftArt(context, it) }
-    }
-    ArtBackdrop(art = art, dim = dim, drifting = drifting, modifier = modifier)
+fun ArtBackground(dim: Float, drifting: Boolean, modifier: Modifier = Modifier) {
+    ArtBackdrop(art = LocalArtwork.current.backdrop, dim = dim, drifting = drifting, modifier = modifier)
 }
 
 @Composable
@@ -184,33 +170,19 @@ private fun DrawScope.drawCropped(image: ImageBitmap, alpha: Float) {
     )
 }
 
-private suspend fun loadSoftArt(context: Context, url: String): ImageBitmap? {
-    val request = ImageRequest.Builder(context).data(url).size(ART_PX).transformations(SoftenArt).build()
-    val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
-    return result?.image?.toBitmap()?.asImageBitmap()
-}
-
 /* Blurred once on the CPU at 80 px, so the background needs no live blur to read as soft colour, then
    enlarged to 320 px and smoothed: stretched straight from 80 px, bilinear filtering shows stripes. */
-private object SoftenArt : Transformation() {
-    override val cacheKey = "casaamp.softenArt.320"
-
-    override suspend fun transform(input: Bitmap, size: Size): Bitmap {
-        val radius = (max(input.width, input.height) * BLUR_RADIUS_FRACTION).roundToInt().coerceAtLeast(1)
-        val soft = blurred(input, radius, BLUR_PASSES)
-        val large = Bitmap.createScaledBitmap(soft, SOFT_PX, SOFT_PX * input.height / input.width, true)
-        return blurred(large, SMOOTH_RADIUS, BLUR_PASSES)
-    }
-
-    private fun blurred(bitmap: Bitmap, radius: Int, passes: Int): Bitmap {
-        val width = bitmap.width
-        val height = bitmap.height
-        val pixels = IntArray(width * height)
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        val result = (1..passes).fold(pixels) { acc, _ -> boxBlur(acc, width, height, radius) }
-        return Bitmap.createBitmap(result, width, height, Bitmap.Config.ARGB_8888)
-    }
+internal fun softened(pixels: IntArray, width: Int, height: Int): Bitmap {
+    val radius = (max(width, height) * BLUR_RADIUS_FRACTION).roundToInt().coerceAtLeast(1)
+    val soft = Bitmap.createBitmap(blurred(pixels, width, height, radius), width, height, Bitmap.Config.ARGB_8888)
+    val large = Bitmap.createScaledBitmap(soft, SOFT_PX, SOFT_PX * height / width, true)
+    val largePixels = IntArray(large.width * large.height)
+    large.getPixels(largePixels, 0, large.width, 0, 0, large.width, large.height)
+    return Bitmap.createBitmap(blurred(largePixels, large.width, large.height, SMOOTH_RADIUS), large.width, large.height, Bitmap.Config.ARGB_8888)
 }
+
+private fun blurred(pixels: IntArray, width: Int, height: Int, radius: Int): IntArray =
+    (1..BLUR_PASSES).fold(pixels) { acc, _ -> boxBlur(acc, width, height, radius) }
 
 /* One horizontal and one vertical box pass with edge pixels repeated; three in a row approach a gaussian.
    Plain loops: this runs over every pixel of every pass, and a lambda or range iterator per pixel would

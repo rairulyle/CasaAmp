@@ -82,6 +82,17 @@ class BackdropBakeTest {
         }
     }
 
+    /* The shade is baked for where a column shows; that must be where the backdrop draws it. */
+    @Test
+    fun aColumnIsBakedForTheScreenPlaceItIsDrawnAt() {
+        val image = Size(320f, 180f)
+        val screen = Size(1920f, 1080f)
+        val placement = backdropPlacement(image, screen, Offset.Zero)
+        listOf(0f, 0.1f, 0.5f, 0.73f, 1f).forEach { u ->
+            assertEquals((placement.left + u * image.width * placement.scaleX) / screen.width, screenX(u), 1e-5f, "column $u")
+        }
+    }
+
     @Test
     fun theImageIsEnlargedAboutTheMiddleAndShiftedALittleRight() {
         val placement = backdropPlacement(Size(320f, 180f), Size(1920f, 1080f), Offset.Zero)

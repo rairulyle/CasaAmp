@@ -271,13 +271,23 @@ This is the first build that sends PCM through your speakers. A format mismatch 
 
 ## 28. Frame timing with the perf build
 
-The perf build is the release build (R8, shrunk, the libraries' baseline profiles) signed with the debug key and with the app's logs. It has the app's own id, so it installs over the owner's copy and keeps his sign-in, his library and his speaker's identity. The timing script only moves focus and opens pages; it never plays, pauses or skips anything.
+The perf build is the release build (R8, shrunk, the libraries' baseline profiles) signed with the debug key and with the app's logs. It has the app's own id, so it installs over the owner's copy and keeps his sign-in, his library and his speaker's identity. On the TV no script presses a key: the owner moves through the app with his remote while `scripts/tv-frames.sh watch` only reads the frame statistics.
 
 1. Build it: `./gradlew :androidApp:assemblePerf`. Run the unit tests first; only a build whose tests pass goes on the TV.
-2. Install it over the owner's copy and compile it as Android would after a night's idle maintenance (a sideloaded app otherwise runs interpreted, every frame slower than he will see): `adb -s <tv serial> install -r androidApp/build/outputs/apk/perf/androidApp-perf.apk`, then `adb -s <tv serial> shell cmd package compile -m speed -f com.skullpluggery.casaamp`. Never uninstall or clear the app's data: that signs the owner out and orphans his speaker.
-3. Open CasaAmp and leave it on Home with nothing else in front.
-4. From the repository's root, run `sh scripts/tv-frames.sh <tv serial> com.skullpluggery.casaamp | tee tv-frames.txt`. It drives along a Home shelf and down, opens Library through the rail and an artist's page from its grid, goes back to Home through the rail, and, only when the app's player has a track, opens now playing from the mini-player, rests, reveals the controls and leaves. It checks before every key that the app is in front and stops otherwise. `drawn-in` is the time from the leg's first frame to its last: for a leg that opens a page, how long the page took to be fully drawn.
-5. Expected: every leg's `p50` under 17 ms, browsing and now playing alike; `gpu-p50` is the graphics chip's share of a frame. The release build measured before plan 5's graphics work had 66% janky frames, a median of 29 ms and a 90th percentile of 61 ms. Failure: a leg over 17 ms at the median. Keep `tv-frames.txt`.
+2. Install it over the owner's copy and compile it as Android does after its idle maintenance: `adb -s <tv serial> install -r androidApp/build/outputs/apk/perf/androidApp-perf.apk`, then `adb -s <tv serial> shell cmd package compile -m speed-profile -f com.skullpluggery.casaamp`. Never uninstall or clear the app's data: that signs the owner out and orphans his speaker.
+3. For each leg below, the computer runs `sh scripts/tv-frames.sh watch <tv serial> <seconds> <label> | tee -a tv-frames.txt` and says "go"; the owner does the leg with his remote until the seconds are up:
+   - `home-moving` (20 s): Home, moving left and right along shelves and down and up between them.
+   - `open-album` (10 s): opening an album from a shelf and waiting until its page has its artwork and tracks.
+   - `library` (15 s): Library from the rail, moving through the grid.
+   - `np-rest` (15 s): now playing with something playing, no key pressed.
+   - `np-controls` (10 s): the controls shown, moving between the buttons without pressing OK.
+   - `panel` (10 s): the queue or speakers panel open, moving through its list.
+   - `lyrics` (20 s): now playing with lyrics on a track that has synced lyrics, no key pressed.
+4. Expected: in the legs with continuous movement (Home, Library, a panel), few janky frames and a `p50` under 17 ms; `gpu-p50` is the graphics chip's share of a frame. The release build measured before plan 5's graphics work had 66% janky frames, a median of 29 ms and a 90th percentile of 61 ms. The rest legs draw a few frames a second; read their janky count, not their median. Keep `tv-frames.txt`.
+
+Notes:
+- On 2026-12-15 a scripted D-pad route sent to the owner's TV pressed OK on an artist page and started his music.
+- Since then the route mode runs only on the emulator (it checks the screen before every OK and Back), and on a TV the script only watches.
 
 ## 29. Wrap up
 

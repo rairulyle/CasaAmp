@@ -99,6 +99,28 @@ class LibraryRepositoryTest {
         assertEquals(listOf("artist", "album", "playlist", "track", "radio"), repository().rowItems(row).map { it.itemId })
     }
 
+    @Test fun listRepliesHaveNoDuplicateUris() = runTest {
+        val twice = "[${Fixtures.ALBUM_SUMMARY},${Fixtures.TRACK_WITHOUT_ALBUM},${Fixtures.ALBUM_SUMMARY}]"
+        reply("music/recommendations/items", twice)
+        reply("music/albums/library_items", twice)
+        reply("music/artists/artist_albums", twice)
+        reply("music/albums/album_tracks", twice)
+        reply("music/search", """{"albums":$twice,"tracks":$twice}""")
+        val repository = repository()
+        val row = HomeRow("recently_played", "recommendations", "Recently played", null, enabledByDefault = true)
+        val search = repository.search("mid")
+        val keyedByUri = listOf(
+            repository.rowItems(row),
+            repository.library(LibraryKind.ALBUMS, 0, 100).items,
+            repository.artistAlbums("5", "library"),
+            search.albums,
+            search.tracks,
+        )
+        keyedByUri.forEach { assertEquals(listOf("21", "31"), it.map { item -> item.itemId }) }
+        assertEquals(3, repository.library(LibraryKind.ALBUMS, 0, 100).rawSize)
+        assertEquals(listOf("21", "31", "21"), repository.albumTracks("21", "library").map { it.itemId })
+    }
+
     @Test fun librarySendsPagingAndOrder() = runTest {
         val replies = mapOf(
             LibraryKind.ARTISTS to Fixtures.ARTIST_SUMMARY,
@@ -141,7 +163,7 @@ class LibraryRepositoryTest {
         reply("music/search", Fixtures.SEARCH)
         val results = repository().search("lan")
         assertEquals(listOf("5"), results.artists.map { it.itemId })
-        assertEquals(listOf("21", "21"), results.albums.map { it.itemId })
+        assertEquals(listOf("21"), results.albums.map { it.itemId })
         assertEquals(listOf("2", "31"), results.tracks.map { it.itemId })
         assertEquals(listOf("8"), results.playlists.map { it.itemId })
         assertEquals(listOf("3"), results.radio.map { it.itemId })
@@ -239,12 +261,14 @@ class LibraryRepositoryTest {
 
     @Test fun decodesSummaryFullAndMappingItems() = runTest {
         reply("music/albums/get", Fixtures.ALBUM_FULL)
-        reply("music/albums/library_items", "[${Fixtures.ALBUM_SUMMARY},${Fixtures.ALBUM_MAPPING}]")
+        reply("music/albums/library_items", "[${Fixtures.ALBUM_SUMMARY}]")
+        reply("music/recommendations/items", "[${Fixtures.ALBUM_MAPPING}]")
         reply("music/albums/album_tracks", "[${Fixtures.TRACK_WITHOUT_ALBUM}]")
         val repository = repository()
 
         val full = repository.item(MediaType.ALBUM, "21", "library")
-        val (summary, mapping) = repository.library(LibraryKind.ALBUMS, 0, 100).items
+        val summary = repository.library(LibraryKind.ALBUMS, 0, 100).items.single()
+        val mapping = repository.rowItems(HomeRow("recently_played", "recommendations", "Recently played", null, true)).single()
         assertEquals(listOf("Midnight Avenue"), listOf(full, summary, mapping).map { it.name }.distinct())
         assertEquals(listOf(MediaType.ALBUM), listOf(full, summary, mapping).map { it.mediaType }.distinct())
         assertEquals("/music/midnight-thumb.jpg", full.art?.path)

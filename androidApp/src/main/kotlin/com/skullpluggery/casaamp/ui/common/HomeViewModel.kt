@@ -90,7 +90,7 @@ class HomeViewModel(
         shelves.value = Loadable.Ready(rows.map { HomeShelf(it, shown[it] ?: Loadable.Loading) })
         rows.forEach { row ->
             launch {
-                val items = attempt { loadItems(row).distinctBy(MediaItem::uri) }
+                val items = attempt { loadItems(row) }
                 val result = items?.let { Loadable.Ready(it) } ?: Loadable.Failed
                 shelves.update { current ->
                     if (current !is Loadable.Ready) return@update current

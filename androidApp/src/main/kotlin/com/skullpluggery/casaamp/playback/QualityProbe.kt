@@ -25,7 +25,7 @@ class QualityProbe(private val delegate: DecoderFactory) : DecoderFactory {
     private inner class Probed(private val decoder: AudioDecoder) : AudioDecoder by decoder {
         override fun configure(format: AudioFormatSpec, codecHeader: ByteArray?) {
             decoder.configure(format, codecHeader)
-            _quality.value = StreamQuality(format.codec.name, format.sampleRate, format.bitDepth)
+            _quality.value = StreamQuality(format.codec.name, format.sampleRate, decoder.outputBitDepth)
         }
     }
 }

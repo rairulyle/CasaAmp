@@ -10,9 +10,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-internal class FakeDecoder(override val outputCodec: AudioCodec) : AudioDecoder {
+internal class FakeDecoder(override val outputCodec: AudioCodec, private val maxDepth: Int) : AudioDecoder {
     var configured: AudioFormatSpec? = null
-    override val outputBitDepth: Int = 16
+    override val outputBitDepth: Int get() = minOf(configured?.bitDepth ?: 16, maxDepth)
     override fun configure(format: AudioFormatSpec, codecHeader: ByteArray?) {
         configured = format
     }
@@ -21,10 +21,13 @@ internal class FakeDecoder(override val outputCodec: AudioCodec) : AudioDecoder 
     override fun release() = Unit
 }
 
-internal class FakeDecoders(private val supported: Set<AudioCodec> = setOf(AudioCodec.FLAC, AudioCodec.PCM)) : DecoderFactory {
+internal class FakeDecoders(
+    private val supported: Set<AudioCodec> = setOf(AudioCodec.FLAC, AudioCodec.PCM),
+    private val maxDepth: Int = 24,
+) : DecoderFactory {
     val created = mutableListOf<FakeDecoder>()
     override fun supports(codec: AudioCodec): Boolean = codec in supported
-    override fun create(codec: AudioCodec): AudioDecoder = FakeDecoder(codec).also { created += it }
+    override fun create(codec: AudioCodec): AudioDecoder = FakeDecoder(codec, maxDepth).also { created += it }
 }
 
 class QualityProbeTest {
@@ -38,6 +41,13 @@ class QualityProbeTest {
         assertEquals(StreamQuality("FLAC", 48000, 24), probe.quality.value)
         probe.create(AudioCodec.PCM).configure(AudioFormatSpec(AudioCodec.PCM, 2, 44100, 16), null)
         assertEquals(StreamQuality("PCM", 44100, 16), probe.quality.value)
+    }
+
+    @Test
+    fun bitDepthIsWhatTheDecoderOutputs() {
+        val below31 = QualityProbe(FakeDecoders(maxDepth = 16))
+        below31.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
+        assertEquals(StreamQuality("FLAC", 48000, 16), below31.quality.value)
     }
 
     @Test

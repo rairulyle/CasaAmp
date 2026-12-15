@@ -13,11 +13,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -45,13 +43,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.toSize
 import com.skullpluggery.casaamp.core.theme.BackdropStyle
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 internal const val ART_PX = 80
 
@@ -65,12 +59,10 @@ private const val SMOOTH_RADIUS = 4
 private const val CHANNELS = 4
 private const val CROSSFADE_MILLIS = 600
 private const val DIM_MILLIS = 500
-private const val DRIFT_PERIOD_NANOS = 40_000_000_000L
-private const val DRIFT_PAUSE_MILLIS = 70L
-private const val DRIFT_BASE_SCALE = 1.12f
-private const val DRIFT_SCALE_SWING = 0.04f
-private const val DRIFT_PAN = 0.03f
-private const val TWO_PI = (2 * PI).toFloat()
+/* The artwork is enlarged past the screen's edges and set a little right of centre: a cover's own border
+   never shows. */
+private const val IMAGE_SCALE = 1.12f
+private const val IMAGE_SHIFT = 0.03f
 private const val SCREEN_ASPECT = 16f / 9f
 
 /* The mockup's left-to-right shade combined with the screen's dim level. At now playing's dim it keeps the
@@ -79,11 +71,11 @@ private val shadeStops = floatArrayOf(0f, 0.55f, 1f)
 private val shadeAlphas = floatArrayOf(0.05f, 0.42f, 0.5f)
 
 /* What sits behind every signed-in screen; there is one. `browsing` darkens it (an artwork backdrop eases to
-   the other level), and `drifting` asks an artwork backdrop to move slowly, which it does only with artwork
-   and with motion allowed. An artwork backdrop is one opaque image per dim level, baked off the main thread
-   once per track, so a frame draws it once and nothing over it. At rest nothing here redraws. */
+   the other level). An artwork backdrop is one opaque image per dim level, baked off the main thread once per
+   track, so a frame draws it once and nothing over it. It never moves: on the TV box every frame of a moving
+   backdrop took longer than a frame lasts. At rest nothing here redraws. */
 @Composable
-fun ThemedBackdrop(browsing: Boolean, drifting: Boolean, modifier: Modifier = Modifier) {
+fun ThemedBackdrop(browsing: Boolean, modifier: Modifier = Modifier) {
     val state = LocalBackdrop.current
     val artwork = LocalArtwork.current
     val style = CasaTheme.spec.backdrop
@@ -98,7 +90,6 @@ fun ThemedBackdrop(browsing: Boolean, drifting: Boolean, modifier: Modifier = Mo
     }
     LaunchedEffect(tones) { state.tonal.show(tones, crossfade = true) }
     LaunchedEffect(browsing) { state.dimFor(browsing) }
-    Drift(state, backdropDrifts(drifting, artwork, LocalEffects.current.motion))
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -113,9 +104,6 @@ fun ThemedBackdrop(browsing: Boolean, drifting: Boolean, modifier: Modifier = Mo
     )
 }
 
-internal fun backdropDrifts(wanted: Boolean, artwork: ArtworkStatus, motion: Boolean): Boolean =
-    wanted && motion && artwork != ArtworkStatus.None
-
 /* What the backdrop shows, shared with whatever paints the backdrop again over itself: a glass panel, or a
    list's edge fading into it. `origin` and `size` are the backdrop's own, in the root's pixels. */
 @Stable
@@ -123,7 +111,6 @@ internal class BackdropState {
     val art = Crossfade<BakedBackdrop>()
     val tonal = Crossfade<TonalTones>()
     val browse = Animatable(1f)
-    var drift by mutableFloatStateOf(0f)
     var origin = Offset.Zero
     var size = Size.Zero
     private var dimmed = false
@@ -202,7 +189,7 @@ internal fun DrawScope.paintBackdrop(
     }
     when (style) {
         BackdropStyle.ARTWORK -> state.art.forEachShown { baked, alpha ->
-            val placement = backdropPlacement(Size(baked.nowPlaying.width.toFloat(), baked.nowPlaying.height.toFloat()), screen, state.drift, origin)
+            val placement = backdropPlacement(Size(baked.nowPlaying.width.toFloat(), baked.nowPlaying.height.toFloat()), screen, origin)
             val browse = state.browse.value
             if (browse < 1f) paint(placement.shader(baked.nowPlaying), alpha)
             if (browse > 0f) paint(placement.shader(baked.browsing), alpha * if (browse < 1f) browse else 1f)
@@ -215,7 +202,7 @@ internal fun DrawScope.paintBackdrop(
 }
 
 /* Where an image of `image` pixels lies, in the coordinates of a painter at `origin` on a backdrop of
-   `screen`: stretched over the backdrop, then scaled about its middle and moved by the drift at `phase`. */
+   `screen`: stretched over the backdrop, then enlarged about its middle and shifted. */
 internal class Placement(val scaleX: Float, val scaleY: Float, val left: Float, val top: Float) {
     /* The part of the image under a painter of `size`, in image pixels. */
     fun shownRegion(size: Size) = Rect(-left / scaleX, -top / scaleY, (size.width - left) / scaleX, (size.height - top) / scaleY)
@@ -228,52 +215,16 @@ internal class Placement(val scaleX: Float, val scaleY: Float, val left: Float, 
     }
 }
 
-internal fun backdropPlacement(image: Size, screen: Size, phase: Float, origin: Offset): Placement {
-    val move = driftAt(phase)
-    return Placement(
-        scaleX = screen.width / image.width * move.scale,
-        scaleY = screen.height / image.height * move.scale,
-        left = screen.width * ((1 - move.scale) / 2 + move.panX) - origin.x,
-        top = screen.height * ((1 - move.scale) / 2 + move.panY) - origin.y,
-    )
-}
+internal fun backdropPlacement(image: Size, screen: Size, origin: Offset): Placement = Placement(
+    scaleX = screen.width / image.width * IMAGE_SCALE,
+    scaleY = screen.height / image.height * IMAGE_SCALE,
+    left = screen.width * ((1 - IMAGE_SCALE) / 2 + IMAGE_SHIFT) - origin.x,
+    top = screen.height * (1 - IMAGE_SCALE) / 2 - origin.y,
+)
 
-internal class DriftMove(val scale: Float, val panX: Float, val panY: Float)
-
-internal fun driftAt(phase: Float): DriftMove {
-    val angle = phase * TWO_PI
-    return DriftMove(DRIFT_BASE_SCALE + DRIFT_SCALE_SWING * sin(angle), DRIFT_PAN * cos(angle), DRIFT_PAN * sin(angle))
-}
-
-/* Where a column at `u` (a fraction of the baked image's width) shows on screen while the drift rests at
-   its start, as a fraction of the screen's width. The shade is baked for that place. */
-internal fun screenXAtRest(u: Float): Float {
-    val rest = driftAt(0f)
-    return 0.5f + (u - 0.5f) * rest.scale + rest.panX
-}
-
-/* The shade the screen shows at `x` with the drift at `phase`: the shade baked into the column that is there. */
-internal fun shownShadeAlpha(x: Float, phase: Float, dim: Float): Float {
-    val move = driftAt(phase)
-    return backdropShadeAlpha(screenXAtRest(0.5f + (x - 0.5f - move.panX) / move.scale), dim)
-}
-
-/* Steps about 12 times a second, sleeping between steps instead of waking every frame: a step moves the soft
-   image by about a pixel, and every frame not drawn is GPU time the TV box keeps. */
-@Composable
-private fun Drift(state: BackdropState, moving: Boolean) {
-    if (!moving) return
-    LaunchedEffect(state) {
-        var last = withFrameNanos { it }
-        while (true) {
-            delay(DRIFT_PAUSE_MILLIS)
-            withFrameNanos { now ->
-                state.drift = (state.drift + (now - last).toFloat() / DRIFT_PERIOD_NANOS) % 1f
-                last = now
-            }
-        }
-    }
-}
+/* Where a column at `u` (a fraction of the baked image's width) shows on screen, as a fraction of the
+   screen's width. The shade is baked for that place. */
+internal fun screenX(u: Float): Float = 0.5f + (u - 0.5f) * IMAGE_SCALE + IMAGE_SHIFT
 
 /* The shade's opacity at a fraction of the screen's width. */
 internal fun backdropShadeAlpha(x: Float, dim: Float): Float {
@@ -331,7 +282,7 @@ internal fun neutralPixels(width: Int, aspect: Float, top: Color, bottom: Color)
 /* The image under the shade at `dim`, opaque. */
 internal fun shaded(art: Pixels, shade: Color, dim: Float): Pixels {
     val over = shade.toArgb()
-    val alphas = FloatArray(art.width) { backdropShadeAlpha(screenXAtRest((it + 0.5f) / art.width), dim) }
+    val alphas = FloatArray(art.width) { backdropShadeAlpha(screenX((it + 0.5f) / art.width), dim) }
     return Pixels(
         IntArray(art.argb.size) { i ->
             val alpha = alphas[i % art.width]
@@ -396,8 +347,8 @@ private fun addChannels(sums: IntArray, argb: Int, sign: Int) {
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ArtBackgroundNowPlayingPreview() = CasaThemePreview { ThemedBackdrop(browsing = false, drifting = false) }
+private fun ArtBackgroundNowPlayingPreview() = CasaThemePreview { ThemedBackdrop(browsing = false) }
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ArtBackgroundBrowsePreview() = CasaThemePreview { ThemedBackdrop(browsing = true, drifting = false) }
+private fun ArtBackgroundBrowsePreview() = CasaThemePreview { ThemedBackdrop(browsing = true) }

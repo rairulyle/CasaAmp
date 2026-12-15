@@ -161,15 +161,6 @@ class ThemeMappingTest {
     private fun roleList(c: CasaColors) = listOf(c.background, c.surface, c.surfaceFocused, c.text, c.textSecondary, c.textTertiary,
         c.accent, c.focus, c.outline, c.track, c.error, c.scrim, c.fill, c.fillFocused)
 
-    @Test
-    fun theBackdropDriftsOnlyWhenAskedWithArtworkAndMotion() {
-        val loading = ArtworkStatus.Loading(previous = null)
-        assertTrue(backdropDrifts(wanted = true, artwork = loading, motion = true))
-        assertFalse(backdropDrifts(wanted = false, artwork = loading, motion = true))
-        assertFalse(backdropDrifts(wanted = true, artwork = ArtworkStatus.None, motion = true))
-        assertFalse(backdropDrifts(wanted = true, artwork = loading, motion = false))
-    }
-
     private fun Color.compositeOverSrgb(below: Color) = Color(
         red = red * alpha + below.red * (1 - alpha),
         green = green * alpha + below.green * (1 - alpha),

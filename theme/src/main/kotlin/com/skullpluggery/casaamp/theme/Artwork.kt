@@ -28,8 +28,7 @@ import kotlinx.coroutines.withContext
 private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.45f, right = 0.9f, bottom = 1f)
 private val centredTextBlockOfArtwork = TextRegion(left = 0.05f, top = 0.45f, right = 0.95f, bottom = 1f)
 
-/* The part of the softened backdrop behind the lyrics: the right half of the screen, with some margin for
-   the drift. */
+/* The part of the softened backdrop behind the lyrics: the right half of the screen, with some margin. */
 private val lyricsSideOfBackdrop = TextRegion(left = 0.4f, top = 0f, right = 1f, bottom = 1f)
 
 @Immutable

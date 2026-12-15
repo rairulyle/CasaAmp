@@ -173,7 +173,7 @@ private val notePath by lazy {
 @Composable
 private fun CoverArtPreview(artUrl: String?) = CasaThemePreview {
     Box(modifier = Modifier.fillMaxSize()) {
-        ThemedBackdrop(browsing = false, drifting = false)
+        ThemedBackdrop(browsing = false)
         CoverArt(artUrl = artUrl, modifier = Modifier.fillMaxHeight().fillMaxWidth(0.52f))
     }
 }

@@ -599,7 +599,7 @@ private fun NowPlayingPreview(
     CasaThemePreview(Themes.default.copy(nowPlaying = nowPlaying)) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
-                ThemedBackdrop(browsing = false, drifting = false)
+                ThemedBackdrop(browsing = false)
                 NowPlayingScreen(
                     state = state,
                     quality = StreamQualityInfo("FLAC", 48000, 24),

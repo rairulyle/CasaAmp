@@ -1,0 +1,139 @@
+package com.skullpluggery.casaamp.ui.common
+
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.model.MediaImage
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.playback.NowPlaying
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+
+val HERO_SETTLE: Duration = 350.milliseconds
+
+/* `kind` leads the line as a word; `parts` follow it, each only when the item carries it. */
+data class HeroDetails(val kind: MediaType?, val parts: List<String>)
+
+data class Hero(val key: String, val name: String, val details: HeroDetails, val largeArt: String, val smallArt: String)
+
+internal fun heroDetails(item: MediaItem): HeroDetails {
+    val artists = item.artistNames.takeIf { it.isNotEmpty() }
+    return when (item.mediaType) {
+        MediaType.ALBUM -> HeroDetails(MediaType.ALBUM, listOfNotNull(artists, item.year?.toString()))
+        MediaType.TRACK -> HeroDetails(MediaType.TRACK, listOfNotNull(artists, item.album?.name?.takeIf { it.isNotEmpty() }))
+        MediaType.PLAYLIST -> HeroDetails(MediaType.PLAYLIST, listOfNotNull(item.owner.takeIf { it.isNotEmpty() }))
+        MediaType.ARTIST, MediaType.RADIO -> HeroDetails(item.mediaType, emptyList())
+        MediaType.FOLDER, MediaType.UNKNOWN -> HeroDetails(null, emptyList())
+    }
+}
+
+fun NowPlaying.hero(): Hero? {
+    if (title.isEmpty()) return null
+    val large = artUrl(ArtSize.S512) ?: return null
+    val small = artUrl(ArtSize.S80) ?: return null
+    return Hero(key = "playing:$large", name = title, details = HeroDetails(null, listOfNotNull(subtitle.takeIf { it.isNotEmpty() })), largeArt = large, smallArt = small)
+}
+
+/* Decides the hero of Home and Library from the card under focus. Nothing happens until focus has rested on a
+   card for HERO_SETTLE, so moving along a shelf loads nothing. `target` is the hero to load; `shown` follows it
+   only once the screen reports its image ready, so the previous hero stays until then (and stays if the image
+   never loads). With no card under focus the hero is the playing track, or nothing. */
+class FocusedItem(
+    private val scope: CoroutineScope,
+    private val artUrl: (MediaImage, ArtSize) -> String?,
+    private val firstTrackArt: suspend (playlist: MediaItem) -> MediaImage?,
+) : FocusReporter {
+    private val _target = MutableStateFlow<Hero?>(null)
+    val target: StateFlow<Hero?> = _target.asStateFlow()
+    private val _shown = MutableStateFlow<Hero?>(null)
+    val shown: StateFlow<Hero?> = _shown.asStateFlow()
+
+    private var focusedItem: MediaItem? = null
+    private var playingHero: Hero? = null
+    private var settling: Job? = null
+    private var followsPlaying = true
+
+    /* Per playlist uri, for the session: its first track's artwork, null when it has none. */
+    private val playlistArt = mutableMapOf<String, MediaImage?>()
+
+    override fun focused(item: MediaItem) {
+        focusedItem = item
+        settle()
+    }
+
+    override fun unfocused(item: MediaItem) {
+        if (focusedItem != item) return
+        focusedItem = null
+        settle()
+    }
+
+    fun playing(hero: Hero?) {
+        playingHero = hero
+        if (followsPlaying && settling?.isActive != true) show(hero)
+    }
+
+    fun ready(hero: Hero) {
+        if (hero == _target.value) _shown.value = hero
+    }
+
+    /* After signing out nothing of the last session is shown or remembered. */
+    fun forget() {
+        settling?.cancel()
+        focusedItem = null
+        followsPlaying = true
+        playlistArt.clear()
+        show(null)
+    }
+
+    private fun settle() {
+        settling?.cancel()
+        settling = scope.launch {
+            delay(HERO_SETTLE)
+            val item = focusedItem
+            followsPlaying = item == null
+            if (item == null) show(playingHero) else heroOf(item)?.let(::show)
+        }
+    }
+
+    private fun show(hero: Hero?) {
+        _target.value = hero
+        if (hero == null) _shown.value = null
+    }
+
+    private suspend fun heroOf(item: MediaItem): Hero? {
+        val art = item.art ?: if (item.mediaType == MediaType.PLAYLIST) playlistFallback(item) else null
+        art ?: return null
+        val large = artUrl(art, ArtSize.S512) ?: return null
+        val small = artUrl(art, ArtSize.S80) ?: return null
+        return Hero(key = item.uri, name = item.name, details = heroDetails(item), largeArt = large, smallArt = small)
+    }
+
+    private suspend fun playlistFallback(playlist: MediaItem): MediaImage? {
+        if (playlist.uri in playlistArt) return playlistArt[playlist.uri]
+        val art = try {
+            firstTrackArt(playlist)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        playlistArt[playlist.uri] = art
+        return art
+    }
+}
+
+/* Cards report focus here on the screens that have a hero; elsewhere nothing is provided and they report nothing. */
+interface FocusReporter {
+    fun focused(item: MediaItem)
+    fun unfocused(item: MediaItem)
+}
+
+val LocalFocusReporter = staticCompositionLocalOf<FocusReporter?> { null }

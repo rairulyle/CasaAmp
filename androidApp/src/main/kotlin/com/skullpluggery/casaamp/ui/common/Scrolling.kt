@@ -22,7 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -189,6 +191,9 @@ private const val TO_TOP_ITEMS = 2
 /* A screen's main list as the frame sees it: whether it is at its top, and a quick way back there. */
 interface ScrollTarget {
     val atTop: Boolean
+
+    /* How much of the first item (row) still shows, from 1 at the top to 0 once it has scrolled away. */
+    val firstItemShown: Float
     suspend fun toTop(animated: Boolean)
 }
 
@@ -208,10 +213,14 @@ private class ListTop(
     private val atTopState: State<Boolean>,
     private val first: () -> Int,
     private val offset: () -> Int,
+    private val firstExtent: () -> Int,
     private val averageExtent: () -> Float,
     private val jump: suspend (Int) -> Unit,
 ) : ScrollTarget {
     override val atTop: Boolean get() = atTopState.value
+
+    override val firstItemShown: Float
+        get() = if (first() > 0) 0f else (1f - offset().toFloat() / firstExtent().coerceAtLeast(1)).coerceIn(0f, 1f)
 
     override suspend fun toTop(animated: Boolean) {
         if (!animated) return jump(0)
@@ -231,15 +240,17 @@ private fun ReportScroll(target: () -> ScrollTarget, key: Any) {
     }
 }
 
-/* Tells the frame this list is the screen's main one, for Back's jump to the top. */
+/* Tells the frame this list is the screen's main one, for Back's jump to the top. `leadExtent`, in pixels,
+   is the part of the first item that counts as its first row, when the item holds more than that. */
 @Composable
-fun ReportScroll(state: LazyListState) = ReportScroll(
+fun ReportScroll(state: LazyListState, leadExtent: (() -> Int)? = null) = ReportScroll(
     target = {
         ListTop(
             state = state,
             atTopState = derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 },
             first = { state.firstVisibleItemIndex },
             offset = { state.firstVisibleItemScrollOffset },
+            firstExtent = leadExtent ?: { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0 },
             averageExtent = {
                 val info = state.layoutInfo
                 info.visibleItemsInfo.takeIf { it.isNotEmpty() }?.let { items -> items.sumOf { it.size }.toFloat() / items.size + info.mainAxisItemSpacing } ?: 0f
@@ -258,6 +269,7 @@ fun ReportScroll(state: LazyGridState) = ReportScroll(
             atTopState = derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 },
             first = { state.firstVisibleItemIndex },
             offset = { state.firstVisibleItemScrollOffset },
+            firstExtent = { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 },
             averageExtent = {
                 val info = state.layoutInfo
                 val columns = info.visibleItemsInfo.map { it.column }.distinct().size.coerceAtLeast(1)
@@ -268,3 +280,10 @@ fun ReportScroll(state: LazyGridState) = ReportScroll(
     },
     key = state,
 )
+
+/* An alpha read only when drawing, such as how much of a list's first row still shows. The layer only scales
+   the alpha of what it holds, so nothing is drawn offscreen, and a change redraws it without recomposing. */
+fun Modifier.drawnWithAlpha(alpha: () -> Float): Modifier = graphicsLayer {
+    this.alpha = alpha()
+    compositingStrategy = CompositingStrategy.ModulateAlpha
+}

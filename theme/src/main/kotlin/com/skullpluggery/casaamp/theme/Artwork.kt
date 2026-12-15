@@ -26,7 +26,6 @@ import kotlinx.coroutines.withContext
    so the details column covers most of its width, and the block sits in its lower half. */
 private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.45f, right = 0.9f, bottom = 1f)
 
-/* What one load of a track's small artwork gives the screens. */
 @Immutable
 internal class ArtworkLook(val backdrop: ImageBitmap, val textLuminance: Float, val palette: ThemeColors)
 

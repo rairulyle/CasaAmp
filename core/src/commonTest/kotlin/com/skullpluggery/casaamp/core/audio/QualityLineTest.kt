@@ -1,0 +1,154 @@
+package com.skullpluggery.casaamp.core.audio
+
+import com.skullpluggery.casaamp.core.model.AudioFormat
+import com.skullpluggery.casaamp.core.model.AudioQuality
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.ProviderMapping
+import com.skullpluggery.casaamp.core.providers.ProviderNames
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+private val PROVIDERS = ProviderNames(
+    mapOf("qobuz--a1" to "Qobuz", "spotify--s" to "Spotify", "filesystem_local--x" to "My Music"),
+    mapOf("qobuz" to "Qobuz", "spotify" to "Spotify", "tidal" to "Tidal"),
+)
+private val OGG_320 = AudioFormat("ogg", 44100, 16, bitRate = 320)
+private val LIVING = setOf("living")
+
+private fun mapping(
+    format: AudioFormat?,
+    instance: String = "qobuz--a1",
+    domain: String = instance.substringBefore("--"),
+    available: Boolean = true,
+    inLibrary: Boolean? = null,
+) = ProviderMapping("id-$instance", domain, instance, available, inLibrary, format)
+
+private fun track(vararg mappings: ProviderMapping) =
+    MediaItem(itemId = "1", mediaType = MediaType.TRACK, providerMappings = mappings.toList())
+
+private fun listed(format: AudioFormat) = listedQualityOf(track(mapping(format)), PROVIDERS)
+
+private fun thisDevice(output: OutputFormat?) = LocalStage(null, output, 100, false)
+
+class QualityLineTest {
+    @Test fun nowPlayingReadsTheStreamNeverTheLibraryLabel() {
+        val spotify = track(mapping(OGG_320, instance = "spotify--s"))
+        val asListed = listedQualityOf(spotify, PROVIDERS)!!
+        assertNull(asListed.tier)
+        assertEquals(FormatParts("OGG", lossless = false, sampleRate = 44100, bitRate = 320), asListed.format)
+
+        val playing = stream(FLAC_16_44).copy(provider = "spotify--s")
+        val line = qualityLineOf(playing, LIVING, null, PROVIDERS)!!
+        assertEquals(QualityTier.LOSSLESS, line.tier)
+        assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), line.format)
+        assertEquals("Spotify", line.sourceName)
+    }
+
+    @Test fun theTierIsTheServersRatingOfThisSpeakersPath() {
+        val mp3Delivery = stream(FLAC_24_96, delivered = AudioFormat("mp3", 44100, 16, bitRate = 320), inputQuality = AudioQuality.HI_RES, outputQuality = AudioQuality.STANDARD)
+        val line = qualityLineOf(mp3Delivery, LIVING, null, PROVIDERS)!!
+        assertNull(line.tier)
+        assertEquals("FLAC", line.format.codec)
+        assertEquals(QualityTier.HI_RES, qualityLineOf(stream(FLAC_24_96, inputQuality = AudioQuality.HI_RES), LIVING, null, PROVIDERS)!!.tier)
+        assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_24_96, outputQuality = AudioQuality.LOSSLESS), LIVING, null, PROVIDERS)!!.tier)
+    }
+
+    @Test fun withoutTheServersRatingTheStreamFormatDecides() {
+        assertEquals(QualityTier.HI_RES, qualityLineOf(stream(FLAC_24_96, withChain = false), LIVING, null, PROVIDERS)!!.tier)
+        assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_16_44, playerIds = listOf("patio")), LIVING, null, PROVIDERS)!!.tier)
+        val unrated = stream(FLAC_24_96, inputQuality = AudioQuality.UNKNOWN)
+        assertEquals(QualityTier.HI_RES, qualityLineOf(unrated, LIVING, null, PROVIDERS)!!.tier)
+    }
+
+    @Test fun lossyStreamsHaveNoTierAndShowTheirBitrate() {
+        val aac = AudioFormat("aac", 44100, 16, bitRate = 256)
+        val line = qualityLineOf(stream(aac, inputQuality = AudioQuality.STANDARD), LIVING, null, PROVIDERS)!!
+        assertNull(line.tier)
+        assertEquals(FormatParts("AAC", lossless = false, sampleRate = 44100, bitRate = 256), line.format)
+    }
+
+    @Test fun onThisDeviceTheTierIsNeverHiResWithoutAHiResOutput() {
+        val hiRes = stream(FLAC_24_96, inputQuality = AudioQuality.HI_RES)
+        fun tier(output: OutputFormat?) = qualityLineOf(hiRes, LIVING, thisDevice(output), PROVIDERS)!!.tier
+        assertEquals(QualityTier.LOSSLESS, tier(OutputFormat(48000, 16, fromDevice = true)))
+        assertEquals(QualityTier.LOSSLESS, tier(OutputFormat(44100, null, fromDevice = false)))
+        assertEquals(QualityTier.LOSSLESS, tier(null))
+        assertEquals(QualityTier.HI_RES, tier(OutputFormat(48000, 24, fromDevice = true)))
+        assertEquals(QualityTier.HI_RES, tier(OutputFormat(96000, 16, fromDevice = true)))
+    }
+
+    @Test fun onThisDeviceTheDepthIsShownOnlyWhenTheOutputKeepsIt() {
+        val hiRes = stream(FLAC_24_44, inputQuality = AudioQuality.HI_RES)
+        fun depth(output: OutputFormat?) = qualityLineOf(hiRes, LIVING, thisDevice(output), PROVIDERS)!!.format.bitDepth
+        assertNull(depth(OutputFormat(48000, 16, fromDevice = true)))
+        assertNull(depth(OutputFormat(48000, null, fromDevice = false)))
+        assertNull(depth(null))
+        assertEquals(24, depth(OutputFormat(48000, 24, fromDevice = true)))
+        assertEquals(44100, qualityLineOf(hiRes, LIVING, thisDevice(OutputFormat(48000, 16, true)), PROVIDERS)!!.format.sampleRate)
+        assertEquals(24, qualityLineOf(hiRes, LIVING, null, PROVIDERS)!!.format.bitDepth)
+    }
+
+    @Test fun theSourceNameIsTheServersOrNothing() {
+        assertEquals("Qobuz", qualityLineOf(stream(), LIVING, null, PROVIDERS)!!.sourceName)
+        assertNull(qualityLineOf(stream().copy(provider = "deezer--d"), LIVING, null, PROVIDERS)!!.sourceName)
+    }
+
+    @Test fun nothingToSayGivesNoLine() {
+        assertNull(qualityLineOf(null, LIVING, null, PROVIDERS))
+        assertNull(qualityLineOf(stream(source = null), LIVING, null, PROVIDERS))
+        assertNull(qualityLineOf(stream(AudioFormat("?", 44100, 16)), LIVING, null, PROVIDERS))
+    }
+
+    @Test fun listedTiersForEachCodecFamily() {
+        listOf("flac", "alac", "wav", "aiff", "wavpack", "ape", "dsf", "s16le", "s24le", "f32le", "pcm").forEach { codec ->
+            assertEquals(QualityTier.LOSSLESS, listed(AudioFormat(codec, 44100, 16))!!.tier, codec)
+        }
+        listOf("mp3", "aac", "ogg", "vorbis", "opus", "m4a", "mp4", "wma", "ac3", "alaw").forEach { codec ->
+            val quality = listed(AudioFormat(codec, 44100, 16, bitRate = 256))!!
+            assertNull(quality.tier, codec)
+            assertEquals(256, quality.format.bitRate, codec)
+            assertNull(quality.format.bitDepth, codec)
+        }
+        assertEquals(QualityTier.LOSSLESS, listed(AudioFormat("ogg", 44100, 16, codecType = "flac"))!!.tier)
+        assertEquals("FLAC", listed(AudioFormat("ogg", 44100, 16, codecType = "flac"))!!.format.codec)
+        assertEquals(FormatParts("PCM", lossless = true, bitDepth = 32, sampleRate = 48000, isFloat = true), listed(AudioFormat("f32le", 48000, 32))!!.format)
+    }
+
+    @Test fun listedHiResThresholds() {
+        assertEquals(QualityTier.LOSSLESS, listed(AudioFormat("flac", 48000, 16))!!.tier)
+        assertEquals(QualityTier.HI_RES, listed(AudioFormat("flac", 44100, 24))!!.tier)
+        assertEquals(QualityTier.HI_RES, listed(AudioFormat("flac", 88200, 16))!!.tier)
+        assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000), listed(FLAC_24_96)!!.format)
+    }
+
+    @Test fun theBestOfSeveralMappingsIsTheOneMusicAssistantPlaysFirst() {
+        val both = track(mapping(OGG_320, instance = "spotify--s"), mapping(FLAC_24_96))
+        val best = listedQualityOf(both, PROVIDERS)!!
+        assertEquals(QualityTier.HI_RES, best.tier)
+        assertEquals("Qobuz", best.sourceName)
+
+        val local = mapping(FLAC_16_44, instance = "filesystem_local--x", domain = "filesystem_local")
+        assertEquals("My Music", listedQualityOf(track(mapping(FLAC_16_44), local), PROVIDERS)!!.sourceName)
+        val inLibrary = mapping(FLAC_16_44, instance = "tidal--t", inLibrary = true)
+        assertEquals("Tidal", listedQualityOf(track(mapping(FLAC_16_44), inLibrary), PROVIDERS)!!.sourceName)
+        assertEquals("Qobuz", listedQualityOf(track(mapping(FLAC_16_44), mapping(FLAC_16_44, instance = "tidal--t")), PROVIDERS)!!.sourceName)
+
+        val unavailable = track(mapping(FLAC_24_96, available = false), mapping(OGG_320, instance = "spotify--s"))
+        assertEquals("Spotify", listedQualityOf(unavailable, PROVIDERS)!!.sourceName)
+    }
+
+    @Test fun itemsWithoutUsableDataGiveNothing() {
+        assertNull(listedQualityOf(track(), PROVIDERS))
+        assertNull(listedQualityOf(track(mapping(null)), PROVIDERS))
+        assertNull(listedQualityOf(track(mapping(AudioFormat())), PROVIDERS))
+        assertNull(listedQualityOf(track(mapping(FLAC_16_44, available = false)), PROVIDERS))
+    }
+
+    @Test fun aListedSourceWithoutAKnownNameStillRates() {
+        val quality = listedQualityOf(track(mapping(FLAC_16_44, instance = "deezer--d")), PROVIDERS)!!
+        assertEquals(QualityTier.LOSSLESS, quality.tier)
+        assertNull(quality.sourceName)
+    }
+}

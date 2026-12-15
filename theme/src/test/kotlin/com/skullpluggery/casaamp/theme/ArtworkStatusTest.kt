@@ -20,8 +20,8 @@ class ArtworkStatusTest {
         override fun prepareToDraw() = Unit
     }
 
-    private val first = ArtworkLook(FakeBitmap, textLuminance = 0.1f, palette = artworkPalette(0xFF336699.toInt()))
-    private val second = ArtworkLook(FakeBitmap, textLuminance = 0.9f, palette = artworkPalette(0xFF993366.toInt()))
+    private val first = ArtworkLook(FakeBitmap, textLuminance = 0.1f, lyricsLuminance = 0.1f, palette = artworkPalette(0xFF336699.toInt()))
+    private val second = ArtworkLook(FakeBitmap, textLuminance = 0.9f, lyricsLuminance = 0.9f, palette = artworkPalette(0xFF993366.toInt()))
 
     @Test
     fun noArtworkIsNone() {

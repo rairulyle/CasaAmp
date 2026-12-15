@@ -39,6 +39,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 internal const val ART_PX = 80
+
+/* How dark the backdrop is behind now playing; browsing dims it more. */
+const val NOW_PLAYING_DIM = 0.35f
 private const val SOFT_PX = 320
 private const val BLUR_PASSES = 3
 private const val BLUR_RADIUS_FRACTION = 0.08f
@@ -183,8 +186,17 @@ internal fun ArtBackdrop(layers: ArtLayers, dim: Float, drifting: Boolean = fals
 
 /* Rebuilt only while the dim animates, between destinations. */
 private fun shadeOver(shade: Color, dim: Float): Brush = Brush.horizontalGradient(
-    *Array(shadeStops.size) { i -> shadeStops[i] to shade.copy(alpha = 1 - (1 - dim) * (1 - shadeAlphas[i])) },
+    *Array(shadeStops.size) { i -> shadeStops[i] to shade.copy(alpha = dimmed(shadeAlphas[i], dim)) },
 )
+
+private fun dimmed(alpha: Float, dim: Float) = 1 - (1 - dim) * (1 - alpha)
+
+/* The shade's opacity at a fraction of the width, as the gradient above draws it. */
+internal fun backdropShadeAlpha(x: Float, dim: Float): Float {
+    val next = shadeStops.indexOfFirst { it >= x }.coerceAtLeast(1)
+    val t = ((x - shadeStops[next - 1]) / (shadeStops[next] - shadeStops[next - 1])).coerceIn(0f, 1f)
+    return dimmed(shadeAlphas[next - 1] + (shadeAlphas[next] - shadeAlphas[next - 1]) * t, dim)
+}
 
 /* At most two images are alive: the one fading in and the one under it. A change during a fade keeps
    whichever of the two shows more. */
@@ -289,11 +301,11 @@ private fun addChannels(sums: IntArray, argb: Int, sign: Int) {
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ArtBackgroundBrightPreview() = ArtBackdrop(rememberArtLayers(previewArt(0xFFF4C0, 0x7FD8FF)), dim = 0.35f)
+private fun ArtBackgroundBrightPreview() = ArtBackdrop(rememberArtLayers(previewArt(0xFFF4C0, 0x7FD8FF)), dim = NOW_PLAYING_DIM)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ArtBackgroundDarkPreview() = ArtBackdrop(rememberArtLayers(previewArt(0x1A0B2E, 0x3B1020)), dim = 0.35f)
+private fun ArtBackgroundDarkPreview() = ArtBackdrop(rememberArtLayers(previewArt(0x1A0B2E, 0x3B1020)), dim = NOW_PLAYING_DIM)
 
 @Preview(device = "id:tv_1080p")
 @Composable
@@ -301,4 +313,4 @@ private fun ArtBackgroundBrowsePreview() = ArtBackdrop(rememberArtLayers(preview
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ArtBackgroundNoArtPreview() = ArtBackdrop(rememberArtLayers(null), dim = 0.35f)
+private fun ArtBackgroundNoArtPreview() = ArtBackdrop(rememberArtLayers(null), dim = NOW_PLAYING_DIM)

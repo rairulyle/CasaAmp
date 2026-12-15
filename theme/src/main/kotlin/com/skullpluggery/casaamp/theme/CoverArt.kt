@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -60,21 +58,22 @@ internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: B
 }
 
 /* Keeps showing the previous track's image until the new one has loaded, then crossfades, so a track
-   change never leaves the artwork empty. A track with no artwork takes this out of composition, which
-   forgets the previous image. */
+   change never leaves the artwork empty. The previous image is kept per fade, so a change between the
+   centred and the side cover never shows the other one's fade. A track with no artwork takes this out of
+   composition, which forgets the previous images. */
 @Composable
 internal fun HeldArtwork(url: String, modifier: Modifier = Modifier, fade: CoverFade? = null) {
     val context = LocalContext.current
-    var shown by remember { mutableStateOf<MemoryCache.Key?>(null) }
+    val shown = remember { mutableStateMapOf<CoverFade?, MemoryCache.Key>() }
     AsyncImage(
         model = remember(url, fade) {
-            ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(shown).crossfade(true)
+            ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(shown[fade]).crossfade(true)
                 .apply { fade?.let { transformations(it) } }
                 .build()
         },
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        onSuccess = { shown = it.result.memoryCacheKey },
+        onSuccess = { result -> result.result.memoryCacheKey?.let { shown[fade] = it } },
         modifier = modifier,
     )
 }

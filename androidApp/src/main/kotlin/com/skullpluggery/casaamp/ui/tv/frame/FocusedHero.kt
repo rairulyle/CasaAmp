@@ -53,18 +53,18 @@ val LocalHero = staticCompositionLocalOf<() -> Hero?> { { null } }
    scroll there redraws it without recomposing. Kept composed on other screens, undrawn, so coming back
    shows it at once. */
 @Composable
-fun FocusedHeroImage(target: Hero?, visible: Boolean, onShown: (url: String) -> Unit) {
+fun FocusedHeroImage(target: Hero?, shown: Hero?, visible: Boolean, onLoaded: (url: String) -> Unit) {
     val frame = LocalFrame.current
     Box(
         modifier = Modifier.fillMaxSize().drawnWithAlpha { if (visible) frame.contentScroll?.target?.firstItemShown ?: 1f else 0f },
     ) {
-        target?.let { hero ->
-            HeroArt(
-                artUrl = hero.largeArt,
-                onShown = onShown,
-                modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT),
-            )
-        }
+        HeroArt(
+            targetUrl = target?.largeArt,
+            shownUrl = shown?.largeArt,
+            barBand = frame.barHeight,
+            onLoaded = onLoaded,
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT),
+        )
     }
 }
 
@@ -132,7 +132,7 @@ private fun HeroPreview(spec: ThemeSpec, hero: Hero?) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
                 ThemedBackdrop(browsing = true)
-                FocusedHeroImage(target = hero?.takeIf { it.largeArt.isNotEmpty() }, visible = true, onShown = {})
+                FocusedHeroImage(target = hero, shown = hero, visible = true, onLoaded = {})
                 HeroText(hero = hero, height = previewTextHeight(), modifier = Modifier.padding(start = CasaSpace.edgeHorizontal))
             }
         }

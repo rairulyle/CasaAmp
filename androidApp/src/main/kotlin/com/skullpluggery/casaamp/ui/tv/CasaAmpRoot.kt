@@ -266,7 +266,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onT
                 preloadArtwork(context, small)
                 heroes.focused.coloursReady(small)
             }
-            FocusedHeroImage(target = heroTarget, visible = top in heroScreens, onShown = heroes.focused::ready)
+            val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
+            FocusedHeroImage(target = heroTarget, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready)
             SignedInNavigation(backStack, playback, lyrics, heroes, panelOpen = panel != null, openPanel = openPanel)
             if (top is Destination && top != Destination.NowPlaying) BarArea(backStack.sectionOf(top), playback, frame, onPress)
             QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)

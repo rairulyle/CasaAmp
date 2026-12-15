@@ -32,6 +32,15 @@ class PreferencesTest {
         assertEquals("vinyl", Preferences(settings).theme.value)
     }
 
+    @Test fun matchOutputDefaultsOnAndIsStored() {
+        val preferences = Preferences(settings)
+        assertEquals(true, preferences.matchOutput.value)
+        preferences.setMatchOutput(false)
+        assertEquals(false, preferences.matchOutput.value)
+        assertEquals(false, settings.getBooleanOrNull("match_output"))
+        assertEquals(false, Preferences(settings).matchOutput.value)
+    }
+
     @Test fun themeDefaultsToGlass() = assertEquals("glass", Preferences(settings).theme.value)
 
     @Test fun themeIsStored() {

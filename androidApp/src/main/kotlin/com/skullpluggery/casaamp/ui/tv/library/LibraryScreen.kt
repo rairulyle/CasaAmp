@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -361,7 +362,10 @@ private fun TrackList(
 private fun SkeletonGrid() {
     val pulse by rememberSkeletonPulse()
     Column(
-        modifier = Modifier.padding(CasaSpace.control).graphicsLayer { alpha = pulse },
+        modifier = Modifier.padding(CasaSpace.control).graphicsLayer {
+            alpha = pulse
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        },
         verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
     ) {
         repeat(SKELETON_GRID_ROWS) {

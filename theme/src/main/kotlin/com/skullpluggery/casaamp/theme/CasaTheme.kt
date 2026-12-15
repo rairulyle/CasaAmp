@@ -32,14 +32,16 @@ internal fun casaShapes(shapes: ThemeShapes) = CasaShapes(
     pill = CircleShape,
 )
 
-/* `seed` is the artwork's colour for a palette taken from the artwork, null for its fallback. */
 @Immutable
-internal class ThemeValues(val spec: ThemeSpec, seed: Int?) {
-    val colors = casaColors(spec.paletteColors(seed), spec.surface)
+internal class ThemeLook(val spec: ThemeSpec) {
     val shapes = casaShapes(spec.shapes)
 }
 
-private val LocalCasaTheme = compositionLocalOf { ThemeValues(Themes.default, seed = null) }
+internal fun themeColors(spec: ThemeSpec, seed: Int?): CasaColors = casaColors(spec.paletteColors(seed), spec.surface)
+
+/* Apart, so a palette that changes with the track recomposes only what reads colours. */
+private val LocalThemeLook = compositionLocalOf { ThemeLook(Themes.default) }
+private val LocalCasaColors = compositionLocalOf { themeColors(Themes.default, seed = null) }
 
 /* The one thing glass blurs: the backdrop, painted once behind every signed-in screen. Null when nothing blurs. */
 internal val LocalBackdropSource = staticCompositionLocalOf<HazeState?> { null }
@@ -53,10 +55,12 @@ fun CasaTheme(spec: ThemeSpec, artUrl: String?, reduceEffects: Boolean, content:
     val effects = remember(reduceEffects) { effectsFor(Build.VERSION.SDK_INT, reduceEffects) }
     val artwork = rememberArtwork(artUrl)
     val seed = paletteSeed(spec.palette, artwork)
-    val values = remember(spec, seed) { ThemeValues(spec, seed) }
+    val look = remember(spec) { ThemeLook(spec) }
+    val colors = remember(spec, seed) { themeColors(spec, seed) }
     CompositionLocalProvider(
         LocalEffects provides effects,
-        LocalCasaTheme provides values,
+        LocalThemeLook provides look,
+        LocalCasaColors provides colors,
         LocalArtwork provides artwork,
         LocalBackdropSource provides if (recordsBackdrop(spec.surface, effects)) rememberHazeState(blurEnabled = true) else null,
         content = content,
@@ -65,11 +69,11 @@ fun CasaTheme(spec: ThemeSpec, artUrl: String?, reduceEffects: Boolean, content:
 
 object CasaTheme {
     val spec: ThemeSpec
-        @Composable @ReadOnlyComposable get() = LocalCasaTheme.current.spec
+        @Composable @ReadOnlyComposable get() = LocalThemeLook.current.spec
 
     val colors: CasaColors
-        @Composable @ReadOnlyComposable get() = LocalCasaTheme.current.colors
+        @Composable @ReadOnlyComposable get() = LocalCasaColors.current
 
     val shapes: CasaShapes
-        @Composable @ReadOnlyComposable get() = LocalCasaTheme.current.shapes
+        @Composable @ReadOnlyComposable get() = LocalThemeLook.current.shapes
 }

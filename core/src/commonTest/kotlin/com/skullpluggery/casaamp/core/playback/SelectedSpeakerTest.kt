@@ -236,6 +236,30 @@ class SelectedSpeakerTest {
         assertTrue(seen.last()!!.shuffle)
     }
 
+    @Test fun trackRefOnlyForTracks() = runTest {
+        val speaker = speaker()
+        val seen = mutableListOf<NowPlaying?>()
+        backgroundScope.launch { speaker.nowPlaying.collect { seen += it } }
+        runCurrent()
+        assertEquals("2" to "library", speaker.nowPlaying.value?.trackRef)
+        event("player_updated", "living", Fixtures.LIVING_ROOM.replace("\"volume_level\":35", "\"volume_level\":40"))
+        event("queue_time_updated", "living", "41.0")
+        assertEquals(1, seen.size)
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace(Fixtures.CURRENT_ITEM, Fixtures.RADIO_ITEM))
+        assertNull(speaker.nowPlaying.value?.trackRef)
+        val radioMedia = Fixtures.CURRENT_ITEM.replace("\"media_type\":\"track\",\"provider_mappings\"", "\"media_type\":\"radio\",\"provider_mappings\"")
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace(Fixtures.CURRENT_ITEM, radioMedia))
+        assertEquals("Neon Rain", speaker.nowPlaying.value?.title)
+        assertNull(speaker.nowPlaying.value?.trackRef)
+    }
+
+    @Test fun trackRefIsNullWithoutAQueueItem() = runTest {
+        queuesJson = "[${Fixtures.EMPTY_QUEUE}]"
+        val nowPlaying = speaker().nowPlaying.value!!
+        assertEquals("Neon Rain", nowPlaying.title)
+        assertNull(nowPlaying.trackRef)
+    }
+
     @Test fun nowPlayingFromCurrentMediaWhenNoQueueItem() = runTest {
         queuesJson = "[${Fixtures.EMPTY_QUEUE}]"
         val nowPlaying = speaker().nowPlaying.value!!

@@ -43,6 +43,7 @@ private fun nowPlaying(
     canSeek = canSeek,
     hasQueue = hasQueue,
     audioFormat = null,
+    trackRef = null,
 )
 
 class MaSessionPlayerStateTest {

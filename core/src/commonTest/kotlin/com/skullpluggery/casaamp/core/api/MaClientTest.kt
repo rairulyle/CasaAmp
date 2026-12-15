@@ -58,6 +58,16 @@ class MaClientTest {
         assertEquals("wss://other.example.com/ws", server.openedUrls.last())
     }
 
+    @Test fun callForAnotherAddressIsNeverSent() = runTest {
+        server.on("auth") { Reply.Ok(JsonNull) }
+        val client = connectedClient()
+        client.awaitConnected()
+        assertFailsWith<NotConnectedException> { client.call("auth", null, baseUrl = "https://other.example.com") }
+        assertTrue(server.received.isEmpty())
+        assertEquals(JsonNull, client.call("auth", null, baseUrl = "https://music.example.com"))
+        assertEquals(1, server.received.size)
+    }
+
     @Test fun callReturnsResult() = runTest {
         server.on("players/all") { Reply.Ok(buildJsonArray { add("p1") }) }
         val client = connectedClient()

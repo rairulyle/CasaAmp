@@ -78,6 +78,7 @@ class MaClient(
        call registered before a drop is always failed by it and a call made after sees no socket. */
     private val lock = Mutex()
     private var open: MaSocket? = null
+    private var openBaseUrl: String? = null
     private val pending = mutableMapOf<String, PendingCall>()
 
     init {
@@ -96,11 +97,13 @@ class MaClient(
         desired.value = null
     }
 
-    suspend fun call(command: String, args: JsonObject? = null): JsonElement? =
-        (exchange(command, args, callTimeout) {} ?: throw NotConnectedException()).result
+    /* With `baseUrl`, the call is sent only on a connection opened for that address; this is what
+       keeps a token from reaching a server the user did not ask for while the address changes. */
+    suspend fun call(command: String, args: JsonObject? = null, baseUrl: String? = null): JsonElement? =
+        (exchange(command, args, callTimeout, baseUrl) {} ?: throw NotConnectedException()).result
 
     suspend fun verify(timeout: Duration = 3.seconds): Boolean = try {
-        exchange("time", null, timeout) { socket -> runCatching { socket.close() } } != null
+        exchange("time", null, timeout, baseUrl = null) { socket -> runCatching { socket.close() } } != null
     } catch (_: MaException) {
         true
     } catch (_: NotConnectedException) {
@@ -114,12 +117,14 @@ class MaClient(
         command: String,
         args: JsonObject?,
         timeout: Duration,
+        baseUrl: String?,
         onSilence: suspend (MaSocket) -> Unit,
     ): Answer? {
         val messageId = Uuid.random().toString()
         val reply = CompletableDeferred<JsonElement?>()
-        val socket = lock.withLock { open?.also { pending[messageId] = PendingCall(reply) } }
-            ?: throw NotConnectedException()
+        val socket = lock.withLock {
+            open?.takeIf { baseUrl == null || baseUrl == openBaseUrl }?.also { pending[messageId] = PendingCall(reply) }
+        } ?: throw NotConnectedException()
         try {
             val answer = withTimeoutOrNull(timeout) {
                 sendOrFail(socket, encodeCommand(messageId, command, args))
@@ -168,7 +173,10 @@ class MaClient(
                     frames.cancel()
                     return@coroutineScope
                 }
-                lock.withLock { open = socket }
+                lock.withLock {
+                    open = socket
+                    openBaseUrl = address.baseUrl
+                }
                 connected = true
                 _state.value = ConnectionState.Connected(hello.server, ++seq, address.baseUrl)
                 frames.receiveAsFlow().collect(::dispatch)
@@ -179,6 +187,7 @@ class MaClient(
             withContext(NonCancellable) {
                 lock.withLock {
                     open = null
+                    openBaseUrl = null
                     pending.values.forEach { it.reply.completeExceptionally(NotConnectedException()) }
                     pending.clear()
                 }

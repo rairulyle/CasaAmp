@@ -340,6 +340,7 @@ private fun SettingsRoute() {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
     val theme by viewModel.theme.collectAsStateWithLifecycle()
+    val matchOutput by viewModel.matchOutput.collectAsStateWithLifecycle()
     SettingsScreen(
         state = state,
         signingOut = signingOut,
@@ -347,6 +348,8 @@ private fun SettingsRoute() {
         themes = viewModel.themes,
         theme = theme,
         onChooseTheme = viewModel::chooseTheme,
+        matchOutput = matchOutput,
+        onMatchOutputChange = viewModel::setMatchOutput,
     )
 }
 

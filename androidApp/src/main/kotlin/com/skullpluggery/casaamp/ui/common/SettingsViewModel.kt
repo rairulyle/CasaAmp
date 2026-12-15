@@ -29,6 +29,10 @@ class SettingsViewModel(private val session: MaSession, private val preferences:
 
     fun chooseTheme(id: String) = preferences.setTheme(id)
 
+    val matchOutput: StateFlow<Boolean> = preferences.matchOutput
+
+    fun setMatchOutput(on: Boolean) = preferences.setMatchOutput(on)
+
     fun signOut() {
         if (_signingOut.value) return
         _signingOut.value = true

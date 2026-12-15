@@ -135,6 +135,10 @@
     <string name="settings_signing_out">Signing out…</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_current">Current theme</string>
+    <string name="settings_match_output">Match this TV\'s audio output</string>
+    <string name="settings_match_output_help">On: music arrives in the format this TV can play. Turn off if the sound is wrong.</string>
+    <string name="settings_on">On</string>
+    <string name="settings_off">Off</string>
     <string name="theme_glass_description">Frosted panels over the artwork</string>
     <string name="theme_vinyl_description">A spinning record on now playing</string>
     <string name="theme_material_you_description">Colours from the artwork</string>

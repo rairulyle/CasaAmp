@@ -4,31 +4,28 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -37,25 +34,27 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
 private val blurRadius = 24.dp
+private const val BLUR_INPUT_SCALE = 0.5f
 
 /* The one thing glass blurs: the art background, painted once behind every signed-in screen. */
 val LocalGlassSource = staticCompositionLocalOf<HazeState?> { null }
 
-/* Live blur of the background where effects allow it, otherwise the `fallback` fill. `tint` is
-   laid over the blur, so text on the glass stays readable over bright artwork. */
+/* Live blur of the background where effects allow it, under a dark tint that keeps text on the glass
+   readable over bright artwork; otherwise the opaque panel fill, so nothing behind shows through. The blur
+   samples the background at half resolution. */
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun GlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RectangleShape,
-    tint: Color = CasaColors.glassTint,
-    fallback: Color = CasaColors.glassFallback,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val source = LocalGlassSource.current
+    val style = remember { HazeStyle(tint = HazeTint(CasaColors.glassTint), blurRadius = blurRadius) }
     val surface = if (LocalEffects.current.blur && source != null) {
-        Modifier.clip(shape).hazeEffect(source, HazeStyle(tint = HazeTint(tint), blurRadius = blurRadius))
+        Modifier.clip(shape).hazeEffect(source, style) { inputScale = HazeInputScale.Fixed(BLUR_INPUT_SCALE) }
     } else {
-        Modifier.background(fallback, shape)
+        Modifier.background(CasaColors.glassFallback, shape)
     }
     Box(modifier = modifier) {
         // A sibling, not a clip on the content: a focused control scales past the glass and its ring must not be cut.
@@ -78,11 +77,7 @@ private fun GlassPreview(blur: Boolean) {
                 ArtBackdrop(art = previewArt(0xF97316, 0x1E1B4B), dim = 0.35f, modifier = Modifier.glassSource(source, blur))
                 CompositionLocalProvider(LocalGlassSource provides source) {
                     Row(modifier = Modifier.fillMaxSize()) {
-                        Column(modifier = Modifier.weight(1f).padding(CasaSpace.edgeHorizontal)) {
-                            GlassSurface(shape = CircleShape, tint = CasaColors.controlGlassTint, fallback = CasaColors.controlGlassFallback) {
-                                CasaIconButton(icon = Icons.Rounded.Speaker, contentDescription = "", onClick = {}, size = 52.dp, iconSize = 26.dp)
-                            }
-                        }
+                        Spacer(modifier = Modifier.weight(1f))
                         GlassSurface(modifier = Modifier.weight(0.7f).padding(vertical = CasaSpace.edgeVertical), shape = CasaSpace.panelShape) {
                             Text(
                                 text = if (blur) "Glass (blur)" else "Glass (scrim)",

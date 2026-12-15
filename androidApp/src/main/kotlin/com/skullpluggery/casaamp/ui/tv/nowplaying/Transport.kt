@@ -1,6 +1,9 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -21,7 +24,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
-import com.skullpluggery.casaamp.ui.common.effects.GlassSurface
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 
@@ -77,6 +79,7 @@ private fun TransportButton(
     modifier: Modifier = Modifier,
 ) = GlassIconButton(icon, stringResource(label), onClick, size, iconSize, modifier)
 
+// No live blur behind a control: it sits on an already soft image, and blurring it again costs a pass per frame.
 @Composable
 internal fun GlassIconButton(
     icon: ImageVector,
@@ -86,6 +89,10 @@ internal fun GlassIconButton(
     iconSize: Dp,
     modifier: Modifier = Modifier,
     tint: Color? = null,
-) = GlassSurface(shape = CasaSpace.pillShape, tint = CasaColors.controlGlassTint, fallback = CasaColors.controlGlassFallback) {
+) = Box(
+    modifier = Modifier
+        .background(CasaColors.controlGlass, CasaSpace.pillShape)
+        .border(CasaSpace.hairline, CasaColors.glassEdge, CasaSpace.pillShape),
+) {
     CasaIconButton(icon, contentDescription, onClick, size, iconSize, modifier, tint = tint)
 }

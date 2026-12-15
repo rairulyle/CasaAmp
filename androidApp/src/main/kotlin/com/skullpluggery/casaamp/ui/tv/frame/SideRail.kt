@@ -55,6 +55,7 @@ import com.skullpluggery.casaamp.ui.tv.nav.Destination
 val RailCollapsedWidth = 96.dp
 private val railStart = CasaSpace.large
 private val railIconSize = 24.dp
+private const val SCRIM_STEP = 4
 
 private class RailItem(val destination: Destination, val icon: ImageVector, @StringRes val label: Int)
 
@@ -76,16 +77,19 @@ fun SideRail(
     var railWidth by remember { mutableIntStateOf(0) }
     Box(modifier = modifier.fillMaxHeight()) {
         AnimatedVisibility(visible = expanded, enter = fadeIn(), exit = fadeOut()) {
-            val opaqueUntil = railWidth + with(LocalDensity.current) { railStart.toPx() }
+            val start = with(LocalDensity.current) { railStart.toPx() }
+            val railEnd = railWidth + start
+            /* A short step from the rail's dark to the scrim, then flat: a long gradient between two
+               near-blacks shows bands. */
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.horizontalGradient(
-                            0f to CasaColors.background,
-                            0.3f to CasaColors.background.copy(alpha = 0.9f),
-                            1f to CasaColors.background.copy(alpha = 0.6f),
-                            startX = opaqueUntil,
+                            0f to CasaColors.scrimStrong,
+                            1f to CasaColors.scrim,
+                            startX = railEnd,
+                            endX = railEnd + SCRIM_STEP * start,
                         ),
                     ),
             )

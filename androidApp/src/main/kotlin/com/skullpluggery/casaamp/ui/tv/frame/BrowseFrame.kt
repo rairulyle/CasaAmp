@@ -86,7 +86,6 @@ fun BrowseFrame(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CasaColors.background)
             .onPreviewKeyEvent { event ->
                 when (event.type) {
                     KeyEventType.KeyDown -> {

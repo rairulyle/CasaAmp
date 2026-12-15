@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -15,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -24,6 +26,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
+import androidx.tv.material3.SurfaceDefaults
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -40,6 +43,7 @@ import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.TrackActions
+import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
@@ -71,7 +75,7 @@ private fun fade(): ContentTransform =
 fun CasaAmpRoot() {
     val session = koinInject<MaSession>()
     val state by session.state.collectAsStateWithLifecycle()
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Surface(modifier = Modifier.fillMaxSize(), colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
         /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
            provider, which clears every entry's ViewModels: nothing browsed survives into the next session. */
         if (state is SessionState.SignedOut) ConnectRoute() else SignedInRoot()
@@ -131,7 +135,8 @@ private fun SignedInRoot() {
             returnFocus = emptyList()
         }
     }
-    Box(modifier = Modifier.fillMaxSize()) {
+    // The one background behind every signed-in screen: frames, screens and the rail draw none of their own.
+    Box(modifier = Modifier.fillMaxSize().background(CasaColors.background)) {
         SignedInNavigation(playback, panelOpen = panel != null, openPanel = openPanel)
         QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
         SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)

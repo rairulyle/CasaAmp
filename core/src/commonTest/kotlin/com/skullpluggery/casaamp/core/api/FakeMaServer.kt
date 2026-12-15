@@ -26,14 +26,22 @@ class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
     var sendHangs = false
     var openCount = 0
     val received = mutableListOf<JsonObject>()
+    val receivedAt = mutableListOf<Pair<String, JsonObject>>()
     val openedUrls = mutableListOf<String>()
+    val refusedUrls = mutableSetOf<String>()
+    val helloAt = mutableMapOf<String, String?>()
     val openSocketCount get() = sockets.count { !it.closed }
     private val sockets = mutableListOf<FakeSocket>()
     private val handlers = mutableMapOf<String, (JsonObject?) -> Reply>()
+    private val handlersAt = mutableMapOf<Pair<String, String>, (JsonObject?) -> Reply>()
     private var current: FakeSocket? = null
 
     fun on(command: String, handler: (args: JsonObject?) -> Reply) {
         handlers[command] = handler
+    }
+
+    fun onAt(url: String, command: String, handler: (args: JsonObject?) -> Reply) {
+        handlersAt[url to command] = handler
     }
 
     suspend fun push(text: String) = checkNotNull(current) { "no open socket" }.frames.send(text)
@@ -49,15 +57,15 @@ class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
     override suspend fun open(url: String): MaSocket {
         openCount++
         openedUrls += url
-        if (refuse) throw IllegalStateException("connection refused")
-        return FakeSocket().also { socket ->
+        if (refuse || url in refusedUrls) throw IllegalStateException("connection refused")
+        return FakeSocket(url).also { socket ->
             current = socket
             sockets += socket
-            helloJson?.let(socket.frames::trySend)
+            (if (url in helloAt) helloAt[url] else helloJson)?.let(socket.frames::trySend)
         }
     }
 
-    private inner class FakeSocket : MaSocket {
+    private inner class FakeSocket(private val url: String) : MaSocket {
         val frames = Channel<String>(Channel.UNLIMITED)
         var closed = false
         override val incoming: Flow<String> = frames.receiveAsFlow()
@@ -67,9 +75,10 @@ class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
             if (sendHangs) awaitCancellation()
             val frame = maJson.parseToJsonElement(text).jsonObject
             received += frame
+            receivedAt += url to frame
             val messageId = frame.getValue("message_id").jsonPrimitive.content
             val command = frame.getValue("command").jsonPrimitive.content
-            val handler = handlers[command] ?: { Reply.Fail(12, "unknown command") }
+            val handler = handlersAt[url to command] ?: handlers[command] ?: { Reply.Fail(12, "unknown command") }
             replyFrames(messageId, handler(frame["args"] as? JsonObject)).forEach { frames.send(it) }
         }
 

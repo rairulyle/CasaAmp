@@ -77,12 +77,23 @@ sealed interface SignInResult {
     data class Failed(val error: SignInError) : SignInResult
 }
 
+enum class ChangeAddressError { INVALID_ADDRESS, UNREACHABLE, SERVER_TOO_OLD, NOT_ACCEPTED, NOT_SIGNED_IN, BUSY }
+
+sealed interface ChangeAddressResult {
+    data object Success : ChangeAddressResult
+    data class Failed(val error: ChangeAddressError) : ChangeAddressResult
+}
+
 private val connectTimeout = 10.seconds
 private val readyTimeout = 10.seconds
 private val logoutTimeout = 5.seconds
 private val tokenRejectedCodes = setOf(20, 23)
 
 private class SignInFailure(val error: SignInError) : Exception()
+
+private class ChangeAddressFailure(val error: ChangeAddressError) : Exception()
+
+private fun failed(error: ChangeAddressError) = ChangeAddressResult.Failed(error)
 
 private val StoredSession.prefill get() = Prefill(baseUrl, username)
 
@@ -102,10 +113,14 @@ class MaSession(
     private val lock = Mutex()
     private val busy = Mutex()
 
+    /* While a new address is checked, the session keeps showing the old server and nothing but
+       the check talks to the new one: its token goes out only once, in the check's own `auth`. */
+    private val checkingAddress = MutableStateFlow(false)
+
     init {
         scope.launch {
-            combine(client.state, current, ::Pair).collectLatest { (connection, session) ->
-                if (session?.token != null) follow(connection, session)
+            combine(client.state, current, checkingAddress, ::Triple).collectLatest { (connection, session, checking) ->
+                if (!checking && session?.token != null) follow(connection, session)
             }
         }
     }
@@ -135,13 +150,28 @@ class MaSession(
         }
     }
 
+    suspend fun changeAddress(input: String): ChangeAddressResult {
+        if (!busy.tryLock()) return failed(ChangeAddressError.BUSY)
+        try {
+            val session = lock.withLock { current.value } ?: return failed(ChangeAddressError.NOT_SIGNED_IN)
+            val address = ServerAddress.parse(input) ?: return failed(ChangeAddressError.INVALID_ADDRESS)
+            if (address.baseUrl == session.baseUrl) return ChangeAddressResult.Success
+            return switchTo(address, session)
+        } finally {
+            busy.unlock()
+        }
+    }
+
+    /* A sign-out never waits, but holding `busy` while it runs keeps an address change from starting meanwhile. */
     suspend fun signOut() {
+        val holdsBusy = busy.tryLock()
         try {
             withTimeoutOrNull(logoutTimeout) { client.call("auth/logout") }
         } catch (_: MaException) {
         } catch (_: NotConnectedException) {
         } finally {
             withContext(NonCancellable) { lock.withLock { endSession(current.value ?: store.load()) } }
+            if (holdsBusy) busy.unlock()
         }
     }
 
@@ -211,25 +241,80 @@ class MaSession(
         }
     }
 
-    private suspend fun follow(connection: ConnectionState, session: StoredSession) {
-        if (connection is ConnectionState.Connected) {
-            authenticate(connection, session)
-        } else {
-            publish(session) { SessionState.Connecting(session.baseUrl, session.username, lastServer()) }
+    private suspend fun switchTo(address: ServerAddress, session: StoredSession): ChangeAddressResult {
+        val previous = checkNotNull(ServerAddress.parse(session.baseUrl))
+        checkingAddress.value = true
+        client.connect(address)
+        val connected = try {
+            withTimeoutOrNull(connectTimeout) { tryAddress(address, checkNotNull(session.token)) }
+                ?: throw ChangeAddressFailure(ChangeAddressError.UNREACHABLE)
+        } catch (e: ChangeAddressFailure) {
+            return revert(session, previous, e.error)
+        } catch (e: Throwable) {
+            revert(session, previous, ChangeAddressError.UNREACHABLE)
+            throw e
+        }
+        return withContext(NonCancellable) {
+            lock.withLock {
+                val signedIn = current.value === session
+                if (signedIn) {
+                    val moved = session.copy(baseUrl = address.baseUrl)
+                    store.save(moved)
+                    current.value = moved
+                    _state.value = SessionState.Ready(connected.server, moved.username, connected.seq, moved.baseUrl)
+                }
+                checkingAddress.value = false
+                if (signedIn) ChangeAddressResult.Success else failed(ChangeAddressError.NOT_SIGNED_IN)
+            }
         }
     }
+
+    private suspend fun tryAddress(address: ServerAddress, token: String): ConnectionState.Connected {
+        val connected = client.state.filterIsInstance<ConnectionState.Connected>().first { it.baseUrl == address.baseUrl }
+        if (!isServerSupported(connected.server)) throw ChangeAddressFailure(ChangeAddressError.SERVER_TOO_OLD)
+        try {
+            client.call("auth", authArgs(token), baseUrl = address.baseUrl)
+        } catch (_: MaException) {
+            throw ChangeAddressFailure(ChangeAddressError.NOT_ACCEPTED)
+        } catch (_: NotConnectedException) {
+            throw ChangeAddressFailure(ChangeAddressError.UNREACHABLE)
+        }
+        return connected
+    }
+
+    private suspend fun revert(session: StoredSession, previous: ServerAddress, error: ChangeAddressError) =
+        withContext(NonCancellable) {
+            lock.withLock {
+                val signedIn = current.value === session
+                if (signedIn) client.connect(previous)
+                checkingAddress.value = false
+                failed(if (signedIn) error else ChangeAddressError.NOT_SIGNED_IN)
+            }
+        }
+
+    private fun authArgs(token: String?) = buildJsonObject {
+        put("token", token)
+        put("device_name", deviceName)
+    }
+
+    private suspend fun follow(connection: ConnectionState, session: StoredSession) {
+        when {
+            connection !is ConnectionState.Connected ->
+                publish(session) { SessionState.Connecting(session.baseUrl, session.username, lastServer()) }
+            connection.baseUrl != session.baseUrl -> Unit
+            isReadyOn(connection) -> Unit
+            else -> authenticate(connection, session)
+        }
+    }
+
+    private fun isReadyOn(connection: ConnectionState.Connected) =
+        (_state.value as? SessionState.Ready)?.let { it.seq == connection.seq && it.baseUrl == connection.baseUrl } == true
 
     private suspend fun authenticate(connection: ConnectionState.Connected, session: StoredSession) {
         var attempt = 0
         while (true) {
             try {
-                client.call(
-                    "auth",
-                    buildJsonObject {
-                        put("token", session.token)
-                        put("device_name", deviceName)
-                    },
-                )
+                client.call("auth", authArgs(session.token), baseUrl = session.baseUrl)
                 publish(session) { SessionState.Ready(connection.server, session.username, connection.seq, session.baseUrl) }
                 return
             } catch (e: MaException) {

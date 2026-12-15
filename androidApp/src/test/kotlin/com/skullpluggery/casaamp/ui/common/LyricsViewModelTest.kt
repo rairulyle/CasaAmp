@@ -1,0 +1,119 @@
+package com.skullpluggery.casaamp.ui.common
+
+import com.skullpluggery.casaamp.core.lyrics.LyricLine
+import com.skullpluggery.casaamp.core.lyrics.Lyrics
+import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+private fun track(id: String) = previewNowPlaying.copy(title = "Track $id", trackRef = id to "library")
+
+private fun syncedFor(id: String) = Lyrics.Synced(listOf(LyricLine(0, "line of $id")))
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LyricsViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val nowPlaying = MutableStateFlow<NowPlaying?>(null)
+    private val calls = mutableListOf<String>()
+    private val pending = mutableMapOf<String, CompletableDeferred<Lyrics>>()
+
+    @BeforeTest
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun TestScope.viewModel(answerAtOnce: Boolean = true) = LyricsViewModel(
+        nowPlaying = nowPlaying,
+        fetch = { itemId, _ ->
+            calls += itemId
+            if (answerAtOnce) syncedFor(itemId) else pending.getOrPut(itemId) { CompletableDeferred() }.await()
+        },
+    ).also { runCurrent() }
+
+    private fun TestScope.play(id: String?) {
+        nowPlaying.value = id?.let(::track)
+        runCurrent()
+    }
+
+    @Test
+    fun loadsLyricsForTheCurrentTrack() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        play("a")
+        assertEquals(syncedFor("a"), viewModel.lyrics.value)
+        assertTrue(viewModel.hasLyrics.value)
+    }
+
+    @Test
+    fun clearsImmediatelyOnTrackChange() = runTest(dispatcher) {
+        val viewModel = viewModel(answerAtOnce = false)
+        play("a")
+        pending.getValue("a").complete(syncedFor("a"))
+        runCurrent()
+        play("b")
+        assertEquals(Lyrics.None, viewModel.lyrics.value)
+    }
+
+    @Test
+    fun slowLyricsOfPreviousTrackNeverShow() = runTest(dispatcher) {
+        val viewModel = viewModel(answerAtOnce = false)
+        play("a")
+        play("b")
+        pending.getValue("b").complete(syncedFor("b"))
+        runCurrent()
+        pending.getValue("a").complete(syncedFor("a"))
+        runCurrent()
+        assertEquals(syncedFor("b"), viewModel.lyrics.value)
+    }
+
+    @Test
+    fun noTrackGivesNone() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        play("a")
+        play(null)
+        assertEquals(Lyrics.None, viewModel.lyrics.value)
+        assertFalse(viewModel.hasLyrics.value)
+        nowPlaying.value = previewNowPlaying.copy(trackRef = null)
+        runCurrent()
+        assertEquals(Lyrics.None, viewModel.lyrics.value)
+        assertEquals(listOf("a"), calls)
+    }
+
+    @Test
+    fun sameTrackIsNotRefetchedOnUnrelatedUpdates() = runTest(dispatcher) {
+        viewModel()
+        play("a")
+        nowPlaying.value = track("a").copy(isPlaying = false, shuffle = true, duration = 99)
+        runCurrent()
+        assertEquals(listOf("a"), calls)
+    }
+
+    @Test
+    fun keepsThePreviousAnswerForTheArrangementWhileLoading() = runTest(dispatcher) {
+        val viewModel = viewModel(answerAtOnce = false)
+        play("a")
+        assertFalse(viewModel.hasLyrics.value)
+        pending.getValue("a").complete(syncedFor("a"))
+        runCurrent()
+        play("b")
+        assertTrue(viewModel.hasLyrics.value)
+        pending.getValue("b").complete(Lyrics.None)
+        runCurrent()
+        assertFalse(viewModel.hasLyrics.value)
+    }
+}

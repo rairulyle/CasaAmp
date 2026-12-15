@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.library.LibraryKind
+import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import kotlinx.coroutines.Dispatchers
@@ -29,14 +30,15 @@ private class FakeLibraryPages {
     val calls = mutableListOf<Triple<LibraryKind, Int, Int>>()
     var failNext = false
 
-    suspend fun library(kind: LibraryKind, offset: Int, limit: Int): List<MediaItem> {
+    suspend fun library(kind: LibraryKind, offset: Int, limit: Int): Page<MediaItem> {
         calls += Triple(kind, offset, limit)
         if (failNext) {
             failNext = false
             throw MaException(1, null)
         }
         val size = sizes[kind] ?: 0
-        return itemsOf(kind, offset, (size - offset).coerceIn(0, limit))
+        val items = itemsOf(kind, offset, (size - offset).coerceIn(0, limit))
+        return Page(items, items.size)
     }
 }
 

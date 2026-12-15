@@ -6,7 +6,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 
-class PagedList<T>(private val pageSize: Int, private val fetch: suspend (offset: Int, limit: Int) -> List<T>) {
+/* `rawSize` counts every item the server sent, including those that could not be decoded. */
+data class Page<T>(val items: List<T>, val rawSize: Int)
+
+class PagedList<T>(private val pageSize: Int, private val fetch: suspend (offset: Int, limit: Int) -> Page<T>) {
     data class State<T>(
         val items: List<T> = emptyList(),
         val loading: Boolean = false,
@@ -17,6 +20,7 @@ class PagedList<T>(private val pageSize: Int, private val fetch: suspend (offset
     private val _state = MutableStateFlow(State<T>())
     val state: StateFlow<State<T>> = _state.asStateFlow()
     private val loading = Mutex()
+    private var offset = 0
 
     suspend fun loadMore() {
         if (!loading.tryLock()) return
@@ -25,7 +29,7 @@ class PagedList<T>(private val pageSize: Int, private val fetch: suspend (offset
             if (current.endReached) return
             _state.value = current.copy(loading = true, failed = false)
             val page = try {
-                fetch(current.items.size, pageSize)
+                fetch(offset, pageSize)
             } catch (e: CancellationException) {
                 _state.value = current
                 throw e
@@ -33,7 +37,8 @@ class PagedList<T>(private val pageSize: Int, private val fetch: suspend (offset
                 _state.value = current.copy(failed = true)
                 return
             }
-            _state.value = State(current.items + page, endReached = page.size < pageSize)
+            offset += page.rawSize
+            _state.value = State(current.items + page.items, endReached = page.rawSize < pageSize)
         } finally {
             loading.unlock()
         }

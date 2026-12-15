@@ -109,7 +109,7 @@ class LibraryRepositoryTest {
         )
         replies.forEach { (kind, json) -> reply("music/${kind.path}/library_items", "[$json]") }
         val repository = repository()
-        val names = LibraryKind.entries.map { repository.library(it, offset = 200, limit = 100).single().name }
+        val names = LibraryKind.entries.map { repository.library(it, offset = 200, limit = 100).items.single().name }
         assertEquals(listOf("The Lanterns", "Midnight Avenue", "Late Drives", "Loose Single", "Night Radio"), names)
 
         fun paging(extra: JsonObjectBuilder.() -> Unit = {}) = args {
@@ -128,6 +128,13 @@ class LibraryRepositoryTest {
             ),
             sent.toList(),
         )
+    }
+
+    @Test fun libraryCountsItemsItCouldNotDecode() = runTest {
+        reply("music/albums/library_items", """[${Fixtures.ALBUM_SUMMARY},{"name":"no id"},42]""")
+        val page = repository().library(LibraryKind.ALBUMS, 0, 3)
+        assertEquals(listOf("21"), page.items.map { it.itemId })
+        assertEquals(3, page.rawSize)
     }
 
     @Test fun searchDecodesEveryGroup() = runTest {
@@ -237,7 +244,7 @@ class LibraryRepositoryTest {
         val repository = repository()
 
         val full = repository.item(MediaType.ALBUM, "21", "library")
-        val (summary, mapping) = repository.library(LibraryKind.ALBUMS, 0, 100)
+        val (summary, mapping) = repository.library(LibraryKind.ALBUMS, 0, 100).items
         assertEquals(listOf("Midnight Avenue"), listOf(full, summary, mapping).map { it.name }.distinct())
         assertEquals(listOf(MediaType.ALBUM), listOf(full, summary, mapping).map { it.mediaType }.distinct())
         assertEquals("/music/midnight-thumb.jpg", full.art?.path)

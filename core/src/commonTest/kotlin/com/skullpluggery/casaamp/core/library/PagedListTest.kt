@@ -17,8 +17,10 @@ class PagedListTest {
 
     private fun pagedOf(total: Int, pageSize: Int = 3) = PagedList(pageSize) { offset, limit ->
         requests += offset to limit
-        (offset until minOf(offset + limit, total)).toList()
+        pageOf((offset until minOf(offset + limit, total)).toList())
     }
+
+    private fun pageOf(items: List<Int>, rawSize: Int = items.size) = Page(items, rawSize)
 
     @Test fun loadsPagesInOrder() = runTest {
         val paged = pagedOf(total = 10)
@@ -47,7 +49,7 @@ class PagedListTest {
         val paged = PagedList(3) { offset, limit ->
             requests += offset to limit
             gate.await()
-            listOf(1, 2, 3)
+            pageOf(listOf(1, 2, 3))
         }
         repeat(3) { launch { paged.loadMore() } }
         runCurrent()
@@ -63,7 +65,7 @@ class PagedListTest {
         val paged = PagedList(3) { offset, limit ->
             requests += offset to limit
             gate.await()
-            (offset until offset + limit).toList()
+            pageOf((offset until offset + limit).toList())
         }
         val job = launch { paged.loadMore() }
         runCurrent()
@@ -82,7 +84,7 @@ class PagedListTest {
         val paged = PagedList(3) { offset, limit ->
             requests += offset to limit
             if (failing) throw MaException(999, "busy")
-            (offset until offset + limit).toList()
+            pageOf((offset until offset + limit).toList())
         }
         paged.loadMore()
         failing = true
@@ -102,5 +104,27 @@ class PagedListTest {
         assertEquals(listOf(0 to 3), requests)
         assertFalse(paged.state.value.loading)
         assertTrue(paged.state.value.endReached)
+    }
+
+    @Test fun aSkippedItemDoesNotEndTheList() = runTest {
+        val paged = PagedList(3) { offset, limit ->
+            requests += offset to limit
+            if (offset == 0) pageOf(listOf(0, 2), rawSize = 3) else pageOf(listOf(3))
+        }
+        paged.loadMore()
+        assertEquals(PagedList.State(listOf(0, 2)), paged.state.value)
+        paged.loadMore()
+        assertEquals(PagedList.State(listOf(0, 2, 3), endReached = true), paged.state.value)
+    }
+
+    @Test fun offsetsFollowTheRawReplySize() = runTest {
+        val paged = PagedList(3) { offset, limit ->
+            requests += offset to limit
+            val raw = (offset until minOf(offset + limit, 8)).toList()
+            pageOf(raw.filter { it % 2 == 0 }, rawSize = raw.size)
+        }
+        repeat(3) { paged.loadMore() }
+        assertEquals(listOf(0 to 3, 3 to 3, 6 to 3), requests)
+        assertEquals(PagedList.State(listOf(0, 2, 4, 6), endReached = true), paged.state.value)
     }
 }

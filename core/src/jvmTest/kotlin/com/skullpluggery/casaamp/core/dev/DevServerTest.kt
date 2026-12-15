@@ -428,7 +428,7 @@ class DevServerTest {
         fun sortKey(name: String) =
             listOf("the ", "a ", "an ").fold(name.lowercase()) { key, article -> key.removePrefix(article) }
         val counts = LibraryKind.entries.associateWith { kind ->
-            val all = library.library(kind, 0, 500)
+            val all = library.library(kind, 0, 500).items
             assertEquals(all.map { sortKey(it.name) }.sorted(), all.map { sortKey(it.name) }, "$kind sorted by sort_name")
             all
         }
@@ -442,7 +442,7 @@ class DevServerTest {
         assertTrue(counts.getValue(LibraryKind.ALBUMS).any { it.name.length > 50 })
         assertTrue(counts.getValue(LibraryKind.ARTISTS).any { it.name.length > 40 })
         assertTrue(counts.getValue(LibraryKind.ALBUMS).mapNotNull { it.year }.distinct().size > 20)
-        val second = library.library(LibraryKind.ALBUMS, 10, 5)
+        val second = library.library(LibraryKind.ALBUMS, 10, 5).items
         assertEquals(counts.getValue(LibraryKind.ALBUMS).drop(10).take(5), second)
         listOf("tracks", "albums").forEach { kind ->
             val raw = client.call("music/$kind/library_items", buildJsonObject { put("limit", 20) })!!.jsonArray
@@ -462,7 +462,7 @@ class DevServerTest {
     fun trackOnlyArtistIsLeftOutOfAlbumArtists() = devTest {
         signIn()
         val guest = "Tamsin Gale-Ferrow"
-        assertTrue(library.library(LibraryKind.ARTISTS, 0, 500).none { it.name == guest })
+        assertTrue(library.library(LibraryKind.ARTISTS, 0, 500).items.none { it.name == guest })
         val everyone = decodeList<MediaItem>(
             client.call(
                 "music/artists/library_items",
@@ -500,7 +500,7 @@ class DevServerTest {
     @Test
     fun albumPageData() = devTest {
         signIn()
-        val summary = library.library(LibraryKind.ALBUMS, 0, 100).first { it.art != null }
+        val summary = library.library(LibraryKind.ALBUMS, 0, 100).items.first { it.art != null }
         val album = library.item(MediaType.ALBUM, summary.itemId, summary.provider)
         assertEquals(summary.name, album.name)
         assertEquals(summary.art, album.art)
@@ -517,16 +517,16 @@ class DevServerTest {
         assertTrue(artistTracks.isNotEmpty())
         assertTrue(artistTracks.all { track -> track.artists.any { it.itemId == artist.itemId } })
         assertEquals(2, errorCodeOf { library.item(MediaType.ALBUM, "99999", "library") })
-        val playlist = library.library(LibraryKind.PLAYLISTS, 0, 10).first()
+        val playlist = library.library(LibraryKind.PLAYLISTS, 0, 10).items.first()
         assertEquals(playlist.name, library.item(MediaType.PLAYLIST, playlist.itemId, "library").name)
-        val radio = library.library(LibraryKind.RADIO, 0, 10).first()
+        val radio = library.library(LibraryKind.RADIO, 0, 10).items.first()
         assertEquals(radio.name, library.item(MediaType.RADIO, radio.itemId, "library").name)
     }
 
     @Test
     fun bigPlaylistArrivesWhole() = devTest {
         signIn()
-        val big = library.library(LibraryKind.PLAYLISTS, 0, 10).single { it.name == "The Very Long Drive North" }
+        val big = library.library(LibraryKind.PLAYLISTS, 0, 10).items.single { it.name == "The Very Long Drive North" }
         val tracks = library.playlistTracks(big.itemId, big.provider)
         assertEquals(1_300, tracks.size)
         assertTrue(tracks.all { it.mediaType == MediaType.TRACK })
@@ -537,7 +537,7 @@ class DevServerTest {
     fun playAlbumReplacesQueueAndPlays() = devTest {
         signIn()
         selectSpeaker(DevWorld.KITCHEN)
-        val album = library.library(LibraryKind.ALBUMS, 0, 100)[3]
+        val album = library.library(LibraryKind.ALBUMS, 0, 100).items[3]
         val tracks = library.albumTracks(album.itemId, album.provider)
         assertTrue(speaker.playMedia(listOf(album.uri), PlayOption.REPLACE))
         val queue = queues.queues.awaitFirst { it[DevWorld.KITCHEN]?.state == PlaybackState.PLAYING }.getValue(DevWorld.KITCHEN)
@@ -547,7 +547,7 @@ class DevServerTest {
         val playing = speaker.nowPlaying.awaitFirst { it?.title == tracks.first().name }!!
         assertTrue(playing.isPlaying)
 
-        val playlist = library.library(LibraryKind.PLAYLISTS, 0, 10).first()
+        val playlist = library.library(LibraryKind.PLAYLISTS, 0, 10).items.first()
         val artist = album.artists.first()
         speaker.playMedia(listOf(playlist.uri, artist.uri), PlayOption.REPLACE)
         val expected = library.playlistTracks(playlist.itemId, "library") + library.artistTracks(artist.itemId, "library")
@@ -559,7 +559,7 @@ class DevServerTest {
     fun playTrackFromAlbumStartsAtThatTrack() = devTest {
         signIn()
         selectSpeaker(DevWorld.LIVING_ROOM)
-        val album = library.library(LibraryKind.ALBUMS, 0, 100)[5]
+        val album = library.library(LibraryKind.ALBUMS, 0, 100).items[5]
         val tracks = library.albumTracks(album.itemId, album.provider)
         speaker.playMedia(listOf(album.uri), PlayOption.REPLACE, startItem = tracks[2].itemId)
         val queue = queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.itemCount == tracks.size }.getValue(DevWorld.LIVING_ROOM)
@@ -577,7 +577,7 @@ class DevServerTest {
         val before = queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM] != null }.getValue(DevWorld.LIVING_ROOM)
         val current = before.currentIndex!!
         val title = speaker.nowPlaying.awaitFirst { it?.isPlaying == true }!!.title
-        val tracks = library.library(LibraryKind.TRACKS, 200, 3)
+        val tracks = library.library(LibraryKind.TRACKS, 200, 3).items
 
         speaker.playMedia(listOf(tracks[0].uri), PlayOption.NEXT)
         queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.itemCount == 15 }
@@ -585,7 +585,7 @@ class DevServerTest {
         assertEquals(current, queues.queues.value.getValue(DevWorld.LIVING_ROOM).currentIndex)
         assertEquals(title, speaker.nowPlaying.value?.title)
 
-        val album = library.library(LibraryKind.ALBUMS, 0, 100)[7]
+        val album = library.library(LibraryKind.ALBUMS, 0, 100).items[7]
         val albumTracks = library.albumTracks(album.itemId, album.provider)
         speaker.playMedia(listOf(album.uri), PlayOption.ADD)
         queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.itemCount == 15 + albumTracks.size }
@@ -604,7 +604,7 @@ class DevServerTest {
     fun playRadioPlaysTheStation() = devTest {
         signIn()
         selectSpeaker(DevWorld.LIVING_ROOM)
-        val radio = library.library(LibraryKind.RADIO, 0, 10).first()
+        val radio = library.library(LibraryKind.RADIO, 0, 10).items.first()
         speaker.playMedia(listOf(radio.uri), PlayOption.REPLACE)
         val playing = speaker.nowPlaying.awaitFirst { it?.title == radio.name }!!
         assertTrue(playing.isPlaying)

@@ -14,6 +14,7 @@ A fake Music Assistant 2.10.16 server for checks on the emulator, so browsing, p
 - `CASAAMP_DEV_BIG_QUEUE=1` gives Kitchen a 1,200-item queue (the start of the 1,300-track playlist, stopped at item 641) for paging checks.
 - `CASAAMP_DEV_SLOW=1` sends every `music/*` reply 1.5 s late, to see loading states.
 - `CASAAMP_DEV_FLAKY=1` makes the items call of the second Home row ("Recently added albums") fail with error 1, to see a row drop out. The real server answers a failed row with an empty list instead; the dev library has both kinds of row (an error with this switch, and "Recently favorited tracks", which is always empty).
+- `CASAAMP_DEV_TOKEN_EPOCH=2` rejects every token issued by a start with another epoch (the default is none), as a server that lost its stored tokens would. Restart with a new value to see the app's forced sign-out.
 - `CASAAMP_DEV_EVENT_DELAY_MS=400` sends each command's reply first and the events it caused that many milliseconds later (default 0: events first, then the reply). Real speakers often report a change from a later device callback; this shows how the app copes with late events. Events from time passing (track changes) are not delayed.
 - Every command that changes something is printed with its arguments, so you can count what the app sent (for example, seeks while a key is held). `music/*` reads are not printed.
 - Stop it with Ctrl+C. Every start begins from the same world; nothing is saved.
@@ -73,6 +74,6 @@ Generated from a fixed seed, so every start (and every screenshot) is the same. 
 - Audio. Nothing plays; time just passes.
 - Every command not listed above (they get error 12), including favourites, playlist editing, browse, lyrics, podcasts and audiobooks. Playing something does not change Recently played.
 - Group volume commands, sleep timers, player options, Sendspin.
-- Token expiry. Any token the dev server issued is accepted after a restart until it is revoked, and revocations are forgotten on restart.
+- Token expiry. Any token the dev server issued is accepted after a restart (with the same token epoch) until it is revoked, and revocations are forgotten on restart.
 - Partial replies for anything but `playlist_tracks`, the outbound queue limit and the 25 s heartbeat timing beyond Ktor's own pings.
 - Server-side search ranking and caching, shuffle-aware `add`, and the per-type default when `option` is missing.

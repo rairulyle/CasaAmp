@@ -265,6 +265,19 @@ class DevServerTest {
     }
 
     @Test
+    fun tokensFromAnotherTokenEpochAreRejected() = devTest {
+        connectWithoutAuth()
+        val login = buildJsonObject {
+            put("username", "demo")
+            put("password", "demo")
+        }
+        val token = client.call("auth/login", login)!!.jsonObject.getValue("access_token").jsonPrimitive.content
+        withServer(DevServer(0, tokenEpoch = "2")) { otherClient ->
+            assertEquals(23, errorCodeOf { otherClient.call("auth", buildJsonObject { put("token", token) }) })
+        }
+    }
+
+    @Test
     fun unknownCommandIsRejectedWith12() = devTest {
         signIn()
         assertEquals(12, errorCodeOf { client.call("players/cmd/teleport") })

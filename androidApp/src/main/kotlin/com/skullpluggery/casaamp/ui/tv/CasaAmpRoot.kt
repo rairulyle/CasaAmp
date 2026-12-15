@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -91,7 +93,8 @@ fun CasaAmpRoot() {
     val signedOut = state is SessionState.SignedOut
     CasaTheme(spec = Themes.byId(themeId), artUrl = artUrl.takeUnless { signedOut }, reduceEffects = reduceEffects) {
         CasaAmpTheme {
-            Surface(modifier = Modifier.fillMaxSize(), colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
+            // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.
+            Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
                 /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
                    provider, which clears every entry's ViewModels: nothing browsed survives into the next session. */
                 if (signedOut) ConnectRoute() else SignedInRoot()

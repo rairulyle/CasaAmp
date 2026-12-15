@@ -97,7 +97,9 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
     val probe = QualityProbe(FakeDecoders())
     val output = MutableStateFlow<OutputFormat?>(null)
     val matchOutput = MutableStateFlow(true)
-    var ownPlaying = true
+    val own = MutableStateFlow<OwnPlayback?>(OwnPlayback("track-1", playing = true))
+    var failResume = false
+    var onPause: () -> Unit = { own.value = own.value?.copy(playing = false) }
     var nowMs = 0L
     lateinit var player: FakePlayer
     val speaker = LocalSpeaker(
@@ -109,13 +111,18 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
         pauseOwn = {
             calls += "pause"
             if (failPause) throw NotConnectedException()
+            onPause()
         },
-        resumeOwn = { calls += "resume" },
+        resumeOwn = {
+            calls += "resume"
+            if (failResume) throw NotConnectedException()
+            own.value = own.value?.copy(playing = true)
+        },
         volume = GainVolumeControl(MapSettings()),
         probe = probe,
         output = output,
         matchOutput = matchOutput,
-        ownPlaying = { ownPlaying },
+        ownState = own,
         now = { nowMs },
         name = { "Living Room TV" },
         sdkInt = sdkInt,
@@ -475,12 +482,66 @@ class LocalSpeakerTest {
     }
 
     @Test
+    fun aFailedResumeAfterTheRestartSaysTheTvIsPaused() = test { h ->
+        val said = mutableListOf<Int>()
+        backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.calls.clear()
+        h.failResume = true
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        assertEquals(listOf("pause", "resume"), h.calls)
+        assertEquals(listOf(R.string.speaker_paused_decoder_failed), said)
+    }
+
+    @Test
+    fun aFailedPauseIsNotFollowedByAResumeAndSaysWhy() = test { h ->
+        val said = mutableListOf<Int>()
+        backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.calls.clear()
+        h.failPause = true
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        assertEquals(listOf("pause"), h.calls)
+        assertEquals(listOf(R.string.speaker_paused_decoder_failed), said)
+    }
+
+    @Test
+    fun aTrackChangeDuringTheRestartIsLeftAlone() = test { h ->
+        val said = mutableListOf<Int>()
+        backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.calls.clear()
+        h.onPause = { h.own.value = OwnPlayback("track-2", playing = true) }
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        assertEquals(listOf("pause"), h.calls)
+        assertEquals(emptyList(), said)
+    }
+
+    @Test
+    fun aRestartWhosePauseIsNotSeenStillResumes() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.calls.clear()
+        h.onPause = {}
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        advanceTimeBy(3_000)
+        assertEquals(listOf("pause", "resume"), h.calls.filter { it != "refresh" })
+    }
+
+    @Test
     fun aDecoderFailureWhileTheUserPausedDoesNothing() = test { h ->
         h.speaker.setWanted(true)
         h.ready()
         h.player.connect()
         h.calls.clear()
-        h.ownPlaying = false
+        h.own.value = OwnPlayback("track-1", playing = false)
         h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
         assertEquals(emptyList(), h.calls)
     }

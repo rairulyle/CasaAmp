@@ -22,9 +22,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/* The part of the artwork behind now playing's title block: the cover fills the left half of the screen,
-   so the details column covers most of its width, and the block sits in its lower half. */
-private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.45f, right = 0.9f, bottom = 1f)
+/* The part of the artwork behind now playing's title block: the block sits in the cover's lower half and
+   spans most of its width, at its left with the lyrics beside it and in its middle without. */
+private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.45f, right = 1f, bottom = 1f)
 
 /* The part of the softened backdrop behind the lyrics: the right half of the screen, with some margin for
    the drift. */

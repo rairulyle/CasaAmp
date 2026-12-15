@@ -23,8 +23,10 @@ private const val EASE_MILLIS = 600
 private val channelWeights = doubleArrayOf(0.2126, 0.7152, 0.0722)
 
 /* Where now playing's title block sits, in fractions of the screen: the details column and the lower half.
-   The shade is full over it and fades out within SHADE_FALLOFF around it. */
+   The shade is full over it and fades out within SHADE_FALLOFF around it. The column is at the left, or
+   centred when nothing stands beside it. */
 private const val TEXT_RIGHT = 0.46f
+private const val TEXT_HALF_WIDTH_CENTRED = 0.23f
 internal const val TEXT_TOP = 0.54f
 private const val SHADE_FALLOFF = 0.12f
 
@@ -75,7 +77,7 @@ internal fun encoded(luminance: Double) =
    theme's secondary text to read, falling off softly to the right and above so the cover still melts into
    the backdrop everywhere else. Its strength eases over a track change and is read only when drawing. */
 @Composable
-fun TextShade(modifier: Modifier = Modifier) {
+fun TextShade(modifier: Modifier = Modifier, centred: Boolean = false) {
     val colors = CasaTheme.colors
     val backdrop = CasaTheme.spec.backdrop
     val shade = textShadeColor(backdrop, colors)
@@ -84,14 +86,15 @@ fun TextShade(modifier: Modifier = Modifier) {
         BackdropStyle.ARTWORK -> null
         BackdropStyle.TONAL -> tonalTones(colors)
     }
-    Box(modifier = modifier.textShade(shade, tones) { strength })
+    Box(modifier = modifier.textShade(shade, tones, centred) { strength })
 }
 
 /* One fill: the two falloffs multiplied by the shader. Over a tonal backdrop the downward falloff also carries
    the backdrop's gradient, so the shade has the backdrop's colour at every height. */
-private fun Modifier.textShade(shade: Color, tones: TonalTones?, strength: () -> Float) = drawWithCache {
+private fun Modifier.textShade(shade: Color, tones: TonalTones?, centred: Boolean, strength: () -> Float) = drawWithCache {
     val top = size.height * (TEXT_TOP - SHADE_FALLOFF)
-    val right = size.width * (TEXT_RIGHT + SHADE_FALLOFF)
+    val left = if (centred) size.width * (0.5f - TEXT_HALF_WIDTH_CENTRED - SHADE_FALLOFF) else 0f
+    val right = size.width * if (centred) 0.5f + TEXT_HALF_WIDTH_CENTRED + SHADE_FALLOFF else TEXT_RIGHT + SHADE_FALLOFF
     val down = if (tones == null) {
         LinearGradientShader(
             from = Offset(0f, top),
@@ -107,11 +110,20 @@ private fun Modifier.textShade(shade: Color, tones: TonalTones?, strength: () ->
             colorStops = listOf(0f, SHADE_FALLOFF / (1 - start), 1f),
         )
     }
-    val across = LinearGradientShader(
-        from = Offset(size.width * TEXT_RIGHT, 0f),
-        to = Offset(right, 0f),
-        colors = listOf(shade, Color.Transparent),
-    )
+    val across = if (centred) {
+        LinearGradientShader(
+            from = Offset(left, 0f),
+            to = Offset(right, 0f),
+            colors = listOf(Color.Transparent, shade, shade, Color.Transparent),
+            colorStops = listOf(0f, SHADE_FALLOFF / (right / size.width - left / size.width), 1 - SHADE_FALLOFF / (right / size.width - left / size.width), 1f),
+        )
+    } else {
+        LinearGradientShader(
+            from = Offset(size.width * TEXT_RIGHT, 0f),
+            to = Offset(right, 0f),
+            colors = listOf(shade, Color.Transparent),
+        )
+    }
     val brush = ShaderBrush(ComposeShader(down, across, PorterDuff.Mode.DST_IN))
-    onDrawBehind { drawRect(brush, topLeft = Offset(0f, top), size = Size(right, size.height - top), alpha = strength()) }
+    onDrawBehind { drawRect(brush, topLeft = Offset(left, top), size = Size(right - left, size.height - top), alpha = strength()) }
 }

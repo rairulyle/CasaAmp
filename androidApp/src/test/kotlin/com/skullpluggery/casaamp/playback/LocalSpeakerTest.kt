@@ -235,6 +235,32 @@ class LocalSpeakerTest {
     }
 
     @Test
+    fun repeatedConnectFailuresShowTheReason() = test { h ->
+        h.player.state.value = PlayerState.Connecting(0)
+        assertEquals(LocalSpeakerStatus.Connecting, h.speaker.status.value)
+        h.player.state.value = PlayerState.Reconnecting(3, 1_000, AudioStatus.IDLE)
+        assertEquals(LocalSpeakerStatus.Connecting, h.speaker.status.value)
+        h.player.state.value = PlayerState.Reconnecting(4, 1_000, AudioStatus.IDLE)
+        assertEquals(LocalSpeakerStatus.Unavailable(R.string.speaker_cannot_connect), h.speaker.status.value)
+        h.player.state.value = PlayerState.Connecting(5)
+        assertEquals(LocalSpeakerStatus.Unavailable(R.string.speaker_cannot_connect), h.speaker.status.value)
+    }
+
+    @Test
+    fun connectingAgainAfterAReasonKeepsItUntilConnected() = test { h ->
+        h.player.state.value = PlayerState.Reconnecting(4, null, AudioStatus.IDLE)
+        h.player.state.value = PlayerState.Connecting(0)
+        assertEquals(LocalSpeakerStatus.Unavailable(R.string.speaker_cannot_connect), h.speaker.status.value)
+        h.player.state.value = PlayerState.Reconnecting(1, 1_000, AudioStatus.IDLE)
+        assertEquals(LocalSpeakerStatus.Unavailable(R.string.speaker_cannot_connect), h.speaker.status.value)
+        h.listed.value += PLAYER_ID
+        h.player.connect()
+        assertEquals(LocalSpeakerStatus.Ready(PLAYER_ID), h.speaker.status.value)
+        h.player.state.value = PlayerState.Reconnecting(1, 1_000, AudioStatus.IDLE)
+        assertEquals(LocalSpeakerStatus.Connecting, h.speaker.status.value)
+    }
+
+    @Test
     fun failedMapsToUnavailableWithTheReasonForEachCause() = test { h ->
         val expected = mapOf(
             FailureCause.Unauthorized to R.string.speaker_not_accepted,

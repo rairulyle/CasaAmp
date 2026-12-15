@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -45,6 +46,21 @@ sealed interface LocalSpeakerStatus {
 private val listingRetryDelays = listOf(1.seconds, 2.seconds, 4.seconds)
 private val listingGrace = 1.seconds
 private val disableWait = 1.seconds
+
+/* The module retries a failed connection forever, for example behind a proxy that does not pass
+   /sendspin; from the fourth try the speaker reads as unavailable until it connects. */
+private const val ATTEMPTS_BEFORE_REASON = 4
+
+private data class Tracked(val state: PlayerState, val failingToConnect: Boolean)
+
+private fun track(previous: Tracked, state: PlayerState): Tracked = Tracked(
+    state = state,
+    failingToConnect = when (state) {
+        is PlayerState.Connecting -> previous.failingToConnect || state.attempt >= ATTEMPTS_BEFORE_REASON
+        is PlayerState.Reconnecting -> previous.failingToConnect || state.attempt >= ATTEMPTS_BEFORE_REASON
+        else -> false
+    },
+)
 
 @StringRes
 private fun reasonFor(cause: FailureCause): Int = when (cause) {
@@ -90,9 +106,14 @@ class LocalSpeaker(
     private var endpoint: Endpoint.WebSocket? = null
     private var pausedForFocus = false
 
-    val status: StateFlow<LocalSpeakerStatus> = combine(player.state, serverUnsupported, unlisted) { state, unsupported, notListed ->
+    val status: StateFlow<LocalSpeakerStatus> = combine(
+        player.state.runningFold(Tracked(PlayerState.Disabled, false), ::track),
+        serverUnsupported,
+        unlisted,
+    ) { (state, failingToConnect), unsupported, notListed ->
         when {
             unsupported -> LocalSpeakerStatus.Unavailable(R.string.speaker_server_incompatible)
+            failingToConnect -> LocalSpeakerStatus.Unavailable(R.string.speaker_cannot_connect)
             notListed && state is PlayerState.Connected -> LocalSpeakerStatus.Unavailable(R.string.speaker_not_listed)
             else -> statusOf(state)
         }

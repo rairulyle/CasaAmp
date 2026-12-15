@@ -78,9 +78,27 @@ internal fun rememberArtwork(artUrl: String?): ArtworkStatus {
     val context = LocalContext.current
     var latest by remember { mutableStateOf<ArtworkReading?>(null) }
     LaunchedEffect(artUrl) {
-        latest = artUrl?.let { ArtworkReading(it, loadLook(context, it)) }
+        latest = artUrl?.let { ArtworkReading(it, lookFor(context, it)) }
     }
-    return artworkStatus(artUrl, latest)
+    return artUrl?.let(::readLook)?.let { ArtworkStatus.Loaded(it) } ?: artworkStatus(artUrl, latest)
+}
+
+private const val LOOKS_KEPT = 4
+
+/* The last few looks read, so artwork read ahead draws at once. */
+private val looks = object : LinkedHashMap<String, ArtworkLook>(LOOKS_KEPT, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ArtworkLook>) = size > LOOKS_KEPT
+}
+
+private fun readLook(url: String): ArtworkLook? = synchronized(looks) { looks[url] }
+
+private suspend fun lookFor(context: Context, url: String): ArtworkLook? =
+    readLook(url) ?: loadLook(context, url)?.also { look -> synchronized(looks) { looks[url] = look } }
+
+/* Reads the small artwork at `url` ahead: a CasaTheme given it next shows its colours and backdrop in the
+   same frame, so a change of artwork can be timed with what else changes on screen. */
+suspend fun preloadArtwork(context: Context, url: String) {
+    lookFor(context, url)
 }
 
 private suspend fun loadLook(context: Context, url: String): ArtworkLook? = orNoArtwork {

@@ -29,10 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -48,6 +45,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -81,6 +79,7 @@ import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
+import kotlin.math.roundToInt
 
 private const val COVER_WIDTH_FRACTION = 0.52f
 private const val DETAILS_WIDTH_FRACTION = 0.46f
@@ -334,25 +333,41 @@ private fun Modifier.textShade() = drawWithCache {
     onDrawBehind { drawRect(shade, topLeft = Offset(0f, top), size = Size(size.width, size.height - top)) }
 }
 
+/* Title and subtitle share three lines. Both subtitle lengths are composed, and the one that fits next to
+   the measured title is placed in the same pass, so a new title never lays out twice. */
 @Composable
 private fun TrackView.Title() {
-    var titleLines by remember(track.title) { mutableIntStateOf(1) }
-    Text(
-        text = track.title,
-        style = CasaType.trackTitle,
-        color = CasaColors.text,
-        maxLines = TITLE_MAX_LINES,
-        overflow = TextOverflow.Ellipsis,
-        onTextLayout = { titleLines = it.lineCount },
-    )
-    if (track.subtitle.isNotEmpty()) {
-        Text(
-            text = track.subtitle,
-            style = CasaType.rowTitle,
-            color = CasaColors.textSecondary,
-            maxLines = TITLE_BLOCK_MAX_LINES - titleLines,
-            overflow = TextOverflow.Ellipsis,
-        )
+    Layout(
+        content = {
+            Text(
+                text = track.title,
+                style = CasaType.trackTitle,
+                color = CasaColors.text,
+                maxLines = TITLE_MAX_LINES,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (track.subtitle.isNotEmpty()) {
+                (TITLE_BLOCK_MAX_LINES - 1 downTo 1).forEach { lines ->
+                    Text(
+                        text = track.subtitle,
+                        style = CasaType.rowTitle,
+                        color = CasaColors.textSecondary,
+                        maxLines = lines,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val title = measurables.first().measure(loose)
+        val titleLines = (title.height / CasaType.trackTitle.lineHeight.toPx()).roundToInt().coerceIn(1, TITLE_MAX_LINES)
+        val subtitle = measurables.getOrNull(titleLines)?.measure(loose)
+        val width = maxOf(title.width, subtitle?.width ?: 0)
+        layout(width, title.height + (subtitle?.height ?: 0)) {
+            title.place(0, 0)
+            subtitle?.place(0, title.height)
+        }
     }
 }
 

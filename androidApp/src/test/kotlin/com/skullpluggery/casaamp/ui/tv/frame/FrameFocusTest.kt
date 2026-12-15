@@ -73,4 +73,11 @@ class FrameFocusTest {
         assertEquals(BackAction.GoBack, backAction(album, onBar = true, scrolled = true))
         assertEquals(BackAction.GoBack, backAction(Destination.Settings, onBar = true, scrolled = false))
     }
+
+    @Test fun aPlayerThatGoesWhileFocusedHandsFocusToItsNeighbour() {
+        assertEquals(BarItem.Home, focusWhenPlayerGoes(focused = BarItem.Player, hasPlayer = false))
+        assertEquals(null, focusWhenPlayerGoes(focused = BarItem.Player, hasPlayer = true))
+        assertEquals(null, focusWhenPlayerGoes(focused = BarItem.Search, hasPlayer = false))
+        assertEquals(null, focusWhenPlayerGoes(focused = null, hasPlayer = false))
+    }
 }

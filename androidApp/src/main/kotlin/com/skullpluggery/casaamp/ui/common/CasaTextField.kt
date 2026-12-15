@@ -6,8 +6,11 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicSecureTextField
@@ -60,19 +63,14 @@ private val focusMoves = mapOf(
 )
 private val openKeyboardKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
-private fun TextFieldState.letsFocusLeave(key: Key): Boolean = when (key) {
-    Key.DirectionLeft -> selection.collapsed && selection.start == 0
-    Key.DirectionRight -> selection.collapsed && selection.start == text.length
-    else -> true
-}
-
-/* The keyboard opens only on OK so that the D-pad moves between controls without it popping up. Left
-   and Right move the cursor until it reaches that end of the text, and only then move focus. A
-   state-based text field shows the keyboard only when its input session starts with
-   showKeyboardOnFocus, and the software keyboard controller cannot show it, so OK restarts the session
-   by turning that option off and back on. After a Compose upgrade, re-check on a TV that OK on a
+/* The keyboard opens only on OK so that the D-pad moves between controls without it popping up. While
+   the keyboard is closed a D-pad key moves focus, and moves the cursor only when there is nowhere to
+   go that way; while it is open the keys are the keyboard's. A state-based text field shows the
+   keyboard only when its input session starts with showKeyboardOnFocus, and the software keyboard
+   controller cannot show it, so OK restarts the session by turning that option off and back on. After a Compose upgrade, re-check on a TV that OK on a
    focused field opens the keyboard and that moving focus with the D-pad does not.
    With no onImeAction the keyboard's action key moves focus down; otherwise it closes the keyboard first. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CasaTextField(
     state: TextFieldState,
@@ -91,6 +89,7 @@ fun CasaTextField(
     val scope = rememberCoroutineScope()
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
+    val keyboardOpen = WindowInsets.isImeVisible
     val keyboardOptions = KeyboardOptions(
         keyboardType = keyboardType,
         imeAction = imeAction,
@@ -111,7 +110,7 @@ fun CasaTextField(
         val direction = focusMoves[event.key]
         when {
             event.type != KeyEventType.KeyDown -> false
-            direction != null && state.letsFocusLeave(event.key) -> focusManager.moveFocus(direction)
+            direction != null -> !keyboardOpen && focusManager.moveFocus(direction)
             event.key in openKeyboardKeys -> true.also {
                 scope.launch {
                     typing = false

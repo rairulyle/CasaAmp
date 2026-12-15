@@ -113,7 +113,6 @@ fun SearchScreen(
     val shelves = remember(shown) { shown?.shelves().orEmpty() }
     val stale = results == Loadable.Loading
     val shelvesFocusable = shelves.isNotEmpty() && results is Loadable.Ready
-    val canLeaveFieldDown = shelvesFocusable || results == Loadable.Failed
     val restoreShelf = memory.restoreTarget(if (shelvesFocusable) shelves.map { it.key } else emptyList())
     val alpha by animateFloatAsState(if (stale) STALE_ALPHA else 1f, label = "staleResults")
     val shelfHeight by remember(state) {
@@ -157,7 +156,7 @@ fun SearchScreen(
                         .widthIn(max = fieldMaxWidth)
                         .fillMaxWidth()
                         .focusProperties {
-                            down = if (canLeaveFieldDown) FocusRequester.Default else FocusRequester.Cancel
+                            down = if (stale) FocusRequester.Cancel else FocusRequester.Default
                             right = FocusRequester.Cancel
                         }
                         .onFocusChanged {

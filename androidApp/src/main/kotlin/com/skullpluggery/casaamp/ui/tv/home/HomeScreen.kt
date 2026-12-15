@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -33,6 +32,7 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.HomeShelf
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.MediaShelf
+import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.mediaShelfCardTop
@@ -42,7 +42,6 @@ import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.tv.frame.LocalClaimContentFocus
 
 private const val SKELETON_SHELVES = 3
@@ -68,11 +67,11 @@ fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaI
         ) {
             repeat(SKELETON_SHELVES) { SkeletonShelf(title = null) }
         }
-        Loadable.Failed -> Message(stringResource(R.string.home_failed)) {
+        Loadable.Failed -> ScreenMessage(stringResource(R.string.home_failed)) {
             CasaPill(text = stringResource(R.string.home_retry), onClick = onRetry)
         }
         is Loadable.Ready ->
-            if (rows.value.isEmpty()) Message(stringResource(R.string.home_empty)) else Shelves(rows.value, baseUrl, onItem)
+            if (rows.value.isEmpty()) ScreenMessage(stringResource(R.string.home_empty)) else Shelves(rows.value, baseUrl, onItem)
     }
 }
 
@@ -126,19 +125,6 @@ private fun Shelf(row: HomeRow, items: Loadable<List<MediaItem>>, baseUrl: Strin
         MediaShelf(title = row.name, items = items.value, baseUrl = baseUrl, onItem = onItem, modifier = modifier)
     } else {
         SkeletonShelf(title = row.name, modifier = modifier)
-    }
-}
-
-@Composable
-private fun Message(text: String, action: @Composable () -> Unit = {}) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.padding(horizontal = CasaSpace.control, vertical = CasaSpace.large),
-            verticalArrangement = Arrangement.spacedBy(CasaSpace.large),
-        ) {
-            Text(text = text, style = CasaType.rowTitle, color = CasaColors.textSecondary)
-            action()
-        }
     }
 }
 

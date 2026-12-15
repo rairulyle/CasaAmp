@@ -43,7 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.SearchResults
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -53,6 +52,7 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.MediaShelf
+import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
@@ -64,7 +64,6 @@ import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import kotlinx.coroutines.launch
 
 private val fieldMaxWidth = 720.dp
@@ -162,7 +161,7 @@ fun SearchScreen(
                 .focusGroup(),
         ) {
             when {
-                results == Loadable.Failed -> Message(stringResource(R.string.search_failed)) {
+                results == Loadable.Failed -> ScreenMessage(stringResource(R.string.search_failed)) {
                     CasaPill(
                         text = stringResource(R.string.action_retry),
                         onClick = {
@@ -173,8 +172,8 @@ fun SearchScreen(
                 }
                 shelves.isNotEmpty() -> Shelves(shelves, baseUrl, onItem, listState, stale = results == Loadable.Loading)
                 results == Loadable.Loading -> SkeletonShelves()
-                shown != null -> Message(stringResource(R.string.search_nothing_found, shown.query))
-                else -> Message(stringResource(R.string.search_hint))
+                shown != null -> ScreenMessage(stringResource(R.string.search_nothing_found, shown.query))
+                else -> ScreenMessage(stringResource(R.string.search_hint))
             }
         }
     }
@@ -221,17 +220,6 @@ private fun SkeletonShelves() {
         verticalArrangement = Arrangement.spacedBy(shelfSpacing),
     ) {
         repeat(SKELETON_SHELVES) { SkeletonShelf(title = null) }
-    }
-}
-
-@Composable
-private fun Message(text: String, action: @Composable () -> Unit = {}) {
-    Column(
-        modifier = Modifier.padding(horizontal = CasaSpace.control, vertical = CasaSpace.large),
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.large),
-    ) {
-        Text(text = text, style = CasaType.rowTitle, color = CasaColors.textSecondary)
-        action()
     }
 }
 

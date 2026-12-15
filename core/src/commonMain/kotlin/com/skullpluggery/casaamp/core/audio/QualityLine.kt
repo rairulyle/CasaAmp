@@ -31,9 +31,7 @@ fun qualityLineOf(
 ): QualityLine? {
     val format = stream?.audioFormat ?: return null
     val parts = partsOf(format) ?: return null
-    val chain = stream.audioProcessing
-    val rating = listOfNotNull(outputFor(chain, speakerId, leaderId)?.fidelity?.quality, chain?.inputFidelity?.quality)
-        .firstOrNull { it != AudioQuality.UNKNOWN } ?: ratingOf(format)
+    val rating = outputFor(stream.audioProcessing, speakerId, leaderId)?.fidelity?.quality ?: AudioQuality.UNKNOWN
     val keptDepth = local == null || (local.output?.bitDepth ?: 0) >= (parts.bitDepth ?: 0)
     return QualityLine(
         tier = tierOf(capForThisDevice(rating, local)),

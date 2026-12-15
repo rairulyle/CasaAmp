@@ -5,11 +5,11 @@ import kotlin.test.assertEquals
 
 class OutputFormatTest {
     private val hdmi48 = OutputFormat(sampleRate = 48_000, bitDepth = 16, fromDevice = true)
-    private val today = SpeakerRequest(SpeakerCodec.FLAC, bitDepth = 24, sampleRates = listOf(48_000, 44_100))
+    private val today = SpeakerRequest(SpeakerCodec.FLAC, bitDepth = 24)
 
     @Test
     fun anOutputOf48kHz16BitAsksForPcmAtThatFormatOnly() {
-        val pcm = SpeakerRequest(SpeakerCodec.PCM, bitDepth = 16, sampleRates = listOf(48_000))
+        val pcm = SpeakerRequest(SpeakerCodec.PCM, bitDepth = 16)
         assertEquals(pcm, requestFor(hdmi48, canPlay24Bit = true, matchOutput = true))
         assertEquals(pcm, requestFor(hdmi48, canPlay24Bit = false, matchOutput = true))
     }

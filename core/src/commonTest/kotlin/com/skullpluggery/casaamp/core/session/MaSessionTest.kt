@@ -506,6 +506,22 @@ class MaSessionTest {
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
     }
 
+    @Test fun changeAddressCancelledWhileWaitingToConnectRevertsToTheOldServer() = runTest {
+        val session = signedInSession()
+        server.refusedUrls += OTHER_WS
+        val change = async { session.changeAddress(OTHER) }
+        runCurrent(); advanceTimeBy(3_000)
+        assertEquals(OTHER_WS, server.openedUrls.last())
+        change.cancel(); runCurrent()
+        assertEquals(URL_WS, server.openedUrls.last())
+        val ready = session.state.value as SessionState.Ready
+        assertEquals(URL to 2, ready.baseUrl to ready.seq)
+        assertEquals(StoredSession(URL, "dev", "tok-1"), store.load())
+        val opens = server.openCount
+        advanceTimeBy(60_000)
+        assertEquals(opens, server.openCount)
+    }
+
     @Test fun signOutDuringAnAddressChangeEndsSignedOut() = runTest {
         val session = signedInSession()
         server.on("auth/logout") { Reply.Ok(null) }

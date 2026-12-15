@@ -21,6 +21,9 @@ import kotlin.time.Duration.Companion.milliseconds
 
 val HERO_SETTLE: Duration = 350.milliseconds
 
+/* How long a loaded hero image waits for its palette before it shows without it. */
+val COLOURS_WAIT: Duration = 600.milliseconds
+
 /* `kind` leads the line as a word; `parts` follow it, each only when the item carries it. */
 data class HeroDetails(val kind: MediaType?, val parts: List<String>)
 
@@ -50,8 +53,9 @@ fun artworkInView(top: NavKey?, hero: Hero?, playing: String?): String? =
 
 /* Decides the hero of Home and Library from the card under focus. Nothing happens until focus has rested on a
    card for HERO_SETTLE, so moving along a shelf loads nothing. `target` is the hero to load; `shown` follows it
-   only once the screen reports its image ready, so the previous hero stays until then (and stays if the image
-   never loads). With no card under focus the hero is the playing track, or nothing. */
+   once both its image and its palette are ready (or COLOURS_WAIT after the image), so its name, its colours and
+   its picture change together, and the previous hero stays until then (and stays if the image never loads).
+   With no card under focus the hero is the playing track, or nothing. */
 class FocusedItem(
     private val scope: CoroutineScope,
     private val artUrl: (MediaImage, ArtSize) -> String?,
@@ -66,6 +70,9 @@ class FocusedItem(
     private var playingHero: Hero? = null
     private var settling: Job? = null
     private var followsPlaying = true
+    private var imageLoaded: String? = null
+    private var coloursLoaded: String? = null
+    private var waitingForColours: Job? = null
 
     /* Per playlist uri, for the session: its first track's artwork, null when it has none. */
     private val playlistArt = mutableMapOf<String, MediaImage?>()
@@ -88,7 +95,26 @@ class FocusedItem(
 
     /* The image at `url` has loaded; it counts only for the hero to show now. */
     fun ready(url: String) {
-        _target.value?.takeIf { it.largeArt == url }?.let { _shown.value = it }
+        val hero = _target.value?.takeIf { it.largeArt == url } ?: return
+        imageLoaded = url
+        if (coloursLoaded == hero.smallArt) return reveal(hero)
+        waitingForColours?.cancel()
+        waitingForColours = scope.launch {
+            delay(COLOURS_WAIT)
+            if (_target.value == hero) reveal(hero)
+        }
+    }
+
+    /* The palette and backdrop of the small artwork at `url` are ready to draw. */
+    fun coloursReady(url: String) {
+        coloursLoaded = url
+        val hero = _target.value ?: return
+        if (hero.smallArt == url && imageLoaded == hero.largeArt) reveal(hero)
+    }
+
+    private fun reveal(hero: Hero) {
+        waitingForColours?.cancel()
+        _shown.value = hero
     }
 
     /* After signing out nothing of the last session is shown or remembered. */
@@ -111,6 +137,7 @@ class FocusedItem(
     }
 
     private fun show(hero: Hero?) {
+        if (hero != _target.value) waitingForColours?.cancel()
         _target.value = hero
         if (hero == null) _shown.value = null
     }

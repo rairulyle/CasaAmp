@@ -95,6 +95,8 @@ class AudioPathTest {
         assertFalse(lowered.bitPerfect)
         assertFalse(path(stream(), local(muted = true)).bitPerfect)
         assertTrue(path(stream(), local()).bitPerfect)
+        assertTrue(path(stream(), local()).outputStage().deliveredBitPerfect)
+        assertFalse(path(stream(bitPerfect = null), local()).outputStage().deliveredBitPerfect)
     }
 
     @Test fun resampleCostsFifteen() {
@@ -324,7 +326,9 @@ class AudioPathTest {
         assertEquals(85, path.score)
         assertTrue(path.outputStage().resampled)
         assertFalse(path.outputStage().matchedByServer)
-        assertTrue(path.bitPerfect)
+        assertFalse(path.bitPerfect)
+        assertTrue(path.outputStage().deliveredBitPerfect)
+        assertEquals(true, path.stages.filterIsInstance<PathStage.Delivery>().single().bitPerfect)
     }
 
     @Test fun twentyFourBitIntoASixteenBitOutputIsReducedOnThisDevice() {
@@ -336,6 +340,8 @@ class AudioPathTest {
         assertEquals(90, path.score)
         assertTrue(path.outputStage().depthReduced)
         assertFalse(path.outputStage().resampled)
+        assertFalse(path.bitPerfect)
+        assertTrue(path.outputStage().deliveredBitPerfect)
     }
 
     @Test fun aFloatOrWiderContainerIsNotDepthToLose() {

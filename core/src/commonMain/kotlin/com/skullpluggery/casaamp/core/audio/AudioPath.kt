@@ -72,6 +72,7 @@ sealed interface PathStage {
         val resampled: Boolean,
         val depthReduced: Boolean,
         val matchedByServer: Boolean,
+        val deliveredBitPerfect: Boolean,
     ) : PathStage
 }
 
@@ -122,7 +123,8 @@ fun audioPathOf(
 
     val queue = chain?.queueProcessing
     val delivered = output.outputFormat
-    val outputStage = local?.let { outputStageOf(it, stream.audioFormat, delivered ?: it.decoded?.asFormat()) }
+    val serverBitPerfect = output.fidelity.bitPerfect == true
+    val outputStage = local?.let { outputStageOf(it, stream.audioFormat, delivered ?: it.decoded?.asFormat(), serverBitPerfect) }
     val stages = listOfNotNull(
         source,
         queue?.let { PathStage.Server(it.pcmFormat?.let(::partsOf), it.normalization, it.playbackSpeed, it.crossfadeMode, it.overlayActive, output.dsp) },
@@ -135,7 +137,7 @@ fun audioPathOf(
     return AudioPath(
         score = deductions?.let { found -> (FULL_SCORE - found.sumOf { it.points }).coerceAtLeast(0) },
         rating = capForThisDevice(output.fidelity.quality, local, stream.audioFormat, delivered),
-        bitPerfect = output.fidelity.bitPerfect == true && (local == null || (local.volumeLevel >= FULL_VOLUME && !local.muted)),
+        bitPerfect = serverBitPerfect && (local == null || local.keepsSamples(outputStage)),
         stages = stages,
         deductions = deductions.orEmpty(),
         onThisDevice = local != null,
@@ -144,15 +146,20 @@ fun audioPathOf(
 
 private fun StreamQualityInfo.asFormat() = AudioFormat(contentType = codec.lowercase(), sampleRate = sampleRate, bitDepth = bitDepth)
 
-private fun outputStageOf(local: LocalStage, source: AudioFormat?, delivered: AudioFormat?): PathStage.Output {
+private fun LocalStage.keepsSamples(stage: PathStage.Output?) =
+    volumeLevel >= FULL_VOLUME && !muted && stage?.resampled != true && stage?.depthReduced != true
+
+private fun outputStageOf(local: LocalStage, source: AudioFormat?, delivered: AudioFormat?, deliveredBitPerfect: Boolean): PathStage.Output {
     val output = local.output
-    if (output == null || delivered == null) return PathStage.Output(output, resampled = false, depthReduced = false, matchedByServer = false)
+    if (output == null || delivered == null) {
+        return PathStage.Output(output, resampled = false, depthReduced = false, matchedByServer = false, deliveredBitPerfect)
+    }
     val resampled = output.sampleRate != delivered.sampleRate
     val outputDepth = output.bitDepth
     val carried = carriedDepth(source, delivered)
     val depthReduced = carried != null && outputDepth != null && outputDepth < carried
     val matched = delivered.isPcm && !resampled && outputDepth == delivered.bitDepth
-    return PathStage.Output(output, resampled, depthReduced, matched)
+    return PathStage.Output(output, resampled, depthReduced, matched, deliveredBitPerfect)
 }
 
 private fun deductionsOf(

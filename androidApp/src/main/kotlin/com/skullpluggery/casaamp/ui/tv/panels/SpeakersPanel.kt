@@ -95,6 +95,7 @@ class SpeakerActions(
     val toggleMuted: (String) -> Unit,
     val toggleGroup: (String) -> Unit,
     val moveQueueTo: (String) -> Unit,
+    val retryThisTv: () -> Unit,
 )
 
 @Composable
@@ -146,7 +147,7 @@ private fun ColumnScope.SpeakersContent(loaded: Boolean, speakers: List<SpeakerR
                 .padding(CasaSpace.small),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
-            thisTv?.let { ThisTvCard(row = it, rowFocus = thisTvFocus) }
+            thisTv?.let { ThisTvCard(row = it, rowFocus = thisTvFocus, onRetry = actions.retryThisTv) }
             speakers.forEach { entry ->
                 val id = entry.player.playerId
                 key(id) {
@@ -233,12 +234,12 @@ private fun SpeakerCard(
 }
 
 /* This TV before the server lists its player, or when it cannot be one: shown dimmed with its state,
-   focusable like an unavailable speaker, but never selected or expanded. Its reason can run to a few
-   lines, so the row grows with it. */
+   never selected or expanded; OK retries its connection. Its reason can run to a few lines, so the
+   row grows with it. */
 @Composable
-private fun ThisTvCard(row: ThisTvRow, rowFocus: FocusRequester) {
+private fun ThisTvCard(row: ThisTvRow, rowFocus: FocusRequester, onRetry: () -> Unit) {
     Surface(
-        onClick = {},
+        onClick = onRetry,
         modifier = Modifier
             .fillMaxWidth()
             .focusRequester(rowFocus),
@@ -540,7 +541,7 @@ private val previewSpeakers = listOf(
     ),
 )
 
-private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, {})
+private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, {}, {})
 
 @Composable
 private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null) {

@@ -44,8 +44,13 @@ class ThisTvRowTest {
     }
 
     @Test
-    fun nothingWhenOffOrReady() {
+    fun readyButNotListedShowsConnecting() {
+        assertEquals(ThisTvRow("Den TV", R.string.speakers_connecting), thisTvRow(others, LocalSpeakerStatus.Ready("own"), "Den TV"))
+        assertNull(thisTvRow(others + row("own", isOwn = true), LocalSpeakerStatus.Ready("own"), "Den TV"))
+    }
+
+    @Test
+    fun nothingWhenOff() {
         assertNull(thisTvRow(others, LocalSpeakerStatus.Off, "Den TV"))
-        assertNull(thisTvRow(others, LocalSpeakerStatus.Ready("own"), "Den TV"))
     }
 }

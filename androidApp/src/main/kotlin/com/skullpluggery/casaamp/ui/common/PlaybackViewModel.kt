@@ -47,7 +47,7 @@ data class ThisTvRow(val name: String, @StringRes val status: Int)
 
 internal fun thisTvRow(rows: List<SpeakerRow>, status: LocalSpeakerStatus, name: String): ThisTvRow? = when {
     rows.any { it.isOwn } -> null
-    status is LocalSpeakerStatus.Connecting -> ThisTvRow(name, R.string.speakers_connecting)
+    status is LocalSpeakerStatus.Connecting || status is LocalSpeakerStatus.Ready -> ThisTvRow(name, R.string.speakers_connecting)
     status is LocalSpeakerStatus.Unavailable -> ThisTvRow(name, status.reason)
     else -> null
 }

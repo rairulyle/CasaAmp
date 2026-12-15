@@ -226,4 +226,13 @@ class FocusedItemTest {
         runCurrent()
         assertEquals("A", hero.shown.value?.name)
     }
+
+    @Test fun aPlaylistsFallbackIsItsFirstTracksAlbumImageBeforeTheTracksOwn() {
+        val album = MediaItem(itemId = "al", name = "Album", mediaType = MediaType.ALBUM, image = image("album-art"))
+        val bare = MediaItem(itemId = "t0", name = "Bare", mediaType = MediaType.TRACK)
+        val track = MediaItem(itemId = "t1", name = "Song", mediaType = MediaType.TRACK, image = image("track-art"), album = album)
+        assertEquals("album-art", playlistArtOf(listOf(bare, track))?.path)
+        assertEquals("track-art", playlistArtOf(listOf(track.copy(album = null)))?.path)
+        assertNull(playlistArtOf(listOf(bare)))
+    }
 }

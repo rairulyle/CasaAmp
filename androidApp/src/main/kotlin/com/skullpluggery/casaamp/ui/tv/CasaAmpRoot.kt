@@ -71,6 +71,8 @@ fun CasaAmpRoot() {
     val session = koinInject<MaSession>()
     val state by session.state.collectAsStateWithLifecycle()
     Surface(modifier = Modifier.fillMaxSize()) {
+        /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
+           provider, which clears every entry's ViewModels: nothing browsed survives into the next session. */
         if (state is SessionState.SignedOut) ConnectRoute() else SignedInRoot()
     }
 }

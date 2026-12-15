@@ -24,8 +24,6 @@ import kotlinx.coroutines.launch
 
 data class HomeShelf(val row: HomeRow, val items: Loadable<List<MediaItem>>)
 
-private const val SIGNED_OUT = -1
-
 private fun isShown(shelf: HomeShelf) = when (val items = shelf.items) {
     Loadable.Loading -> true
     Loadable.Failed -> false
@@ -60,19 +58,13 @@ class HomeViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
     init {
-        val loadKey = sessionState.mapNotNull {
-            when (it) {
-                is SessionState.Ready -> it.seq
-                is SessionState.SignedOut -> SIGNED_OUT
-                is SessionState.Connecting -> null
-            }
-        }.distinctUntilChanged()
+        val loadKey = sessionState.mapNotNull { (it as? SessionState.Ready)?.seq }.distinctUntilChanged()
         viewModelScope.launch {
             var lastRetry = retries.value
-            combine(loadKey, retries, ::Pair).collectLatest { (key, retry) ->
+            combine(loadKey, retries, ::Pair).collectLatest { (_, retry) ->
                 val retrying = retry != lastRetry
                 lastRetry = retry
-                if (key == SIGNED_OUT) shelves.value = Loadable.Loading else load(keepShown = !retrying)
+                load(keepShown = !retrying)
             }
         }
     }

@@ -14,6 +14,7 @@ import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
+import com.skullpluggery.casaamp.playback.StreamQuality
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +58,8 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker, localSpeaker: Loca
     val speakerRows: StateFlow<List<SpeakerRow>> = speaker.speakerRows
     val speakersLoaded: StateFlow<Boolean> = speaker.speakersLoaded
     val thisTv: StateFlow<ThisTvRow?> = combine(speaker.speakerRows, localSpeaker.status, localSpeaker.name, ::thisTvRow)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val quality: StateFlow<StreamQuality?> = combine(localSpeaker.quality, speaker.isOwnSelected) { quality, own -> quality.takeIf { own } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val queueList: StateFlow<QueueList?> = speaker.queueList
 

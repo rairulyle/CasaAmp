@@ -327,6 +327,7 @@ private fun NowPlayingRoute(
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
+    val quality by playback.quality.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         NowPlayingActions(
             playPause = { playback.act { playPause() } },
@@ -339,6 +340,7 @@ private fun NowPlayingRoute(
     }
     NowPlayingScreen(
         state = nowPlaying,
+        quality = quality,
         noSpeaker = noSpeaker,
         message = message,
         reconnecting = state is SessionState.Connecting,

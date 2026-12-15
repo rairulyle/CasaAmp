@@ -53,7 +53,8 @@ const val DEV_USERNAME = "demo"
 const val DEV_PASSWORD = "demo"
 
 /* Tokens carry a fixed prefix instead of living in a table, so a token issued before a restart
-   still authenticates afterwards, the way a real server's stored tokens do. */
+   still authenticates afterwards, the way a real server's stored tokens do. A start with another
+   token epoch rejects them, as a server whose stored tokens were lost would. */
 private const val TOKEN_PREFIX = "casaamp-dev-token-"
 
 private val imageSizes = setOf(0, 80, 160, 256, 512, 1024)
@@ -76,7 +77,10 @@ class DevServer(
     private val eventDelayMillis: Long = 0,
     private val musicDelayMillis: Long = 0,
     private val flaky: Boolean = false,
+    tokenEpoch: String = "",
 ) {
+    private val tokenPrefix = TOKEN_PREFIX + tokenEpoch.let { if (it.isEmpty()) it else "$it-" }
+
     private val subscribers = ConcurrentHashMap.newKeySet<Connection>()
     private val revokedTokens = ConcurrentHashMap.newKeySet<String>()
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -328,7 +332,7 @@ class DevServer(
             put("error", "Invalid username or password")
         } else {
             put("success", true)
-            put("access_token", TOKEN_PREFIX + UUID.randomUUID())
+            put("access_token", tokenPrefix + UUID.randomUUID())
             put("user", user())
         }
     }
@@ -336,7 +340,7 @@ class DevServer(
     private fun authenticate(connection: Connection, args: JsonObject): JsonObject {
         val token = (args["token"] as? JsonPrimitive ?: args["access_token"] as? JsonPrimitive)?.content
             ?: throw DevError(20, "Authentication required")
-        if (!token.startsWith(TOKEN_PREFIX) || token in revokedTokens) throw DevError(23, "Invalid token")
+        if (!token.startsWith(tokenPrefix) || token in revokedTokens) throw DevError(23, "Invalid token")
         connection.token = token
         subscribers += connection
         return buildJsonObject {
@@ -413,6 +417,7 @@ fun main() {
         eventDelayMillis = System.getenv("CASAAMP_DEV_EVENT_DELAY_MS")?.toLongOrNull() ?: 0,
         musicDelayMillis = if (System.getenv("CASAAMP_DEV_SLOW") == "1") SLOW_MUSIC_MILLIS else 0,
         flaky = System.getenv("CASAAMP_DEV_FLAKY") == "1",
+        tokenEpoch = System.getenv("CASAAMP_DEV_TOKEN_EPOCH").orEmpty(),
     )
     server.start()
     Runtime.getRuntime().addShutdownHook(Thread(server::stop))

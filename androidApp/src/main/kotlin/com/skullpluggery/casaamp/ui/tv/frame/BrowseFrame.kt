@@ -90,6 +90,7 @@ fun BrowseFrame(
     BackHandler(enabled = action != BackAction.GoBack && action != BackAction.Leave) {
         when (action) {
             BackAction.ToTopAndBar -> {
+                scroll.jumpedToTop = contentEntry(afterJumpToTop = true) == ContentEntry.FirstRow
                 focusBar()
                 scope.launch { scroll.target?.toTop(animated = motion) }
             }
@@ -113,11 +114,12 @@ fun BrowseFrame(
                     if (it.hasFocus) {
                         awaitingContent = false
                         toBar = false
+                        scroll.jumpedToTop = false
                     }
                     contentFocused = it.hasFocus
                 }
                 .focusRequester(contentFocus)
-                .focusRestorer()
+                .then(if (scroll.jumpedToTop) Modifier else Modifier.focusRestorer())
                 .focusGroup(),
         ) {
             content()

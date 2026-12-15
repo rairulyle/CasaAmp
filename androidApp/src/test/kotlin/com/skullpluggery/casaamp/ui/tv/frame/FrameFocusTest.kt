@@ -80,4 +80,13 @@ class FrameFocusTest {
         assertEquals(null, focusWhenPlayerGoes(focused = BarItem.Search, hasPlayer = false))
         assertEquals(null, focusWhenPlayerGoes(focused = null, hasPlayer = false))
     }
+
+    @Test fun downAfterBacksJumpToTheTopEntersTheFirstRow() {
+        listOf(Destination.Home, Destination.Library, album).forEach { screen ->
+            val jumped = backAction(screen, onBar = false, scrolled = true) == BackAction.ToTopAndBar
+            assertEquals(ContentEntry.FirstRow, contentEntry(afterJumpToTop = jumped))
+        }
+    }
+
+    @Test fun downAfterAPlainUpReturnsToRememberedFocus() = assertEquals(ContentEntry.Remembered, contentEntry(afterJumpToTop = false))
 }

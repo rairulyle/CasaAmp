@@ -58,6 +58,7 @@ import com.skullpluggery.casaamp.ui.common.albumMetaLine
 import com.skullpluggery.casaamp.ui.common.artistMetaLine
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.discStarts
+import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
@@ -136,7 +137,7 @@ fun ItemScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .scrollEdges(CasaSpace.small, state::bottomCut)
-                .remembersFocus(memory, restoreKey, fallback = playFocus),
+                .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }, fallback = playFocus),
             contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(ExpandableRowHeight)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {

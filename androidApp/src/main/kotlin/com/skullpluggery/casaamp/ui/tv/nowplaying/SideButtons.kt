@@ -37,6 +37,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import kotlin.math.roundToInt
 
 private val buttonSize = 52.dp
+private val smallestButton = 40.dp
 private val iconSize = 26.dp
 private val labelMaxWidth = 280.dp
 
@@ -91,9 +92,14 @@ fun SideButtons(
     }
 }
 
+/* Shrinks a stack taller than its space to fit, but never so far that a button is smaller than 40 dp: a
+   smaller one is hard to read from the sofa. */
+internal fun sideButtonsScale(contentHeight: Int, available: Int): Float =
+    if (contentHeight <= available) 1f else (available.toFloat() / contentHeight).coerceAtLeast(smallestButton / buttonSize)
+
 /* Stacks the buttons right-aligned. When the space it gets is short (vinyl mode's right column at a large
-   font scale), the gaps close first, then the whole stack shrinks, so it never crosses the title above or
-   the progress bar below. */
+   font scale), the gaps close first, then the whole stack shrinks, so it does not cross the title above or
+   the progress bar below unless that would shrink a button below 40 dp. */
 @Composable
 private fun FittedColumn(spacing: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Layout(content = content, modifier = modifier) { measurables, constraints ->
@@ -102,9 +108,9 @@ private fun FittedColumn(spacing: Dp, modifier: Modifier = Modifier, content: @C
         val available = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
         val gaps = (rows.size - 1).coerceAtLeast(0)
         val gap = if (gaps == 0) 0 else ((available - total) / gaps).coerceIn(0, spacing.roundToPx())
-        val scale = if (total > available) available.toFloat() / total else 1f
+        val scale = sideButtonsScale(total, available)
         val width = rows.maxOfOrNull { it.width } ?: 0
-        layout(width, if (scale < 1f) available else total + gap * gaps) {
+        layout(width, if (scale < 1f) (total * scale).roundToInt() else total + gap * gaps) {
             var y = 0f
             rows.forEach { row ->
                 val x = width - row.width

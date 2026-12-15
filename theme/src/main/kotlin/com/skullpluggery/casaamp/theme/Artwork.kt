@@ -26,8 +26,12 @@ import kotlinx.coroutines.withContext
    so the details column covers most of its width, and the block sits in its lower half. */
 private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.45f, right = 0.9f, bottom = 1f)
 
+/* The part of the softened backdrop behind the lyrics: the right half of the screen, with some margin for
+   the drift. */
+private val lyricsSideOfBackdrop = TextRegion(left = 0.4f, top = 0f, right = 1f, bottom = 1f)
+
 @Immutable
-internal class ArtworkLook(val backdrop: ImageBitmap, val textLuminance: Float, val palette: ThemeColors)
+internal class ArtworkLook(val backdrop: ImageBitmap, val textLuminance: Float, val lyricsLuminance: Float, val palette: ThemeColors)
 
 @Immutable
 internal sealed interface ArtworkStatus {
@@ -58,9 +62,10 @@ internal val ArtworkStatus.backdrop: ImageBitmap?
 internal val LocalArtwork = compositionLocalOf<ArtworkStatus> { ArtworkStatus.None }
 
 /* One request per track for the small artwork, read off the main thread. Its pixels give the softened
-   backdrop, the palette a theme may take from the artwork, and the brightness behind the title block; the
-   last two are read before softening: blurred, a detailed cover's bright bands and small vivid accents would
-   average away. */
+   backdrop, the palette a theme may take from the artwork, the brightness behind the title block and the
+   brightness of the backdrop behind the lyrics. The palette and the title's brightness are read before
+   softening: blurred, a detailed cover's bright bands and small vivid accents would average away. The
+   lyrics sit over the softened image itself. */
 @Composable
 internal fun rememberArtwork(artUrl: String?): ArtworkStatus {
     val context = LocalContext.current
@@ -77,9 +82,13 @@ private suspend fun loadLook(context: Context, url: String): ArtworkLook? = orNo
     withContext(Dispatchers.Default) {
         val pixels = IntArray(bitmap.width * bitmap.height)
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val soft = softened(pixels, bitmap.width, bitmap.height)
+        val softPixels = IntArray(soft.width * soft.height)
+        soft.getPixels(softPixels, 0, soft.width, 0, 0, soft.width, soft.height)
         ArtworkLook(
-            backdrop = softened(pixels, bitmap.width, bitmap.height).asImageBitmap(),
+            backdrop = soft.asImageBitmap(),
             textLuminance = brightestLuminance(pixels, bitmap.width, bitmap.height, textBlockOfArtwork),
+            lyricsLuminance = brightestLuminance(softPixels, soft.width, soft.height, lyricsSideOfBackdrop),
             palette = artworkLookPalette(pixels),
         )
     }

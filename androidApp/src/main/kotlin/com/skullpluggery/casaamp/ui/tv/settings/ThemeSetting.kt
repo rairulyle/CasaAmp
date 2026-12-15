@@ -55,7 +55,7 @@ private val iconSize = 24.dp
 private val themeDescriptions = mapOf(
     Themes.glass.id to R.string.theme_glass_description,
     Themes.vinyl.id to R.string.theme_vinyl_description,
-    Themes.materialYou.id to R.string.theme_material_you_description,
+    Themes.dynamic.id to R.string.theme_dynamic_description,
 )
 
 @StringRes
@@ -200,4 +200,4 @@ private fun ThemeSettingOpenGlassPreview() = ThemeSettingPreview(Themes.glass, o
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ThemeSettingOpenMaterialYouPreview() = ThemeSettingPreview(Themes.materialYou, open = true)
+private fun ThemeSettingOpenDynamicPreview() = ThemeSettingPreview(Themes.dynamic, open = true)

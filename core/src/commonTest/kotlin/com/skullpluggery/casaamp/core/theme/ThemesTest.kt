@@ -22,9 +22,14 @@ class ThemesTest {
     }
 
     @Test
-    fun defaultIsMaterialYou() {
-        assertEquals(Themes.materialYou, Themes.default)
-        assertEquals("material-you", Themes.default.id)
+    fun defaultIsDynamic() {
+        assertEquals(Themes.dynamic, Themes.default)
+        assertEquals("dynamic", Themes.default.id)
+    }
+
+    @Test
+    fun theOldMaterialYouIdFallsBackToDynamic() {
+        assertEquals(Themes.dynamic, Themes.byId("material-you"))
     }
 
     @Test
@@ -55,15 +60,15 @@ class ThemesTest {
     }
 
     @Test
-    fun materialYouIsListedThird() {
-        assertEquals(listOf(Themes.glass, Themes.vinyl, Themes.materialYou), Themes.all)
-        assertEquals(Themes.materialYou, Themes.byId("material-you"))
+    fun dynamicIsListedThird() {
+        assertEquals(listOf(Themes.glass, Themes.vinyl, Themes.dynamic), Themes.all)
+        assertEquals(Themes.dynamic, Themes.byId("dynamic"))
     }
 
     @Test
-    fun materialYouTakesItsPaletteFromTheArtwork() {
-        val theme = Themes.materialYou
-        assertEquals("Material You", theme.name)
+    fun dynamicTakesItsPaletteFromTheArtwork() {
+        val theme = Themes.dynamic
+        assertEquals("Dynamic", theme.name)
         assertEquals(0xFF, assertIs<ThemePalette.FromArtwork>(theme.palette).fallbackSeed ushr 24)
         assertEquals(SurfaceStyle.TONAL, theme.surface)
         assertEquals(BackdropStyle.TONAL, theme.backdrop)

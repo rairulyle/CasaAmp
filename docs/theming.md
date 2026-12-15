@@ -31,7 +31,7 @@ flowchart LR
 
 `CasaTheme` wraps the whole app. It loads the current track's artwork once per track at 80 px, off the main thread. That one load gives the soft image behind the screens, the brightness behind now playing's title, and, for a theme whose palette follows the artwork, that palette itself.
 
-The viewer chooses a theme in Settings, on the Theme row: OK opens the list of `Themes.all` in place, and choosing one applies it at once. The choice is stored as the theme's id in the preference `theme`. An id the app does not know, or no choice yet, draws the default theme, Material You, and Settings shows Material You as current. For scripted runs, debug builds can also set the id from a computer: `adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme material-you` (see "Debug switches" in `docs/dev-server.md`). Changing the theme keeps the screen, the back stack, open panels and the loaded artwork. Focus stays where it was, with one exception: on now playing with the controls shown, a change between the cover and the record replaces the arrangement, so focus moves to the new arrangement's play button. With a panel open, focus stays in the panel, and closing it returns focus to the button that opened it, in whichever arrangement is shown.
+The viewer chooses a theme in Settings, on the Theme row: OK opens the list of `Themes.all` in place, and choosing one applies it at once. The choice is stored as the theme's id in the preference `theme`. An id the app does not know, or no choice yet, draws the default theme, Dynamic, and Settings shows Dynamic as current. For scripted runs, debug builds can also set the id from a computer: `adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme dynamic` (see "Debug switches" in `docs/dev-server.md`). Changing the theme keeps the screen, the back stack, open panels and the loaded artwork. Focus stays where it was, with one exception: on now playing with the controls shown, a change between the cover and the record replaces the arrangement, so focus moves to the new arrangement's play button. With a panel open, focus stays in the panel, and closing it returns focus to the button that opened it, in whichever arrangement is shown.
 
 ## The fields of a theme
 
@@ -161,12 +161,12 @@ val vinyl = glass.copy(id = "vinyl", name = "Vinyl", nowPlaying = NowPlayingStyl
 
 Glass with the turning record on now playing. Everywhere else it looks exactly like Glass.
 
-### Material You (the default)
+### Dynamic (the default)
 
 ```kotlin
-val materialYou = ThemeSpec(
-    id = "material-you",
-    name = "Material You",
+val dynamic = ThemeSpec(
+    id = "dynamic",
+    name = "Dynamic",
     palette = ThemePalette.FromArtwork(fallbackSeed = 0xFF6750A4.toInt()),
     surface = SurfaceStyle.TONAL,
     backdrop = BackdropStyle.TONAL,
@@ -175,7 +175,7 @@ val materialYou = ThemeSpec(
 )
 ```
 
-Android TV has no wallpaper colours to follow, so the palette follows the music: dark surfaces in the artwork's hue, solid tonal panels, filled tonal buttons, the artwork's primary colour for focus and "playing", a static gradient behind everything that starts dark in the artwork's hue at the top, and rounder corners. The fallback seed is Material 3's baseline purple.
+Android TV has no wallpaper colours to follow, so the palette follows the music, as a Material 3 tonal scheme built from the artwork: dark surfaces in the artwork's hue, solid tonal panels, filled tonal buttons, the artwork's primary colour for focus and "playing", a static gradient behind everything that starts dark in the artwork's hue at the top, and rounder corners. The fallback seed is Material 3's baseline purple. "Material You", a theme that follows the system's own colours, is not built yet.
 
 ## Add a theme
 

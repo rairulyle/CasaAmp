@@ -29,9 +29,9 @@ object Themes {
     val vinyl = glass.copy(id = "vinyl", name = "Vinyl", nowPlaying = NowPlayingStyle.VINYL)
 
     /* Material 3's baseline seed, for the first moment and for tracks with no artwork. */
-    val materialYou = ThemeSpec(
-        id = "material-you",
-        name = "Material You",
+    val dynamic = ThemeSpec(
+        id = "dynamic",
+        name = "Dynamic",
         palette = ThemePalette.FromArtwork(fallbackSeed = 0xFF6750A4.toInt()),
         surface = SurfaceStyle.TONAL,
         backdrop = BackdropStyle.TONAL,
@@ -39,9 +39,9 @@ object Themes {
         shapes = ThemeShapes(cardDp = 16, artDp = 28, panelDp = 28),
     )
 
-    val all: List<ThemeSpec> = listOf(glass, vinyl, materialYou)
+    val all: List<ThemeSpec> = listOf(glass, vinyl, dynamic)
 
-    val default: ThemeSpec = materialYou
+    val default: ThemeSpec = dynamic
 
     fun byId(id: String): ThemeSpec = all.firstOrNull { it.id == id } ?: default
 }

@@ -46,11 +46,11 @@ class SettingsViewModelTest {
     @Test
     fun choosingAThemeStoresItAndUpdatesTheState() = runTest(dispatcher) {
         val viewModel = viewModel()
-        viewModel.chooseTheme("material-you")
+        viewModel.chooseTheme("dynamic")
         runCurrent()
-        assertEquals("material-you", viewModel.theme.value)
-        assertEquals("material-you", preferences.theme.value)
-        assertEquals("material-you", Preferences(settings).theme.value)
+        assertEquals("dynamic", viewModel.theme.value)
+        assertEquals("dynamic", preferences.theme.value)
+        assertEquals("dynamic", Preferences(settings).theme.value)
     }
 
     @Test

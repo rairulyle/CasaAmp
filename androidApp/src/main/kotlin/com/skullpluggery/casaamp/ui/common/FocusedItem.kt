@@ -77,7 +77,8 @@ class FocusedItem(
     private var coloursLoaded: String? = null
     private var waitingForColours: Job? = null
 
-    /* Per playlist uri, for the session: its first track's artwork, null when it has none. */
+    /* Per playlist uri, for the session: its first track's artwork, null when it has none. A failed read is not
+       kept, so the playlist is asked again, after a reconnect for instance. */
     private val playlistArt = mutableMapOf<String, MediaImage?>()
 
     override fun focused(item: MediaItem) {
@@ -160,7 +161,7 @@ class FocusedItem(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            null
+            return null
         }
         playlistArt[playlist.uri] = art
         return art

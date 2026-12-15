@@ -88,6 +88,10 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker, localSpeaker: Loca
     val message: StateFlow<PlaybackMessage?> = _message.asStateFlow()
     private var messageTimer: Job? = null
 
+    init {
+        viewModelScope.launch { localSpeaker.stopMessages.collect { show(PlaybackMessage(it, MessageTone.Error)) } }
+    }
+
     fun position(): Double = speaker.position()
 
     fun watchQueue(watching: Boolean) = speaker.watchQueue(watching)

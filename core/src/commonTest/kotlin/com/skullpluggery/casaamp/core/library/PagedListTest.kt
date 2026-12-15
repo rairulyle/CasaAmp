@@ -127,4 +127,13 @@ class PagedListTest {
         assertEquals(listOf(0 to 3, 3 to 3, 6 to 3), requests)
         assertEquals(PagedList.State(listOf(0, 2, 4, 6), endReached = true), paged.state.value)
     }
+
+    @Test fun anItemRepeatedOnALaterPageIsKeptOnce() = runTest {
+        val paged = PagedList(3, keyOf = { it }) { offset, _ ->
+            if (offset == 0) pageOf(listOf(0, 1, 2)) else pageOf(listOf(2, 3))
+        }
+        paged.loadMore()
+        paged.loadMore()
+        assertEquals(PagedList.State(listOf(0, 1, 2, 3), endReached = true), paged.state.value)
+    }
 }

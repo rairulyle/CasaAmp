@@ -3,7 +3,6 @@ package com.skullpluggery.casaamp.theme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.theme.BackdropStyle
 import com.skullpluggery.casaamp.core.theme.NowPlayingStyle
@@ -132,27 +131,39 @@ class ThemeMappingTest {
         assertEquals(glass.controlFill, surfaceLook(SurfaceStyle.GLASS, SurfaceKind.CONTROL, glass, blurAllowed = true).fill)
     }
 
+    /* A combination no shipped theme uses: every value resolves from the spec alone. */
     @Test
     fun aFourthThemeNeedsOnlyASpec() {
+        val fallback = 0xFF00897B.toInt()
         val fourth = ThemeSpec(
             id = "fourth",
             name = "Fourth",
-            palette = ThemePalette.FromArtwork(fallbackSeed = 0xFF00897B.toInt()),
+            palette = ThemePalette.FromArtwork(fallbackSeed = fallback),
             surface = SurfaceStyle.GLASS,
             backdrop = BackdropStyle.ARTWORK,
             nowPlaying = NowPlayingStyle.VINYL,
             shapes = ThemeShapes(cardDp = 12, artDp = 20, panelDp = 32),
         )
-        listOf(null, 0xFFC62828.toInt()).forEach { seed ->
-            val colors = themeColors(fourth, seed?.let { artworkPalette(it) })
-            listOf(colors.background, colors.surface, colors.surfaceFocused, colors.text, colors.textSecondary, colors.textTertiary,
-                colors.accent, colors.focus, colors.outline, colors.track, colors.error, colors.scrim, colors.fill, colors.fillFocused)
-                .forEach { assertTrue(it.isSpecified) }
-            assertEquals(RoundedCornerShape(12.dp), ThemeLook(fourth).shapes.card)
-            SurfaceKind.entries.forEach { kind -> listOf(true, false).forEach { surfaceLook(fourth.surface, kind, colors, it) } }
+        val fromArtwork = artworkPalette(0xFFC62828.toInt())
+        listOf(fromArtwork to fromArtwork, null to artworkPalette(fallback)).forEach { (read, expected) ->
+            val colors = themeColors(fourth, read)
+            assertEquals(roleList(casaColors(expected, SurfaceStyle.GLASS)), roleList(colors))
+            assertEquals(Color(expected.accent), colors.accent)
+            assertEquals(Color(expected.text).copy(alpha = 0.08f), colors.fill)
+            assertEquals(SurfaceLook(fill = colors.surface, edge = colors.outline, blur = true), surfaceLook(fourth.surface, SurfaceKind.PANEL, colors, blurAllowed = true))
+            assertEquals(SurfaceLook(fill = colors.fill, edge = colors.outline, blur = false), surfaceLook(fourth.surface, SurfaceKind.BAR, colors, blurAllowed = true))
+            assertEquals(SurfaceLook(fill = colors.controlFill, edge = colors.outline, blur = false), surfaceLook(fourth.surface, SurfaceKind.CONTROL, colors, blurAllowed = true))
         }
-        assertTrue(themeColors(fourth, null).accent != themeColors(fourth, artworkPalette(0xFFC62828.toInt())).accent)
+        assertTrue(recordsBackdrop(fourth.surface, Effects(blur = true, motion = true)))
+        val shapes = ThemeLook(fourth).shapes
+        assertEquals(RoundedCornerShape(12.dp), shapes.card)
+        assertEquals(RoundedCornerShape(20.dp), shapes.art)
+        assertEquals(RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp), shapes.panel)
+        assertEquals(NowPlayingStyle.VINYL, ThemeLook(fourth).spec.nowPlaying)
     }
+
+    private fun roleList(c: CasaColors) = listOf(c.background, c.surface, c.surfaceFocused, c.text, c.textSecondary, c.textTertiary,
+        c.accent, c.focus, c.outline, c.track, c.error, c.scrim, c.fill, c.fillFocused)
 
     @Test
     fun theBackdropDriftsOnlyWhenAskedWithArtworkAndMotion() {

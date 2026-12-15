@@ -32,7 +32,8 @@ All names are invented.
 | Bedroom | paused at 12 s in item 2 of 6 |
 | Office | unavailable |
 | Garage Subwoofer | `hide_in_ui`, so the app does not list it |
-| Lobby Web Player | `private`, so the app does not list it |
+| Lobby Web Player | `private` and `hide_in_ui`, so the app does not list it |
+| Study Web Player | `private` but not hidden, so the app lists it |
 
 The queues hold library tracks. Tracks are 25 to 40 s long, so track changes can be watched.
 

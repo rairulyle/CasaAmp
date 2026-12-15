@@ -95,9 +95,9 @@ class DevServerTest {
     fun signsInAndListsSpeakers() = devTest {
         signIn()
         val speakers = speaker.speakers.awaitFirst { it.isNotEmpty() }
-        assertEquals(listOf("Bedroom", "Kitchen", "Living Room", "Office"), speakers.map { it.name })
+        assertEquals(listOf("Bedroom", "Kitchen", "Living Room", "Office", "Study Web Player"), speakers.map { it.name })
         assertFalse(speakers.single { it.name == "Office" }.available)
-        assertEquals(6, players.players.value.size)
+        assertEquals(7, players.players.value.size)
     }
 
     @Test

@@ -13,8 +13,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 private val PROVIDERS = ProviderNames(
-    mapOf("qobuz--a1" to "Qobuz", "spotify--s" to "Spotify", "filesystem_local--x" to "My Music"),
+    mapOf("qobuz--a1" to "Qobuz", "spotify--s" to "Spotify", "filesystem_local--x" to "My Music", "plex--p" to "Plex"),
     mapOf("qobuz" to "Qobuz", "spotify" to "Spotify", "tidal" to "Tidal"),
+    nonStreaming = setOf("plex--p", "filesystem_local--x"),
 )
 private val OGG_320 = AudioFormat("ogg", 44100, 16, bitRate = 320)
 
@@ -156,6 +157,12 @@ class QualityLineTest {
         val inLibrary = mapping(FLAC_16_44, instance = "tidal--t", inLibrary = true)
         assertEquals("Tidal", listedQualityOf(track(mapping(FLAC_16_44), inLibrary), PROVIDERS)!!.sourceName)
         assertEquals("Qobuz", listedQualityOf(track(mapping(FLAC_16_44), mapping(FLAC_16_44, instance = "tidal--t")), PROVIDERS)!!.sourceName)
+
+        val plex = mapping(FLAC_16_44, instance = "plex--p")
+        assertEquals("Plex", listedQualityOf(track(mapping(FLAC_16_44), plex), PROVIDERS)!!.sourceName)
+        val localFiles = mapping(FLAC_16_44, instance = "filesystem_local--x", domain = "filesystem_local")
+        val plexInLibrary = mapping(FLAC_16_44, instance = "plex--p", inLibrary = true)
+        assertEquals("Plex", listedQualityOf(track(plexInLibrary, localFiles), PROVIDERS)!!.sourceName)
 
         val unavailable = track(mapping(FLAC_24_96, available = false), mapping(OGG_320, instance = "spotify--s"))
         assertEquals("Spotify", listedQualityOf(unavailable, PROVIDERS)!!.sourceName)

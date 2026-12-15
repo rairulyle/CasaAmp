@@ -1,12 +1,15 @@
 package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -20,6 +23,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private const val PAGE = 100
+
+private val SERVER = ServerInfo("srv", "2.10.16", 65, "Home")
+
+private fun ready(seq: Int) = SessionState.Ready(SERVER, "demo", seq, "https://music.example.com")
 
 private fun itemsOf(kind: LibraryKind, offset: Int, count: Int) = (offset until offset + count).map {
     MediaItem(itemId = "$it", provider = "library", name = "${kind.path} $it", uri = "library://${kind.path}/$it", mediaType = MediaType.ALBUM)
@@ -46,6 +53,7 @@ private class FakeLibraryPages {
 class LibraryViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val library = FakeLibraryPages()
+    private val session = MutableStateFlow<SessionState>(ready(1))
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -53,7 +61,7 @@ class LibraryViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel() = LibraryViewModel(library::library).also { runCurrent() }
+    private fun TestScope.viewModel() = LibraryViewModel(library::library, session).also { runCurrent() }
 
     @Test
     fun eachKindHasItsOwnList() = runTest(dispatcher) {
@@ -118,6 +126,26 @@ class LibraryViewModelTest {
         runCurrent()
         assertTab(LibraryKind.ARTISTS, itemsOf(LibraryKind.ARTISTS, 0, 24), viewModel.tab.value)
         assertEquals(false, viewModel.tab.value.page.failed)
+    }
+
+    @Test
+    fun aFailedLoadRetriesAfterAReconnect() = runTest(dispatcher) {
+        library.failNext = true
+        val viewModel = viewModel()
+        assertTrue(viewModel.tab.value.page.failed)
+
+        session.value = SessionState.Connecting("https://music.example.com", "demo", SERVER)
+        runCurrent()
+        assertEquals(1, library.calls.size)
+
+        session.value = ready(2)
+        runCurrent()
+        assertTab(LibraryKind.ARTISTS, itemsOf(LibraryKind.ARTISTS, 0, 24), viewModel.tab.value)
+        assertEquals(2, library.calls.size)
+
+        session.value = ready(3)
+        runCurrent()
+        assertEquals(2, library.calls.size)
     }
 }
 

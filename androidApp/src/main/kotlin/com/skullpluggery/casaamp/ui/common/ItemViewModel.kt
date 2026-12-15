@@ -8,6 +8,9 @@ import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,14 +36,16 @@ class ItemViewModel(
     private val artistAlbums: Children,
     private val artistTracks: Children,
     private val playlistTracks: Children,
+    sessionState: StateFlow<SessionState>,
 ) : ViewModel() {
-    constructor(destination: Destination.Item, library: LibraryRepository) : this(
+    constructor(destination: Destination.Item, library: LibraryRepository, session: MaSession) : this(
         destination = destination,
         loadItem = library::item,
         albumTracks = library::albumTracks,
         artistAlbums = library::artistAlbums,
         artistTracks = library::artistTracks,
         playlistTracks = library::playlistTracks,
+        sessionState = session.state,
     )
 
     private val isArtist = destination.mediaType == MediaType.ARTIST
@@ -68,6 +73,7 @@ class ItemViewModel(
         loadHeader()
         loadTracks?.let { loadInto(_tracks, it) } ?: run { _tracks.value = Loadable.Ready(emptyList()) }
         if (isArtist) loadAlbums()
+        viewModelScope.launch { sessionState.newConnections().collect { retry() } }
     }
 
     fun retry() {

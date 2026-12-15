@@ -7,6 +7,9 @@ import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.newConnections
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,8 +26,11 @@ private const val PAGE_SIZE = 100
 data class LibraryTab(val kind: LibraryKind, val page: PagedList.State<MediaItem>)
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class LibraryViewModel(private val fetch: suspend (LibraryKind, Int, Int) -> Page<MediaItem>) : ViewModel() {
-    constructor(library: LibraryRepository) : this(library::library)
+class LibraryViewModel(
+    private val fetch: suspend (LibraryKind, Int, Int) -> Page<MediaItem>,
+    sessionState: StateFlow<SessionState>,
+) : ViewModel() {
+    constructor(library: LibraryRepository, session: MaSession) : this(library::library, session.state)
 
     private val lists = mutableMapOf<LibraryKind, PagedList<MediaItem>>()
     private val _selectedKind = MutableStateFlow(LibraryKind.ARTISTS)
@@ -36,6 +42,11 @@ class LibraryViewModel(private val fetch: suspend (LibraryKind, Int, Int) -> Pag
 
     init {
         select(LibraryKind.ARTISTS)
+        viewModelScope.launch {
+            sessionState.newConnections().collect {
+                lists.values.filter { it.state.value.failed }.forEach { list -> launch { list.loadMore() } }
+            }
+        }
     }
 
     fun select(kind: LibraryKind) {

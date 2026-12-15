@@ -27,6 +27,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -39,10 +40,12 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class FrameArea { Content, MiniPlayer, Rail }
 
 private const val CONTENT_FOCUS_POLL_MILLIS = 100L
+private const val CONTENT_FOCUS_GIVE_UP_MILLIS = 5_000L
 private val directionKeys = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
 /* Each destination composes its own frame, so the area that last had focus is saved with the
@@ -52,7 +55,7 @@ private val directionKeys = setOf(Key.DirectionUp, Key.DirectionDown, Key.Direct
    Focus that leaves the content without a D-pad move was pushed out: the focused element was replaced
    (a list by a message, a Retry by a skeleton) and focus fell to the rail or the mini-player. Like a
    first focus that found nothing in the content, it goes back into the content once there is something
-   there to focus, unless the user presses a key first. */
+   there to focus, unless the user presses a key first or 5 seconds pass; it waits while the window has no focus. */
 @Composable
 fun BrowseFrame(
     current: Destination,
@@ -79,8 +82,13 @@ fun BrowseFrame(
         val first = if (focusedArea == FrameArea.Rail) FrameArea.Content else focusedArea
         (listOf(first) + FrameArea.entries).firstOrNull { requesters.getValue(it).requestFocus() }
     }
-    LaunchedEffect(awaitingContent) {
-        while (awaitingContent && !contentFocus.requestFocus()) delay(CONTENT_FOCUS_POLL_MILLIS)
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(awaitingContent, windowFocused) {
+        if (!awaitingContent || !windowFocused) return@LaunchedEffect
+        withTimeoutOrNull(CONTENT_FOCUS_GIVE_UP_MILLIS) {
+            while (!contentFocus.requestFocus()) delay(CONTENT_FOCUS_POLL_MILLIS)
+        }
+        awaitingContent = false
     }
 
     Column(

@@ -85,7 +85,7 @@ class ItemViewModel(
         }
     }
 
-    private fun loadAlbums() = loadInto(_albums) { id, provider -> artistAlbums(id, provider).distinctBy { it.uri } }
+    private fun loadAlbums() = loadInto(_albums, artistAlbums)
 
     private fun loadInto(target: MutableStateFlow<Loadable<List<MediaItem>>>, children: Children) {
         target.value = Loadable.Loading

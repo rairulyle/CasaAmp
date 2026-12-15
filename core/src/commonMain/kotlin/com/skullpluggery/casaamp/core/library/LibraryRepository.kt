@@ -14,7 +14,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -62,6 +61,10 @@ private val handledTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PL
 
 private val searchedTypes = listOf("artist", "album", "track", "playlist", "radio")
 
+/* Screens key cards by uri, and a lazy list with two equal keys crashes. Track lists of albums and
+   playlists are keyed by position, since a playlist can hold a track twice. */
+private fun List<MediaItem>.distinctUris() = distinctBy { it.uri }
+
 private fun typePath(mediaType: MediaType): String? = when (mediaType) {
     MediaType.ARTIST -> LibraryKind.ARTISTS.path
     MediaType.ALBUM -> LibraryKind.ALBUMS.path
@@ -81,11 +84,16 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         }
     }
 
-    suspend fun rowItems(row: HomeRow): List<MediaItem> =
-        items("music/recommendations/items") {
-            put("provider", row.provider)
-            put("item_id", row.itemId)
-        }.filter { it.mediaType in handledTypes }
+    suspend fun rowItems(row: HomeRow): List<MediaItem> {
+        val reply = client.call(
+            "music/recommendations/items",
+            buildJsonObject {
+                put("provider", row.provider)
+                put("item_id", row.itemId)
+            },
+        )
+        return decoded { decodeList<MediaItem>(reply).filter { it.mediaType in handledTypes }.distinctUris() }
+    }
 
     suspend fun library(kind: LibraryKind, offset: Int, limit: Int): Page<MediaItem> {
         val reply = client.call(
@@ -97,7 +105,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
                 if (kind == LibraryKind.ARTISTS) put("album_artists_only", true)
             },
         )
-        return decoded { Page(decodeList(reply), (reply as? JsonArray)?.size ?: 0) }
+        return decoded { Page(decodeList<MediaItem>(reply).distinctUris(), (reply as? JsonArray)?.size ?: 0) }
     }
 
     suspend fun search(query: String, limit: Int = 10): SearchResults {
@@ -109,7 +117,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
                 putJsonArray("media_types") { searchedTypes.forEach(::add) }
             },
         ) as? JsonObject
-        fun group(key: String) = decodeList<MediaItem>(reply?.get(key))
+        fun group(key: String) = decodeList<MediaItem>(reply?.get(key)).distinctUris()
         return decoded { SearchResults(group("artists"), group("albums"), group("tracks"), group("playlists"), group("radio")) }
     }
 
@@ -129,7 +137,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         children("music/albums/album_tracks", itemId, provider)
 
     suspend fun artistAlbums(itemId: String, provider: String): List<MediaItem> =
-        children("music/artists/artist_albums", itemId, provider)
+        children("music/artists/artist_albums", itemId, provider).distinctUris()
 
     suspend fun artistTracks(itemId: String, provider: String): List<MediaItem> =
         children("music/artists/artist_tracks", itemId, provider)
@@ -139,11 +147,6 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
 
     private suspend fun children(command: String, itemId: String, provider: String): List<MediaItem> {
         val reply = client.call(command, itemArgs(itemId, provider))
-        return decoded { decodeList(reply) }
-    }
-
-    private suspend fun items(command: String, args: JsonObjectBuilder.() -> Unit): List<MediaItem> {
-        val reply = client.call(command, buildJsonObject(args))
         return decoded { decodeList(reply) }
     }
 

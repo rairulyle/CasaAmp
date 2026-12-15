@@ -22,10 +22,6 @@ private const val PAGE_SIZE = 100
 
 data class LibraryTab(val kind: LibraryKind, val page: PagedList.State<MediaItem>)
 
-/* A tab's items are deduplicated by uri because the screen keys its lazy items by uri, and a library that
-   changes between two pages can send an item twice. */
-private fun LibraryKind.tabOf(page: PagedList.State<MediaItem>) = LibraryTab(this, page.copy(items = page.items.distinctBy { it.uri }))
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModel(private val fetch: suspend (LibraryKind, Int, Int) -> Page<MediaItem>) : ViewModel() {
     constructor(library: LibraryRepository) : this(library::library)
@@ -35,7 +31,7 @@ class LibraryViewModel(private val fetch: suspend (LibraryKind, Int, Int) -> Pag
     val selectedKind: StateFlow<LibraryKind> = _selectedKind.asStateFlow()
 
     val tab: StateFlow<LibraryTab> = _selectedKind
-        .flatMapLatest { kind -> pagesOf(kind).state.map(kind::tabOf) }
+        .flatMapLatest { kind -> pagesOf(kind).state.map { LibraryTab(kind, it) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, LibraryTab(LibraryKind.ARTISTS, PagedList.State()))
 
     init {
@@ -53,5 +49,5 @@ class LibraryViewModel(private val fetch: suspend (LibraryKind, Int, Int) -> Pag
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { list.loadMore() }
     }
 
-    private fun pagesOf(kind: LibraryKind) = lists.getOrPut(kind) { PagedList(PAGE_SIZE) { offset, limit -> fetch(kind, offset, limit) } }
+    private fun pagesOf(kind: LibraryKind) = lists.getOrPut(kind) { PagedList(PAGE_SIZE, MediaItem::uri) { offset, limit -> fetch(kind, offset, limit) } }
 }

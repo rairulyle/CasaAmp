@@ -105,6 +105,7 @@ data class MediaItem(
     val album: MediaItem? = null,
     val duration: Int = 0,
     val year: Int? = null,
+    val owner: String = "",
     @SerialName("track_number") val trackNumber: Int = 0,
     @SerialName("disc_number") val discNumber: Int = 0,
     val favorite: Boolean = false,

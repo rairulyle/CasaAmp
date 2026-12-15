@@ -58,7 +58,7 @@ class MaClient(
     private val scope: CoroutineScope,
     private val callTimeout: Duration = 30.seconds,
 ) {
-    private class PendingCall(val reply: CompletableDeferred<JsonElement?>) {
+    private class PendingCall(val reply: CompletableDeferred<JsonElement?>, val firstChunkOnly: Boolean) {
         val partials = mutableListOf<JsonArray>()
     }
 
@@ -102,6 +102,11 @@ class MaClient(
     suspend fun call(command: String, args: JsonObject? = null, baseUrl: String? = null): JsonElement? =
         (exchange(command, args, callTimeout, baseUrl) {} ?: throw NotConnectedException()).result
 
+    /* For a reply the server sends in chunks: the first chunk, or the whole reply when it fits in one. The
+       server has no way to stop a reply, so the chunks after the first are dropped as they arrive. */
+    suspend fun callFirstChunk(command: String, args: JsonObject? = null): JsonElement? =
+        (exchange(command, args, callTimeout, baseUrl = null, firstChunkOnly = true) {} ?: throw NotConnectedException()).result
+
     suspend fun verify(timeout: Duration = 3.seconds): Boolean = try {
         exchange("time", null, timeout, baseUrl = null) { socket -> runCatching { socket.close() } } != null
     } catch (_: MaException) {
@@ -118,12 +123,13 @@ class MaClient(
         args: JsonObject?,
         timeout: Duration,
         baseUrl: String?,
+        firstChunkOnly: Boolean = false,
         onSilence: suspend (MaSocket) -> Unit,
     ): Answer? {
         val messageId = Uuid.random().toString()
         val reply = CompletableDeferred<JsonElement?>()
         val socket = lock.withLock {
-            open?.takeIf { baseUrl == null || baseUrl == openBaseUrl }?.also { pending[messageId] = PendingCall(reply) }
+            open?.takeIf { baseUrl == null || baseUrl == openBaseUrl }?.also { pending[messageId] = PendingCall(reply, firstChunkOnly) }
         } ?: throw NotConnectedException()
         try {
             val answer = withTimeoutOrNull(timeout) {
@@ -203,6 +209,7 @@ class MaClient(
             is Incoming.Result -> lock.withLock {
                 val call = pending[frame.messageId] ?: return@withLock
                 when {
+                    frame.partial && call.firstChunkOnly -> call.reply.complete(frame.result)
                     frame.partial -> (frame.result as? JsonArray)?.let(call.partials::add)
                     call.partials.isEmpty() -> call.reply.complete(frame.result)
                     else -> call.reply.complete(JsonArray(call.partials.flatten() + (frame.result as? JsonArray).orEmpty()))

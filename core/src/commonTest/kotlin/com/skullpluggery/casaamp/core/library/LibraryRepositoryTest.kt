@@ -259,6 +259,23 @@ class LibraryRepositoryTest {
         assertEquals((1..5).map { "Track $it" }, tracks.map { it.name })
     }
 
+    @Test fun firstPlaylistTracksReadsOnlyTheFirstChunk() = runTest {
+        answer("music/playlists/playlist_tracks") {
+            Reply.Chunked(
+                partials = listOf(array(Fixtures.playlistTrack(1), Fixtures.playlistTrack(2)), array(Fixtures.playlistTrack(3))),
+                last = array(Fixtures.playlistTrack(4)),
+            )
+        }
+        val repository = repository()
+        assertEquals(listOf("Track 1", "Track 2"), repository.firstPlaylistTracks("8", "library").map { it.name })
+        assertEquals(listOf("Track 1", "Track 2"), repository.firstPlaylistTracks("8", "library").map { it.name })
+    }
+
+    @Test fun firstPlaylistTracksOfAShortPlaylistIsTheWholeReply() = runTest {
+        reply("music/playlists/playlist_tracks", "[${Fixtures.playlistTrack(1)}]")
+        assertEquals(listOf("Track 1"), repository().firstPlaylistTracks("8", "library").map { it.name })
+    }
+
     @Test fun decodesSummaryFullAndMappingItems() = runTest {
         reply("music/albums/get", Fixtures.ALBUM_FULL)
         reply("music/albums/library_items", "[${Fixtures.ALBUM_SUMMARY}]")

@@ -145,6 +145,12 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
     suspend fun playlistTracks(itemId: String, provider: String): List<MediaItem> =
         children("music/playlists/playlist_tracks", itemId, provider)
 
+    /* A long playlist comes in chunks of 500; only the first is read, the rest of the reply is dropped. */
+    suspend fun firstPlaylistTracks(itemId: String, provider: String): List<MediaItem> {
+        val reply = client.callFirstChunk("music/playlists/playlist_tracks", itemArgs(itemId, provider))
+        return decoded { decodeList(reply) }
+    }
+
     private suspend fun children(command: String, itemId: String, provider: String): List<MediaItem> {
         val reply = client.call(command, itemArgs(itemId, provider))
         return decoded { decodeList(reply) }

@@ -79,10 +79,6 @@ internal fun tierOf(quality: AudioQuality): QualityTier? = when (quality) {
     else -> null
 }
 
-/**
- * A format as the UI shows it. [codec] is the codec's own short name ("FLAC", "AAC", "PCM"), not prose.
- * [bitDepth] is given for lossless formats only, [bitRate] (kbps) for lossy ones whose rate is known.
- */
 data class FormatParts(
     val codec: String,
     val lossless: Boolean,

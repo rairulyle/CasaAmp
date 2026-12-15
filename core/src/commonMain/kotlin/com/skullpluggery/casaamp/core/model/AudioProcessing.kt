@@ -12,7 +12,6 @@ import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.builtins.nullable
 
-/* Declared worst to best: the order ranks them. */
 @Serializable
 enum class AudioQuality {
     @SerialName("unknown") UNKNOWN,
@@ -100,7 +99,6 @@ data class QueueProcessing(
     @SerialName("overlay_active") val overlayActive: Boolean = false,
 )
 
-/* The server lists only the filters that take effect, each with its own settings; only the kind is kept. */
 @Serializable
 data class DspFilter(val type: DspFilterType = DspFilterType.UNKNOWN, val enabled: Boolean = true)
 

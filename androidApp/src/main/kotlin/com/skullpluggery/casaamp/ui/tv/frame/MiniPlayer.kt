@@ -71,7 +71,7 @@ fun MiniPlayer(track: NowPlaying, onOpen: () -> Unit, modifier: Modifier = Modif
         onClick = onOpen,
         modifier = modifier.width(playerWidth).height(BarItemHeight).testTag(MINI_PLAYER_TAG),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
-        colors = CasaFocus.colors(),
+        colors = CasaFocus.overArt(),
         border = CasaFocus.border(CasaTheme.shapes.card, resting = CasaFocus.edge(CasaTheme.shapes.card)),
         scale = CasaFocus.scale,
     ) {
@@ -106,7 +106,7 @@ fun SpeakerButton(speaker: Player?, playing: Boolean, @StringRes noSpeaker: Int,
         onClick = onClick,
         modifier = modifier.height(BarItemHeight).semantics { contentDescription = name },
         shape = ClickableSurfaceDefaults.shape(shape),
-        colors = CasaFocus.colors(),
+        colors = CasaFocus.overArt(),
         border = CasaFocus.border(shape),
         scale = CasaFocus.scale,
     ) {

@@ -276,6 +276,18 @@ class DevServerTest {
     }
 
     @Test
+    fun theArtworkLikeCoversAreServedAndTheArtistPhotoIsWide() = devTest {
+        signIn()
+        val artists = library.library(LibraryKind.ARTISTS, 0, 30).items.associateBy { it.name }
+        val photo = ImageIO.read(ByteArrayInputStream(http.get("$baseUrl/imageproxy/${artists.getValue("Oskar Vellmond").art!!.proxyId}?size=512").readRawBytes()))
+        assertEquals(512, photo.width)
+        assertEquals(288, photo.height)
+        val albums = library.library(LibraryKind.ALBUMS, 0, 100).items.associateBy { it.name }
+        val poster = ImageIO.read(ByteArrayInputStream(http.get("$baseUrl/imageproxy/${albums.getValue("Hollow Gardens").art!!.proxyId}?size=256").readRawBytes()))
+        assertEquals(0xF6EED8, poster.getRGB(4, 4) and 0xFFFFFF)
+    }
+
+    @Test
     fun infoReturnsTheHello() = devTest {
         val info = maJson.parseToJsonElement(http.get("$baseUrl/info").bodyAsText()).jsonObject
         assertEquals("2.10.16", info.getValue("server_version").jsonPrimitive.content)

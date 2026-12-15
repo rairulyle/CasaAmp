@@ -212,7 +212,13 @@ class DevLibrary {
     fun hasImage(proxyId: String): Boolean = proxyId in proxyIds
 
     private val covers: Map<String, Cover> =
-        tracks.mapNotNull { track -> trackCovers[track.itemId]?.let { cover -> track.art?.let { it.proxyId to cover } } }.toMap()
+        tracks.mapNotNull { track -> trackCovers[track.itemId]?.let { cover -> track.art?.let { it.proxyId to cover } } }.toMap() +
+            listOfNotNull(
+                album("3").art?.let { it.proxyId to Cover.POSTER },
+                artist("5").art?.let { it.proxyId to Cover.PORTRAIT },
+                playlist("2").art?.let { it.proxyId to Cover.NIGHT },
+                album("12").art?.let { it.proxyId to Cover.LETTERING },
+            )
 
     internal fun cover(proxyId: String): Cover = covers[proxyId] ?: Cover.GRADIENT
 

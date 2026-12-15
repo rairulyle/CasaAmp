@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 data class HomeShelf(val row: HomeRow, val items: Loadable<List<MediaItem>>)
 
 private fun isShown(shelf: HomeShelf) = when (val items = shelf.items) {
-    Loadable.Loading -> true
+    Loadable.Loading -> shelf.row.enabledByDefault
     Loadable.Failed -> false
     is Loadable.Ready -> items.value.isNotEmpty()
 }

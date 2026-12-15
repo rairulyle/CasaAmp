@@ -31,6 +31,7 @@ import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.playback.defaultPlayOption
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
@@ -208,10 +209,9 @@ private fun FramedRoute(
 private fun HomeRoute(playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
     val viewModel = koinViewModel<HomeViewModel>()
     val rows by viewModel.rows.collectAsStateWithLifecycle()
-    val baseUrl by viewModel.baseUrl.collectAsStateWithLifecycle()
     HomeScreen(
         rows = rows,
-        baseUrl = baseUrl,
+        baseUrl = rememberBaseUrl(),
         onItem = { item -> openOrPlay(item, playback, onNavigate) },
         onRetry = viewModel::retry,
     )
@@ -225,13 +225,6 @@ private fun openOrPlay(item: MediaItem, playback: PlaybackViewModel, onNavigate:
         MediaType.FOLDER, MediaType.UNKNOWN -> Unit
     }
 }
-
-private val SessionState.baseUrl: String
-    get() = when (this) {
-        is SessionState.Ready -> baseUrl
-        is SessionState.Connecting -> baseUrl
-        is SessionState.SignedOut -> ""
-    }
 
 @Composable
 private fun rememberBaseUrl(): String {

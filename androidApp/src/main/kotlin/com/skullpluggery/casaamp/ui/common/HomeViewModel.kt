@@ -49,14 +49,6 @@ class HomeViewModel(
     val rows: StateFlow<Loadable<List<HomeShelf>>> =
         shelves.map(::visible).stateIn(viewModelScope, SharingStarted.Eagerly, Loadable.Loading)
 
-    val baseUrl: StateFlow<String> = sessionState.map {
-        when (it) {
-            is SessionState.Ready -> it.baseUrl
-            is SessionState.Connecting -> it.baseUrl
-            is SessionState.SignedOut -> ""
-        }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
-
     init {
         val loadKey = sessionState.mapNotNull { (it as? SessionState.Ready)?.seq }.distinctUntilChanged()
         viewModelScope.launch {

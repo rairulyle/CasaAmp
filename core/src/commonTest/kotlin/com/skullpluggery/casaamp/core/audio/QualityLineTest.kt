@@ -131,6 +131,13 @@ class QualityLineTest {
         assertEquals(FormatParts("PCM", lossless = true, bitDepth = 32, sampleRate = 48000, isFloat = true), listed(AudioFormat("f32le", 48000, 32))!!.format)
     }
 
+    @Test fun anUnknownCodecIsUnknownNotLossy() {
+        listOf("dtshd", "dtsx", "mpeg", "nut", "future_codec").forEach { codec ->
+            assertNull(listed(AudioFormat(codec, 48000, 24, bitRate = 1500)), codec)
+            assertNull(qualityLineOf(stream(AudioFormat(codec, 48000, 24)), "living", "living", null, PROVIDERS), codec)
+        }
+    }
+
     @Test fun listedHiResThresholds() {
         assertEquals(QualityTier.LOSSLESS, listed(AudioFormat("flac", 48000, 16))!!.tier)
         assertEquals(QualityTier.HI_RES, listed(AudioFormat("flac", 44100, 24))!!.tier)

@@ -22,6 +22,17 @@ private val losslessCodecs = pcmCodecs + setOf(
     "dsd_lsbf", "dsd_msbf", "dsd_lsbf_planar", "dsd_msbf_planar", "ralf",
 )
 
+/*
+ * The members of Music Assistant's ContentType that its rating counts as lossy (with a bit rate), plus G.711.
+ * Lossless-capable containers it cannot see into without a probe (mpeg, nut) and those it lists as neither
+ * (dtshd, dtsx) are unknown here rather than lossy.
+ */
+private val lossyCodecs = setOf(
+    "ogg", "m4a", "mp4", "mp4a", "m4b", "mp3", "wma", "wmav2", "wmapro", "mpc", "aac", "opus", "vorbis", "ac3", "eac3",
+    "dts", "cook", "mp2", "mp1", "dra", "atrac3", "adpcm_ima_qt", "adpcm_ms", "adpcm_swf", "amr_nb", "amr_wb", "speex",
+    "alaw", "mulaw", "g722", "g726",
+)
+
 internal enum class CodecFamily { LOSSLESS, LOSSY, UNKNOWN }
 
 /* The server rates by the probed codec when it has one, else by the container (get_audio_quality). */
@@ -30,9 +41,9 @@ internal val AudioFormat.codec: String
 
 internal val AudioFormat.family: CodecFamily
     get() = when (codec) {
-        "", UNKNOWN_CODEC -> CodecFamily.UNKNOWN
         in losslessCodecs -> CodecFamily.LOSSLESS
-        else -> CodecFamily.LOSSY
+        in lossyCodecs -> CodecFamily.LOSSY
+        else -> CodecFamily.UNKNOWN
     }
 
 internal val AudioFormat.isPcm: Boolean get() = codec in pcmCodecs

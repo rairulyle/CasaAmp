@@ -38,7 +38,6 @@ import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaTheme
-import com.skullpluggery.casaamp.theme.NOW_PLAYING_DIM
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
@@ -74,7 +73,6 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-private const val BROWSE_DIM = 0.7f
 private const val TRANSITION_MILLIS = 220
 private const val TRANSITION_OUT_MILLIS = 90
 
@@ -160,14 +158,14 @@ private fun SignedInRoot() {
     // The one backdrop behind every signed-in screen: frames, screens and the rail draw none of their own.
     Box(modifier = Modifier.fillMaxSize()) {
         val top = backStack.lastOrNull()
-        ThemedBackdrop(dim = backgroundDim(top), drifting = backgroundDrifts(top, panelOpen = panel != null))
+        ThemedBackdrop(browsing = backdropBrowsing(top), drifting = backgroundDrifts(top, panelOpen = panel != null))
         SignedInNavigation(backStack, playback, lyrics, panelOpen = panel != null, openPanel = openPanel)
         QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
         SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
     }
 }
 
-internal fun backgroundDim(top: NavKey?): Float = if (top == Destination.NowPlaying) NOW_PLAYING_DIM else BROWSE_DIM
+internal fun backdropBrowsing(top: NavKey?): Boolean = top != Destination.NowPlaying
 
 /* Drifting redraws the screen and re-blurs any glass over it, so it is asked for only where the artwork
    is the point: now playing, with no panel over it. */

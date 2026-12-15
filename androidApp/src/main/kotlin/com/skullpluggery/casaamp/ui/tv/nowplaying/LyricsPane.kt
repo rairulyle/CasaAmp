@@ -50,7 +50,6 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
-import com.skullpluggery.casaamp.theme.NOW_PLAYING_DIM
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.lyricNearAlpha
 import kotlinx.coroutines.delay
@@ -273,7 +272,7 @@ private val previewSynced = Lyrics.Synced(
 private fun LyricsPanePreview(lyrics: Lyrics, seconds: Double) = CasaThemePreview {
     val controls = remember { LyricsControls(mutableStateOf(false), mutableStateOf(null)) }
     Box(modifier = Modifier.fillMaxSize()) {
-        ThemedBackdrop(dim = NOW_PLAYING_DIM, drifting = false)
+        ThemedBackdrop(browsing = false, drifting = false)
         LyricsPane(
             lyrics = lyrics,
             position = { seconds },

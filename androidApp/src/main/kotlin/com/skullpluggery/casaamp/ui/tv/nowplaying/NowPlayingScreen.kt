@@ -83,7 +83,6 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
-import com.skullpluggery.casaamp.theme.NOW_PLAYING_DIM
 import com.skullpluggery.casaamp.theme.NowPlayingArt
 import com.skullpluggery.casaamp.theme.TextShade
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
@@ -600,7 +599,7 @@ private fun NowPlayingPreview(
     CasaThemePreview(Themes.default.copy(nowPlaying = nowPlaying)) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
-                ThemedBackdrop(dim = NOW_PLAYING_DIM, drifting = false)
+                ThemedBackdrop(browsing = false, drifting = false)
                 NowPlayingScreen(
                     state = state,
                     quality = StreamQualityInfo("FLAC", 48000, 24),

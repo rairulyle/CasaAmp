@@ -14,14 +14,8 @@ private const val HZ_PER_KHZ = 1000
 private val favouredLossyContainers = setOf("aac", "ogg")
 private val fileDomains = setOf("filesystem_local", "filesystem_smb", "filesystem_nfs")
 
-/** A quality badge and the format beside it: [tier] null means no badge; [sourceName] null means the line ends without one. */
 data class QualityLine(val tier: QualityTier?, val format: FormatParts, val sourceName: String?)
 
-/**
- * What is really playing on [speakerId] (in a group led by [leaderId]), from the stream itself: never the library's label.
- * The tier is the server's rating of the path to that speaker. On this device ([local] given) it is never
- * hi-res unless the output is, and the depth is left out unless the output is known to keep it.
- */
 fun qualityLineOf(
     stream: StreamDetails?,
     speakerId: String,
@@ -41,7 +35,6 @@ fun qualityLineOf(
     )
 }
 
-/** An item as its provider lists it, from the mapping Music Assistant would play first; null without usable data. */
 fun listedQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? {
     val mapping = item.providerMappings.filter { it.available }.sortedByDescending(::scoreOf).firstOrNull() ?: return null
     val format = mapping.audioFormat ?: return null
@@ -56,7 +49,7 @@ fun listedQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? {
 /*
  * ProviderMapping.quality in music_assistant_models (media_items/provider_mapping.py and audio_format.py), the
  * key the server sorts mappings by, best first, before streaming (controllers/streams/audio.py,
- * _get_streamdetail_candidates). The server's extra point for its own non-streaming providers is not known here.
+ * _get_streamdetail_candidates).
  */
 private fun scoreOf(mapping: ProviderMapping): Double {
     val format = mapping.audioFormat ?: AudioFormat()

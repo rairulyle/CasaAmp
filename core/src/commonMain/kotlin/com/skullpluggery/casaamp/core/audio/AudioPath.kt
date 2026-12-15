@@ -18,7 +18,6 @@ private const val FULL_SCORE = 100
 private const val FULL_VOLUME = 100
 private const val NORMAL_SPEED = 1.0
 
-/** This device, when it is the speaker: what it decodes, the level of its in-app volume, and its detected output. */
 data class LocalStage(val decoded: StreamQualityInfo?, val output: OutputFormat?, val volumeLevel: Int, val muted: Boolean)
 
 enum class DeductionReason(val points: Int) {
@@ -41,10 +40,8 @@ data class Deduction(val reason: DeductionReason) {
 }
 
 sealed interface PathStage {
-    /** Where the stream comes from, as the server describes it; [quality] is the server's rating of the source. */
     data class Source(val format: FormatParts?, val providerId: String, val providerName: String?, val quality: AudioQuality) : PathStage
 
-    /** Music Assistant's own processing; [pcm] is its working format, a float one meaning headroom was kept. */
     data class Server(
         val pcm: FormatParts?,
         val normalization: Normalization?,
@@ -54,19 +51,12 @@ sealed interface PathStage {
         val dsp: DspDetails?,
     ) : PathStage
 
-    /** What the server sends this speaker, with its own verdict. */
     data class Delivery(val format: FormatParts?, val quality: AudioQuality, val bitPerfect: Boolean?) : PathStage
 
-    /** What this device decodes; null while nothing streams. */
     data class Decoder(val decoded: FormatParts?) : PathStage
 
     data class Volume(val level: Int, val muted: Boolean) : PathStage
 
-    /**
-     * This device's output as it reports it ([output] null when it was not detected; never measured).
-     * [matchedByServer]: the stream already arrives as PCM in the output's rate and depth, so the
-     * server made the one conversion and this device converts nothing more.
-     */
     data class Output(
         val output: OutputFormat?,
         val resampled: Boolean,
@@ -76,11 +66,6 @@ sealed interface PathStage {
     ) : PathStage
 }
 
-/**
- * [score] is null when the server's description is missing or incomplete; [deductions] is then empty.
- * [rating] is the server's rating of the delivery (on this device, never [AudioQuality.HI_RES] unless its
- * output is hi-res); [bitPerfect] repeats the server's verdict and, on this device, needs full in-app volume.
- */
 data class AudioPath(
     val score: Int?,
     val rating: AudioQuality,

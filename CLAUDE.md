@@ -4,7 +4,7 @@ Music Assistant client. Android TV first. Design: `docs/superpowers/specs/`. Pla
 
 - **DRY and KISS.** No module, setting, interface or abstraction without a present use.
 - **Where code goes:** if a phone or iOS app would need the same logic, it belongs in `core`. `core` has no Compose and no Android UI dependency. ViewModels stay thin.
-- **Never copy code or assets from BitChord or Mochy Music.** They are GPLv3. Mochy's source (in `D:\git\reference\mochy-music`) may be read to understand how something is done; then write CasaAmp's version from scratch. No copied or reworded code, no assets, no strings.
+- **Code from other GPLv3 projects only where the owner says so, and always with credit.** CasaAmp is GPL-3.0-or-later, so GPLv3 code can legally be included. The owner allowed it for one thing so far (2026-12-15): Mochy Music's turntable drawing, for vinyl mode. Anything taken keeps a header naming its origin file, repository and commit, is listed in `NOTICE` and on the Licences page, and Mochy stays credited. Everything else from BitChord, Mochy Music, Plezy and ReChord (all in `D:\git\reference`) is still read for ideas only and written from scratch.
 - **Reference clones** live in `D:\git\reference` (see its README): the Music Assistant server, models and mobile app (Apache 2.0, the authority for the API) and Mochy Music.
 - **Never hardcode a server address.** Tests use `music.example.com`.
 - **Never commit `local.properties`.** It holds the dev server credentials.

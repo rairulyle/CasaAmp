@@ -8,14 +8,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
@@ -32,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
@@ -49,16 +46,15 @@ import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.Loadable
-import com.skullpluggery.casaamp.ui.common.SearchAnswer
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
+import com.skullpluggery.casaamp.ui.common.SearchAnswer
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.rememberShelfFocusMemory
-import com.skullpluggery.casaamp.ui.common.shelfColumn
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
@@ -66,9 +62,12 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import kotlinx.coroutines.launch
 
 private val fieldMaxWidth = 720.dp
+private val searchCardWidth = 128.dp
 private val shelfSpacing = CasaSpace.small
 private const val SKELETON_SHELVES = 2
 private const val STALE_ALPHA = 0.4f
+private const val FIELD_KEY = "field"
+private const val MESSAGE_KEY = "message"
 
 private enum class SearchArea { Field, Results }
 
@@ -94,6 +93,7 @@ private fun rememberShown(results: Loadable<SearchAnswer>?): SearchAnswer? {
     return shown
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SearchScreen(
     query: TextFieldState,
@@ -104,118 +104,110 @@ fun SearchScreen(
     onRetry: () -> Unit,
 ) {
     var lastArea by rememberSaveable { mutableStateOf(SearchArea.Field) }
+    var fieldFocused by remember { mutableStateOf(false) }
+    var screenFocused by remember { mutableStateOf(false) }
     val fieldFocus = remember { FocusRequester() }
-    val resultsFocus = remember { FocusRequester() }
-    var resultsFocused by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
+    val memory = rememberShelfFocusMemory()
+    val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val shown = rememberShown(results)
     val shelves = remember(shown) { shown?.shelves().orEmpty() }
+    val stale = results == Loadable.Loading
     val shelvesFocusable = shelves.isNotEmpty() && results is Loadable.Ready
     val canLeaveFieldDown = shelvesFocusable || results == Loadable.Failed
-    BackHandler(enabled = resultsFocused) { fieldFocus.requestFocus() }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .focusRestorer(if (lastArea == SearchArea.Results && shelvesFocusable) resultsFocus else fieldFocus)
-            .focusGroup(),
-    ) {
-        CasaTextField(
-            state = query,
-            focusRequester = fieldFocus,
-            placeholder = stringResource(R.string.search_placeholder),
-            leadingIcon = Icons.Rounded.Search,
-            imeAction = ImeAction.Search,
-            onImeAction = onSearchNow,
-            modifier = Modifier
-                .padding(horizontal = CasaSpace.control, vertical = CasaSpace.small)
-                .widthIn(max = fieldMaxWidth)
-                .fillMaxWidth()
-                .focusProperties {
-                    down = if (canLeaveFieldDown) FocusRequester.Default else FocusRequester.Cancel
-                    right = FocusRequester.Cancel
-                }
-                .onFocusChanged {
-                    if (!it.hasFocus) return@onFocusChanged
-                    lastArea = SearchArea.Field
-                    if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
-                        scope.launch { listState.animateScrollToItem(0) }
-                    }
-                },
-        )
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(top = CasaSpace.medium)
-                .onFocusChanged {
-                    resultsFocused = it.hasFocus
-                    if (it.hasFocus) lastArea = SearchArea.Results
-                }
-                .focusRequester(resultsFocus)
-                .focusGroup(),
-        ) {
-            when {
-                results == Loadable.Failed -> ScreenMessage(stringResource(R.string.search_failed)) {
-                    CasaPill(
-                        text = stringResource(R.string.action_retry),
-                        onClick = {
-                            fieldFocus.requestFocus()
-                            onRetry()
-                        },
-                    )
-                }
-                shelves.isNotEmpty() -> Shelves(shelves, baseUrl, onItem, listState, stale = results == Loadable.Loading)
-                results == Loadable.Loading -> SkeletonShelves()
-                shown != null -> ScreenMessage(stringResource(R.string.search_nothing_found, shown.query))
-                else -> ScreenMessage(stringResource(R.string.search_hint))
-            }
+    val restoreShelf = memory.restoreTarget(if (shelvesFocusable) shelves.map { it.key } else emptyList())
+    val alpha by animateFloatAsState(if (stale) STALE_ALPHA else 1f, label = "staleResults")
+    val shelfHeight by remember(state) {
+        derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull { it.key != FIELD_KEY }?.size ?: 0 }
+    }
+    // The field is the list's first item, so it has to be scrolled back into the list before it can take focus.
+    val focusField: () -> Unit = {
+        scope.launch {
+            state.animateScrollToItem(0)
+            fieldFocus.requestFocus()
         }
     }
-}
+    BackHandler(enabled = screenFocused && !fieldFocused, onBack = focusField)
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -> Unit, state: LazyListState, stale: Boolean) {
-    val memory = rememberShelfFocusMemory()
-    val alpha by animateFloatAsState(if (stale) STALE_ALPHA else 1f, label = "staleResults")
-    val shelfHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0 } }
     AlignedScrolling(state) { endRoom ->
         LazyColumn(
             state = state,
             modifier = Modifier
                 .bleedToEnd(CasaSpace.edgeHorizontal)
                 .fillMaxSize()
-                .graphicsLayer { this.alpha = alpha }
                 .scrollEdges(shelfSpacing, state::bottomCut)
-                .shelfColumn(memory, shelves.map { it.key }),
+                .onFocusChanged {
+                    screenFocused = it.hasFocus
+                    if (!it.hasFocus) memory.left()
+                }
+                .focusRestorer(restoreShelf?.takeIf { lastArea == SearchArea.Results } ?: fieldFocus)
+                .focusGroup(),
             contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
         ) {
-            items(shelves, key = { it.key }, contentType = { "shelf" }) { shelf ->
-                MediaShelf(
-                    title = stringResource(shelf.title),
-                    items = shelf.items,
-                    baseUrl = baseUrl,
-                    onItem = { item ->
-                        memory.opened(shelf.key)
-                        onItem(item)
-                    },
-                    modifier = memory.shelf(shelf.key),
+            item(key = FIELD_KEY, contentType = FIELD_KEY) {
+                CasaTextField(
+                    state = query,
+                    focusRequester = fieldFocus,
+                    placeholder = stringResource(R.string.search_placeholder),
+                    leadingIcon = Icons.Rounded.Search,
+                    imeAction = ImeAction.Search,
+                    onImeAction = onSearchNow,
+                    modifier = Modifier
+                        .padding(start = CasaSpace.control, end = CasaSpace.control, bottom = CasaSpace.medium)
+                        .widthIn(max = fieldMaxWidth)
+                        .fillMaxWidth()
+                        .focusProperties {
+                            down = if (canLeaveFieldDown) FocusRequester.Default else FocusRequester.Cancel
+                            right = FocusRequester.Cancel
+                        }
+                        .onFocusChanged {
+                            fieldFocused = it.hasFocus
+                            if (!it.hasFocus) return@onFocusChanged
+                            lastArea = SearchArea.Field
+                            memory.left()
+                        },
                 )
             }
+            when {
+                results == Loadable.Failed -> item(key = MESSAGE_KEY, contentType = MESSAGE_KEY) {
+                    ScreenMessage(stringResource(R.string.search_failed)) {
+                        CasaPill(
+                            text = stringResource(R.string.action_retry),
+                            onClick = {
+                                focusField()
+                                onRetry()
+                            },
+                        )
+                    }
+                }
+                shelves.isNotEmpty() -> items(shelves, key = { it.key }, contentType = { "shelf" }) { shelf ->
+                    MediaShelf(
+                        title = stringResource(shelf.title),
+                        items = shelf.items,
+                        baseUrl = baseUrl,
+                        onItem = { item ->
+                            memory.opened(shelf.key)
+                            onItem(item)
+                        },
+                        cardWidth = searchCardWidth,
+                        modifier = memory.shelf(shelf.key)
+                            .onFocusChanged { if (it.hasFocus) lastArea = SearchArea.Results }
+                            .graphicsLayer { this.alpha = alpha }
+                            .then(if (stale) Modifier.focusProperties { onEnter = { cancelFocusChange() } } else Modifier),
+                    )
+                }
+                stale -> items(SKELETON_SHELVES, contentType = { "skeleton" }) {
+                    SkeletonShelf(title = null, cardWidth = searchCardWidth)
+                }
+                shown != null -> item(key = MESSAGE_KEY, contentType = MESSAGE_KEY) {
+                    ScreenMessage(stringResource(R.string.search_nothing_found, shown.query))
+                }
+                else -> item(key = MESSAGE_KEY, contentType = MESSAGE_KEY) {
+                    ScreenMessage(stringResource(R.string.search_hint))
+                }
+            }
         }
-    }
-}
-
-@Composable
-private fun SkeletonShelves() {
-    Column(
-        modifier = Modifier.bleedToEnd(CasaSpace.edgeHorizontal).fillMaxSize().padding(top = ScrollRoom),
-        verticalArrangement = Arrangement.spacedBy(shelfSpacing),
-    ) {
-        repeat(SKELETON_SHELVES) { SkeletonShelf(title = null) }
     }
 }
 
@@ -250,7 +242,8 @@ private fun SearchResultsPreview() = SearchPreview("quill", Loadable.Ready(Searc
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SearchNothingFoundPreview() = SearchPreview("zzyzx", Loadable.Ready(SearchAnswer("zzyzx", SearchResults(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()))))
+private fun SearchNothingFoundPreview() =
+    SearchPreview("zzyzx", Loadable.Ready(SearchAnswer("zzyzx", SearchResults(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()))))
 
 @Preview(device = "id:tv_1080p")
 @Composable

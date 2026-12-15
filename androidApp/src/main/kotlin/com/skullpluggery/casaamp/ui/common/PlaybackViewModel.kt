@@ -25,6 +25,21 @@ import kotlin.time.Duration.Companion.seconds
 
 private val messageDuration = 4.seconds
 
+enum class MessageTone { Error, Info }
+
+data class PlaybackMessage(@StringRes val text: Int, val tone: MessageTone)
+
+internal fun playMediaMessage(started: Boolean, @StringRes done: Int?): PlaybackMessage? = when {
+    !started -> PlaybackMessage(R.string.playback_pick_speaker, MessageTone.Error)
+    done != null -> PlaybackMessage(done, MessageTone.Info)
+    else -> null
+}
+
+internal fun failureMessage(error: Exception): PlaybackMessage = PlaybackMessage(
+    text = if (error is NotConnectedException) R.string.playback_not_connected else R.string.playback_failed,
+    tone = MessageTone.Error,
+)
+
 class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
     val selected: StateFlow<Player?> = speaker.selected
@@ -40,8 +55,8 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, R.string.speakers_connecting)
 
-    private val _message = MutableStateFlow<Int?>(null)
-    val message: StateFlow<Int?> = _message.asStateFlow()
+    private val _message = MutableStateFlow<PlaybackMessage?>(null)
+    val message: StateFlow<PlaybackMessage?> = _message.asStateFlow()
     private var messageTimer: Job? = null
 
     fun position(): Double = speaker.position()
@@ -58,21 +73,21 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
         viewModelScope.launch {
             try {
                 speaker.block()
-            } catch (_: MaException) {
-                show(R.string.playback_failed)
-            } catch (_: NotConnectedException) {
-                show(R.string.playback_not_connected)
+            } catch (error: MaException) {
+                show(failureMessage(error))
+            } catch (error: NotConnectedException) {
+                show(failureMessage(error))
             }
         }
     }
 
-    fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null) = act {
-        if (!this.playMedia(uris, option, startItem)) show(R.string.playback_pick_speaker)
+    fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, @StringRes done: Int? = null) = act {
+        playMediaMessage(this.playMedia(uris, option, startItem), done)?.let(::show)
     }
 
-    private fun show(@StringRes text: Int) {
+    private fun show(message: PlaybackMessage) {
         messageTimer?.cancel()
-        _message.value = text
+        _message.value = message
         messageTimer = viewModelScope.launch {
             delay(messageDuration)
             _message.value = null

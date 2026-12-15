@@ -91,6 +91,14 @@ class LibraryRepositoryTest {
         )
     }
 
+    @Test fun rowItemsKeepsOnlyKindsTheAppHandles() = runTest {
+        fun item(id: String, type: String) = """{"item_id":"$id","provider":"library","name":"$id","uri":"library://$type/$id","media_type":"$type"}"""
+        val kinds = listOf("artist", "album", "playlist", "track", "radio", "podcast", "audiobook", "genre", "folder", "unknown")
+        reply("music/recommendations/items", kinds.joinToString(",", "[", "]") { item(it, it) })
+        val row = HomeRow("recently_played", "recommendations", "Recently played", null, enabledByDefault = true)
+        assertEquals(listOf("artist", "album", "playlist", "track", "radio"), repository().rowItems(row).map { it.itemId })
+    }
+
     @Test fun librarySendsPagingAndOrder() = runTest {
         val replies = mapOf(
             LibraryKind.ARTISTS to Fixtures.ARTIST_SUMMARY,

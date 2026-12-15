@@ -59,6 +59,7 @@ import com.skullpluggery.casaamp.ui.common.FocusedCard
 import com.skullpluggery.casaamp.ui.common.LibraryTab
 import com.skullpluggery.casaamp.ui.common.MediaCard
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
+import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
@@ -190,10 +191,10 @@ private fun TabContent(
             } else {
                 CardGrid(page, baseUrl, onLoadMore, onItem)
             }
-        page.failed -> Message(stringResource(R.string.library_failed)) {
+        page.failed -> ScreenMessage(stringResource(R.string.library_failed)) {
             CasaPill(text = stringResource(R.string.action_retry), onClick = onRetryFirstPage)
         }
-        page.endReached -> Message(stringResource(tab.kind.empty))
+        page.endReached -> ScreenMessage(stringResource(tab.kind.empty))
         tab.kind == LibraryKind.TRACKS -> SkeletonTrackRows(modifier = Modifier.padding(CasaSpace.control))
         else -> SkeletonGrid()
     }
@@ -360,17 +361,6 @@ private fun SkeletonGrid() {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Message(text: String, action: @Composable () -> Unit = {}) {
-    Column(
-        modifier = Modifier.padding(horizontal = CasaSpace.control, vertical = CasaSpace.large),
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.large),
-    ) {
-        Text(text = text, style = CasaType.rowTitle, color = CasaColors.textSecondary)
-        action()
     }
 }
 

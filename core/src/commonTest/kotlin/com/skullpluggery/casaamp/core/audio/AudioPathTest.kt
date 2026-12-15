@@ -229,6 +229,10 @@ class AudioPathTest {
         assertNull(path(stream(source = null)).score)
         assertNull(path(stream(AudioFormat("mp3", 44100, 16, bitRate = 0), delivered = FLAC_16_44, inputQuality = AudioQuality.UNKNOWN)).score)
         assertNull(path(stream(queue = null)).score)
+        val dtsHd = AudioFormat("dtshd", 48000, 24)
+        assertNull(path(stream(dtsHd, delivered = FLAC_24_48, inputQuality = AudioQuality.UNKNOWN)).score)
+        assertNull(path(stream(FLAC_24_48, delivered = dtsHd)).score)
+        assertNull(path(stream(dtsHd, delivered = FLAC_24_48, inputQuality = AudioQuality.UNKNOWN)).stages.first().let { (it as PathStage.Source).format })
     }
 
     @Test fun groupedSpeakerUsesItsLeadersOutput() {

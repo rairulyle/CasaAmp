@@ -2,13 +2,14 @@ package com.skullpluggery.casaamp
 
 import android.app.Application
 import android.content.pm.ApplicationInfo
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import co.touchlab.kermit.Logger
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.di.appModule
 import com.skullpluggery.casaamp.playback.LocalSpeaker
+import com.skullpluggery.casaamp.playback.PresenceDriver
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -24,12 +25,6 @@ class CasaAmpApp : Application() {
         }
         get<MaSession>().start()
         val speaker = get<LocalSpeaker>()
-        ProcessLifecycleOwner.get().lifecycle.addObserver(
-            object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) = speaker.setWanted(true)
-
-                override fun onStop(owner: LifecycleOwner) = speaker.setWanted(false)
-            },
-        )
+        get<PresenceDriver>().presence.onEach { speaker.setWanted(it.wanted) }.launchIn(get<CoroutineScope>())
     }
 }

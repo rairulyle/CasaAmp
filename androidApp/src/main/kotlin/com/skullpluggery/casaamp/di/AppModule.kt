@@ -3,6 +3,8 @@ package com.skullpluggery.casaamp.di
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import com.skullpluggery.casaamp.core.api.KtorSocketFactory
@@ -18,6 +20,7 @@ import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.playback.GainVolumeControl
 import com.skullpluggery.casaamp.playback.LocalSpeaker
+import com.skullpluggery.casaamp.playback.PresenceDriver
 import com.skullpluggery.casaamp.playback.QualityProbe
 import com.skullpluggery.casaamp.playback.sendspinPlayerFactory
 import com.skullpluggery.casaamp.playback.speakerName
@@ -102,6 +105,15 @@ val appModule = module {
             sdkInt = Build.VERSION.SDK_INT,
             scope = get(),
             playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), volume, probe),
+        )
+    }
+    single {
+        PresenceDriver(
+            foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) },
+            playing = get<LocalSpeaker>().isPlaying,
+            now = SystemClock::elapsedRealtime,
+            scope = get(),
+            startService = {},
         )
     }
     viewModelOf(::ConnectViewModel)

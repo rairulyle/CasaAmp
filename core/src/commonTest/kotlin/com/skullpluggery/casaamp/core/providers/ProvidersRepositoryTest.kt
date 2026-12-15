@@ -14,16 +14,17 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private fun provider(instanceId: String, domain: String, name: String, type: String = "music") =
+private fun provider(instanceId: String, domain: String, name: String, type: String = "music", streaming: Boolean? = true) =
     """{"type":"$type","domain":"$domain","name":"$name","instance_id":"$instanceId",""" +
-        """"supported_features":["search"],"available":true,"is_streaming_provider":true,"lookup_key":"$instanceId"}"""
+        """"supported_features":["search"],"available":true,"is_streaming_provider":$streaming,"lookup_key":"$instanceId"}"""
 
 private val PROVIDERS = listOf(
     provider("qobuz--a1", "qobuz", "Qobuz"),
     provider("filesystem_local--x", "filesystem_local", "My Music"),
     provider("tidal--1", "tidal", "Tidal [Lyle]"),
     provider("tidal--2", "tidal", "Tidal [Guest]"),
-    provider("sendspin", "sendspin", "Sendspin", type = "player"),
+    provider("sendspin", "sendspin", "Sendspin", type = "player", streaming = null),
+    provider("plex--p", "plex", "Plex", streaming = false),
 ).joinToString(",", "[", "]")
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,6 +48,17 @@ class ProvidersRepositoryTest {
         assertEquals("Tidal [Guest]", names.nameOf("tidal--2"))
         assertEquals("Qobuz", names.nameOf("qobuz"))
         assertEquals("My Music", names.nameOf("filesystem_local"))
+    }
+
+    @Test fun knowsWhichInstancesTheServerRanksAsItsOwn() = runTest {
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        val names = repository.names.value
+        assertEquals(true, names.isNonStreaming("plex--p"))
+        assertEquals(true, names.isNonStreaming("sendspin"))
+        assertEquals(false, names.isNonStreaming("qobuz--a1"))
+        assertEquals(false, names.isNonStreaming("unknown--x"))
     }
 
     @Test fun unknownOrAmbiguousGivesNull() = runTest {

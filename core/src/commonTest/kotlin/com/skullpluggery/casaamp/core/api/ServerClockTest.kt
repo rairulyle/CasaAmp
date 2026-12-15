@@ -11,6 +11,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ServerClockTest {
@@ -54,5 +56,18 @@ class ServerClockTest {
         val clock = ServerClock(signedIn.client, signedIn.session, backgroundScope) { localNow() }
         runCurrent()
         assertEquals(localNow(), clock.now(), 1e-9)
+    }
+
+    @Test fun measuredResetsOnSignOut() = runTest {
+        server.on("time") { Reply.Ok(JsonPrimitive(1000.0)) }
+        server.on("auth/logout") { Reply.Ok(JsonPrimitive(true)) }
+        val signedIn = signedIn(server)
+        val clock = ServerClock(signedIn.client, signedIn.session, backgroundScope) { localNow() }
+        runCurrent()
+        assertTrue(clock.measured)
+        signedIn.session.signOut()
+        runCurrent()
+        assertTrue(signedIn.session.state.value is SessionState.SignedOut)
+        assertFalse(clock.measured)
     }
 }

@@ -23,7 +23,7 @@ class ServerClock(
 
     init {
         scope.launch {
-            session.state.collectLatest { state -> if (state is SessionState.Ready) measure() }
+            session.state.collectLatest { state -> if (state is SessionState.Ready) measure() else measured = false }
         }
     }
 

@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -58,24 +61,37 @@ internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: B
 }
 
 /* Keeps showing the previous track's image until the new one has loaded, then crossfades, so a track
-   change never leaves the artwork empty. The previous image is kept per fade, so a change between the
-   centred and the side cover never shows the other one's fade. A track with no artwork takes this out of
-   composition, which forgets the previous images. */
+   change never leaves the artwork empty. The image held is kept per fade, so a change between the centred
+   and the side cover never shows the other one's fade, nor another track's cover. A track with no artwork
+   takes this out of composition, which forgets the held images. */
 @Composable
 internal fun HeldArtwork(url: String, modifier: Modifier = Modifier, fade: CoverFade? = null) {
     val context = LocalContext.current
-    val shown = remember { mutableStateMapOf<CoverFade?, MemoryCache.Key>() }
+    val held = remember { mutableStateMapOf<CoverFade?, Held<MemoryCache.Key>>() }
+    var lastFade by remember { mutableStateOf<CoverFade?>(null) }
     AsyncImage(
         model = remember(url, fade) {
-            ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(shown[fade]).crossfade(true)
+            ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(heldPlaceholder(held, url, fade, lastFade)).crossfade(true)
                 .apply { fade?.let { transformations(it) } }
                 .build()
         },
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        onSuccess = { result -> result.result.memoryCacheKey?.let { shown[fade] = it } },
+        onSuccess = { result ->
+            result.result.memoryCacheKey?.let { held[fade] = Held(url, it) }
+            lastFade = fade
+        },
         modifier = modifier,
     )
+}
+
+internal class Held<K>(val url: String, val key: K)
+
+/* The image to hold while `url` loads with `fade`: this fade's last image if it shows the same track (the
+   arrangement changed back), or if this fade was the last one shown (the track changed). Otherwise nothing. */
+internal fun <K> heldPlaceholder(held: Map<CoverFade?, Held<K>>, url: String, fade: CoverFade?, lastFade: CoverFade?): K? {
+    val mine = held[fade] ?: return null
+    return mine.key.takeIf { mine.url == url || fade == lastFade }
 }
 
 /* The cover's fade, baked into the image: cropped to the shape it is shown in, as ContentScale.Crop would,

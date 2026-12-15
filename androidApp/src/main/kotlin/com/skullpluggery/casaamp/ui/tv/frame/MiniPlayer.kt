@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -78,13 +79,16 @@ fun MiniPlayer(
     val speakerFocus = remember { FocusRequester() }
     val track = nowPlaying?.takeIf { it.title.isNotEmpty() }
     Column(modifier = modifier.fillMaxWidth()) {
-        Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.aboveWithoutSpace()) {
             message?.let {
                 Text(
                     text = stringResource(it.text),
                     style = CasaType.body,
                     color = it.tone.color,
-                    modifier = Modifier.padding(bottom = CasaSpace.small),
+                    modifier = Modifier
+                        .padding(bottom = CasaSpace.small)
+                        .background(CasaColors.panel, CasaSpace.pillShape)
+                        .padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
                 )
             }
         }
@@ -122,6 +126,12 @@ fun MiniPlayer(
             if (track != null) PlayPauseButton(playing = track.isPlaying, onClick = onPlayPause)
         }
     }
+}
+
+/* The message sits on the content above the bar instead of taking a line from it, so it does not resize the content. */
+private fun Modifier.aboveWithoutSpace() = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, 0) { placeable.place(0, -placeable.height) }
 }
 
 @Composable

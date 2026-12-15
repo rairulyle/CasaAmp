@@ -63,8 +63,8 @@ internal val MessageTone.color: Color
         MessageTone.Info -> CasaTheme.colors.textSecondary
     }
 
-/* The bar's compact player: what plays and whether it plays. OK opens now playing; play and pause are there
-   and on the remote's media keys. */
+/* The bar's compact player: what plays and whether it plays. OK opens now playing; the glyph only shows the
+   state. On a browse screen the remote's play/pause key pauses and resumes, as everywhere in the app. */
 @Composable
 fun MiniPlayer(track: NowPlaying, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     Surface(

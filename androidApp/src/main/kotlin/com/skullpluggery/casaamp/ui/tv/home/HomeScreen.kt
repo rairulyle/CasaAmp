@@ -14,13 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -42,7 +36,6 @@ import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.tv.frame.LocalClaimContentFocus
 
 private const val SKELETON_SHELVES = 3
 private val shelfSpacing = CasaSpace.small
@@ -57,9 +50,6 @@ private class ShelfPivotSpec(private val pivot: Float) : BringIntoViewSpec {
 
 @Composable
 fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaItem) -> Unit, onRetry: () -> Unit) {
-    ClaimFocusOnceFocusable(
-        focusable = rows == Loadable.Failed || (rows as? Loadable.Ready)?.value?.any { it.items is Loadable.Ready } == true,
-    )
     when (rows) {
         Loadable.Loading -> Column(
             modifier = Modifier.bleedToEnd(CasaSpace.edgeHorizontal).fillMaxSize(),
@@ -72,18 +62,6 @@ fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaI
         }
         is Loadable.Ready ->
             if (rows.value.isEmpty()) ScreenMessage(stringResource(R.string.home_empty)) else Shelves(rows.value, baseUrl, onItem)
-    }
-}
-
-@Composable
-private fun ClaimFocusOnceFocusable(focusable: Boolean) {
-    val claim = LocalClaimContentFocus.current
-    var claimed by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(focusable) {
-        if (!focusable || claimed) return@LaunchedEffect
-        withFrameNanos {}
-        claim()
-        claimed = true
     }
 }
 

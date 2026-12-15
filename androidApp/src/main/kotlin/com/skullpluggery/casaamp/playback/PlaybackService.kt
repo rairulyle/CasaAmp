@@ -68,11 +68,13 @@ class PlaybackService : MediaSessionService() {
                 }
             },
         )
-        session = MediaSession.Builder(this, MaSessionPlayer(speaker, appScope, mainScope))
+        val built = MediaSession.Builder(this, MaSessionPlayer(speaker, appScope, mainScope))
             .setSessionActivity(
                 PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
             )
             .build()
+        session = built
+        addSession(built)
         mainScope.launch { localSpeaker.isPlaying.collect(::holdWifi) }
     }
 

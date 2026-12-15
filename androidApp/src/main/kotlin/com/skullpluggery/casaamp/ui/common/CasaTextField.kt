@@ -21,11 +21,13 @@ import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +64,9 @@ private val focusMoves = mapOf(
     Key.DirectionRight to FocusDirection.Right,
 )
 private val openKeyboardKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+
+/* Told whenever a text field gains or loses focus: nothing may take the screen away from someone typing. */
+val LocalTextFieldFocus = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 /* The keyboard opens only on OK so that the D-pad moves between controls without it popping up. While
    the keyboard is closed a D-pad key moves focus, and moves the cursor only when there is nowhere to
@@ -104,7 +109,10 @@ fun CasaTextField(
             onImeAction()
         }
     }
+    val reportFocus = LocalTextFieldFocus.current
+    DisposableEffect(reportFocus) { onDispose { reportFocus(false) } }
     val fieldModifier = Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged {
+        reportFocus(it.isFocused)
         if (!it.isFocused) typing = false
     }.onPreviewKeyEvent { event ->
         val direction = focusMoves[event.key]

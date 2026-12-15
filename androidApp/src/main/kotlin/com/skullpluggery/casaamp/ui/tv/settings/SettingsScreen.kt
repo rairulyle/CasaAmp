@@ -77,6 +77,10 @@ fun SettingsScreen(
     onChooseTheme: (String) -> Unit,
     matchOutput: Boolean,
     onMatchOutputChange: (Boolean) -> Unit,
+    openNowPlayingOnPlay: Boolean,
+    onOpenNowPlayingOnPlayChange: (Boolean) -> Unit,
+    showNowPlayingWhenIdle: Boolean,
+    onShowNowPlayingWhenIdleChange: (Boolean) -> Unit,
 ) {
     var themesOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -100,6 +104,22 @@ fun SettingsScreen(
                     onChoose = onChooseTheme,
                     open = themesOpen,
                     onOpenChange = { themesOpen = it },
+                    modifier = Modifier.widthIn(max = detailsMaxWidth).fillMaxWidth(),
+                )
+            }
+            item(key = "openOnPlay") {
+                SettingToggle(
+                    label = stringResource(R.string.settings_open_now_playing_on_play),
+                    on = openNowPlayingOnPlay,
+                    onToggle = onOpenNowPlayingOnPlayChange,
+                    modifier = Modifier.widthIn(max = detailsMaxWidth).fillMaxWidth(),
+                )
+            }
+            item(key = "whenIdle") {
+                SettingToggle(
+                    label = stringResource(R.string.settings_now_playing_when_idle),
+                    on = showNowPlayingWhenIdle,
+                    onToggle = onShowNowPlayingWhenIdleChange,
                     modifier = Modifier.widthIn(max = detailsMaxWidth).fillMaxWidth(),
                 )
             }
@@ -183,6 +203,10 @@ private fun SettingsPreview(state: SessionState, signingOut: Boolean = false) {
                     onChooseTheme = {},
                     matchOutput = true,
                     onMatchOutputChange = {},
+                    openNowPlayingOnPlay = true,
+                    onOpenNowPlayingOnPlayChange = {},
+                    showNowPlayingWhenIdle = false,
+                    onShowNowPlayingWhenIdleChange = {},
                 )
             }
         }

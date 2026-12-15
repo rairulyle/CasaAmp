@@ -14,12 +14,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
+import com.skullpluggery.casaamp.ui.common.effects.GlassSurface
+import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 
 val TransportHeight = 64.dp
@@ -72,4 +75,17 @@ private fun TransportButton(
     iconSize: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) = CasaIconButton(icon, stringResource(label), onClick, size, iconSize, modifier)
+) = GlassIconButton(icon, stringResource(label), onClick, size, iconSize, modifier)
+
+@Composable
+internal fun GlassIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    size: Dp,
+    iconSize: Dp,
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+) = GlassSurface(shape = CasaSpace.pillShape, tint = CasaColors.controlGlassTint, fallback = CasaColors.controlGlassFallback) {
+    CasaIconButton(icon, contentDescription, onClick, size, iconSize, modifier, tint = tint)
+}

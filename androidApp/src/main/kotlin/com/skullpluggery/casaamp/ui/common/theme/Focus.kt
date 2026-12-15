@@ -30,13 +30,15 @@ object CasaFocus {
     private val ring = BorderStroke(CasaSpace.focusRingWidth, CasaColors.focusRing)
 
     @Composable
-    fun border(shape: Shape) = ClickableSurfaceDefaults.border(
-        border = Border.None,
+    fun border(shape: Shape, resting: Border = Border.None) = ClickableSurfaceDefaults.border(
+        border = resting,
         focusedBorder = Border(ring, shape = shape),
         pressedBorder = Border(ring, shape = shape),
         disabledBorder = Border.None,
         focusedDisabledBorder = Border(ring, shape = shape),
     )
+
+    fun glassEdge(shape: Shape) = Border(BorderStroke(CasaSpace.hairline, CasaColors.glassEdge), shape = shape)
 
     val scale: ClickableSurfaceScale = scaleOf(FOCUSED_SCALE)
 

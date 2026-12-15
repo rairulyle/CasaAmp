@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -34,7 +36,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
@@ -46,6 +47,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.ui.common.effects.GlassSurface
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
@@ -55,7 +57,7 @@ import com.skullpluggery.casaamp.ui.tv.nav.Destination
 val RailCollapsedWidth = 96.dp
 private val railStart = CasaSpace.large
 private val railIconSize = 24.dp
-private const val SCRIM_STEP = 4
+private val railPaneShape = RoundedCornerShape(topEnd = CasaSpace.large, bottomEnd = CasaSpace.large)
 
 private class RailItem(val destination: Destination, val icon: ImageVector, @StringRes val label: Int)
 
@@ -77,22 +79,9 @@ fun SideRail(
     var railWidth by remember { mutableIntStateOf(0) }
     Box(modifier = modifier.fillMaxHeight()) {
         AnimatedVisibility(visible = expanded, enter = fadeIn(), exit = fadeOut()) {
-            val start = with(LocalDensity.current) { railStart.toPx() }
-            val railEnd = railWidth + start
-            /* A short step from the rail's dark to the scrim, then flat: a long gradient between two
-               near-blacks shows bands. */
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            0f to CasaColors.scrimStrong,
-                            1f to CasaColors.scrim,
-                            startX = railEnd,
-                            endX = railEnd + SCRIM_STEP * start,
-                        ),
-                    ),
-            )
+            val paneWidth = with(LocalDensity.current) { railWidth.toDp() } + railStart
+            Box(modifier = Modifier.fillMaxSize().background(CasaColors.scrim))
+            GlassSurface(modifier = Modifier.fillMaxHeight().width(paneWidth), shape = railPaneShape) {}
         }
         Column(
             modifier = Modifier

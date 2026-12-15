@@ -102,7 +102,7 @@ fun MiniPlayer(
                 modifier = Modifier.weight(1f).height(barHeight),
                 shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
                 colors = CasaFocus.colors(),
-                border = CasaFocus.border(CasaSpace.cardShape),
+                border = CasaFocus.border(CasaSpace.cardShape, resting = CasaFocus.glassEdge(CasaSpace.cardShape)),
                 scale = CasaFocus.wideScale,
             ) {
                 Row(modifier = Modifier.height(barHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -158,7 +158,7 @@ private fun SpeakerButton(speaker: Player?, playing: Boolean, onClick: () -> Uni
         modifier = modifier.height(barHeight),
         shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
         colors = CasaFocus.colors(),
-        border = CasaFocus.border(CasaSpace.cardShape),
+        border = CasaFocus.border(CasaSpace.cardShape, resting = CasaFocus.glassEdge(CasaSpace.cardShape)),
         scale = CasaFocus.scale,
     ) {
         Row(

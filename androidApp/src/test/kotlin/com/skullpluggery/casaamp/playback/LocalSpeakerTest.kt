@@ -540,7 +540,7 @@ class LocalSpeakerTest {
         h.ready()
         assertEquals(listOf(AudioCodec.FLAC), assertNotNull(h.config).codecPreference)
         assertEquals(24, assertNotNull(h.config).bitDepth)
-        h.output.value = OutputFormat(48_000, 16, verified = true)
+        h.output.value = OutputFormat(48_000, 16, fromDevice = true)
         assertEquals(emptyList(), assertNotNull(h.config).codecPreference)
         assertEquals(16, assertNotNull(h.config).bitDepth)
         h.matchOutput.value = false
@@ -553,14 +553,14 @@ class LocalSpeakerTest {
         h.speaker.setWanted(true)
         h.ready()
         val before = h.player.history.size
-        h.output.value = OutputFormat(48_000, 24, verified = true)
-        h.output.value = OutputFormat(44_100, null, verified = false)
+        h.output.value = OutputFormat(48_000, 24, fromDevice = true)
+        h.output.value = OutputFormat(44_100, null, fromDevice = false)
         assertEquals(before, h.player.history.size)
     }
 
     @Test
     fun qualityCarriesTheDetectedOutput() = test { h ->
-        val output = OutputFormat(48_000, 16, verified = true)
+        val output = OutputFormat(48_000, 16, fromDevice = true)
         h.output.value = output
         h.probe.create(AudioCodec.PCM).configure(AudioFormatSpec(AudioCodec.PCM, 2, 48000, 16), null)
         assertEquals(StreamQualityInfo("PCM", 48000, 16, output), h.speaker.quality.value)

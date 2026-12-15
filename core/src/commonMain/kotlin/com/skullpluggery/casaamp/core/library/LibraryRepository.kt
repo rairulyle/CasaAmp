@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
@@ -86,13 +87,18 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             put("item_id", row.itemId)
         }.filter { it.mediaType in handledTypes }
 
-    suspend fun library(kind: LibraryKind, offset: Int, limit: Int): List<MediaItem> =
-        items("music/${kind.path}/library_items") {
-            put("limit", limit)
-            put("offset", offset)
-            put("order_by", "sort_name")
-            if (kind == LibraryKind.ARTISTS) put("album_artists_only", true)
-        }
+    suspend fun library(kind: LibraryKind, offset: Int, limit: Int): Page<MediaItem> {
+        val reply = client.call(
+            "music/${kind.path}/library_items",
+            buildJsonObject {
+                put("limit", limit)
+                put("offset", offset)
+                put("order_by", "sort_name")
+                if (kind == LibraryKind.ARTISTS) put("album_artists_only", true)
+            },
+        )
+        return decoded { Page(decodeList(reply), (reply as? JsonArray)?.size ?: 0) }
+    }
 
     suspend fun search(query: String, limit: Int = 10): SearchResults {
         val reply = client.call(

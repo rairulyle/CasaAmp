@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.model.MediaItem
 import kotlinx.coroutines.CoroutineStart
@@ -26,7 +27,7 @@ data class LibraryTab(val kind: LibraryKind, val page: PagedList.State<MediaItem
 private fun LibraryKind.tabOf(page: PagedList.State<MediaItem>) = LibraryTab(this, page.copy(items = page.items.distinctBy { it.uri }))
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class LibraryViewModel(private val fetch: suspend (LibraryKind, Int, Int) -> List<MediaItem>) : ViewModel() {
+class LibraryViewModel(private val fetch: suspend (LibraryKind, Int, Int) -> Page<MediaItem>) : ViewModel() {
     constructor(library: LibraryRepository) : this(library::library)
 
     private val lists = mutableMapOf<LibraryKind, PagedList<MediaItem>>()

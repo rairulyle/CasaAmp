@@ -3,7 +3,6 @@ package com.skullpluggery.casaamp.ui.tv.item
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,11 +23,9 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,18 +45,22 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.MediaShelf
+import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
+import com.skullpluggery.casaamp.ui.common.TrackRowHeight
 import com.skullpluggery.casaamp.ui.common.albumMetaLine
 import com.skullpluggery.casaamp.ui.common.artistMetaLine
+import com.skullpluggery.casaamp.ui.common.bottomCut
+import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
-import com.skullpluggery.casaamp.ui.common.rememberTrackListSpec
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.previewTrackActions
@@ -68,8 +69,6 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
-import com.skullpluggery.casaamp.ui.tv.panels.fadingEdges
-import kotlinx.coroutines.launch
 
 private val headerArtSize = 256.dp
 private const val HEADER_KEY = "header"
@@ -122,23 +121,21 @@ fun ItemScreen(
     val lastFocus = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
     val state = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    val spec = rememberTrackListSpec()
     val restoreKey = lastKey.takeUnless { it == HEADER_KEY }
     val noted = { key: String -> Modifier.onFocusChanged { if (it.hasFocus) focused.key = key } }
     val restorable = { key: String -> if (key == restoreKey) Modifier.focusRequester(lastFocus) else Modifier }
     val isArtist = header.mediaType == MediaType.ARTIST
 
-    CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+    AlignedScrolling(state) { endRoom ->
         LazyColumn(
             state = state,
             modifier = Modifier
                 .fillMaxSize()
-                .fadingEdges(top = false, bottom = state.canScrollForward)
+                .scrollEdges(CasaSpace.small, state::bottomCut)
                 .onFocusChanged { if (!it.hasFocus) focused.key?.let { lastKey = it } }
                 .focusRestorer(if (restoreKey != null) lastFocus else playFocus)
                 .focusGroup(),
-            contentPadding = PaddingValues(vertical = CasaSpace.control),
+            contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(TrackRowHeight)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
             item(key = HEADER_KEY, contentType = HEADER_KEY) {
@@ -148,11 +145,7 @@ fun ItemScreen(
                     artUrl = remember(baseUrl, header.art) { artworkUrl(baseUrl, header.art, ArtSize.S512) },
                     actions = actions,
                     playFocus = playFocus,
-                    modifier = noted(HEADER_KEY).onFocusChanged {
-                        if (it.hasFocus && state.firstVisibleItemScrollOffset + state.firstVisibleItemIndex > 0) {
-                            scope.launch { state.animateScrollToItem(0) }
-                        }
-                    },
+                    modifier = noted(HEADER_KEY),
                 )
             }
             if (isArtist) {

@@ -5,8 +5,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,14 +19,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -60,26 +56,27 @@ import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.FocusedCard
 import com.skullpluggery.casaamp.ui.common.LibraryTab
 import com.skullpluggery.casaamp.ui.common.MediaCard
+import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.TrackRowHeight
+import com.skullpluggery.casaamp.ui.common.bottomCut
+import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewTrackActions
 import com.skullpluggery.casaamp.ui.common.previewTracks
 import com.skullpluggery.casaamp.ui.common.rememberSkeletonPulse
-import com.skullpluggery.casaamp.ui.common.rememberTrackListSpec
-import com.skullpluggery.casaamp.ui.common.slotScrollDistance
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
-import com.skullpluggery.casaamp.ui.tv.panels.fadingEdges
 import kotlinx.coroutines.flow.first
 
 private const val COLUMNS = 6
@@ -218,17 +215,6 @@ private fun TabContent(tab: LibraryTab, baseUrl: String, onLoadMore: () -> Unit,
     }
 }
 
-/* Moves the grid a whole row at a time, so a row is never cut through at the top edge under the tabs.
-   The row pitch is read from the laid out grid because card height depends on the font scale. */
-@OptIn(ExperimentalFoundationApi::class)
-private class GridRowSpec(private val room: Float, private val state: LazyGridState) : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-        val info = state.layoutInfo
-        val rowHeight = info.visibleItemsInfo.firstOrNull()?.size?.height?.toFloat() ?: size
-        return slotScrollDistance(offset, rowHeight, containerSize, room, rowHeight + info.mainAxisItemSpacing)
-    }
-}
-
 @Composable
 private fun LoadMoreWhenNearTheEnd(page: PagedList.State<MediaItem>, lastVisible: () -> Int, ahead: Int, onLoadMore: () -> Unit) {
     val count = page.items.size
@@ -249,28 +235,23 @@ private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMo
     val lastFocused = remember { FocusRequester() }
     val restoreTarget = page.items.firstOrNull { it.uri == restoreUri }?.uri ?: page.items.first().uri
     val state = rememberLazyGridState()
-    val room = with(LocalDensity.current) { CasaSpace.control.toPx() }
-    val spec = remember(state, room) { GridRowSpec(room, state) }
-    val rowPitch by remember(state) {
-        derivedStateOf { state.layoutInfo.let { info -> info.visibleItemsInfo.firstOrNull()?.let { it.size.height + info.mainAxisItemSpacing } ?: 0 } }
-    }
+    val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
     LoadMoreWhenNearTheEnd(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, LOAD_AHEAD, onLoadMore)
-    CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+    AlignedScrolling(state) { endRoom ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
             state = state,
             modifier = Modifier
                 .fillMaxSize()
-                .fadingEdges(top = false, bottom = state.canScrollForward)
+                .scrollEdges(CasaSpace.medium, state::bottomCut)
                 .onFocusChanged { if (!it.hasFocus) focused.uri?.let { restoreUri = it } }
                 .focusRestorer(lastFocused)
                 .focusGroup(),
-            // The extra row at the end lets the last row scroll to a whole slot, as a shelf's last card does.
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
-                top = CasaSpace.control,
+                top = ScrollRoom,
                 end = CasaSpace.control,
-                bottom = CasaSpace.control + with(LocalDensity.current) { rowPitch.toDp() },
+                bottom = endRoom(with(LocalDensity.current) { rowHeight.toDp() }),
             ),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
@@ -313,23 +294,21 @@ private fun TrackList(
     val lastFocused = remember { FocusRequester() }
     val restoreTarget = page.items.firstOrNull { it.uri == restoreUri }?.uri ?: page.items.first().uri
     val state = rememberLazyListState()
-    val spec = rememberTrackListSpec()
     LoadMoreWhenNearTheEnd(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, LOAD_AHEAD, onLoadMore)
-    CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+    AlignedScrolling(state) { endRoom ->
         LazyColumn(
             state = state,
             modifier = Modifier
                 .fillMaxSize()
-                .fadingEdges(top = false, bottom = state.canScrollForward)
+                .scrollEdges(CasaSpace.small, state::bottomCut)
                 .onFocusChanged { if (!it.hasFocus) focused.uri?.let { restoreUri = it } }
                 .focusRestorer(lastFocused)
                 .focusGroup(),
-            // The extra row at the end lets the last track scroll to a whole slot, as a shelf's last card does.
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
-                top = CasaSpace.control,
+                top = ScrollRoom,
                 end = CasaSpace.control,
-                bottom = CasaSpace.control + TrackRowHeight + CasaSpace.small,
+                bottom = endRoom(TrackRowHeight),
             ),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {

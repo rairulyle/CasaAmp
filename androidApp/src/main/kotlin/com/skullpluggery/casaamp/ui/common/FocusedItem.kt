@@ -45,7 +45,7 @@ fun playlistArtOf(tracks: List<MediaItem>): MediaImage? = tracks.firstNotNullOfO
 
 fun NowPlaying.hero(): Hero? {
     if (title.isEmpty()) return null
-    val large = artUrl(ArtSize.S512) ?: return null
+    val large = artUrl(ArtSize.S1024) ?: return null
     val small = artUrl(ArtSize.S80) ?: return null
     return Hero(key = "playing:$large", name = title, details = HeroDetails(null, listOfNotNull(subtitle.takeIf { it.isNotEmpty() })), largeArt = large, smallArt = small)
 }
@@ -149,7 +149,7 @@ class FocusedItem(
     private suspend fun heroOf(item: MediaItem): Hero? {
         val art = item.art ?: if (item.mediaType == MediaType.PLAYLIST) playlistFallback(item) else null
         art ?: return null
-        val large = artUrl(art, ArtSize.S512) ?: return null
+        val large = artUrl(art, ArtSize.S1024) ?: return null
         val small = artUrl(art, ArtSize.S80) ?: return null
         return Hero(key = item.uri, name = item.name, details = heroDetails(item), largeArt = large, smallArt = small)
     }

@@ -7,20 +7,33 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.audio.DeductionReason
+import com.skullpluggery.casaamp.core.audio.FormatParts
+import com.skullpluggery.casaamp.core.audio.LocalStage
+import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.PathStage
+import com.skullpluggery.casaamp.core.audio.QualityLine
+import com.skullpluggery.casaamp.core.audio.QualityTier
+import com.skullpluggery.casaamp.core.audio.audioPathOf
+import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
+import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.QueueItem
+import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.providers.ProviderNames
+import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.session.ChangeAddressResult
@@ -337,6 +350,68 @@ class DevServerTest {
     }
 
     @Test
+    fun queueItemsCarryProcessingChains() = devTest {
+        signIn()
+        val living = queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.currentItem != null }.getValue(DevWorld.LIVING_ROOM)
+        val chain = living.currentItem!!.streamDetails!!.audioProcessing!!
+        assertEquals(listOf(DevWorld.LIVING_ROOM), chain.outputs.single().playerIds)
+        assertEquals(true, chain.outputs.single().fidelity.bitPerfect)
+        val items = queueItems(DevWorld.LIVING_ROOM)
+        assertEquals(listOf(living.currentIndex!!), items.indices.filter { items[it].streamDetails?.audioProcessing != null })
+        assertEquals(living.currentItem!!.streamDetails, items[living.currentIndex!!].streamDetails)
+    }
+
+    @Test
+    fun theFirstTenTracksShowEveryBranchOfThePath() {
+        val library = DevLibrary()
+        val names = ProviderNames(mapOf(FILES to "Dev Files", SPOTIFY to "Spotify"), emptyMap())
+        fun stream(trackId: Int): StreamDetails = maJson.decodeFromJsonElement(
+            QueueItem.serializer(),
+            itemJson("q", Item("i", library.tracks.single { it.itemId == "$trackId" }), 0, listOf("p")),
+        ).streamDetails!!
+        fun path(trackId: Int, local: LocalStage? = null) = audioPathOf(stream(trackId), setOf("p"), local, names)!!
+        fun reasons(trackId: Int) = path(trackId).deductions.map { it.reason }
+
+        assertEquals(null, path(1).score)
+        assertEquals(listOf(DeductionReason.LOSSY_SOURCE_LOW), reasons(2))
+        assertEquals(100, path(3).score)
+        assertEquals("Spotify", (path(3).stages.first() as PathStage.Source).providerName)
+        assertEquals(100, path(4).score)
+        assertTrue(path(4).bitPerfect)
+        assertEquals(listOf(DeductionReason.RESAMPLED), reasons(5))
+        assertEquals(listOf(DeductionReason.DSP, DeductionReason.NORMALISATION), reasons(6))
+        assertEquals(listOf(DeductionReason.CROSSFADE), reasons(7))
+        assertEquals(AudioQuality.HI_RES, path(8).rating)
+        assertEquals(100, path(8).score)
+        assertEquals("s16le", stream(9).audioProcessing!!.outputs.single().outputFormat!!.contentType)
+        val output = OutputFormat(48_000, 16, fromDevice = true)
+        val onThisDevice = path(9, LocalStage(null, output, 100, false)).stages.filterIsInstance<PathStage.Output>().single()
+        assertTrue(onThisDevice.matchedByServer)
+        assertEquals(listOf(DeductionReason.LOSSY_SOURCE), reasons(10))
+        assertEquals(null, stream(11).audioProcessing)
+        val radio = maJson.decodeFromJsonElement(QueueItem.serializer(), itemJson("q", Item("r", library.radios.first()), 0, listOf("p")))
+        assertEquals(listOf(DeductionReason.LOSSY_SOURCE_LOW), audioPathOf(radio.streamDetails, setOf("p"), null, names)!!.deductions.map { it.reason })
+    }
+
+    @Test
+    fun libraryTracksListMappingsOfDifferentQualities() = devTest {
+        signIn()
+        val providers = ProvidersRepository(client, session, scope)
+        val names = providers.names.awaitFirst { it.nameOf(FILES) != null }
+        assertEquals("Spotify", names.nameOf(SPOTIFY))
+        assertEquals("Dev Files", names.nameOf("filesystem_local"))
+        suspend fun listed(trackId: Int) = listedQualityOf(library.item(MediaType.TRACK, "$trackId", "library"), names)!!
+
+        val twoMappings = library.item(MediaType.TRACK, "8", "library")
+        assertEquals(2, twoMappings.providerMappings.size)
+        assertEquals(QualityLine(QualityTier.HI_RES, FormatParts("FLAC", true, 24, 96_000), "Dev Files"), listed(8))
+        assertEquals(QualityLine(null, FormatParts("VORBIS", false, sampleRate = 44_100, bitRate = 320), "Spotify"), listed(3))
+        assertEquals(QualityLine(null, FormatParts("MP3", false, sampleRate = 44_100, bitRate = 128), "SoundCloud"), listed(2))
+        assertTrue(listed(4).tier != null)
+        assertEquals("Dev Files", listed(4).sourceName)
+    }
+
+    @Test
     fun bigQueueIsOnKitchen() {
         val world = DevWorld(bigQueue = true)
         assertEquals(1_200, queueOf(world, DevWorld.KITCHEN).itemCount)
@@ -487,8 +562,9 @@ class DevServerTest {
             val raw = client.call("music/$kind/library_items", buildJsonObject { put("limit", 20) })!!.jsonArray
             assertTrue(
                 raw.all { item ->
-                    val mapping = item.jsonObject.getValue("provider_mappings").jsonArray.single().jsonObject
-                    "audio_format" in mapping && "provider_domain" in mapping && "in_library" in mapping
+                    val mappings = item.jsonObject.getValue("provider_mappings").jsonArray.map { it.jsonObject }
+                    mappings.isNotEmpty() &&
+                        mappings.all { "audio_format" in it && "provider_domain" in it && "in_library" in it }
                 },
                 "$kind list items carry a provider mapping with an audio format",
             )

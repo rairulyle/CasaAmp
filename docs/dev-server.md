@@ -69,15 +69,37 @@ All lyric text is invented. Living Room's queue holds tracks 1 to 14 (it plays t
 | 16 | `lrc_lyrics`: a line every 3 to 5 s for 4 minutes, two of them blank | the same |
 | any other | neither | `[null, null]` |
 
+### Audio path and quality
+
+Each track's stream and its listing follow its id, in a cycle of ten, so Living Room's queue (tracks 1 to 14) shows every case with Next and Previous. Only the item that plays carries `streamdetails.audio_processing`, with its queue's speaker (and that speaker's group members) in `outputs[].player_ids`; every other item has none, as on the real server.
+
+| Track (id, then every tenth) | Listed (`provider_mappings`) | Stream (`streamdetails`) | Path |
+|---|---|---|---|
+| 1 | Dev Files, the album's FLAC | the same FLAC | no chain: no score |
+| 2 | SoundCloud, MP3 128 kbps | MP3 128 kbps, delivered FLAC 16/44.1 | lossy source below 256 kbps (−50) |
+| 3 | Spotify, Ogg Vorbis 320 kbps | FLAC 16/44.1 from Spotify, untouched, bit-perfect | 100: the listing says lossy, the stream is lossless |
+| 4 | Dev Files, the album's FLAC | the same, untouched, bit-perfect | 100 (Living Room starts here) |
+| 5 | Dev Files, the album's FLAC | FLAC 24/96, delivered FLAC 24/48 | resampled (−15) |
+| 6 | Dev Files, the album's FLAC | float processing, a parametric EQ and −2 dB output gain, normalisation −6.2 dB | DSP (−10), normalisation (−5) (Bedroom is paused on track 16, this case) |
+| 7 | Dev Files, the album's FLAC | float processing, standard crossfade | crossfade (−3) |
+| 8 | two mappings: Spotify Ogg 320 and Dev Files FLAC 24/96 | FLAC 24/96, untouched, bit-perfect | 100, rated hi-res; the list shows the FLAC, the better mapping |
+| 9 | Dev Files, the album's FLAC | delivered as PCM `s16le` 48 kHz 16-bit | the server's one conversion to a 48 kHz 16-bit output: resampled and/or reduced depth by the server, nothing more on a 48/16 output |
+| 10 | Spotify, Ogg Vorbis 320 kbps | Ogg Vorbis 320 kbps, delivered FLAC 16/44.1 | lossy source at 256 kbps or more (−35) |
+
+Radio stations stream MP3 at 128 kbps from RadioBrowser (−50). Albums list the album's FLAC from Dev Files; playlists, artists and radios keep their single mapping.
+
+`providers` lists Dev Files (`filesystem_local--dev`), Spotify (`spotify--dev`), SoundCloud (`soundcloud--dev`), Music Assistant (`builtin--dev`), RadioBrowser (`radiobrowser--dev`) and the two player providers, in the real `ProviderInstance` shape. The dev server has no Sendspin, so this device is never one of its speakers: the stages for this device's own output are seen only on a real server.
+
 ## What it imitates
 
 - The WebSocket protocol on `/ws`: the hello frame on connect (`server_version` 2.10.16, `schema_version` 65, `name` "CasaAmp Dev"), `auth/login` (failures as `{"success": false, ...}`, not an error), `auth`, `auth/logout` (revokes the token and closes its sockets), `time`.
 - Errors: a command before `auth` gets 20, a bad token 23, an unknown command 12, an unavailable player 10, an empty queue 8, a seek past the end 12.
+- `providers` (no filter by type).
 - `players/all`, `players/cmd/play_pause`, `volume_set`, `volume_mute`, `set_members`.
 - `player_queues/all`, `items` (`limit`, `offset`), `play_pause`, `next`, `previous`, `skip`, `seek`, `play_index`, `shuffle`, `repeat`, `move_item`, `delete_item`, `clear`, `transfer`.
 - `player_queues/play_media`: `media` as a uri, an item object with a `uri`, or a list of those. An artist plays the artist's tracks, an album or playlist its tracks in order, a track or radio station itself. `option`: `play` inserts after the current item and starts it, `replace` replaces the queue and starts at the first item, `next` inserts after the current item without changing what plays, `replace_next` replaces what comes after the current item, `add` appends (no `option` means `play`). `start_item` (an item id or uri) starts at that track within what was resolved. A bad uri gets 14, an unknown item 2. A radio station never ends and cannot be seeked.
 - `music/recommendations`, `music/recommendations/items` (`provider` and `item_id`, both required: a missing one gets 3; an unknown row or a provider other than `recommendations` gets an empty list). As on the real server, Recently added albums sends summary albums (artists, provider mappings, artwork in `metadata.images`, no top-level `image`); the other rows send item mappings (a top-level `image`, no artists).
-- `music/{artists,albums,tracks,playlists,radios}/library_items` (`limit`, `offset`, `order_by` `sort_name`/`name` and their `_desc`, `album_artists_only`) as summary items: null-valued keys left out, one provider mapping with its `audio_format` (as the recorded real server sends, though the reference says `[]`), `metadata` with only the images, album and artists as item mappings (an artist named inside another item has no image, as on the real server). `sort_name` drops a leading "the", "a" or "an".
+- `music/{artists,albums,tracks,playlists,radios}/library_items` (`limit`, `offset`, `order_by` `sort_name`/`name` and their `_desc`, `album_artists_only`) as summary items: null-valued keys left out, provider mappings with their `audio_format` (as the recorded real server sends, though the reference says `[]`), `metadata` with only the images, album and artists as item mappings (an artist named inside another item has no image, as on the real server). `sort_name` drops a leading "the", "a" or "an".
 - `music/{type}s/get`, `album_tracks`, `artist_albums`, `artist_tracks`, `playlist_tracks` as full items (`metadata.images`, no top-level `image`); playlist tracks carry `position` (from 1) and come in partial replies of 500. An unknown item gets 2.
 - `music/search` (`search_query`, `media_types`, `limit` per type, default 25): case-insensitive substring match on names, full items, every result key present; a blank query finds nothing.
 - The events the real server sends for those: `player_updated` (whole player), `queue_updated` (whole queue), `queue_items_updated` followed by `queue_updated`, `queue_time_updated` (bare float) on start, seek and skip. Events only flow after `auth`.

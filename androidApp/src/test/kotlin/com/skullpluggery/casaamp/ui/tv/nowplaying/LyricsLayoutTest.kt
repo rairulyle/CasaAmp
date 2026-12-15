@@ -48,6 +48,14 @@ class LyricsLayoutTest {
     }
 
     @Test
+    fun shrunkLinesSitTowardTheCurrentLine() {
+        assertEquals(0..3, visibleWindow(five, offset = 0, viewTop = 0, viewBottom = 175, current = 2, shrink = 0.5f))
+        assertEquals(1f, lineOrigin(index = 1, current = 2))
+        assertEquals(0f, lineOrigin(index = 3, current = 2))
+        assertEquals(0f, lineOrigin(index = 0, current = NO_LINE))
+    }
+
+    @Test
     fun theCurrentLineIsCentredInTheViewport() {
         val target = syncedTarget(five, current = 2, viewTop = 0, viewBottom = 200)
         assertEquals(100 - 120, target.offset)
@@ -102,5 +110,24 @@ class LyricsLayoutTest {
         assertEquals(1f, trackFraction(position = 130.0, duration = 120))
         assertEquals(0f, trackFraction(position = 30.0, duration = null))
         assertEquals(0f, trackFraction(position = 30.0, duration = 0))
+    }
+
+    @Test
+    fun lyricsUnderTheControlsHideWhileTheyShow() {
+        assertEquals(false, lyricsShown(hidesWithControls = true, controlsShown = true))
+        assertEquals(true, lyricsShown(hidesWithControls = true, controlsShown = false))
+    }
+
+    @Test
+    fun lyricsBesideTheControlsStayWhileTheyShow() {
+        assertEquals(true, lyricsShown(hidesWithControls = false, controlsShown = true))
+        assertEquals(true, lyricsShown(hidesWithControls = false, controlsShown = false))
+    }
+
+    @Test
+    fun theSpaceEndsAboveTheControlsOnlyWhenTheyAreHigher() {
+        assertEquals(400, spaceBottom(height = 400, controlsTop = null))
+        assertEquals(250, spaceBottom(height = 400, controlsTop = 250))
+        assertEquals(400, spaceBottom(height = 400, controlsTop = 600))
     }
 }

@@ -1,21 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
-import com.skullpluggery.casaamp.core.lyrics.LyricLine
-import com.skullpluggery.casaamp.core.lyrics.Lyrics
-import com.skullpluggery.casaamp.theme.LocalEffects
-import com.skullpluggery.casaamp.theme.NOW_PLAYING_DIM
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -24,6 +9,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
@@ -37,28 +23,39 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -73,19 +70,23 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.lyrics.LyricLine
+import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.theme.NowPlayingStyle
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
+import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.theme.NOW_PLAYING_DIM
 import com.skullpluggery.casaamp.theme.NowPlayingArt
 import com.skullpluggery.casaamp.theme.TextShade
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
-import com.skullpluggery.casaamp.theme.CasaSpace
-import com.skullpluggery.casaamp.theme.CasaTheme
-import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.formatTime
@@ -162,7 +163,8 @@ fun NowPlayingScreen(
     val queueFocus = remember { FocusRequester() }
     val swallowed = remember { mutableSetOf<Key>() }
     val vinyl = CasaTheme.spec.nowPlaying == NowPlayingStyle.VINYL
-    var controlsTop by remember { mutableStateOf<Float?>(null) }
+    val controlsTop = remember { mutableStateOf<Float?>(null) }
+    val lyricsControls = remember(controls) { LyricsControls(derivedStateOf { controls.visible }, controlsTop) }
 
     BackHandler { if (controls.visible) controls.hide() else onBack() }
     InitialFocusEffect { screenFocus.requestFocus() }
@@ -212,7 +214,7 @@ fun NowPlayingScreen(
                 visible = controls.visible,
                 enter = slideInHorizontally { it / 4 },
                 exit = slideOutHorizontally { it / 4 },
-                modifier = placement.onGloballyPositioned { controlsTop = it.positionInRoot().y },
+                modifier = placement.onGloballyPositioned { controlsTop.value = it.positionInRoot().y },
             ) {
                 SideButtons(
                     modifier = fadeWithoutLayer(),
@@ -233,10 +235,8 @@ fun NowPlayingScreen(
         }
         if (track != null) {
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
-            val pane = lyrics.takeIf { it.on && it.present }?.let {
-                LyricsSpace(it.lyrics) { controlsTop.takeIf { controls.visible } }
-            }
-            val view = TrackView(track, quality, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons, pane)
+            val pane = lyrics.lyrics.takeIf { lyrics.on && lyrics.present }
+            val view = TrackView(track, quality, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons, pane, lyricsControls)
             if (vinyl) view.VinylLayout() else view.CoverLayout()
         }
         if (track == null || !vinyl) {
@@ -252,9 +252,8 @@ fun NowPlayingScreen(
 
 /* The lyrics as now playing shows them. `present` is whether the track's lyrics exist once known: while
    they load it keeps the previous track's answer, so the arrangement does not change twice. */
+@Immutable
 class LyricsShown(val lyrics: Lyrics, val present: Boolean, val on: Boolean, val toggle: () -> Unit)
-
-private class LyricsSpace(val lyrics: Lyrics, val controlsTop: () -> Float?)
 
 /* What both arrangements show for a track. Cover and vinyl mode place the same pieces, so the focus
    order and the remote model are the same in both. Each arrangement keeps its pieces at the same place in
@@ -269,7 +268,8 @@ private class TrackView(
     val sideFocus: FocusRequester,
     val message: PlaybackMessage?,
     val sideButtons: @Composable (Modifier) -> Unit,
-    val pane: LyricsSpace?,
+    val pane: Lyrics?,
+    val lyricsControls: LyricsControls,
 )
 
 /* With lyrics, the mockup's arrangement: the cover at the left, the details under it, the lyrics on the
@@ -306,7 +306,7 @@ private fun TrackView.CoverLayout() {
         if (pane != null) {
             Row(modifier = Modifier.fillMaxSize()) {
                 Spacer(modifier = Modifier.weight(LYRICS_START_FRACTION))
-                Lyrics(pane, Modifier.weight(LYRICS_WIDTH_FRACTION).fillMaxHeight().padding(vertical = CasaSpace.edgeVertical))
+                Lyrics(pane, LyricsArrangement.BesideControls, Modifier.weight(LYRICS_WIDTH_FRACTION).fillMaxHeight().padding(vertical = CasaSpace.edgeVertical))
                 Spacer(modifier = Modifier.weight(1 - LYRICS_START_FRACTION - LYRICS_WIDTH_FRACTION))
             }
         }
@@ -324,8 +324,15 @@ private fun TrackView.CoverLayout() {
 }
 
 @Composable
-private fun TrackView.Lyrics(space: LyricsSpace, modifier: Modifier) {
-    LyricsPane(lyrics = space.lyrics, position = position, duration = track.duration, controlsTop = space.controlsTop, modifier = modifier)
+private fun TrackView.Lyrics(lyrics: Lyrics, arrangement: LyricsArrangement, modifier: Modifier) {
+    LyricsPane(
+        lyrics = lyrics,
+        position = position,
+        duration = track.duration,
+        controls = lyricsControls,
+        arrangement = arrangement,
+        modifier = modifier,
+    )
 }
 
 /* The right column is title, then the middle (the lyrics, and the side buttons at its bottom right while
@@ -352,7 +359,7 @@ private fun TrackView.VinylLayout() {
             ) {
                 Box(modifier = Modifier.graphicsLayer { translationY = lowered.value * middleHeight.intValue / 2 }) { Title() }
                 Box(modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { middleHeight.intValue = it.height }) {
-                    if (pane != null) Lyrics(pane, Modifier.fillMaxSize())
+                    if (pane != null) Lyrics(pane, LyricsArrangement.UnderControls, Modifier.fillMaxSize())
                     sideButtons(Modifier.align(Alignment.BottomEnd).padding(bottom = CasaSpace.medium))
                 }
                 Playback()

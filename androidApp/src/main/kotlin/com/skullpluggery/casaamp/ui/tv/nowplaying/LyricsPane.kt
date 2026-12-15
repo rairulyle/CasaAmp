@@ -9,12 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,16 +26,20 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
@@ -51,49 +56,61 @@ import com.skullpluggery.casaamp.theme.lyricNearAlpha
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 private const val TICK_MILLIS = 250L
 private const val MOVE_MILLIS = 300
 private const val FAR_ALPHA = 0.3f
-private const val NEAR_SCALE = 28f / 36f
 private const val MAX_LINES = 3
 private const val INSTRUMENTAL = "• • •"
-private val lineGap = 14.dp
+
+/* Where the lyrics stand relative to the side buttons. Beside them (cover) the lyrics keep to the space above
+   the buttons while they show; under them (vinyl, where the buttons fill the lyrics' space) they hide. */
+enum class LyricsArrangement(val hidesWithControls: Boolean) { BesideControls(false), UnderControls(true) }
+
+/* The side buttons as the lyrics see them: whether they show, and their top in the root's pixels. */
+@Stable
+class LyricsControls(val shown: State<Boolean>, val top: State<Float?>)
+
+/* One text style per arrangement, and the scale of every line but the current one. */
+@Immutable
+private class LyricSizes(val style: TextStyle, val nearScale: Float, val gap: Dp)
+
+private val besideSizes = LyricSizes(CasaType.lyric, nearScale = 28f / 36f, gap = 14.dp)
+private val underSizes = LyricSizes(CasaType.lyricCompact, nearScale = 24f / 30f, gap = 10.dp)
+
+/* The lines of the lyrics; synced lyrics also carry their times. */
+@Immutable
+private class PaneText(val lines: List<String>, val timed: List<LyricLine>?)
 
 /* Large lyrics for now playing. Synced lyrics keep the current line at the vertical centre; plain lyrics
-   move through the space as the track plays. `controlsTop` is the top of the side buttons in the root's
-   pixels while they show: the lyrics then keep to the space above them, so no line sits under a button or
-   its label, and hide while not even the current line fits there.
-
-   What it costs: the position is read four times a second by an effect that writes the current line only
-   when it changes, so a tick recomposes nothing and draws nothing. A line recomposes only when its own look
-   changes (about four lines per line change). Each line is measured once, at the current line's size, and
-   shrinks by its layer's scale, so a change of look never lays text out again; the column moves by its
-   layer's translation, one eased move per line change. No layer is drawn offscreen: alpha is applied to
-   each line's drawing, and there is no fade at the edges, only whole lines. */
+   move through the space as the track plays. Nothing here is blurred or drawn offscreen: the TV's graphics
+   chip has no time left for either on now playing. */
 @Composable
 fun LyricsPane(
     lyrics: Lyrics,
     position: () -> Double,
     duration: Int?,
-    controlsTop: () -> Float?,
+    controls: LyricsControls,
+    arrangement: LyricsArrangement,
     modifier: Modifier = Modifier,
 ) {
-    when (lyrics) {
-        is Lyrics.Synced -> key(lyrics) {
-            PaneLines(lyrics.lines.map { it.text.ifBlank { INSTRUMENTAL } }, timed = lyrics.lines, duration, position, controlsTop, modifier)
+    val text = remember(lyrics) {
+        when (lyrics) {
+            is Lyrics.Synced -> PaneText(lyrics.lines.map { it.text.ifBlank { INSTRUMENTAL } }, lyrics.lines)
+            is Lyrics.Plain -> PaneText(lyrics.text.lines().map { it.trim() }, null)
+            Lyrics.None -> null
         }
-        is Lyrics.Plain -> key(lyrics) {
-            PaneLines(lyrics.text.lines().map { it.trim() }, timed = null, duration, position, controlsTop, modifier)
-        }
-        Lyrics.None -> Box(modifier)
+    }
+    if (text == null) {
+        Box(modifier)
+    } else {
+        key(lyrics) { PaneLines(text, duration, position, controls, arrangement, modifier) }
     }
 }
 
 @Stable
-private class PaneState {
+private class PaneState(shown: Boolean) {
     var current by mutableIntStateOf(NO_LINE)
     var progress by mutableFloatStateOf(0f)
     var slots by mutableStateOf<Slots?>(null)
@@ -101,34 +118,40 @@ private class PaneState {
     var height by mutableIntStateOf(0)
     var top by mutableFloatStateOf(0f)
     val offset = Animatable(0f)
+    val alpha = Animatable(if (shown) 1f else 0f)
 
-    fun target(timed: Boolean, controlsTop: Float?, controlsGap: Int): Pair<Slots, PaneTarget>? {
+    fun target(timed: Boolean, nearScale: Float, controlsTop: Float?, controlsGap: Int): Pair<Slots, PaneTarget>? {
         val slots = slots ?: return null
         if (height == 0) return null
-        val bottom = controlsTop?.let { min(height, (it - top).roundToInt() - controlsGap) } ?: height
-        return slots to if (timed) syncedTarget(slots, current, 0, bottom, NEAR_SCALE) else plainTarget(slots, progress, 0, bottom)
+        val bottom = spaceBottom(height, controlsTop?.let { (it - top).roundToInt() - controlsGap })
+        return slots to if (timed) syncedTarget(slots, current, 0, bottom, nearScale) else plainTarget(slots, progress, 0, bottom)
     }
 }
 
 @Composable
 private fun PaneLines(
-    lines: List<String>,
-    timed: List<LyricLine>?,
+    text: PaneText,
     duration: Int?,
     position: () -> Double,
-    controlsTop: () -> Float?,
+    controls: LyricsControls,
+    arrangement: LyricsArrangement,
     modifier: Modifier,
 ) {
-    val state = remember { PaneState() }
+    val sizes = if (arrangement == LyricsArrangement.UnderControls) underSizes else besideSizes
+    val state = remember { PaneState(lyricsShown(arrangement.hidesWithControls, controls.shown.value)) }
     val motion = LocalEffects.current.motion
     val density = LocalDensity.current
-    val gap = with(density) { lineGap.roundToPx() }
+    val gap = with(density) { sizes.gap.roundToPx() }
     val controlsGap = with(density) { CasaSpace.medium.roundToPx() }
     val nearAlpha = lyricNearAlpha()
+    val timed = text.timed
     FollowPosition(state, timed, duration, position)
-    LaunchedEffect(state, motion) {
+    LaunchedEffect(state, motion, arrangement) {
         var placed: Slots? = null
-        snapshotFlow { state.target(timed != null, controlsTop(), controlsGap) }.filterNotNull().collectLatest { (slots, target) ->
+        snapshotFlow {
+            val top = controls.top.value.takeIf { controls.shown.value && !arrangement.hidesWithControls }
+            state.target(timed != null, sizes.nearScale, top, controlsGap)
+        }.filterNotNull().collectLatest { (slots, target) ->
             state.window = target.window
             if (motion && slots == placed) {
                 state.offset.animateTo(target.offset.toFloat(), tween(MOVE_MILLIS, easing = FastOutSlowInEasing))
@@ -138,25 +161,14 @@ private fun PaneLines(
             }
         }
     }
-    Box(
-        modifier = modifier.onPlaced { coordinates ->
-            state.height = coordinates.size.height
-            state.top = coordinates.positionInRoot().y
-        },
-    ) {
-        Layout(
-            content = {
-                lines.forEachIndexed { index, text ->
-                    val look = remember(index) {
-                        derivedStateOf { if (timed != null) lineLook(index, state.current, state.window) else plainLook(index, state.window) }
-                    }
-                    PaneLine(text, look, nearAlpha, motion)
-                }
-            },
-            modifier = Modifier
-                .wrapContentHeight(Alignment.Top, unbounded = true)
-                .graphicsLayer { translationY = state.offset.value },
-        ) { measurables, constraints ->
+    LaunchedEffect(state, motion, arrangement) {
+        snapshotFlow { lyricsShown(arrangement.hidesWithControls, controls.shown.value) }.collectLatest { shown ->
+            val wanted = if (shown) 1f else 0f
+            if (motion) state.alpha.animateTo(wanted, tween(MOVE_MILLIS)) else state.alpha.snapTo(wanted)
+        }
+    }
+    val measure = remember(state, gap) {
+        MeasurePolicy { measurables, constraints ->
             val width = constraints.maxWidth
             val placeables = measurables.map { it.measure(Constraints(maxWidth = width)) }
             val tops = IntArray(placeables.size)
@@ -165,6 +177,34 @@ private fun PaneLines(
             if (slots != Snapshot.withoutReadObservation { state.slots }) state.slots = slots
             layout(width, slots.bottom) { placeables.forEachIndexed { i, line -> line.place(0, tops[i]) } }
         }
+    }
+    Box(
+        modifier = modifier
+            .clipToBounds()
+            .onPlaced { coordinates ->
+                state.height = coordinates.size.height
+                state.top = coordinates.positionInRoot().y
+            },
+    ) {
+        Layout(
+            content = {
+                text.lines.forEachIndexed { index, line ->
+                    val look = remember(index) {
+                        derivedStateOf { if (timed != null) lineLook(index, state.current, state.window) else plainLook(index, state.window) }
+                    }
+                    val origin = remember(index) { derivedStateOf { lineOrigin(index, state.current) } }
+                    PaneLine(line, look, origin, sizes, nearAlpha, motion)
+                }
+            },
+            modifier = Modifier
+                .wrapContentHeight(Alignment.Top, unbounded = true)
+                .graphicsLayer {
+                    translationY = state.offset.value
+                    alpha = state.alpha.value
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                },
+            measurePolicy = measure,
+        )
     }
 }
 
@@ -185,9 +225,10 @@ private fun FollowPosition(state: PaneState, timed: List<LyricLine>?, duration: 
 /* Recomposes only when its look changes. The size changes at once: easing it would rasterise the glyphs
    again at every step. Only the alpha eases. */
 @Composable
-private fun PaneLine(text: String, look: State<LineLook>, nearAlpha: Float, motion: Boolean) {
+private fun PaneLine(text: String, look: State<LineLook>, origin: State<Float>, sizes: LyricSizes, nearAlpha: Float, motion: Boolean) {
     val target = look.value
-    val scale = scaleOf(target)
+    val scale = if (target == LineLook.Current) 1f else sizes.nearScale
+    val originY = origin.value
     val alpha = remember { Animatable(0f) }
     LaunchedEffect(target, nearAlpha, motion) {
         val wantedAlpha = alphaOf(target, nearAlpha)
@@ -195,7 +236,7 @@ private fun PaneLine(text: String, look: State<LineLook>, nearAlpha: Float, moti
     }
     Text(
         text = text,
-        style = CasaType.lyric,
+        style = sizes.style,
         color = CasaTheme.colors.text,
         maxLines = MAX_LINES,
         overflow = TextOverflow.Ellipsis,
@@ -203,7 +244,7 @@ private fun PaneLine(text: String, look: State<LineLook>, nearAlpha: Float, moti
             this.alpha = alpha.value
             scaleX = scale
             scaleY = scale
-            transformOrigin = TransformOrigin(0f, 0.5f)
+            transformOrigin = TransformOrigin(0f, originY)
             compositingStrategy = CompositingStrategy.ModulateAlpha
         },
     )
@@ -215,8 +256,6 @@ private fun alphaOf(look: LineLook, nearAlpha: Float) = when (look) {
     LineLook.Far -> FAR_ALPHA
     LineLook.Hidden -> 0f
 }
-
-private fun scaleOf(look: LineLook) = if (look == LineLook.Current) 1f else NEAR_SCALE
 
 private val previewSynced = Lyrics.Synced(
     listOf(
@@ -232,13 +271,15 @@ private val previewSynced = Lyrics.Synced(
 
 @Composable
 private fun LyricsPanePreview(lyrics: Lyrics, seconds: Double) = CasaThemePreview {
+    val controls = remember { LyricsControls(mutableStateOf(false), mutableStateOf(null)) }
     Box(modifier = Modifier.fillMaxSize()) {
         ThemedBackdrop(dim = NOW_PLAYING_DIM, drifting = false)
         LyricsPane(
             lyrics = lyrics,
             position = { seconds },
             duration = 60,
-            controlsTop = { null },
+            controls = controls,
+            arrangement = LyricsArrangement.BesideControls,
             modifier = Modifier.align(Alignment.CenterEnd).width(360.dp).fillMaxSize().padding(vertical = CasaSpace.edgeVertical),
         )
     }

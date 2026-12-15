@@ -41,6 +41,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.ui.common.effects.ArtBackdrop
+import com.skullpluggery.casaamp.ui.common.effects.GlassSurface
+import com.skullpluggery.casaamp.ui.common.effects.previewArt
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
@@ -69,7 +72,7 @@ fun SidePanel(
         modifier = modifier.fillMaxSize(),
     ) {
         Box(modifier = Modifier.fillMaxSize().background(CasaColors.scrim)) {
-            Column(
+            GlassSurface(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
@@ -77,20 +80,25 @@ fun SidePanel(
                     .animateEnterExit(
                         enter = slideInHorizontally(tween(SLIDE_MILLIS)) { it },
                         exit = slideOutHorizontally(tween(SLIDE_MILLIS)) { it },
-                    )
-                    .background(CasaColors.panel, CasaSpace.panelShape)
-                    .focusProperties { onExit = { if (open) cancelFocusChange() } }
-                    .focusGroup()
-                    .padding(
-                        start = CasaSpace.large,
-                        end = CasaSpace.edgeHorizontal,
-                        top = CasaSpace.edgeVertical,
-                        bottom = CasaSpace.edgeVertical,
                     ),
+                shape = CasaSpace.panelShape,
             ) {
-                PanelHeader(title = title, subtitle = subtitle, action = action)
-                Spacer(modifier = Modifier.height(CasaSpace.medium))
-                content()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .focusProperties { onExit = { if (open) cancelFocusChange() } }
+                        .focusGroup()
+                        .padding(
+                            start = CasaSpace.large,
+                            end = CasaSpace.edgeHorizontal,
+                            top = CasaSpace.edgeVertical,
+                            bottom = CasaSpace.edgeVertical,
+                        ),
+                ) {
+                    PanelHeader(title = title, subtitle = subtitle, action = action)
+                    Spacer(modifier = Modifier.height(CasaSpace.medium))
+                    content()
+                }
             }
         }
     }
@@ -156,7 +164,8 @@ fun PanelMessage(text: String, focus: FocusRequester, modifier: Modifier = Modif
 @Composable
 private fun SidePanelPreview() {
     CasaAmpTheme {
-        Box(modifier = Modifier.fillMaxSize().background(CasaColors.background)) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            ArtBackdrop(art = previewArt(0xF97316, 0x312E81), dim = 0.35f)
             SidePanel(visible = true, title = "Queue", subtitle = "14 items", onClose = {}) {
                 PanelMessage(text = "The queue is empty.", focus = remember { FocusRequester() })
             }

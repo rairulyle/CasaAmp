@@ -9,6 +9,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,10 @@ import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.effects.ArtBackground
+import com.skullpluggery.casaamp.ui.common.effects.LocalEffects
+import com.skullpluggery.casaamp.ui.common.effects.LocalGlassSource
+import com.skullpluggery.casaamp.ui.common.effects.glassSource
+import com.skullpluggery.casaamp.ui.common.effects.rememberGlassSource
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
@@ -141,21 +146,24 @@ private fun SignedInRoot() {
         }
     }
     val backStack = rememberNavBackStack(Destination.Home)
+    val glass = rememberGlassSource()
     // The one background behind every signed-in screen: frames, screens and the rail draw none of their own.
     Box(modifier = Modifier.fillMaxSize()) {
-        BackgroundRoute(backStack, playback)
-        SignedInNavigation(backStack, playback, panelOpen = panel != null, openPanel = openPanel)
-        QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
-        SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
+        BackgroundRoute(backStack, playback, Modifier.glassSource(glass, LocalEffects.current.blur))
+        CompositionLocalProvider(LocalGlassSource provides glass) {
+            SignedInNavigation(backStack, playback, panelOpen = panel != null, openPanel = openPanel)
+            QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
+            SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
+        }
     }
 }
 
 internal fun backgroundDim(top: NavKey?): Float = if (top == Destination.NowPlaying) NOW_PLAYING_DIM else BROWSE_DIM
 
 @Composable
-private fun BackgroundRoute(backStack: NavBackStack<NavKey>, playback: PlaybackViewModel) {
+private fun BackgroundRoute(backStack: NavBackStack<NavKey>, playback: PlaybackViewModel, modifier: Modifier) {
     val artUrl by playback.backgroundArt.collectAsStateWithLifecycle()
-    ArtBackground(artUrl = artUrl, dim = backgroundDim(backStack.lastOrNull()))
+    ArtBackground(artUrl = artUrl, dim = backgroundDim(backStack.lastOrNull()), modifier = modifier)
 }
 
 @Composable

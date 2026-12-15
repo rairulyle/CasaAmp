@@ -253,4 +253,19 @@ class FocusedItemTest {
         assertEquals("late-art@1024", hero.target.value?.largeArt)
         assertEquals(listOf("Mix", "Mix"), asked)
     }
+
+    @Test fun aHeroWhoseWaitWasCutShortByTheNextIsNeverShown() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        hero.shownAfterReady()
+        hero.focused(item(MediaType.ALBUM, "B"))
+        settle()
+        hero.ready("B@1024")
+        hero.focused(item(MediaType.ALBUM, "C"))
+        settle()
+        advanceTimeBy(COLOURS_WAIT.inWholeMilliseconds * 2)
+        runCurrent()
+        assertEquals("A", hero.shown.value?.name)
+    }
 }

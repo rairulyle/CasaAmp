@@ -125,7 +125,7 @@
     <string name="speaker_audio_failed">This TV\'s audio couldn\'t be set up.</string>
     <string name="speaker_paused_starved">This TV\'s audio connection fell behind. Paused.</string>
     <string name="speaker_paused_sink_failed">This TV\'s audio output stopped. Paused.</string>
-    <string name="speaker_paused_decoder_failed">This TV couldn\'t decode this stream. Paused.</string>
+    <string name="speaker_paused_decoder_failed">This TV had trouble playing this stream. Paused.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_server">Server</string>
     <string name="settings_version">Version</string>

@@ -177,7 +177,8 @@ class LocalSpeaker(
                 attempt(resumeOwn)
             }
             is PlayerEvent.PlaybackStopped -> {
-                probe.clear()
+                // A seek or skip stops with Cleared and the decoder is only reset, never configured again.
+                if (event.cause != StopCause.Cleared) probe.clear()
                 when (event.cause) {
                     StopCause.FocusLost -> {
                         pausedForFocus = true

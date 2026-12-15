@@ -314,10 +314,19 @@ class LocalSpeakerTest {
     }
 
     @Test
-    fun anyStopClearsTheQuality() = test { h ->
+    fun aSeekKeepsTheQuality() = test { h ->
         h.speaker.setWanted(true)
         h.ready()
-        StopCause.entries.forEach { cause ->
+        h.probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.Cleared))
+        assertEquals(StreamQuality("FLAC", 48000, 24), h.speaker.quality.value)
+    }
+
+    @Test
+    fun endingStopsClearTheQuality() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        (StopCause.entries - StopCause.Cleared).forEach { cause ->
             h.probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
             assertEquals(StreamQuality("FLAC", 48000, 24), h.speaker.quality.value)
             h.player.emit(PlayerEvent.PlaybackStopped(cause))

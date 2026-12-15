@@ -27,11 +27,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.HomeRow
@@ -41,6 +39,7 @@ import com.skullpluggery.casaamp.ui.common.HomeShelf
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
+import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.mediaShelfCardTop
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -58,13 +57,6 @@ private val HomeRow.key get() = "$provider/$itemId"
 @OptIn(ExperimentalFoundationApi::class)
 private class ShelfPivotSpec(private val pivot: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - pivot
-}
-
-/* The frame keeps content clear of the screen's right edge; shelves run on to it, so a row reads as continuing. */
-private fun Modifier.bleedToEnd(bleed: Dp) = layout { measurable, constraints ->
-    val extra = bleed.roundToPx()
-    val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + extra))
-    layout(constraints.maxWidth, placeable.height) { placeable.place(0, 0) }
 }
 
 @Composable

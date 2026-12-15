@@ -47,6 +47,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -210,6 +211,13 @@ fun MediaShelf(
             }
         }
     }
+}
+
+/* The frame keeps content clear of the screen's right edge; shelves run on to it, so a row reads as continuing. */
+fun Modifier.bleedToEnd(bleed: Dp) = layout { measurable, constraints ->
+    val extra = bleed.roundToPx()
+    val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + extra))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(0, 0) }
 }
 
 /* Where a shelf's cards start below its top: a fixed title height keeps it exact whatever the font metrics. */

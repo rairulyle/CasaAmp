@@ -103,6 +103,18 @@ Each step gives what to do, what you should see, and what a failure most likely 
 2. Expected: the music starts and is paused again about two seconds later (the TV cannot keep playing safely when playback begins while the app is in the background and the service is not in the foreground). Open CasaAmp and press play: it plays.
 3. Failure: it keeps playing in the background (it may be cut off later without warning), or it does not play after reopening the app.
 
+## 13c. Home right after pressing play
+
+1. In CasaAmp, press play on this TV and press Home within a second.
+2. Expected: the music keeps playing.
+3. Failure: it pauses after about two seconds. The service's promotion to the foreground was not seen in time: run `adb shell dumpsys activity services com.skullpluggery.casaamp` and capture a log.
+
+## 13d. The server restarts while this TV plays in the background
+
+1. With music playing on this TV and CasaAmp in the background, restart the Music Assistant server.
+2. Expected: the audio stops with the server. When the server is back, the TV reconnects on its own and stays paused until you resume it (from the launcher's play key within a minute, from Music Assistant, or from the app).
+3. Failure: the TV never reconnects (check the "This TV" row after opening the app), or the app crashes.
+
 ## 14. Pause, leave, wait a minute: the speaker drops out
 
 1. Pause the music on this TV, then press Home.

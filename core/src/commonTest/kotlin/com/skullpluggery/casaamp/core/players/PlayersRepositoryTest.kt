@@ -1,12 +1,12 @@
 package com.skullpluggery.casaamp.core.players
 
 import com.skullpluggery.casaamp.core.Fixtures
+import com.skullpluggery.casaamp.core.SignedIn
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.server.ServerAddress
-import com.skullpluggery.casaamp.core.SignedIn
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch

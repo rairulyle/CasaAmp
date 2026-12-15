@@ -254,7 +254,8 @@ class AudioPathTest {
             OutputDetails(listOf("kitchen"), NO_DSP, AudioFormat("mp3", 44100, 16, bitRate = 320), AudioFidelity(AudioQuality.STANDARD, false)),
         )
         val kitchen = path(stream(outputs = outputs), speaker = "kitchen", leader = "living")
-        assertEquals("MP3", kitchen.stages.filterIsInstance<PathStage.Delivery>().single().format?.codec)
+        val delivered = kitchen.stages.filterIsInstance<PathStage.Delivery>().single().format
+        assertEquals(FormatParts("MP3", lossless = false, sampleRate = 44100, bitRate = 320), delivered)
         assertEquals(AudioQuality.STANDARD, kitchen.rating)
         assertFalse(kitchen.bitPerfect)
         assertEquals(listOf(LOSSY_DELIVERY), kitchen.reasons())

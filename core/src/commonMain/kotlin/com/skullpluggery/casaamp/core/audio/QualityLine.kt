@@ -24,7 +24,7 @@ fun qualityLineOf(
     providers: ProviderNames,
 ): QualityLine? {
     val format = stream?.audioFormat ?: return null
-    val parts = partsOf(format) ?: return null
+    val parts = linePartsOf(format) ?: return null
     val output = outputFor(stream.audioProcessing, speakerId, leaderId)
     val rating = output?.fidelity?.quality ?: AudioQuality.UNKNOWN
     val keptDepth = local == null || (local.output?.bitDepth ?: 0) >= (parts.bitDepth ?: 0)
@@ -38,13 +38,16 @@ fun qualityLineOf(
 fun listedQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? {
     val mapping = item.providerMappings.filter { it.available }.sortedByDescending { scoreOf(it, providers) }.firstOrNull() ?: return null
     val format = mapping.audioFormat ?: return null
-    val parts = partsOf(format) ?: return null
+    val parts = linePartsOf(format) ?: return null
     return QualityLine(
         tier = tierOf(ratingOf(format)),
         format = parts,
         sourceName = providers.nameOf(mapping.providerInstance) ?: providers.nameOf(mapping.providerDomain),
     )
 }
+
+private fun linePartsOf(format: AudioFormat): FormatParts? =
+    partsOf(format)?.let { if (it.lossless) it else it.copy(sampleRate = null) }
 
 /*
  * ProviderMapping.quality in music_assistant_models (media_items/provider_mapping.py and audio_format.py), the

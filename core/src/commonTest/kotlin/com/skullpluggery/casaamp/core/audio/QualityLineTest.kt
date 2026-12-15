@@ -89,6 +89,9 @@ class QualityLineTest {
         assertEquals(QualityTier.LOSSLESS, tier(null))
         assertEquals(QualityTier.HI_RES, tier(OutputFormat(48000, 24, fromDevice = true)))
         assertEquals(QualityTier.HI_RES, tier(OutputFormat(96000, 16, fromDevice = true)))
+        val hiResAt48k = stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES)
+        assertEquals(QualityTier.LOSSLESS, qualityLineOf(hiResAt48k, "living", "living", thisDevice(OutputFormat(96000, null, false)), PROVIDERS)!!.tier)
+        assertEquals(QualityTier.HI_RES, qualityLineOf(hiResAt48k, "living", "living", thisDevice(OutputFormat(48000, 24, true)), PROVIDERS)!!.tier)
     }
 
     @Test fun onThisDeviceTheDepthIsShownOnlyWhenTheOutputKeepsIt() {

@@ -300,7 +300,10 @@ class AudioPathTest {
         assertEquals(AudioQuality.LOSSLESS, path(hiRes, local(output = OutputFormat(48000, null, fromDevice = false))).rating)
         assertEquals(AudioQuality.LOSSLESS, path(hiRes, local(output = null)).rating)
         assertEquals(AudioQuality.HI_RES, path(hiRes, local(output = OutputFormat(48000, 24, fromDevice = true))).rating)
-        assertEquals(AudioQuality.HI_RES, path(hiRes, local(output = OutputFormat(96000, null, fromDevice = false))).rating)
+        assertEquals(AudioQuality.LOSSLESS, path(hiRes, local(output = OutputFormat(96000, null, fromDevice = false))).rating)
+        val hiRate = stream(AudioFormat("flac", 96000, 16), inputQuality = AudioQuality.HI_RES)
+        assertEquals(AudioQuality.HI_RES, path(hiRate, local(output = OutputFormat(96000, 16, fromDevice = true))).rating)
+        assertEquals(AudioQuality.LOSSLESS, path(hiRate, local(output = OutputFormat(48000, 24, fromDevice = true))).rating)
     }
 
     @Test fun matchedPcmMeansTheServerDidTheOneConversion() {

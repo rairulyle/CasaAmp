@@ -28,7 +28,7 @@ Use a **debug** build: release builds keep every log line out of logcat.
 
 ## 2. Start the session log
 
-Run these once, in their own terminal, and leave the last one running until step 27.
+Run these once, in their own terminal, and leave the last one running until step 28.
 
 ```sh
 adb logcat -G 16M
@@ -248,7 +248,18 @@ A reverse proxy that does not pass `/sendspin` (only if you reach Music Assistan
 2. Play a track with plain (unsynced) lyrics that are longer than the screen. Expected: the text moves up in steps of a line as the track plays, and the screen stays smooth between steps.
 3. With the controls hidden, press OK. Expected: the play button is a full circle at once, while the controls fade in and after, and stays one until you move away from it.
 
-## 27. Wrap up
+## 27. Frame timing with the perf build
+
+This step does not touch the owner's copy of CasaAmp, his sign-in or his server: the perf build is a separate app ("CasaAmp Perf", `com.skullpluggery.casaamp.perf`), the release build with the app's logs, and it signs in to the dev server on the computer.
+
+1. On the computer, start the dev server (`./gradlew :core:devServer`). It listens on the computer's loopback only, so forward it to the TV: `adb -s <tv serial> reverse tcp:8095 tcp:8095`. The TV then reaches it as `http://127.0.0.1:8095`.
+2. Build and install the perf build beside the owner's copy: `./gradlew :androidApp:assemblePerf`, then `adb -s <tv serial> install -r androidApp/build/outputs/apk/perf/androidApp-perf.apk`.
+3. Open CasaAmp Perf, sign in with `http://127.0.0.1:8095`, `demo` / `demo`. Expected: Home from the dev library ("Recently played", "Recently added albums", …). It stays on Glass, the default theme. Leave it on Home with nothing else in front. Its "This TV" row cannot connect (the dev server has no `/sendspin`); that is expected here.
+4. From the repository's root, run `sh scripts/tv-frames.sh <tv serial> com.skullpluggery.casaamp.perf | tee tv-frames.txt`. It takes about two minutes, drives a fixed route (along a Home shelf and down, an album, play, now playing at rest, the controls, the queue, back to Home), ends on Home, and stops at once if the app is not in front. It plays the album on the dev server's speaker, not on any real one.
+5. Expected: every leg's `p50` under 17 ms, browsing and now playing alike; `gpu-p50` is the graphics chip's share of a frame. The release build measured before plan 5's graphics work had 66% janky frames, a median of 29 ms and a 90th percentile of 61 ms. Failure: a leg over 17 ms at the median. Keep `tv-frames.txt`: it says which screen is still too expensive.
+6. Clean up: `adb -s <tv serial> reverse --remove tcp:8095`. Leave CasaAmp Perf installed for the next measurement, or remove it with `adb -s <tv serial> uninstall com.skullpluggery.casaamp.perf`; the owner's copy is not affected either way.
+
+## 28. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`

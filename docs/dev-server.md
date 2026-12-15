@@ -101,21 +101,27 @@ All lyric text is invented. Living Room's queue holds tracks 1 to 14 (it plays t
 
 ## Debug switches
 
-Debug builds of the app (not release builds) have a receiver that sets the display preferences before Settings has rows for them. It is protected by the `DUMP` permission, which the adb shell holds:
+Debug builds and the perf build (not release builds) have a receiver that sets the display preferences before Settings has rows for them. It is protected by the `DUMP` permission, which the adb shell holds:
 
 ```sh
 adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme vinyl --ez reduce_effects false
 ```
 
+The perf build has its own application id, so its component is named in full:
+
+```sh
+adb shell am broadcast -n com.skullpluggery.casaamp.perf/com.skullpluggery.casaamp.debug.DebugPreferencesReceiver --es theme vinyl
+```
+
 - `theme`: the id of the theme to use (`glass`, `vinyl` or `material-you`, see `core/.../core/theme/Themes.kt` and `docs/theming.md`). An unknown id is stored as given and draws the default theme.
-- `reduce_effects`: no live blur and no background drift.
+- `reduce_effects`: no motion: the backdrop does not drift and the lyrics and the title do not ease.
 - `show_lyrics`: the lyrics on now playing, as the lyrics button sets them.
 
 Any extra may be left out. The change applies at once and is saved like a setting.
 
 ### Audio output probe
 
-A second debug receiver, under the same `DUMP` protection, shows which audio outputs the box lets an app reach. It writes to logcat under the tag `CasaAmp.AudioProbe`:
+A second debug receiver (also in the perf build, named in full there), under the same `DUMP` protection, shows which audio outputs the box lets an app reach. It writes to logcat under the tag `CasaAmp.AudioProbe`:
 
 ```sh
 adb logcat -s CasaAmp.AudioProbe
@@ -128,3 +134,9 @@ adb shell am broadcast -n com.skullpluggery.casaamp/.debug.AudioOutputProbeRecei
 - `play` opens ten test tracks in turn (plain stereo, offloaded, 5.1 and 7.1, tunnelled, 24 bit), logs `PLAY <n> <label>` with what each track really got, and plays each for 4 seconds with a 1 second gap. It writes digital silence only, never a tone, so nothing is heard. A full run takes about a minute and ends with `PLAY done`. `--ei only <n>` runs one track. While it plays, `adb shell dumpsys media.audio_flinger` shows whether the track went to a mixer or a direct output thread and at which sample rate.
 
 Stop the app's own playback first, and keep the app open while `play` runs, so Android does not stop its process in the middle of a run.
+
+## The perf build and frame timing
+
+`./gradlew :androidApp:assemblePerf` builds the release build (R8, shrunk resources, the libraries' baseline profiles) as a separate app: application id `com.skullpluggery.casaamp.perf`, named "CasaAmp Perf", signed with the debug key, with the app's logs and the debug switches above. It installs beside a debug or release copy and keeps its own sign-in. `assembleRelease` stays unsigned; sign it with the debug key from the command line to install it.
+
+`scripts/tv-frames.sh <adb serial> com.skullpluggery.casaamp.perf` drives the perf build along a fixed route and prints the frames and frame times of each leg. It refuses any other package. On the emulator: install `androidApp/build/outputs/apk/perf/androidApp-perf.apk`, clear its data, sign in to `http://10.0.2.2:8095`, leave it on Home in Glass, then run the script. The emulator's times say nothing about a TV's; compare frame counts there. The real TV's run is step 27 of `docs/real-tv-checklist.md`.

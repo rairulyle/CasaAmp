@@ -142,6 +142,7 @@ class LocalSpeaker(
     private var endpoint: Endpoint.WebSocket? = null
     private var pausedForFocus = false
     private var restartPending = false
+    @Volatile private var restartRequested = false
     private var lastDecision: String? = null
 
     val status: StateFlow<LocalSpeakerStatus> = combine(
@@ -190,8 +191,16 @@ class LocalSpeaker(
         this.wanted.value = wanted
     }
 
+    /* A player that failed, or keeps failing to connect, is restarted, so it starts again from its
+       first attempt; a working one is only asked to check its link. */
     fun checkConnection() {
-        if (player.state.value is PlayerState.Failed) retries.update { it + 1 } else player.checkConnection()
+        if (player.state.value is PlayerState.Failed || status.value is LocalSpeakerStatus.Unavailable) {
+            log.i { "restart requested" }
+            restartRequested = true
+            retries.update { it + 1 }
+        } else {
+            player.checkConnection()
+        }
     }
 
     private suspend fun apply(state: SessionState, isWanted: Boolean) {
@@ -222,9 +231,10 @@ class LocalSpeaker(
                     return
                 }
                 val next = endpointFor(inputs, endpoint).also { endpoint = it }.let { buildConfig(inputs, it, volume) }
-                if (player.state.value is PlayerState.Failed || restartPending) {
-                    decided("config restart: player failed=${player.state.value is PlayerState.Failed}")
+                if (player.state.value is PlayerState.Failed || restartPending || restartRequested) {
+                    decided("config restart: player failed=${player.state.value is PlayerState.Failed}, requested=$restartRequested")
                     restartWith(next)
+                    decided("config on")
                 } else {
                     config.value = next
                     decided("config on")
@@ -255,6 +265,7 @@ class LocalSpeaker(
         if (restartPending) withTimeoutOrNull(disableWait) { player.state.first { it == PlayerState.Disabled } }
         config.value = next
         restartPending = false
+        restartRequested = false
     }
 
     private suspend fun announce(playerId: String) {

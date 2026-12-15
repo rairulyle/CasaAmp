@@ -242,14 +242,14 @@ class SelectedSpeakerTest {
         val playing = speaker.playingStream.value!!
         assertEquals("filesystem--x", playing.details.provider)
         assertEquals(AudioFormat("flac", 96000, 24, 2), playing.details.audioFormat)
-        assertEquals(setOf("living"), playing.speakerIds)
+        assertEquals("living" to "living", playing.speakerId to playing.leaderId)
     }
 
     @Test fun aGroupedSpeakersStreamNamesItAndItsLeader() = runTest {
         playersJson = players(Fixtures.LIVING_ROOM, KITCHEN_SYNCED)
         val speaker = speaker()
         speaker.select("kitchen"); runCurrent()
-        assertEquals(setOf("kitchen", "living"), speaker.playingStream.value?.speakerIds)
+        assertEquals("kitchen" to "living", speaker.playingStream.value?.let { it.speakerId to it.leaderId })
     }
 
     @Test fun noStreamWithoutStreamDetails() = runTest {

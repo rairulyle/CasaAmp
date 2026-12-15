@@ -37,8 +37,7 @@ data class NowPlaying(
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
 }
 
-/** The stream of the current queue item and the ids its output is listed under: the speaker and its group leader. */
-data class PlayingStream(val details: StreamDetails, val speakerIds: Set<String>)
+data class PlayingStream(val details: StreamDetails, val speakerId: String, val leaderId: String)
 
 /* A speaker and what it plays: its group leader's queue, while that queue is the leader's source.
    Transport commands go to the queue only while it also has a current item. */
@@ -87,5 +86,5 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
 
 internal fun playingStreamOf(source: PlaybackSource): PlayingStream? =
     source.transportQueue?.currentItem?.streamDetails?.let {
-        PlayingStream(it, setOf(source.player.playerId, source.leader.playerId))
+        PlayingStream(it, source.player.playerId, source.leader.playerId)
     }

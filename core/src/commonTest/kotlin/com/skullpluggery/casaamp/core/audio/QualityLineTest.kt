@@ -1,9 +1,11 @@
 package com.skullpluggery.casaamp.core.audio
 
+import com.skullpluggery.casaamp.core.model.AudioFidelity
 import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.OutputDetails
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import kotlin.test.Test
@@ -15,7 +17,6 @@ private val PROVIDERS = ProviderNames(
     mapOf("qobuz" to "Qobuz", "spotify" to "Spotify", "tidal" to "Tidal"),
 )
 private val OGG_320 = AudioFormat("ogg", 44100, 16, bitRate = 320)
-private val LIVING = setOf("living")
 
 private fun mapping(
     format: AudioFormat?,
@@ -40,7 +41,7 @@ class QualityLineTest {
         assertEquals(FormatParts("OGG", lossless = false, sampleRate = 44100, bitRate = 320), asListed.format)
 
         val playing = stream(FLAC_16_44).copy(provider = "spotify--s")
-        val line = qualityLineOf(playing, LIVING, null, PROVIDERS)!!
+        val line = qualityLineOf(playing, "living", "living", null, PROVIDERS)!!
         assertEquals(QualityTier.LOSSLESS, line.tier)
         assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), line.format)
         assertEquals("Spotify", line.sourceName)
@@ -48,30 +49,39 @@ class QualityLineTest {
 
     @Test fun theTierIsTheServersRatingOfThisSpeakersPath() {
         val mp3Delivery = stream(FLAC_24_96, delivered = AudioFormat("mp3", 44100, 16, bitRate = 320), inputQuality = AudioQuality.HI_RES, outputQuality = AudioQuality.STANDARD)
-        val line = qualityLineOf(mp3Delivery, LIVING, null, PROVIDERS)!!
+        val line = qualityLineOf(mp3Delivery, "living", "living", null, PROVIDERS)!!
         assertNull(line.tier)
         assertEquals("FLAC", line.format.codec)
-        assertEquals(QualityTier.HI_RES, qualityLineOf(stream(FLAC_24_96, inputQuality = AudioQuality.HI_RES), LIVING, null, PROVIDERS)!!.tier)
-        assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_24_96, outputQuality = AudioQuality.LOSSLESS), LIVING, null, PROVIDERS)!!.tier)
+        assertEquals(QualityTier.HI_RES, qualityLineOf(stream(FLAC_24_96, inputQuality = AudioQuality.HI_RES), "living", "living", null, PROVIDERS)!!.tier)
+        assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_24_96, outputQuality = AudioQuality.LOSSLESS), "living", "living", null, PROVIDERS)!!.tier)
     }
 
     @Test fun withoutTheServersRatingTheStreamFormatDecides() {
-        assertEquals(QualityTier.HI_RES, qualityLineOf(stream(FLAC_24_96, withChain = false), LIVING, null, PROVIDERS)!!.tier)
-        assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_16_44, playerIds = listOf("patio")), LIVING, null, PROVIDERS)!!.tier)
+        assertEquals(QualityTier.HI_RES, qualityLineOf(stream(FLAC_24_96, withChain = false), "living", "living", null, PROVIDERS)!!.tier)
+        assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_16_44, playerIds = listOf("patio")), "living", "living", null, PROVIDERS)!!.tier)
         val unrated = stream(FLAC_24_96, inputQuality = AudioQuality.UNKNOWN)
-        assertEquals(QualityTier.HI_RES, qualityLineOf(unrated, LIVING, null, PROVIDERS)!!.tier)
+        assertEquals(QualityTier.HI_RES, qualityLineOf(unrated, "living", "living", null, PROVIDERS)!!.tier)
+    }
+
+    @Test fun aGroupedSpeakersTierIsItsOwnPaths() {
+        val outputs = listOf(
+            OutputDetails(listOf("living"), null, FLAC_16_44, AudioFidelity(AudioQuality.LOSSLESS, true)),
+            OutputDetails(listOf("kitchen"), null, AudioFormat("mp3", 44100, 16, bitRate = 320), AudioFidelity(AudioQuality.STANDARD, false)),
+        )
+        assertNull(qualityLineOf(stream(outputs = outputs), "kitchen", "living", null, PROVIDERS)!!.tier)
+        assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(outputs = outputs), "living", "living", null, PROVIDERS)!!.tier)
     }
 
     @Test fun lossyStreamsHaveNoTierAndShowTheirBitrate() {
         val aac = AudioFormat("aac", 44100, 16, bitRate = 256)
-        val line = qualityLineOf(stream(aac, inputQuality = AudioQuality.STANDARD), LIVING, null, PROVIDERS)!!
+        val line = qualityLineOf(stream(aac, inputQuality = AudioQuality.STANDARD), "living", "living", null, PROVIDERS)!!
         assertNull(line.tier)
         assertEquals(FormatParts("AAC", lossless = false, sampleRate = 44100, bitRate = 256), line.format)
     }
 
     @Test fun onThisDeviceTheTierIsNeverHiResWithoutAHiResOutput() {
         val hiRes = stream(FLAC_24_96, inputQuality = AudioQuality.HI_RES)
-        fun tier(output: OutputFormat?) = qualityLineOf(hiRes, LIVING, thisDevice(output), PROVIDERS)!!.tier
+        fun tier(output: OutputFormat?) = qualityLineOf(hiRes, "living", "living", thisDevice(output), PROVIDERS)!!.tier
         assertEquals(QualityTier.LOSSLESS, tier(OutputFormat(48000, 16, fromDevice = true)))
         assertEquals(QualityTier.LOSSLESS, tier(OutputFormat(44100, null, fromDevice = false)))
         assertEquals(QualityTier.LOSSLESS, tier(null))
@@ -81,24 +91,24 @@ class QualityLineTest {
 
     @Test fun onThisDeviceTheDepthIsShownOnlyWhenTheOutputKeepsIt() {
         val hiRes = stream(FLAC_24_44, inputQuality = AudioQuality.HI_RES)
-        fun depth(output: OutputFormat?) = qualityLineOf(hiRes, LIVING, thisDevice(output), PROVIDERS)!!.format.bitDepth
+        fun depth(output: OutputFormat?) = qualityLineOf(hiRes, "living", "living", thisDevice(output), PROVIDERS)!!.format.bitDepth
         assertNull(depth(OutputFormat(48000, 16, fromDevice = true)))
         assertNull(depth(OutputFormat(48000, null, fromDevice = false)))
         assertNull(depth(null))
         assertEquals(24, depth(OutputFormat(48000, 24, fromDevice = true)))
-        assertEquals(44100, qualityLineOf(hiRes, LIVING, thisDevice(OutputFormat(48000, 16, true)), PROVIDERS)!!.format.sampleRate)
-        assertEquals(24, qualityLineOf(hiRes, LIVING, null, PROVIDERS)!!.format.bitDepth)
+        assertEquals(44100, qualityLineOf(hiRes, "living", "living", thisDevice(OutputFormat(48000, 16, true)), PROVIDERS)!!.format.sampleRate)
+        assertEquals(24, qualityLineOf(hiRes, "living", "living", null, PROVIDERS)!!.format.bitDepth)
     }
 
     @Test fun theSourceNameIsTheServersOrNothing() {
-        assertEquals("Qobuz", qualityLineOf(stream(), LIVING, null, PROVIDERS)!!.sourceName)
-        assertNull(qualityLineOf(stream().copy(provider = "deezer--d"), LIVING, null, PROVIDERS)!!.sourceName)
+        assertEquals("Qobuz", qualityLineOf(stream(), "living", "living", null, PROVIDERS)!!.sourceName)
+        assertNull(qualityLineOf(stream().copy(provider = "deezer--d"), "living", "living", null, PROVIDERS)!!.sourceName)
     }
 
     @Test fun nothingToSayGivesNoLine() {
-        assertNull(qualityLineOf(null, LIVING, null, PROVIDERS))
-        assertNull(qualityLineOf(stream(source = null), LIVING, null, PROVIDERS))
-        assertNull(qualityLineOf(stream(AudioFormat("?", 44100, 16)), LIVING, null, PROVIDERS))
+        assertNull(qualityLineOf(null, "living", "living", null, PROVIDERS))
+        assertNull(qualityLineOf(stream(source = null), "living", "living", null, PROVIDERS))
+        assertNull(qualityLineOf(stream(AudioFormat("?", 44100, 16)), "living", "living", null, PROVIDERS))
     }
 
     @Test fun listedTiersForEachCodecFamily() {

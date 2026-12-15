@@ -89,22 +89,30 @@ data class AudioPath(
     val onThisDevice: Boolean,
 )
 
-internal fun outputFor(chain: AudioProcessing?, speakerIds: Set<String>): OutputDetails? =
-    chain?.outputs?.firstOrNull { output -> output.playerIds.any(speakerIds::contains) }
+internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: String): OutputDetails? {
+    val outputs = chain?.outputs.orEmpty()
+    return outputs.firstOrNull { speakerId in it.playerIds } ?: outputs.firstOrNull { leaderId in it.playerIds }
+}
 
 internal fun capForThisDevice(quality: AudioQuality, local: LocalStage?): AudioQuality {
     val hiResOutput = local?.output?.let { (it.bitDepth ?: 0) > 16 || it.sampleRate > 48_000 } ?: false
     return if (local != null && quality == AudioQuality.HI_RES && !hiResOutput) AudioQuality.LOSSLESS else quality
 }
 
-fun audioPathOf(stream: StreamDetails?, speakerIds: Set<String>, local: LocalStage?, providers: ProviderNames): AudioPath? {
+fun audioPathOf(
+    stream: StreamDetails?,
+    speakerId: String,
+    leaderId: String,
+    local: LocalStage?,
+    providers: ProviderNames,
+): AudioPath? {
     stream ?: return null
     val chain = stream.audioProcessing
     val sourceQuality = chain?.inputFidelity?.quality?.takeUnless { it == AudioQuality.UNKNOWN }
         ?: stream.audioFormat?.let(::ratingOf)
         ?: AudioQuality.UNKNOWN
     val source = PathStage.Source(stream.audioFormat?.let(::partsOf), stream.provider, providers.nameOf(stream.provider), sourceQuality)
-    val output = outputFor(chain, speakerIds)
+    val output = outputFor(chain, speakerId, leaderId)
         ?: return AudioPath(null, AudioQuality.UNKNOWN, bitPerfect = false, listOf(source), emptyList(), local != null)
 
     val queue = chain?.queueProcessing

@@ -36,7 +36,7 @@ fun qualityLineOf(
 }
 
 fun listedQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? {
-    val mapping = item.providerMappings.filter { it.available }.sortedByDescending(::scoreOf).firstOrNull() ?: return null
+    val mapping = item.providerMappings.filter { it.available }.sortedByDescending { scoreOf(it, providers) }.firstOrNull() ?: return null
     val format = mapping.audioFormat ?: return null
     val parts = partsOf(format) ?: return null
     return QualityLine(
@@ -51,7 +51,7 @@ fun listedQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? {
  * key the server sorts mappings by, best first, before streaming (controllers/streams/audio.py,
  * _get_streamdetail_candidates).
  */
-private fun scoreOf(mapping: ProviderMapping): Double {
+private fun scoreOf(mapping: ProviderMapping, providers: ProviderNames): Double {
     val format = mapping.audioFormat ?: AudioFormat()
     val contentType = format.contentType.lowercase()
     val formatScore = if (AudioFormat(contentType = contentType).family == CodecFamily.LOSSLESS) {
@@ -62,6 +62,10 @@ private fun scoreOf(mapping: ProviderMapping): Double {
         floor(perChannel / KBPS_PER_POINT + favoured)
     }
     val inLibrary = if (mapping.inLibrary == true) 1 else 0
-    val localFiles = if (mapping.providerDomain in fileDomains) 2 else 0
-    return formatScore + inLibrary + localFiles
+    val local = when {
+        mapping.providerDomain in fileDomains -> 2
+        providers.isNonStreaming(mapping.providerInstance) -> 1
+        else -> 0
+    }
+    return formatScore + inLibrary + local
 }

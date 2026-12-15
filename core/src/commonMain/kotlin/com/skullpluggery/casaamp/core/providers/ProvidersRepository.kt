@@ -23,24 +23,36 @@ import kotlinx.serialization.Serializable
 @Serializable
 private data class ProviderInstance(
     @SerialName("instance_id") val instanceId: String,
+    val type: String = "",
     val domain: String = "",
     val name: String = "",
+    @SerialName("is_streaming_provider") val isStreamingProvider: Boolean? = null,
 )
 
 /* A domain names a provider only while one instance of it is loaded; two Tidal accounts have two names. */
-data class ProviderNames(private val byInstance: Map<String, String>, private val byDomain: Map<String, String>) {
+data class ProviderNames(
+    private val byInstance: Map<String, String>,
+    private val byDomain: Map<String, String>,
+    private val nonStreaming: Set<String> = emptySet(),
+) {
     fun nameOf(instanceOrDomain: String): String? = byInstance[instanceOrDomain] ?: byDomain[instanceOrDomain]
+
+    internal fun isNonStreaming(instanceId: String): Boolean = instanceId in nonStreaming
 
     companion object {
         val NONE = ProviderNames(emptyMap(), emptyMap())
     }
 }
 
+private const val MUSIC = "music"
+
+/* nonStreaming is the server's own "non_streaming_providers" (mass.py), which ranks their mappings one point higher. */
 private fun namesOf(providers: List<ProviderInstance>): ProviderNames {
     val named = providers.filter { it.name.isNotBlank() }
     return ProviderNames(
         byInstance = named.associate { it.instanceId to it.name },
         byDomain = named.groupBy { it.domain }.filterValues { it.size == 1 }.mapValues { (_, only) -> only.single().name },
+        nonStreaming = providers.filterNot { it.type == MUSIC && it.isStreamingProvider == true }.map { it.instanceId }.toSet(),
     )
 }
 

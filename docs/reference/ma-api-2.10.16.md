@@ -190,6 +190,13 @@ Search note: for `albums`/`tracks`, a `search` containing `" - "` is split into 
 
 Lyrics are also in `Track.metadata.lyrics` / `.lrc_lyrics` on full tracks (`music/tracks/get`); summary items omit them.
 
+### 1.5 Providers (`mass.py`)
+| Command | Args | Returns |
+|---|---|---|
+| `providers` | `provider_type: ProviderType? = null` (`music`, `player`, `metadata`, `plugin`, ...) | `list[ProviderInstance]`: every loaded provider instance, as `Provider.to_dict()` (`models/provider.py`): `type: str`, `domain: str`, `name: str` (the user's custom name, else the manifest name, with ` [n]` appended when a domain has several instances), `instance_id: str`, `supported_features: list[str]`, `available: bool`, `is_streaming_provider: bool?` (music providers only; null for others), `lookup_key: str` (== `instance_id`, kept for older clients). Scope `PROVIDERS_READ`. For a user without the admin scope, music providers outside the user's `provider_filter` are left out; other types are always listed. |
+
+`is_streaming_provider` feeds the server's `non_streaming_providers` (`mass.py` ~L1526: every instance that is not a streaming music provider), which `ProviderMapping.priority` uses to rank such a mapping one point higher (after the +2 of the `filesystem_*` domains and the +1 of `in_library`). A filtered user does not see some music instances, so a client's copy of that set can miss them.
+
 ---------------------------------------------------------------------------
 ## 2. Models (models 1.1.205)
 

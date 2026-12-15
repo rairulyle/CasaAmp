@@ -55,6 +55,8 @@
     </plurals>
     <string name="card_playlist">Playlist</string>
     <string name="card_radio">Radio</string>
+    <string name="playback_playing_next">Plays next</string>
+    <string name="playback_added_to_queue">Added to queue</string>
     <string name="playback_pick_speaker">Pick a speaker first.</string>
     <string name="mini_nothing_playing">Nothing playing</string>
     <string name="mini_no_speakers">No speakers found</string>

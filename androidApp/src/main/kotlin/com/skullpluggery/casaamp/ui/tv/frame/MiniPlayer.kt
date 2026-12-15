@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -42,6 +43,8 @@ import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
+import com.skullpluggery.casaamp.ui.common.MessageTone
+import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -55,12 +58,18 @@ private val stateDotSize = 8.dp
 private val playPauseIconSize = 36.dp
 private val speakerIconSize = 20.dp
 
+internal val MessageTone.color: Color
+    get() = when (this) {
+        MessageTone.Error -> CasaColors.error
+        MessageTone.Info -> CasaColors.textSecondary
+    }
+
 @Composable
 fun MiniPlayer(
     nowPlaying: NowPlaying?,
     speaker: Player?,
     @StringRes noSpeaker: Int,
-    @StringRes message: Int?,
+    message: PlaybackMessage?,
     onOpen: () -> Unit,
     onPlayPause: () -> Unit,
     onOpenSpeakers: (returnFocus: FocusRequester) -> Unit,
@@ -72,9 +81,9 @@ fun MiniPlayer(
         Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             message?.let {
                 Text(
-                    text = stringResource(it),
+                    text = stringResource(it.text),
                     style = CasaType.body,
-                    color = CasaColors.error,
+                    color = it.tone.color,
                     modifier = Modifier.padding(bottom = CasaSpace.small),
                 )
             }
@@ -213,7 +222,7 @@ private fun MiniPlayerPreview(
     nowPlaying: NowPlaying?,
     speaker: Player?,
     noSpeaker: Int = R.string.mini_no_speaker_available,
-    message: Int? = null,
+    message: PlaybackMessage? = null,
 ) {
     CasaAmpTheme {
         Box(modifier = Modifier.background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
@@ -239,7 +248,7 @@ private fun MiniPlayerPlayingPreview() = MiniPlayerPreview(previewNowPlaying, pr
 private fun MiniPlayerPausedWithMessagePreview() = MiniPlayerPreview(
     previewNowPlaying.copy(isPlaying = false),
     previewSpeaker,
-    message = R.string.playback_failed,
+    message = PlaybackMessage(R.string.playback_failed, MessageTone.Error),
 )
 
 @Preview(device = "id:tv_1080p")

@@ -247,8 +247,8 @@ private fun rememberBaseUrl(): String {
 @Composable
 private fun rememberTrackActions(playback: PlaybackViewModel) = remember(playback) {
     TrackActions(
-        playNext = { playback.playMedia(listOf(it.uri), PlayOption.NEXT) },
-        addToQueue = { playback.playMedia(listOf(it.uri), PlayOption.ADD) },
+        playNext = { playback.playMedia(listOf(it.uri), PlayOption.NEXT, done = R.string.playback_playing_next) },
+        addToQueue = { playback.playMedia(listOf(it.uri), PlayOption.ADD, done = R.string.playback_added_to_queue) },
     )
 }
 
@@ -277,8 +277,8 @@ private fun ItemRoute(destination: Destination.Item, playback: PlaybackViewModel
     val actions = remember(playback, viewModel, trackActions) {
         ItemActions(
             play = { playback.playMedia(listOf(uri), PlayOption.REPLACE) },
-            playNext = { playback.playMedia(listOf(uri), PlayOption.NEXT) },
-            addToQueue = { playback.playMedia(listOf(uri), PlayOption.ADD) },
+            playNext = { playback.playMedia(listOf(uri), PlayOption.NEXT, done = R.string.playback_playing_next) },
+            addToQueue = { playback.playMedia(listOf(uri), PlayOption.ADD, done = R.string.playback_added_to_queue) },
             playTrack = { track ->
                 if (destination.mediaType == MediaType.ARTIST) {
                     playback.playMedia(listOf(track.uri), PlayOption.PLAY)

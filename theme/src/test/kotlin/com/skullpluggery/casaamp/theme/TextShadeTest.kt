@@ -1,5 +1,7 @@
 package com.skullpluggery.casaamp.theme
 
+import com.skullpluggery.casaamp.core.theme.BackdropStyle
+import com.skullpluggery.casaamp.core.theme.SurfaceStyle
 import com.skullpluggery.casaamp.core.theme.ThemePalette
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.math.pow
@@ -49,10 +51,19 @@ class TextShadeTest {
     }
 
     @Test
-    fun noArtworkHasNoShade() = assertEquals(0f, textShadeOf(ArtworkStatus.None, colors))
+    fun noArtworkHasNoShade() = assertEquals(0f, textShadeOf(ArtworkStatus.None, colors.textSecondary, colors.shade))
 
     @Test
     fun aTrackWhoseArtworkIsNotReadYetIsShadedAsIfItWereWhite() {
-        assertEquals(textShadeFor(1f), textShadeOf(ArtworkStatus.Loading(previous = null), colors))
+        assertEquals(textShadeFor(1f), textShadeOf(ArtworkStatus.Loading(previous = null), colors.textSecondary, colors.shade))
+    }
+
+    /* Black under the title would show as a dark pool where the cover fades into a tinted backdrop. */
+    @Test
+    fun overATonalBackdropTheShadeIsTheBackgroundTone() {
+        assertEquals(colors.shade, textShadeColor(BackdropStyle.ARTWORK, colors))
+        val tonal = casaColors(artworkPalette(0xFF00897B.toInt()), SurfaceStyle.TONAL)
+        assertEquals(tonal.background, textShadeColor(BackdropStyle.TONAL, tonal))
+        assertTrue(textShadeFor(1f, tonal.textSecondary, tonal.background) < 1f)
     }
 }

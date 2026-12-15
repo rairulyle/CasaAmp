@@ -95,6 +95,7 @@ class PlaybackService : MediaSessionService() {
                 presence.serviceWanted.collect { wanted -> if (!wanted) stopSelfResult(lastStartId) }
             }
         }
+        if (!presence.serviceWanted.value) stopSelfResult(startId)
         return START_NOT_STICKY
     }
 

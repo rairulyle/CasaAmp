@@ -40,6 +40,16 @@ internal class Transport(
         if (queue != null) queues.playPause(queue.queueId) else players.playPause(source.player.playerId)
     }
 
+    suspend fun pause(source: PlaybackSource) {
+        val queue = source.transportQueue
+        if (queue != null) queues.pause(queue.queueId) else players.pause(source.player.playerId)
+    }
+
+    suspend fun resume(source: PlaybackSource) {
+        val queue = source.transportQueue
+        if (queue != null) queues.resume(queue.queueId) else players.play(source.player.playerId)
+    }
+
     suspend fun next(source: PlaybackSource) {
         source.transportQueue?.let { queues.next(it.queueId) }
     }

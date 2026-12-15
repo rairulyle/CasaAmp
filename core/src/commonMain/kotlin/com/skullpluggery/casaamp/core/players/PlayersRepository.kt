@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +53,7 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
     private val lock = Mutex()
     private val masks = mutableMapOf<String, VolumeMask>()
     private var requests = 0
+    private val reloads = Channel<Unit>(Channel.CONFLATED)
 
     init {
         scope.launch {
@@ -103,8 +105,20 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
         )
     }
 
+    suspend fun refresh() {
+        reloads.send(Unit)
+    }
+
     suspend fun playPause(playerId: String) {
         client.call("players/cmd/play_pause", playerArgs(playerId))
+    }
+
+    suspend fun pause(playerId: String) {
+        client.call("players/cmd/pause", playerArgs(playerId))
+    }
+
+    suspend fun play(playerId: String) {
+        client.call("players/cmd/play", playerArgs(playerId))
     }
 
     private suspend fun follow() = client.followSnapshot(
@@ -114,6 +128,7 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
             _loaded.value = true
         },
         onEvent = ::apply,
+        reloads = reloads,
     )
 
     private suspend fun apply(event: Incoming.Event) {

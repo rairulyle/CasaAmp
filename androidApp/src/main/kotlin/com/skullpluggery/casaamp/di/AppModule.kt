@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.di
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import com.skullpluggery.casaamp.core.api.KtorSocketFactory
 import com.skullpluggery.casaamp.core.api.MaClient
@@ -15,6 +16,12 @@ import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
+import com.skullpluggery.casaamp.playback.GainVolumeControl
+import com.skullpluggery.casaamp.playback.LocalSpeaker
+import com.skullpluggery.casaamp.playback.QualityProbe
+import com.skullpluggery.casaamp.playback.outputMaxSampleRate
+import com.skullpluggery.casaamp.playback.sendspinPlayerFactory
+import com.skullpluggery.casaamp.playback.speakerName
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
@@ -26,14 +33,19 @@ import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
+import io.music_assistant.sendspin.android.AndroidDecoderFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import java.util.concurrent.TimeUnit
+
+private val sendspinHttp = named("sendspin")
+private val speakerSettings = named("speaker")
 
 val appModule = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
@@ -62,6 +74,35 @@ val appModule = module {
             session = get(),
             settings = SharedPreferencesSettings(androidContext().getSharedPreferences("player", Context.MODE_PRIVATE)),
             scope = get(),
+        )
+    }
+    // The audio link has its own liveness check; an engine ping drops it while a stream-start burst delays the pong.
+    single(sendspinHttp) { HttpClient(OkHttp) }
+    single<Settings>(speakerSettings) { SharedPreferencesSettings(androidContext().getSharedPreferences("speaker", Context.MODE_PRIVATE)) }
+    single { GainVolumeControl(get(speakerSettings)) }
+    single { QualityProbe(AndroidDecoderFactory()) }
+    single {
+        val context = androidContext()
+        val session = get<MaSession>()
+        val selected = get<SelectedSpeaker>()
+        val players = get<PlayersRepository>()
+        val volume = get<GainVolumeControl>()
+        val probe = get<QualityProbe>()
+        LocalSpeaker(
+            session = session.state,
+            token = session::accessToken,
+            isListed = { id -> selected.speakers.value.any { it.playerId == id } },
+            setOwnPlayerId = selected::setOwnPlayerId,
+            refreshPlayers = players::refresh,
+            pauseOwn = selected::pauseOwn,
+            resumeOwn = selected::resumeOwn,
+            volume = volume,
+            probe = probe,
+            name = { speakerName(context, get(speakerSettings)) },
+            sdkInt = Build.VERSION.SDK_INT,
+            outputMaxSampleRate = { outputMaxSampleRate(context) },
+            scope = get(),
+            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), volume, probe),
         )
     }
     viewModelOf(::ConnectViewModel)

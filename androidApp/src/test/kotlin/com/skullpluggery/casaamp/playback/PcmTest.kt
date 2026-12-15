@@ -56,6 +56,37 @@ class PcmTest {
         assertContentEquals(pcm24(500) + byteArrayOf(0x11, 0x22), scaled(pcm24(1000) + byteArrayOf(0x11, 0x22), 24, 0.5f))
     }
 
+    private fun ramped(src: ByteArray, bitDepth: Int, channels: Int, from: Float, to: Float): ByteArray =
+        ByteArray(src.size).also { rampPcm(src, 0, src.size, bitDepth, channels, from, to, it) }
+
+    @Test
+    fun rampsLinearlyAcrossTheChunk() {
+        val stereo16 = pcm16(1000, -1000, 1000, -1000, 1000, -1000, 1000, -1000, 1000, -1000)
+        assertContentEquals(
+            pcm16(1000, -1000, 750, -750, 500, -500, 250, -250, 0, 0),
+            ramped(stereo16, 16, 2, 1f, 0f),
+        )
+        val stereo24 = pcm24(8000000, -8000000, 8000000, -8000000, 8000000, -8000000)
+        assertContentEquals(
+            pcm24(0, 0, 2000000, -2000000, 4000000, -4000000),
+            ramped(stereo24, 24, 2, 0f, 0.5f),
+        )
+    }
+
+    @Test
+    fun aRampToZeroEndsSilent() {
+        val out = ramped(pcm16(30000, -30000, 12345, -12345, 777, -777), 16, 2, 0.8f, 0f)
+        assertContentEquals(byteArrayOf(0, 0, 0, 0), out.copyOfRange(8, 12))
+    }
+
+    @Test
+    fun rampRespectsOffsetAndCopiesAPartialSample() {
+        val src = byteArrayOf(9) + pcm16(1000, 1000, 1000, 1000) + byteArrayOf(0x55)
+        val dst = ByteArray(9)
+        rampPcm(src, 1, 9, 16, 2, 1f, 0.5f, dst)
+        assertContentEquals(pcm16(1000, 1000, 500, 500) + byteArrayOf(0x55), dst)
+    }
+
     @Test
     fun zeroGainIsSilence() {
         assertContentEquals(ByteArray(8), scaled(pcm16(1000, -1000, 32767, -32768), 16, 0f))

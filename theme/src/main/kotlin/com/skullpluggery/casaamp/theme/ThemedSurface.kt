@@ -17,8 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shader
@@ -108,10 +110,10 @@ private abstract class BackdropPainterNode : Modifier.Node(), DrawModifierNode, 
         }
     }
 
-    protected fun DrawScope.paintBackdropHere(outline: Outline, mask: Shader? = null, tint: Color? = null): Boolean {
+    protected fun DrawScope.paintBackdropHere(outline: Outline, mask: Shader? = null, filter: ColorFilter? = null): Boolean {
         val state = currentValueOf(LocalBackdrop)
         val origin = requireLayoutCoordinates().positionInRoot() - state.origin
-        return paintBackdrop(state, currentValueOf(LocalThemeLook).spec.backdrop, origin, outline, mask, tint)
+        return paintBackdrop(state, currentValueOf(LocalThemeLook).spec.backdrop, origin, outline, mask, filter)
     }
 }
 
@@ -127,10 +129,28 @@ private data class FrostedElement(val shape: Shape, val tint: Color, val fallbac
 }
 
 /* With no backdrop painted yet, an opaque fill, so nothing behind shows through. */
-private class FrostedNode(var shape: Shape, var tint: Color, var fallback: Color) : BackdropPainterNode() {
+private class FrostedNode(shape: Shape, tint: Color, var fallback: Color) : BackdropPainterNode() {
+    var shape = shape
+        set(value) {
+            field = value
+            outline = null
+        }
+    var tint = tint
+        set(value) {
+            field = value
+            filter = tintOver(value)
+        }
+    private var filter = tintOver(tint)
+    private var outline: Outline? = null
+    private var outlineSize = Size.Unspecified
+
     override fun ContentDrawScope.draw() {
-        val outline = shape.createOutline(size, layoutDirection, this)
-        if (!paintBackdropHere(outline, tint = tint)) drawOutline(outline, fallback)
+        if (outline == null || outlineSize != size) {
+            outline = shape.createOutline(size, layoutDirection, this)
+            outlineSize = size
+        }
+        val outline = outline!!
+        if (!paintBackdropHere(outline, filter = filter)) drawOutline(outline, fallback)
         drawContent()
     }
 }
@@ -166,7 +186,7 @@ private class FadeNode(var inPanel: Boolean, var block: FadeScope.() -> Unit) : 
             val panel = if (inPanel) surfaceLook(currentValueOf(LocalThemeLook).spec.surface, SurfaceKind.PANEL, currentValueOf(LocalCasaColors)) else null
             if (panel == null || panel.frosted) {
                 val mask = LinearGradientShader(Offset(0f, top), Offset(0f, bottom), listOf(Color.Black.copy(alpha = topAlpha), Color.Black.copy(alpha = bottomAlpha)))
-                paintBackdropHere(Outline.Rectangle(Rect(0f, top, size.width, bottom)), mask, panel?.fill)
+                paintBackdropHere(Outline.Rectangle(Rect(0f, top, size.width, bottom)), mask, panel?.fill?.let(::tintOver))
             } else {
                 val fill = panel.fill
                 drawRect(
@@ -178,6 +198,8 @@ private class FadeNode(var inPanel: Boolean, var block: FadeScope.() -> Unit) : 
         }
     }
 }
+
+private fun tintOver(tint: Color) = ColorFilter.tint(tint, BlendMode.SrcAtop)
 
 @Preview(device = "id:tv_1080p")
 @Composable

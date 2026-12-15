@@ -3,10 +3,8 @@ package com.skullpluggery.casaamp.ui.tv.library
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -147,11 +145,12 @@ fun LibraryScreen(
             .focusRestorer(if (lastArea == LibraryArea.Content && !entersFirstRow()) contentFocus else tabsFocus)
             .focusGroup(),
     ) {
-        /* Gives its room to the grid once the grid scrolls, so more than a row of the library shows. */
+        /* Gives its room to the grid once the grid scrolls, so more than a row of the library shows. It fades and
+           then its room goes in one step: an animated height would lay the grid out again at every frame. */
         AnimatedVisibility(
             visible = scroll?.scrolled != true,
-            enter = if (LocalEffects.current.motion) fadeIn() + expandVertically() else EnterTransition.None,
-            exit = if (LocalEffects.current.motion) fadeOut() + shrinkVertically() else ExitTransition.None,
+            enter = if (LocalEffects.current.motion) fadeIn() else EnterTransition.None,
+            exit = if (LocalEffects.current.motion) fadeOut() else ExitTransition.None,
         ) {
             HeroText(hero = hero(), height = heroHeight, nameLines = 1)
         }

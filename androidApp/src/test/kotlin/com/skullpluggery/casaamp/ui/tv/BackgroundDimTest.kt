@@ -16,13 +16,11 @@ class BackgroundDimTest {
     }
 
     @Test
-    fun driftsOnlyOnNowPlayingWithArtworkAndNoPanel() {
-        assertTrue(backgroundDrifts(Destination.NowPlaying, hasArtwork = true, panelOpen = false, motion = true))
-        assertFalse(backgroundDrifts(Destination.NowPlaying, hasArtwork = false, panelOpen = false, motion = true))
-        assertFalse(backgroundDrifts(Destination.NowPlaying, hasArtwork = true, panelOpen = true, motion = true))
-        assertFalse(backgroundDrifts(Destination.NowPlaying, hasArtwork = true, panelOpen = false, motion = false))
+    fun driftsOnlyOnNowPlayingWithNoPanel() {
+        assertTrue(backgroundDrifts(Destination.NowPlaying, panelOpen = false))
+        assertFalse(backgroundDrifts(Destination.NowPlaying, panelOpen = true))
         listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Settings, null).forEach {
-            assertFalse(backgroundDrifts(it, hasArtwork = true, panelOpen = false, motion = true))
+            assertFalse(backgroundDrifts(it, panelOpen = false))
         }
     }
 }

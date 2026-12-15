@@ -29,13 +29,13 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 
 private val formMaxWidth = 560.dp
@@ -74,12 +74,12 @@ fun ConnectScreen(
         if (ui.error != null) passwordFocus.requestFocus()
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(CasaColors.background), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background), contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier.widthIn(max = formMaxWidth).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.large),
         ) {
-            Text(text = stringResource(R.string.connect_title), style = CasaType.screenTitle, color = CasaColors.text)
+            Text(text = stringResource(R.string.connect_title), style = CasaType.screenTitle, color = CasaTheme.colors.text)
             CasaTextField(
                 state = address,
                 focusRequester = addressFocus,
@@ -101,7 +101,7 @@ fun ConnectScreen(
                         Text(
                             text = stringResource(it),
                             style = CasaType.body,
-                            color = CasaColors.error,
+                            color = CasaTheme.colors.error,
                             modifier = Modifier.padding(top = CasaSpace.large),
                         )
                     }
@@ -110,9 +110,9 @@ fun ConnectScreen(
             Surface(
                 onClick = onSignIn,
                 modifier = Modifier.focusRequester(button),
-                shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
+                shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
                 colors = CasaFocus.colors(),
-                border = CasaFocus.border(CasaSpace.pillShape),
+                border = CasaFocus.border(CasaTheme.shapes.pill),
                 scale = CasaFocus.scale,
             ) {
                 Text(

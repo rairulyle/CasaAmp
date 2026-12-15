@@ -1,4 +1,4 @@
-package com.skullpluggery.casaamp.ui.common.effects
+package com.skullpluggery.casaamp.theme
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

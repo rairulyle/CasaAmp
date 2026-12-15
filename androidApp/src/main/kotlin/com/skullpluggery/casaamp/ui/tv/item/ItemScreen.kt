@@ -39,6 +39,9 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
@@ -63,9 +66,6 @@ import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.launch
 
@@ -244,16 +244,16 @@ private fun Header(
         Artwork(
             url = artUrl,
             modifier = Modifier.size(headerArtSize),
-            shape = if (header.mediaType == MediaType.ARTIST) CircleShape else CasaSpace.largeArtShape,
+            shape = if (header.mediaType == MediaType.ARTIST) CircleShape else CasaTheme.shapes.art,
         )
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = stringResource(kind).uppercase(), style = CasaType.badge, color = CasaColors.textTertiary)
+            Text(text = stringResource(kind).uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary)
             Spacer(modifier = Modifier.height(CasaSpace.small))
-            Text(text = header.name, style = CasaType.hero, color = CasaColors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(text = header.name, style = CasaType.hero, color = CasaTheme.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 text = metaLine,
                 style = CasaType.body,
-                color = CasaColors.textSecondary,
+                color = CasaTheme.colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = CasaSpace.small),
@@ -299,7 +299,7 @@ private fun SectionTitle(text: String) {
     Text(
         text = text,
         style = CasaType.rowTitle,
-        color = CasaColors.text,
+        color = CasaTheme.colors.text,
         modifier = Modifier.padding(start = CasaSpace.control, end = CasaSpace.control, top = CasaSpace.medium),
     )
 }
@@ -309,7 +309,7 @@ private fun DiscTitle(disc: Int) {
     Text(
         text = stringResource(R.string.item_disc, disc),
         style = CasaType.caption,
-        color = CasaColors.textSecondary,
+        color = CasaTheme.colors.textSecondary,
         modifier = Modifier.padding(start = CasaSpace.control + CasaSpace.small, top = CasaSpace.medium),
     )
 }
@@ -320,7 +320,7 @@ private fun SectionMessage(text: String, modifier: Modifier = Modifier, onRetry:
         modifier = modifier.padding(horizontal = CasaSpace.control, vertical = CasaSpace.medium),
         verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
     ) {
-        Text(text = text, style = CasaType.body, color = CasaColors.textSecondary)
+        Text(text = text, style = CasaType.body, color = CasaTheme.colors.textSecondary)
         onRetry?.let { CasaPill(text = stringResource(R.string.action_retry), onClick = it) }
     }
 }
@@ -332,7 +332,7 @@ private val previewAlbum = previewItem(MediaType.ALBUM, "Quiet Hours", "The Exam
 @Composable
 private fun ItemPreview(header: MediaItem, tracks: Loadable<List<MediaItem>>, albums: Loadable<List<MediaItem>> = Loadable.Ready(emptyList())) {
     CasaAmpTheme {
-        Box(modifier = Modifier.fillMaxSize().background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
+        Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
             ItemScreen(header = header, tracks = tracks, albums = albums, baseUrl = "", actions = previewActions)
         }
     }

@@ -68,16 +68,16 @@ import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.ThisTvRow
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
 private const val VOLUME_STEP = 5
 private const val VOLUME_REPEAT_MILLIS = 150L
@@ -243,9 +243,9 @@ private fun ThisTvCard(row: ThisTvRow, rowFocus: FocusRequester, onRetry: () -> 
         modifier = Modifier
             .fillMaxWidth()
             .focusRequester(rowFocus),
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(container = Color.Transparent),
-        border = CasaFocus.border(CasaSpace.cardShape),
+        border = CasaFocus.border(CasaTheme.shapes.card),
         scale = CasaFocus.wideScale,
     ) {
         Row(
@@ -256,7 +256,7 @@ private fun ThisTvCard(row: ThisTvRow, rowFocus: FocusRequester, onRetry: () -> 
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SpeakerIcon(group = false, tint = CasaColors.textTertiary)
+            SpeakerIcon(group = false, tint = CasaTheme.colors.textTertiary)
             SpeakerLabels(name = row.name, status = stringResource(row.status), available = false, isOwn = true, statusLines = Int.MAX_VALUE)
         }
     }
@@ -282,7 +282,7 @@ private fun RowScope.SpeakerLabels(name: String, status: String, available: Bool
             Text(
                 text = name,
                 style = CasaType.body,
-                color = if (available) CasaColors.text else CasaColors.textTertiary,
+                color = if (available) CasaTheme.colors.text else CasaTheme.colors.textTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -292,7 +292,7 @@ private fun RowScope.SpeakerLabels(name: String, status: String, available: Bool
         Text(
             text = status,
             style = CasaType.caption,
-            color = if (available) CasaColors.textSecondary else CasaColors.textTertiary,
+            color = if (available) CasaTheme.colors.textSecondary else CasaTheme.colors.textTertiary,
             maxLines = statusLines,
             overflow = TextOverflow.Ellipsis,
         )
@@ -304,10 +304,10 @@ private fun ThisTvTag(available: Boolean) {
     Text(
         text = stringResource(R.string.speaker_this_tv),
         style = CasaType.badge,
-        color = if (available) CasaColors.textSecondary else CasaColors.textTertiary,
+        color = if (available) CasaTheme.colors.textSecondary else CasaTheme.colors.textTertiary,
         maxLines = 1,
         modifier = Modifier
-            .background(CasaColors.glass, CasaSpace.pillShape)
+            .background(CasaTheme.colors.fill, CasaTheme.shapes.pill)
             .padding(horizontal = CasaSpace.small),
     )
 }
@@ -323,8 +323,8 @@ private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron:
         SpeakerIcon(
             group = player.groupMembers.size > 1,
             tint = when {
-                !player.available -> CasaColors.textTertiary
-                entry.selected -> CasaColors.playing
+                !player.available -> CasaTheme.colors.textTertiary
+                entry.selected -> CasaTheme.colors.accent
                 else -> LocalContentColor.current
             },
         )
@@ -333,7 +333,7 @@ private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron:
         Icon(
             imageVector = Icons.Rounded.Check,
             contentDescription = if (entry.selected) stringResource(R.string.speaker_selected) else null,
-            tint = CasaColors.playing,
+            tint = CasaTheme.colors.accent,
             modifier = Modifier.size(controlIconSize).alpha(if (entry.selected) 1f else 0f),
         )
         Icon(
@@ -354,14 +354,14 @@ private fun CompactVolume(level: Int?, muted: Boolean) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
                 contentDescription = stringResource(R.string.speaker_muted),
-                tint = CasaColors.error,
+                tint = CasaTheme.colors.error,
                 modifier = Modifier.size(pillIconSize),
             )
         }
         Text(
             text = level?.toString() ?: "–",
             style = CasaType.timecode,
-            color = if (muted) CasaColors.textTertiary else CasaColors.textSecondary,
+            color = if (muted) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
             textAlign = TextAlign.End,
             modifier = Modifier.widthIn(min = levelNumberWidth),
         )
@@ -408,14 +408,14 @@ private fun VolumeControls(
             icon = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
             label = if (muted) R.string.speaker_unmute else R.string.speaker_mute,
             onClick = onToggleMuted,
-            tint = if (muted) CasaColors.error else null,
+            tint = if (muted) CasaTheme.colors.error else null,
         )
     }
 }
 
 @Composable
 private fun VolumeLevel(level: Int?, muted: Boolean, modifier: Modifier = Modifier) {
-    val fill = if (muted) CasaColors.textTertiary else CasaColors.text
+    val fill = if (muted) CasaTheme.colors.textTertiary else CasaTheme.colors.text
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
@@ -425,19 +425,19 @@ private fun VolumeLevel(level: Int?, muted: Boolean, modifier: Modifier = Modifi
             modifier = Modifier
                 .weight(1f)
                 .height(levelTrackHeight)
-                .background(CasaColors.track, CasaSpace.pillShape),
+                .background(CasaTheme.colors.track, CasaTheme.shapes.pill),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(((level ?: 0) / MAX_VOLUME).coerceIn(0f, 1f))
-                    .background(fill, CasaSpace.pillShape),
+                    .background(fill, CasaTheme.shapes.pill),
             )
         }
         Text(
             text = level?.toString() ?: "–",
             style = CasaType.timecode,
-            color = if (muted) CasaColors.textTertiary else CasaColors.textSecondary,
+            color = if (muted) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
             textAlign = TextAlign.End,
             modifier = Modifier.widthIn(min = levelNumberWidth),
         )
@@ -486,7 +486,7 @@ private fun Pill(
     modifier = modifier,
     style = CasaType.caption,
     icon = icon,
-    iconTint = if (active) CasaColors.playing else null,
+    iconTint = if (active) CasaTheme.colors.accent else null,
 )
 
 private val previewSpeakers = listOf(
@@ -546,7 +546,7 @@ private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, {}, {})
 @Composable
 private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null) {
     CasaAmpTheme {
-        Box(modifier = Modifier.fillMaxSize().background(CasaColors.background)) {
+        Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
             SpeakersPanel(visible = true, loaded = true, speakers = speakers, thisTv = thisTv, actions = previewActions, onClose = {})
         }
     }

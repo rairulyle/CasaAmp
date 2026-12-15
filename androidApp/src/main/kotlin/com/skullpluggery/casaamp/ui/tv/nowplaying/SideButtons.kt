@@ -31,9 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.RepeatMode
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import kotlin.math.roundToInt
 
 private val buttonSize = 52.dp
@@ -156,16 +156,16 @@ private fun SideButton(
                 text = label,
                 style = CasaType.body,
                 color = when {
-                    focused -> CasaColors.text
-                    dimmed -> CasaColors.textTertiary
-                    else -> CasaColors.textSecondary
+                    focused -> CasaTheme.colors.text
+                    dimmed -> CasaTheme.colors.textTertiary
+                    else -> CasaTheme.colors.textSecondary
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = labelMaxWidth),
             )
         }
-        GlassIconButton(
+        ControlIconButton(
             icon = icon,
             contentDescription = label,
             onClick = onClick,
@@ -173,8 +173,8 @@ private fun SideButton(
             iconSize = iconSize,
             modifier = modifier.onFocusChanged { focused = it.isFocused },
             tint = when (active) {
-                true -> CasaColors.playing
-                false -> CasaColors.textTertiary
+                true -> CasaTheme.colors.accent
+                false -> CasaTheme.colors.textTertiary
                 null -> null
             },
         )

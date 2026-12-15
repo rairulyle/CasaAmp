@@ -19,26 +19,32 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceBorder
+import androidx.tv.material3.ClickableSurfaceColors
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ClickableSurfaceScale
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
 import kotlinx.coroutines.flow.first
 
 object CasaFocus {
     const val FOCUSED_SCALE = 1.05f
     const val FOCUSED_SCALE_WIDE = 1.02f
 
-    private val ring = BorderStroke(CasaSpace.focusRingWidth, CasaColors.focusRing)
+    @Composable
+    fun border(shape: Shape, resting: Border = Border.None): ClickableSurfaceBorder {
+        val ring = BorderStroke(CasaSpace.focusRingWidth, CasaTheme.colors.focus)
+        return ClickableSurfaceDefaults.border(
+            border = resting,
+            focusedBorder = Border(ring, shape = shape),
+            pressedBorder = Border(ring, shape = shape),
+            disabledBorder = Border.None,
+            focusedDisabledBorder = Border(ring, shape = shape),
+        )
+    }
 
     @Composable
-    fun border(shape: Shape, resting: Border = Border.None) = ClickableSurfaceDefaults.border(
-        border = resting,
-        focusedBorder = Border(ring, shape = shape),
-        pressedBorder = Border(ring, shape = shape),
-        disabledBorder = Border.None,
-        focusedDisabledBorder = Border(ring, shape = shape),
-    )
-
-    fun glassEdge(shape: Shape) = Border(BorderStroke(CasaSpace.hairline, CasaColors.glassEdge), shape = shape)
+    fun edge(shape: Shape) = Border(BorderStroke(CasaSpace.hairline, CasaTheme.colors.outline), shape = shape)
 
     val scale: ClickableSurfaceScale = scaleOf(FOCUSED_SCALE)
 
@@ -53,16 +59,19 @@ object CasaFocus {
     )
 
     @Composable
-    fun colors(container: Color = CasaColors.glass, content: Color = CasaColors.text) = ClickableSurfaceDefaults.colors(
-        containerColor = container,
-        contentColor = content,
-        focusedContainerColor = CasaColors.glassFocused,
-        focusedContentColor = CasaColors.text,
-        pressedContainerColor = CasaColors.glassFocused,
-        pressedContentColor = CasaColors.text,
-        disabledContainerColor = container,
-        disabledContentColor = CasaColors.textTertiary,
-    )
+    fun colors(container: Color = CasaTheme.colors.fill, content: Color = CasaTheme.colors.text): ClickableSurfaceColors {
+        val colors = CasaTheme.colors
+        return ClickableSurfaceDefaults.colors(
+            containerColor = container,
+            contentColor = content,
+            focusedContainerColor = colors.fillFocused,
+            focusedContentColor = colors.text,
+            pressedContainerColor = colors.fillFocused,
+            pressedContentColor = colors.text,
+            disabledContainerColor = container,
+            disabledContentColor = colors.textTertiary,
+        )
+    }
 }
 
 fun Modifier.focusRing(shape: Shape, focusedScale: Float = CasaFocus.FOCUSED_SCALE): Modifier = composed {
@@ -74,7 +83,7 @@ fun Modifier.focusRing(shape: Shape, focusedScale: Float = CasaFocus.FOCUSED_SCA
             scaleX = scale
             scaleY = scale
         }
-        .border(CasaSpace.focusRingWidth, if (focused) CasaColors.focusRing else Color.Transparent, shape)
+        .border(CasaSpace.focusRingWidth, if (focused) CasaTheme.colors.focus else Color.Transparent, shape)
 }
 
 /* A requester whose node has scrolled out of a lazy list, or has not been composed yet, throws on requestFocus. */

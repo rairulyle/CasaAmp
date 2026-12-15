@@ -1,4 +1,4 @@
-package com.skullpluggery.casaamp.ui.common.effects
+package com.skullpluggery.casaamp.theme
 
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
@@ -7,7 +7,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -24,18 +23,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import coil3.annotation.ExperimentalCoilApi
-import coil3.asImage
-import coil3.compose.AsyncImagePreviewHandler
-import coil3.compose.LocalAsyncImagePreviewHandler
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
+import com.skullpluggery.casaamp.core.theme.BackdropStyle
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -61,19 +55,50 @@ private const val TWO_PI = (2 * PI).toFloat()
 /* Over the softened art: the mockup's left-to-right shade combined with the screen's dim level in one fill.
    At now playing's dim it keeps the right half (lyrics, side buttons, the vinyl layout's details) at least
    60% black. */
-private val shadeColor = Color(0xFF06060C)
 private val shadeStops = floatArrayOf(0f, 0.55f, 1f)
 private val shadeAlphas = floatArrayOf(0.05f, 0.42f, 0.5f)
-private val neutralTop = Color(0xFF1B1B24)
 
-/* The softened artwork of `LocalArtwork`. `drifting` moves the image slowly; at rest nothing here redraws. */
+/* What sits behind every signed-in screen; there is one. `dim` darkens it for browsing (an artwork backdrop
+   eases to a new level), and `drifting` asks an artwork backdrop to move slowly, which it does only with
+   artwork and with motion allowed. At rest nothing here redraws. */
 @Composable
-fun ArtBackground(dim: Float, drifting: Boolean, modifier: Modifier = Modifier) {
-    ArtBackdrop(art = LocalArtwork.current.backdrop, dim = dim, drifting = drifting, modifier = modifier)
+fun ThemedBackdrop(dim: Float, drifting: Boolean, modifier: Modifier = Modifier) {
+    val effects = LocalEffects.current
+    val source = LocalBackdropSource.current
+    val blurSource = if (effects.blur && source != null) modifier.hazeSource(source) else modifier
+    when (CasaTheme.spec.backdrop) {
+        BackdropStyle.ARTWORK -> {
+            val artwork = LocalArtwork.current
+            ArtBackdrop(
+                art = artwork.backdrop,
+                dim = dim,
+                drifting = backdropDrifts(drifting, artwork, effects.motion),
+                modifier = blurSource,
+            )
+        }
+        BackdropStyle.TONAL -> TonalBackdrop(blurSource)
+    }
+}
+
+internal fun backdropDrifts(wanted: Boolean, artwork: ArtworkStatus, motion: Boolean): Boolean =
+    wanted && motion && artwork != ArtworkStatus.None
+
+@Composable
+private fun TonalBackdrop(modifier: Modifier) {
+    val colors = CasaTheme.colors
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val gradient = Brush.verticalGradient(listOf(colors.surface, colors.background))
+                onDrawBehind { drawRect(gradient) }
+            },
+    )
 }
 
 @Composable
 internal fun ArtBackdrop(art: ImageBitmap?, dim: Float, drifting: Boolean = false, modifier: Modifier = Modifier) {
+    val colors = CasaTheme.colors
     val layers = remember { ArtLayers() }
     LaunchedEffect(art) { layers.show(art) }
     val dimLevel by animateFloatAsState(dim, tween(DIM_MILLIS), label = "backgroundDim")
@@ -91,7 +116,7 @@ internal fun ArtBackdrop(art: ImageBitmap?, dim: Float, drifting: Boolean = fals
                     translationY = size.height * DRIFT_PAN * sin(angle)
                 }
                 .drawWithCache {
-                    val neutral = Brush.linearGradient(listOf(neutralTop, CasaColors.background), Offset.Zero, Offset(size.width, size.height))
+                    val neutral = Brush.linearGradient(listOf(colors.neutralTop, colors.background), Offset.Zero, Offset(size.width, size.height))
                     onDrawBehind {
                         val below = layers.below
                         val above = layers.above
@@ -106,7 +131,7 @@ internal fun ArtBackdrop(art: ImageBitmap?, dim: Float, drifting: Boolean = fals
             modifier = Modifier
                 .fillMaxSize()
                 .drawWithCache {
-                    val shade = shadeOver(dimLevel)
+                    val shade = shadeOver(colors.backdropShade, dimLevel)
                     onDrawBehind { drawRect(shade) }
                 },
         )
@@ -114,8 +139,8 @@ internal fun ArtBackdrop(art: ImageBitmap?, dim: Float, drifting: Boolean = fals
 }
 
 /* Rebuilt only while the dim animates, between destinations. */
-private fun shadeOver(dim: Float): Brush = Brush.horizontalGradient(
-    *Array(shadeStops.size) { i -> shadeStops[i] to shadeColor.copy(alpha = 1 - (1 - dim) * (1 - shadeAlphas[i])) },
+private fun shadeOver(shade: Color, dim: Float): Brush = Brush.horizontalGradient(
+    *Array(shadeStops.size) { i -> shadeStops[i] to shade.copy(alpha = 1 - (1 - dim) * (1 - shadeAlphas[i])) },
 )
 
 /* At most two images are alive: the one fading in and the one under it. A change during a fade keeps
@@ -211,25 +236,6 @@ private fun blurLine(source: IntArray, target: IntArray, start: Int, step: Int, 
 
 private fun addChannels(sums: IntArray, argb: Int, sign: Int) {
     for (c in 0 until CHANNELS) sums[c] += sign * ((argb ushr (24 - 8 * c)) and 0xFF)
-}
-
-internal fun previewArt(from: Int, to: Int): ImageBitmap {
-    val pixels = IntArray(ART_PX * ART_PX) { i ->
-        val t = (i % ART_PX + i / ART_PX) / (2f * (ART_PX - 1))
-        (0 until 3).fold(0xFF shl 24) { argb, c ->
-            val shift = 16 - 8 * c
-            val channel = ((from shr shift and 0xFF) * (1 - t) + (to shr shift and 0xFF) * t).roundToInt()
-            argb or (channel shl shift)
-        }
-    }
-    return Bitmap.createBitmap(pixels, ART_PX, ART_PX, Bitmap.Config.ARGB_8888).asImageBitmap()
-}
-
-@OptIn(ExperimentalCoilApi::class)
-@Composable
-internal fun WithPreviewArt(content: @Composable () -> Unit) {
-    val art = remember { previewArt(0x3730A3, 0xF97316).asAndroidBitmap().asImage() }
-    CompositionLocalProvider(LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { art }, content = content)
 }
 
 @Preview(device = "id:tv_1080p")

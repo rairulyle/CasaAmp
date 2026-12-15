@@ -33,10 +33,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.delay
@@ -145,11 +145,11 @@ fun ReconnectBanner(visible: Boolean) {
         Text(
             text = stringResource(R.string.frame_reconnecting),
             style = CasaType.caption,
-            color = CasaColors.text,
+            color = CasaTheme.colors.text,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(CasaColors.glassFocused)
+                .background(CasaTheme.colors.fillFocused)
                 .padding(vertical = CasaSpace.small),
         )
     }

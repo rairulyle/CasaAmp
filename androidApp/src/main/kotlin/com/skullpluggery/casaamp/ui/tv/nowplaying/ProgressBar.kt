@@ -29,12 +29,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.rememberKeyThrottle
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import kotlinx.coroutines.delay
 
 const val SKIP_SECONDS = 10
@@ -66,6 +66,7 @@ fun ProgressBar(
     down: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
+    val colors = CasaTheme.colors
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) CasaFocus.FOCUSED_SCALE_WIDE else 1f, label = "barScale")
     val throttle = rememberKeyThrottle(SKIP_REPEAT_MILLIS)
@@ -97,14 +98,14 @@ fun ProgressBar(
                 val track = (if (focused) trackHeightFocused else trackHeight).toPx()
                 val top = (size.height - track) / 2
                 val corner = CornerRadius(track / 2)
-                drawRoundRect(CasaColors.track, Offset(0f, top), Size(size.width, track), corner)
-                drawRoundRect(CasaColors.text, Offset(0f, top), Size(size.width * fraction, track), corner)
+                drawRoundRect(colors.track, Offset(0f, top), Size(size.width, track), corner)
+                drawRoundRect(colors.text, Offset(0f, top), Size(size.width * fraction, track), corner)
                 if (focused) {
-                    drawCircle(CasaColors.text, thumbRadius.toPx(), Offset(size.width * fraction, size.height / 2))
+                    drawCircle(colors.text, thumbRadius.toPx(), Offset(size.width * fraction, size.height / 2))
                     val outset = ringOutset.toPx()
                     val ring = CasaSpace.focusRingWidth.toPx()
                     drawRoundRect(
-                        color = CasaColors.focusRing,
+                        color = colors.focus,
                         topLeft = Offset(-outset, -ring),
                         size = Size(size.width + outset * 2, size.height + ring * 2),
                         cornerRadius = CornerRadius(size.height),
@@ -118,5 +119,5 @@ fun ProgressBar(
 @Composable
 fun ElapsedTime(position: State<Double>, modifier: Modifier = Modifier) {
     val text by remember(position) { derivedStateOf { formatTime(position.value) } }
-    Text(text = text, style = CasaType.timecode, color = CasaColors.textSecondary, modifier = modifier)
+    Text(text = text, style = CasaType.timecode, color = CasaTheme.colors.textSecondary, modifier = modifier)
 }

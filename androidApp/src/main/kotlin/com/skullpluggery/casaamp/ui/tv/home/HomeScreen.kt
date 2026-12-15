@@ -21,6 +21,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.HomeShelf
@@ -36,8 +38,6 @@ import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 
 private const val SKELETON_SHELVES = 3
 private val shelfSpacing = CasaSpace.small
@@ -110,7 +110,7 @@ private val previewRows = listOf("Recently played", "Recently added albums", "Ra
 @Composable
 private fun HomePreview(rows: Loadable<List<HomeShelf>>) {
     CasaAmpTheme {
-        Box(modifier = Modifier.fillMaxSize().background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
+        Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
             HomeScreen(rows = rows, baseUrl = "", onItem = {}, onRetry = {})
         }
     }

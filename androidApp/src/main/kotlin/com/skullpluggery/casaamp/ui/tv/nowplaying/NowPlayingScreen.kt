@@ -182,33 +182,38 @@ fun NowPlayingScreen(
                 speakerAvailable = state?.speakerAvailable != false,
                 modifier = Modifier.align(Alignment.Center),
             )
-        } else {
+        }
+        val sideButtons: @Composable (Modifier) -> Unit = { placement ->
+            AnimatedVisibility(
+                visible = controls.visible,
+                enter = fadeIn() + slideInHorizontally { it / 4 },
+                exit = fadeOut() + slideOutHorizontally { it / 4 },
+                modifier = placement,
+            ) {
+                SideButtons(
+                    speakerName = state?.let { speakerLabel(it) } ?: stringResource(R.string.action_speakers),
+                    speakerAvailable = state?.speakerAvailable != false,
+                    modes = track?.takeIf { it.hasQueue }?.let { PlaybackModes(it.shuffle, it.repeat) },
+                    showQueue = track == null || track.hasQueue,
+                    speakerFocus = speakerFocus,
+                    queueFocus = queueFocus,
+                    onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },
+                    onToggleShuffle = actions.toggleShuffle,
+                    onCycleRepeat = actions.cycleRepeat,
+                    onOpenQueue = { onOpenQueue(listOf(queueFocus, speakerFocus, screenFocus)) },
+                )
+            }
+        }
+        if (track != null) {
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
-            val view = TrackView(track, quality, position, actions, controls.visible, firstControlFocus, sideFocus, message)
+            val view = TrackView(track, quality, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons)
             if (vinylMode) view.VinylLayout() else view.CoverLayout()
         }
-        AnimatedVisibility(
-            visible = controls.visible,
-            enter = fadeIn() + slideInHorizontally { it / 4 },
-            exit = fadeOut() + slideOutHorizontally { it / 4 },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(
-                    end = CasaSpace.edgeHorizontal,
-                    bottom = if (vinylMode && track != null) vinylSideButtonsBottom else CasaSpace.edgeVertical,
-                ),
-        ) {
-            SideButtons(
-                speakerName = state?.let { speakerLabel(it) } ?: stringResource(R.string.action_speakers),
-                speakerAvailable = state?.speakerAvailable != false,
-                modes = track?.takeIf { it.hasQueue }?.let { PlaybackModes(it.shuffle, it.repeat) },
-                showQueue = track == null || track.hasQueue,
-                speakerFocus = speakerFocus,
-                queueFocus = queueFocus,
-                onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },
-                onToggleShuffle = actions.toggleShuffle,
-                onCycleRepeat = actions.cycleRepeat,
-                onOpenQueue = { onOpenQueue(listOf(queueFocus, speakerFocus, screenFocus)) },
+        if (track == null || !vinylMode) {
+            sideButtons(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = CasaSpace.edgeHorizontal, bottom = CasaSpace.edgeVertical),
             )
         }
         Box(modifier = Modifier.align(Alignment.TopCenter)) { ReconnectBanner(visible = reconnecting) }
@@ -226,6 +231,7 @@ private class TrackView(
     val playPauseFocus: FocusRequester,
     val sideFocus: FocusRequester,
     val message: PlaybackMessage?,
+    val sideButtons: @Composable (Modifier) -> Unit,
 )
 
 @Composable
@@ -255,25 +261,38 @@ private fun TrackView.CoverLayout() {
     }
 }
 
+/* The right column is title, then the middle (the side buttons stand at its bottom right while the
+   controls show; the lyrics pane will fill the rest), then the progress bar and transport. The message
+   sits under the record, where nothing else can be. */
 @Composable
 private fun TrackView.VinylLayout() {
-    Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        VinylRecord(
-            artUrl = track.artUrl(ArtSize.S1024),
-            spinning = track.isPlaying,
-            modifier = Modifier.padding(start = CasaSpace.edgeHorizontal).fillMaxHeight(RECORD_HEIGHT_FRACTION),
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .padding(start = CasaSpace.large, end = CasaSpace.edgeHorizontal, top = recordInset(), bottom = CasaSpace.edgeVertical),
-        ) {
-            Title()
-            Message(modifier = Modifier.padding(top = CasaSpace.small))
-            Spacer(modifier = Modifier.weight(1f))
-            Playback()
+    val inset = recordInset()
+    Box(modifier = Modifier.fillMaxSize()) {
+        Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            VinylRecord(
+                artUrl = track.artUrl(ArtSize.S1024),
+                spinning = track.isPlaying,
+                modifier = Modifier.padding(start = CasaSpace.edgeHorizontal).fillMaxHeight(RECORD_HEIGHT_FRACTION),
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(start = CasaSpace.large, end = CasaSpace.edgeHorizontal, top = inset, bottom = CasaSpace.edgeVertical),
+            ) {
+                Title()
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    sideButtons(Modifier.align(Alignment.BottomEnd).padding(bottom = CasaSpace.medium))
+                }
+                Playback()
+            }
         }
+        Message(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = CasaSpace.edgeHorizontal)
+                .height(inset),
+        )
     }
 }
 
@@ -283,11 +302,6 @@ private fun recordInset(): Dp {
     val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     return screenHeight * (1 - RECORD_HEIGHT_FRACTION) / 2
 }
-
-/* In vinyl mode the side buttons stand above the right column's progress bar. With at most three lines
-   of title and subtitle, they clear the title block. */
-private val vinylSideButtonsBottom = CasaSpace.edgeVertical + ProgressBarHeight + CasaSpace.small + TransportHeight + CasaSpace.medium
-
 
 /* Black over the cover at a fraction of the screen's height. The title block's top is never above
    SHADE_FULL (three lines of title and subtitle over the progress bar and transport on a 540 dp screen

@@ -88,7 +88,7 @@ fun ThemedBackdrop(browsing: Boolean, modifier: Modifier = Modifier) {
     LaunchedEffect(style, artwork.backdrop, colors.backdropShade, colors.neutralTop, colors.background, aspect) {
         if (style != BackdropStyle.ARTWORK) return@LaunchedEffect
         val baked = withContext(Dispatchers.Default) { bake(artwork.backdrop, aspect, colors) }
-        state.art.show(baked, crossfade = baked.source !== state.art.above?.source)
+        state.art.show(baked, crossfade = isNewArtwork(baked.source, state.art.above?.source))
     }
     LaunchedEffect(style, tones) { if (style == BackdropStyle.TONAL) state.tonal.show(tones, crossfade = true) }
     LaunchedEffect(browsing) { state.dimFor(browsing) }
@@ -164,6 +164,9 @@ internal class BakedBackdrop(val source: ImageBitmap?, val nowPlaying: ImageBitm
     val nowPlayingShader = BackdropShader(nowPlaying)
     val browsingShader = BackdropShader(browsing)
 }
+
+/* A new bake of the artwork already shown (another palette or screen shape) replaces it at once. */
+internal fun isNewArtwork(next: ImageBitmap?, shown: ImageBitmap?): Boolean = next !== shown
 
 internal fun tonalTones(colors: CasaColors) = TonalTones(top = colors.tonalTop, bottom = colors.background)
 

@@ -13,7 +13,6 @@ internal object SeedFixtures {
         return 0xFF000000.toInt() or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
 
-    /* Bands sized by share, in a shuffled order, with a little noise, as a JPEG cover would have. */
     fun mix(seed: Int, vararg parts: Pair<Double, List<Int>>): IntArray {
         val random = Random(seed)
         val pixels = parts.flatMap { (share, colors) ->

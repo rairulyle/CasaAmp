@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class OutputFormatTest {
-    private val hdmi48 = OutputFormat(sampleRate = 48_000, bitDepth = 16, verified = true)
+    private val hdmi48 = OutputFormat(sampleRate = 48_000, bitDepth = 16, fromDevice = true)
     private val today = SpeakerRequest(SpeakerCodec.FLAC, bitDepth = 24, sampleRates = listOf(48_000, 44_100))
 
     @Test
@@ -16,14 +16,14 @@ class OutputFormatTest {
 
     @Test
     fun a16BitOutputAtAnotherRateKeepsFlacAt16Bit() {
-        val output = OutputFormat(sampleRate = 44_100, bitDepth = 16, verified = true)
+        val output = OutputFormat(sampleRate = 44_100, bitDepth = 16, fromDevice = true)
         assertEquals(today.copy(bitDepth = 16), requestFor(output, canPlay24Bit = true, matchOutput = true))
     }
 
     @Test
     fun anUnknownOrDeeperOutputKeepsTodaysRequest() {
-        val unknownDepth = OutputFormat(sampleRate = 48_000, bitDepth = null, verified = false)
-        val deeper = OutputFormat(sampleRate = 48_000, bitDepth = 24, verified = true)
+        val unknownDepth = OutputFormat(sampleRate = 48_000, bitDepth = null, fromDevice = false)
+        val deeper = OutputFormat(sampleRate = 48_000, bitDepth = 24, fromDevice = true)
         assertEquals(today, requestFor(unknownDepth, canPlay24Bit = true, matchOutput = true))
         assertEquals(today, requestFor(deeper, canPlay24Bit = true, matchOutput = true))
         assertEquals(today, requestFor(null, canPlay24Bit = true, matchOutput = true))

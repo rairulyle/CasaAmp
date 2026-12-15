@@ -8,6 +8,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -16,22 +17,29 @@ import kotlinx.coroutines.flow.transformLatest
 
 private class Answer(val lyrics: Lyrics, val known: Boolean)
 
-/* `lyrics` is None while a track's lyrics load. `hasLyrics` keeps the previous track's answer until the new
-   one arrives, so now playing changes its arrangement at most once per track and never twice. */
+/* Item ids are a server's own database ids, so the same pair on another server is another track. */
+private data class LyricsKey(val server: String, val itemId: String, val provider: String)
+
+/* `lyrics` is None while a track's lyrics load, while lyrics are switched off and while signed out (`server`
+   is then empty); a change cancels the fetch it replaces. `hasLyrics` keeps the previous track's answer until
+   the new one arrives, so now playing changes its arrangement at most once per track and never twice. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsViewModel(
     nowPlaying: Flow<NowPlaying?>,
+    server: Flow<String>,
+    showLyrics: Flow<Boolean>,
     fetch: suspend (itemId: String, provider: String) -> Lyrics,
 ) : ViewModel() {
-    private val answers: StateFlow<Answer> = nowPlaying
-        .map { it?.trackRef }
+    private val answers: StateFlow<Answer> = combine(nowPlaying.map { it?.trackRef }, server, showLyrics) { ref, base, on ->
+        ref?.takeIf { on && base.isNotEmpty() }?.let { LyricsKey(base, it.first, it.second) }
+    }
         .distinctUntilChanged()
-        .transformLatest { ref ->
-            if (ref == null) {
+        .transformLatest { key ->
+            if (key == null) {
                 emit(Answer(Lyrics.None, known = true))
             } else {
                 emit(Answer(Lyrics.None, known = false))
-                emit(Answer(fetch(ref.first, ref.second), known = true))
+                emit(Answer(fetch(key.itemId, key.provider), known = true))
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, Answer(Lyrics.None, known = true))

@@ -84,13 +84,14 @@ fun ThemedBackdrop(browsing: Boolean, modifier: Modifier = Modifier) {
     val window = LocalWindowInfo.current.containerSize
     val aspect = if (window.height > 0) window.width.toFloat() / window.height else SCREEN_ASPECT
     val tones = tonalTones(colors)
-    // Only the backdrop the theme draws is kept up to date: under a tonal theme the palette changes per track.
+    /* Only the backdrop the theme draws is kept, and the other is dropped: a switch back to it must show the
+       current track, never the one that played when it was last drawn. */
     LaunchedEffect(style, artwork.backdrop, colors.backdropShade, colors.neutralTop, colors.background, aspect) {
-        if (style != BackdropStyle.ARTWORK) return@LaunchedEffect
+        if (style != BackdropStyle.ARTWORK) return@LaunchedEffect state.art.clear()
         val baked = withContext(Dispatchers.Default) { bake(artwork.backdrop, aspect, colors) }
         state.art.show(baked, crossfade = isNewArtwork(baked.source, state.art.above?.source))
     }
-    LaunchedEffect(style, tones) { if (style == BackdropStyle.TONAL) state.tonal.show(tones, crossfade = true) }
+    LaunchedEffect(style, tones) { if (style == BackdropStyle.TONAL) state.tonal.show(tones, crossfade = true) else state.tonal.clear() }
     LaunchedEffect(browsing) { state.dimFor(browsing) }
     Box(
         modifier = modifier
@@ -149,6 +150,12 @@ internal class Crossfade<T : Any> {
         fade.snapTo(0f)
         fade.animateTo(1f, tween(CROSSFADE_MILLIS))
         below = null
+    }
+
+    suspend fun clear() {
+        below = null
+        above = null
+        fade.snapTo(1f)
     }
 
     inline fun forEachShown(draw: (T, Float) -> Unit) {

@@ -56,7 +56,7 @@ fun SideButtons(
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
         SideButton(
             icon = Icons.Rounded.Speaker,

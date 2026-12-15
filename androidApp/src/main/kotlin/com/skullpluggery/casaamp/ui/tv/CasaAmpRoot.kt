@@ -343,6 +343,7 @@ private fun NowPlayingRoute(
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val quality by playback.quality.collectAsStateWithLifecycle()
+    val vinylMode by playback.vinylMode.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         NowPlayingActions(
             playPause = { playback.act { playPause() } },
@@ -365,6 +366,7 @@ private fun NowPlayingRoute(
         onOpenQueue = onOpenQueue,
         onOpenSpeakers = onOpenSpeakers,
         onBack = onBack,
+        vinylMode = vinylMode,
     )
 }
 

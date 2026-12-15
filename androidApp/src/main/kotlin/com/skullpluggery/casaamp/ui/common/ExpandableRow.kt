@@ -35,10 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
 val ExpandableRowHeight = 64.dp
 private val actionSize = 40.dp
@@ -66,7 +66,7 @@ fun ExpandableRow(
     if (expanded) BackHandler { rowFocus.requestFocus() }
     Column(
         modifier = modifier
-            .background(if (expanded) CasaColors.glass else Color.Transparent, CasaSpace.cardShape)
+            .background(if (expanded) CasaTheme.colors.fill else Color.Transparent, CasaTheme.shapes.card)
             .onFocusChanged { if (!it.hasFocus) onExpandedChange(false) }
             .focusGroup(),
     ) {
@@ -85,9 +85,9 @@ fun ExpandableRow(
                     if (opens && event.type == KeyEventType.KeyDown) onExpandedChange(true)
                     opens
                 },
-            shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
+            shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
             colors = CasaFocus.colors(container = container),
-            border = CasaFocus.border(CasaSpace.cardShape),
+            border = CasaFocus.border(CasaTheme.shapes.card),
             scale = CasaFocus.wideScale,
         ) {
             content(rowFocused)
@@ -125,7 +125,7 @@ fun RowActions(actions: List<RowAction>, firstFocus: FocusRequester, rowFocus: F
         Text(
             text = focusedLabel?.let { stringResource(it) }.orEmpty(),
             style = CasaType.caption,
-            color = CasaColors.textSecondary,
+            color = CasaTheme.colors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = CasaSpace.small),

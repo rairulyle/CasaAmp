@@ -22,11 +22,11 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
 private val detailsMaxWidth = 640.dp
 private val detailLabelWidth = 160.dp
@@ -50,12 +50,12 @@ private fun detailsOf(state: SessionState): List<Detail> {
 @Composable
 fun SettingsScreen(state: SessionState, signingOut: Boolean, onSignOut: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.large)) {
-        Text(text = stringResource(R.string.settings_title), style = CasaType.screenTitle, color = CasaColors.text)
+        Text(text = stringResource(R.string.settings_title), style = CasaType.screenTitle, color = CasaTheme.colors.text)
         Column(
             modifier = Modifier
                 .widthIn(max = detailsMaxWidth)
                 .fillMaxWidth()
-                .background(CasaColors.glass, CasaSpace.cardShape)
+                .background(CasaTheme.colors.fill, CasaTheme.shapes.card)
                 .padding(horizontal = CasaSpace.large, vertical = CasaSpace.medium),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
@@ -64,13 +64,13 @@ fun SettingsScreen(state: SessionState, signingOut: Boolean, onSignOut: () -> Un
                     Text(
                         text = stringResource(detail.label),
                         style = CasaType.body,
-                        color = CasaColors.textSecondary,
+                        color = CasaTheme.colors.textSecondary,
                         modifier = Modifier.width(detailLabelWidth),
                     )
                     Text(
                         text = detail.value,
                         style = CasaType.body,
-                        color = CasaColors.text,
+                        color = CasaTheme.colors.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -79,9 +79,9 @@ fun SettingsScreen(state: SessionState, signingOut: Boolean, onSignOut: () -> Un
         }
         Surface(
             onClick = onSignOut,
-            shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
+            shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
             colors = CasaFocus.colors(),
-            border = CasaFocus.border(CasaSpace.pillShape),
+            border = CasaFocus.border(CasaTheme.shapes.pill),
             scale = CasaFocus.scale,
         ) {
             Text(
@@ -99,7 +99,7 @@ private val previewServer =
 @Composable
 private fun SettingsPreview(state: SessionState, signingOut: Boolean = false) {
     CasaAmpTheme {
-        Column(modifier = Modifier.fillMaxSize().background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
+        Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
             SettingsScreen(state = state, signingOut = signingOut, onSignOut = {})
         }
     }

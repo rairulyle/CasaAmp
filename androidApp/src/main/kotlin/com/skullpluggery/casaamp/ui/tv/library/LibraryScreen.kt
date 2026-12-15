@@ -53,6 +53,9 @@ import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
@@ -73,9 +76,6 @@ import com.skullpluggery.casaamp.ui.common.rememberSkeletonPulse
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.flow.first
 
@@ -249,7 +249,7 @@ private class PagedItems(
                     },
                 )
             } else {
-                Text(text = stringResource(R.string.library_loading), style = CasaType.caption, color = CasaColors.textTertiary)
+                Text(text = stringResource(R.string.library_loading), style = CasaType.caption, color = CasaTheme.colors.textTertiary)
             }
         }
     }
@@ -368,9 +368,9 @@ private fun SkeletonGrid() {
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
                 repeat(COLUMNS) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f).background(CasaColors.glass, CasaSpace.cardShape))
+                        Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
                         Spacer(modifier = Modifier.height(CasaSpace.control))
-                        Box(modifier = Modifier.fillMaxWidth(0.75f).height(CasaSpace.medium).background(CasaColors.glass, CasaSpace.cardShape))
+                        Box(modifier = Modifier.fillMaxWidth(0.75f).height(CasaSpace.medium).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
                     }
                 }
             }
@@ -388,7 +388,7 @@ private fun previewTab(kind: LibraryKind, items: List<MediaItem>, loading: Boole
 @Composable
 private fun LibraryPreview(tab: LibraryTab) {
     CasaAmpTheme {
-        Box(modifier = Modifier.fillMaxSize().background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
+        Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
             LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onItem = {}, trackActions = previewTrackActions)
         }
     }

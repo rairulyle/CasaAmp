@@ -1,4 +1,4 @@
-package com.skullpluggery.casaamp.ui.tv.nowplaying
+package com.skullpluggery.casaamp.theme
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -31,9 +31,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.skullpluggery.casaamp.ui.common.effects.WithPreviewArt
-import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -68,11 +65,17 @@ private val sheenStops = listOf(0.125f, 0.625f).flatMap { middle ->
 }.toTypedArray()
 private val trackGaps = floatArrayOf(0.42f, 0.61f, 0.79f)
 
+private val vinyl = Color(0xFF111114)
+private val plainLabel = Color(0xFF2B2B32)
+private val metal = Color(0xFFD2D2D7)
+private val metalShadow = Color(0xFF7C7C84)
+private val metalDark = Color(0xFF26262B)
+
 internal fun advanceRecordAngle(angle: Float, elapsedNanos: Long, speed: Float): Float =
     (angle + elapsedNanos / NANOS_PER_SECOND * DEGREES_PER_SECOND * speed) % 360f
 
 @Composable
-fun VinylRecord(artUrl: String?, spinning: Boolean, modifier: Modifier = Modifier) {
+internal fun VinylRecord(artUrl: String?, spinning: Boolean, modifier: Modifier = Modifier) {
     val angle = rememberRecordAngle(spinning)
     val arm by animateFloatAsState(
         targetValue = if (spinning) 0f else ARM_OFF_DEGREES,
@@ -154,12 +157,12 @@ private fun DrawScope.drawRecordBase() {
         radius = radius * 1.12f,
         center = center + Offset(0f, radius * 0.05f),
     )
-    drawCircle(CasaColors.vinyl, radius)
+    drawCircle(vinyl, radius)
 }
 
 private fun DrawScope.drawPlainLabel() {
     val radius = size.minDimension / 2
-    drawCircle(CasaColors.vinylLabel, radius * 0.34f)
+    drawCircle(plainLabel, radius * 0.34f)
     drawCircle(Color.White.copy(alpha = 0.08f), radius * 0.34f, style = Stroke(1.dp.toPx()))
     drawCircle(Color.Black.copy(alpha = 0.25f), radius * 0.2f, style = Stroke(1.dp.toPx()))
 }
@@ -178,7 +181,7 @@ private fun DrawScope.drawRecordSurface(grooves: FloatArray, rimShade: Brush, sh
     drawCircle(rimShade, radius)
     drawCircle(sheen, radius)
     val rim = radius * 0.035f
-    drawCircle(CasaColors.vinyl, radius - rim / 2, style = Stroke(rim))
+    drawCircle(vinyl, radius - rim / 2, style = Stroke(rim))
     drawCircle(Color.White.copy(alpha = 0.12f), radius - hairline, style = Stroke(hairline * 2))
     drawCircle(Color.Black.copy(alpha = 0.3f), radius * 0.06f, style = Stroke(hairline * 2))
     drawCircle(Color.Black, radius * 0.022f)
@@ -199,20 +202,20 @@ private fun DrawScope.drawTonearm() {
 
     drawLine(Color.Black.copy(alpha = 0.35f), p + shadow, joint + shadow, d * 0.02f, StrokeCap.Round)
     drawLine(Color.Black.copy(alpha = 0.35f), joint + shadow, head + shadow, d * 0.05f, StrokeCap.Round)
-    drawLine(CasaColors.metalDark, p, weight, d * 0.065f, StrokeCap.Round)
-    drawLine(CasaColors.metalShadow, weight + direction * (d * 0.02f), weight - direction * (d * 0.005f), d * 0.066f, StrokeCap.Butt)
-    drawLine(CasaColors.metalShadow, p, joint, d * 0.02f, StrokeCap.Round)
-    drawLine(CasaColors.metal, p, joint, d * 0.013f, StrokeCap.Round)
-    drawLine(CasaColors.metalDark, joint, head, d * 0.045f, StrokeCap.Round)
-    drawLine(CasaColors.metalShadow, joint, head, d * 0.012f, StrokeCap.Round)
+    drawLine(metalDark, p, weight, d * 0.065f, StrokeCap.Round)
+    drawLine(metalShadow, weight + direction * (d * 0.02f), weight - direction * (d * 0.005f), d * 0.066f, StrokeCap.Butt)
+    drawLine(metalShadow, p, joint, d * 0.02f, StrokeCap.Round)
+    drawLine(metal, p, joint, d * 0.013f, StrokeCap.Round)
+    drawLine(metalDark, joint, head, d * 0.045f, StrokeCap.Round)
+    drawLine(metalShadow, joint, head, d * 0.012f, StrokeCap.Round)
     drawCircle(
-        brush = Brush.radialGradient(listOf(CasaColors.metalShadow, CasaColors.metalDark), center = p - Offset(d * 0.015f, d * 0.015f), radius = d * 0.07f),
+        brush = Brush.radialGradient(listOf(metalShadow, metalDark), center = p - Offset(d * 0.015f, d * 0.015f), radius = d * 0.07f),
         radius = d * 0.06f,
         center = p,
     )
     drawCircle(Color.White.copy(alpha = 0.15f), d * 0.06f, p, style = Stroke(1.dp.toPx()))
     drawCircle(
-        brush = Brush.radialGradient(listOf(CasaColors.metal, CasaColors.metalShadow), center = p - Offset(d * 0.008f, d * 0.008f), radius = d * 0.035f),
+        brush = Brush.radialGradient(listOf(metal, metalShadow), center = p - Offset(d * 0.008f, d * 0.008f), radius = d * 0.035f),
         radius = d * 0.028f,
         center = p,
     )
@@ -220,18 +223,18 @@ private fun DrawScope.drawTonearm() {
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun VinylRecordArtPreview() = CasaAmpTheme {
-    WithPreviewArt { VinylRecord(artUrl = "preview", spinning = true, modifier = Modifier.height(420.dp)) }
+private fun VinylRecordArtPreview() = CasaThemePreview {
+    VinylRecord(artUrl = "preview", spinning = true, modifier = Modifier.height(420.dp))
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun VinylRecordPausedPreview() = CasaAmpTheme {
-    WithPreviewArt { VinylRecord(artUrl = "preview", spinning = false, modifier = Modifier.height(420.dp)) }
+private fun VinylRecordPausedPreview() = CasaThemePreview {
+    VinylRecord(artUrl = "preview", spinning = false, modifier = Modifier.height(420.dp))
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun VinylRecordNoArtPreview() = CasaAmpTheme {
+private fun VinylRecordNoArtPreview() = CasaThemePreview {
     VinylRecord(artUrl = null, spinning = true, modifier = Modifier.height(420.dp))
 }

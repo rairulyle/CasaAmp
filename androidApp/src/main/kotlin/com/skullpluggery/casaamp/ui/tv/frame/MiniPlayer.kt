@@ -42,15 +42,15 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
 private val barHeight = 80.dp
 private val artSize = 56.dp
@@ -60,9 +60,9 @@ private val playPauseIconSize = 36.dp
 private val speakerIconSize = 20.dp
 
 internal val MessageTone.color: Color
-    get() = when (this) {
-        MessageTone.Error -> CasaColors.error
-        MessageTone.Info -> CasaColors.textSecondary
+    @Composable get() = when (this) {
+        MessageTone.Error -> CasaTheme.colors.error
+        MessageTone.Info -> CasaTheme.colors.textSecondary
     }
 
 @Composable
@@ -87,7 +87,7 @@ fun MiniPlayer(
                     color = it.tone.color,
                     modifier = Modifier
                         .padding(bottom = CasaSpace.small)
-                        .background(CasaColors.panel, CasaSpace.pillShape)
+                        .background(CasaTheme.colors.surface, CasaTheme.shapes.pill)
                         .padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
                 )
             }
@@ -100,9 +100,9 @@ fun MiniPlayer(
             Surface(
                 onClick = onOpen,
                 modifier = Modifier.weight(1f).height(barHeight),
-                shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
+                shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
                 colors = CasaFocus.colors(),
-                border = CasaFocus.border(CasaSpace.cardShape, resting = CasaFocus.glassEdge(CasaSpace.cardShape)),
+                border = CasaFocus.border(CasaTheme.shapes.card, resting = CasaFocus.edge(CasaTheme.shapes.card)),
                 scale = CasaFocus.wideScale,
             ) {
                 Row(modifier = Modifier.height(barHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -136,14 +136,14 @@ private fun Modifier.aboveWithoutSpace() = layout { measurable, constraints ->
 
 @Composable
 private fun RowScope.BarContent(title: String, subtitle: String, artUrl: String?) {
-    Artwork(url = artUrl, modifier = Modifier.padding(start = (barHeight - artSize) / 2).size(artSize), shape = CasaSpace.cardShape)
+    Artwork(url = artUrl, modifier = Modifier.padding(start = (barHeight - artSize) / 2).size(artSize), shape = CasaTheme.shapes.card)
     Column(modifier = Modifier.weight(1f).padding(horizontal = CasaSpace.medium)) {
         Text(text = title, style = CasaType.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,
                 style = CasaType.caption,
-                color = CasaColors.textSecondary,
+                color = CasaTheme.colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -156,9 +156,9 @@ private fun SpeakerButton(speaker: Player?, playing: Boolean, onClick: () -> Uni
     Surface(
         onClick = onClick,
         modifier = modifier.height(barHeight),
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(),
-        border = CasaFocus.border(CasaSpace.cardShape, resting = CasaFocus.glassEdge(CasaSpace.cardShape)),
+        border = CasaFocus.border(CasaTheme.shapes.card, resting = CasaFocus.edge(CasaTheme.shapes.card)),
         scale = CasaFocus.scale,
     ) {
         Row(
@@ -172,14 +172,14 @@ private fun SpeakerButton(speaker: Player?, playing: Boolean, onClick: () -> Uni
                 Box(
                     modifier = Modifier
                         .size(stateDotSize)
-                        .background(if (playing) CasaColors.playing else CasaColors.textTertiary, CircleShape),
+                        .background(if (playing) CasaTheme.colors.accent else CasaTheme.colors.textTertiary, CircleShape),
                 )
             }
             Column {
                 Text(
                     text = speaker?.name ?: stringResource(R.string.action_speakers),
                     style = CasaType.body,
-                    color = if (speaker?.available == false) CasaColors.textTertiary else LocalContentColor.current,
+                    color = if (speaker?.available == false) CasaTheme.colors.textTertiary else LocalContentColor.current,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -187,7 +187,7 @@ private fun SpeakerButton(speaker: Player?, playing: Boolean, onClick: () -> Uni
                     Text(
                         text = stringResource(R.string.speaker_unavailable),
                         style = CasaType.caption,
-                        color = CasaColors.textTertiary,
+                        color = CasaTheme.colors.textTertiary,
                         maxLines = 1,
                     )
                 }
@@ -236,7 +236,7 @@ private fun MiniPlayerPreview(
     message: PlaybackMessage? = null,
 ) {
     CasaAmpTheme {
-        Box(modifier = Modifier.background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
+        Box(modifier = Modifier.background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
             MiniPlayer(
                 nowPlaying = nowPlaying,
                 speaker = speaker,

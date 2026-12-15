@@ -50,6 +50,9 @@ import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.playback.QueueList
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
@@ -57,12 +60,9 @@ import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlin.time.Duration.Companion.seconds
 
 private const val LOAD_MORE_AHEAD = 40
 private val clearConfirmWindow = 3.seconds
@@ -108,7 +108,7 @@ private fun ClearButton(onClear: () -> Unit) {
     }
     CasaPill(
         text = stringResource(if (armed) R.string.queue_clear_confirm else R.string.queue_clear),
-        textColor = if (armed) CasaColors.error else null,
+        textColor = if (armed) CasaTheme.colors.error else null,
         onClick = {
             if (armed) onClear()
             armed = !armed
@@ -165,7 +165,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
             Text(
                 text = stringResource(R.string.queue_failed),
                 style = CasaType.body,
-                color = CasaColors.textSecondary,
+                color = CasaTheme.colors.textSecondary,
                 modifier = Modifier.padding(horizontal = CasaSpace.small, vertical = CasaSpace.medium),
             )
             RetryButton(onRetry = actions.retry, modifier = Modifier.focusRequester(messageFocus))
@@ -222,7 +222,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                         Text(
                             text = stringResource(R.string.queue_loading),
                             style = CasaType.caption,
-                            color = CasaColors.textTertiary,
+                            color = CasaTheme.colors.textTertiary,
                             modifier = Modifier.padding(CasaSpace.small),
                         )
                     }
@@ -274,7 +274,7 @@ private fun QueueRow(
         rowFocus = rowFocus,
         firstActionFocus = firstActionFocus,
         modifier = modifier,
-        container = if (placement == Placement.Current) CasaColors.glass else Color.Transparent,
+        container = if (placement == Placement.Current) CasaTheme.colors.fill else Color.Transparent,
         actions = {
             RowActions(
                 actions = listOf(
@@ -299,15 +299,15 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(url = artUrl, modifier = Modifier.size(artSize), shape = CasaSpace.cardShape)
+        Artwork(url = artUrl, modifier = Modifier.size(artSize), shape = CasaTheme.shapes.card)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.title,
                 style = CasaType.body,
                 color = when (placement) {
-                    Placement.Current -> CasaColors.playing
-                    Placement.Played -> CasaColors.textSecondary
-                    Placement.Upcoming -> CasaColors.text
+                    Placement.Current -> CasaTheme.colors.accent
+                    Placement.Played -> CasaTheme.colors.textSecondary
+                    Placement.Upcoming -> CasaTheme.colors.text
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -316,7 +316,7 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
                 Text(
                     text = item.subtitle,
                     style = CasaType.caption,
-                    color = if (placement == Placement.Played) CasaColors.textTertiary else CasaColors.textSecondary,
+                    color = if (placement == Placement.Played) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -326,12 +326,12 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
             Icon(
                 imageVector = Icons.Rounded.GraphicEq,
                 contentDescription = stringResource(R.string.queue_now_playing),
-                tint = CasaColors.playing,
+                tint = CasaTheme.colors.accent,
                 modifier = Modifier.size(markerSize),
             )
         } else {
             item.duration?.takeIf { it > 0 }?.let {
-                Text(text = formatTime(it.toDouble()), style = CasaType.caption, color = CasaColors.textTertiary)
+                Text(text = formatTime(it.toDouble()), style = CasaType.caption, color = CasaTheme.colors.textTertiary)
             }
         }
     }
@@ -357,7 +357,7 @@ private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {
 @Composable
 private fun QueuePanelPreview(queue: QueueList?) {
     CasaAmpTheme {
-        Box(modifier = Modifier.fillMaxSize().background(CasaColors.background)) {
+        Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
             QueuePanel(visible = true, queue = queue, baseUrl = "https://music.example.com", actions = previewActions, onClose = {})
         }
     }

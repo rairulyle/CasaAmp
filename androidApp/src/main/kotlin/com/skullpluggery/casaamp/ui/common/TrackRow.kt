@@ -28,10 +28,10 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
 private val leadSize = 48.dp
 private const val SKELETON_ROWS = 6
@@ -88,25 +88,25 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?) {
     ) {
         if (number != null) {
             Box(modifier = Modifier.size(leadSize), contentAlignment = Alignment.Center) {
-                Text(text = number.toString(), style = CasaType.timecode, color = CasaColors.textTertiary)
+                Text(text = number.toString(), style = CasaType.timecode, color = CasaTheme.colors.textTertiary)
             }
         } else {
-            Artwork(url = artUrl, modifier = Modifier.size(leadSize), shape = CasaSpace.cardShape)
+            Artwork(url = artUrl, modifier = Modifier.size(leadSize), shape = CasaTheme.shapes.card)
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = track.name, style = CasaType.body, color = CasaColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = track.name, style = CasaType.body, color = CasaTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (track.artistNames.isNotEmpty()) {
                 Text(
                     text = track.artistNames,
                     style = CasaType.caption,
-                    color = CasaColors.textSecondary,
+                    color = CasaTheme.colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
         if (track.duration > 0) {
-            Text(text = formatTime(track.duration.toDouble()), style = CasaType.timecode, color = CasaColors.textTertiary)
+            Text(text = formatTime(track.duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textTertiary)
         }
     }
 }
@@ -124,10 +124,10 @@ fun SkeletonTrackRows(modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(modifier = Modifier.size(leadSize).background(CasaColors.glass, CasaSpace.cardShape))
+                Box(modifier = Modifier.size(leadSize).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
                 Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-                    Box(modifier = Modifier.size(MediaCardWidth * 1.5f, CasaSpace.medium).background(CasaColors.glass, CasaSpace.cardShape))
-                    Box(modifier = Modifier.size(MediaCardWidth, CasaSpace.control).background(CasaColors.glass, CasaSpace.cardShape))
+                    Box(modifier = Modifier.size(MediaCardWidth * 1.5f, CasaSpace.medium).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
+                    Box(modifier = Modifier.size(MediaCardWidth, CasaSpace.control).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
                 }
             }
         }
@@ -151,7 +151,7 @@ internal val previewTrackActions = TrackActions({}, {})
 private fun TrackRowPreview() {
     CasaAmpTheme {
         Column(
-            modifier = Modifier.background(CasaColors.background).padding(CasaSpace.edgeHorizontal),
+            modifier = Modifier.background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
             previewTracks.forEachIndexed { index, track ->

@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaSpace
 import kotlin.math.abs
 
 /* Room kept between a focused item and the edges, for its focus ring and scale. */

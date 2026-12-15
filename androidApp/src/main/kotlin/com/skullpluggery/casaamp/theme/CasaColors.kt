@@ -1,0 +1,77 @@
+package com.skullpluggery.casaamp.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+import com.skullpluggery.casaamp.core.theme.SurfaceStyle
+import com.skullpluggery.casaamp.core.theme.ThemeColors
+
+private const val FILL_ALPHA = 0.08f
+private const val FILL_FOCUSED_ALPHA = 0.16f
+private const val PANEL_TINT_ALPHA = 0.40f
+private const val CONTROL_FILL_ALPHA = 0.22f
+private const val BACKDROP_SHADE_DARKENING = 0.3f
+private const val NEUTRAL_TOP_LIGHTENING = 0.025f
+
+/* The palette's roles as Compose colours. `fill` and `fillFocused` are the resting and focused fill of
+   controls, chips and placeholders: translucent text over glass, so the backdrop shows through, and the
+   surface roles when the theme's surfaces are tonal. */
+@Immutable
+class CasaColors internal constructor(
+    val background: Color,
+    val surface: Color,
+    val surfaceFocused: Color,
+    val text: Color,
+    val textSecondary: Color,
+    val textTertiary: Color,
+    val accent: Color,
+    val focus: Color,
+    val outline: Color,
+    val track: Color,
+    val error: Color,
+    val scrim: Color,
+    val fill: Color,
+    val fillFocused: Color,
+)
+
+internal fun casaColors(colors: ThemeColors, surface: SurfaceStyle): CasaColors {
+    val text = Color(colors.text)
+    val surfaceColor = Color(colors.surface)
+    val surfaceFocused = Color(colors.surfaceFocused)
+    return CasaColors(
+        background = Color(colors.background),
+        surface = surfaceColor,
+        surfaceFocused = surfaceFocused,
+        text = text,
+        textSecondary = Color(colors.textSecondary),
+        textTertiary = Color(colors.textTertiary),
+        accent = Color(colors.accent),
+        focus = Color(colors.focus),
+        outline = Color(colors.outline),
+        track = Color(colors.track),
+        error = Color(colors.error),
+        scrim = Color(colors.scrim),
+        fill = when (surface) {
+            SurfaceStyle.GLASS -> text.copy(alpha = FILL_ALPHA)
+            SurfaceStyle.TONAL -> surfaceColor
+        },
+        fillFocused = when (surface) {
+            SurfaceStyle.GLASS -> text.copy(alpha = FILL_FOCUSED_ALPHA)
+            SurfaceStyle.TONAL -> surfaceFocused
+        },
+    )
+}
+
+/* Tones the theme's own pieces derive from the roles, so a palette whose dark is not black still works. */
+internal val CasaColors.shade: Color get() = scrim.copy(alpha = 1f)
+internal val CasaColors.panelTint: Color get() = shade.copy(alpha = PANEL_TINT_ALPHA)
+internal val CasaColors.controlFill: Color get() = shade.copy(alpha = CONTROL_FILL_ALPHA)
+internal val CasaColors.backdropShade: Color get() = mix(background, shade, BACKDROP_SHADE_DARKENING)
+internal val CasaColors.neutralTop: Color get() = mix(surface, text.copy(alpha = 1f), NEUTRAL_TOP_LIGHTENING)
+
+/* In sRGB, as the tokens these replace were picked; Compose's `lerp` mixes in Oklab. */
+private fun mix(from: Color, to: Color, fraction: Float) = Color(
+    red = from.red + (to.red - from.red) * fraction,
+    green = from.green + (to.green - from.green) * fraction,
+    blue = from.blue + (to.blue - from.blue) * fraction,
+    alpha = from.alpha + (to.alpha - from.alpha) * fraction,
+)

@@ -58,11 +58,11 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import kotlin.math.floor
 
 val MediaCardWidth = 160.dp
@@ -73,7 +73,8 @@ private const val SKELETON_CARDS = 7
 
 private val MediaItem.playsOnClick get() = mediaType == MediaType.TRACK || mediaType == MediaType.RADIO
 
-private fun shapeOf(item: MediaItem): Shape = if (item.mediaType == MediaType.ARTIST) CircleShape else CasaSpace.cardShape
+@Composable
+private fun shapeOf(item: MediaItem): Shape = if (item.mediaType == MediaType.ARTIST) CircleShape else CasaTheme.shapes.card
 
 @Composable
 private fun secondLineOf(item: MediaItem): String = when (item.mediaType) {
@@ -100,8 +101,8 @@ fun MediaCard(item: MediaItem, artUrl: String?, onClick: () -> Unit, modifier: M
             if (item.playsOnClick) PlayGlyph(modifier = Modifier.align(Alignment.BottomEnd).padding(CasaSpace.small))
         }
         Spacer(modifier = Modifier.height(CasaSpace.control))
-        CardText(item.name, CasaType.body, CasaColors.text, centred)
-        CardText(secondLineOf(item), CasaType.caption, CasaColors.textSecondary, centred)
+        CardText(item.name, CasaType.body, CasaTheme.colors.text, centred)
+        CardText(secondLineOf(item), CasaType.caption, CasaTheme.colors.textSecondary, centred)
     }
 }
 
@@ -121,10 +122,10 @@ private fun CardText(text: String, style: TextStyle, color: Color, centred: Bool
 @Composable
 private fun PlayGlyph(modifier: Modifier) {
     Box(
-        modifier = modifier.size(playGlyphSize).background(CasaColors.scrim, CircleShape),
+        modifier = modifier.size(playGlyphSize).background(CasaTheme.colors.scrim, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, tint = CasaColors.text, modifier = Modifier.size(playIconSize))
+        Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, tint = CasaTheme.colors.text, modifier = Modifier.size(playIconSize))
     }
 }
 
@@ -208,7 +209,7 @@ private fun ShelfTitle(title: String) {
     Text(
         text = title,
         style = CasaType.rowTitle,
-        color = CasaColors.text,
+        color = CasaTheme.colors.text,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(horizontal = CasaSpace.control),
@@ -232,7 +233,7 @@ fun SkeletonShelf(title: String?, modifier: Modifier = Modifier, cardWidth: Dp =
         } else {
             Box(modifier = Modifier.padding(horizontal = CasaSpace.control), contentAlignment = Alignment.CenterStart) {
                 Text(text = "", style = CasaType.rowTitle)
-                Box(modifier = Modifier.size(skeletonTitleWidth, CasaSpace.large * 0.75f).background(CasaColors.glass, CasaSpace.cardShape))
+                Box(modifier = Modifier.size(skeletonTitleWidth, CasaSpace.large * 0.75f).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
             }
         }
         Row(
@@ -241,11 +242,11 @@ fun SkeletonShelf(title: String?, modifier: Modifier = Modifier, cardWidth: Dp =
         ) {
             repeat(SKELETON_CARDS) {
                 Column {
-                    Box(modifier = Modifier.size(cardWidth).background(CasaColors.glass, CasaSpace.cardShape))
+                    Box(modifier = Modifier.size(cardWidth).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
                     Spacer(modifier = Modifier.height(CasaSpace.control))
-                    Box(modifier = Modifier.size(cardWidth * 0.75f, CasaSpace.medium).background(CasaColors.glass, CasaSpace.cardShape))
+                    Box(modifier = Modifier.size(cardWidth * 0.75f, CasaSpace.medium).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
                     Spacer(modifier = Modifier.height(CasaSpace.small))
-                    Box(modifier = Modifier.size(cardWidth / 2, CasaSpace.control).background(CasaColors.glass, CasaSpace.cardShape))
+                    Box(modifier = Modifier.size(cardWidth / 2, CasaSpace.control).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
                 }
             }
         }
@@ -275,7 +276,7 @@ internal val previewShelfItems = listOf(
 @Composable
 private fun MediaShelfPreview() {
     CasaAmpTheme {
-        Column(modifier = Modifier.background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
+        Column(modifier = Modifier.background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
             MediaShelf(title = "Recently played", items = previewShelfItems, baseUrl = "", onItem = {})
             SkeletonShelf(title = "Recently added albums")
             SkeletonShelf(title = null)

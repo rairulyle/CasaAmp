@@ -5,8 +5,6 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -59,18 +57,20 @@ import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.theme.NowPlayingStyle
+import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.CasaThemePreview
+import com.skullpluggery.casaamp.theme.NowPlayingArt
+import com.skullpluggery.casaamp.theme.TextShade
+import com.skullpluggery.casaamp.theme.ThemedBackdrop
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
-import com.skullpluggery.casaamp.ui.common.effects.ArtBackdrop
-import com.skullpluggery.casaamp.ui.common.effects.WithPreviewArt
-import com.skullpluggery.casaamp.ui.common.effects.LocalArtwork
-import com.skullpluggery.casaamp.ui.common.effects.previewArt
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.qualityLabel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.frame.color
@@ -81,7 +81,6 @@ private const val COVER_WIDTH_FRACTION = 0.52f
 private const val DETAILS_WIDTH_FRACTION = 0.46f
 private const val RECORD_HEIGHT_FRACTION = 0.78f
 private const val TITLE_MAX_LINES = 2
-private const val SHADE_EASE_MILLIS = 600
 private const val TITLE_BLOCK_MAX_LINES = 3
 private val messageMaxWidth = 480.dp
 private val placeholderArtSize = 200.dp
@@ -120,7 +119,6 @@ fun NowPlayingScreen(
     onOpenQueue: (returnFocus: List<FocusRequester>) -> Unit,
     onOpenSpeakers: (returnFocus: List<FocusRequester>) -> Unit,
     onBack: () -> Unit,
-    vinylMode: Boolean,
     controls: ControlsVisibility = rememberControlsVisibility(),
 ) {
     val track = state?.takeIf { it.title.isNotEmpty() }
@@ -129,6 +127,7 @@ fun NowPlayingScreen(
     val speakerFocus = remember { FocusRequester() }
     val queueFocus = remember { FocusRequester() }
     val swallowed = remember { mutableSetOf<Key>() }
+    val vinyl = CasaTheme.spec.nowPlaying == NowPlayingStyle.VINYL
 
     BackHandler { if (controls.visible) controls.hide() else onBack() }
     InitialFocusEffect { screenFocus.requestFocus() }
@@ -195,9 +194,9 @@ fun NowPlayingScreen(
         if (track != null) {
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
             val view = TrackView(track, quality, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons)
-            if (vinylMode) view.VinylLayout() else view.CoverLayout()
+            if (vinyl) view.VinylLayout() else view.CoverLayout()
         }
-        if (track == null || !vinylMode) {
+        if (track == null || !vinyl) {
             sideButtons(
                 Modifier
                     .align(Alignment.BottomEnd)
@@ -225,9 +224,12 @@ private class TrackView(
 @Composable
 private fun TrackView.CoverLayout() {
     Box(modifier = Modifier.fillMaxSize()) {
-        CoverArt(artUrl = track.artUrl(ArtSize.S1024), modifier = Modifier.fillMaxHeight().fillMaxWidth(COVER_WIDTH_FRACTION))
-        val shade by animateFloatAsState(textShadeOf(LocalArtwork.current), tween(SHADE_EASE_MILLIS), label = "textShade")
-        Box(modifier = Modifier.fillMaxSize().textShade { shade })
+        NowPlayingArt(
+            artUrl = track.artUrl(ArtSize.S1024),
+            playing = track.isPlaying,
+            modifier = Modifier.fillMaxHeight().fillMaxWidth(COVER_WIDTH_FRACTION),
+        )
+        TextShade(modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -258,9 +260,9 @@ private fun TrackView.VinylLayout() {
     val inset = recordInset()
     Box(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            VinylRecord(
+            NowPlayingArt(
                 artUrl = track.artUrl(ArtSize.S1024),
-                spinning = track.isPlaying,
+                playing = track.isPlaying,
                 modifier = Modifier.padding(start = CasaSpace.edgeHorizontal).fillMaxHeight(RECORD_HEIGHT_FRACTION),
             )
             Column(
@@ -301,7 +303,7 @@ private fun TrackView.Title() {
             Text(
                 text = track.title,
                 style = CasaType.trackTitle,
-                color = CasaColors.text,
+                color = CasaTheme.colors.text,
                 maxLines = TITLE_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -310,7 +312,7 @@ private fun TrackView.Title() {
                     Text(
                         text = track.subtitle,
                         style = CasaType.rowTitle,
-                        color = CasaColors.textSecondary,
+                        color = CasaTheme.colors.textSecondary,
                         maxLines = lines,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -392,7 +394,7 @@ private fun TimeRow(
             Text(
                 text = formatTime(duration.toDouble()),
                 style = CasaType.timecode,
-                color = CasaColors.textSecondary,
+                color = CasaTheme.colors.textSecondary,
                 modifier = Modifier.align(Alignment.TopEnd),
             )
         }
@@ -426,9 +428,9 @@ private fun QualityBadge(label: String) {
     Text(
         text = label,
         style = CasaType.badge,
-        color = CasaColors.textSecondary,
+        color = CasaTheme.colors.textSecondary,
         modifier = Modifier
-            .border(badgeBorderWidth, CasaColors.track, CasaSpace.pillShape)
+            .border(badgeBorderWidth, CasaTheme.colors.track, CasaTheme.shapes.pill)
             .padding(horizontal = CasaSpace.small, vertical = badgePaddingVertical),
     )
 }
@@ -444,14 +446,14 @@ private fun NothingPlaying(title: String, speakerName: String, speakerAvailable:
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
-        Artwork(url = null, modifier = Modifier.size(placeholderArtSize), shape = CasaSpace.largeArtShape)
+        Artwork(url = null, modifier = Modifier.size(placeholderArtSize), shape = CasaTheme.shapes.art)
         Spacer(modifier = Modifier.height(CasaSpace.medium))
-        Text(text = title, style = CasaType.screenTitle, color = CasaColors.text, textAlign = TextAlign.Center)
+        Text(text = title, style = CasaType.screenTitle, color = CasaTheme.colors.text, textAlign = TextAlign.Center)
         if (speakerName.isNotEmpty()) {
             Text(
                 text = speakerName,
                 style = CasaType.body,
-                color = if (speakerAvailable) CasaColors.textSecondary else CasaColors.textTertiary,
+                color = if (speakerAvailable) CasaTheme.colors.textSecondary else CasaTheme.colors.textTertiary,
             )
         }
     }
@@ -467,25 +469,26 @@ private val previewTrack = previewNowPlaying.copy(
 )
 
 @Composable
-private fun NowPlayingPreview(state: NowPlaying?, controlsVisible: Boolean, vinylMode: Boolean = false) = CasaAmpTheme {
-    Box(modifier = Modifier.fillMaxSize()) {
-        ArtBackdrop(art = previewArt(0x3730A3, 0xF97316), dim = 0.35f)
-        WithPreviewArt {
-            NowPlayingScreen(
-            state = state,
-            quality = StreamQualityInfo("FLAC", 48000, 24),
-            noSpeaker = R.string.mini_no_speaker_available,
-            message = null,
-            reconnecting = false,
-            position = { 55.0 },
-            actions = previewActions,
-            panelOpen = false,
-            onOpenQueue = {},
-            onOpenSpeakers = {},
-            onBack = {},
-            vinylMode = vinylMode,
-            controls = rememberControlsVisibility(initiallyVisible = controlsVisible),
-            )
+private fun NowPlayingPreview(state: NowPlaying?, controlsVisible: Boolean, nowPlaying: NowPlayingStyle = NowPlayingStyle.COVER) {
+    CasaThemePreview(Themes.default.copy(nowPlaying = nowPlaying)) {
+        CasaAmpTheme {
+            Box(modifier = Modifier.fillMaxSize()) {
+                ThemedBackdrop(dim = 0.35f, drifting = false)
+                NowPlayingScreen(
+                    state = state,
+                    quality = StreamQualityInfo("FLAC", 48000, 24),
+                    noSpeaker = R.string.mini_no_speaker_available,
+                    message = null,
+                    reconnecting = false,
+                    position = { 55.0 },
+                    actions = previewActions,
+                    panelOpen = false,
+                    onOpenQueue = {},
+                    onOpenSpeakers = {},
+                    onBack = {},
+                    controls = rememberControlsVisibility(initiallyVisible = controlsVisible),
+                )
+            }
         }
     }
 }
@@ -512,8 +515,8 @@ private fun NowPlayingExternalPreview() = NowPlayingPreview(
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun NowPlayingVinylPreview() = NowPlayingPreview(previewTrack, controlsVisible = false, vinylMode = true)
+private fun NowPlayingVinylPreview() = NowPlayingPreview(previewTrack, controlsVisible = false, nowPlaying = NowPlayingStyle.VINYL)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun NowPlayingVinylControlsPreview() = NowPlayingPreview(previewTrack.copy(isPlaying = false), controlsVisible = true, vinylMode = true)
+private fun NowPlayingVinylControlsPreview() = NowPlayingPreview(previewTrack.copy(isPlaying = false), controlsVisible = true, nowPlaying = NowPlayingStyle.VINYL)

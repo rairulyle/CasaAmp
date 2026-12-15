@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -47,17 +46,17 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.ui.common.effects.GlassSurface
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.SurfaceKind
+import com.skullpluggery.casaamp.theme.ThemedSurface
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 
 val RailCollapsedWidth = 96.dp
 private val railStart = CasaSpace.large
 private val railIconSize = 24.dp
-private val railPaneShape = RoundedCornerShape(topEnd = CasaSpace.large, bottomEnd = CasaSpace.large)
 
 private class RailItem(val destination: Destination, val icon: ImageVector, @StringRes val label: Int)
 
@@ -80,8 +79,13 @@ fun SideRail(
     Box(modifier = modifier.fillMaxHeight()) {
         AnimatedVisibility(visible = expanded, enter = fadeIn(), exit = fadeOut()) {
             val paneWidth = with(LocalDensity.current) { railWidth.toDp() } + railStart
-            Box(modifier = Modifier.fillMaxSize().background(CasaColors.scrim))
-            GlassSurface(modifier = Modifier.fillMaxHeight().width(paneWidth), shape = railPaneShape) {}
+            Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.scrim))
+            val panel = CasaTheme.shapes.panel
+            ThemedSurface(
+                kind = SurfaceKind.PANEL,
+                modifier = Modifier.fillMaxHeight().width(paneWidth),
+                shape = panel.copy(topStart = panel.topEnd, topEnd = panel.topStart, bottomEnd = panel.bottomStart, bottomStart = panel.bottomEnd),
+            ) {}
         }
         Column(
             modifier = Modifier
@@ -121,12 +125,12 @@ private fun RailEntry(
     Surface(
         onClick = onClick,
         modifier = focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier,
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
         colors = CasaFocus.colors(
-            container = if (selected) CasaColors.glass else Color.Transparent,
-            content = if (selected) CasaColors.text else CasaColors.textSecondary,
+            container = if (selected) CasaTheme.colors.fill else Color.Transparent,
+            content = if (selected) CasaTheme.colors.text else CasaTheme.colors.textSecondary,
         ),
-        border = CasaFocus.border(CasaSpace.pillShape),
+        border = CasaFocus.border(CasaTheme.shapes.pill),
         scale = CasaFocus.scale,
     ) {
         Row(modifier = Modifier.padding(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {

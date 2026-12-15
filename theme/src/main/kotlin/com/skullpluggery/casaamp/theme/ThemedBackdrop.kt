@@ -100,7 +100,7 @@ fun ThemedBackdrop(browsing: Boolean, modifier: Modifier = Modifier) {
             }
             .graphicsLayer()
             .drawBehind {
-                if (!paintBackdrop(state, style, Offset.Zero, Outline.Rectangle(size.toRect()))) drawRect(colors.background)
+                if (!paintBackdrop(state, style, Offset.Zero)) drawRect(colors.background)
             },
     )
 }
@@ -159,7 +159,10 @@ internal class Crossfade<T : Any> {
 
 /* The backdrop at both dim levels, from `source`, the softened artwork, or the neutral gradient when it is null. */
 @Immutable
-internal class BakedBackdrop(val source: ImageBitmap?, val nowPlaying: ImageBitmap, val browsing: ImageBitmap)
+internal class BakedBackdrop(val source: ImageBitmap?, val nowPlaying: ImageBitmap, val browsing: ImageBitmap) {
+    val nowPlayingShader = BackdropShader(nowPlaying)
+    val browsingShader = BackdropShader(browsing)
+}
 
 internal fun tonalTones(colors: CasaColors) = TonalTones(top = colors.tonalTop, bottom = colors.background)
 
@@ -177,29 +180,49 @@ internal fun DrawScope.paintBackdrop(
     state: BackdropState,
     style: BackdropStyle,
     origin: Offset,
-    outline: Outline,
+    outline: Outline? = null,
     mask: Shader? = null,
-    tint: Color? = null,
+    filter: ColorFilter? = null,
 ): Boolean {
     val screen = state.size.takeUnless { it.isEmpty() } ?: size
-    val filter = tint?.let { ColorFilter.tint(it, BlendMode.SrcAtop) }
     var painted = false
-    val paint = { shader: Shader, alpha: Float ->
-        drawOutline(outline, ShaderBrush(mask?.let { ComposeShader(shader, it, PorterDuff.Mode.DST_IN) } ?: shader), alpha, colorFilter = filter)
-        painted = true
-    }
     when (style) {
         BackdropStyle.ARTWORK -> state.art.forEachShown { baked, alpha ->
-            val placement = backdropPlacement(Size(baked.nowPlaying.width.toFloat(), baked.nowPlaying.height.toFloat()), screen, origin)
             val browse = state.browse.value
-            if (browse < 1f) paint(placement.shader(baked.nowPlaying), alpha)
-            if (browse > 0f) paint(placement.shader(baked.browsing), alpha * if (browse < 1f) browse else 1f)
+            if (browse < 1f) paintLayer(baked.nowPlayingShader.placedFor(screen, origin), alpha, outline, mask, filter)
+            if (browse > 0f) paintLayer(baked.browsingShader.placedFor(screen, origin), alpha * if (browse < 1f) browse else 1f, outline, mask, filter)
+            painted = true
         }
         BackdropStyle.TONAL -> state.tonal.forEachShown { tones, alpha ->
-            paint(LinearGradientShader(Offset(0f, -origin.y), Offset(0f, screen.height - origin.y), listOf(tones.top, tones.bottom)), alpha)
+            val gradient = LinearGradientShader(Offset(0f, -origin.y), Offset(0f, screen.height - origin.y), listOf(tones.top, tones.bottom))
+            paintLayer(ShaderBrush(gradient), alpha, outline, mask, filter)
+            painted = true
         }
     }
     return painted
+}
+
+/* With no mask nothing is allocated: the backdrop and a frosted panel redraw with the same brush. */
+private fun DrawScope.paintLayer(brush: ShaderBrush, alpha: Float, outline: Outline?, mask: Shader?, filter: ColorFilter?) {
+    val painted = if (mask == null) brush else ShaderBrush(ComposeShader(brush.createShader(size), mask, PorterDuff.Mode.DST_IN))
+    if (outline == null) drawRect(painted, alpha = alpha, colorFilter = filter) else drawOutline(outline, painted, alpha, colorFilter = filter)
+}
+
+/* One baked image as a brush whose shader is moved, not rebuilt, for each painter. A display list keeps the
+   matrix it was recorded with, so moving it for the next painter changes nothing already recorded. */
+internal class BackdropShader(image: ImageBitmap) {
+    private val shader = ImageShader(image)
+    private val brush = ShaderBrush(shader)
+    private val matrix = Matrix()
+    private val width = image.width.toFloat()
+    private val height = image.height.toFloat()
+
+    fun placedFor(screen: Size, origin: Offset): ShaderBrush {
+        matrix.setScale(placedScale(screen.width, width), placedScale(screen.height, height))
+        matrix.postTranslate(placedLeft(screen.width, origin.x), placedTop(screen.height, origin.y))
+        shader.setLocalMatrix(matrix)
+        return brush
+    }
 }
 
 /* Where an image of `image` pixels lies, in the coordinates of a painter at `origin` on a backdrop of
@@ -207,21 +230,20 @@ internal fun DrawScope.paintBackdrop(
 internal class Placement(val scaleX: Float, val scaleY: Float, val left: Float, val top: Float) {
     /* The part of the image under a painter of `size`, in image pixels. */
     fun shownRegion(size: Size) = Rect(-left / scaleX, -top / scaleY, (size.width - left) / scaleX, (size.height - top) / scaleY)
-
-    fun shader(image: ImageBitmap): Shader = ImageShader(image).apply {
-        setLocalMatrix(Matrix().apply {
-            setScale(scaleX, scaleY)
-            postTranslate(left, top)
-        })
-    }
 }
 
 internal fun backdropPlacement(image: Size, screen: Size, origin: Offset): Placement = Placement(
-    scaleX = screen.width / image.width * IMAGE_SCALE,
-    scaleY = screen.height / image.height * IMAGE_SCALE,
-    left = screen.width * ((1 - IMAGE_SCALE) / 2 + IMAGE_SHIFT) - origin.x,
-    top = screen.height * (1 - IMAGE_SCALE) / 2 - origin.y,
+    scaleX = placedScale(screen.width, image.width),
+    scaleY = placedScale(screen.height, image.height),
+    left = placedLeft(screen.width, origin.x),
+    top = placedTop(screen.height, origin.y),
 )
+
+private fun placedScale(screen: Float, image: Float) = screen / image * IMAGE_SCALE
+
+private fun placedLeft(screenWidth: Float, originX: Float) = screenWidth * ((1 - IMAGE_SCALE) / 2 + IMAGE_SHIFT) - originX
+
+private fun placedTop(screenHeight: Float, originY: Float) = screenHeight * (1 - IMAGE_SCALE) / 2 - originY
 
 /* Where a column at `u` (a fraction of the baked image's width) shows on screen, as a fraction of the
    screen's width. The shade is baked for that place. */

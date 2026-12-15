@@ -24,8 +24,7 @@ object CasaColors {
     val glassTint = Color.Black.copy(alpha = 0.40f)
     val glassFallback = panel
     val glassEdge = Color.White.copy(alpha = 0.12f)
-    val controlGlassTint = Color.White.copy(alpha = 0.04f)
-    val controlGlassFallback = Color.Black.copy(alpha = 0.20f)
+    val controlGlass = Color.Black.copy(alpha = 0.22f)
     val textShade = Color.Black.copy(alpha = 0.7f)
     val vinyl = Color(0xFF111114)
     val vinylLabel = Color(0xFF2B2B32)

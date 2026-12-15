@@ -149,7 +149,7 @@ private fun SignedInRoot() {
     val glass = rememberGlassSource()
     // The one background behind every signed-in screen: frames, screens and the rail draw none of their own.
     Box(modifier = Modifier.fillMaxSize()) {
-        BackgroundRoute(backStack, playback, Modifier.glassSource(glass, LocalEffects.current.blur))
+        BackgroundRoute(backStack, playback, panelOpen = panel != null, Modifier.glassSource(glass, LocalEffects.current.blur))
         CompositionLocalProvider(LocalGlassSource provides glass) {
             SignedInNavigation(backStack, playback, panelOpen = panel != null, openPanel = openPanel)
             QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
@@ -160,10 +160,21 @@ private fun SignedInRoot() {
 
 internal fun backgroundDim(top: NavKey?): Float = if (top == Destination.NowPlaying) NOW_PLAYING_DIM else BROWSE_DIM
 
+/* Drifting redraws the screen and re-blurs any glass over it, so it runs only where the artwork is the
+   point: now playing, with artwork, and no panel over it. */
+internal fun backgroundDrifts(top: NavKey?, hasArtwork: Boolean, panelOpen: Boolean, motion: Boolean): Boolean =
+    motion && top == Destination.NowPlaying && hasArtwork && !panelOpen
+
 @Composable
-private fun BackgroundRoute(backStack: NavBackStack<NavKey>, playback: PlaybackViewModel, modifier: Modifier) {
+private fun BackgroundRoute(backStack: NavBackStack<NavKey>, playback: PlaybackViewModel, panelOpen: Boolean, modifier: Modifier) {
     val artUrl by playback.backgroundArt.collectAsStateWithLifecycle()
-    ArtBackground(artUrl = artUrl, dim = backgroundDim(backStack.lastOrNull()), modifier = modifier)
+    val top = backStack.lastOrNull()
+    ArtBackground(
+        artUrl = artUrl,
+        dim = backgroundDim(top),
+        drifting = backgroundDrifts(top, hasArtwork = artUrl != null, panelOpen = panelOpen, motion = LocalEffects.current.motion),
+        modifier = modifier,
+    )
 }
 
 @Composable

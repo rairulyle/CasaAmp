@@ -58,37 +58,36 @@ private const val BLUR_RADIUS_FRACTION = 0.08f
 private const val CROSSFADE_MILLIS = 600
 private const val DIM_MILLIS = 500
 private const val DRIFT_PERIOD_NANOS = 40_000_000_000L
-private const val DRIFT_STEP_NANOS = 33_000_000L
+private const val DRIFT_STEP_NANOS = 83_000_000L
 private const val DRIFT_BASE_SCALE = 1.12f
 private const val DRIFT_SCALE_SWING = 0.04f
 private const val DRIFT_PAN = 0.03f
 private const val TWO_PI = (2 * PI).toFloat()
 
-/* Over the softened art: the screen's dim level, then the mockup's left-to-right shade, which keeps the
-   right half (lyrics, side buttons, the vinyl layout's details) at least 60% black at now playing's dim. */
+/* Over the softened art: the mockup's left-to-right shade combined with the screen's dim level in one fill.
+   At now playing's dim it keeps the right half (lyrics, side buttons, the vinyl layout's details) at least
+   60% black. */
 private val shadeColor = Color(0xFF06060C)
-private val shadeStops = arrayOf(
-    0f to shadeColor.copy(alpha = 0.05f),
-    0.55f to shadeColor.copy(alpha = 0.42f),
-    1f to shadeColor.copy(alpha = 0.5f),
-)
+private val shadeStops = floatArrayOf(0f, 0.55f, 1f)
+private val shadeAlphas = floatArrayOf(0.05f, 0.42f, 0.5f)
 private val neutralTop = Color(0xFF1B1B24)
 
+/* `drifting` moves the image slowly; at rest nothing here redraws. */
 @Composable
-fun ArtBackground(artUrl: String?, dim: Float, modifier: Modifier = Modifier) {
+fun ArtBackground(artUrl: String?, dim: Float, drifting: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val art by produceState<ImageBitmap?>(initialValue = null, artUrl) {
         value = artUrl?.let { loadSoftArt(context, it) }
     }
-    ArtBackdrop(art = art, dim = dim, modifier = modifier)
+    ArtBackdrop(art = art, dim = dim, drifting = drifting, modifier = modifier)
 }
 
 @Composable
-internal fun ArtBackdrop(art: ImageBitmap?, dim: Float, modifier: Modifier = Modifier) {
+internal fun ArtBackdrop(art: ImageBitmap?, dim: Float, drifting: Boolean = false, modifier: Modifier = Modifier) {
     val layers = remember { ArtLayers() }
     LaunchedEffect(art) { layers.show(art) }
     val dimLevel by animateFloatAsState(dim, tween(DIM_MILLIS), label = "backgroundDim")
-    val drift = rememberDriftPhase(LocalEffects.current.motion)
+    val drift = rememberDriftPhase(drifting)
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -104,11 +103,12 @@ internal fun ArtBackdrop(art: ImageBitmap?, dim: Float, modifier: Modifier = Mod
                 .drawWithCache {
                     val neutral = Brush.linearGradient(listOf(neutralTop, CasaColors.background), Offset.Zero, Offset(size.width, size.height))
                     onDrawBehind {
-                        drawRect(neutral)
-                        layers.below?.let { drawCropped(it, 1f) }
+                        val below = layers.below
                         val above = layers.above
                         val fade = layers.fade.value
-                        if (above != null) drawCropped(above, fade) else if (layers.below != null) drawRect(neutral, alpha = fade)
+                        if (below == null && (above == null || fade < 1f)) drawRect(neutral)
+                        below?.let { drawCropped(it, 1f) }
+                        if (above != null) drawCropped(above, fade) else if (below != null) drawRect(neutral, alpha = fade)
                     }
                 },
         )
@@ -116,15 +116,17 @@ internal fun ArtBackdrop(art: ImageBitmap?, dim: Float, modifier: Modifier = Mod
             modifier = Modifier
                 .fillMaxSize()
                 .drawWithCache {
-                    val shade = Brush.horizontalGradient(*shadeStops)
-                    onDrawBehind {
-                        drawRect(Color.Black.copy(alpha = dimLevel))
-                        drawRect(shade)
-                    }
+                    val shade = shadeOver(dimLevel)
+                    onDrawBehind { drawRect(shade) }
                 },
         )
     }
 }
+
+/* Rebuilt only while the dim animates, between destinations. */
+private fun shadeOver(dim: Float): Brush = Brush.horizontalGradient(
+    *Array(shadeStops.size) { i -> shadeStops[i] to shadeColor.copy(alpha = 1 - (1 - dim) * (1 - shadeAlphas[i])) },
+)
 
 /* At most two images are alive: the one fading in and the one under it. A change during a fade keeps
    whichever of the two shows more. */
@@ -144,8 +146,8 @@ private class ArtLayers {
     }
 }
 
-/* Drift steps at half the frame rate: a step moves the blurred image by a fraction of a pixel, and
-   every frame not drawn is GPU time the TV box keeps. */
+/* Drift steps about 12 times a second: a step moves the soft image by about a pixel, and every frame
+   not drawn is GPU time the TV box keeps. */
 @Composable
 private fun rememberDriftPhase(motion: Boolean): FloatState {
     val phase = remember { mutableFloatStateOf(0f) }

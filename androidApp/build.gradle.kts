@@ -57,6 +57,8 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
     implementation(libs.kermit)
     implementation(libs.ktor.client.websockets)
+    implementation(libs.media3.session)
+    implementation(libs.media3.common)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)

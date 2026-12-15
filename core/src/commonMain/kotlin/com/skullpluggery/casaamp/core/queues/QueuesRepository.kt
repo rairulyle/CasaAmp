@@ -68,6 +68,10 @@ class QueuesRepository(
 
     suspend fun playPause(queueId: String) = command("play_pause", queueId)
 
+    suspend fun pause(queueId: String) = command("pause", queueId)
+
+    suspend fun resume(queueId: String) = command("resume", queueId)
+
     suspend fun next(queueId: String) = command("next", queueId)
 
     suspend fun previous(queueId: String) = command("previous", queueId)

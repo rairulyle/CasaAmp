@@ -414,6 +414,7 @@ private val previewSpeakers = listOf(
         canGroup = false,
         canReceiveQueue = true,
         status = SpeakerStatus.Paused,
+        isOwn = false,
     ),
     SpeakerRow(
         player = Player(
@@ -429,6 +430,7 @@ private val previewSpeakers = listOf(
         canGroup = true,
         canReceiveQueue = true,
         status = SpeakerStatus.Grouped("Living Room"),
+        isOwn = false,
     ),
     SpeakerRow(
         player = Player(
@@ -443,6 +445,7 @@ private val previewSpeakers = listOf(
         canGroup = false,
         canReceiveQueue = false,
         status = SpeakerStatus.Playing("Northern Lights"),
+        isOwn = false,
     ),
     SpeakerRow(
         player = Player(playerId = "office", name = "Office", available = false),
@@ -451,6 +454,7 @@ private val previewSpeakers = listOf(
         canGroup = false,
         canReceiveQueue = false,
         status = SpeakerStatus.Unavailable,
+        isOwn = false,
     ),
 )
 

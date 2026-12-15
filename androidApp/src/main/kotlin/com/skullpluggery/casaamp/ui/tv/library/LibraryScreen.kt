@@ -40,14 +40,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
@@ -74,7 +71,6 @@ import com.skullpluggery.casaamp.ui.common.previewTracks
 import com.skullpluggery.casaamp.ui.common.rememberSkeletonPulse
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import kotlinx.coroutines.flow.first
@@ -162,8 +158,8 @@ private fun LibraryTabs(selected: LibraryKind, onSelect: (LibraryKind) -> Unit, 
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
         LibraryKind.entries.forEach { kind ->
-            LibraryTabPill(
-                label = stringResource(kind.label),
+            CasaPill(
+                text = stringResource(kind.label),
                 selected = kind == selected,
                 onClick = { focusManager.moveFocus(FocusDirection.Down) },
                 modifier = Modifier
@@ -171,28 +167,6 @@ private fun LibraryTabs(selected: LibraryKind, onSelect: (LibraryKind) -> Unit, 
                     .then(if (kind == selected) Modifier.focusRequester(selectedFocus) else Modifier),
             )
         }
-    }
-}
-
-@Composable
-private fun LibraryTabPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
-        colors = CasaFocus.colors(
-            container = if (selected) CasaColors.glass else Color.Transparent,
-            content = if (selected) CasaColors.text else CasaColors.textSecondary,
-        ),
-        border = CasaFocus.border(CasaSpace.pillShape),
-        scale = CasaFocus.scale,
-    ) {
-        Text(
-            text = label,
-            style = CasaType.body,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
-        )
     }
 }
 

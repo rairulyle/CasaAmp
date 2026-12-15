@@ -9,6 +9,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -17,6 +19,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
@@ -64,12 +67,16 @@ fun CasaPill(
     textColor: Color? = null,
     icon: ImageVector? = null,
     iconTint: Color? = null,
+    selected: Boolean? = null,
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = if (selected == null) modifier else modifier.semantics { this.selected = selected },
         shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
-        colors = CasaFocus.colors(),
+        colors = when (selected) {
+            null, true -> CasaFocus.colors()
+            false -> CasaFocus.colors(container = Color.Transparent, content = CasaColors.textSecondary)
+        },
         border = CasaFocus.border(CasaSpace.pillShape),
         scale = CasaFocus.scale,
     ) {

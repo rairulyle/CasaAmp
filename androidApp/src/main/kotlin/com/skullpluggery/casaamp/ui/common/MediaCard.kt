@@ -163,6 +163,7 @@ fun MediaShelf(
     baseUrl: String,
     onItem: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
+    cardWidth: Dp = MediaCardWidth,
 ) {
     /* The focused card is noted without state and only becomes the restore target when focus leaves
        the shelf or a card is opened, so moving along a shelf recomposes nothing. */
@@ -171,8 +172,8 @@ fun MediaShelf(
     val lastFocused = remember { FocusRequester() }
     val restoreTarget = items.firstOrNull { it.uri == restoreUri }?.uri ?: items.firstOrNull()?.uri
     val density = LocalDensity.current
-    val pitch = with(density) { MediaCardWidth.roundToPx() + CasaSpace.large.roundToPx() }
-    val spec = remember(density) { SlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
+    val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }
+    val spec = remember(density, pitch) { SlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
     Column(modifier = modifier) {
         ShelfTitle(title)
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
@@ -188,7 +189,7 @@ fun MediaShelf(
                 contentPadding = PaddingValues(
                     start = CasaSpace.control,
                     top = CasaSpace.control,
-                    end = CasaSpace.control + MediaCardWidth + CasaSpace.large,
+                    end = CasaSpace.control + cardWidth + CasaSpace.large,
                     bottom = CasaSpace.control,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
@@ -203,7 +204,7 @@ fun MediaShelf(
                             onItem(item)
                         },
                         modifier = Modifier
-                            .width(MediaCardWidth)
+                            .width(cardWidth)
                             .onFocusChanged { if (it.hasFocus) focused.uri = item.uri }
                             .then(if (item.uri == restoreTarget) Modifier.focusRequester(lastFocused) else Modifier),
                     )
@@ -248,7 +249,7 @@ internal fun rememberSkeletonPulse(): State<Float> = rememberInfiniteTransition(
 )
 
 @Composable
-fun SkeletonShelf(title: String?, modifier: Modifier = Modifier) {
+fun SkeletonShelf(title: String?, modifier: Modifier = Modifier, cardWidth: Dp = MediaCardWidth) {
     val pulse by rememberSkeletonPulse()
     Column(modifier = modifier.graphicsLayer { alpha = pulse }) {
         if (title != null) {
@@ -267,11 +268,11 @@ fun SkeletonShelf(title: String?, modifier: Modifier = Modifier) {
         ) {
             repeat(SKELETON_CARDS) {
                 Column {
-                    Box(modifier = Modifier.size(MediaCardWidth).background(CasaColors.glass, CasaSpace.cardShape))
+                    Box(modifier = Modifier.size(cardWidth).background(CasaColors.glass, CasaSpace.cardShape))
                     Spacer(modifier = Modifier.height(CasaSpace.control))
-                    Box(modifier = Modifier.size(MediaCardWidth * 0.75f, CasaSpace.medium).background(CasaColors.glass, CasaSpace.cardShape))
+                    Box(modifier = Modifier.size(cardWidth * 0.75f, CasaSpace.medium).background(CasaColors.glass, CasaSpace.cardShape))
                     Spacer(modifier = Modifier.height(CasaSpace.small))
-                    Box(modifier = Modifier.size(MediaCardWidth / 2, CasaSpace.control).background(CasaColors.glass, CasaSpace.cardShape))
+                    Box(modifier = Modifier.size(cardWidth / 2, CasaSpace.control).background(CasaColors.glass, CasaSpace.cardShape))
                 }
             }
         }

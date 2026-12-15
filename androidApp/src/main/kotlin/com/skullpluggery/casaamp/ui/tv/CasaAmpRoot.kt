@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -43,7 +42,7 @@ import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.TrackActions
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
+import com.skullpluggery.casaamp.ui.common.effects.ArtBackground
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
@@ -66,6 +65,8 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
+private const val NOW_PLAYING_DIM = 0.35f
+private const val BROWSE_DIM = 0.7f
 private const val TRANSITION_MILLIS = 220
 
 private fun fade(): ContentTransform =
@@ -135,21 +136,31 @@ private fun SignedInRoot() {
             returnFocus = emptyList()
         }
     }
+    val backStack = rememberNavBackStack(Destination.Home)
     // The one background behind every signed-in screen: frames, screens and the rail draw none of their own.
-    Box(modifier = Modifier.fillMaxSize().background(CasaColors.background)) {
-        SignedInNavigation(playback, panelOpen = panel != null, openPanel = openPanel)
+    Box(modifier = Modifier.fillMaxSize()) {
+        BackgroundRoute(backStack, playback)
+        SignedInNavigation(backStack, playback, panelOpen = panel != null, openPanel = openPanel)
         QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
         SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
     }
 }
 
+internal fun backgroundDim(top: NavKey?): Float = if (top == Destination.NowPlaying) NOW_PLAYING_DIM else BROWSE_DIM
+
+@Composable
+private fun BackgroundRoute(backStack: NavBackStack<NavKey>, playback: PlaybackViewModel) {
+    val artUrl by playback.backgroundArt.collectAsStateWithLifecycle()
+    ArtBackground(artUrl = artUrl, dim = backgroundDim(backStack.lastOrNull()))
+}
+
 @Composable
 private fun SignedInNavigation(
+    backStack: NavBackStack<NavKey>,
     playback: PlaybackViewModel,
     panelOpen: Boolean,
     openPanel: (Panel, List<FocusRequester>) -> Unit,
 ) {
-    val backStack = rememberNavBackStack(Destination.Home)
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
         val section = remember(destination) { backStack.railSectionOf(destination) }

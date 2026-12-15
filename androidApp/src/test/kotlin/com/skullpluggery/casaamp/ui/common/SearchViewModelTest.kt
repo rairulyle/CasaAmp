@@ -4,11 +4,14 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.library.SearchResults
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -23,6 +26,10 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+
+private val SERVER = ServerInfo("srv", "2.10.16", 65, "Home")
+
+private fun ready(seq: Int) = SessionState.Ready(SERVER, "demo", seq, "https://music.example.com")
 
 private fun resultsFor(query: String) = SearchResults(
     artists = listOf(MediaItem(itemId = query, provider = "library", name = query, mediaType = MediaType.ARTIST)),
@@ -39,6 +46,7 @@ class SearchViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val calls = mutableListOf<String>()
     private var answer: suspend (String) -> SearchResults = { resultsFor(it) }
+    private val session = MutableStateFlow<SessionState>(ready(1))
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -46,10 +54,13 @@ class SearchViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel() = SearchViewModel { query ->
-        calls += query
-        answer(query)
-    }.also { runCurrent() }
+    private fun TestScope.viewModel() = SearchViewModel(
+        search = { query ->
+            calls += query
+            answer(query)
+        },
+        sessionState = session,
+    ).also { runCurrent() }
 
     // No recomposer runs in a unit test, so the edit is announced to snapshot observers by hand.
     private fun TestScope.type(viewModel: SearchViewModel, text: String) {
@@ -179,5 +190,27 @@ class SearchViewModelTest {
         advanceUntilIdle()
         assertEquals(answered("lan"), viewModel.results.value)
         assertEquals(listOf("lan", "lan", "lan"), calls)
+    }
+
+    @Test
+    fun aFailedLoadRetriesAfterAReconnect() = runTest(dispatcher) {
+        answer = { throw NotConnectedException() }
+        val viewModel = viewModel()
+        type(viewModel, "lan")
+        advanceUntilIdle()
+        assertEquals(Loadable.Failed, viewModel.results.value)
+
+        answer = { resultsFor(it) }
+        session.value = SessionState.Connecting("https://music.example.com", "demo", SERVER)
+        runCurrent()
+        assertEquals(listOf("lan"), calls)
+
+        session.value = ready(2)
+        advanceUntilIdle()
+        assertEquals(answered("lan"), viewModel.results.value)
+
+        session.value = ready(3)
+        advanceUntilIdle()
+        assertEquals(listOf("lan", "lan"), calls)
     }
 }

@@ -214,4 +214,16 @@ class HomeViewModelTest {
             viewModel.rows.value,
         )
     }
+
+    @Test
+    fun aFailedLoadRetriesAfterAReconnect() = runTest(dispatcher) {
+        library.rows = { throw NotConnectedException() }
+        val viewModel = viewModel()
+        assertEquals(Loadable.Failed, viewModel.rows.value)
+
+        library.rows = { listOf(played) }
+        session.value = ready(2)
+        runCurrent()
+        assertEquals(Loadable.Ready(listOf(HomeShelf(played, Loadable.Ready(listOf(album("a1")))))), viewModel.rows.value)
+    }
 }

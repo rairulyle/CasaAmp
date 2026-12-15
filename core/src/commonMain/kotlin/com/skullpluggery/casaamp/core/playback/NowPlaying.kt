@@ -11,6 +11,7 @@ import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.PlayerMedia
 import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.RepeatMode
+import com.skullpluggery.casaamp.core.model.StreamDetails
 
 /* Only what the UI reads, so StateFlow equality filters out events that change nothing shown. */
 data class NowPlaying(
@@ -35,6 +36,9 @@ data class NowPlaying(
 ) {
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
 }
+
+/** The stream of the current queue item and the ids its output is listed under: the speaker and its group leader. */
+data class PlayingStream(val details: StreamDetails, val speakerIds: Set<String>)
 
 /* A speaker and what it plays: its group leader's queue, while that queue is the leader's source.
    Transport commands go to the queue only while it also has a current item. */
@@ -80,3 +84,8 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
         trackRef = item?.mediaItem?.takeIf { it.mediaType == MediaType.TRACK }?.let { it.itemId to it.provider },
     )
 }
+
+internal fun playingStreamOf(source: PlaybackSource): PlayingStream? =
+    source.transportQueue?.currentItem?.streamDetails?.let {
+        PlayingStream(it, setOf(source.player.playerId, source.leader.playerId))
+    }

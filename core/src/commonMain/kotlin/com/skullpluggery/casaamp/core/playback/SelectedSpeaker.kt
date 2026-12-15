@@ -113,6 +113,11 @@ class SelectedSpeaker(
             player?.let { nowPlayingOf(sourceOf(it, all, queueMap), state.baseUrl) }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    val playingStream: StateFlow<PlayingStream?> =
+        combine(selected, players.players, queues.queues) { player, all, queueMap ->
+            player?.let { playingStreamOf(sourceOf(it, all, queueMap)) }
+        }.stateIn(scope, SharingStarted.Eagerly, null)
+
     val ownNowPlaying: StateFlow<NowPlaying?> =
         combine(ownPlayerId, players.players, queues.queues, session.state) { ownId, all, queueMap, state ->
             all.firstOrNull { it.playerId == ownId }?.let { nowPlayingOf(sourceOf(it, all, queueMap), state.baseUrl) }

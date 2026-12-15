@@ -58,7 +58,7 @@ private const val BLUR_PASSES = 3
 private const val BLUR_RADIUS_FRACTION = 0.08f
 private const val SMOOTH_RADIUS = 4
 private const val CHANNELS = 4
-private const val CROSSFADE_MILLIS = 600
+internal const val CROSSFADE_MILLIS = 600
 private const val DIM_MILLIS = 500
 /* The artwork is enlarged past the screen's edges and set a little right of centre: a cover's own border
    never shows. */

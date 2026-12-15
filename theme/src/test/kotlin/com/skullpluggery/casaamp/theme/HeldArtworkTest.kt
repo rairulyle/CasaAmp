@@ -5,8 +5,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class HeldArtworkTest {
-    private val side = CoverFade(centred = false)
-    private val centred = CoverFade(centred = true)
+    private val side = CoverFade(FadeShape.SIDE)
+    private val centred = CoverFade(FadeShape.CENTRED)
 
     @Test
     fun aNewTrackHoldsTheLastCoverOfTheSameArrangement() {

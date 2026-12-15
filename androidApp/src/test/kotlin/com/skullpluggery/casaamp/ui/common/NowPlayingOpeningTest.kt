@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private val counting = IdleConditions(playing = true, browsing = true, typing = false, panelOpen = false, enabled = true)
+private val counting = IdleConditions(playing = true, browsing = true, typing = false, panelOpen = false, enabled = true, resumed = true)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NowPlayingOpeningTest {
@@ -77,6 +77,7 @@ class NowPlayingOpeningTest {
             counting.copy(typing = true),
             counting.copy(panelOpen = true),
             counting.copy(browsing = false),
+            counting.copy(resumed = false),
         ).forEach { conditions ->
             val idle = Watched(this, conditions)
             advance(120)
@@ -97,6 +98,19 @@ class NowPlayingOpeningTest {
         assertEquals(0, idle.opened)
         idle.conditions.value = counting
         advance(60)
+        assertEquals(1, idle.opened)
+    }
+
+    @Test fun idleCountsAFullMinuteAgainWhenTheAppComesBack() = runTest {
+        val idle = Watched(this, counting)
+        advance(50)
+        idle.conditions.value = counting.copy(resumed = false)
+        advance(120)
+        assertEquals(0, idle.opened)
+        idle.conditions.value = counting
+        advance(59)
+        assertEquals(0, idle.opened)
+        advance(1)
         assertEquals(1, idle.opened)
     }
 }

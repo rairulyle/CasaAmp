@@ -7,7 +7,6 @@ import io.music_assistant.sendspin.api.SampleRateRange
 import io.music_assistant.sendspin.api.VolumeControl
 
 private const val HI_RES_MIN_SDK = 31
-private const val STANDARD_MAX_RATE = 48000
 private const val BUFFER_SECONDS = 10
 
 data class SpeakerInputs(
@@ -16,7 +15,6 @@ data class SpeakerInputs(
     val serverVersion: String,
     val name: String,
     val sdkInt: Int,
-    val outputMaxSampleRate: Int,
 ) {
     // It holds the session token: keep it out of any log or crash report.
     override fun toString(): String = "SpeakerInputs(redacted)"
@@ -30,7 +28,7 @@ fun buildConfig(inputs: SpeakerInputs, endpoint: Endpoint.WebSocket, volume: Vol
     bufferSeconds = BUFFER_SECONDS,
     userDelayMs = 0,
     source = null,
-    sampleRates = if (inputs.outputMaxSampleRate > STANDARD_MAX_RATE) SampleRateRange.HIGH else SampleRateRange.STANDARD,
+    sampleRates = SampleRateRange.STANDARD,
     volume = volume,
 )
 

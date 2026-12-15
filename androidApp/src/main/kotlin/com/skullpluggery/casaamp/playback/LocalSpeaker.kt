@@ -76,7 +76,6 @@ class LocalSpeaker(
     private val probe: QualityProbe,
     name: () -> String,
     private val sdkInt: Int,
-    private val outputMaxSampleRate: () -> Int,
     scope: CoroutineScope,
     playerFactory: (config: StateFlow<LocalPlayerConfig?>, scope: CoroutineScope) -> SendspinPlayer,
 ) {
@@ -145,7 +144,7 @@ class LocalSpeaker(
     private fun inputsFor(state: SessionState.Ready): SpeakerInputs? {
         val url = ServerAddress.parse(state.baseUrl)?.sendspinUrl ?: return null
         val token = token() ?: return null
-        return SpeakerInputs(url, token, state.server.serverVersion, name.value, sdkInt, outputMaxSampleRate())
+        return SpeakerInputs(url, token, state.server.serverVersion, name.value, sdkInt)
     }
 
     /* A failed player only leaves that state when it sees its config go away and come back, so the

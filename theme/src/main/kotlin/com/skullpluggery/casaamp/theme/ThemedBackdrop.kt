@@ -182,6 +182,23 @@ internal fun tonalTones(colors: CasaColors) = TonalTones(top = colors.tonalTop, 
 @Immutable
 internal data class TonalTones(val top: Color, val bottom: Color) {
     fun at(fraction: Float) = mix(top, bottom, fraction)
+
+    /* Built when first drawn and then only moved, like a baked image's shader. */
+    val shader by lazy { TonalShader(this) }
+}
+
+/* The gradient from 0 to 1 down, stretched over the backdrop's height for each painter. */
+internal class TonalShader(tones: TonalTones) {
+    private val shader = LinearGradientShader(Offset.Zero, Offset(0f, 1f), listOf(tones.top, tones.bottom))
+    private val brush = ShaderBrush(shader)
+    private val matrix = Matrix()
+
+    fun placedFor(screen: Size, origin: Offset): ShaderBrush {
+        matrix.setScale(1f, screen.height)
+        matrix.postTranslate(0f, -origin.y)
+        shader.setLocalMatrix(matrix)
+        return brush
+    }
 }
 
 /* Paints the backdrop as it shows at `origin` (the painter's position on the backdrop) into `outline`, in the
@@ -205,8 +222,7 @@ internal fun DrawScope.paintBackdrop(
             painted = true
         }
         BackdropStyle.TONAL -> state.tonal.forEachShown { tones, alpha ->
-            val gradient = LinearGradientShader(Offset(0f, -origin.y), Offset(0f, screen.height - origin.y), listOf(tones.top, tones.bottom))
-            paintLayer(ShaderBrush(gradient), alpha, outline, mask, filter)
+            paintLayer(tones.shader.placedFor(screen, origin), alpha, outline, mask, filter)
             painted = true
         }
     }

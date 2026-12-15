@@ -12,6 +12,8 @@ import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.playback.LocalSpeaker
+import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,11 +42,22 @@ internal fun failureMessage(error: Exception): PlaybackMessage = PlaybackMessage
     tone = MessageTone.Error,
 )
 
-class PlaybackViewModel(private val speaker: SelectedSpeaker) : ViewModel() {
+data class ThisTvRow(val name: String, @StringRes val status: Int)
+
+internal fun thisTvRow(rows: List<SpeakerRow>, status: LocalSpeakerStatus, name: String): ThisTvRow? = when {
+    rows.any { it.isOwn } -> null
+    status is LocalSpeakerStatus.Connecting -> ThisTvRow(name, R.string.speakers_connecting)
+    status is LocalSpeakerStatus.Unavailable -> ThisTvRow(name, status.reason)
+    else -> null
+}
+
+class PlaybackViewModel(private val speaker: SelectedSpeaker, localSpeaker: LocalSpeaker) : ViewModel() {
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
     val selected: StateFlow<Player?> = speaker.selected
     val speakerRows: StateFlow<List<SpeakerRow>> = speaker.speakerRows
     val speakersLoaded: StateFlow<Boolean> = speaker.speakersLoaded
+    val thisTv: StateFlow<ThisTvRow?> = combine(speaker.speakerRows, localSpeaker.status, localSpeaker.name, ::thisTvRow)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val queueList: StateFlow<QueueList?> = speaker.queueList
 
     val noSpeakerMessage: StateFlow<Int> = combine(speaker.speakersLoaded, speaker.speakers) { loaded, listed ->

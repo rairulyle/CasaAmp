@@ -12,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -23,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private const val PAGE = 100
+private const val TAB_REST = 251L
 
 private val SERVER = ServerInfo("srv", "2.10.16", 65, "Home")
 
@@ -66,12 +68,10 @@ class LibraryViewModelTest {
     @Test
     fun eachKindHasItsOwnList() = runTest(dispatcher) {
         val viewModel = viewModel()
-        assertEquals(LibraryKind.ARTISTS, viewModel.selectedKind.value)
         assertTab(LibraryKind.ARTISTS, itemsOf(LibraryKind.ARTISTS, 0, 24), viewModel.tab.value)
 
         viewModel.select(LibraryKind.ALBUMS)
-        runCurrent()
-        assertEquals(LibraryKind.ALBUMS, viewModel.selectedKind.value)
+        advanceTimeBy(TAB_REST)
         assertTab(LibraryKind.ALBUMS, itemsOf(LibraryKind.ALBUMS, 0, 60), viewModel.tab.value)
         assertEquals(listOf(Triple(LibraryKind.ARTISTS, 0, PAGE), Triple(LibraryKind.ALBUMS, 0, PAGE)), library.calls)
     }
@@ -80,16 +80,16 @@ class LibraryViewModelTest {
     fun switchingKindsKeepsEachListsItems() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.select(LibraryKind.TRACKS)
-        runCurrent()
+        advanceTimeBy(TAB_REST)
         viewModel.loadMore()
         runCurrent()
 
         viewModel.select(LibraryKind.ARTISTS)
-        runCurrent()
+        advanceTimeBy(TAB_REST)
         assertTab(LibraryKind.ARTISTS, itemsOf(LibraryKind.ARTISTS, 0, 24), viewModel.tab.value)
 
         viewModel.select(LibraryKind.TRACKS)
-        runCurrent()
+        advanceTimeBy(TAB_REST)
         assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 0, 200), viewModel.tab.value)
         assertEquals(3, library.calls.size)
     }
@@ -145,6 +145,40 @@ class LibraryViewModelTest {
 
         session.value = ready(3)
         runCurrent()
+        assertEquals(2, library.calls.size)
+    }
+
+    @Test
+    fun aTabLoadsOnlyOnceFocusRestsOnIt() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.select(LibraryKind.ALBUMS)
+        advanceTimeBy(249)
+        assertEquals(LibraryKind.ALBUMS, viewModel.tab.value.kind)
+        assertEquals(listOf(Triple(LibraryKind.ARTISTS, 0, PAGE)), library.calls)
+
+        advanceTimeBy(2)
+        assertEquals(listOf(Triple(LibraryKind.ARTISTS, 0, PAGE), Triple(LibraryKind.ALBUMS, 0, PAGE)), library.calls)
+    }
+
+    @Test
+    fun crossingTabsQuicklyLoadsOnlyWhereFocusRests() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        listOf(LibraryKind.ALBUMS, LibraryKind.PLAYLISTS, LibraryKind.TRACKS).forEach {
+            viewModel.select(it)
+            advanceTimeBy(100)
+        }
+        advanceTimeBy(TAB_REST)
+        assertEquals(listOf(LibraryKind.ARTISTS, LibraryKind.TRACKS), library.calls.map { it.first })
+    }
+
+    @Test
+    fun openingATabLoadsAtOnce() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.select(LibraryKind.ALBUMS)
+        viewModel.open(LibraryKind.ALBUMS)
+        runCurrent()
+        assertTab(LibraryKind.ALBUMS, itemsOf(LibraryKind.ALBUMS, 0, 60), viewModel.tab.value)
+        advanceTimeBy(TAB_REST)
         assertEquals(2, library.calls.size)
     }
 }

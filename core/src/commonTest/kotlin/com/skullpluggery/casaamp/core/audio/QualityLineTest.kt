@@ -56,11 +56,13 @@ class QualityLineTest {
         assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_24_96, outputQuality = AudioQuality.LOSSLESS), "living", "living", null, PROVIDERS)!!.tier)
     }
 
-    @Test fun withoutTheServersRatingTheStreamFormatDecides() {
-        assertEquals(QualityTier.HI_RES, qualityLineOf(stream(FLAC_24_96, withChain = false), "living", "living", null, PROVIDERS)!!.tier)
-        assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_16_44, playerIds = listOf("patio")), "living", "living", null, PROVIDERS)!!.tier)
-        val unrated = stream(FLAC_24_96, inputQuality = AudioQuality.UNKNOWN)
-        assertEquals(QualityTier.HI_RES, qualityLineOf(unrated, "living", "living", null, PROVIDERS)!!.tier)
+    @Test fun noTierWithoutTheServersRatingOfThisSpeakersPath() {
+        val noChain = qualityLineOf(stream(FLAC_24_96, withChain = false), "living", "living", null, PROVIDERS)!!
+        assertNull(noChain.tier)
+        assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000), noChain.format)
+        assertNull(qualityLineOf(stream(FLAC_16_44, playerIds = listOf("patio")), "living", "living", null, PROVIDERS)!!.tier)
+        val unrated = stream(FLAC_24_96, inputQuality = AudioQuality.HI_RES, outputQuality = AudioQuality.UNKNOWN)
+        assertNull(qualityLineOf(unrated, "living", "living", null, PROVIDERS)!!.tier)
     }
 
     @Test fun aGroupedSpeakersTierIsItsOwnPaths() {

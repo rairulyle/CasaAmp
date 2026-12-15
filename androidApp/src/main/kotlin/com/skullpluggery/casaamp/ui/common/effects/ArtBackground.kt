@@ -58,6 +58,7 @@ private const val SOFT_PX = 320
 private const val BLUR_PASSES = 3
 private const val BLUR_RADIUS_FRACTION = 0.08f
 private const val SMOOTH_RADIUS = 4
+private const val CHANNELS = 4
 private const val CROSSFADE_MILLIS = 600
 private const val DIM_MILLIS = 500
 private const val DRIFT_PERIOD_NANOS = 40_000_000_000L
@@ -211,29 +212,33 @@ private object SoftenArt : Transformation() {
     }
 }
 
-/* One horizontal and one vertical box pass with edge pixels repeated; three in a row approach a gaussian. */
+/* One horizontal and one vertical box pass with edge pixels repeated; three in a row approach a gaussian.
+   Plain loops: this runs over every pixel of every pass, and a lambda or range iterator per pixel would
+   allocate about a million objects per track change. */
 internal fun boxBlur(pixels: IntArray, width: Int, height: Int, radius: Int): IntArray {
+    val sums = IntArray(CHANNELS)
     val horizontal = IntArray(pixels.size)
-    (0 until height).forEach { y -> blurLine(pixels, horizontal, start = y * width, step = 1, length = width, radius = radius) }
+    for (y in 0 until height) blurLine(pixels, horizontal, y * width, 1, width, radius, sums)
     val result = IntArray(pixels.size)
-    (0 until width).forEach { x -> blurLine(horizontal, result, start = x, step = width, length = height, radius = radius) }
+    for (x in 0 until width) blurLine(horizontal, result, x, width, height, radius, sums)
     return result
 }
 
-private fun blurLine(source: IntArray, target: IntArray, start: Int, step: Int, length: Int, radius: Int) {
+private fun blurLine(source: IntArray, target: IntArray, start: Int, step: Int, length: Int, radius: Int, sums: IntArray) {
     val window = 2 * radius + 1
-    val at = { i: Int -> source[start + i.coerceIn(0, length - 1) * step] }
-    val sums = IntArray(4)
-    (-radius..radius).forEach { i -> addChannels(sums, at(i), 1) }
-    (0 until length).forEach { i ->
-        target[start + i * step] = (0 until 4).fold(0) { argb, c -> argb or ((sums[c] + window / 2) / window shl (24 - 8 * c)) }
-        addChannels(sums, at(i - radius), -1)
-        addChannels(sums, at(i + radius + 1), 1)
+    sums.fill(0)
+    for (i in -radius..radius) addChannels(sums, source[start + i.coerceIn(0, length - 1) * step], 1)
+    for (i in 0 until length) {
+        var argb = 0
+        for (c in 0 until CHANNELS) argb = argb or ((sums[c] + window / 2) / window shl (24 - 8 * c))
+        target[start + i * step] = argb
+        addChannels(sums, source[start + (i - radius).coerceIn(0, length - 1) * step], -1)
+        addChannels(sums, source[start + (i + radius + 1).coerceIn(0, length - 1) * step], 1)
     }
 }
 
 private fun addChannels(sums: IntArray, argb: Int, sign: Int) {
-    (0 until 4).forEach { c -> sums[c] += sign * ((argb ushr (24 - 8 * c)) and 0xFF) }
+    for (c in 0 until CHANNELS) sums[c] += sign * ((argb ushr (24 - 8 * c)) and 0xFF)
 }
 
 internal fun previewArt(from: Int, to: Int): ImageBitmap {

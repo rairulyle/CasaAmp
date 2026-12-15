@@ -43,6 +43,13 @@ internal fun failureMessage(error: Exception): PlaybackMessage = PlaybackMessage
     tone = MessageTone.Error,
 )
 
+@StringRes
+internal fun noSpeakerMessage(loaded: Boolean, noneListed: Boolean, waitingForOwn: Boolean): Int = when {
+    !loaded || waitingForOwn -> R.string.speakers_connecting
+    noneListed -> R.string.mini_no_speakers
+    else -> R.string.mini_no_speaker_available
+}
+
 data class ThisTvRow(val name: String, @StringRes val status: Int)
 
 /* This TV's own row stands in for its listed row whenever that one cannot be used and the local
@@ -76,13 +83,10 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker, private val localS
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val queueList: StateFlow<QueueList?> = speaker.queueList
 
-    val noSpeakerMessage: StateFlow<Int> = combine(speaker.speakersLoaded, speaker.speakers) { loaded, listed ->
-        when {
-            !loaded -> R.string.speakers_connecting
-            listed.isEmpty() -> R.string.mini_no_speakers
-            else -> R.string.mini_no_speaker_available
-        }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, R.string.speakers_connecting)
+    val noSpeakerMessage: StateFlow<Int> =
+        combine(speaker.speakersLoaded, speaker.speakers, speaker.waitingForOwn) { loaded, listed, waiting ->
+            noSpeakerMessage(loaded, listed.isEmpty(), waiting)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, R.string.speakers_connecting)
 
     private val _message = MutableStateFlow<PlaybackMessage?>(null)
     val message: StateFlow<PlaybackMessage?> = _message.asStateFlow()

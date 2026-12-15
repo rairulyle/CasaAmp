@@ -34,4 +34,12 @@ class PlaybackMessageTest {
         assertEquals(PlaybackMessage(R.string.playback_failed, MessageTone.Error), failureMessage(MaException(1, "boom")))
         assertEquals(PlaybackMessage(R.string.playback_not_connected, MessageTone.Error), failureMessage(NotConnectedException()))
     }
+
+    @Test
+    fun waitingForThisTvShowsConnecting() {
+        assertEquals(R.string.speakers_connecting, noSpeakerMessage(loaded = true, noneListed = false, waitingForOwn = true))
+        assertEquals(R.string.speakers_connecting, noSpeakerMessage(loaded = false, noneListed = true, waitingForOwn = false))
+        assertEquals(R.string.mini_no_speakers, noSpeakerMessage(loaded = true, noneListed = true, waitingForOwn = false))
+        assertEquals(R.string.mini_no_speaker_available, noSpeakerMessage(loaded = true, noneListed = false, waitingForOwn = false))
+    }
 }

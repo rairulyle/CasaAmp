@@ -49,6 +49,11 @@ class ModelsTest {
         assertNull(player.currentMedia)
     }
 
+    @Test fun aPlaylistCarriesItsOwner() {
+        assertEquals("dev", maJson.decodeFromString<MediaItem>(Fixtures.PLAYLIST_SUMMARY).owner)
+        assertEquals("", maJson.decodeFromString<MediaItem>(Fixtures.ARTIST_SUMMARY).owner)
+    }
+
     @Test fun oneBadElementIsSkipped() {
         val list = parse("[${Fixtures.KITCHEN}, 42, {\"name\":\"no id\"}, ${Fixtures.PATIO}]")
         assertEquals(listOf("kitchen", "patio"), decodeList<Player>(list).map { it.playerId })

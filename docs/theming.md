@@ -15,7 +15,7 @@ So a new theme is a new `ThemeSpec` and nothing else. It needs no change to a sc
 ```mermaid
 flowchart LR
     spec["ThemeSpec<br/>(core, Themes.all)"] --> theme["CasaTheme<br/>(theme module)"]
-    art["Current track's artwork<br/>(one small load per track)"] --> theme
+    art["Artwork in view<br/>(the hero's on Home and Library,<br/>the playing track's elsewhere;<br/>one small load per change)"] --> theme
     effects["Reduce effects<br/>(the viewer's setting)"] --> theme
     theme --> colors["CasaTheme.colors<br/>roles + derived fills"]
     theme --> shapes["CasaTheme.shapes"]
@@ -29,7 +29,7 @@ flowchart LR
     nowplaying --> screens
 ```
 
-`CasaTheme` wraps the whole app. It loads the current track's artwork once per track at 80 px, off the main thread. That one load gives the soft image behind the screens, the brightness behind now playing's title, and, for a theme whose palette follows the artwork, that palette itself.
+`CasaTheme` wraps the whole app. It loads the artwork in view once per change at 80 px, off the main thread. On Home and Library that is the hero's, the item focus has rested on (see `docs/superpowers/specs/2026-12-15-tv-browse-layout.md`); everywhere else it is the playing track's. That one load gives the soft image behind the screens, the brightness behind now playing's title, and, for a theme whose palette follows the artwork, that palette itself.
 
 The viewer chooses a theme in Settings, on the Theme row: OK opens the list of `Themes.all` in place, and choosing one applies it at once. The choice is stored as the theme's id in the preference `theme`. An id the app does not know, or no choice yet, draws the default theme, Dynamic, and Settings shows Dynamic as current. For scripted runs, debug builds can also set the id from a computer: `adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme dynamic` (see "Debug switches" in `docs/dev-server.md`). Changing the theme keeps the screen, the back stack, open panels and the loaded artwork. Focus stays where it was, with one exception: on now playing with the controls shown, a change between the cover and the record replaces the arrangement, so focus moves to the new arrangement's play button. With a panel open, focus stays in the panel, and closing it returns focus to the button that opened it, in whichever arrangement is shown.
 
@@ -40,7 +40,7 @@ The viewer chooses a theme in Settings, on the Theme row: OK opens the list of `
 | `id` | lower-case text, unique in `Themes.all` | Nothing visible. It is what the app stores to remember the choice. |
 | `name` | text | The theme's name for people, on the Theme row in Settings and in its list of themes. |
 | `palette` | `ThemePalette.Fixed(colors)` or `ThemePalette.FromArtwork(fallbackSeed)` | Every colour role (see "Colour roles"). |
-| `surface` | `SurfaceStyle.GLASS`, `SurfaceStyle.TONAL` | Side panels, the open side rail, the mini-player and the now-playing buttons, and the fill of every button, chip and placeholder. |
+| `surface` | `SurfaceStyle.GLASS`, `SurfaceStyle.TONAL` | Side panels, the top bar's compact player and the now-playing buttons, and the fill of every button, chip and placeholder. |
 | `backdrop` | `BackdropStyle.ARTWORK`, `BackdropStyle.TONAL` | What sits behind every signed-in screen. |
 | `nowPlaying` | `NowPlayingStyle.COVER`, `NowPlayingStyle.VINYL` | How the artwork is shown on now playing, and the arrangement that goes with it. |
 | `shapes` | `ThemeShapes(cardDp, artDp, panelDp)`, whole dp | How round things are. |
@@ -48,11 +48,11 @@ The viewer chooses a theme in Settings, on the Theme row: OK opens the list of `
 ### Palette
 
 - **`Fixed(colors)`**: the theme gives all twelve roles itself, as ARGB numbers in a `ThemeColors`. The colours never change.
-- **`FromArtwork(fallbackSeed)`**: the colours follow the music. The app takes a seed colour from the current track's artwork and builds the Material 3 dark scheme for it. It uses Google's Material colour utilities, through MaterialKolor's port (`com.materialkolor:material-color-utilities`).
+- **`FromArtwork(fallbackSeed)`**: the colours follow the music. The app takes a seed colour from the artwork in view and builds the Material 3 dark scheme for it. It uses Google's Material colour utilities, through MaterialKolor's port (`com.materialkolor:material-color-utilities`).
   - **The seed.** The 80 px artwork is quantised to at most 128 colours. The seed is the colour a viewer would name as the cover's: only clearly coloured clusters count (tone 10 to 97, and a chroma of at least 16 up to tone 40, falling to 8 from tone 80, so the colour cast of printed blacks, paper whites and greys do not count while a pale pastel keeps its tint), clusters within 15° of hue count together as one colour, each weighs its share of the cover times its chroma (capped at 40, so a small vivid logo cannot outweigh a large softer area), and the heaviest colour wins. A cover where no colour covers 2% of it (black, white or grey artwork) gets a grey seed at its most common tone, so a neutral palette; so does an empty or fully transparent one. The pixels are sorted before quantising, so the same image always gives the same seed.
   - **The scheme.** A colourful seed gets the "tonal spot" scheme. A grey seed (chroma below 5) gets the monochrome scheme, so grey artwork gives a neutral palette instead of an invented hue.
   - **The roles** come from the scheme: `background` ← surface, `surface` ← surfaceContainer, `surfaceFocused` ← surfaceContainerHigh, `text` ← onSurface, `textSecondary` ← onSurfaceVariant, `textTertiary` ← the neutral-variant palette at tone 70, `accent` ← primary, `focus` ← primary, `outline` ← outlineVariant, `track` ← onSurface at 25%, `error` ← error, `scrim` ← scrim at 55%. Material's own outline (tone 60) is meant for borders; as text on a raised fill it falls below 4.5:1, so tertiary text takes tone 70, and the raised fill is the high container rather than the highest.
-  - **When it changes.** The scheme is built with the artwork, in the same load, off the main thread. The palette changes once per track, in one step, when the new track's artwork has been read. While the next track's artwork loads, the previous palette stays. With no artwork, or before the first artwork is read, the palette comes from `fallbackSeed`. A tonal backdrop fades to its new gradient over 600 ms; text, icons and surfaces switch at once.
+  - **When it changes.** The scheme is built with the artwork, in the same load, off the main thread. The palette changes once per change of the artwork in view (a new track; on Home and Library, a new item once focus has rested on it), in one step, when the new artwork has been read. While the next artwork loads, the previous palette stays. With no artwork, or before the first artwork is read, the palette comes from `fallbackSeed`. A tonal backdrop fades to its new gradient over 600 ms; text, icons and surfaces switch at once.
 
 ### Surface style
 
@@ -60,15 +60,15 @@ Surfaces come in kinds, and each style draws each kind its own way.
 
 | Kind | Where | `GLASS` | `TONAL` |
 |---|---|---|---|
-| Panel | the side panels (queue, speakers), the open side rail | frosted: the backdrop's own soft image again, lined up with the backdrop behind the panel, under a dark tint, so it hides what lies behind it as a blur would. Nothing is blurred live. A hairline `outline` edge. | a solid `surface` fill with a hairline `outline` edge |
-| Bar | the mini-player | `fill` (not frosted: it sits over the backdrop only) with an `outline` edge | `fill` with an `outline` edge |
+| Panel | the side panels (queue, speakers) | frosted: the backdrop's own soft image again, lined up with the backdrop behind the panel, under a dark tint, so it hides what lies behind it as a blur would. Nothing is blurred live. A hairline `outline` edge. | a solid `surface` fill with a hairline `outline` edge |
+| Bar | the compact player in the top bar | `fill` (not frosted: it sits over the backdrop only) with an `outline` edge | `fill` with an `outline` edge |
 | Control | the backing of each now-playing button | a dark translucent backing, `scrim` made opaque at 22%, with an `outline` edge, under a translucent button | nothing: the filled button is the whole control |
 
-The fills of buttons, chips, the text field, skeleton placeholders and the selected rail item follow the surface style too (see `fill` and `fillFocused` under "Colours the app derives").
+The fills of buttons, chips, the text field, skeleton placeholders and the top bar's current destination follow the surface style too (see `fill` and `fillFocused` under "Colours the app derives").
 
 ### Backdrop style
 
-- **`ARTWORK`**: the current track's artwork, softened on the CPU once per track and scaled up, under a left-to-right shade. It is darker while browsing than on now playing. It does not move: on the TV box every frame of a drifting backdrop took longer than a frame lasts. It crossfades over 600 ms when the track changes. With no artwork it is a neutral gradient of the palette.
+- **`ARTWORK`**: the artwork in view, softened on the CPU once per track and scaled up, under a left-to-right shade. It is darker while browsing than on now playing. It does not move: on the TV box every frame of a drifting backdrop took longer than a frame lasts. It crossfades over 600 ms when the artwork in view changes. With no artwork it is a neutral gradient of the palette.
 - **`TONAL`**: a vertical gradient from a dark tone in the accent's hue at the top (tone 16, chroma at most 24) to `background` at the bottom, so the music's colour reaches the whole screen. It never moves. It fades to the new gradient over 600 ms when the palette changes.
 
 ### Now-playing style
@@ -80,9 +80,9 @@ The fills of buttons, chips, the text field, skeleton placeholders and the selec
 
 | Field | Used for |
 |---|---|
-| `cardDp` | media cards, track and queue rows, the mini-player, the text field, settings rows, skeleton placeholders |
+| `cardDp` | media cards, track and queue rows, the compact player, the text field, settings rows, skeleton placeholders |
 | `artDp` | the artwork on an album or playlist page, and the placeholder on now playing when nothing plays |
-| `panelDp` | the two outer corners of a side panel, and of the open side rail (mirrored) |
+| `panelDp` | the two outer corners of a side panel |
 
 Buttons, chips and the speaker pill are always fully round.
 
@@ -93,17 +93,17 @@ Every role is an ARGB number. "Must contrast with" is the rule a palette has to 
 | Role | What it is for | Where the app uses it | Must contrast with |
 |---|---|---|---|
 | `background` | the darkest tone of the theme | the Connect screen's fill, the bottom of a tonal backdrop, the base of an artwork backdrop's shade, TV Material's background | text roles: 4.5:1; `accent`, `focus`: 3:1 |
-| `surface` | panels, one step above the background | side panels and the open rail (tonal; glass only until the backdrop is first painted), the mini-player's message chip, the start of an artwork backdrop's gradient when there is no artwork | text roles: 4.5:1; `accent`, `focus`: 3:1 |
+| `surface` | panels, one step above the background | side panels (tonal; glass only until the backdrop is first painted), the message chip, the start of an artwork backdrop's gradient when there is no artwork | text roles: 4.5:1; `accent`, `focus`: 3:1 |
 | `surfaceFocused` | a step above `surface` | under tonal surfaces, the resting fill of every button, chip and placeholder (`fill`), and the tone the focused fill steps up from; under glass surfaces it is not drawn | text roles: 4.5:1 |
 | `text` | primary text and icons | titles, row names, button icons, the played part and thumb of the progress bar, focused labels | every fill text can sit on (see "Contrast"): 4.5:1 |
 | `textSecondary` | secondary text | subtitles, times, artist lines, unselected chips | every fill text can sit on: 4.5:1 |
 | `textTertiary` | the quietest text and icons | track numbers and durations in rows, hints and the empty text field, disabled items, placeholder icons, the dimmed speaker label | every fill text can sit on: 4.5:1 |
-| `accent` | "this is the one playing" and "on" | the playing dot in the mini-player, the current queue item, the selected speaker, shuffle and repeat when on | `background`, `surface`, `fill`, the top of a tonal backdrop: 3:1 |
+| `accent` | "this is the one playing" and "on" | the playing dot on the speaker button, the current queue item, the selected speaker, shuffle and repeat when on | `background`, `surface`, `fill`, the top of a tonal backdrop: 3:1 |
 | `focus` | the focus ring | the ring around the focused card, row, button and progress bar | `background`, `surface`, `fill`, the top of a tonal backdrop: 3:1 |
-| `outline` | hairline edges | the edge of panels, of the mini-player and its speaker pill, and of glass controls | decorative, no minimum |
+| `outline` | hairline edges | the edge of panels, of the compact player and of glass controls | decorative, no minimum |
 | `track` | the unplayed part of a bar | the progress bar's track, the speakers' volume bar, the quality badge's border | decorative, no minimum |
-| `error` | errors | the Connect screen's error, error messages in the mini-player and panels | `background`, `surface`: 4.5:1 |
-| `scrim` | dimming behind an overlay | behind a side panel and the open rail, the play glyph on a card; made opaque, the text shade on an artwork backdrop and TV Material's scrim | — |
+| `error` | errors | the Connect screen's error, error messages in the message chip and panels | `background`, `surface`: 4.5:1 |
+| `scrim` | dimming behind an overlay | behind a side panel, the play glyph on a card; made opaque, the text shade on an artwork backdrop and TV Material's scrim | — |
 
 `background`, `surface`, `surfaceFocused`, `text`, `accent`, `focus` and `error` must be opaque. `textSecondary`, `textTertiary`, `outline`, `track` and `scrim` may be translucent; Glass uses white and black at reduced opacity.
 
@@ -113,7 +113,7 @@ A theme does not set these. The theme module derives them from the roles and the
 
 | Colour | Under `GLASS` | Under `TONAL` |
 |---|---|---|
-| `fill`: resting fill of buttons, chips, the text field, placeholders, the selected rail item, the current queue row | `text` at 8% | `surfaceFocused` |
+| `fill`: resting fill of buttons, chips, the text field, placeholders, the top bar's current destination, the current queue row | `text` at 8% | `surfaceFocused` |
 | `fillFocused`: the same when focused | `text` at 16% | the accent's hue, its chroma capped at 24, seven tones lighter than `surfaceFocused` |
 
 Lyrics are drawn in `text`: the current line opaque, the lines next to it at 55% where that keeps 4.5:1 over the lightest point of the backdrop behind the lyrics (more over a bright cover), the lines further away at 30%.
@@ -184,7 +184,7 @@ Android TV has no wallpaper colours to follow, so the palette follows the music,
 3. With a fixed palette, write a `ThemeColors` and check its contrast (see "Contrast"). With `FromArtwork`, choose a fallback seed; the contrast of artwork palettes is already tested.
 4. Add the spec to `Themes.all`. It then renders everywhere, and is listed in Settings, with no other change. Its line in that list shows only the name until a description is added in `themeDescription` (`androidApp/.../ui/tv/settings/ThemeSetting.kt`) and `strings.xml`.
 5. Run `./gradlew :core:jvmTest :theme:testDebugUnitTest`. `ThemesTest` checks that ids are unique and lower case and that fixed palettes keep the opaque roles opaque.
-6. Look at it on the emulator, choosing it in Settings (or with the debug switch, `--es theme <id>`): Home, an album page, now playing with the controls shown, a side panel, the open rail and the mini-player, over a very bright, a very dark and a missing artwork.
+6. Look at it on the emulator, choosing it in Settings (or with the debug switch, `--es theme <id>`): Home, an album page, now playing with the controls shown, a side panel, the top bar, and Home with an item under focus (the hero), over a very bright, a very dark and a missing artwork.
 
 Any combination of the field values works. The test `ThemeMappingTest.aFourthThemeNeedsOnlyASpec` maps a theme that combines a palette from the artwork with glass surfaces, the artwork backdrop and the record, and every role comes out set.
 
@@ -217,7 +217,8 @@ A TV box has little GPU to spare, and a dropped frame is a failure. On the owner
 - **The artwork backdrop is one opaque image.** The shade and the dim level are baked into it once per track, off the main thread, one image for now playing and one for browsing; only the half-second ease between them draws both. Nothing is drawn over it.
 - **No offscreen layer at rest.** The cover's fade is baked into its image once per track. Lists fade their cut edge by painting what is behind them over it (`fadingIntoBackground`), not through a layer. The window has no background under Compose. The record keeps one cached layer for its grooves and sheen: it never changes while the record turns, so it costs one image draw, as a baked bitmap would.
 - **At rest, keep redraws to the progress bar.** Neither backdrop moves, so at rest nothing else redraws. The record turns while music plays.
-- **The artwork is read once per track**, at 80 px, off the main thread. The backdrop, the title's shade and the palette share that one load, and the palette's scheme is built there too.
-- **A palette from the artwork changes once per track.** Every colour reader then recomposes once; the colours are provided apart from the spec and shapes, so a reader of those alone does not. Animating colours instead would recompose the whole screen on every frame, so only what is drawn without recomposing (the tonal backdrop) fades.
+- **The hero is one image.** On Home and Library the focused item's artwork is loaded at 512 px only after focus has rested on it for 350 ms, so moving along a shelf loads nothing. Its fade toward the left and the bottom, and a shade under the top bar as strong as the bar's dimmest text needs, are baked into the image once per item, off the main thread: a frame draws it as one image of about a third of the screen over the opaque backdrop. As the first row scrolls away it fades through a layer that only scales that one image's alpha. When it changes, the old and new images crossfade for 600 ms, as the backdrop does at the same time, so for that half-second the screen has the backdrop's two images and the hero's two (under two full-screen draws together); with "reduce effects" both switch at once.
+- **The artwork in view is read once per change**, at 80 px, off the main thread. The backdrop, the title's shade and the palette share that one load, and the palette's scheme is built there too.
+- **A palette from the artwork changes once per change of the artwork in view**, at most once per settled focus. Every colour reader then recomposes once; the colours are provided apart from the spec and shapes, so a reader of those alone does not. Animating colours instead would recompose the whole screen on every frame, so only what is drawn without recomposing (the tonal backdrop) fades.
 - **Lyrics redraw only when the line changes:** a line's size changes at once and only its brightness and the list's position ease, over 300 ms (nothing eases with motion off). Nothing is drawn between lines, and no lyric line is blurred or drawn offscreen.
 - **What costs frames:** the record's turning, and track-change crossfades (600 ms each). A new theme that only picks from the existing values adds no new cost.

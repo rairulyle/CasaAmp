@@ -32,6 +32,8 @@ private fun resultsFor(query: String) = SearchResults(
     radio = emptyList(),
 )
 
+private fun answered(query: String) = Loadable.Ready(SearchAnswer(query, resultsFor(query)))
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModelTest {
     private val dispatcher = StandardTestDispatcher()
@@ -69,7 +71,7 @@ class SearchViewModelTest {
 
         advanceTimeBy(2)
         assertEquals(listOf("lan"), calls)
-        assertEquals(Loadable.Ready(resultsFor("lan")), viewModel.results.value)
+        assertEquals(answered("lan"), viewModel.results.value)
     }
 
     @Test
@@ -90,11 +92,29 @@ class SearchViewModelTest {
         val viewModel = viewModel()
         type(viewModel, "lan")
         advanceUntilIdle()
-        assertEquals(Loadable.Ready(resultsFor("lan")), viewModel.results.value)
+        assertEquals(answered("lan"), viewModel.results.value)
 
         type(viewModel, "")
         assertNull(viewModel.results.value)
         advanceUntilIdle()
+        assertEquals(listOf("lan"), calls)
+    }
+
+    @Test
+    fun clearingDuringASearchCancelsIt() = runTest(dispatcher) {
+        answer = { query ->
+            delay(2_000)
+            resultsFor(query)
+        }
+        val viewModel = viewModel()
+        type(viewModel, "lan")
+        advanceTimeBy(500)
+        assertEquals(Loadable.Loading, viewModel.results.value)
+
+        type(viewModel, "")
+        assertNull(viewModel.results.value)
+        advanceUntilIdle()
+        assertNull(viewModel.results.value)
         assertEquals(listOf("lan"), calls)
     }
 
@@ -112,10 +132,10 @@ class SearchViewModelTest {
 
         type(viewModel, "lant")
         advanceTimeBy(501)
-        assertEquals(Loadable.Ready(resultsFor("lant")), viewModel.results.value)
+        assertEquals(answered("lant"), viewModel.results.value)
 
         advanceUntilIdle()
-        assertEquals(Loadable.Ready(resultsFor("lant")), viewModel.results.value)
+        assertEquals(answered("lant"), viewModel.results.value)
         assertEquals(listOf("lan", "lant"), calls)
     }
 
@@ -141,7 +161,7 @@ class SearchViewModelTest {
         assertEquals(Loadable.Loading, viewModel.results.value)
 
         advanceUntilIdle()
-        assertEquals(Loadable.Ready(resultsFor("lan")), viewModel.results.value)
+        assertEquals(answered("lan"), viewModel.results.value)
         assertEquals(listOf("lan", "lan", "lan"), calls)
     }
 }

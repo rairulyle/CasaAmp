@@ -21,13 +21,15 @@ import kotlinx.coroutines.launch
 private const val TYPING_PAUSE_MILLIS = 400L
 private const val MIN_QUERY_LENGTH = 2
 
+data class SearchAnswer(val query: String, val results: SearchResults)
+
 class SearchViewModel(private val search: suspend (String) -> SearchResults) : ViewModel() {
     constructor(library: LibraryRepository) : this({ library.search(it) })
 
     val query = TextFieldState()
 
-    private val _results = MutableStateFlow<Loadable<SearchResults>?>(null)
-    val results: StateFlow<Loadable<SearchResults>?> = _results.asStateFlow()
+    private val _results = MutableStateFlow<Loadable<SearchAnswer>?>(null)
+    val results: StateFlow<Loadable<SearchAnswer>?> = _results.asStateFlow()
 
     private val retries = MutableStateFlow(0)
 
@@ -44,7 +46,7 @@ class SearchViewModel(private val search: suspend (String) -> SearchResults) : V
                 }
                 if (!retrying) delay(TYPING_PAUSE_MILLIS)
                 _results.value = Loadable.Loading
-                _results.value = attempt { search(text) }?.let { Loadable.Ready(it) } ?: Loadable.Failed
+                _results.value = attempt { search(text) }?.let { Loadable.Ready(SearchAnswer(text, it)) } ?: Loadable.Failed
             }
         }
     }

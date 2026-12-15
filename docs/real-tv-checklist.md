@@ -28,7 +28,7 @@ Use a **debug** build: release builds keep every log line out of logcat.
 
 ## 2. Start the session log
 
-Run these once, in their own terminal, and leave the last one running until step 28.
+Run these once, in their own terminal, and leave the last one running until step 29.
 
 ```sh
 adb logcat -G 16M
@@ -248,7 +248,26 @@ A reverse proxy that does not pass `/sendspin` (only if you reach Music Assistan
 2. Play a track with plain (unsynced) lyrics that are longer than the screen. Expected: the text moves up in steps of a line as the track plays, and the screen stays smooth between steps.
 3. With the controls hidden, press OK. Expected: the play button is a full circle at once, while the controls fade in and after, and stays one until you move away from it.
 
-## 27. Frame timing with the perf build
+## 27. Sound: what this TV asks for and plays
+
+1. `adb shell am force-stop com.skullpluggery.casaamp`, open CasaAmp, and as the first play after the start, play a FLAC album at 44.1 kHz on this TV.
+2. Expected: the music starts within two seconds of pressing play, and it does not pause or show a message.
+3. Expected in the log, in this order:
+   - `CasaAmp.Output` `output 48000 Hz, 16 bit, verified=true`
+   - `CasaAmp.Speaker` `request PCM 16 bit at 48000 Hz`
+   - `Sendspin.AudioPipeline` `Stream start: gen=1`
+   - `Sendspin.AudioTrackSink` `AudioTrack opened: 48000Hz 2ch 16bit`
+   - `Sendspin.AudioScheduler` `First audio: gen=1 setupMs=...`, with `setupMs` under 2000 and `lateDrops=0`
+4. Failure: `setupMs` over 2000, `Correction late` or `Audio loop gap` lines in the first seconds, or a pause. Note the `clock=` value of the `First audio` line, and count the `concurrent copying GC` lines from the `art` tag in the same seconds.
+5. In Music Assistant, open this TV's player and look at what it streams. Expected: PCM at 48 kHz and 16 bits for the 44.1 kHz track, so the server made the one resample. If the receiver shows the incoming format, it shows PCM 48 kHz.
+6. Set CasaAmp's volume for this TV to 80, then back to 100. Expected: no click and no gap.
+7. Turn the output matching off (debug and perf builds only):
+   `adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --ez match_output false`
+   Expected: a short break while the speaker reconnects, then the same track as FLAC. The log shows `request FLAC 24 bit at 48000/44100 Hz` and `AudioTrack opened: 44100Hz 2ch 24bit`, which is the behaviour from before this change. Turn it back on with `--ez match_output true`, and the log shows `request PCM 16 bit at 48000 Hz` again.
+8. If a FLAC stream's decoder fails (matching off): the log shows `restarting this TV's stream: decoder failed`, and the music comes back at the same place within a few seconds with no message. A second failure within 30 seconds pauses the TV with "This TV had trouble playing this stream. Paused."
+9. If you prefer FLAC over the network at 48 kHz, Music Assistant can do it on its own: turn the matching off (step 7). Then, in Music Assistant's advanced settings for this TV's player, choose the preferred Sendspin format FLAC 48 kHz, or set the flow mode sample rate to 48000. The server then resamples to 48 kHz, and Android's mixer reduces the 24 bits to 16 itself, without dither. CasaAmp never changes these server settings.
+
+## 28. Frame timing with the perf build
 
 The perf build is the release build (R8, shrunk, the libraries' baseline profiles) signed with the debug key and with the app's logs. It has the app's own id, so it installs over the owner's copy and keeps his sign-in, his library and his speaker's identity. The timing script only moves focus and opens pages; it never plays, pauses or skips anything.
 
@@ -258,7 +277,7 @@ The perf build is the release build (R8, shrunk, the libraries' baseline profile
 4. From the repository's root, run `sh scripts/tv-frames.sh <tv serial> com.skullpluggery.casaamp | tee tv-frames.txt`. It drives along a Home shelf and down, opens Library through the rail and an artist's page from its grid, goes back to Home through the rail, and, only when the app's player has a track, opens now playing from the mini-player, rests, reveals the controls and leaves. It checks before every key that the app is in front and stops otherwise. `drawn-in` is the time from the leg's first frame to its last: for a leg that opens a page, how long the page took to be fully drawn.
 5. Expected: every leg's `p50` under 17 ms, browsing and now playing alike; `gpu-p50` is the graphics chip's share of a frame. The release build measured before plan 5's graphics work had 66% janky frames, a median of 29 ms and a 90th percentile of 61 ms. Failure: a leg over 17 ms at the median. Keep `tv-frames.txt`.
 
-## 28. Wrap up
+## 29. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`

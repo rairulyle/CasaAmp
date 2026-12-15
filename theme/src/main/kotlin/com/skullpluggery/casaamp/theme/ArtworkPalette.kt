@@ -14,6 +14,9 @@ private const val MAX_COLORS = 128
 private const val TRACK_ALPHA = 0x40
 private const val SCRIM_ALPHA = 0x8C
 
+/* Material's outline (tone 60) is for borders: as text it falls below 4.5:1 on a raised container. */
+private const val TERTIARY_TEXT_TONE = 70
+
 /* Below this chroma a colour reads as grey; Score drops such colours for the same reason. */
 private const val NEUTRAL_CHROMA = 5.0
 
@@ -38,10 +41,10 @@ internal fun artworkPalette(seed: Int): ThemeColors {
     return ThemeColors(
         background = scheme.surface,
         surface = scheme.surfaceContainer,
-        surfaceFocused = scheme.surfaceContainerHighest,
+        surfaceFocused = scheme.surfaceContainerHigh,
         text = scheme.onSurface,
         textSecondary = scheme.onSurfaceVariant,
-        textTertiary = scheme.outline,
+        textTertiary = scheme.neutralVariantPalette.tone(TERTIARY_TEXT_TONE),
         accent = scheme.primary,
         focus = scheme.primary,
         outline = scheme.outlineVariant,

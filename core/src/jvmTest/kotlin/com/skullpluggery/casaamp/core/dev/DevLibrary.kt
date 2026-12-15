@@ -9,7 +9,13 @@ import kotlinx.serialization.json.put
 import java.security.MessageDigest
 import kotlin.random.Random
 
-internal data class Format(val contentType: String, val sampleRate: Int, val bitDepth: Int)
+internal data class Format(
+    val contentType: String,
+    val sampleRate: Int,
+    val bitDepth: Int,
+    val bitRate: Int = 0,
+    val codecType: String = contentType,
+)
 
 private val formats = listOf(Format("flac", 44_100, 16), Format("flac", 48_000, 24), Format("flac", 96_000, 24))
 private val radioFormat = Format("mp3", 44_100, 16)

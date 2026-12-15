@@ -159,9 +159,10 @@ class DevWorld(
 
     fun items(queueId: String, limit: Int, offset: Int): JsonArray = synchronized(lock) {
         val queue = queues[queueId] ?: return@synchronized JsonArray(emptyList())
+        val playing = outputPlayerIds(speakers.getValue(queueId))
         JsonArray(
             queue.items.withIndex().drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0))
-                .map { (index, item) -> itemJson(queue.queueId, item, index) },
+                .map { (index, item) -> itemJson(queue.queueId, item, index, playing.takeIf { index == queue.currentIndex }) },
         )
     }
 

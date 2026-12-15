@@ -143,7 +143,7 @@ internal fun queueJson(queue: Queue, owner: Speaker): JsonObject {
         put("elapsed_time_last_updated", queue.lastUpdated)
         put("playback_speed", 1.0)
         put("state", queue.state.wire)
-        put("current_item", current?.let { itemJson(queue.queueId, it, queue.currentIndex!!) } ?: JsonNull)
+        put("current_item", current?.let { itemJson(queue.queueId, it, queue.currentIndex!!, outputPlayerIds(owner)) } ?: JsonNull)
         put("next_item", next?.let { itemJson(queue.queueId, it, nextIndex) } ?: JsonNull)
         putJsonArray("sources") {}
         put("flow_mode", false)
@@ -154,14 +154,17 @@ internal fun queueJson(queue: Queue, owner: Speaker): JsonObject {
     }
 }
 
-internal fun itemJson(queueId: String, item: Item, index: Int) = buildJsonObject {
+/* As on the real server, only the item that plays carries its processing chain, listed under [playerIds]. */
+internal fun outputPlayerIds(owner: Speaker): List<String> = (listOf(owner.playerId) + owner.groupMembers).distinct()
+
+internal fun itemJson(queueId: String, item: Item, index: Int, playerIds: List<String>? = null) = buildJsonObject {
     val media = item.media
     put("queue_id", queueId)
     put("queue_item_id", item.queueItemId)
     put("name", if (media is Track) "${media.artist.name} - ${media.name}" else media.name)
     put("duration", media.duration)
     put("sort_index", index)
-    put("streamdetails", streamDetailsJson(media))
+    put("streamdetails", streamDetailsJson(media, playerIds))
     put("media_item", fullJson(media))
     put("image", media.art?.let(::artJson) ?: JsonNull)
     put("index", index)
@@ -169,10 +172,11 @@ internal fun itemJson(queueId: String, item: Item, index: Int) = buildJsonObject
     putJsonObject("extra_attributes") {}
 }
 
-private fun streamDetailsJson(media: Playable) = buildJsonObject {
-    put("provider", LIBRARY)
+private fun streamDetailsJson(media: Playable, playerIds: List<String>?) = buildJsonObject {
+    val stream = streamOf(media)
+    put("provider", stream.provider)
     put("item_id", media.itemId)
-    put("audio_format", audioFormatJson(media.format))
+    put("audio_format", audioFormatJson(stream.source))
     put("media_type", media.mediaType)
     put("stream_type", if (media is Radio) "icy" else "custom")
     put("duration", media.duration)
@@ -182,17 +186,18 @@ private fun streamDetailsJson(media: Playable) = buildJsonObject {
     put("loudness_album", JsonNull)
     put("prefer_album_loudness", false)
     put("target_loudness", JsonNull)
+    put("audio_processing", playerIds?.let(stream::chainJson) ?: JsonNull)
     put("stream_title", JsonNull)
 }
 
-private fun audioFormatJson(format: Format?) = buildJsonObject {
+internal fun audioFormatJson(format: Format?) = buildJsonObject {
     put("content_type", format?.contentType ?: "?")
-    put("codec_type", format?.contentType ?: "?")
+    put("codec_type", format?.codecType ?: "?")
     put("sample_rate", format?.sampleRate ?: 44_100)
     put("bit_depth", format?.bitDepth ?: 16)
     put("channels", 2)
     put("output_format_str", format?.contentType ?: "?")
-    put("bit_rate", 0)
+    put("bit_rate", format?.bitRate ?: 0)
 }
 
 internal fun artJson(art: Art) = buildJsonObject {
@@ -231,14 +236,14 @@ internal fun summaryJson(item: LibraryItem): JsonElement = buildJsonObject {
     putIdentity(item)
     put("available", true)
     put("favorite", false)
-    putJsonArray("provider_mappings") { add(providerMappingJson(item)) }
+    putJsonArray("provider_mappings") { mappingsJson(item).forEach(::add) }
     putJsonObject("metadata") { item.art?.let { art -> putJsonArray("images") { add(artJson(art)) } } }
     putDetails(item, ::relatedMappingJson)
 }.withoutNulls()
 
 internal fun fullJson(item: LibraryItem, deep: Boolean = false, position: Int? = null): JsonObject = buildJsonObject {
     putIdentity(item)
-    putJsonArray("provider_mappings") { add(providerMappingJson(item)) }
+    putJsonArray("provider_mappings") { mappingsJson(item).forEach(::add) }
     put("metadata", metadataJson(item))
     put("favorite", false)
     put("position", position)
@@ -276,21 +281,27 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
     }
 }
 
-private fun providerMappingJson(item: LibraryItem) = buildJsonObject {
-    val domain = when (item) {
-        is Playlist -> "builtin"
-        is Radio -> "radiobrowser"
-        else -> "filesystem_local"
+private fun mappingsJson(item: LibraryItem): List<JsonObject> {
+    val mappings = when (item) {
+        is Track -> mappingsOf(item)
+        is Album -> listOf(Mapping(FILES, item.format))
+        is Radio -> listOf(Mapping(RADIO, item.format))
+        is Playlist -> listOf(Mapping(PLAYLISTS, Format("?", 44_100, 16)))
+        is Artist, is Podcast -> listOf(Mapping(FILES, Format("?", 44_100, 16)))
     }
-    put("item_id", item.itemId)
-    put("provider_domain", domain)
-    put("provider_instance", "$domain--dev")
-    put("available", true)
-    put("in_library", true)
-    put("is_unique", JsonNull)
-    put("audio_format", audioFormatJson((item as? Playable)?.format ?: (item as? Album)?.format))
-    put("url", JsonNull)
-    put("details", JsonNull)
+    return mappings.map { mapping ->
+        buildJsonObject {
+            put("item_id", item.itemId)
+            put("provider_domain", mapping.domain)
+            put("provider_instance", mapping.instance)
+            put("available", true)
+            put("in_library", true)
+            put("is_unique", JsonNull)
+            put("audio_format", audioFormatJson(mapping.format))
+            put("url", JsonNull)
+            put("details", JsonNull)
+        }
+    }
 }
 
 private val emptyMetadataKeys = listOf(

@@ -8,7 +8,7 @@ import kotlin.test.assertNull
 class ThemeDescriptionTest {
     @Test
     fun theShippedThemesHaveDescriptions() {
-        listOf(Themes.glass, Themes.vinyl, Themes.materialYou).forEach { assertNotNull(themeDescription(it.id), it.id) }
+        listOf(Themes.glass, Themes.vinyl, Themes.dynamic).forEach { assertNotNull(themeDescription(it.id), it.id) }
     }
 
     @Test

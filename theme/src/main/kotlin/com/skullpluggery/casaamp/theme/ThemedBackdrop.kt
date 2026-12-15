@@ -65,16 +65,17 @@ private val shadeAlphas = floatArrayOf(0.05f, 0.42f, 0.5f)
 fun ThemedBackdrop(dim: Float, drifting: Boolean, modifier: Modifier = Modifier) {
     val effects = LocalEffects.current
     val blurSource = LocalBackdropSource.current?.let { modifier.hazeSource(it) } ?: modifier
-    when (CasaTheme.spec.backdrop) {
-        BackdropStyle.ARTWORK -> {
-            val artwork = LocalArtwork.current
-            ArtBackdrop(
-                art = artwork.backdrop,
-                dim = dim,
-                drifting = backdropDrifts(drifting, artwork, effects.motion),
-                modifier = blurSource,
-            )
-        }
+    val artwork = LocalArtwork.current
+    val backdrop = CasaTheme.spec.backdrop
+    // Held whatever the style, so switching to an artwork theme shows the loaded image at once.
+    val layers = rememberArtLayers(artwork.backdrop, crossfade = backdrop == BackdropStyle.ARTWORK)
+    when (backdrop) {
+        BackdropStyle.ARTWORK -> ArtBackdrop(
+            layers = layers,
+            dim = dim,
+            drifting = backdropDrifts(drifting, artwork, effects.motion),
+            modifier = blurSource,
+        )
         BackdropStyle.TONAL -> TonalBackdrop(blurSource)
     }
 }
@@ -96,10 +97,15 @@ private fun TonalBackdrop(modifier: Modifier) {
 }
 
 @Composable
-internal fun ArtBackdrop(art: ImageBitmap?, dim: Float, drifting: Boolean = false, modifier: Modifier = Modifier) {
-    val colors = CasaTheme.colors
+internal fun rememberArtLayers(art: ImageBitmap?, crossfade: Boolean = true): ArtLayers {
     val layers = remember { ArtLayers() }
-    LaunchedEffect(art) { layers.show(art) }
+    LaunchedEffect(art) { layers.show(art, crossfade) }
+    return layers
+}
+
+@Composable
+internal fun ArtBackdrop(layers: ArtLayers, dim: Float, drifting: Boolean = false, modifier: Modifier = Modifier) {
+    val colors = CasaTheme.colors
     val dimLevel by animateFloatAsState(dim, tween(DIM_MILLIS), label = "backgroundDim")
     val drift = rememberDriftPhase(drifting)
     Box(modifier = modifier.fillMaxSize()) {
@@ -145,13 +151,19 @@ private fun shadeOver(shade: Color, dim: Float): Brush = Brush.horizontalGradien
 /* At most two images are alive: the one fading in and the one under it. A change during a fade keeps
    whichever of the two shows more. */
 @Stable
-private class ArtLayers {
+internal class ArtLayers {
     var below by mutableStateOf<ImageBitmap?>(null)
     var above by mutableStateOf<ImageBitmap?>(null)
     val fade = Animatable(1f)
 
-    suspend fun show(next: ImageBitmap?) {
+    suspend fun show(next: ImageBitmap?, crossfade: Boolean) {
         if (next === above) return
+        if (!crossfade) {
+            below = null
+            above = next
+            fade.snapTo(1f)
+            return
+        }
         if (fade.value >= 0.5f) below = above
         above = next
         fade.snapTo(0f)
@@ -239,16 +251,16 @@ private fun addChannels(sums: IntArray, argb: Int, sign: Int) {
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ArtBackgroundBrightPreview() = ArtBackdrop(art = previewArt(0xFFF4C0, 0x7FD8FF), dim = 0.35f)
+private fun ArtBackgroundBrightPreview() = ArtBackdrop(rememberArtLayers(previewArt(0xFFF4C0, 0x7FD8FF)), dim = 0.35f)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ArtBackgroundDarkPreview() = ArtBackdrop(art = previewArt(0x1A0B2E, 0x3B1020), dim = 0.35f)
+private fun ArtBackgroundDarkPreview() = ArtBackdrop(rememberArtLayers(previewArt(0x1A0B2E, 0x3B1020)), dim = 0.35f)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ArtBackgroundBrowsePreview() = ArtBackdrop(art = previewArt(0xF97316, 0x312E81), dim = 0.7f)
+private fun ArtBackgroundBrowsePreview() = ArtBackdrop(rememberArtLayers(previewArt(0xF97316, 0x312E81)), dim = 0.7f)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ArtBackgroundNoArtPreview() = ArtBackdrop(art = null, dim = 0.35f)
+private fun ArtBackgroundNoArtPreview() = ArtBackdrop(rememberArtLayers(null), dim = 0.35f)

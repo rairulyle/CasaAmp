@@ -194,6 +194,22 @@ class MaSessionTest {
         advanceTimeBy(60_000); assertEquals(1, server.openCount)
     }
 
+    @Test fun accessTokenFollowsSignInAndSignOut() = runTest {
+        val session = newSession()
+        server.acceptLogin(); server.on("auth/logout") { Reply.Ok(null) }; session.start()
+        assertNull(session.accessToken())
+        session.signIn(URL, "dev", "pw")
+        assertEquals("tok-1", session.accessToken())
+        assertFalse(session.state.value.toString().contains("tok-1"))
+        session.signOut()
+        assertNull(session.accessToken())
+
+        store.save(StoredSession(URL, "dev", "tok-2"))
+        val resumed = newSession()
+        resumed.start(); runCurrent()
+        assertEquals("tok-2", resumed.accessToken())
+    }
+
     @Test fun startWithoutTokenOffersPrefill() = runTest {
         val session = newSession()
         store.save(StoredSession(URL, "dev", null)); session.start(); runCurrent()

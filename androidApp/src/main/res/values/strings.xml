@@ -37,6 +37,22 @@
     <string name="action_retry">Retry</string>
     <string name="action_play_next">Play next</string>
     <string name="action_add_to_queue">Add to queue</string>
+    <string name="item_kind_artist">Artist</string>
+    <string name="item_kind_album">Album</string>
+    <string name="item_kind_playlist">Playlist</string>
+    <string name="item_albums">Albums</string>
+    <string name="item_tracks">Tracks</string>
+    <string name="item_failed">Couldn\'t load these tracks.</string>
+    <string name="item_albums_failed">Couldn\'t load the albums.</string>
+    <string name="item_no_tracks">Nothing to play here.</string>
+    <plurals name="item_track_count">
+        <item quantity="one">%d track</item>
+        <item quantity="other">%d tracks</item>
+    </plurals>
+    <plurals name="item_album_count">
+        <item quantity="one">%d album</item>
+        <item quantity="other">%d albums</item>
+    </plurals>
     <string name="card_playlist">Playlist</string>
     <string name="card_radio">Radio</string>
     <string name="playback_pick_speaker">Pick a speaker first.</string>

@@ -37,6 +37,7 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
+import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
@@ -49,6 +50,8 @@ import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
 import com.skullpluggery.casaamp.ui.tv.frame.MiniPlayer
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
+import com.skullpluggery.casaamp.ui.tv.item.ItemActions
+import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
 import com.skullpluggery.casaamp.ui.tv.library.LibraryScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
@@ -60,6 +63,7 @@ import com.skullpluggery.casaamp.ui.tv.panels.SpeakersPanel
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 private const val TRANSITION_MILLIS = 220
 
@@ -158,7 +162,7 @@ private fun SignedInNavigation(
             entry<Destination.Home> { framed(Destination.Home) { HomeRoute(playback, navigate) } }
             entry<Destination.Search> { framed(Destination.Search) { TitleOnlyScreen(stringResource(R.string.search_title)) } }
             entry<Destination.Library> { framed(Destination.Library) { LibraryRoute(playback, navigate) } }
-            entry<Destination.Item> { framed(it) { TitleOnlyScreen(it.name) } }
+            entry<Destination.Item> { framed(it) { ItemRoute(it, playback, navigate) } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute() } }
             entry<Destination.NowPlaying> {
                 NowPlayingRoute(
@@ -222,7 +226,7 @@ private fun openOrPlay(item: MediaItem, playback: PlaybackViewModel, onNavigate:
     when (item.mediaType) {
         MediaType.TRACK, MediaType.RADIO -> playback.playMedia(listOf(item.uri), defaultPlayOption(item.mediaType))
         MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST ->
-            onNavigate(Destination.Item(item.mediaType, item.itemId, item.provider, item.name, item.art?.proxyId))
+            onNavigate(Destination.Item(item.mediaType, item.itemId, item.provider, item.name, item.uri, item.art?.proxyId))
         MediaType.FOLDER, MediaType.UNKNOWN -> Unit
     }
 }
@@ -260,6 +264,34 @@ private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) 
         onItem = { item -> openOrPlay(item, playback, onNavigate) },
         trackActions = rememberTrackActions(playback),
     )
+}
+
+@Composable
+private fun ItemRoute(destination: Destination.Item, playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
+    val viewModel = koinViewModel<ItemViewModel> { parametersOf(destination) }
+    val header by viewModel.header.collectAsStateWithLifecycle()
+    val tracks by viewModel.tracks.collectAsStateWithLifecycle()
+    val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val trackActions = rememberTrackActions(playback)
+    val uri = destination.uri
+    val actions = remember(playback, viewModel, trackActions) {
+        ItemActions(
+            play = { playback.playMedia(listOf(uri), PlayOption.REPLACE) },
+            playNext = { playback.playMedia(listOf(uri), PlayOption.NEXT) },
+            addToQueue = { playback.playMedia(listOf(uri), PlayOption.ADD) },
+            playTrack = { track ->
+                if (destination.mediaType == MediaType.ARTIST) {
+                    playback.playMedia(listOf(track.uri), PlayOption.PLAY)
+                } else {
+                    playback.playMedia(listOf(uri), PlayOption.REPLACE, startItem = track.uri)
+                }
+            },
+            openAlbum = { album -> openOrPlay(album, playback, onNavigate) },
+            retry = viewModel::retry,
+            track = trackActions,
+        )
+    }
+    ItemScreen(header = header, tracks = tracks, albums = albums, baseUrl = rememberBaseUrl(), actions = actions)
 }
 
 @Composable

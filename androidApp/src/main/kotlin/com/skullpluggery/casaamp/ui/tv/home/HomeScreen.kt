@@ -54,7 +54,7 @@ fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaI
             repeat(SKELETON_SHELVES) { SkeletonShelf(title = null) }
         }
         Loadable.Failed -> ScreenMessage(stringResource(R.string.home_failed)) {
-            CasaPill(text = stringResource(R.string.home_retry), onClick = onRetry)
+            CasaPill(text = stringResource(R.string.action_retry), onClick = onRetry)
         }
         is Loadable.Ready ->
             if (rows.value.isEmpty()) ScreenMessage(stringResource(R.string.home_empty)) else Shelves(rows.value, baseUrl, onItem)

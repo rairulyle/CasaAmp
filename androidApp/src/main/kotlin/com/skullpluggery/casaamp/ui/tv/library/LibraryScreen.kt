@@ -108,6 +108,7 @@ fun LibraryScreen(
     tab: LibraryTab,
     baseUrl: String,
     onSelect: (LibraryKind) -> Unit,
+    onOpen: (LibraryKind) -> Unit,
     onLoadMore: () -> Unit,
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
@@ -127,7 +128,9 @@ fun LibraryScreen(
     ) {
         LibraryTabs(
             selected = tab.kind,
+            contentFocusable = tab.page.items.isNotEmpty() || tab.page.failed,
             onSelect = onSelect,
+            onOpen = onOpen,
             modifier = Modifier.onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Tabs }.focusRequester(tabsFocus),
         )
         Box(
@@ -152,7 +155,13 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun LibraryTabs(selected: LibraryKind, onSelect: (LibraryKind) -> Unit, modifier: Modifier) {
+private fun LibraryTabs(
+    selected: LibraryKind,
+    contentFocusable: Boolean,
+    onSelect: (LibraryKind) -> Unit,
+    onOpen: (LibraryKind) -> Unit,
+    modifier: Modifier,
+) {
     val selectedFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     Row(
@@ -166,7 +175,10 @@ private fun LibraryTabs(selected: LibraryKind, onSelect: (LibraryKind) -> Unit, 
             CasaPill(
                 text = stringResource(kind.label),
                 selected = kind == selected,
-                onClick = { focusManager.moveFocus(FocusDirection.Down) },
+                onClick = {
+                    onOpen(kind)
+                    if (contentFocusable) focusManager.moveFocus(FocusDirection.Down)
+                },
                 modifier = Modifier
                     .onFocusChanged { if (it.isFocused) onSelect(kind) }
                     .then(if (kind == selected) Modifier.focusRequester(selectedFocus) else Modifier),
@@ -376,7 +388,7 @@ private fun previewTab(kind: LibraryKind, items: List<MediaItem>, loading: Boole
 private fun LibraryPreview(tab: LibraryTab) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
-            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onLoadMore = {}, onItem = {}, trackActions = previewTrackActions)
+            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onItem = {}, trackActions = previewTrackActions)
         }
     }
 }

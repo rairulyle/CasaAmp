@@ -255,6 +255,7 @@ private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) 
         tab = tab,
         baseUrl = rememberBaseUrl(),
         onSelect = viewModel::select,
+        onOpen = viewModel::open,
         onLoadMore = viewModel::loadMore,
         onItem = { item -> openOrPlay(item, playback, onNavigate) },
         trackActions = rememberTrackActions(playback),

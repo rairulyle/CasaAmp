@@ -55,4 +55,22 @@ class PreferencesTest {
         settings.putString("theme", "from-a-later-version")
         assertEquals("from-a-later-version", Preferences(settings).theme.value)
     }
+
+    @Test fun openNowPlayingOnPlayDefaultsOnAndIsStored() {
+        val preferences = Preferences(settings)
+        assertEquals(true, preferences.openNowPlayingOnPlay.value)
+        preferences.setOpenNowPlayingOnPlay(false)
+        assertEquals(false, preferences.openNowPlayingOnPlay.value)
+        assertEquals(false, settings.getBooleanOrNull("open_now_playing_on_play"))
+        assertEquals(false, Preferences(settings).openNowPlayingOnPlay.value)
+    }
+
+    @Test fun showNowPlayingWhenIdleDefaultsOnAndIsStored() {
+        val preferences = Preferences(settings)
+        assertEquals(true, preferences.showNowPlayingWhenIdle.value)
+        preferences.setShowNowPlayingWhenIdle(false)
+        assertEquals(false, preferences.showNowPlayingWhenIdle.value)
+        assertEquals(false, settings.getBooleanOrNull("now_playing_when_idle"))
+        assertEquals(false, Preferences(settings).showNowPlayingWhenIdle.value)
+    }
 }

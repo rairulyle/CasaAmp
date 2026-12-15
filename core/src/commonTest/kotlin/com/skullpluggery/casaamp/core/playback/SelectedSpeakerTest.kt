@@ -41,6 +41,7 @@ private const val ATTIC_DISABLED = """{"player_id":"attic","name":"Attic","enabl
 private const val AIRPLAY_PROTOCOL = """{"player_id":"proto","name":"Bedroom AirPlay","type":"protocol"}"""
 private const val DEN = """{"player_id":"den","name":"Den"}"""
 private const val CELLAR_UNAVAILABLE = """{"player_id":"cellar","name":"Cellar","available":false}"""
+private const val STUDIO_PRIVATE_SHOWN = """{"player_id":"studio","name":"Studio","private":true,"hide_in_ui":false}"""
 
 private val LIVING_IDLE = Fixtures.LIVING_ROOM.replace("\"playback_state\":\"playing\"", "\"playback_state\":\"idle\"")
 private val LIVING_LEADING_KITCHEN = Fixtures.LIVING_ROOM
@@ -144,6 +145,12 @@ class SelectedSpeakerTest {
         val speaker = speaker()
         assertEquals(listOf("kitchen", "living", "patio"), speaker.speakers.value.map { it.playerId })
         assertFalse(speaker.speakers.value.last().available)
+    }
+
+    @Test fun aPrivatePlayerThatIsNotHiddenIsListed() = runTest {
+        playersJson = players(Fixtures.PLAYERS.removeSurrounding("[", "]"), STUDIO_PRIVATE_SHOWN)
+        val speaker = speaker()
+        assertEquals(listOf("kitchen", "living", "patio", "studio"), speaker.speakers.value.map { it.playerId })
     }
 
     @Test fun defaultsToStoredThenPlayingThenFirstAvailable() = runTest {

@@ -27,6 +27,7 @@ class LyricsRepositoryTest {
     private val server = FakeMaServer()
     private val sent = mutableListOf<Pair<String, JsonObject?>>()
     private val tracks = mutableMapOf<String, String>()
+    private var baseUrl = "https://music.example.com"
     private var lookup: Reply = Reply.Ok(JsonArray(listOf(JsonNull, JsonNull)))
 
     init {
@@ -44,7 +45,7 @@ class LyricsRepositoryTest {
     private suspend fun TestScope.repository(): LyricsRepository {
         val signedIn = signedIn(server)
         runCurrent()
-        return LyricsRepository(signedIn.client, StandardTestDispatcher(testScheduler))
+        return LyricsRepository(signedIn.client, { baseUrl }, StandardTestDispatcher(testScheduler))
     }
 
     private fun commands() = sent.map { it.first }
@@ -99,6 +100,31 @@ class LyricsRepositoryTest {
         lookup = Reply.Ok(maJson.parseToJsonElement("""[null, "[00:01.00]at last"]"""))
         assertEquals(Lyrics.Synced(listOf(LyricLine(1_000, "at last"))), repository.lyrics("1", "library"))
         assertEquals(5, commands().size)
+    }
+
+    @Test fun lyricsAreNotSharedBetweenServers() = runTest {
+        tracks["1"] = trackJson("1", """{"lrc_lyrics":"[00:01.00]home server"}""")
+        val repository = repository()
+        assertEquals(Lyrics.Synced(listOf(LyricLine(1_000, "home server"))), repository.lyrics("1", "library"))
+        baseUrl = "https://other.example.com"
+        tracks["1"] = trackJson("1", """{"lrc_lyrics":"[00:02.00]other server"}""")
+        assertEquals(Lyrics.Synced(listOf(LyricLine(2_000, "other server"))), repository.lyrics("1", "library"))
+        baseUrl = "https://music.example.com"
+        assertEquals(Lyrics.Synced(listOf(LyricLine(1_000, "home server"))), repository.lyrics("1", "library"))
+        assertEquals(2, commands().size)
+    }
+
+    @Test fun theCacheKeepsOnlyTheMostRecentTracks() = runTest {
+        (1..101).forEach { tracks["$it"] = trackJson("$it", """{"lrc_lyrics":"[00:01.00]track $it"}""") }
+        val repository = repository()
+        (1..100).forEach { repository.lyrics("$it", "library") }
+        repository.lyrics("1", "library")
+        assertEquals(100, commands().size)
+        repository.lyrics("101", "library")
+        repository.lyrics("1", "library")
+        assertEquals(101, commands().size)
+        repository.lyrics("2", "library")
+        assertEquals(102, commands().size)
     }
 
     @Test fun notConnectedGivesNone() = runTest {

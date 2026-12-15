@@ -16,15 +16,22 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
+private const val CACHED_TRACKS = 100
+
 private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 
-class LyricsRepository(private val client: MaClient, private val decoding: CoroutineDispatcher = Dispatchers.Default) {
+class LyricsRepository(
+    private val client: MaClient,
+    private val baseUrl: () -> String,
+    private val decoding: CoroutineDispatcher = Dispatchers.Default,
+) {
     private val lock = Mutex()
-    private val cache = mutableMapOf<String, Lyrics>()
+    private val cache = LinkedHashMap<String, Lyrics>()
 
+    /* Item ids are the server's own database ids, so the same id on another server is another track. */
     suspend fun lyrics(itemId: String, provider: String): Lyrics {
-        val key = "$provider/$itemId"
-        lock.withLock { cache[key] }?.let { return it }
+        val key = "${baseUrl()}/$provider/$itemId"
+        lock.withLock { cache.remove(key)?.also { cache[key] = it } }?.let { return it }
         val found = try {
             fetch(itemId, provider)
         } catch (_: MaException) {
@@ -32,7 +39,10 @@ class LyricsRepository(private val client: MaClient, private val decoding: Corou
         } catch (_: NotConnectedException) {
             return Lyrics.None
         }
-        lock.withLock { cache[key] = found }
+        lock.withLock {
+            cache[key] = found
+            if (cache.size > CACHED_TRACKS) cache.remove(cache.keys.first())
+        }
         return found
     }
 

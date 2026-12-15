@@ -369,7 +369,7 @@ class DevServerTest {
             QueueItem.serializer(),
             itemJson("q", Item("i", library.tracks.single { it.itemId == "$trackId" }), 0, listOf("p")),
         ).streamDetails!!
-        fun path(trackId: Int, local: LocalStage? = null) = audioPathOf(stream(trackId), setOf("p"), local, names)!!
+        fun path(trackId: Int, local: LocalStage? = null) = audioPathOf(stream(trackId), "p", "p", local, names)!!
         fun reasons(trackId: Int) = path(trackId).deductions.map { it.reason }
 
         assertEquals(null, path(1).score)
@@ -390,7 +390,7 @@ class DevServerTest {
         assertEquals(listOf(DeductionReason.LOSSY_SOURCE), reasons(10))
         assertEquals(null, stream(11).audioProcessing)
         val radio = maJson.decodeFromJsonElement(QueueItem.serializer(), itemJson("q", Item("r", library.radios.first()), 0, listOf("p")))
-        assertEquals(listOf(DeductionReason.LOSSY_SOURCE_LOW), audioPathOf(radio.streamDetails, setOf("p"), null, names)!!.deductions.map { it.reason })
+        assertEquals(listOf(DeductionReason.LOSSY_SOURCE_LOW), audioPathOf(radio.streamDetails, "p", "p", null, names)!!.deductions.map { it.reason })
     }
 
     @Test

@@ -107,7 +107,7 @@ Debug builds of the app (not release builds) have a receiver that sets the displ
 adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme vinyl --ez reduce_effects false
 ```
 
-- `theme`: the id of the theme to use (`glass` or `vinyl`, see `core/.../core/theme/Themes.kt`). An unknown id is stored as given and draws the default theme.
+- `theme`: the id of the theme to use (`glass`, `vinyl` or `material-you`, see `core/.../core/theme/Themes.kt` and `docs/theming.md`). An unknown id is stored as given and draws the default theme.
 - `reduce_effects`: no live blur and no background drift.
 
 Either extra may be left out. The change applies at once and is saved like a setting.

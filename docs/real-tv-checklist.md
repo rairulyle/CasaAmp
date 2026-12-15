@@ -242,7 +242,13 @@ A reverse proxy that does not pass `/sendspin` (only if you reach Music Assistan
 2. Expected: still playing after an hour, without drops, through every track change.
 3. Failure: it stopped at some point. Note when the sound stopped; the log around that time says why (`pausing this TV: ...`, `service foreground=false`, `Sendspin.ConnectionSupervisor` lines).
 
-## 26. Wrap up
+## 26. Now playing: lyrics and the controls
+
+1. Play a track with synced lyrics and open now playing (Glass, then Vinyl). Watch a few line changes. Expected: each new line takes the centre without a stutter in the turning record (Vinyl) or the progress bar.
+2. Play a track with plain (unsynced) lyrics that are longer than the screen. Expected: the text moves up in steps of a line as the track plays, and the screen stays smooth between steps.
+3. With the controls hidden, press OK. Expected: the play button is a full circle at once, while the controls fade in and after, and stays one until you move away from it.
+
+## 27. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`

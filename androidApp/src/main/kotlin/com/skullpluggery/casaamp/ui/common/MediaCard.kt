@@ -221,13 +221,6 @@ fun Modifier.bleedToEnd(bleed: Dp) = layout { measurable, constraints ->
     layout(constraints.maxWidth, placeable.height) { placeable.place(0, 0) }
 }
 
-/* Where a shelf's cards start below its top: a fixed title height keeps it exact whatever the font metrics. */
-@Composable
-fun mediaShelfCardTop(): Dp = shelfTitleHeight() + CasaSpace.control
-
-@Composable
-private fun shelfTitleHeight(): Dp = with(LocalDensity.current) { CasaType.rowTitle.lineHeight.toDp() }
-
 @Composable
 private fun ShelfTitle(title: String) {
     Text(
@@ -236,7 +229,7 @@ private fun ShelfTitle(title: String) {
         color = CasaColors.text,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(horizontal = CasaSpace.control).height(shelfTitleHeight()),
+        modifier = Modifier.padding(horizontal = CasaSpace.control),
     )
 }
 
@@ -255,10 +248,8 @@ fun SkeletonShelf(title: String?, modifier: Modifier = Modifier, cardWidth: Dp =
         if (title != null) {
             ShelfTitle(title)
         } else {
-            Box(
-                modifier = Modifier.padding(horizontal = CasaSpace.control).height(shelfTitleHeight()),
-                contentAlignment = Alignment.CenterStart,
-            ) {
+            Box(modifier = Modifier.padding(horizontal = CasaSpace.control), contentAlignment = Alignment.CenterStart) {
+                Text(text = "", style = CasaType.rowTitle)
                 Box(modifier = Modifier.size(skeletonTitleWidth, CasaSpace.large * 0.75f).background(CasaColors.glass, CasaSpace.cardShape))
             }
         }

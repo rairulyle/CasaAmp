@@ -51,10 +51,10 @@ internal fun textShadeFor(artLuminance: Float, text: Color, shade: Color): Float
 }
 
 /* No artwork needs no shade; artwork not read yet is shaded as if it were white. */
-internal fun textShadeOf(artwork: ArtworkStatus, text: Color, shade: Color): Float = when (artwork) {
+internal fun textShadeOf(artwork: ArtworkStatus, text: Color, shade: Color, centred: Boolean = false): Float = when (artwork) {
     ArtworkStatus.None -> 0f
     is ArtworkStatus.Loading -> textShadeFor(1f, text, shade)
-    is ArtworkStatus.Loaded -> textShadeFor(artwork.look.textLuminance, text, shade)
+    is ArtworkStatus.Loaded -> textShadeFor(if (centred) artwork.look.centredTextLuminance else artwork.look.textLuminance, text, shade)
 }
 
 /* The colour the shade's strength is worked out against. Over the darkened artwork the shade is black; over a
@@ -81,7 +81,7 @@ fun TextShade(modifier: Modifier = Modifier, centred: Boolean = false) {
     val colors = CasaTheme.colors
     val backdrop = CasaTheme.spec.backdrop
     val shade = textShadeColor(backdrop, colors)
-    val strength by animateFloatAsState(textShadeOf(LocalArtwork.current, colors.textSecondary, shade), tween(EASE_MILLIS), label = "textShade")
+    val strength by animateFloatAsState(textShadeOf(LocalArtwork.current, colors.textSecondary, shade, centred), tween(EASE_MILLIS), label = "textShade")
     val tones = when (backdrop) {
         BackdropStyle.ARTWORK -> null
         BackdropStyle.TONAL -> tonalTones(colors)

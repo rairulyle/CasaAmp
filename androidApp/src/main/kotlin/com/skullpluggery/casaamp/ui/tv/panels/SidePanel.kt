@@ -28,15 +28,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -47,6 +42,7 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.SurfaceKind
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.ThemedSurface
+import com.skullpluggery.casaamp.theme.fadingIntoBackground
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 
@@ -132,18 +128,11 @@ fun Modifier.fadingEdges(top: Boolean, bottom: Boolean): Modifier =
     if (!top && !bottom) {
         this
     } else {
-        graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-            drawContent()
-            val fade = fadeLength.toPx() / size.height
-            drawRect(
-                brush = Brush.verticalGradient(
-                    0f to if (top) Color.Transparent else Color.Black,
-                    fade to Color.Black,
-                    1f - fade to Color.Black,
-                    1f to if (bottom) Color.Transparent else Color.Black,
-                ),
-                blendMode = BlendMode.DstIn,
-            )
+        fadingIntoBackground(inPanel = true) {
+            clipRect { this@fadingIntoBackground.drawContent() }
+            val fade = fadeLength.toPx()
+            if (top) fadeBand(0f, fade, topAlpha = 1f, bottomAlpha = 0f)
+            if (bottom) fadeBand(size.height - fade, size.height, topAlpha = 0f, bottomAlpha = 1f)
         }
     }
 

@@ -14,6 +14,7 @@ import io.music_assistant.sendspin.api.PlayerState
 import io.music_assistant.sendspin.api.SendspinPlayer
 import io.music_assistant.sendspin.api.StopCause
 import io.music_assistant.sendspin.api.VolumeControl
+import io.music_assistant.sendspin.api.WarningCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -227,7 +228,8 @@ class LocalSpeaker(
                     StopCause.ServerEnded, StopCause.Cleared, StopCause.Disabled -> Unit
                 }
             }
-            is PlayerEvent.PlaybackStarted, is PlayerEvent.Warning -> Unit
+            is PlayerEvent.Warning -> if (event.code is WarningCode.DecoderFailed) probe.clear()
+            is PlayerEvent.PlaybackStarted -> Unit
         }
     }
 

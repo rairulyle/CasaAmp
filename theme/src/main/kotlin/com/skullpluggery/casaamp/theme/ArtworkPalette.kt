@@ -5,10 +5,10 @@ import com.materialkolor.quantize.QuantizerCelebi
 import com.materialkolor.scheme.DynamicScheme
 import com.materialkolor.scheme.SchemeMonochrome
 import com.materialkolor.scheme.SchemeTonalSpot
-import com.materialkolor.score.Score
 import com.skullpluggery.casaamp.core.theme.ThemeColors
 import com.skullpluggery.casaamp.core.theme.ThemePalette
 import com.skullpluggery.casaamp.core.theme.ThemeSpec
+import kotlin.math.abs
 
 private const val MAX_COLORS = 128
 private const val TRACK_ALPHA = 0x40
@@ -17,17 +17,42 @@ private const val SCRIM_ALPHA = 0x8C
 /* Material's outline (tone 60) is for borders: as text it falls below 4.5:1 on a raised container. */
 private const val TERTIARY_TEXT_TONE = 70
 
-/* Below this chroma a colour reads as grey; Score drops such colours for the same reason. */
+/* Below this chroma a colour reads as grey. */
 private const val NEUTRAL_CHROMA = 5.0
 
-/* The artwork's theme colour, as Android picks one from a wallpaper: quantise, then score by how much of the
-   image a hue covers and how colourful it is. Artwork with no usable colour gives its most common grey. */
+/* Below this chroma, or outside these tones, a colour reads as black, white or grey on a cover: the near-blacks
+   of a print carry a faint hue cast that must not count as the cover's colour. */
+private const val COLOURFUL_CHROMA = 16.0
+private const val DARKEST_COLOURFUL_TONE = 10.0
+private const val LIGHTEST_COLOURFUL_TONE = 97.0
+
+/* Past this chroma a colour counts no more, so a small vivid logo cannot outweigh a large area of a softer colour. */
+private const val CHROMA_CAP = 40.0
+private const val HUE_REACH = 15.0
+private const val MEANINGFUL_SHARE = 0.02
+
+private class Cluster(val argb: Int, val share: Double) {
+    val hct: Hct = Hct.fromInt(argb)
+    val colourful = hct.chroma >= COLOURFUL_CHROMA && hct.tone in DARKEST_COLOURFUL_TONE..LIGHTEST_COLOURFUL_TONE
+    val weight = share * minOf(hct.chroma, CHROMA_CAP)
+}
+
+/* The colour a viewer would name as the cover's: the hue family (hues within 15 degrees of one another) that covers
+   the most of the cover, weighted by how colourful it is, counting only clearly coloured clusters. A cover
+   where no colour covers 2% is neutral and gets a grey at its most common tone. */
 internal fun seedOf(pixels: IntArray): Int {
     val population = QuantizerCelebi.quantize(pixels, MAX_COLORS)
-    return Score.score(population, desired = 1, fallbackColorArgb = null).firstOrNull()
-        ?: population.maxByOrNull { it.value }?.key
-        ?: pixels.first()
+    val total = population.values.sum().toDouble()
+    val clusters = population.entries.sortedBy { it.key }.map { (argb, count) -> Cluster(argb, count / total) }
+    val colourful = clusters.filter { it.colourful }
+    val family = colourful
+        .map { centre -> colourful.filter { hueDistance(it.hct.hue, centre.hct.hue) <= HUE_REACH } }
+        .maxByOrNull { members -> members.sumOf { it.weight } }
+    return family?.takeIf { members -> members.sumOf { it.share } >= MEANINGFUL_SHARE }?.maxBy { it.weight }?.argb
+        ?: clusters.maxBy { it.share }.hct.let { Hct.from(it.hue, 0.0, it.tone).toInt() }
 }
+
+private fun hueDistance(a: Double, b: Double) = abs(a - b).let { minOf(it, 360 - it) }
 
 /* The Material 3 dark scheme for `seed`, in the app's roles. A grey seed gets the monochrome scheme: a tonal
    one would invent a hue the artwork does not have. */

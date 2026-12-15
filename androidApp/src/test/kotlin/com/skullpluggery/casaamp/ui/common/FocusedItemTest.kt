@@ -49,7 +49,10 @@ class FocusedItemTest {
     }
 
     private fun FocusedItem.shownAfterReady(): Hero? {
-        target.value?.let { ready(it.largeArt) }
+        target.value?.let {
+            ready(it.largeArt)
+            coloursReady(it.smallArt)
+        }
         return shown.value
     }
 
@@ -85,6 +88,7 @@ class FocusedItemTest {
         assertEquals("B", hero.target.value?.name)
         assertEquals("A", hero.shown.value?.name)
         hero.ready("A@512")
+        hero.coloursReady("A@80")
         assertEquals("A", hero.shown.value?.name)
         hero.ready("elsewhere@512")
         assertEquals("A", hero.shown.value?.name)
@@ -197,5 +201,29 @@ class FocusedItemTest {
             assertEquals("now@80", artworkInView(it, shown, playing = "now@80"))
         }
         assertEquals("now@80", artworkInView(Destination.Home, null, playing = "now@80"))
+    }
+
+    @Test fun theNameAndColoursWaitForBothTheImageAndThePalette() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        hero.ready("A@512")
+        assertNull(hero.shown.value)
+        hero.coloursReady("B@80")
+        assertNull(hero.shown.value)
+        hero.coloursReady("A@80")
+        assertEquals("A", hero.shown.value?.name)
+    }
+
+    @Test fun aSlowPaletteHoldsTheHeroOnlyBriefly() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        hero.ready("A@512")
+        advanceTimeBy(COLOURS_WAIT.inWholeMilliseconds - 1)
+        assertNull(hero.shown.value)
+        advanceTimeBy(2)
+        runCurrent()
+        assertEquals("A", hero.shown.value?.name)
     }
 }

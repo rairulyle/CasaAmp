@@ -29,6 +29,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -57,6 +58,7 @@ import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
+import com.skullpluggery.casaamp.theme.preloadArtwork
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
@@ -258,6 +260,12 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onT
         ) {
             ThemedBackdrop(browsing = backdropBrowsing(top))
             val heroTarget by heroes.focused.target.collectAsStateWithLifecycle()
+            val context = LocalContext.current
+            LaunchedEffect(heroTarget?.smallArt) {
+                val small = heroTarget?.smallArt ?: return@LaunchedEffect
+                preloadArtwork(context, small)
+                heroes.focused.coloursReady(small)
+            }
             FocusedHeroImage(target = heroTarget, visible = top in heroScreens, onShown = heroes.focused::ready)
             SignedInNavigation(backStack, playback, lyrics, heroes, panelOpen = panel != null, openPanel = openPanel)
             if (top is Destination && top != Destination.NowPlaying) BarArea(backStack.sectionOf(top), playback, frame, onPress)

@@ -58,12 +58,16 @@ class TextShadeTest {
         assertEquals(textShadeFor(1f), textShadeOf(ArtworkStatus.Loading(previous = null), colors.textSecondary, colors.shade))
     }
 
-    /* Black under the title would show as a dark pool where the cover fades into a tinted backdrop. */
+    /* The shade has the backdrop's own colour at each height, so no band shows where it fades out. */
     @Test
-    fun overATonalBackdropTheShadeIsTheBackgroundTone() {
+    fun overATonalBackdropTheShadeMatchesTheBackdropUnderTheText() {
         assertEquals(colors.shade, textShadeColor(BackdropStyle.ARTWORK, colors))
         val tonal = casaColors(artworkPalette(0xFF00897B.toInt()), SurfaceStyle.TONAL)
-        assertEquals(tonal.background, textShadeColor(BackdropStyle.TONAL, tonal))
-        assertTrue(textShadeFor(1f, tonal.textSecondary, tonal.background) < 1f)
+        val underTheText = tonalTones(tonal).at(TEXT_TOP)
+        assertEquals(underTheText, textShadeColor(BackdropStyle.TONAL, tonal))
+        assertTrue(underTheText != tonal.background)
+        assertEquals(tonal.tonalTop, tonalTones(tonal).at(0f))
+        assertEquals(tonal.background, tonalTones(tonal).at(1f))
+        assertTrue(textShadeFor(1f, tonal.textSecondary, underTheText) < 1f)
     }
 }

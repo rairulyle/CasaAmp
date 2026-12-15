@@ -80,8 +80,9 @@ internal val CasaColors.tonalTop: Color get() = inAccentHue(accent.toArgb(), TON
 private fun inAccentHue(accent: Int, tone: Double, maxChroma: Double = Double.MAX_VALUE): Color =
     Hct.fromInt(accent).let { Color(Hct.from(it.hue, it.chroma.coerceAtMost(maxChroma), tone).toInt()) }
 
-/* In sRGB, as the tokens these replace were picked; Compose's `lerp` mixes in Oklab. */
-private fun mix(from: Color, to: Color, fraction: Float) = Color(
+/* In sRGB, as the tokens these replace were picked and as a gradient interpolates; Compose's `lerp` mixes in
+   Oklab. */
+internal fun mix(from: Color, to: Color, fraction: Float) = Color(
     red = from.red + (to.red - from.red) * fraction,
     green = from.green + (to.green - from.green) * fraction,
     blue = from.blue + (to.blue - from.blue) * fraction,

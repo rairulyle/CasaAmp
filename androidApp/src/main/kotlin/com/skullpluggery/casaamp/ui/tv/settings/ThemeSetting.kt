@@ -134,9 +134,10 @@ private fun ThemeRow(name: String, open: Boolean, onClick: () -> Unit, focus: Fo
 
 @Composable
 private fun ThemeChoice(theme: ThemeSpec, current: Boolean, onClick: () -> Unit, focus: FocusRequester) {
+    var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(container = Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.card),
@@ -162,7 +163,7 @@ private fun ThemeChoice(theme: ThemeSpec, current: Boolean, onClick: () -> Unit,
             Icon(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = if (current) stringResource(R.string.settings_theme_current) else null,
-                tint = CasaTheme.colors.accent,
+                tint = if (focused) CasaTheme.colors.text else CasaTheme.colors.accent,
                 modifier = Modifier.size(iconSize).alpha(if (current) 1f else 0f),
             )
         }

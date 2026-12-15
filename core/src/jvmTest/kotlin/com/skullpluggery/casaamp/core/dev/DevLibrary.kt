@@ -218,6 +218,7 @@ class DevLibrary {
                 artist("5").art?.let { it.proxyId to Cover.PORTRAIT },
                 playlist("2").art?.let { it.proxyId to Cover.NIGHT },
                 album("12").art?.let { it.proxyId to Cover.LETTERING },
+                artist("7").art?.let { it.proxyId to Cover.WHITE },
             )
 
     internal fun cover(proxyId: String): Cover = covers[proxyId] ?: Cover.GRADIENT

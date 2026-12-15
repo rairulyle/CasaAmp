@@ -48,6 +48,18 @@ data class AudioFormat(
     @SerialName("sample_rate") val sampleRate: Int = 44100,
     @SerialName("bit_depth") val bitDepth: Int = 16,
     val channels: Int = 2,
+    @SerialName("codec_type") val codecType: String = "?",
+    @SerialName("bit_rate") val bitRate: Int = 0,
+)
+
+@Serializable
+data class ProviderMapping(
+    @SerialName("item_id") val itemId: String = "",
+    @SerialName("provider_domain") val providerDomain: String = "",
+    @SerialName("provider_instance") val providerInstance: String = "",
+    val available: Boolean = true,
+    @SerialName("in_library") val inLibrary: Boolean? = null,
+    @SerialName("audio_format") val audioFormat: AudioFormat? = null,
 )
 
 data class StreamQualityInfo(val codec: String, val sampleRate: Int, val bitDepth: Int, val output: OutputFormat? = null)
@@ -81,6 +93,7 @@ data class MediaItem(
     val favorite: Boolean = false,
     val available: Boolean = true,
     @SerialName("is_playable") val isPlayable: Boolean = true,
+    @SerialName("provider_mappings") val providerMappings: List<ProviderMapping> = emptyList(),
 ) {
     val art: MediaImage?
         get() = image
@@ -92,7 +105,12 @@ data class MediaItem(
 }
 
 @Serializable
-data class StreamDetails(@SerialName("audio_format") val audioFormat: AudioFormat? = null)
+data class StreamDetails(
+    val provider: String = "",
+    @SerialName("audio_format") val audioFormat: AudioFormat? = null,
+    @Serializable(with = LenientAudioProcessing::class)
+    @SerialName("audio_processing") val audioProcessing: AudioProcessing? = null,
+)
 
 @Serializable
 data class QueueItem(

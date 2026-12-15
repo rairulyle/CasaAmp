@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.model
 
+import com.skullpluggery.casaamp.core.AudioFixtures
 import com.skullpluggery.casaamp.core.Fixtures
 import com.skullpluggery.casaamp.core.api.maJson
 import kotlin.test.Test
@@ -120,5 +121,84 @@ class ModelsTest {
         assertEquals(1, playing.currentIndex)
         assertNull(queues[1].currentIndex)
         assertEquals(PlaybackState.IDLE, queues[1].state)
+    }
+
+    @Test fun decodesAProcessingChain() {
+        val details = maJson.decodeFromString<StreamDetails>(AudioFixtures.streamDetails(AudioFixtures.CHAIN))
+        assertEquals("qobuz--a1", details.provider)
+        val chain = details.audioProcessing!!
+        assertEquals(AudioFidelity(AudioQuality.HI_RES, null), chain.inputFidelity)
+        val queue = chain.queueProcessing!!
+        assertEquals(AudioFormat("f32le", 96000, 32, 2), queue.pcmFormat)
+        assertEquals(
+            Normalization(NormalizationMode.MEASUREMENT_ONLY, MeasurementSource.TRACK, -17.0, -11.2, -5.8),
+            queue.normalization,
+        )
+        assertEquals(1.0, queue.playbackSpeed)
+        assertEquals(CrossfadeMode.STANDARD_CROSSFADE, queue.crossfadeMode)
+        assertEquals(false, queue.overlayActive)
+        assertEquals(2, chain.outputs.size)
+        val first = chain.outputs[0]
+        assertEquals(listOf("living", "kitchen"), first.playerIds)
+        assertEquals(DspDetails(DspState.ENABLED, 0.0, -1.5, listOf(DspFilter(DspFilterType.PARAMETRIC_EQ, true))), first.dsp)
+        assertEquals(AudioFormat("flac", 48000, 24, 2), first.outputFormat)
+        assertEquals(AudioFidelity(AudioQuality.HI_RES, false), first.fidelity)
+        val second = chain.outputs[1]
+        assertEquals(AudioFormat("mp3", 44100, 16, 2, bitRate = 320), second.outputFormat)
+        assertEquals(AudioQuality.STANDARD, second.fidelity.quality)
+    }
+
+    @Test fun unknownEnumsAndMissingKeysInAChainDecode() {
+        val future = AudioFixtures.CHAIN
+            .replace("\"hi_res\"", "\"future\"")
+            .replace("\"measurement_only\"", "\"future\"")
+            .replace("\"track\"", "\"future\"")
+            .replace("\"standard_crossfade\"", "\"future\"")
+            .replace("\"enabled\"", "\"future\"")
+            .replace("{\"input_fidelity\"", "{\"future\":true,\"input_fidelity\"")
+        val chain = maJson.decodeFromString<StreamDetails>(AudioFixtures.streamDetails(future)).audioProcessing!!
+        assertEquals(AudioQuality.UNKNOWN, chain.inputFidelity.quality)
+        assertEquals(NormalizationMode.UNKNOWN, chain.queueProcessing?.normalization?.mode)
+        assertEquals(MeasurementSource.UNKNOWN, chain.queueProcessing?.normalization?.measurementSource)
+        assertEquals(CrossfadeMode.UNKNOWN, chain.queueProcessing?.crossfadeMode)
+        assertEquals(DspState.UNKNOWN, chain.outputs[0].dsp?.state)
+        assertEquals(AudioQuality.UNKNOWN, chain.outputs[0].fidelity.quality)
+
+        val empty = maJson.decodeFromString<AudioProcessing>("{}")
+        assertEquals(AudioProcessing(AudioFidelity(AudioQuality.UNKNOWN, null), null, emptyList()), empty)
+        val bare = maJson.decodeFromString<QueueProcessing>("{}")
+        assertEquals(QueueProcessing(null, null, 1.0, CrossfadeMode.UNKNOWN, false), bare)
+        assertEquals(OutputDetails(emptyList(), null, null, AudioFidelity(AudioQuality.UNKNOWN, null)), maJson.decodeFromString("{}"))
+    }
+
+    @Test fun aChainWithAnUnknownFilterTypeStillDecodes() {
+        val chain = AudioFixtures.CHAIN.replace("\"parametric_eq\"", "\"time_machine\"")
+        val details = maJson.decodeFromString<StreamDetails>(AudioFixtures.streamDetails(chain))
+        assertEquals(listOf(DspFilter(DspFilterType.UNKNOWN, true)), details.audioProcessing?.outputs?.get(0)?.dsp?.filters)
+    }
+
+    @Test fun aChainOfTheWrongShapeIsDroppedWithoutLosingTheStream() {
+        val details = maJson.decodeFromString<StreamDetails>(AudioFixtures.streamDetails("\"soon\""))
+        assertNull(details.audioProcessing)
+        assertEquals("qobuz--a1", details.provider)
+        assertNull(maJson.decodeFromString<StreamDetails>(AudioFixtures.streamDetails(null)).audioProcessing)
+    }
+
+    @Test fun audioFormatCarriesCodecAndBitRate() {
+        val format = maJson.decodeFromString<AudioFormat>(AudioFixtures.format("ogg", 44100, 16, codec = "flac", bitRate = 0))
+        assertEquals("flac", format.codecType)
+        assertEquals(0, format.bitRate)
+        assertEquals(0, maJson.decodeFromString<AudioFormat>("""{"content_type":"mp3","bit_rate":null}""").bitRate)
+    }
+
+    @Test fun mediaItemsCarryTheirProviderMappings() {
+        val album = maJson.decodeFromString<MediaItem>(Fixtures.ALBUM_FULL)
+        val mapping = album.providerMappings.single()
+        assertEquals("filesystem_local", mapping.providerDomain)
+        assertEquals("filesystem--x", mapping.providerInstance)
+        assertEquals(true, mapping.available)
+        assertEquals(true, mapping.inLibrary)
+        assertEquals(AudioFormat("flac", 44100, 16, 2), mapping.audioFormat)
+        assertEquals(emptyList(), maJson.decodeFromString<MediaItem>("""{"item_id":"1"}""").providerMappings)
     }
 }

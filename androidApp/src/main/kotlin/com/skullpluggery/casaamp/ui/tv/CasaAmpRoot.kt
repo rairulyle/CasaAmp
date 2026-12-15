@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -67,8 +68,12 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.common.HeroViewModel
+import com.skullpluggery.casaamp.ui.common.IdleConditions
+import com.skullpluggery.casaamp.ui.common.IdleWatch
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
+import com.skullpluggery.casaamp.ui.common.LocalTextFieldFocus
 import com.skullpluggery.casaamp.ui.common.artworkInView
+import com.skullpluggery.casaamp.ui.common.opensNowPlaying
 import com.skullpluggery.casaamp.ui.tv.frame.BarAction
 import com.skullpluggery.casaamp.ui.tv.frame.BarGap
 import com.skullpluggery.casaamp.ui.tv.frame.BarItem
@@ -177,7 +182,9 @@ private val directionKeys = setOf(Key.DirectionUp, Key.DirectionDown, Key.Direct
 @Composable
 private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onTop: (NavKey?) -> Unit) {
     val lyrics = koinViewModel<LyricsViewModel>()
+    val preferences = koinInject<Preferences>()
     val frame = remember { FrameState() }
+    val idle = remember { IdleWatch() }
     var panel by remember { mutableStateOf<Panel?>(null) }
     var returnFocus by remember { mutableStateOf(emptyList<FocusRequester>()) }
     val openPanel = { opened: Panel, targets: List<FocusRequester> ->
@@ -194,10 +201,30 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onT
     val backStack = rememberNavBackStack(Destination.Home)
     val top = backStack.lastOrNull()
     LaunchedEffect(top) { onTop(top) }
+    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val whenIdle by preferences.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
     /* Back from now playing comes back to the screen, and to the bar item that had focus if one had. */
     val openNowPlaying = {
         val from = frame.focusedBarItem
         if (backStack.navigate(Destination.NowPlaying)) frame.pendingBarFocus = from
+    }
+    LaunchedEffect(playback) {
+        playback.played.collect { option ->
+            val open = backStack.lastOrNull() == Destination.NowPlaying
+            if (opensNowPlaying(option, succeeded = true, enabled = preferences.openNowPlayingOnPlay.value, nowPlayingOpen = open)) openNowPlaying()
+        }
+    }
+    LaunchedEffect(idle) {
+        val conditions = snapshotFlow {
+            IdleConditions(
+                playing = nowPlaying?.isPlaying == true,
+                browsing = backStack.lastOrNull() != Destination.NowPlaying,
+                typing = frame.typing,
+                panelOpen = panel != null,
+                enabled = whenIdle,
+            )
+        }
+        idle.watch(conditions, onIdle = openNowPlaying)
     }
     val onPress = { item: BarItem ->
         when (val action = barPress(item)) {
@@ -206,7 +233,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onT
             BarAction.OpenSpeakers -> openPanel(Panel.Speakers, listOf(frame.requesters.getValue(BarItem.Speakers)))
         }
     }
-    CompositionLocalProvider(LocalFrame provides frame) {
+    val reportTyping = remember(frame) { { typing: Boolean -> frame.typing = typing } }
+    CompositionLocalProvider(LocalFrame provides frame, LocalTextFieldFocus provides reportTyping) {
         // The one backdrop behind every signed-in screen: the bar, frames and screens draw none of their own.
         Box(
             modifier = Modifier
@@ -216,6 +244,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onT
                         KeyEventType.KeyDown -> {
                             frame.keyPresses++
                             frame.movingByKey = event.key in directionKeys
+                            idle.keyPressed()
                         }
                         KeyEventType.KeyUp -> frame.movingByKey = false
                     }
@@ -414,6 +443,8 @@ private fun SettingsRoute() {
     val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val matchOutput by viewModel.matchOutput.collectAsStateWithLifecycle()
+    val openOnPlay by viewModel.openNowPlayingOnPlay.collectAsStateWithLifecycle()
+    val whenIdle by viewModel.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
     SettingsScreen(
         state = state,
         signingOut = signingOut,
@@ -423,6 +454,10 @@ private fun SettingsRoute() {
         onChooseTheme = viewModel::chooseTheme,
         matchOutput = matchOutput,
         onMatchOutputChange = viewModel::setMatchOutput,
+        openNowPlayingOnPlay = openOnPlay,
+        onOpenNowPlayingOnPlayChange = viewModel::setOpenNowPlayingOnPlay,
+        showNowPlayingWhenIdle = whenIdle,
+        onShowNowPlayingWhenIdleChange = viewModel::setShowNowPlayingWhenIdle,
     )
 }
 

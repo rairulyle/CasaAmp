@@ -132,7 +132,8 @@ adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesRecei
 - `theme`: the id of the theme to use (`glass`, `vinyl` or `dynamic`, see `core/.../core/theme/Themes.kt` and `docs/theming.md`). An unknown id is stored as given and draws the default theme.
 - `reduce_effects`: no motion: the lyrics and the title do not ease.
 - `show_lyrics`: the lyrics on now playing, as the lyrics button sets them.
-- `match_output` (default true, the same as the "Match this TV's audio output" row in Settings): this TV asks the server for what its audio output really plays. On an output of 48 kHz and 16 bits, that is PCM at 48 kHz and 16 bits only, so the server makes the one resample and the 16-bit dither. On another 16-bit output it asks for FLAC at 16 bits. `--ez match_output false` brings back FLAC at 24 bits (16 below Android 12) at 44.1 and 48 kHz whatever the output. A change reconnects this TV's speaker, which restarts a stream that is playing.
+- `open_now_playing_on_play` and `now_playing_when_idle` (both default true): the "Open now playing when music starts" and "Show now playing after a minute" rows in Settings.
+- `match_output` (default true, the same as the "Match this device's audio output" row in Settings): this TV asks the server for what its audio output really plays. On an output of 48 kHz and 16 bits, that is PCM at 48 kHz and 16 bits only, so the server makes the one resample and the 16-bit dither. On another 16-bit output it asks for FLAC at 16 bits. `--ez match_output false` brings back FLAC at 24 bits (16 below Android 12) at 44.1 and 48 kHz whatever the output. A change reconnects this TV's speaker, which restarts a stream that is playing.
 
 Any extra may be left out. The change applies at once and is saved like a setting.
 

@@ -75,14 +75,18 @@ fun SidePanel(
             if (it == EnterExitState.Visible) 0f else 1f
         }
         Box(modifier = Modifier.fillMaxSize()) {
-            // Only beside the panel, reaching under its rounded corners: under the opaque panel it would be drawn for nothing.
+            /* Only beside the panel, reaching under its rounded corners and following it while it slides: under the
+               opaque panel it would be drawn for nothing. */
             val scrim = CasaTheme.colors.scrim
             val corner = CasaTheme.spec.shapes.panelDp.dp
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(1 - WIDTH_FRACTION)
-                    .drawBehind { drawRect(scrim, size = size.copy(width = size.width + corner.toPx())) },
+                    .drawBehind {
+                        val panelWidth = size.width / (1 - WIDTH_FRACTION) * WIDTH_FRACTION
+                        drawRect(scrim, size = size.copy(width = size.width + corner.toPx() + panelWidth * slide))
+                    },
             )
             ThemedSurface(
                 kind = SurfaceKind.PANEL,

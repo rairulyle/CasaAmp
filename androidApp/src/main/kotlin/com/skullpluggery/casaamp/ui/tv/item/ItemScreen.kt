@@ -205,7 +205,7 @@ private fun LazyListScope.tracksSection(
             val discs = if (numbered) discStarts(tracks.value) else emptyMap()
             tracks.value.forEachIndexed { index, track ->
                 discs[index]?.let { disc ->
-                    item(key = "disc:$disc", contentType = "disc") { DiscTitle(disc) }
+                    item(key = "disc:$index", contentType = "disc") { DiscTitle(disc) }
                 }
                 item(key = trackKey(index), contentType = "track") {
                     TrackRow(

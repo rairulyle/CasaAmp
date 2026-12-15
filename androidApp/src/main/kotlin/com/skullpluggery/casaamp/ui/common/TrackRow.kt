@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -115,7 +116,10 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?) {
 fun SkeletonTrackRows(modifier: Modifier = Modifier) {
     val pulse by rememberSkeletonPulse()
     Column(
-        modifier = modifier.graphicsLayer { alpha = pulse },
+        modifier = modifier.graphicsLayer {
+            alpha = pulse
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        },
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
         repeat(SKELETON_ROWS) {

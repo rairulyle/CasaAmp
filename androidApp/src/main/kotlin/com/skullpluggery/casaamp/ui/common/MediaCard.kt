@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -227,7 +228,12 @@ internal fun rememberSkeletonPulse(): State<Float> = rememberInfiniteTransition(
 @Composable
 fun SkeletonShelf(title: String?, modifier: Modifier = Modifier, cardWidth: Dp = MediaCardWidth) {
     val pulse by rememberSkeletonPulse()
-    Column(modifier = modifier.graphicsLayer { alpha = pulse }) {
+    Column(
+        modifier = modifier.graphicsLayer {
+            alpha = pulse
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        },
+    ) {
         if (title != null) {
             ShelfTitle(title)
         } else {

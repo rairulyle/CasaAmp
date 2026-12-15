@@ -80,6 +80,18 @@ class GainSinkTest {
     }
 
     @Test
+    fun aGainChangeDuringAFlushDoesNotRampFromTheStaleGain() {
+        val handle = sink.open(SinkFormat(48000, 1, 16))
+        val chunk = byteArrayOf(0xe8.toByte(), 0x03, 0xe8.toByte(), 0x03, 0xe8.toByte(), 0x03)
+        handle.write(chunk, 0, 6)
+        handle.flush()
+        gain.value = 0f
+        handle.flush()
+        handle.write(chunk, 0, 6)
+        assertEquals(List<Byte>(6) { 0 }, delegate.handle.writes.last().bytes)
+    }
+
+    @Test
     fun compressedOrUnknownFormatsAreNotTouched() {
         gain.value = 0.5f
         assertSame(delegate.handle, sink.open(SinkFormat(48000, 2, 16, codec = AudioCodec.FLAC)))

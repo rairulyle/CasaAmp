@@ -128,10 +128,7 @@ fun TopBar(
     val entry = barEntry(section)
     val handOver = focusWhenPlayerGoes(frame.focusedBarItem, hasPlayer = track != null)
     DisposableEffect(handOver) {
-        handOver?.let {
-            frame.focusedBarItem = null
-            frame.focusBar(it)
-        }
+        handOver?.let { if (!frame.focusBar(it)) frame.focusedBarItem = null }
         onDispose {}
     }
     val wiring = { item: BarItem ->

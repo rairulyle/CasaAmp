@@ -49,6 +49,15 @@ class MaClientTest {
         assertEquals(1, connected.seq)
     }
 
+    @Test fun connectedCarriesTheBaseUrl() = runTest {
+        val client = connectedClient()
+        assertEquals("https://music.example.com", client.awaitConnected().baseUrl)
+        client.connect(address("other.example.com"))
+        val other = client.state.filterIsInstance<ConnectionState.Connected>().first { it.seq == 2 }
+        assertEquals("https://other.example.com", other.baseUrl)
+        assertEquals("wss://other.example.com/ws", server.openedUrls.last())
+    }
+
     @Test fun callReturnsResult() = runTest {
         server.on("players/all") { Reply.Ok(buildJsonArray { add("p1") }) }
         val client = connectedClient()

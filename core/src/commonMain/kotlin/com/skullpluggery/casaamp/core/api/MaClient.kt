@@ -37,7 +37,7 @@ import kotlin.uuid.Uuid
 sealed interface ConnectionState {
     data object Disconnected : ConnectionState
     data class Connecting(val attempt: Int) : ConnectionState
-    data class Connected(val server: ServerInfo, val seq: Int) : ConnectionState
+    data class Connected(val server: ServerInfo, val seq: Int, val baseUrl: String) : ConnectionState
 }
 
 class MaException(val errorCode: Int, val details: String?) : Exception(details)
@@ -83,7 +83,7 @@ class MaClient(
     init {
         scope.launch {
             desired.collectLatest { address ->
-                if (address == null) _state.value = ConnectionState.Disconnected else runLoop(address.wsUrl)
+                if (address == null) _state.value = ConnectionState.Disconnected else runLoop(address)
             }
         }
     }
@@ -141,18 +141,18 @@ class MaClient(
         }
     }
 
-    private suspend fun runLoop(url: String) {
+    private suspend fun runLoop(address: ServerAddress) {
         var attempt = 0
         while (true) {
             _state.value = ConnectionState.Connecting(attempt)
             if (attempt > 0) delay(reconnectDelay(attempt - 1))
-            attempt = if (runSession(url)) 1 else attempt + 1
+            attempt = if (runSession(address)) 1 else attempt + 1
         }
     }
 
-    private suspend fun runSession(url: String): Boolean {
+    private suspend fun runSession(address: ServerAddress): Boolean {
         val socket = try {
-            sockets.open(url)
+            sockets.open(address.wsUrl)
         } catch (e: Exception) {
             rethrowIfOwnCancellation(e)
             return false
@@ -170,7 +170,7 @@ class MaClient(
                 }
                 lock.withLock { open = socket }
                 connected = true
-                _state.value = ConnectionState.Connected(hello.server, ++seq)
+                _state.value = ConnectionState.Connected(hello.server, ++seq, address.baseUrl)
                 frames.receiveAsFlow().collect(::dispatch)
             }
         } catch (e: Exception) {

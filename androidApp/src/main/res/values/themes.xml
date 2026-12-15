@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose paints every pixel of the window, so a window background would only be drawn over again. -->
+    <style name="Theme.CasaAmp" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@null</item>
+    </style>
+</resources>

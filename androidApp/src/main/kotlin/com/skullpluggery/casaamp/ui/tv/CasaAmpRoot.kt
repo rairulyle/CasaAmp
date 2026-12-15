@@ -66,12 +66,16 @@ import com.skullpluggery.casaamp.ui.common.shownMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
+import com.skullpluggery.casaamp.ui.common.HeroViewModel
+import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
 import com.skullpluggery.casaamp.ui.tv.frame.BarAction
 import com.skullpluggery.casaamp.ui.tv.frame.BarGap
 import com.skullpluggery.casaamp.ui.tv.frame.BarItem
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
+import com.skullpluggery.casaamp.ui.tv.frame.FocusedHeroImage
 import com.skullpluggery.casaamp.ui.tv.frame.FrameState
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
+import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.frame.TopBar
@@ -110,6 +114,7 @@ fun CasaAmpRoot() {
     val themeId by preferences.theme.collectAsStateWithLifecycle()
     val reduceEffects by preferences.reduceEffects.collectAsStateWithLifecycle()
     val playback = koinViewModel<PlaybackViewModel>()
+    val heroes = koinViewModel<HeroViewModel>()
     val playingArt by playback.backgroundArt.collectAsStateWithLifecycle()
     val signedOut = state is SessionState.SignedOut
     val artUrl = playingArt.takeUnless { signedOut }
@@ -119,7 +124,7 @@ fun CasaAmpRoot() {
             Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
                 /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
                    provider, which clears every entry's ViewModels: nothing browsed survives into the next session. */
-                if (signedOut) ConnectRoute() else SignedInRoot(playback)
+                if (signedOut) ConnectRoute() else SignedInRoot(playback, heroes)
             }
         }
     }
@@ -162,10 +167,12 @@ private fun NavBackStack<NavKey>.sectionOf(destination: Destination): Destinatio
 
 private val sections = listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Settings)
 
+private val heroScreens = setOf<NavKey>(Destination.Home, Destination.Library)
+
 private val directionKeys = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
 @Composable
-private fun SignedInRoot(playback: PlaybackViewModel) {
+private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel) {
     val lyrics = koinViewModel<LyricsViewModel>()
     val frame = remember { FrameState() }
     var panel by remember { mutableStateOf<Panel?>(null) }
@@ -212,7 +219,9 @@ private fun SignedInRoot(playback: PlaybackViewModel) {
                 },
         ) {
             ThemedBackdrop(browsing = backdropBrowsing(top))
-            SignedInNavigation(backStack, playback, lyrics, panelOpen = panel != null, openPanel = openPanel)
+            val heroTarget by heroes.focused.target.collectAsStateWithLifecycle()
+            FocusedHeroImage(target = heroTarget, visible = top in heroScreens, onShown = heroes.focused::ready)
+            SignedInNavigation(backStack, playback, lyrics, heroes, panelOpen = panel != null, openPanel = openPanel)
             if (top is Destination && top != Destination.NowPlaying) BarArea(backStack.sectionOf(top), playback, frame, onPress)
             QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
             SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
@@ -260,6 +269,7 @@ private fun SignedInNavigation(
     backStack: NavBackStack<NavKey>,
     playback: PlaybackViewModel,
     lyrics: LyricsViewModel,
+    heroes: HeroViewModel,
     panelOpen: Boolean,
     openPanel: (Panel, List<FocusRequester>) -> Unit,
 ) {
@@ -267,6 +277,10 @@ private fun SignedInNavigation(
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
         val section = remember(destination) { backStack.sectionOf(destination) }
         BrowseFrame(screen = destination, section = section, onGoHome = { backStack.navigate(Destination.Home) }, content = content)
+    }
+    val withHero: @Composable (@Composable () -> Unit) -> Unit = { content ->
+        val hero by heroes.focused.shown.collectAsStateWithLifecycle()
+        CompositionLocalProvider(LocalFocusReporter provides heroes.focused, LocalHero provides { hero }, content = content)
     }
     NavDisplay(
         backStack = backStack,
@@ -276,9 +290,9 @@ private fun SignedInNavigation(
         popTransitionSpec = { fade() },
         predictivePopTransitionSpec = { fade() },
         entryProvider = entryProvider {
-            entry<Destination.Home> { framed(Destination.Home) { HomeRoute(playback, navigate) } }
+            entry<Destination.Home> { framed(Destination.Home) { withHero { HomeRoute(playback, navigate) } } }
             entry<Destination.Search> { framed(Destination.Search) { SearchRoute(playback, navigate) } }
-            entry<Destination.Library> { framed(Destination.Library) { LibraryRoute(playback, navigate) } }
+            entry<Destination.Library> { framed(Destination.Library) { withHero { LibraryRoute(playback, navigate) } } }
             entry<Destination.Item> { framed(it) { ItemRoute(it, playback, navigate) } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute() } }
             entry<Destination.NowPlaying> {

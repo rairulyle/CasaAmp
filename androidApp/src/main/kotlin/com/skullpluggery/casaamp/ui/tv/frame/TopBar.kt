@@ -58,6 +58,7 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.ContentScroll
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -89,6 +90,10 @@ class FrameState {
     var pendingBarFocus: BarItem? = null
 
     val barFocused: Boolean get() = focusedBarItem != null
+
+    /* The scroll of the screen in front, for what the root draws behind it: the hero fades as the screen's
+       first row leaves. */
+    var contentScroll by mutableStateOf<ContentScroll?>(null)
 
     fun focusBar(item: BarItem): Boolean = requesters.getValue(item).tryRequestFocus()
 

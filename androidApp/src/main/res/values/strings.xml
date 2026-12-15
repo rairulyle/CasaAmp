@@ -47,6 +47,7 @@
     <string name="item_kind_artist">Artist</string>
     <string name="item_kind_album">Album</string>
     <string name="item_kind_playlist">Playlist</string>
+    <string name="item_kind_track">Track</string>
     <string name="item_albums">Albums</string>
     <string name="item_tracks">Tracks</string>
     <string name="item_disc">Disc %1$d</string>

@@ -1,12 +1,12 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
-import android.graphics.ComposeShader
-import android.graphics.PorterDuff
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -29,17 +29,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.LinearGradientShader
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -68,6 +63,7 @@ import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.effects.ArtBackdrop
 import com.skullpluggery.casaamp.ui.common.effects.WithPreviewArt
+import com.skullpluggery.casaamp.ui.common.effects.rememberArtLuminance
 import com.skullpluggery.casaamp.ui.common.effects.previewArt
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.qualityLabel
@@ -85,15 +81,8 @@ private const val COVER_WIDTH_FRACTION = 0.52f
 private const val DETAILS_WIDTH_FRACTION = 0.46f
 private const val RECORD_HEIGHT_FRACTION = 0.78f
 private const val TITLE_MAX_LINES = 2
+private const val SHADE_EASE_MILLIS = 600
 private const val TITLE_BLOCK_MAX_LINES = 3
-private const val SHADE_START = 0.2f
-private const val SHADE_FULL = 0.54f
-private const val SHADE_FULL_ALPHA = 0.62f
-private const val SHADE_BOTTOM_ALPHA = 0.72f
-private const val SHADE_STOPS = 12
-private const val SHADE_THIN_FROM = 0.46f
-private const val SHADE_THIN_TO = 0.95f
-private const val SHADE_THIN_ALPHA = 0.3f
 private val messageMaxWidth = 480.dp
 private val placeholderArtSize = 200.dp
 private val badgeBorderWidth = 1.dp
@@ -237,7 +226,9 @@ private class TrackView(
 private fun TrackView.CoverLayout() {
     Box(modifier = Modifier.fillMaxSize()) {
         CoverArt(artUrl = track.artUrl(ArtSize.S1024), modifier = Modifier.fillMaxHeight().fillMaxWidth(COVER_WIDTH_FRACTION))
-        Box(modifier = Modifier.fillMaxSize().textShade())
+        val artLuminance by rememberArtLuminance(track.artUrl(ArtSize.S80), TextBlockOfArtwork)
+        val shade by animateFloatAsState(textShadeFor(artLuminance ?: 1f), tween(SHADE_EASE_MILLIS), label = "textShade")
+        Box(modifier = Modifier.fillMaxSize().textShade { shade })
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -300,37 +291,6 @@ private fun TrackView.VinylLayout() {
 private fun recordInset(): Dp {
     val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     return screenHeight * (1 - RECORD_HEIGHT_FRACTION) / 2
-}
-
-/* Black over the cover at a fraction of the screen's height. The title block's top is never above
-   SHADE_FULL (three lines of title and subtitle over the progress bar and transport on a 540 dp screen
-   start at 55%), and from there down the shade is at least 60% black even over pure white artwork. */
-internal fun textShadeAlpha(heightFraction: Float): Float = when {
-    heightFraction <= SHADE_START -> 0f
-    heightFraction <= SHADE_FULL -> SHADE_FULL_ALPHA * smoothstep((heightFraction - SHADE_START) / (SHADE_FULL - SHADE_START))
-    else -> SHADE_FULL_ALPHA + (SHADE_BOTTOM_ALPHA - SHADE_FULL_ALPHA) * (heightFraction - SHADE_FULL) / (1 - SHADE_FULL)
-}
-
-private fun smoothstep(t: Float) = t * t * (3 - 2 * t)
-
-/* The shade is needed over the cover; toward the right it thins out, where the background's own shade
-   already keeps text dark enough. One fill, the two gradients multiplied by the shader. */
-private fun Modifier.textShade() = drawWithCache {
-    val top = size.height * SHADE_START
-    val heights = FloatArray(SHADE_STOPS + 1) { SHADE_START + (1 - SHADE_START) * it / SHADE_STOPS }
-    val vertical = LinearGradientShader(
-        from = Offset(0f, top),
-        to = Offset(0f, size.height),
-        colors = heights.map { CasaColors.textShade.copy(alpha = textShadeAlpha(it)) },
-        colorStops = heights.map { (it - SHADE_START) / (1 - SHADE_START) },
-    )
-    val across = LinearGradientShader(
-        from = Offset(size.width * SHADE_THIN_FROM, 0f),
-        to = Offset(size.width * SHADE_THIN_TO, 0f),
-        colors = listOf(Color.Black, Color.Black.copy(alpha = SHADE_THIN_ALPHA)),
-    )
-    val shade = ShaderBrush(ComposeShader(vertical, across, PorterDuff.Mode.DST_IN))
-    onDrawBehind { drawRect(shade, topLeft = Offset(0f, top), size = Size(size.width, size.height - top)) }
 }
 
 /* Title and subtitle share three lines. Both subtitle lengths are composed, and the one that fits next to

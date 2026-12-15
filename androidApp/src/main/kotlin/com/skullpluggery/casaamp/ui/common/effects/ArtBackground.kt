@@ -53,7 +53,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private const val ART_PX = 80
+internal const val ART_PX = 80
 private const val SOFT_PX = 320
 private const val BLUR_PASSES = 3
 private const val BLUR_RADIUS_FRACTION = 0.08f

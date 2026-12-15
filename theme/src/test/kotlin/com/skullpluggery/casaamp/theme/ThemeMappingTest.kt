@@ -42,8 +42,7 @@ class ThemeMappingTest {
             listOf(colors.background, colors.surface, colors.surfaceFocused, colors.text, colors.textSecondary, colors.textTertiary,
                 colors.accent, colors.focus, colors.outline, colors.track, colors.error, colors.scrim),
         )
-        assertEquals(Color(roles.surface), colors.fill)
-        assertEquals(Color(roles.surfaceFocused), colors.fillFocused)
+        assertEquals(Color(roles.surfaceFocused), colors.fill)
         assertEquals(Color(roles.text).copy(alpha = 0.08f), casaColors(roles, SurfaceStyle.GLASS).fill)
     }
 
@@ -115,8 +114,18 @@ class ThemeMappingTest {
     fun tonalSurfacesAreSolidFillsFromThePalette() {
         val colors = casaColors(roles, SurfaceStyle.TONAL)
         assertEquals(colors.surface, surfaceLook(SurfaceStyle.TONAL, SurfaceKind.PANEL, colors, blurAllowed = true).fill)
-        assertEquals(colors.surface, surfaceLook(SurfaceStyle.TONAL, SurfaceKind.BAR, colors, blurAllowed = true).fill)
-        assertEquals(colors.surfaceFocused, surfaceLook(SurfaceStyle.TONAL, SurfaceKind.CONTROL, colors, blurAllowed = true).fill)
+        assertEquals(colors.fill, surfaceLook(SurfaceStyle.TONAL, SurfaceKind.BAR, colors, blurAllowed = true).fill)
+    }
+
+    /* Glass puts a dark backing under a translucent button; a tonal control is the filled button alone. */
+    @Test
+    fun aTonalControlIsTheFilledButtonAlone() {
+        val colors = casaColors(roles, SurfaceStyle.TONAL)
+        assertEquals(SurfaceLook.None, surfaceLook(SurfaceStyle.TONAL, SurfaceKind.CONTROL, colors, blurAllowed = true))
+        assertEquals(colors.surfaceFocused, colors.fill)
+        assertTrue(colors.fillFocused != colors.fill)
+        assertEquals(1f, colors.fillFocused.alpha)
+        assertEquals(glass.controlFill, surfaceLook(SurfaceStyle.GLASS, SurfaceKind.CONTROL, glass, blurAllowed = true).fill)
     }
 
     @Test

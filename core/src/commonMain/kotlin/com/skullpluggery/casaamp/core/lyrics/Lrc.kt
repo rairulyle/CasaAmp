@@ -12,20 +12,28 @@ private val timestamp = Regex("""\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?]""")
 private val leadingTimestamps = Regex("""^(?:${timestamp.pattern})+""")
 private val offsetTag = Regex("""^\[offset:\s*([+-]?\d+)\s*]""", RegexOption.IGNORE_CASE)
 
-private fun MatchResult.timeMs(): Long {
+private const val MAX_MINUTES = 1_000_000L
+private const val MAX_OFFSET_MS = 86_400_000L
+
+private fun MatchResult.timeMs(): Long? {
     val (minutes, seconds, fraction) = destructured
+    val wholeMinutes = minutes.toLongOrNull()?.takeIf { it <= MAX_MINUTES } ?: return null
     val millis = fraction.padEnd(3, '0').toLongOrNull() ?: 0
-    return (minutes.toLong() * 60 + seconds.toLong()) * 1_000 + millis
+    return (wholeMinutes * 60 + seconds.toLong()) * 1_000 + millis
 }
 
 /* LRC's `[offset:]` is in milliseconds and a positive value makes every line come earlier. */
 fun parseLrc(text: String): List<LyricLine> {
     val rows = text.removePrefix("\uFEFF").lines().map { it.trim() }
-    val offset = rows.firstNotNullOfOrNull { offsetTag.find(it)?.groupValues?.get(1)?.toLongOrNull() } ?: 0
+    val offset = rows.firstNotNullOfOrNull { row ->
+        offsetTag.find(row)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it in -MAX_OFFSET_MS..MAX_OFFSET_MS }
+    } ?: 0
     return rows.flatMap { row ->
         val stamps = leadingTimestamps.find(row) ?: return@flatMap emptyList()
         val words = row.substring(stamps.range.last + 1).trim()
-        timestamp.findAll(stamps.value).map { LyricLine((it.timeMs() - offset).coerceAtLeast(0), words) }.toList()
+        val times = timestamp.findAll(stamps.value).map { it.timeMs() }.toList()
+        if (times.any { it == null }) return@flatMap emptyList()
+        times.filterNotNull().map { LyricLine((it - offset).coerceAtLeast(0), words) }
     }.sortedBy { it.timeMs }
 }
 

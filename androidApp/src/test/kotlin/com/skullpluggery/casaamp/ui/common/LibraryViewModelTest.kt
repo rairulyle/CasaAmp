@@ -1,0 +1,125 @@
+package com.skullpluggery.casaamp.ui.common
+
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.library.LibraryKind
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+private const val PAGE = 100
+
+private fun itemsOf(kind: LibraryKind, offset: Int, count: Int) = (offset until offset + count).map {
+    MediaItem(itemId = "$it", provider = "library", name = "${kind.path} $it", uri = "library://${kind.path}/$it", mediaType = MediaType.ALBUM)
+}
+
+private class FakeLibraryPages {
+    val sizes = mutableMapOf(LibraryKind.ARTISTS to 24, LibraryKind.ALBUMS to 60, LibraryKind.TRACKS to 250)
+    val calls = mutableListOf<Triple<LibraryKind, Int, Int>>()
+    var failNext = false
+
+    suspend fun library(kind: LibraryKind, offset: Int, limit: Int): List<MediaItem> {
+        calls += Triple(kind, offset, limit)
+        if (failNext) {
+            failNext = false
+            throw MaException(1, null)
+        }
+        val size = sizes[kind] ?: 0
+        return itemsOf(kind, offset, (size - offset).coerceIn(0, limit))
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LibraryViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val library = FakeLibraryPages()
+
+    @BeforeTest
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun TestScope.viewModel() = LibraryViewModel(library::library).also { runCurrent() }
+
+    @Test
+    fun eachKindHasItsOwnList() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        assertEquals(LibraryKind.ARTISTS, viewModel.selectedKind.value)
+        assertTab(LibraryKind.ARTISTS, itemsOf(LibraryKind.ARTISTS, 0, 24), viewModel.tab.value)
+
+        viewModel.select(LibraryKind.ALBUMS)
+        runCurrent()
+        assertEquals(LibraryKind.ALBUMS, viewModel.selectedKind.value)
+        assertTab(LibraryKind.ALBUMS, itemsOf(LibraryKind.ALBUMS, 0, 60), viewModel.tab.value)
+        assertEquals(listOf(Triple(LibraryKind.ARTISTS, 0, PAGE), Triple(LibraryKind.ALBUMS, 0, PAGE)), library.calls)
+    }
+
+    @Test
+    fun switchingKindsKeepsEachListsItems() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.select(LibraryKind.TRACKS)
+        runCurrent()
+        viewModel.loadMore()
+        runCurrent()
+
+        viewModel.select(LibraryKind.ARTISTS)
+        runCurrent()
+        assertTab(LibraryKind.ARTISTS, itemsOf(LibraryKind.ARTISTS, 0, 24), viewModel.tab.value)
+
+        viewModel.select(LibraryKind.TRACKS)
+        runCurrent()
+        assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 0, 200), viewModel.tab.value)
+        assertEquals(3, library.calls.size)
+    }
+
+    @Test
+    fun loadMoreGoesThroughThePagedList() = runTest(dispatcher) {
+        library.sizes[LibraryKind.ARTISTS] = 250
+        val viewModel = viewModel()
+
+        viewModel.loadMore()
+        runCurrent()
+        viewModel.loadMore()
+        runCurrent()
+        viewModel.loadMore()
+        runCurrent()
+
+        assertEquals(
+            listOf(0, 100, 200).map { Triple(LibraryKind.ARTISTS, it, PAGE) },
+            library.calls,
+        )
+        val page = viewModel.tab.value.page
+        assertEquals(itemsOf(LibraryKind.ARTISTS, 0, 250), page.items)
+        assertTrue(page.endReached)
+    }
+
+    @Test
+    fun failedFirstPageCanBeRetried() = runTest(dispatcher) {
+        library.failNext = true
+        val viewModel = viewModel()
+        assertTrue(viewModel.tab.value.page.failed)
+        assertEquals(emptyList(), viewModel.tab.value.page.items)
+
+        viewModel.loadMore()
+        runCurrent()
+        assertTab(LibraryKind.ARTISTS, itemsOf(LibraryKind.ARTISTS, 0, 24), viewModel.tab.value)
+        assertEquals(false, viewModel.tab.value.page.failed)
+    }
+}
+
+private fun assertTab(kind: LibraryKind, items: List<MediaItem>, tab: LibraryTab) {
+    assertEquals(kind, tab.kind)
+    assertEquals(items, tab.page.items)
+}

@@ -20,8 +20,12 @@ object CasaColors {
     val playing = Color(0xFF5BD68A)
     val error = Color(0xFFFF8A80)
     val scrim = Color.Black.copy(alpha = 0.55f)
-    val scrimStrong = Color.Black.copy(alpha = 0.95f)
     val panel = Color(0xFF17171D)
+    val glassTint = Color.Black.copy(alpha = 0.40f)
+    val glassFallback = panel
+    val glassEdge = Color.White.copy(alpha = 0.12f)
+    val controlGlassTint = Color.White.copy(alpha = 0.04f)
+    val controlGlassFallback = Color.Black.copy(alpha = 0.20f)
     val textShade = Color.Black.copy(alpha = 0.7f)
     val vinyl = Color(0xFF111114)
     val vinylLabel = Color(0xFF2B2B32)
@@ -49,6 +53,7 @@ object CasaSpace {
     val medium = 16.dp
     val large = 24.dp
     val focusRingWidth = 3.dp
+    val hairline = 1.dp
     val cardShape = RoundedCornerShape(8.dp)
     val largeArtShape = RoundedCornerShape(16.dp)
     val panelShape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)

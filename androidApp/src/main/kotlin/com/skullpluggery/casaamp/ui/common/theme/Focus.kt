@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -73,6 +74,9 @@ fun Modifier.focusRing(shape: Shape, focusedScale: Float = CasaFocus.FOCUSED_SCA
         }
         .border(CasaSpace.focusRingWidth, if (focused) CasaColors.focusRing else Color.Transparent, shape)
 }
+
+/* A requester whose node has scrolled out of a lazy list, or has not been composed yet, throws on requestFocus. */
+fun FocusRequester.tryRequestFocus(): Boolean = runCatching { requestFocus() }.getOrDefault(false)
 
 @Composable
 fun InitialFocusEffect(request: () -> Unit) {

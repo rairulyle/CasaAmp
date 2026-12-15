@@ -31,5 +31,10 @@ class GainSink(private val delegate: AudioSink, private val gain: StateFlow<Floa
             applied = target
             return handle.write(scratch, 0, length)
         }
+
+        override fun flush() {
+            handle.flush()
+            applied = gain.value
+        }
     }
 }

@@ -167,8 +167,8 @@ private fun SignedInRoot() {
 
 internal fun backdropBrowsing(top: NavKey?): Boolean = top != Destination.NowPlaying
 
-/* Drifting redraws the screen and re-blurs any glass over it, so it is asked for only where the artwork
-   is the point: now playing, with no panel over it. */
+/* Drifting redraws the screen, so it is asked for only where the artwork is the point: now playing, with no
+   panel over it. */
 internal fun backgroundDrifts(top: NavKey?, panelOpen: Boolean): Boolean = top == Destination.NowPlaying && !panelOpen
 
 @Composable

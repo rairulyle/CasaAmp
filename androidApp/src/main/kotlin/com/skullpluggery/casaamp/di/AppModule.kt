@@ -41,9 +41,12 @@ import io.music_assistant.sendspin.android.AndroidDecoderFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -53,6 +56,7 @@ import java.util.concurrent.TimeUnit
 
 private val sendspinHttp = named("sendspin")
 val speakerSettings = named("speaker")
+val serviceInForeground = named("serviceInForeground")
 
 val appModule = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
@@ -111,17 +115,30 @@ val appModule = module {
             playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), volume, probe),
         )
     }
+    single(serviceInForeground) { MutableStateFlow(false) }
     single {
         val scope = get<CoroutineScope>()
+        val selected = get<SelectedSpeaker>()
         PresenceDriver(
             foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
                 .map { it.isAtLeast(Lifecycle.State.STARTED) }
                 .stateIn(scope, SharingStarted.Eagerly, false),
             playing = get<LocalSpeaker>().isPlaying,
             signedIn = get<MaSession>().state.map { it !is SessionState.SignedOut }.stateIn(scope, SharingStarted.Eagerly, false),
+            serviceInForeground = get<MutableStateFlow<Boolean>>(serviceInForeground),
             now = SystemClock::elapsedRealtime,
             scope = scope,
             startService = { PlaybackService.start(androidContext()) },
+            pauseUnprotected = {
+                scope.launch {
+                    try {
+                        selected.pauseOwn()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                    }
+                }
+            },
         )
     }
     viewModelOf(::ConnectViewModel)

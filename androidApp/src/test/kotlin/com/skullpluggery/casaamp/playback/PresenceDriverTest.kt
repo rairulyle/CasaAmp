@@ -19,14 +19,18 @@ private class DriverHarness(scope: TestScope) {
     val foreground = MutableStateFlow(false)
     val isPlaying = MutableStateFlow(false)
     val signedIn = MutableStateFlow(true)
+    val serviceInForeground = MutableStateFlow(false)
     var starts = 0
+    var pauses = 0
     val driver = PresenceDriver(
         foreground = foreground,
         playing = isPlaying,
         signedIn = signedIn,
+        serviceInForeground = serviceInForeground,
         now = { scope.testScheduler.currentTime },
         scope = scope.backgroundScope,
         startService = { starts++ },
+        pauseUnprotected = { pauses++ },
     )
     val presence: Presence get() = driver.presence.value
     val serviceWanted: Boolean get() = driver.serviceWanted.value
@@ -53,6 +57,7 @@ class PresenceDriverTest {
     fun leavingWhilePlayingKeepsTheSpeakerAndStartsNothingNew() = test { h ->
         h.foreground.value = true
         h.isPlaying.value = true
+        h.serviceInForeground.value = true
         h.foreground.value = false
         advanceTimeBy(600_000)
         assertEquals(present, h.presence)
@@ -61,6 +66,7 @@ class PresenceDriverTest {
         h.isPlaying.value = true
         assertEquals(present, h.presence)
         assertEquals(1, h.starts)
+        assertEquals(0, h.pauses)
     }
 
     @Test
@@ -116,6 +122,7 @@ class PresenceDriverTest {
         assertEquals(absent, h.presence)
 
         h.foreground.value = true
+        h.serviceInForeground.value = true
         h.foreground.value = false
         advanceTimeBy(20_000)
         h.isPlaying.value = true
@@ -138,5 +145,30 @@ class PresenceDriverTest {
         assertEquals(1, h.starts)
         h.signedIn.value = false
         assertFalse(h.serviceWanted)
+    }
+
+    @Test
+    fun playbackStartingInTheBackgroundWithoutForegroundIsPaused() = test { h ->
+        h.foreground.value = true
+        h.isPlaying.value = true
+        h.isPlaying.value = false
+        assertEquals(0, h.pauses)
+        h.foreground.value = false
+        advanceTimeBy(10_000)
+        h.isPlaying.value = true
+        assertEquals(1, h.pauses)
+        assertEquals(present, h.presence)
+    }
+
+    @Test
+    fun playbackResumingWhileTheServiceIsForegroundIsAllowed() = test { h ->
+        h.foreground.value = true
+        h.isPlaying.value = true
+        h.serviceInForeground.value = true
+        h.foreground.value = false
+        h.isPlaying.value = false
+        advanceTimeBy(20_000)
+        h.isPlaying.value = true
+        assertEquals(0, h.pauses)
     }
 }

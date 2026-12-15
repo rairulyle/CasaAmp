@@ -12,6 +12,10 @@ fun presenceFor(input: PresenceInput): Presence {
     return Presence(wanted = wanted, serviceRunning = wanted)
 }
 
+/* Android refuses to promote a service to the foreground for playback that begins while the app is
+   in the background, so such playback is paused rather than left to be killed. */
+fun isUnprotectedStart(foreground: Boolean, serviceInForeground: Boolean): Boolean = !foreground && !serviceInForeground
+
 fun msUntilPresenceChanges(input: PresenceInput): Long? {
     if (input.foreground || input.playing) return null
     val remaining = maxOf(BACKGROUND_GRACE_MS - input.msSinceBackgrounded, STOPPED_GRACE_MS - input.msSincePlaybackStopped)

@@ -1,19 +1,18 @@
 package com.skullpluggery.casaamp.ui.tv.home
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -22,15 +21,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.HomeShelf
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
+import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
-import com.skullpluggery.casaamp.ui.common.mediaShelfCardTop
+import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.rememberShelfFocusMemory
+import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.shelfColumn
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -41,12 +43,6 @@ private const val SKELETON_SHELVES = 3
 private val shelfSpacing = CasaSpace.small
 
 private val HomeRow.key get() = "$provider/$itemId"
-
-/* Keeps the focused shelf's cards at the same height on screen, its title just above them. */
-@OptIn(ExperimentalFoundationApi::class)
-private class ShelfPivotSpec(private val pivot: Float) : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - pivot
-}
 
 @Composable
 fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaItem) -> Unit, onRetry: () -> Unit) {
@@ -65,20 +61,21 @@ fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaI
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaItem) -> Unit) {
     val memory = rememberShelfFocusMemory()
     val focusable = shelves.filter { it.items is Loadable.Ready }.map { it.row.key }
-    val pivot = with(LocalDensity.current) { mediaShelfCardTop().toPx() }
-    val spec = remember(pivot) { ShelfPivotSpec(pivot) }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+    val state = rememberLazyListState()
+    val shelfHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.size ?: 0 } }
+    AlignedScrolling(state) { endRoom ->
         LazyColumn(
-            state = rememberLazyListState(),
+            state = state,
             modifier = Modifier
                 .bleedToEnd(CasaSpace.edgeHorizontal)
                 .fillMaxSize()
+                .scrollEdges(shelfSpacing, state::bottomCut)
                 .shelfColumn(memory, focusable),
+            contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
         ) {
             items(shelves, key = { it.row.key }, contentType = { if (it.items is Loadable.Ready) "shelf" else "skeleton" }) { shelf ->

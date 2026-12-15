@@ -93,7 +93,7 @@ fun MediaCard(item: MediaItem, artUrl: String?, onClick: () -> Unit, modifier: M
             onClick = onClick,
             modifier = Modifier.fillMaxWidth().aspectRatio(1f),
             shape = ClickableSurfaceDefaults.shape(shape),
-            colors = CasaFocus.colors(),
+            colors = CasaFocus.colors(container = Color.Transparent),
             border = CasaFocus.border(shape),
             scale = CasaFocus.scale,
         ) {

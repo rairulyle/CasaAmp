@@ -55,29 +55,39 @@ class CoverFadeTest {
     @Test
     fun asAHeroTheCoverFadesOnlyAtItsLeftEdgeAndLowerPart() {
         assertEquals(1f, coverFadeAlpha(1f, 0f, FadeShape.HERO))
-        assertEquals(1f, coverFadeAlpha(0.38f, 0.7f, FadeShape.HERO))
+        assertEquals(1f, coverFadeAlpha(0.4f, 0.57f, FadeShape.HERO))
         assertEquals(0f, coverFadeAlpha(0f, 0.2f, FadeShape.HERO), 1e-5f)
         assertEquals(0f, coverFadeAlpha(0.8f, 1f, FadeShape.HERO), 1e-5f)
-        assertEquals(0.5f, coverFadeAlpha(0.19f, 0.2f, FadeShape.HERO), 1e-5f)
-        assertEquals(0.5f, coverFadeAlpha(0.9f, 0.85f, FadeShape.HERO), 1e-5f)
+        assertEquals(0.5f, coverFadeAlpha(0.2f, 0.2f, FadeShape.HERO), 1e-5f)
+        assertEquals(0.5f, coverFadeAlpha(0.9f, 0.785f, FadeShape.HERO), 1e-5f)
     }
 
     @Test
     fun aHeroKeepsTheWholeImageWhileACoverIsCroppedToItsBox() {
-        assertEquals(512 to 512, coverCrop(512, 512, boxAspect = 1152f / 594, FadeShape.HERO))
-        assertEquals(512 to 288, coverCrop(512, 288, boxAspect = 1152f / 594, FadeShape.HERO))
+        assertEquals(1024 to 1024, coverCrop(1024, 1024, boxAspect = 1152f / 842, FadeShape.HERO))
+        assertEquals(1024 to 576, coverCrop(1024, 576, boxAspect = 1152f / 842, FadeShape.HERO))
         assertEquals(512 to 264, coverCrop(512, 512, boxAspect = 1152f / 594, FadeShape.SIDE))
     }
 
     @Test
-    fun aHeroFitsTheHeightOfItsBoxAndIsNeverEnlargedPastAFifth() {
-        assertEquals(594f / 512, heroScale(512f, 512f, 1152f, 594f), 1e-5f)
-        assertEquals(HERO_MAX_SCALE, heroScale(512f, 288f, 1152f, 594f), 1e-5f)
-        assertEquals(594f / 800, heroScale(600f, 800f, 1152f, 594f), 1e-5f)
-        assertEquals(1152f / 1600, heroScale(1600f, 400f, 1152f, 594f), 1e-5f)
+    fun aHeroFillsItsBoxByHeightOrWidthAndIsNeverEnlargedPastAFifthOfWhatArrived() {
+        assertEquals(842f / 1024, heroScale(1024f, 1024f, 1152f, 842f), 1e-5f)
+        assertEquals(1152f / 1024, heroScale(1024f, 576f, 1152f, 842f), 1e-5f)
+        assertEquals(842f / 1400, heroScale(1000f, 1400f, 1152f, 842f), 1e-5f)
+        assertEquals(HERO_MAX_SCALE, heroScale(512f, 512f, 1152f, 842f), 1e-5f)
     }
 
-    private fun hero(argb: Int, size: Int = 40) = fadeCover(Pixels(IntArray(size * size) { argb }, size, size), FadeShape.HERO)
+    private fun hero(argb: Int, size: Int = 40, barRows: Float = 10f) =
+        fadeCover(Pixels(IntArray(size * size) { argb }, size, size), FadeShape.HERO, barRows)
+
+    @Test
+    fun theBarsShadeCoversTheBarsBandOnTheScreenWhateverTheImagesSize() {
+        assertEquals(182f / (842f / 1024), heroBarRows(barBandPx = 182f, scale = 842f / 1024), 1e-3f)
+        assertEquals(182f / 1.2f, heroBarRows(barBandPx = 182f, scale = 1.2f), 1e-3f)
+        val shaded = hero(0xFFFFFFFF.toInt(), barRows = 8f)
+        assertTrue(shaded.argb[6 * 40 + 39] and 0xFF < 0xFF, "under the bar")
+        assertEquals(0xFF, shaded.argb[16 * 40 + 39] and 0xFF, "well below the bar")
+    }
 
     @Test
     fun underTheBarABrightHeroIsShadedOnlyLightly() {
@@ -87,12 +97,19 @@ class CoverFadeTest {
     }
 
     @Test
-    fun belowTheBarTheHeroKeepsItsColours() {
-        assertEquals(0xFFFFFF, hero(0xFFFFFFFF.toInt()).argb[24 * 40 + 39] and 0xFFFFFF)
-    }
-
-    @Test
     fun aHeroDarkEnoughAlreadyIsNotShaded() {
         assertEquals(0x202020, hero(0xFF202020.toInt()).argb[2 * 40 + 39] and 0xFFFFFF)
+    }
+
+    /* On a 1920 x 1080 screen: the hero's own text column and the first shelf's title stand left of a square
+       cover's left edge, and the cards' labels below its bottom, so none sits on it. */
+    @Test
+    fun theTextAroundTheHeroSitsWhereItHasFadedAway() {
+        val (width, height) = 1920f to 1080f
+        val alpha = { x: Float, y: Float -> heroAlphaOnScreen(x, y, width, height, imageWidth = 1024f, imageHeight = 1024f) }
+        listOf(0.05f, 0.2f, 0.4f).forEach { x ->
+            listOf(0.2f, 0.4f, 0.5f, 0.54f).forEach { y -> assertEquals(0f, alpha(x * width, y * height), "text at $x, $y") }
+        }
+        listOf(0.1f, 0.5f, 0.7f, 0.95f).forEach { x -> assertTrue(alpha(x * width, 0.89f * height) < 0.01f, "card labels at $x") }
     }
 }

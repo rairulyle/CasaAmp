@@ -32,7 +32,7 @@ private fun item(type: MediaType, name: String, art: String? = name, artists: St
 
 private val artUrl = { image: MediaImage, size: ArtSize -> "${image.path}@${size.px}" }
 
-private val playingHero = Hero(key = "playing", name = "Now", details = HeroDetails(null, listOf("Band")), largeArt = "now@512", smallArt = "now@80")
+private val playingHero = Hero(key = "playing", name = "Now", details = HeroDetails(null, listOf("Band")), largeArt = "now@1024", smallArt = "now@80")
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FocusedItemTest {
@@ -63,7 +63,7 @@ class FocusedItemTest {
         advanceTimeBy(HERO_SETTLE.inWholeMilliseconds - 1)
         assertNull(hero.target.value)
         settle()
-        assertEquals("Quiet Hours@512", hero.target.value?.largeArt)
+        assertEquals("Quiet Hours@1024", hero.target.value?.largeArt)
         assertEquals("Quiet Hours@80", hero.target.value?.smallArt)
         assertEquals("Quiet Hours", hero.shownAfterReady()?.name)
     }
@@ -88,10 +88,10 @@ class FocusedItemTest {
         settle()
         assertEquals("B", hero.target.value?.name)
         assertEquals("A", hero.shown.value?.name)
-        hero.ready("A@512")
+        hero.ready("A@1024")
         hero.coloursReady("A@80")
         assertEquals("A", hero.shown.value?.name)
-        hero.ready("elsewhere@512")
+        hero.ready("elsewhere@1024")
         assertEquals("A", hero.shown.value?.name)
         assertEquals("B", hero.shownAfterReady()?.name)
     }
@@ -134,7 +134,7 @@ class FocusedItemTest {
         val hero = holder()
         hero.focused(item(MediaType.PLAYLIST, "Mix", art = null, owner = "dev"))
         settle()
-        assertEquals("first-album@512", hero.target.value?.largeArt)
+        assertEquals("first-album@1024", hero.target.value?.largeArt)
         assertEquals("Mix", hero.target.value?.name)
         assertEquals(listOf("Mix"), asked)
     }
@@ -143,7 +143,7 @@ class FocusedItemTest {
         val hero = holder()
         hero.focused(item(MediaType.PLAYLIST, "Mix"))
         settle()
-        assertEquals("Mix@512", hero.target.value?.largeArt)
+        assertEquals("Mix@1024", hero.target.value?.largeArt)
         assertEquals(emptyList(), asked)
     }
 
@@ -208,7 +208,7 @@ class FocusedItemTest {
         val hero = holder()
         hero.focused(item(MediaType.ALBUM, "A"))
         settle()
-        hero.ready("A@512")
+        hero.ready("A@1024")
         assertNull(hero.shown.value)
         hero.coloursReady("B@80")
         assertNull(hero.shown.value)
@@ -220,7 +220,7 @@ class FocusedItemTest {
         val hero = holder()
         hero.focused(item(MediaType.ALBUM, "A"))
         settle()
-        hero.ready("A@512")
+        hero.ready("A@1024")
         advanceTimeBy(COLOURS_WAIT.inWholeMilliseconds - 1)
         assertNull(hero.shown.value)
         advanceTimeBy(2)
@@ -250,7 +250,7 @@ class FocusedItemTest {
         settle()
         hero.focused(mix)
         settle()
-        assertEquals("late-art@512", hero.target.value?.largeArt)
+        assertEquals("late-art@1024", hero.target.value?.largeArt)
         assertEquals(listOf("Mix", "Mix"), asked)
     }
 }

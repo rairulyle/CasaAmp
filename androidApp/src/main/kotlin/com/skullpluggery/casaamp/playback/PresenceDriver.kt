@@ -10,12 +10,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /* Audio can reach playing just after the app leaves the front, before media3 has published its promotion. */
 private const val PROMOTION_WAIT_MS = 2_000L
@@ -78,7 +80,10 @@ class PresenceDriver(
                 .runningFold(false to false) { (_, was), isPlaying -> was to isPlaying }
                 .collectLatest { (was, isPlaying) ->
                     if (was || !isPlaying || !isUnprotectedStart(foreground.value, serviceInForeground.value)) return@collectLatest
-                    delay(PROMOTION_WAIT_MS)
+                    if (withTimeoutOrNull(PROMOTION_WAIT_MS) { foreground.first { it } } != null) {
+                        log.i { "unprotected-start wait cancelled: the app returned to the foreground" }
+                        return@collectLatest
+                    }
                     if (playing.value && isUnprotectedStart(foreground.value, serviceInForeground.value)) {
                         log.i { "pausing this TV: unprotected start, not promoted within ${PROMOTION_WAIT_MS} ms" }
                         pauseUnprotected()

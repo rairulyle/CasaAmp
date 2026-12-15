@@ -1,10 +1,8 @@
 package com.skullpluggery.casaamp.ui.common
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +35,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -215,16 +212,6 @@ fun SkeletonTrackRows(modifier: Modifier = Modifier) {
                 }
             }
         }
-    }
-}
-
-// Track lists move a whole row at a time, so the row at the top edge is never cut through.
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun rememberTrackListSpec(): BringIntoViewSpec {
-    val density = LocalDensity.current
-    return remember(density) {
-        with(density) { SlotSpec(room = CasaSpace.control.toPx(), pitch = (TrackRowHeight + CasaSpace.small).toPx()) }
     }
 }
 

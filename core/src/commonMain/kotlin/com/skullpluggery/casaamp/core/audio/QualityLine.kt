@@ -18,15 +18,21 @@ private val fileDomains = setOf("filesystem_local", "filesystem_smb", "filesyste
 data class QualityLine(val tier: QualityTier?, val format: FormatParts, val sourceName: String?)
 
 /**
- * What is really playing on the speakers in [speakerIds], from the stream itself: never the library's label.
+ * What is really playing on [speakerId] (in a group led by [leaderId]), from the stream itself: never the library's label.
  * The tier is the server's rating of the path to that speaker. On this device ([local] given) it is never
  * hi-res unless the output is, and the depth is left out unless the output is known to keep it.
  */
-fun qualityLineOf(stream: StreamDetails?, speakerIds: Set<String>, local: LocalStage?, providers: ProviderNames): QualityLine? {
+fun qualityLineOf(
+    stream: StreamDetails?,
+    speakerId: String,
+    leaderId: String,
+    local: LocalStage?,
+    providers: ProviderNames,
+): QualityLine? {
     val format = stream?.audioFormat ?: return null
     val parts = partsOf(format) ?: return null
     val chain = stream.audioProcessing
-    val rating = listOfNotNull(outputFor(chain, speakerIds)?.fidelity?.quality, chain?.inputFidelity?.quality)
+    val rating = listOfNotNull(outputFor(chain, speakerId, leaderId)?.fidelity?.quality, chain?.inputFidelity?.quality)
         .firstOrNull { it != AudioQuality.UNKNOWN } ?: ratingOf(format)
     val keptDepth = local == null || (local.output?.bitDepth ?: 0) >= (parts.bitDepth ?: 0)
     return QualityLine(

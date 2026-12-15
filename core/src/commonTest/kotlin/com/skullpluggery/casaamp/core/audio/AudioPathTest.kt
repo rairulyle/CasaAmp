@@ -43,7 +43,6 @@ internal val NAMES = ProviderNames(mapOf("qobuz--a1" to "Qobuz"), mapOf("qobuz" 
 
 private val UNTOUCHED = QueueProcessing(pcmFormat = AudioFormat("s16le", 44100, 16), crossfadeMode = CrossfadeMode.DISABLED)
 private val NO_DSP = DspDetails(DspState.DISABLED)
-private val SPEAKER = setOf("living")
 
 internal fun stream(
     source: AudioFormat? = FLAC_16_44,
@@ -69,8 +68,8 @@ private fun local(
     decoded: StreamQualityInfo? = StreamQualityInfo("FLAC", 44100, 16),
 ) = LocalStage(decoded, output, volume, muted)
 
-private fun path(stream: StreamDetails, local: LocalStage? = null, speakerIds: Set<String> = SPEAKER) =
-    audioPathOf(stream, speakerIds, local, NAMES)!!
+private fun path(stream: StreamDetails, local: LocalStage? = null, speaker: String = "living", leader: String = speaker) =
+    audioPathOf(stream, speaker, leader, local, NAMES)!!
 
 private fun AudioPath.reasons() = deductions.map { it.reason }
 
@@ -78,7 +77,7 @@ private fun AudioPath.outputStage() = stages.filterIsInstance<PathStage.Output>(
 
 class AudioPathTest {
     @Test fun noStreamGivesNoPath() {
-        assertNull(audioPathOf(null, SPEAKER, null, NAMES))
+        assertNull(audioPathOf(null, "living", "living", null, NAMES))
     }
 
     @Test fun untouchedLosslessScores100AndIsBitPerfect() {
@@ -235,12 +234,26 @@ class AudioPathTest {
             OutputDetails(listOf("patio"), NO_DSP, AudioFormat("mp3", 44100, 16, bitRate = 320), AudioFidelity(AudioQuality.STANDARD, false)),
             OutputDetails(listOf("living", "kitchen"), NO_DSP, FLAC_16_44, AudioFidelity(AudioQuality.LOSSLESS, true)),
         )
-        val path = path(stream(outputs = outputs), speakerIds = setOf("kitchen", "living"))
+        val path = path(stream(outputs = outputs), speaker = "kitchen", leader = "living")
         assertEquals(100, path.score)
         val delivery = path.stages.filterIsInstance<PathStage.Delivery>().single()
         assertEquals("FLAC", delivery.format?.codec)
         assertEquals(AudioQuality.LOSSLESS, delivery.quality)
         assertEquals(true, delivery.bitPerfect)
+    }
+
+    @Test fun groupedSpeakerUsesItsOwnEntryWhenListedSeparately() {
+        val outputs = listOf(
+            OutputDetails(listOf("living"), NO_DSP, FLAC_16_44, AudioFidelity(AudioQuality.LOSSLESS, true)),
+            OutputDetails(listOf("kitchen"), NO_DSP, AudioFormat("mp3", 44100, 16, bitRate = 320), AudioFidelity(AudioQuality.STANDARD, false)),
+        )
+        val kitchen = path(stream(outputs = outputs), speaker = "kitchen", leader = "living")
+        assertEquals("MP3", kitchen.stages.filterIsInstance<PathStage.Delivery>().single().format?.codec)
+        assertEquals(AudioQuality.STANDARD, kitchen.rating)
+        assertFalse(kitchen.bitPerfect)
+        assertEquals(listOf(LOSSY_DELIVERY), kitchen.reasons())
+        val notListed = path(stream(outputs = outputs.take(1)), speaker = "kitchen", leader = "living")
+        assertEquals(AudioQuality.LOSSLESS, notListed.rating)
     }
 
     @Test fun localStagesOnlyForThisDevice() {

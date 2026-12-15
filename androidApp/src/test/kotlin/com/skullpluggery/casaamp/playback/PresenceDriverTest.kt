@@ -156,8 +156,44 @@ class PresenceDriverTest {
         h.foreground.value = false
         advanceTimeBy(10_000)
         h.isPlaying.value = true
+        advanceTimeBy(2_001)
         assertEquals(1, h.pauses)
         assertEquals(present, h.presence)
+    }
+
+    @Test
+    fun aStartThatIsPromotedWithinTwoSecondsIsNotPaused() = test { h ->
+        h.foreground.value = true
+        h.foreground.value = false
+        h.isPlaying.value = true
+        advanceTimeBy(1_500)
+        h.serviceInForeground.value = true
+        advanceTimeBy(10_000)
+        assertEquals(0, h.pauses)
+    }
+
+    @Test
+    fun aStartStillUnprotectedAfterTwoSecondsIsPaused() = test { h ->
+        h.foreground.value = true
+        h.foreground.value = false
+        h.isPlaying.value = true
+        advanceTimeBy(1_999)
+        assertEquals(0, h.pauses)
+        advanceTimeBy(2)
+        assertEquals(1, h.pauses)
+        advanceTimeBy(10_000)
+        assertEquals(1, h.pauses)
+    }
+
+    @Test
+    fun aStartThatStopsOnItsOwnWithinTwoSecondsDoesNothing() = test { h ->
+        h.foreground.value = true
+        h.foreground.value = false
+        h.isPlaying.value = true
+        advanceTimeBy(1_000)
+        h.isPlaying.value = false
+        advanceTimeBy(10_000)
+        assertEquals(0, h.pauses)
     }
 
     @Test

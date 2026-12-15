@@ -114,6 +114,16 @@ adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesRecei
 
 Any extra may be left out. The change applies at once and is saved like a setting.
 
+### Graphics floor
+
+A third receiver, under the same protection, opens a screen that measures what the graphics chip costs for almost nothing. It draws a frame at every vsync, each with a one-pixel mark moved, over one opaque colour (`color`) or over the baked artwork backdrop alone, with no artwork (`backdrop`), and closes itself after the given seconds. It sends nothing to any server and plays nothing:
+
+```sh
+adb shell am broadcast -n com.skullpluggery.casaamp/.debug.FloorReceiver --es mode color --ei seconds 10
+```
+
+Reset the app's frame statistics a second after it opens (`adb shell dumpsys gfxinfo com.skullpluggery.casaamp reset`) and read them before it closes: the frame and GPU percentiles are the floor every screen pays on top of its own drawing.
+
 ### Audio output probe
 
 A second debug receiver (also in the perf build), under the same `DUMP` protection, shows which audio outputs the box lets an app reach. It writes to logcat under the tag `CasaAmp.AudioProbe`:

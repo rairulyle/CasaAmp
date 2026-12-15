@@ -1,0 +1,172 @@
+package com.skullpluggery.casaamp.ui.common
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.ui.common.theme.CasaColors
+import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
+import com.skullpluggery.casaamp.ui.common.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.theme.focusRing
+import kotlinx.coroutines.launch
+
+private val leadingIconSize = 24.dp
+private val focusMoves = mapOf(
+    Key.DirectionDown to FocusDirection.Down,
+    Key.DirectionUp to FocusDirection.Up,
+    Key.DirectionLeft to FocusDirection.Left,
+    Key.DirectionRight to FocusDirection.Right,
+)
+private val openKeyboardKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+
+/* The keyboard opens only on OK so that the D-pad moves between controls without it popping up. A
+   D-pad key moves the cursor only when there is nowhere to move focus that way. A state-based text
+   field shows the keyboard only when its input session starts with showKeyboardOnFocus, and the
+   software keyboard controller cannot show it, so OK restarts the session by turning that option off
+   and back on. After a Compose upgrade, re-check on a TV that OK on a focused field opens the keyboard
+   and that moving focus with the D-pad does not.
+   With no onImeAction the keyboard's action key moves focus down; otherwise it closes the keyboard first. */
+@Composable
+fun CasaTextField(
+    state: TextFieldState,
+    focusRequester: FocusRequester,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    leadingIcon: ImageVector? = null,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    onImeAction: (() -> Unit)? = null,
+    imeAction: ImeAction = if (onImeAction == null) ImeAction.Next else ImeAction.Done,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var typing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val keyboardOptions = KeyboardOptions(
+        keyboardType = keyboardType,
+        imeAction = imeAction,
+        autoCorrectEnabled = false,
+        showKeyboardOnFocus = typing,
+    )
+    val onKeyboardAction = KeyboardActionHandler {
+        if (onImeAction == null) {
+            focusManager.moveFocus(FocusDirection.Down)
+        } else {
+            keyboard?.hide()
+            onImeAction()
+        }
+    }
+    val fieldModifier = Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged {
+        if (!it.isFocused) typing = false
+    }.onPreviewKeyEvent { event ->
+        val direction = focusMoves[event.key]
+        when {
+            event.type != KeyEventType.KeyDown -> false
+            direction != null -> focusManager.moveFocus(direction)
+            event.key in openKeyboardKeys -> true.also {
+                scope.launch {
+                    typing = false
+                    withFrameNanos {}
+                    typing = true
+                }
+            }
+            else -> false
+        }
+    }
+        .focusRing(CasaSpace.cardShape, CasaFocus.FOCUSED_SCALE_WIDE)
+        .background(if (focused) CasaColors.glassFocused else CasaColors.glass, CasaSpace.cardShape)
+    val decorator = TextFieldDecorator { innerTextField ->
+        Row(
+            modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = if (focused) CasaColors.text else CasaColors.textSecondary,
+                    modifier = Modifier.size(leadingIconSize),
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                if (placeholder != null && state.text.isEmpty()) {
+                    Text(text = placeholder, style = CasaType.rowTitle, color = CasaColors.textTertiary, maxLines = 1)
+                }
+                innerTextField()
+            }
+        }
+    }
+    val textStyle = CasaType.rowTitle.copy(color = CasaColors.text)
+    val cursor = SolidColor(CasaColors.text)
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+        if (label != null) Text(text = label, style = CasaType.caption, color = CasaColors.textSecondary)
+        if (keyboardType == KeyboardType.Password) {
+            BasicSecureTextField(
+                state = state,
+                modifier = fieldModifier,
+                textStyle = textStyle,
+                keyboardOptions = keyboardOptions,
+                onKeyboardAction = onKeyboardAction,
+                interactionSource = interactions,
+                cursorBrush = cursor,
+                decorator = decorator,
+            )
+        } else {
+            BasicTextField(
+                state = state,
+                modifier = fieldModifier,
+                textStyle = textStyle,
+                keyboardOptions = keyboardOptions,
+                onKeyboardAction = onKeyboardAction,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                interactionSource = interactions,
+                cursorBrush = cursor,
+                decorator = decorator,
+            )
+        }
+    }
+}

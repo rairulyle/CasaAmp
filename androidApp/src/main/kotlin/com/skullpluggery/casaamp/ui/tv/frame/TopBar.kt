@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -137,7 +136,9 @@ fun TopBar(
                 right = target(barMove(items, item, BarKey.Right), frame)
             }
     }
-    Row(
+    /* The destinations stand in the middle of the screen whatever is beside them, so they never move when
+       the compact player comes or goes; the groups at the sides are sized to stay clear of them. */
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = CasaSpace.edgeHorizontal, end = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical)
@@ -147,19 +148,11 @@ fun TopBar(
                 }
             }
             .focusGroup(),
-        horizontalArrangement = Arrangement.spacedBy(barGap),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (track != null) MiniPlayer(track = track, onOpen = { onPress(BarItem.Player) }, modifier = wiring(BarItem.Player))
-        SpeakerButton(
-            speaker = speaker,
-            playing = track?.isPlaying == true,
-            noSpeaker = noSpeaker,
-            onClick = { onPress(BarItem.Speakers) },
-            modifier = wiring(BarItem.Speakers),
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+        if (track != null) {
+            MiniPlayer(track = track, onOpen = { onPress(BarItem.Player) }, modifier = Modifier.align(Alignment.CenterStart).then(wiring(BarItem.Player)))
+        }
+        Row(modifier = Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
             places.forEach { place ->
                 CasaPill(
                     text = stringResource(place.label),
@@ -170,8 +163,20 @@ fun TopBar(
                 )
             }
         }
-        Spacer(modifier = Modifier.weight(1f))
-        Profile(initial = profileInitial, current = section == Destination.Settings, onClick = { onPress(BarItem.Profile) }, modifier = wiring(BarItem.Profile))
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            horizontalArrangement = Arrangement.spacedBy(barGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SpeakerButton(
+                speaker = speaker,
+                playing = track?.isPlaying == true,
+                noSpeaker = noSpeaker,
+                onClick = { onPress(BarItem.Speakers) },
+                modifier = wiring(BarItem.Speakers),
+            )
+            Profile(initial = profileInitial, current = section == Destination.Settings, onClick = { onPress(BarItem.Profile) }, modifier = wiring(BarItem.Profile))
+        }
     }
 }
 

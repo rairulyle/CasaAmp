@@ -53,6 +53,8 @@ private val disableWait = 1.seconds
    /sendspin; from the fourth try the speaker reads as unavailable until it connects. */
 private const val ATTEMPTS_BEFORE_REASON = 4
 
+private val log = playbackLog("Speaker")
+
 private data class Tracked(val state: PlayerState, val failingToConnect: Boolean)
 
 private fun track(previous: Tracked, state: PlayerState): Tracked = Tracked(
@@ -76,6 +78,34 @@ private fun statusOf(state: PlayerState): LocalSpeakerStatus = when (state) {
     is PlayerState.Connecting, is PlayerState.Reconnecting -> LocalSpeakerStatus.Connecting
     is PlayerState.Connected -> LocalSpeakerStatus.Ready(state.playerId)
     is PlayerState.Failed -> LocalSpeakerStatus.Unavailable(reasonFor(state.cause))
+}
+
+private fun reasonName(@StringRes reason: Int): String = when (reason) {
+    R.string.speaker_not_accepted -> "notAccepted"
+    R.string.speaker_server_incompatible -> "serverIncompatible"
+    R.string.speaker_audio_failed -> "audioFailed"
+    R.string.speaker_cannot_connect -> "cannotConnect"
+    R.string.speaker_not_listed -> "notListed"
+    else -> "unknown"
+}
+
+private fun statusName(status: LocalSpeakerStatus): String = when (status) {
+    LocalSpeakerStatus.Off -> "Off"
+    LocalSpeakerStatus.Connecting -> "Connecting"
+    is LocalSpeakerStatus.Ready -> "Ready"
+    is LocalSpeakerStatus.Unavailable -> "Unavailable(${reasonName(status.reason)})"
+}
+
+internal fun statusLine(status: LocalSpeakerStatus, config: LocalPlayerConfig?): String =
+    "status ${statusName(status)}, wire ${(config?.endpoint as? Endpoint.WebSocket)?.wire?.name ?: "none"}"
+
+private fun eventName(event: PlayerEvent): String = when (event) {
+    is PlayerEvent.PlaybackStarted -> "PlaybackStarted"
+    is PlayerEvent.PlaybackStopped -> "PlaybackStopped(${event.cause.name})"
+    PlayerEvent.ServerRefreshNeeded -> "ServerRefreshNeeded"
+    PlayerEvent.FocusRegained -> "FocusRegained"
+    is PlayerEvent.StreamStartedWhileHeld -> "StreamStartedWhileHeld"
+    is PlayerEvent.Warning -> "Warning(${event.code::class.simpleName})"
 }
 
 private fun isPlaying(state: PlayerState): Boolean = when (state) {
@@ -108,6 +138,7 @@ class LocalSpeaker(
     private var endpoint: Endpoint.WebSocket? = null
     private var pausedForFocus = false
     private var restartPending = false
+    private var lastDecision: String? = null
 
     val status: StateFlow<LocalSpeakerStatus> = combine(
         player.state.runningFold(Tracked(PlayerState.Disabled, false), ::track),
@@ -139,7 +170,13 @@ class LocalSpeaker(
                 if (playerId != null) announce(playerId)
             }
         }
-        scope.launch { player.events.collect(::handle) }
+        scope.launch {
+            player.events.collect { event ->
+                log.i { "event ${eventName(event)}" }
+                handle(event)
+            }
+        }
+        scope.launch { status.collect { log.i { statusLine(it, config.value) } } }
     }
 
     fun setWanted(wanted: Boolean) {
@@ -156,20 +193,43 @@ class LocalSpeaker(
                 endpoint = null
                 serverUnsupported.value = false
                 config.value = null
+                decided("config off: signed out")
             }
-            is SessionState.Connecting -> if (!isWanted) config.value = null
+            is SessionState.Connecting -> if (!isWanted) {
+                config.value = null
+                decided("config off: not wanted")
+            }
             is SessionState.Ready -> {
                 val supported = isServerSupported(state.server)
                 serverUnsupported.value = !supported
                 val inputs = if (supported && isWanted) inputsFor(state) else null
                 if (inputs == null) {
                     config.value = null
+                    decided(
+                        when {
+                            !supported -> "config off: server unsupported"
+                            !isWanted -> "config off: not wanted"
+                            else -> "config off: no sendspin address or token"
+                        },
+                    )
                     return
                 }
                 val next = endpointFor(inputs, endpoint).also { endpoint = it }.let { buildConfig(inputs, it, volume) }
-                if (player.state.value is PlayerState.Failed || restartPending) restartWith(next) else config.value = next
+                if (player.state.value is PlayerState.Failed || restartPending) {
+                    decided("config restart: player failed=${player.state.value is PlayerState.Failed}")
+                    restartWith(next)
+                } else {
+                    config.value = next
+                    decided("config on")
+                }
             }
         }
+    }
+
+    private fun decided(decision: String) {
+        if (decision == lastDecision) return
+        lastDecision = decision
+        log.i { decision }
     }
 
     private fun inputsFor(state: SessionState.Ready): SpeakerInputs? {
@@ -192,18 +252,26 @@ class LocalSpeaker(
 
     private suspend fun announce(playerId: String) {
         setOwnPlayerId(playerId)
-        attempt(refreshPlayers)
+        log.i { "connected; refreshing the player list (refresh 1)" }
+        attempt("refresh", refreshPlayers)
         try {
-            for (wait in listingRetryDelays) {
-                if (listedWithin(playerId, wait)) return
-                attempt(refreshPlayers)
+            listingRetryDelays.forEachIndexed { index, wait ->
+                if (listedWithin(playerId, wait)) return listed(refreshes = index + 1)
+                log.i { "own player not listed yet (refresh ${index + 2})" }
+                attempt("refresh", refreshPlayers)
             }
-            if (listedWithin(playerId, listingGrace)) return
+            if (listedWithin(playerId, listingGrace)) return listed(refreshes = listingRetryDelays.size + 1)
+            log.i { "own player not listed after ${listingRetryDelays.size + 1} refreshes" }
             unlisted.value = true
             listedIds.first { playerId in it }
+            log.i { "own player listed late" }
         } finally {
             unlisted.value = false
         }
+    }
+
+    private fun listed(refreshes: Int) {
+        log.i { "own player listed after $refreshes refreshes" }
     }
 
     private suspend fun listedWithin(playerId: String, wait: Duration): Boolean =
@@ -211,11 +279,12 @@ class LocalSpeaker(
 
     private suspend fun handle(event: PlayerEvent) {
         when (event) {
-            PlayerEvent.ServerRefreshNeeded -> attempt(refreshPlayers)
-            is PlayerEvent.StreamStartedWhileHeld -> attempt(pauseOwn)
+            PlayerEvent.ServerRefreshNeeded -> attempt("refresh", refreshPlayers)
+            is PlayerEvent.StreamStartedWhileHeld -> pauseFor("stream started while held")
             PlayerEvent.FocusRegained -> if (pausedForFocus) {
                 pausedForFocus = false
-                attempt(resumeOwn)
+                log.i { "resuming this TV: focus regained" }
+                attempt("resume", resumeOwn)
             }
             is PlayerEvent.PlaybackStopped -> {
                 // A seek or skip stops with Cleared and the decoder is only reset, never configured again.
@@ -223,9 +292,10 @@ class LocalSpeaker(
                 when (event.cause) {
                     StopCause.FocusLost -> {
                         pausedForFocus = true
-                        attempt(pauseOwn)
+                        pauseFor("focus loss")
                     }
-                    StopCause.Starved, StopCause.SinkFailed -> attempt(pauseOwn)
+                    StopCause.Starved -> pauseFor("starved")
+                    StopCause.SinkFailed -> pauseFor("sink failed")
                     StopCause.ServerEnded, StopCause.Cleared, StopCause.Disabled -> Unit
                 }
             }
@@ -234,12 +304,18 @@ class LocalSpeaker(
         }
     }
 
-    private suspend fun attempt(action: suspend () -> Unit) {
+    private suspend fun pauseFor(rule: String) {
+        log.i { "pausing this TV: $rule" }
+        attempt("pause", pauseOwn)
+    }
+
+    private suspend fun attempt(what: String, action: suspend () -> Unit) {
         try {
             action()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            log.w { "$what failed: ${e::class.simpleName}" }
         }
     }
 }

@@ -15,12 +15,12 @@ private const val BACKDROP_SHADE_DARKENING = 0.3f
 private const val NEUTRAL_TOP_LIGHTENING = 0.025f
 private const val FOCUSED_TONE_STEP = 7.0
 private const val TONAL_TOP_TONE = 16.0
-private const val TONAL_TOP_MAX_CHROMA = 24.0
+private const val TINT_MAX_CHROMA = 24.0
 
 /* The palette's roles as Compose colours. `fill` and `fillFocused` are the resting and focused fill of
    controls, chips and placeholders: translucent text over glass, so the backdrop shows through; with tonal
-   surfaces, `surfaceFocused`, a step above panels, and focused, the accent's hue a few tones lighter, which
-   keeps every text role at 4.5:1 on it. */
+   surfaces, `surfaceFocused`, a step above panels, and focused, the accent's hue a few tones lighter and
+   softened, which keeps every text role at 4.5:1 on it. */
 @Immutable
 class CasaColors internal constructor(
     val background: Color,
@@ -75,10 +75,11 @@ internal val CasaColors.backdropShade: Color get() = mix(background, shade, BACK
 internal val CasaColors.neutralTop: Color get() = mix(surface, text.copy(alpha = 1f), NEUTRAL_TOP_LIGHTENING)
 
 /* The top of a tonal backdrop: dark, in the accent's hue, so the music's colour reaches the whole screen. */
-internal val CasaColors.tonalTop: Color get() = inAccentHue(accent.toArgb(), TONAL_TOP_TONE, TONAL_TOP_MAX_CHROMA)
+internal val CasaColors.tonalTop: Color get() = inAccentHue(accent.toArgb(), TONAL_TOP_TONE)
 
-private fun inAccentHue(accent: Int, tone: Double, maxChroma: Double = Double.MAX_VALUE): Color =
-    Hct.fromInt(accent).let { Color(Hct.from(it.hue, it.chroma.coerceAtMost(maxChroma), tone).toInt()) }
+/* Calm: a dark tone at the accent's full chroma would glow. */
+private fun inAccentHue(accent: Int, tone: Double): Color =
+    Hct.fromInt(accent).let { Color(Hct.from(it.hue, it.chroma.coerceAtMost(TINT_MAX_CHROMA), tone).toInt()) }
 
 /* In sRGB, as the tokens these replace were picked and as a gradient interpolates; Compose's `lerp` mixes in
    Oklab. */

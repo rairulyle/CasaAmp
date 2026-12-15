@@ -83,20 +83,10 @@ private fun SearchAnswer.shelves(): List<Shelf> = listOf(
 ).filter { it.items.isNotEmpty() }
 
 @Composable
-private fun rememberShown(results: Loadable<SearchAnswer>?): SearchAnswer? {
-    var shown by remember { mutableStateOf<SearchAnswer?>(null) }
-    when (results) {
-        is Loadable.Ready -> shown = results.value
-        null -> shown = null
-        Loadable.Loading, Loadable.Failed -> Unit
-    }
-    return shown
-}
-
-@Composable
 fun SearchScreen(
     query: TextFieldState,
     results: Loadable<SearchAnswer>?,
+    shown: SearchAnswer?,
     baseUrl: String,
     onItem: (MediaItem) -> Unit,
     onSearchNow: () -> Unit,
@@ -109,8 +99,8 @@ fun SearchScreen(
     val memory = rememberFocusMemory()
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val shown = rememberShown(results)
-    val shelves = remember(shown) { shown?.shelves().orEmpty() }
+    val answer = if (results == null) null else (results as? Loadable.Ready)?.value ?: shown
+    val shelves = remember(answer) { answer?.shelves().orEmpty() }
     val stale = results == Loadable.Loading
     val shelvesFocusable = shelves.isNotEmpty() && results is Loadable.Ready
     val restoreKey = memory.savedKey { key -> shelvesFocusable && shelves.any { it.key == key } }
@@ -198,8 +188,8 @@ fun SearchScreen(
                 stale -> items(SKELETON_SHELVES, contentType = { "skeleton" }) {
                     SkeletonShelf(title = null, cardWidth = searchCardWidth)
                 }
-                shown != null -> item(key = MESSAGE_KEY, contentType = MESSAGE_KEY) {
-                    ScreenMessage(stringResource(R.string.search_nothing_found, shown.query))
+                answer != null -> item(key = MESSAGE_KEY, contentType = MESSAGE_KEY) {
+                    ScreenMessage(stringResource(R.string.search_nothing_found, answer.query))
                 }
                 else -> item(key = MESSAGE_KEY, contentType = MESSAGE_KEY) {
                     ScreenMessage(stringResource(R.string.search_hint))
@@ -221,7 +211,7 @@ private val previewResults = SearchResults(
 private fun SearchPreview(text: String, results: Loadable<SearchAnswer>?) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
-            SearchScreen(query = TextFieldState(text), results = results, baseUrl = "", onItem = {}, onSearchNow = {}, onRetry = {})
+            SearchScreen(query = TextFieldState(text), results = results, shown = null, baseUrl = "", onItem = {}, onSearchNow = {}, onRetry = {})
         }
     }
 }

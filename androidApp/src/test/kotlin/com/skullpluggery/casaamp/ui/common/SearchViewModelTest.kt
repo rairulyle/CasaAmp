@@ -213,4 +213,28 @@ class SearchViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("lan", "lan"), calls)
     }
+
+    @Test
+    fun theShownAnswerStaysWhileTheNextSearchLoadsOrFails() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        type(viewModel, "lan")
+        advanceUntilIdle()
+        assertEquals(SearchAnswer("lan", resultsFor("lan")), viewModel.shown.value)
+
+        answer = { query ->
+            delay(100)
+            throw MaException(1, query)
+        }
+        type(viewModel, "lant")
+        advanceTimeBy(450)
+        assertEquals(Loadable.Loading, viewModel.results.value)
+        assertEquals(SearchAnswer("lan", resultsFor("lan")), viewModel.shown.value)
+        advanceUntilIdle()
+        assertEquals(Loadable.Failed, viewModel.results.value)
+        assertEquals(SearchAnswer("lan", resultsFor("lan")), viewModel.shown.value)
+
+        type(viewModel, "l")
+        advanceUntilIdle()
+        assertNull(viewModel.shown.value)
+    }
 }

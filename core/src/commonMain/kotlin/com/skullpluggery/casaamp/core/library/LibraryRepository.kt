@@ -57,6 +57,8 @@ private data class RecommendationFolder(
 
 private const val INVALID_DATA = 3
 
+private val handledTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO)
+
 private val searchedTypes = listOf("artist", "album", "track", "playlist", "radio")
 
 private fun typePath(mediaType: MediaType): String? = when (mediaType) {
@@ -82,7 +84,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         items("music/recommendations/items") {
             put("provider", row.provider)
             put("item_id", row.itemId)
-        }.filter { it.mediaType != MediaType.FOLDER }
+        }.filter { it.mediaType in handledTypes }
 
     suspend fun library(kind: LibraryKind, offset: Int, limit: Int): List<MediaItem> =
         items("music/${kind.path}/library_items") {

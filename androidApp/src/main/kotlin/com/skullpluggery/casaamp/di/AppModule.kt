@@ -124,7 +124,7 @@ val appModule = module {
             probe = probe,
             output = output,
             matchOutput = matchOutput,
-            ownPlaying = { selected.ownNowPlaying.value?.isPlaying == true },
+            ownPlaying = { selected.ownNowPlaying.value?.isPlaying != false },
             now = SystemClock::elapsedRealtime,
             name = { speakerName(context, get(speakerSettings)) },
             sdkInt = Build.VERSION.SDK_INT,

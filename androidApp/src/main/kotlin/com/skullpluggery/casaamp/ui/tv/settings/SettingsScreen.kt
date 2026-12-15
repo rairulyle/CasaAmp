@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,8 +70,8 @@ fun SettingsScreen(
     themes: List<ThemeSpec>,
     theme: String,
     onChooseTheme: (String) -> Unit,
-    themesOpen: Boolean = false,
 ) {
+    var themesOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     AlignedScrolling(listState) { endRoom ->
         LazyColumn(
@@ -86,8 +90,9 @@ fun SettingsScreen(
                     themes = themes,
                     current = theme,
                     onChoose = onChooseTheme,
+                    open = themesOpen,
+                    onOpenChange = { themesOpen = it },
                     modifier = Modifier.widthIn(max = detailsMaxWidth).fillMaxWidth(),
-                    initiallyOpen = themesOpen,
                 )
             }
         }
@@ -148,13 +153,8 @@ private val previewReady =
     SessionState.Ready(previewServer, username = "listener", seq = 1, baseUrl = "https://music.example.com")
 
 @Composable
-private fun SettingsPreview(
-    state: SessionState,
-    signingOut: Boolean = false,
-    spec: ThemeSpec = Themes.default,
-    themesOpen: Boolean = false,
-) {
-    CasaThemePreview(spec) {
+private fun SettingsPreview(state: SessionState, signingOut: Boolean = false) {
+    CasaThemePreview(Themes.glass) {
         CasaAmpTheme {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
                 SettingsScreen(
@@ -162,9 +162,8 @@ private fun SettingsPreview(
                     signingOut = signingOut,
                     onSignOut = {},
                     themes = Themes.all,
-                    theme = spec.id,
+                    theme = Themes.glass.id,
                     onChooseTheme = {},
-                    themesOpen = themesOpen,
                 )
             }
         }
@@ -183,12 +182,3 @@ private fun SettingsReconnectingPreview() =
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SettingsSigningOutPreview() = SettingsPreview(previewReady, signingOut = true)
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun SettingsThemesOpenGlassPreview() = SettingsPreview(previewReady, themesOpen = true)
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun SettingsThemesOpenMaterialYouPreview() =
-    SettingsPreview(previewReady, spec = Themes.materialYou, themesOpen = true)

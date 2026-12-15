@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.theme
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ComposeShader
 import android.graphics.PorterDuff
@@ -10,34 +11,42 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import coil3.request.crossfade
 import coil3.request.transformations
 import coil3.size.pxOrElse
+import coil3.toBitmap
 import coil3.transform.Transformation
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.math.min
@@ -65,7 +74,6 @@ private val heroShadeText = Color.White.copy(alpha = 0.7f)
 
 /* An image is never drawn larger than this many times its pixels: a small artist photo would turn soft. */
 internal const val HERO_MAX_SCALE = 1.2f
-private const val DEFAULT_CROSSFADE_MILLIS = 200
 private const val PLACEHOLDER_ICON_FRACTION = 0.3f
 private const val FADE_STOPS = 8
 
@@ -90,32 +98,44 @@ internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: B
 }
 
 /* The focused item's artwork behind a browse screen, fading to nothing toward the left and the bottom, baked
-   into the image as the cover's fade is: one draw, no layer. The previous image stays until the next has
-   loaded, then the two crossfade as the backdrop does (at once with reduce effects). `onShown` gets the url
-   of the image that has just loaded. */
+   into the image as the cover's fade is: one draw at rest, no layer. Each image stands at the box's top right
+   at its own size (see heroScale). When the url changes, the previous image stays until the next has loaded;
+   `onShown` then gets that url and the new image fades in over the old one as the backdrop does (at once
+   with reduce effects), after which only the new one is drawn. */
 @Composable
 fun HeroArt(artUrl: String, onShown: (url: String) -> Unit, modifier: Modifier = Modifier) {
-    val crossfade = if (LocalEffects.current.motion) CROSSFADE_MILLIS else 0
-    HeldArtwork(
-        url = artUrl,
-        fade = CoverFade(FadeShape.HERO),
-        crossfadeMillis = crossfade,
-        onShown = onShown,
-        contentScale = HeroFit,
-        alignment = Alignment.TopEnd,
-        modifier = modifier,
+    val context = LocalContext.current
+    val motion = LocalEffects.current.motion
+    val images = remember { Crossfade<HeroImage>() }
+    val shown by rememberUpdatedState(onShown)
+    LaunchedEffect(artUrl) {
+        val image = loadHero(context, artUrl) ?: return@LaunchedEffect
+        shown(artUrl)
+        images.show(HeroImage(artUrl, image), crossfade = motion)
+    }
+    Box(
+        modifier = modifier.drawBehind {
+            images.forEachShown { hero, alpha ->
+                val scale = heroScale(hero.image.width.toFloat(), hero.image.height.toFloat(), size.width, size.height)
+                val width = (hero.image.width * scale).roundToInt()
+                val height = (hero.image.height * scale).roundToInt()
+                drawImage(hero.image, dstOffset = IntOffset(size.width.roundToInt() - width, 0), dstSize = IntSize(width, height), alpha = alpha)
+            }
+        },
     )
+}
+
+internal class HeroImage(val url: String, val image: ImageBitmap)
+
+private suspend fun loadHero(context: Context, url: String): ImageBitmap? = orNoArtwork {
+    val request = ImageRequest.Builder(context).data(url).size(coil3.size.Size.ORIGINAL).transformations(CoverFade(FadeShape.HERO)).build()
+    (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
 }
 
 /* By the box's height, so a cover is drawn whole; a very wide image by the box's width; never past
    HERO_MAX_SCALE. */
 internal fun heroScale(imageWidth: Float, imageHeight: Float, boxWidth: Float, boxHeight: Float): Float =
     minOf(boxHeight / imageHeight, boxWidth / imageWidth, HERO_MAX_SCALE)
-
-private object HeroFit : ContentScale {
-    override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor =
-        heroScale(srcSize.width, srcSize.height, dstSize.width, dstSize.height).let { ScaleFactor(it, it) }
-}
 
 /* Keeps showing the previous track's image until the new one has loaded, then crossfades, so a track
    change never leaves the artwork empty. The image held is kept per fade, so a change between the centred
@@ -126,29 +146,23 @@ internal fun HeldArtwork(
     url: String,
     modifier: Modifier = Modifier,
     fade: CoverFade? = null,
-    crossfadeMillis: Int = DEFAULT_CROSSFADE_MILLIS,
-    onShown: (url: String) -> Unit = {},
-    contentScale: ContentScale = ContentScale.Crop,
-    alignment: Alignment = Alignment.Center,
 ) {
     val context = LocalContext.current
     val held = remember { mutableStateMapOf<CoverFade?, Held<MemoryCache.Key>>() }
     var lastFade by remember { mutableStateOf<CoverFade?>(null) }
     AsyncImage(
-        model = remember(url, fade, crossfadeMillis) {
-            ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(heldPlaceholder(held, url, fade, lastFade)).crossfade(crossfadeMillis)
+        model = remember(url, fade) {
+            ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(heldPlaceholder(held, url, fade, lastFade)).crossfade(true)
                 .apply { fade?.let { transformations(it) } }
                 .build()
         },
         contentDescription = null,
-        contentScale = contentScale,
-        alignment = alignment,
+        contentScale = ContentScale.Crop,
         onSuccess = { result ->
             val loaded = result.result.request.data
             if (successFor(loaded, url)) {
                 result.result.memoryCacheKey?.let { held[fade] = Held(url, it) }
                 lastFade = fade
-                onShown(url)
             }
         },
         modifier = modifier,
@@ -158,7 +172,7 @@ internal fun HeldArtwork(
 internal class Held<K>(val url: String, val key: K)
 
 /* A request replaced before it finished can still report success; only the image asked for now counts, or a
-   new url would be held, and reported shown, with the old image. */
+   new url would be held with the old image. */
 internal fun successFor(loaded: Any?, asked: String): Boolean = loaded == asked
 
 /* The image to hold while `url` loads with `fade`: this fade's last image if it shows the same track (the

@@ -29,13 +29,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.skullpluggery.casaamp.ui.common.effects.WithPreviewArt
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
@@ -79,7 +74,7 @@ fun VinylRecord(artUrl: String?, spinning: Boolean, modifier: Modifier = Modifie
                 shape = CircleShape
             },
         ) {
-            if (artUrl != null) RecordArt(artUrl) else Box(modifier = Modifier.fillMaxSize().drawBehind { drawPlainLabel() })
+            if (artUrl != null) HeldArtwork(artUrl, Modifier.fillMaxSize()) else Box(modifier = Modifier.fillMaxSize().drawBehind { drawPlainLabel() })
         }
         Box(
             modifier = disc
@@ -112,17 +107,6 @@ fun VinylRecord(artUrl: String?, spinning: Boolean, modifier: Modifier = Modifie
                 .drawBehind { drawTonearm() },
         )
     }
-}
-
-@Composable
-private fun RecordArt(url: String) {
-    val context = LocalContext.current
-    AsyncImage(
-        model = remember(url) { ImageRequest.Builder(context).data(url).crossfade(true).build() },
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.fillMaxSize(),
-    )
 }
 
 /* The angle lives in a state read only by the record's layer, so turning it redraws one layer and

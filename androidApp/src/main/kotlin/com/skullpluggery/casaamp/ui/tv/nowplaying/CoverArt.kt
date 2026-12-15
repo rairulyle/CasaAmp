@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -22,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.tv.material3.Icon
 import coil3.compose.AsyncImage
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.skullpluggery.casaamp.ui.common.effects.ArtBackdrop
@@ -41,7 +45,6 @@ private const val FADE_STOPS = 8
    into its own layer once, so the fade costs nothing per frame. */
 @Composable
 fun CoverArt(artUrl: String?, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
     Box(
         modifier = modifier
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
@@ -65,14 +68,25 @@ fun CoverArt(artUrl: String?, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxSize(PLACEHOLDER_ICON_FRACTION),
             )
         } else {
-            AsyncImage(
-                model = remember(artUrl) { ImageRequest.Builder(context).data(artUrl).crossfade(true).build() },
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            HeldArtwork(url = artUrl, modifier = Modifier.fillMaxSize())
         }
     }
+}
+
+/* Keeps showing the previous track's image until the new one has loaded, then crossfades, so a track
+   change never leaves the artwork empty. A track with no artwork takes this out of composition, which
+   forgets the previous image. */
+@Composable
+internal fun HeldArtwork(url: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var shown by remember { mutableStateOf<MemoryCache.Key?>(null) }
+    AsyncImage(
+        model = remember(url) { ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(shown).crossfade(true).build() },
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        onSuccess = { shown = it.result.memoryCacheKey },
+        modifier = modifier,
+    )
 }
 
 /* A linear fade ends in a visible line where it meets the background; an eased one does not. */

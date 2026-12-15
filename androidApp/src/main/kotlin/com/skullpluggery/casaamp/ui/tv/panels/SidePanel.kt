@@ -2,12 +2,11 @@ package com.skullpluggery.casaamp.ui.tv.panels
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -47,6 +47,7 @@ import com.skullpluggery.casaamp.theme.ThemedSurface
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import kotlin.math.roundToInt
 
 private const val WIDTH_FRACTION = 0.4f
 private const val SLIDE_MILLIS = 240
@@ -70,6 +71,9 @@ fun SidePanel(
         exit = fadeOut(tween(SLIDE_MILLIS)),
         modifier = modifier.fillMaxSize(),
     ) {
+        val slide by transition.animateFloat(transitionSpec = { tween(SLIDE_MILLIS) }, label = "panelSlide") {
+            if (it == EnterExitState.Visible) 0f else 1f
+        }
         Box(modifier = Modifier.fillMaxSize()) {
             // Only beside the panel, reaching under its rounded corners: under the opaque panel it would be drawn for nothing.
             val scrim = CasaTheme.colors.scrim
@@ -86,10 +90,11 @@ fun SidePanel(
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
                     .fillMaxWidth(WIDTH_FRACTION)
-                    .animateEnterExit(
-                        enter = slideInHorizontally(tween(SLIDE_MILLIS)) { it },
-                        exit = slideOutHorizontally(tween(SLIDE_MILLIS)) { it },
-                    ),
+                    // Placed, not moved by a layer: a frosted panel must draw again at every step to stay lined up with the backdrop.
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, placeable.height) { placeable.place((placeable.width * slide).roundToInt(), 0) }
+                    },
             ) {
                 Column(
                     modifier = Modifier

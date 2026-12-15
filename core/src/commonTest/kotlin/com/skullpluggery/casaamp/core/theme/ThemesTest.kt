@@ -22,10 +22,9 @@ class ThemesTest {
     }
 
     @Test
-    fun defaultIsGlass() {
-        assertEquals(Themes.glass, Themes.default)
-        assertEquals("glass", Themes.default.id)
-        assertEquals(Themes.default, Themes.all.first())
+    fun defaultIsMaterialYou() {
+        assertEquals(Themes.materialYou, Themes.default)
+        assertEquals("material-you", Themes.default.id)
     }
 
     @Test

@@ -45,7 +45,10 @@ fun Transport(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.focusProperties { this.up = up },
+        modifier = modifier.focusProperties {
+            this.up = up
+            down = FocusRequester.Cancel
+        },
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {

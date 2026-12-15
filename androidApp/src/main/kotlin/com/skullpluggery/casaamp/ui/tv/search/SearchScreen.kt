@@ -22,7 +22,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -51,6 +49,7 @@ import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.Loadable
+import com.skullpluggery.casaamp.ui.common.SearchAnswer
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
@@ -75,11 +74,8 @@ private enum class SearchArea { Field, Results }
 
 private data class Shelf(val key: String, @StringRes val title: Int, val items: List<MediaItem>)
 
-// Results stay on screen while the next search runs, with the query they answer.
-private data class Shown(val query: String, val results: SearchResults)
-
 // Keys carry the query so a new search starts every shelf at its first card.
-private fun Shown.shelves(): List<Shelf> = listOf(
+private fun SearchAnswer.shelves(): List<Shelf> = listOf(
     Shelf("artists/$query", R.string.search_artists, results.artists),
     Shelf("albums/$query", R.string.search_albums, results.albums),
     Shelf("tracks/$query", R.string.search_tracks, results.tracks),
@@ -87,26 +83,21 @@ private fun Shown.shelves(): List<Shelf> = listOf(
     Shelf("radio/$query", R.string.search_radio, results.radio),
 ).filter { it.items.isNotEmpty() }
 
-/* A reply only arrives while the field still holds the query it answers (typing cancels a search in
-   flight), so the text read when results change is the query they are for. */
 @Composable
-private fun rememberShown(query: TextFieldState, results: Loadable<SearchResults>?): Shown? {
-    var last by remember { mutableStateOf<Shown?>(null) }
-    val shown = remember(results) {
-        when (results) {
-            is Loadable.Ready -> Shown(Snapshot.withoutReadObservation { query.text.toString().trim() }, results.value)
-            null -> null
-            Loadable.Loading, Loadable.Failed -> last
-        }
+private fun rememberShown(results: Loadable<SearchAnswer>?): SearchAnswer? {
+    var shown by remember { mutableStateOf<SearchAnswer?>(null) }
+    when (results) {
+        is Loadable.Ready -> shown = results.value
+        null -> shown = null
+        Loadable.Loading, Loadable.Failed -> Unit
     }
-    SideEffect { last = shown }
     return shown
 }
 
 @Composable
 fun SearchScreen(
     query: TextFieldState,
-    results: Loadable<SearchResults>?,
+    results: Loadable<SearchAnswer>?,
     baseUrl: String,
     onItem: (MediaItem) -> Unit,
     onRetry: () -> Unit,
@@ -117,7 +108,7 @@ fun SearchScreen(
     var resultsFocused by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val shown = rememberShown(query, results)
+    val shown = rememberShown(results)
     val shelves = remember(shown) { shown?.shelves().orEmpty() }
     val canLeaveFieldDown = shelves.isNotEmpty() || results == Loadable.Failed
     BackHandler(enabled = resultsFocused) { fieldFocus.requestFocus() }
@@ -235,7 +226,7 @@ private val previewResults = SearchResults(
 )
 
 @Composable
-private fun SearchPreview(text: String, results: Loadable<SearchResults>?) {
+private fun SearchPreview(text: String, results: Loadable<SearchAnswer>?) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
             SearchScreen(query = TextFieldState(text), results = results, baseUrl = "", onItem = {}, onRetry = {})
@@ -253,11 +244,11 @@ private fun SearchLoadingPreview() = SearchPreview("quill", Loadable.Loading)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SearchResultsPreview() = SearchPreview("quill", Loadable.Ready(previewResults))
+private fun SearchResultsPreview() = SearchPreview("quill", Loadable.Ready(SearchAnswer("quill", previewResults)))
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SearchNothingFoundPreview() = SearchPreview("zzyzx", Loadable.Ready(SearchResults(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())))
+private fun SearchNothingFoundPreview() = SearchPreview("zzyzx", Loadable.Ready(SearchAnswer("zzyzx", SearchResults(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()))))
 
 @Preview(device = "id:tv_1080p")
 @Composable

@@ -95,7 +95,7 @@ private fun easedFade(solid: Float, gone: Float): Array<Pair<Float, Color>> = Ar
 @Composable
 private fun CoverArtPreview(artUrl: String?) = CasaThemePreview {
     Box(modifier = Modifier.fillMaxSize()) {
-        ArtBackdrop(art = previewArt(0xF97316, 0x1E1B4B), dim = 0.35f)
+        ArtBackdrop(rememberArtLayers(previewArt(0xF97316, 0x1E1B4B)), dim = 0.35f)
         CoverArt(artUrl = artUrl, modifier = Modifier.fillMaxHeight().fillMaxWidth(0.52f))
     }
 }

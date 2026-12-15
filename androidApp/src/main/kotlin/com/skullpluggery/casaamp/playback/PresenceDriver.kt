@@ -3,8 +3,10 @@ package com.skullpluggery.casaamp.playback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -14,6 +16,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+
+/* Audio can reach playing just after the app leaves the front, before media3 has published its promotion. */
+private const val PROMOTION_WAIT_MS = 2_000L
 
 private data class Inputs(val foreground: Boolean, val playing: Boolean, val backgroundedAt: Long, val stoppedAt: Long?)
 
@@ -59,11 +64,15 @@ class PresenceDriver(
             .filter { it }
             .onEach { startService() }
             .launchIn(scope)
-        playing
-            .runningFold(false to false) { (_, was), isPlaying -> was to isPlaying }
-            .filter { (was, isPlaying) -> !was && isPlaying && isUnprotectedStart(foreground.value, serviceInForeground.value) }
-            .onEach { pauseUnprotected() }
-            .launchIn(scope)
+        scope.launch {
+            playing
+                .runningFold(false to false) { (_, was), isPlaying -> was to isPlaying }
+                .collectLatest { (was, isPlaying) ->
+                    if (was || !isPlaying || !isUnprotectedStart(foreground.value, serviceInForeground.value)) return@collectLatest
+                    delay(PROMOTION_WAIT_MS)
+                    if (playing.value && isUnprotectedStart(foreground.value, serviceInForeground.value)) pauseUnprotected()
+                }
+        }
     }
 
     fun refusePlayback() = pauseUnprotected()

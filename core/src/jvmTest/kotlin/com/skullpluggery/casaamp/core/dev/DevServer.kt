@@ -154,6 +154,7 @@ class DevServer(
         "music/artists/artist_albums" to { args -> library.artistAlbums(args.text("item_id")) },
         "music/artists/artist_tracks" to { args -> library.artistTracks(args.text("item_id")) },
         "music/playlists/playlist_tracks" to { args -> library.playlistTracks(args.text("item_id")) },
+        "metadata/get_track_lyrics" to { args -> library.trackLyrics(args["track"] as? JsonObject ?: throw missing("track")) },
     ) + libraryKinds.flatMap { kind ->
         listOf(
             "music/$kind/library_items" to { args: JsonObject ->
@@ -170,7 +171,8 @@ class DevServer(
     }
 
     private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "time")
-    private val readCommands = sessionCommands + setOf("players/all", "player_queues/all", "player_queues/items")
+    private val readCommands =
+        sessionCommands + setOf("players/all", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
 
     fun start() {
         val started = embeddedServer(CIO, port = port, host = "127.0.0.1") { module() }.start(wait = false)

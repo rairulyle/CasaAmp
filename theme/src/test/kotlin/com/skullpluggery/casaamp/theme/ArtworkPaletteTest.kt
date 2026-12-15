@@ -107,6 +107,7 @@ class ArtworkPaletteTest {
         val noise = IntArray(size) { 0xFF000000.toInt() or random.nextInt(0x1000000) }
         (SeedFixtures.all().map { it.second } + listOf(noise)).forEach { pixels ->
             assertEquals(seedOf(pixels), seedOf(pixels.copyOf()))
+            assertEquals(seedOf(pixels), seedOf(pixels.toList().shuffled(Random(7)).toIntArray()))
         }
     }
 

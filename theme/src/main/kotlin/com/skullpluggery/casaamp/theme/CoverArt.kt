@@ -35,9 +35,9 @@ import coil3.request.crossfade
 import coil3.request.transformations
 import coil3.size.pxOrElse
 import coil3.transform.Transformation
+import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.math.min
 import kotlin.math.roundToInt
-import com.skullpluggery.casaamp.core.theme.Themes
 
 private const val SOLID_TO_RIGHT = 0.5f
 private const val GONE_TO_RIGHT = 0.98f

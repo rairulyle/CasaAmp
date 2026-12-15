@@ -88,11 +88,12 @@ private fun secondLineOf(item: MediaItem): String = when (item.mediaType) {
     else -> item.artistNames.ifEmpty { item.year?.toString().orEmpty() }
 }
 
+// The caller sets the width: shelves use MediaCardWidth, a grid fills its cell.
 @Composable
 fun MediaCard(item: MediaItem, artUrl: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = shapeOf(item)
     val centred = item.mediaType == MediaType.ARTIST
-    Column(modifier = modifier.width(MediaCardWidth)) {
+    Column(modifier = modifier) {
         Surface(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth().aspectRatio(1f),
@@ -201,6 +202,7 @@ fun MediaShelf(
                             onItem(item)
                         },
                         modifier = Modifier
+                            .width(MediaCardWidth)
                             .onFocusChanged { if (it.hasFocus) focused.uri = item.uri }
                             .then(if (item.uri == restoreTarget) Modifier.focusRequester(lastFocused) else Modifier),
                     )

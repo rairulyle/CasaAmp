@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -18,9 +19,12 @@ import com.skullpluggery.casaamp.theme.NOW_PLAYING_DIM
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -204,11 +208,12 @@ fun NowPlayingScreen(
         val sideButtons: @Composable (Modifier) -> Unit = { placement ->
             AnimatedVisibility(
                 visible = controls.visible,
-                enter = fadeIn() + slideInHorizontally { it / 4 },
-                exit = fadeOut() + slideOutHorizontally { it / 4 },
+                enter = slideInHorizontally { it / 4 },
+                exit = slideOutHorizontally { it / 4 },
                 modifier = placement.onGloballyPositioned { controlsTop = it.positionInRoot().y },
             ) {
                 SideButtons(
+                    modifier = fadeWithoutLayer(),
                     speakerName = state?.let { speakerLabel(it) } ?: stringResource(R.string.action_speakers),
                     speakerAvailable = state?.speakerAvailable != false,
                     modes = track?.takeIf { it.hasQueue }?.let { PlaybackModes(it.shuffle, it.repeat) },
@@ -486,13 +491,15 @@ private fun TimeRow(
         }
         AnimatedContent(
             targetState = controlsVisible,
-            transitionSpec = { fadeIn() togetherWith fadeOut() using SizeTransform(clip = false) },
+            transitionSpec = { EnterTransition.None togetherWith ExitTransition.None using SizeTransform(clip = false) },
             contentAlignment = Alignment.TopCenter,
             label = "timeRowCentre",
             modifier = Modifier.align(Alignment.TopCenter),
         ) { visible ->
+            val fade = fadeWithoutLayer()
             if (visible) {
                 Transport(
+                    modifier = fade,
                     isPlaying = track.isPlaying,
                     hasQueue = track.hasQueue,
                     playPauseFocus = playPauseFocus,
@@ -503,19 +510,31 @@ private fun TimeRow(
                     onNext = actions.next,
                 )
             } else {
-                qualityLabel(quality)?.let { QualityBadge(it) }
+                qualityLabel(quality)?.let { QualityBadge(it, fade) }
             }
         }
     }
 }
 
+/* The built-in fades draw the content into an offscreen layer the size of its bounds, which cuts a focused
+   button that has grown past them, for as long as the fade runs: on a slow TV, long enough to see. This
+   fade applies the alpha to each drawing instead, so nothing is cut and no layer is allocated. */
 @Composable
-private fun QualityBadge(label: String) {
+private fun AnimatedVisibilityScope.fadeWithoutLayer(): Modifier {
+    val alpha by transition.animateFloat(label = "fade") { if (it == EnterExitState.Visible) 1f else 0f }
+    return Modifier.graphicsLayer {
+        this.alpha = alpha
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }
+}
+
+@Composable
+private fun QualityBadge(label: String, modifier: Modifier = Modifier) {
     Text(
         text = label,
         style = CasaType.badge,
         color = CasaTheme.colors.textSecondary,
-        modifier = Modifier
+        modifier = modifier
             .border(badgeBorderWidth, CasaTheme.colors.track, CasaTheme.shapes.pill)
             .padding(horizontal = CasaSpace.small, vertical = badgePaddingVertical),
     )

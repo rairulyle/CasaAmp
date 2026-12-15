@@ -322,7 +322,13 @@ private fun SignedInNavigation(
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
         val section = remember(destination) { backStack.sectionOf(destination) }
-        BrowseFrame(screen = destination, section = section, onGoHome = { backStack.navigate(Destination.Home) }, content = content)
+        BrowseFrame(
+            screen = destination,
+            section = section,
+            onGoHome = { backStack.navigate(Destination.Home) },
+            onTop = { backStack.lastOrNull() == destination },
+            content = content,
+        )
     }
     val withHero: @Composable (@Composable () -> Unit) -> Unit = { content ->
         val hero by heroes.focused.shown.collectAsStateWithLifecycle()

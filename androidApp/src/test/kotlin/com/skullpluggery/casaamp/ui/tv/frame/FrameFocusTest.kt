@@ -89,4 +89,12 @@ class FrameFocusTest {
     }
 
     @Test fun downAfterAPlainUpReturnsToRememberedFocus() = assertEquals(ContentEntry.Remembered, contentEntry(afterJumpToTop = false))
+
+    @Test fun onlyAScreenStillInFrontWinsBackFocusThatWasPushedOut() {
+        assertEquals(true, pushedOut(lostFocus = true, byKey = false, toBar = false, onTop = true))
+        assertEquals(false, pushedOut(lostFocus = true, byKey = false, toBar = false, onTop = false))
+        assertEquals(false, pushedOut(lostFocus = true, byKey = true, toBar = false, onTop = true))
+        assertEquals(false, pushedOut(lostFocus = true, byKey = false, toBar = true, onTop = true))
+        assertEquals(false, pushedOut(lostFocus = false, byKey = false, toBar = false, onTop = true))
+    }
 }

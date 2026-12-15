@@ -47,6 +47,7 @@ fun BrowseFrame(
     screen: Destination,
     section: Destination,
     onGoHome: () -> Unit,
+    onTop: () -> Boolean,
     content: @Composable () -> Unit,
 ) {
     val frame = LocalFrame.current
@@ -76,7 +77,7 @@ fun BrowseFrame(
         if (!awaitingContent || !windowFocused) return@LaunchedEffect
         val presses = frame.keyPresses
         withTimeoutOrNull(CONTENT_FOCUS_GIVE_UP_MILLIS) {
-            while (frame.keyPresses == presses && !contentFocus.tryRequestFocus()) delay(CONTENT_FOCUS_POLL_MILLIS)
+            while (onTop() && frame.keyPresses == presses && !contentFocus.tryRequestFocus()) delay(CONTENT_FOCUS_POLL_MILLIS)
         }
         awaitingContent = false
     }
@@ -110,7 +111,7 @@ fun BrowseFrame(
                 .fillMaxSize()
                 .padding(top = frame.barHeight, start = CasaSpace.edgeHorizontal, end = CasaSpace.edgeHorizontal)
                 .onFocusChanged {
-                    if (contentFocused && !it.hasFocus && !frame.movingByKey && !toBar) awaitingContent = true
+                    if (pushedOut(lostFocus = contentFocused && !it.hasFocus, byKey = frame.movingByKey, toBar = toBar, onTop = onTop())) awaitingContent = true
                     if (it.hasFocus) {
                         awaitingContent = false
                         toBar = false

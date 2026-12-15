@@ -167,6 +167,7 @@ fun TopBar(
                     text = stringResource(place.label),
                     icon = place.icon,
                     selected = place.destination == section,
+                    colors = CasaFocus.overArt(current = place.destination == section),
                     onClick = { onPress(place.item) },
                     modifier = wiring(place.item),
                 )
@@ -206,7 +207,7 @@ private fun Profile(initial: String, current: Boolean, onClick: () -> Unit, modi
             selected = current
         },
         shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors = CasaFocus.colors(container = if (current) CasaTheme.colors.fillFocused else CasaTheme.colors.fill),
+        colors = CasaFocus.overArt(current = current),
         border = CasaFocus.border(CircleShape, resting = if (current) CasaFocus.edge(CircleShape) else Border.None),
         scale = CasaFocus.scale,
     ) {

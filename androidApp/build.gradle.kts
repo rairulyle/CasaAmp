@@ -19,10 +19,30 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "APP_LOGS", "true")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            buildConfigField("boolean", "APP_LOGS", "false")
+        }
+        /* The release build beside the owner's own copy, for measuring on a real TV: its own application
+           id and name, the debug key, the app's logs and the debug switches (adb shell only). */
+        create("perf") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".perf"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "APP_LOGS", "true")
+        }
+    }
+
+    sourceSets {
+        getByName("perf") {
+            kotlin.directories += "src/debug/kotlin"
+            manifest.srcFile("src/debug/AndroidManifest.xml")
         }
     }
 
@@ -33,6 +53,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

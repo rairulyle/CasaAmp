@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,13 +23,24 @@ import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.skullpluggery.casaamp.theme.CasaTheme
+import kotlinx.coroutines.delay
+
+private const val CROSSFADE_MILLIS = 200
 
 @Composable
 fun Artwork(url: String?, modifier: Modifier, shape: Shape) {
     val context = LocalContext.current
     var loaded by remember(url) { mutableStateOf(false) }
-    // The fill is the placeholder only: under a loaded image it would be one more blended draw for nothing.
-    val placeholder = if (loaded) Modifier else Modifier.background(CasaTheme.colors.fill)
+    var settled by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(loaded) {
+        if (loaded) {
+            delay(CROSSFADE_MILLIS.toLong())
+            settled = true
+        }
+    }
+    /* The fill is the placeholder only, kept until the image has faded in over it: under a loaded image it would
+       be one more blended draw for nothing. An image with transparent parts then shows what is behind the card. */
+    val placeholder = if (settled) Modifier else Modifier.background(CasaTheme.colors.fill)
     Box(modifier = modifier.clip(shape).then(placeholder), contentAlignment = Alignment.Center) {
         if (!loaded) {
             Icon(
@@ -40,7 +52,7 @@ fun Artwork(url: String?, modifier: Modifier, shape: Shape) {
         }
         if (url != null) {
             AsyncImage(
-                model = remember(url) { ImageRequest.Builder(context).data(url).crossfade(true).build() },
+                model = remember(url) { ImageRequest.Builder(context).data(url).crossfade(CROSSFADE_MILLIS).build() },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 onState = { loaded = it is AsyncImagePainter.State.Success },

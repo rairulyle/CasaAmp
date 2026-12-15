@@ -1,7 +1,7 @@
 package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.core.model.MediaItem
-import com.skullpluggery.casaamp.playback.StreamQuality
+import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 
 private const val SECONDS_PER_HOUR = 3600
 private const val SECONDS_PER_MINUTE = 60
@@ -15,7 +15,7 @@ fun formatTime(seconds: Double): String {
     return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$secs" else "$minutes:$secs"
 }
 
-fun qualityLabel(quality: StreamQuality?): String? {
+fun qualityLabel(quality: StreamQualityInfo?): String? {
     val codec = quality?.codec?.takeUnless { it.isBlank() } ?: return null
     if (quality.sampleRate <= 0 || quality.bitDepth <= 0) return null
     val kiloHertz = if (quality.sampleRate % HZ_PER_KHZ == 0) {

@@ -53,8 +53,8 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.RepeatMode
+import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.playback.NowPlaying
-import com.skullpluggery.casaamp.playback.StreamQuality
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.formatTime
@@ -97,7 +97,7 @@ class NowPlayingActions(
 @Composable
 fun NowPlayingScreen(
     state: NowPlaying?,
-    quality: StreamQuality?,
+    quality: StreamQualityInfo?,
     @StringRes noSpeaker: Int,
     message: PlaybackMessage?,
     reconnecting: Boolean,
@@ -226,7 +226,7 @@ private fun ActionMessage(message: PlaybackMessage?, modifier: Modifier = Modifi
 @Composable
 private fun TrackDetails(
     track: NowPlaying,
-    quality: StreamQuality?,
+    quality: StreamQualityInfo?,
     position: () -> Double,
     actions: NowPlayingActions,
     controlsVisible: Boolean,
@@ -297,7 +297,7 @@ private fun titleBlockHeight(): Dp = with(LocalDensity.current) {
 @Composable
 private fun TimeRow(
     track: NowPlaying,
-    quality: StreamQuality?,
+    quality: StreamQualityInfo?,
     elapsed: State<Double>,
     duration: Int?,
     controlsVisible: Boolean,
@@ -388,7 +388,7 @@ private fun NowPlayingPreview(state: NowPlaying?, controlsVisible: Boolean) {
     CasaAmpTheme {
         NowPlayingScreen(
             state = state,
-            quality = StreamQuality("FLAC", 48000, 24),
+            quality = StreamQualityInfo("FLAC", 48000, 24),
             noSpeaker = R.string.mini_no_speaker_available,
             message = null,
             reconnecting = false,

@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.playback
 
+import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import io.music_assistant.sendspin.api.AudioCodec
 import io.music_assistant.sendspin.api.AudioDecoder
 import io.music_assistant.sendspin.api.AudioFormatSpec
@@ -38,16 +39,16 @@ class QualityProbeTest {
     fun publishesConfiguredFormat() {
         assertNull(probe.quality.value)
         probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
-        assertEquals(StreamQuality("FLAC", 48000, 24), probe.quality.value)
+        assertEquals(StreamQualityInfo("FLAC", 48000, 24), probe.quality.value)
         probe.create(AudioCodec.PCM).configure(AudioFormatSpec(AudioCodec.PCM, 2, 44100, 16), null)
-        assertEquals(StreamQuality("PCM", 44100, 16), probe.quality.value)
+        assertEquals(StreamQualityInfo("PCM", 44100, 16), probe.quality.value)
     }
 
     @Test
     fun bitDepthIsWhatTheDecoderOutputs() {
         val below31 = QualityProbe(FakeDecoders(maxDepth = 16))
         below31.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
-        assertEquals(StreamQuality("FLAC", 48000, 16), below31.quality.value)
+        assertEquals(StreamQualityInfo("FLAC", 48000, 16), below31.quality.value)
     }
 
     @Test

@@ -2,8 +2,9 @@ package com.skullpluggery.casaamp.playback
 
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.session.SessionState
 import io.music_assistant.sendspin.api.AudioCodec
 import io.music_assistant.sendspin.api.AudioFormatSpec
@@ -397,7 +398,7 @@ class LocalSpeakerTest {
         h.ready()
         h.probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
         h.player.emit(PlayerEvent.PlaybackStopped(StopCause.Cleared))
-        assertEquals(StreamQuality("FLAC", 48000, 24), h.speaker.quality.value)
+        assertEquals(StreamQualityInfo("FLAC", 48000, 24), h.speaker.quality.value)
     }
 
     @Test
@@ -406,7 +407,7 @@ class LocalSpeakerTest {
         h.ready()
         (StopCause.entries - StopCause.Cleared).forEach { cause ->
             h.probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
-            assertEquals(StreamQuality("FLAC", 48000, 24), h.speaker.quality.value)
+            assertEquals(StreamQualityInfo("FLAC", 48000, 24), h.speaker.quality.value)
             h.player.emit(PlayerEvent.PlaybackStopped(cause))
             assertNull(h.speaker.quality.value, cause.name)
         }
@@ -418,7 +419,7 @@ class LocalSpeakerTest {
         h.ready()
         h.probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
         h.player.emit(PlayerEvent.Warning(WarningCode.ClockUnstable))
-        assertEquals(StreamQuality("FLAC", 48000, 24), h.speaker.quality.value)
+        assertEquals(StreamQualityInfo("FLAC", 48000, 24), h.speaker.quality.value)
         h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
         assertNull(h.speaker.quality.value)
     }

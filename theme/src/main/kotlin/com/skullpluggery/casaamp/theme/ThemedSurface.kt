@@ -99,7 +99,7 @@ fun ThemedSurface(
 private fun ThemedSurfacePreview() {
     CasaThemePreview(Themes.default) {
         Box(modifier = Modifier.fillMaxSize()) {
-            ThemedBackdrop(dim = 0.35f, drifting = false)
+            ThemedBackdrop(browsing = false, drifting = false)
             Row(modifier = Modifier.fillMaxSize()) {
                 Spacer(modifier = Modifier.weight(1f))
                 ThemedSurface(SurfaceKind.PANEL, modifier = Modifier.weight(0.7f).padding(vertical = CasaSpace.edgeVertical)) {

@@ -63,6 +63,7 @@ fun CasaTheme(spec: ThemeSpec, artUrl: String?, reduceEffects: Boolean, content:
         LocalThemeLook provides look,
         LocalCasaColors provides colors,
         LocalArtwork provides artwork,
+        LocalBackdrop provides remember { BackdropState() },
         LocalBackdropSource provides if (recordsBackdrop(spec.surface, effects)) rememberHazeState(blurEnabled = true) else null,
         content = content,
     )

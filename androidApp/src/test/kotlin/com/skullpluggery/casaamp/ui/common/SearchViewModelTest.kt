@@ -1,0 +1,147 @@
+package com.skullpluggery.casaamp.ui.common
+
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.library.SearchResults
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+private fun resultsFor(query: String) = SearchResults(
+    artists = listOf(MediaItem(itemId = query, provider = "library", name = query, mediaType = MediaType.ARTIST)),
+    albums = emptyList(),
+    tracks = emptyList(),
+    playlists = emptyList(),
+    radio = emptyList(),
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SearchViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val calls = mutableListOf<String>()
+    private var answer: suspend (String) -> SearchResults = { resultsFor(it) }
+
+    @BeforeTest
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun TestScope.viewModel() = SearchViewModel { query ->
+        calls += query
+        answer(query)
+    }.also { runCurrent() }
+
+    // No recomposer runs in a unit test, so the edit is announced to snapshot observers by hand.
+    private fun TestScope.type(viewModel: SearchViewModel, text: String) {
+        viewModel.query.setTextAndPlaceCursorAtEnd(text)
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+    }
+
+    @Test
+    fun searchesAfterTypingPauses() = runTest(dispatcher) {
+        val viewModel = viewModel()
+
+        type(viewModel, "la")
+        advanceTimeBy(300)
+        type(viewModel, "lan")
+        advanceTimeBy(399)
+        assertEquals(emptyList(), calls)
+        assertNull(viewModel.results.value)
+
+        advanceTimeBy(2)
+        assertEquals(listOf("lan"), calls)
+        assertEquals(Loadable.Ready(resultsFor("lan")), viewModel.results.value)
+    }
+
+    @Test
+    fun shortQueryDoesNotSearch() = runTest(dispatcher) {
+        val viewModel = viewModel()
+
+        type(viewModel, "l")
+        advanceTimeBy(1_000)
+        type(viewModel, "  l ")
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), calls)
+        assertNull(viewModel.results.value)
+    }
+
+    @Test
+    fun clearingTextClearsResults() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        type(viewModel, "lan")
+        advanceUntilIdle()
+        assertEquals(Loadable.Ready(resultsFor("lan")), viewModel.results.value)
+
+        type(viewModel, "")
+        assertNull(viewModel.results.value)
+        advanceUntilIdle()
+        assertEquals(listOf("lan"), calls)
+    }
+
+    @Test
+    fun slowEarlierReplyNeverReplacesLaterOne() = runTest(dispatcher) {
+        answer = { query ->
+            delay(if (query == "lan") 2_000 else 100)
+            resultsFor(query)
+        }
+        val viewModel = viewModel()
+
+        type(viewModel, "lan")
+        advanceTimeBy(401)
+        assertEquals(Loadable.Loading, viewModel.results.value)
+
+        type(viewModel, "lant")
+        advanceTimeBy(501)
+        assertEquals(Loadable.Ready(resultsFor("lant")), viewModel.results.value)
+
+        advanceUntilIdle()
+        assertEquals(Loadable.Ready(resultsFor("lant")), viewModel.results.value)
+        assertEquals(listOf("lan", "lant"), calls)
+    }
+
+    @Test
+    fun failureShowsFailedAndRetrySearchesAgain() = runTest(dispatcher) {
+        answer = { throw MaException(1, null) }
+        val viewModel = viewModel()
+        type(viewModel, "lan")
+        advanceUntilIdle()
+        assertEquals(Loadable.Failed, viewModel.results.value)
+
+        answer = { throw NotConnectedException() }
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(Loadable.Failed, viewModel.results.value)
+
+        answer = { query ->
+            delay(100)
+            resultsFor(query)
+        }
+        viewModel.retry()
+        runCurrent()
+        assertEquals(Loadable.Loading, viewModel.results.value)
+
+        advanceUntilIdle()
+        assertEquals(Loadable.Ready(resultsFor("lan")), viewModel.results.value)
+        assertEquals(listOf("lan", "lan", "lan"), calls)
+    }
+}

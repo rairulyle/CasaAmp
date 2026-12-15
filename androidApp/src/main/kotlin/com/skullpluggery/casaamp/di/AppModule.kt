@@ -20,6 +20,7 @@ import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
+import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import io.ktor.client.HttpClient
@@ -68,5 +69,6 @@ val appModule = module {
     viewModelOf(::SettingsViewModel)
     viewModel { HomeViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
     viewModel { LibraryViewModel(library = get<LibraryRepository>()) }
+    viewModel { SearchViewModel(library = get<LibraryRepository>()) }
     viewModel { (destination: Destination.Item) -> ItemViewModel(destination = destination, library = get<LibraryRepository>()) }
 }

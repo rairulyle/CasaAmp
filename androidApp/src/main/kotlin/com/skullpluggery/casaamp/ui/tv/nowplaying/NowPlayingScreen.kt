@@ -24,7 +24,9 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -518,10 +520,13 @@ private fun TimeRow(
 
 /* The built-in fades draw the content into an offscreen layer the size of its bounds, which cuts a focused
    button that has grown past them, for as long as the fade runs: on a slow TV, long enough to see. This
-   fade applies the alpha to each drawing instead, so nothing is cut and no layer is allocated. */
+   fade applies the alpha to each drawing instead, at the built-in fades' speed, so nothing is cut and no layer is
+   allocated. */
 @Composable
 private fun AnimatedVisibilityScope.fadeWithoutLayer(): Modifier {
-    val alpha by transition.animateFloat(label = "fade") { if (it == EnterExitState.Visible) 1f else 0f }
+    val alpha by transition.animateFloat(transitionSpec = { spring(stiffness = Spring.StiffnessMediumLow) }, label = "fade") {
+        if (it == EnterExitState.Visible) 1f else 0f
+    }
     return Modifier.graphicsLayer {
         this.alpha = alpha
         compositingStrategy = CompositingStrategy.ModulateAlpha

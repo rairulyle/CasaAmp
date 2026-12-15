@@ -337,4 +337,14 @@ class MaSessionTest {
         assertEquals(SessionState.SignedOut(), session.state.value)
         assertNull(store.load())
     }
+
+    @Test fun baseUrlOfEachState() {
+        val server = ServerInfo(serverId = "s", serverVersion = "2.10.16", schemaVersion = 65)
+        val states: List<SessionState> = listOf(
+            SessionState.Ready(server, "dev", 1, "https://a.example.com"),
+            SessionState.Connecting("https://b.example.com", "dev"),
+            SessionState.SignedOut(Prefill("https://c.example.com", "dev")),
+        )
+        assertEquals(listOf("https://a.example.com", "https://b.example.com", ""), states.map { it.baseUrl })
+    }
 }

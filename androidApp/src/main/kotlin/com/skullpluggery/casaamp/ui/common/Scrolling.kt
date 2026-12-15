@@ -201,6 +201,10 @@ interface ScrollTarget {
 class ContentScroll {
     var target by mutableStateOf<ScrollTarget?>(null)
 
+    /* Back has just jumped the screen to its top: the next way into the content is its first row. Cleared once
+       focus is in the content again. */
+    var jumpedToTop by mutableStateOf(false)
+
     val scrolled: Boolean get() = target?.atTop == false
 }
 
@@ -287,3 +291,7 @@ fun Modifier.drawnWithAlpha(alpha: () -> Float): Modifier = graphicsLayer {
     this.alpha = alpha()
     compositingStrategy = CompositingStrategy.ModulateAlpha
 }
+
+/* Whether focus coming into the screen should go to its first row rather than back where it was. */
+@Composable
+fun entersFirstRow(): Boolean = LocalContentScroll.current?.jumpedToTop == true

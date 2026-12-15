@@ -56,6 +56,12 @@ fun barPress(item: BarItem): BarAction = when (item) {
     BarItem.Profile -> BarAction.Navigate(Destination.Settings)
 }
 
+/* Where Down from the bar lands in the screen: after Back has jumped the screen to its top, in its first row
+   (that row's own remembered item); otherwise wherever focus was. */
+enum class ContentEntry { FirstRow, Remembered }
+
+fun contentEntry(afterJumpToTop: Boolean): ContentEntry = if (afterJumpToTop) ContentEntry.FirstRow else ContentEntry.Remembered
+
 enum class BackAction {
     /* Scroll the content to its top quickly and put focus on the bar's current destination. */
     ToTopAndBar,

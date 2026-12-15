@@ -85,6 +85,7 @@ import com.skullpluggery.casaamp.ui.common.previewTrackActions
 import com.skullpluggery.casaamp.ui.common.previewTracks
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.rememberSkeletonPulse
+import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -143,7 +144,7 @@ fun LibraryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .focusRestorer(if (lastArea == LibraryArea.Content) contentFocus else tabsFocus)
+            .focusRestorer(if (lastArea == LibraryArea.Content && !entersFirstRow()) contentFocus else tabsFocus)
             .focusGroup(),
     ) {
         /* Gives its room to the grid once the grid scrolls, so more than a row of the library shows. */

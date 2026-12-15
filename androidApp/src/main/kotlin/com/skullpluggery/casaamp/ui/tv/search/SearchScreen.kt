@@ -53,6 +53,7 @@ import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SearchAnswer
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
+import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
@@ -123,7 +124,7 @@ fun SearchScreen(
                 .fillMaxSize()
                 .scrollEdges(shelfSpacing, state::bottomCut)
                 .onFocusChanged { if (!it.hasFocus) memory.left() }
-                .focusRestorer(memory.restorer(restoreKey.takeIf { lastArea == SearchArea.Results }, fieldFocus))
+                .focusRestorer(memory.restorer(restoreKey.takeIf { lastArea == SearchArea.Results && !entersFirstRow() }, fieldFocus))
                 .focusGroup(),
             contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),

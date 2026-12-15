@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
+import com.skullpluggery.casaamp.ui.common.effects.ArtworkStatus
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,5 +40,13 @@ class TextShadeTest {
         assertEquals(shades.sorted(), shades)
         val white = textShadeFor(1f)
         assertTrue(contrast(1f, white - 0.02f, textAlpha = 0.7) < 4.5)
+    }
+
+    @Test
+    fun noArtworkHasNoShade() = assertEquals(0f, textShadeOf(ArtworkStatus.None))
+
+    @Test
+    fun aTrackWhoseArtworkIsNotReadYetIsShadedAsIfItWereWhite() {
+        assertEquals(textShadeFor(1f), textShadeOf(ArtworkStatus.Loading(previous = null)))
     }
 }

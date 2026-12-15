@@ -9,7 +9,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.ShaderBrush
-import com.skullpluggery.casaamp.ui.common.effects.TextRegion
+import com.skullpluggery.casaamp.ui.common.effects.ArtworkStatus
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import kotlin.math.pow
 
@@ -23,9 +23,12 @@ private const val TEXT_RIGHT = 0.46f
 private const val TEXT_TOP = 0.54f
 private const val SHADE_FALLOFF = 0.12f
 
-/* The part of the artwork behind the title block: the cover fills the left half of the screen, so the
-   details column covers most of its width, and the block sits in its lower half. */
-val TextBlockOfArtwork = TextRegion(left = 0f, top = 0.45f, right = 0.9f, bottom = 1f)
+/* No artwork needs no shade; artwork not read yet is shaded as if it were white. */
+internal fun textShadeOf(artwork: ArtworkStatus): Float = when (artwork) {
+    ArtworkStatus.None -> 0f
+    is ArtworkStatus.Loading -> textShadeFor(1f)
+    is ArtworkStatus.Loaded -> textShadeFor(artwork.look.textLuminance)
+}
 
 /* The least black shade that gives the subtitle (white at 70%, the dimmer of the two) at least 4.5:1
    against artwork whose brightest part has this relative luminance. */

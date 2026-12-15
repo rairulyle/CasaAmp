@@ -46,9 +46,11 @@ import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.shownMessage
 import com.skullpluggery.casaamp.ui.common.effects.ArtBackground
+import com.skullpluggery.casaamp.ui.common.effects.LocalArtwork
 import com.skullpluggery.casaamp.ui.common.effects.LocalEffects
 import com.skullpluggery.casaamp.ui.common.effects.LocalGlassSource
 import com.skullpluggery.casaamp.ui.common.effects.glassSource
+import com.skullpluggery.casaamp.ui.common.effects.rememberArtwork
 import com.skullpluggery.casaamp.ui.common.effects.rememberGlassSource
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
@@ -148,13 +150,16 @@ private fun SignedInRoot() {
     }
     val backStack = rememberNavBackStack(Destination.Home)
     val glass = rememberGlassSource()
+    val artUrl by playback.backgroundArt.collectAsStateWithLifecycle()
     // The one background behind every signed-in screen: frames, screens and the rail draw none of their own.
-    Box(modifier = Modifier.fillMaxSize()) {
-        BackgroundRoute(backStack, playback, panelOpen = panel != null, Modifier.glassSource(glass, LocalEffects.current.blur))
-        CompositionLocalProvider(LocalGlassSource provides glass) {
-            SignedInNavigation(backStack, playback, panelOpen = panel != null, openPanel = openPanel)
-            QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
-            SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
+    CompositionLocalProvider(LocalArtwork provides rememberArtwork(artUrl)) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            BackgroundRoute(backStack, hasArtwork = artUrl != null, panelOpen = panel != null, Modifier.glassSource(glass, LocalEffects.current.blur))
+            CompositionLocalProvider(LocalGlassSource provides glass) {
+                SignedInNavigation(backStack, playback, panelOpen = panel != null, openPanel = openPanel)
+                QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
+                SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
+            }
         }
     }
 }
@@ -167,13 +172,11 @@ internal fun backgroundDrifts(top: NavKey?, hasArtwork: Boolean, panelOpen: Bool
     motion && top == Destination.NowPlaying && hasArtwork && !panelOpen
 
 @Composable
-private fun BackgroundRoute(backStack: NavBackStack<NavKey>, playback: PlaybackViewModel, panelOpen: Boolean, modifier: Modifier) {
-    val artUrl by playback.backgroundArt.collectAsStateWithLifecycle()
+private fun BackgroundRoute(backStack: NavBackStack<NavKey>, hasArtwork: Boolean, panelOpen: Boolean, modifier: Modifier) {
     val top = backStack.lastOrNull()
     ArtBackground(
-        artUrl = artUrl,
         dim = backgroundDim(top),
-        drifting = backgroundDrifts(top, hasArtwork = artUrl != null, panelOpen = panelOpen, motion = LocalEffects.current.motion),
+        drifting = backgroundDrifts(top, hasArtwork = hasArtwork, panelOpen = panelOpen, motion = LocalEffects.current.motion),
         modifier = modifier,
     )
 }

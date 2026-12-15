@@ -63,7 +63,7 @@ import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.effects.ArtBackdrop
 import com.skullpluggery.casaamp.ui.common.effects.WithPreviewArt
-import com.skullpluggery.casaamp.ui.common.effects.rememberArtLuminance
+import com.skullpluggery.casaamp.ui.common.effects.LocalArtwork
 import com.skullpluggery.casaamp.ui.common.effects.previewArt
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.qualityLabel
@@ -226,8 +226,7 @@ private class TrackView(
 private fun TrackView.CoverLayout() {
     Box(modifier = Modifier.fillMaxSize()) {
         CoverArt(artUrl = track.artUrl(ArtSize.S1024), modifier = Modifier.fillMaxHeight().fillMaxWidth(COVER_WIDTH_FRACTION))
-        val artLuminance by rememberArtLuminance(track.artUrl(ArtSize.S80), TextBlockOfArtwork)
-        val shade by animateFloatAsState(textShadeFor(artLuminance ?: 1f), tween(SHADE_EASE_MILLIS), label = "textShade")
+        val shade by animateFloatAsState(textShadeOf(LocalArtwork.current), tween(SHADE_EASE_MILLIS), label = "textShade")
         Box(modifier = Modifier.fillMaxSize().textShade { shade })
         Column(
             modifier = Modifier

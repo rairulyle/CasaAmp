@@ -672,7 +672,7 @@ class DevServerTest {
     @Test
     fun lyricsSyncedPlainAndNone() = devTest {
         signIn()
-        val lyrics = LyricsRepository(client)
+        val lyrics = LyricsRepository(client, { baseUrl })
         suspend fun synced(id: String) = (lyrics.lyrics(id, "library") as Lyrics.Synced).lines
         assertEquals(6, synced("1").size)
         assertTrue(lyrics.lyrics("2", "library") is Lyrics.Plain)

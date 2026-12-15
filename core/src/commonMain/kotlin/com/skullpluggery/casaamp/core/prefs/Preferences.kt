@@ -22,6 +22,8 @@ class Preferences(private val settings: Settings) {
     private val lyrics = Flag("show_lyrics", default = true)
     private val effects = Flag("reduce_effects", default = false)
     private val matchOutputFlag = Flag("match_output", default = true)
+    private val openOnPlay = Flag("open_now_playing_on_play", default = true)
+    private val nowPlayingWhenIdle = Flag("now_playing_when_idle", default = true)
 
     private val chosenTheme = MutableStateFlow(settings.getString(THEME_KEY, Themes.default.id))
 
@@ -30,6 +32,8 @@ class Preferences(private val settings: Settings) {
     val showLyrics: StateFlow<Boolean> = lyrics.value
     val reduceEffects: StateFlow<Boolean> = effects.value
     val matchOutput: StateFlow<Boolean> = matchOutputFlag.value
+    val openNowPlayingOnPlay: StateFlow<Boolean> = openOnPlay.value
+    val showNowPlayingWhenIdle: StateFlow<Boolean> = nowPlayingWhenIdle.value
 
     fun setTheme(id: String) {
         settings.putString(THEME_KEY, id)
@@ -39,4 +43,6 @@ class Preferences(private val settings: Settings) {
     fun setShowLyrics(on: Boolean) = lyrics.set(on)
     fun setReduceEffects(on: Boolean) = effects.set(on)
     fun setMatchOutput(on: Boolean) = matchOutputFlag.set(on)
+    fun setOpenNowPlayingOnPlay(on: Boolean) = openOnPlay.set(on)
+    fun setShowNowPlayingWhenIdle(on: Boolean) = nowPlayingWhenIdle.set(on)
 }

@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 class PreferencesTest {
     private val settings = MapSettings()
 
-    private fun Preferences.values() = listOf(showLyrics.value, reduceEffects.value, hiResAudio.value)
+    private fun Preferences.values() = listOf(showLyrics.value, reduceEffects.value, matchOutput.value)
 
     @Test fun defaults() = assertEquals(listOf(true, false, true), Preferences(settings).values())
 
@@ -16,10 +16,10 @@ class PreferencesTest {
         val preferences = Preferences(settings)
         preferences.setShowLyrics(false)
         preferences.setReduceEffects(true)
-        preferences.setHiResAudio(false)
+        preferences.setMatchOutput(false)
         assertEquals(listOf(false, true, false), preferences.values())
         assertEquals(
-            mapOf("show_lyrics" to false, "reduce_effects" to true, "hi_res_audio" to false),
+            mapOf("show_lyrics" to false, "reduce_effects" to true, "match_output" to false),
             settings.keys.associateWith { settings.getBoolean(it, false) },
         )
     }

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.toSize
 import com.skullpluggery.casaamp.core.theme.BackdropStyle
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -148,8 +149,17 @@ internal class Crossfade<T : Any> {
         if (fade.value >= 0.5f) below = above
         above = next
         fade.snapTo(0f)
-        fade.animateTo(1f, tween(CROSSFADE_MILLIS))
-        below = null
+        try {
+            fade.animateTo(1f, tween(CROSSFADE_MILLIS))
+        } finally {
+            /* Cut short (the caller's effect was cancelled), the fade still ends on one value at full strength,
+               the one that showed more, unless a later show has already taken over. */
+            if (above === next) {
+                below?.takeIf { fade.value < 0.5f }?.let { above = it }
+                below = null
+                withContext(NonCancellable) { fade.snapTo(1f) }
+            }
+        }
     }
 
     suspend fun clear() {

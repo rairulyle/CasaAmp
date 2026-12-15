@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.core.model.AudioFormat
+import com.skullpluggery.casaamp.core.model.MediaItem
 
 private const val SECONDS_PER_HOUR = 3600
 private const val SECONDS_PER_MINUTE = 60
@@ -24,3 +25,21 @@ fun qualityLabel(format: AudioFormat?): String? {
     }
     return "${codec.uppercase()} ${format.bitDepth}/$kiloHertz"
 }
+
+private const val META_SEPARATOR = " · "
+
+private fun trackSummary(tracks: List<MediaItem>?, trackCount: (Int) -> String): List<String> {
+    if (tracks.isNullOrEmpty()) return emptyList()
+    val total = tracks.sumOf { it.duration }
+    return listOfNotNull(trackCount(tracks.size), total.takeIf { it > 0 }?.let { formatTime(it.toDouble()) })
+}
+
+fun albumMetaLine(album: MediaItem, tracks: List<MediaItem>?, trackCount: (Int) -> String): String =
+    (listOfNotNull(album.artistNames.ifEmpty { null }, album.year?.toString()) + trackSummary(tracks, trackCount))
+        .joinToString(META_SEPARATOR)
+
+fun playlistMetaLine(tracks: List<MediaItem>?, trackCount: (Int) -> String): String =
+    trackSummary(tracks, trackCount).joinToString(META_SEPARATOR)
+
+fun artistMetaLine(albums: List<MediaItem>?, albumCount: (Int) -> String): String =
+    albums?.size?.takeIf { it > 0 }?.let(albumCount).orEmpty()

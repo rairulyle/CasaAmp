@@ -42,6 +42,11 @@ fun barMove(items: List<BarItem>, from: BarItem, key: BarKey): BarMove {
     }
 }
 
+/* The compact player leaves the bar when the queue empties. Focus on it would go nowhere and a Back would
+   then leave the app, so it moves to the item now in the player's place. */
+fun focusWhenPlayerGoes(focused: BarItem?, hasPlayer: Boolean): BarItem? =
+    barItems(hasPlayer = false).first().takeIf { focused == BarItem.Player && !hasPlayer }
+
 fun barPress(item: BarItem): BarAction = when (item) {
     BarItem.Player -> BarAction.OpenNowPlaying
     BarItem.Speakers -> BarAction.OpenSpeakers

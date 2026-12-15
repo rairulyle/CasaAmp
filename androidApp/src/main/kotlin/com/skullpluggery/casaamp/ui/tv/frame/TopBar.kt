@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -124,6 +125,14 @@ fun TopBar(
 ) {
     val items = barItems(hasPlayer = track != null)
     val entry = barEntry(section)
+    val handOver = focusWhenPlayerGoes(frame.focusedBarItem, hasPlayer = track != null)
+    DisposableEffect(handOver) {
+        handOver?.let {
+            frame.focusedBarItem = null
+            frame.focusBar(it)
+        }
+        onDispose {}
+    }
     val wiring = { item: BarItem ->
         Modifier
             .focusRequester(frame.requesters.getValue(item))

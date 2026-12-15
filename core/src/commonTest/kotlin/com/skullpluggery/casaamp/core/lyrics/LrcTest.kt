@@ -56,6 +56,16 @@ class LrcTest {
         parseLrc("[99999999999999999999:00.00]huge\n[00:01.00]ok\n[00:02.00][99999999999999999999999:00]mixed\n[offset:99999999999999999999]"),
     )
 
+    @Test fun inlineWordTagsAreStripped() = assertEquals(
+        listOf(LyricLine(1_000, "Hello there friend")),
+        parseLrc("[00:01.00]<00:01.00>Hello <00:01.50>there <00:02.250>friend<00:03.00>"),
+    )
+
+    @Test fun longFractionsAreTruncated() = assertEquals(
+        listOf(1_234L, 2_999L),
+        parseLrc("[00:01.23456]a\n[00:02.9999]b").map { it.timeMs },
+    )
+
     @Test fun currentLineIndexBoundaries() {
         val lines = listOf(LyricLine(1_000, "a"), LyricLine(5_000, "b"), LyricLine(9_000, "c"))
         assertEquals(-1, currentLineIndex(lines, 999))

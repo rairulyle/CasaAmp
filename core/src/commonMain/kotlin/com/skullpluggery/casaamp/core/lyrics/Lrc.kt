@@ -8,7 +8,9 @@ sealed interface Lyrics {
     data object None : Lyrics
 }
 
-private val timestamp = Regex("""\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?]""")
+private val timestamp = Regex("""\[(\d+):(\d{1,2})(?:[.:](\d+))?]""")
+private val wordTag = Regex("""<\d+:\d{1,2}(?:[.:]\d+)?>""")
+private val spaces = Regex(""" {2,}""")
 private val leadingTimestamps = Regex("""^(?:${timestamp.pattern})+""")
 private val offsetTag = Regex("""^\[offset:\s*([+-]?\d+)\s*]""", RegexOption.IGNORE_CASE)
 
@@ -18,7 +20,7 @@ private const val MAX_OFFSET_MS = 86_400_000L
 private fun MatchResult.timeMs(): Long? {
     val (minutes, seconds, fraction) = destructured
     val wholeMinutes = minutes.toLongOrNull()?.takeIf { it <= MAX_MINUTES } ?: return null
-    val millis = fraction.padEnd(3, '0').toLongOrNull() ?: 0
+    val millis = fraction.take(3).padEnd(3, '0').toLong()
     return (wholeMinutes * 60 + seconds.toLong()) * 1_000 + millis
 }
 
@@ -30,7 +32,7 @@ fun parseLrc(text: String): List<LyricLine> {
     } ?: 0
     return rows.flatMap { row ->
         val stamps = leadingTimestamps.find(row) ?: return@flatMap emptyList()
-        val words = row.substring(stamps.range.last + 1).trim()
+        val words = row.substring(stamps.range.last + 1).replace(wordTag, "").replace(spaces, " ").trim()
         val times = timestamp.findAll(stamps.value).map { it.timeMs() }.toList()
         if (times.any { it == null }) return@flatMap emptyList()
         times.filterNotNull().map { LyricLine((it - offset).coerceAtLeast(0), words) }

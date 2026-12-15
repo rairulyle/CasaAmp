@@ -68,6 +68,18 @@ class GainSinkTest {
     }
 
     @Test
+    fun aGainChangeRampsAcrossOneChunkThenHolds() {
+        val handle = sink.open(SinkFormat(48000, 1, 16))
+        val chunk = byteArrayOf(0xe8.toByte(), 0x03, 0xe8.toByte(), 0x03, 0xe8.toByte(), 0x03)
+        gain.value = 0f
+        handle.write(chunk, 0, 6)
+        handle.write(chunk, 0, 6)
+        val (ramp, held) = delegate.handle.writes
+        assertEquals(listOf<Byte>(0xe8.toByte(), 0x03, 0xf4.toByte(), 0x01, 0x00, 0x00), ramp.bytes)
+        assertEquals(List<Byte>(6) { 0 }, held.bytes)
+    }
+
+    @Test
     fun compressedOrUnknownFormatsAreNotTouched() {
         gain.value = 0.5f
         assertSame(delegate.handle, sink.open(SinkFormat(48000, 2, 16, codec = AudioCodec.FLAC)))

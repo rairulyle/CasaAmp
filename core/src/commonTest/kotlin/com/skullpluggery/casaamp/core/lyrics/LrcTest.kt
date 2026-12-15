@@ -66,6 +66,14 @@ class LrcTest {
         parseLrc("[00:01.23456]a\n[00:02.9999]b").map { it.timeMs },
     )
 
+    @Test fun currentLineIndexMatchesAScanOverManyLines() {
+        val lines = (0 until 300).map { LyricLine(it / 3 * 1_000L + (it % 3) * 250L * (it % 2), "line $it") }
+            .sortedBy { it.timeMs }
+        (-500L..102_000L step 125).forEach { position ->
+            assertEquals(lines.indexOfLast { it.timeMs <= position }, currentLineIndex(lines, position), "at $position")
+        }
+    }
+
     @Test fun currentLineIndexBoundaries() {
         val lines = listOf(LyricLine(1_000, "a"), LyricLine(5_000, "b"), LyricLine(9_000, "c"))
         assertEquals(-1, currentLineIndex(lines, 999))

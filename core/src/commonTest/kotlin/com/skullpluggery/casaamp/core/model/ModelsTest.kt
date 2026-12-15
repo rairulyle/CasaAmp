@@ -201,4 +201,14 @@ class ModelsTest {
         assertEquals(AudioFormat("flac", 44100, 16, 2), mapping.audioFormat)
         assertEquals(emptyList(), maJson.decodeFromString<MediaItem>("""{"item_id":"1"}""").providerMappings)
     }
+
+    @Test fun oneMalformedProviderMappingDoesNotCostTheItem() {
+        val good = """{"item_id":"a","provider_domain":"qobuz","provider_instance":"qobuz--1","audio_format":{"content_type":"flac"}}"""
+        val item = maJson.decodeFromString<MediaItem>(
+            """{"item_id":"1","name":"Kept","provider_mappings":[$good,42,{"audio_format":"flac"},{"available":"maybe"}]}""",
+        )
+        assertEquals("Kept", item.name)
+        assertEquals(listOf("qobuz--1"), item.providerMappings.map { it.providerInstance })
+        assertEquals(emptyList(), maJson.decodeFromString<MediaItem>("""{"item_id":"1","provider_mappings":"soon"}""").providerMappings)
+    }
 }

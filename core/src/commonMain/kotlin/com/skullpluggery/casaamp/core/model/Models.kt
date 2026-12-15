@@ -1,7 +1,13 @@
 package com.skullpluggery.casaamp.core.model
 
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -62,6 +68,17 @@ data class ProviderMapping(
     @SerialName("audio_format") val audioFormat: AudioFormat? = null,
 )
 
+/* One mapping a newer server shapes differently must not cost the item it belongs to. */
+internal object LenientProviderMappings : KSerializer<List<ProviderMapping>> {
+    private val strict = ListSerializer(ProviderMapping.serializer())
+    override val descriptor: SerialDescriptor = strict.descriptor
+
+    override fun deserialize(decoder: Decoder): List<ProviderMapping> =
+        decodeList((decoder as JsonDecoder).decodeJsonElement())
+
+    override fun serialize(encoder: Encoder, value: List<ProviderMapping>) = encoder.encodeSerializableValue(strict, value)
+}
+
 data class StreamQualityInfo(val codec: String, val sampleRate: Int, val bitDepth: Int, val output: OutputFormat? = null)
 
 @Serializable
@@ -93,6 +110,7 @@ data class MediaItem(
     val favorite: Boolean = false,
     val available: Boolean = true,
     @SerialName("is_playable") val isPlayable: Boolean = true,
+    @Serializable(with = LenientProviderMappings::class)
     @SerialName("provider_mappings") val providerMappings: List<ProviderMapping> = emptyList(),
 ) {
     val art: MediaImage?

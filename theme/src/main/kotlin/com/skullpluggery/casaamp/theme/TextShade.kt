@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.ShaderBrush
+import com.skullpluggery.casaamp.core.theme.BackdropStyle
 import kotlin.math.pow
 
 private const val MIN_CONTRAST = 4.5
@@ -48,10 +49,17 @@ internal fun textShadeFor(artLuminance: Float, text: Color, shade: Color): Float
 }
 
 /* No artwork needs no shade; artwork not read yet is shaded as if it were white. */
-internal fun textShadeOf(artwork: ArtworkStatus, colors: CasaColors): Float = when (artwork) {
+internal fun textShadeOf(artwork: ArtworkStatus, text: Color, shade: Color): Float = when (artwork) {
     ArtworkStatus.None -> 0f
-    is ArtworkStatus.Loading -> textShadeFor(1f, colors.textSecondary, colors.shade)
-    is ArtworkStatus.Loaded -> textShadeFor(artwork.look.textLuminance, colors.textSecondary, colors.shade)
+    is ArtworkStatus.Loading -> textShadeFor(1f, text, shade)
+    is ArtworkStatus.Loaded -> textShadeFor(artwork.look.textLuminance, text, shade)
+}
+
+/* The shade melts into what is around the cover: black into the darkened artwork, the background tone into a
+   tonal backdrop. */
+internal fun textShadeColor(backdrop: BackdropStyle, colors: CasaColors): Color = when (backdrop) {
+    BackdropStyle.ARTWORK -> colors.shade
+    BackdropStyle.TONAL -> colors.background
 }
 
 private fun channels(color: Color) = doubleArrayOf(color.red.toDouble(), color.green.toDouble(), color.blue.toDouble())
@@ -69,8 +77,9 @@ private fun encoded(luminance: Double) =
 @Composable
 fun TextShade(modifier: Modifier = Modifier) {
     val colors = CasaTheme.colors
-    val strength by animateFloatAsState(textShadeOf(LocalArtwork.current, colors), tween(EASE_MILLIS), label = "textShade")
-    Box(modifier = modifier.textShade(colors.shade) { strength })
+    val shade = textShadeColor(CasaTheme.spec.backdrop, colors)
+    val strength by animateFloatAsState(textShadeOf(LocalArtwork.current, colors.textSecondary, shade), tween(EASE_MILLIS), label = "textShade")
+    Box(modifier = modifier.textShade(shade) { strength })
 }
 
 /* One fill: the two falloffs multiplied by the shader. */

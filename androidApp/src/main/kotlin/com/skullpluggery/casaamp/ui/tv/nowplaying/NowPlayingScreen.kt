@@ -289,8 +289,8 @@ private fun TrackView.VinylLayout() {
         Message(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = CasaSpace.edgeHorizontal)
-                .height(inset),
+                .padding(start = CasaSpace.edgeHorizontal, bottom = CasaSpace.edgeVertical)
+                .height(inset - CasaSpace.edgeVertical),
         )
     }
 }

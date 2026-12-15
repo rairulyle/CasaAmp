@@ -57,6 +57,7 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
+import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ContentScroll
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -219,6 +220,7 @@ private fun Profile(initial: String, current: Boolean, onClick: () -> Unit, modi
 
 fun profileInitial(username: String): String = username.trim().firstOrNull()?.uppercaseChar()?.toString().orEmpty()
 
+// Opaque: it lies over the hero, whatever artwork is there.
 @Composable
 fun ReconnectBanner(visible: Boolean) {
     AnimatedVisibility(visible = visible, enter = expandVertically(), exit = shrinkVertically()) {
@@ -229,7 +231,7 @@ fun ReconnectBanner(visible: Boolean) {
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(CasaTheme.colors.fillFocused)
+                .background(CasaTheme.colors.overArtCurrent)
                 .padding(vertical = CasaSpace.small),
         )
     }

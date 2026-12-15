@@ -78,7 +78,7 @@ fun ThemeSetting(
     var hadFocus by remember { mutableStateOf(false) }
     LaunchedEffect(open) { if (open) choiceFocus[current]?.tryRequestFocus() }
     BackHandler(enabled = open) {
-        rowFocus.requestFocus()
+        rowFocus.tryRequestFocus()
         onOpenChange(false)
     }
     Column(

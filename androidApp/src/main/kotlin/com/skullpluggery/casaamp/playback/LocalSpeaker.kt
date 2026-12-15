@@ -56,6 +56,7 @@ sealed interface LocalSpeakerStatus {
 private val listingRetryDelays = listOf(1.seconds, 2.seconds, 4.seconds)
 private val listingGrace = 1.seconds
 private val disableWait = 1.seconds
+private val pauseSeenWait = 2.seconds
 
 /* The module retries a failed connection forever, for example behind a proxy that does not pass
    /sendspin; from the fourth try the speaker reads as unavailable until it connects. */
@@ -134,7 +135,7 @@ class LocalSpeaker(
     private val probe: QualityProbe,
     output: StateFlow<OutputFormat?>,
     matchOutput: StateFlow<Boolean>,
-    private val ownPlaying: () -> Boolean,
+    private val ownState: StateFlow<OwnPlayback?>,
     private val now: () -> Long,
     name: () -> String,
     private val sdkInt: Int,
@@ -343,16 +344,30 @@ class LocalSpeaker(
        ended; a pause ends the server's stream, so the resume after it sends a fresh stream/start. */
     private suspend fun recoverFromDecoderFailure() {
         val at = now()
-        when (decoderRecovery(at, lastRestartMs, userPaused = !ownPlaying())) {
+        when (decoderRecovery(at, lastRestartMs, userPaused = ownState.value?.playing == false)) {
             DecoderRecovery.Restart -> {
                 lastRestartMs = at
-                log.i { "restarting this TV's stream: decoder failed" }
-                attempt("pause", pauseOwn)
-                attempt("resume", resumeOwn)
+                restart()
             }
             DecoderRecovery.Pause -> pauseFor("decoder failed again", R.string.speaker_paused_decoder_failed)
             DecoderRecovery.Leave -> log.i { "decoder failed while paused by the user" }
         }
+    }
+
+    private suspend fun restart() {
+        val before = ownState.value
+        log.i { "restarting this TV's stream: decoder failed" }
+        if (!attempt("pause", pauseOwn)) return say(R.string.speaker_paused_decoder_failed)
+        val seen = withTimeoutOrNull(pauseSeenWait) { ownState.first { it == null || !it.playing || it.itemKey != before?.itemKey } }
+        if (!shouldResume(before, ownState.value, pauseSeen = seen != null)) {
+            log.i { "not resuming this TV: its playback changed during the restart" }
+            return
+        }
+        if (!attempt("resume", resumeOwn)) say(R.string.speaker_paused_decoder_failed)
+    }
+
+    private fun say(@StringRes message: Int) {
+        _stopMessages.tryEmit(message)
     }
 
     private suspend fun pauseFor(rule: String, @StringRes message: Int? = null) {
@@ -361,13 +376,13 @@ class LocalSpeaker(
         attempt("pause", pauseOwn)
     }
 
-    private suspend fun attempt(what: String, action: suspend () -> Unit) {
-        try {
-            action()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            log.w { "$what failed: ${e::class.simpleName}" }
-        }
+    private suspend fun attempt(what: String, action: suspend () -> Unit): Boolean = try {
+        action()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        log.w { "$what failed: ${e::class.simpleName}" }
+        false
     }
 }

@@ -25,6 +25,7 @@ import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.playback.GainVolumeControl
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.OutputDetector
+import com.skullpluggery.casaamp.playback.OwnPlayback
 import com.skullpluggery.casaamp.playback.PlaybackService
 import com.skullpluggery.casaamp.playback.PresenceDriver
 import com.skullpluggery.casaamp.playback.QualityProbe
@@ -124,7 +125,9 @@ val appModule = module {
             probe = probe,
             output = output,
             matchOutput = matchOutput,
-            ownPlaying = { selected.ownNowPlaying.value?.isPlaying != false },
+            ownState = selected.ownNowPlaying
+                .map { it?.let { now -> OwnPlayback(now.trackRef?.toString() ?: now.title, now.isPlaying) } }
+                .stateIn(get(), SharingStarted.Eagerly, null),
             now = SystemClock::elapsedRealtime,
             name = { speakerName(context, get(speakerSettings)) },
             sdkInt = Build.VERSION.SDK_INT,

@@ -97,6 +97,8 @@ private class Harness(scope: TestScope) {
     val probe = QualityProbe(FakeDecoders())
     val output = MutableStateFlow<OutputFormat?>(null)
     val matchOutput = MutableStateFlow(true)
+    var ownPlaying = true
+    var nowMs = 0L
     lateinit var player: FakePlayer
     val speaker = LocalSpeaker(
         session = session,
@@ -113,6 +115,8 @@ private class Harness(scope: TestScope) {
         probe = probe,
         output = output,
         matchOutput = matchOutput,
+        ownPlaying = { ownPlaying },
+        now = { nowMs },
         name = { "Living Room TV" },
         sdkInt = 34,
         scope = scope.backgroundScope,
@@ -426,7 +430,7 @@ class LocalSpeakerTest {
     }
 
     @Test
-    fun aDecoderFailurePausesAndSaysWhy() = test { h ->
+    fun aDecoderFailureRestartsTheStreamOnceQuietly() = test { h ->
         val said = mutableListOf<Int>()
         backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }
         h.speaker.setWanted(true)
@@ -435,9 +439,50 @@ class LocalSpeakerTest {
         h.calls.clear()
         h.player.emit(PlayerEvent.Warning(WarningCode.ClockUnstable))
         assertEquals(emptyList(), h.calls)
+        h.nowMs = 10_000
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        assertEquals(listOf("pause", "resume"), h.calls)
+        assertEquals(emptyList(), said)
+    }
+
+    @Test
+    fun aSecondDecoderFailureWithin30SecondsPausesAndSaysWhy() = test { h ->
+        val said = mutableListOf<Int>()
+        backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.nowMs = 10_000
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        h.calls.clear()
+        h.nowMs = 39_999
         h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
         assertEquals(listOf("pause"), h.calls)
         assertEquals(listOf(R.string.speaker_paused_decoder_failed), said)
+    }
+
+    @Test
+    fun aDecoderFailureAfter30SecondsRestartsAgain() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.nowMs = 10_000
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        h.calls.clear()
+        h.nowMs = 40_000
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        assertEquals(listOf("pause", "resume"), h.calls)
+    }
+
+    @Test
+    fun aDecoderFailureWhileTheUserPausedDoesNothing() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.calls.clear()
+        h.ownPlaying = false
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        assertEquals(emptyList(), h.calls)
     }
 
     @Test

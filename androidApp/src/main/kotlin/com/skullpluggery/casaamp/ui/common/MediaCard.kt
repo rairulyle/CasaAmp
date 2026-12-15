@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -89,10 +90,14 @@ private fun secondLineOf(item: MediaItem): String = when (item.mediaType) {
 fun MediaCard(item: MediaItem, artUrl: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = shapeOf(item)
     val centred = item.mediaType == MediaType.ARTIST
+    val reporter = LocalFocusReporter.current
     Column(modifier = modifier) {
         Surface(
             onClick = onClick,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .then(if (reporter == null) Modifier else Modifier.onFocusChanged { if (it.isFocused) reporter.focused(item) else reporter.unfocused(item) }),
             shape = ClickableSurfaceDefaults.shape(shape),
             colors = CasaFocus.colors(container = Color.Transparent),
             border = CasaFocus.border(shape),

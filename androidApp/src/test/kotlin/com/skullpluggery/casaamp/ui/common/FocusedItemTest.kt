@@ -1,0 +1,185 @@
+package com.skullpluggery.casaamp.ui.common
+
+import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.model.MediaImage
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+private fun image(path: String) = MediaImage(type = "thumb", path = path, provider = "library", remotelyAccessible = true)
+
+private fun item(type: MediaType, name: String, art: String? = name, artists: String = "", year: Int? = null, owner: String = "") = MediaItem(
+    itemId = name,
+    provider = "library",
+    name = name,
+    uri = "library://${type.name.lowercase()}/$name",
+    mediaType = type,
+    image = art?.let(::image),
+    artists = if (artists.isEmpty()) emptyList() else listOf(MediaItem(itemId = artists, name = artists)),
+    year = year,
+    owner = owner,
+)
+
+private val artUrl = { image: MediaImage, size: ArtSize -> "${image.path}@${size.px}" }
+
+private val playingHero = Hero(key = "playing", name = "Now", details = HeroDetails(null, listOf("Band")), largeArt = "now@512", smallArt = "now@80")
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class FocusedItemTest {
+    private val asked = mutableListOf<String>()
+    private var firstTrackArt: suspend (MediaItem) -> MediaImage? = { null }
+
+    private fun TestScope.holder() = FocusedItem(backgroundScope, artUrl, { playlist ->
+        asked += playlist.name
+        firstTrackArt(playlist)
+    })
+
+    private fun TestScope.settle() {
+        advanceTimeBy(HERO_SETTLE.inWholeMilliseconds + 1)
+        runCurrent()
+    }
+
+    private fun FocusedItem.shownAfterReady(): Hero? {
+        target.value?.let(::ready)
+        return shown.value
+    }
+
+    @Test fun becomesTheHeroAfterTheSettleDelay() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
+        advanceTimeBy(HERO_SETTLE.inWholeMilliseconds - 1)
+        assertNull(hero.target.value)
+        settle()
+        assertEquals("Quiet Hours@512", hero.target.value?.largeArt)
+        assertEquals("Quiet Hours@80", hero.target.value?.smallArt)
+        assertEquals("Quiet Hours", hero.shownAfterReady()?.name)
+    }
+
+    @Test fun fastMovementLoadsNothing() = runTest {
+        val hero = holder()
+        listOf("A", "B", "C", "D").forEach {
+            hero.focused(item(MediaType.ALBUM, it))
+            advanceTimeBy(HERO_SETTLE.inWholeMilliseconds / 2)
+            assertNull(hero.target.value)
+        }
+        settle()
+        assertEquals("D", hero.target.value?.name)
+    }
+
+    @Test fun keepsThePreviousHeroUntilTheNextIsReady() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        hero.shownAfterReady()
+        hero.focused(item(MediaType.ALBUM, "B"))
+        settle()
+        assertEquals("B", hero.target.value?.name)
+        assertEquals("A", hero.shown.value?.name)
+        hero.ready(hero.target.value!!.copy(key = "stale"))
+        assertEquals("A", hero.shown.value?.name)
+        assertEquals("B", hero.shownAfterReady()?.name)
+    }
+
+    @Test fun focusOnTheBarFallsBackToThePlayingTrack() = runTest {
+        val hero = holder()
+        hero.playing(playingHero)
+        val album = item(MediaType.ALBUM, "A")
+        hero.focused(album)
+        settle()
+        assertEquals("A", hero.target.value?.name)
+        hero.unfocused(album)
+        settle()
+        assertEquals(playingHero, hero.target.value)
+        hero.playing(null)
+        assertNull(hero.target.value)
+        assertNull(hero.shown.value)
+    }
+
+    @Test fun aCardWithoutArtworkKeepsThePreviousHero() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        hero.focused(item(MediaType.ARTIST, "No Face", art = null))
+        settle()
+        assertEquals("A", hero.target.value?.name)
+    }
+
+    @Test fun detailsLineUsesOnlyFieldsPresent() {
+        assertEquals(HeroDetails(MediaType.ALBUM, listOf("The Example Band", "1984")), heroDetails(item(MediaType.ALBUM, "A", artists = "The Example Band", year = 1984)))
+        assertEquals(HeroDetails(MediaType.ALBUM, emptyList()), heroDetails(item(MediaType.ALBUM, "A")))
+        assertEquals(HeroDetails(MediaType.PLAYLIST, listOf("dev")), heroDetails(item(MediaType.PLAYLIST, "P", owner = "dev")))
+        assertEquals(HeroDetails(MediaType.ARTIST, emptyList()), heroDetails(item(MediaType.ARTIST, "The Example Band", artists = "ignored")))
+        assertEquals(HeroDetails(MediaType.RADIO, emptyList()), heroDetails(item(MediaType.RADIO, "Harbour FM")))
+        assertEquals(HeroDetails(MediaType.TRACK, listOf("The Example Band")), heroDetails(item(MediaType.TRACK, "Song", artists = "The Example Band")))
+    }
+
+    @Test fun aPlaylistWithoutArtworkUsesItsFirstTracksAlbumArt() = runTest {
+        firstTrackArt = { image("first-album") }
+        val hero = holder()
+        hero.focused(item(MediaType.PLAYLIST, "Mix", art = null, owner = "dev"))
+        settle()
+        assertEquals("first-album@512", hero.target.value?.largeArt)
+        assertEquals("Mix", hero.target.value?.name)
+        assertEquals(listOf("Mix"), asked)
+    }
+
+    @Test fun aPlaylistWithItsOwnArtworkAsksNothing() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.PLAYLIST, "Mix"))
+        settle()
+        assertEquals("Mix@512", hero.target.value?.largeArt)
+        assertEquals(emptyList(), asked)
+    }
+
+    @Test fun thePlaylistFallbackIsAskedOncePerPlaylist() = runTest {
+        firstTrackArt = { image("first-album") }
+        val hero = holder()
+        val mix = item(MediaType.PLAYLIST, "Mix", art = null)
+        val empty = item(MediaType.PLAYLIST, "Empty", art = null)
+        repeat(2) {
+            hero.focused(mix)
+            settle()
+            hero.focused(empty)
+            settle()
+        }
+        assertEquals(listOf("Mix", "Empty"), asked)
+    }
+
+    @Test fun thePlaylistFallbackIsNotAskedWhileFocusKeepsMoving() = runTest {
+        val hero = holder()
+        listOf("P1", "P2", "P3").forEach {
+            hero.focused(item(MediaType.PLAYLIST, it, art = null))
+            advanceTimeBy(HERO_SETTLE.inWholeMilliseconds / 2)
+        }
+        assertEquals(emptyList(), asked)
+        val answer = CompletableDeferred<MediaImage?>()
+        firstTrackArt = { answer.await() }
+        settle()
+        assertEquals(listOf("P3"), asked)
+        hero.focused(item(MediaType.ALBUM, "A"))
+        answer.complete(image("late"))
+        settle()
+        assertEquals("A", hero.target.value?.name)
+    }
+
+    @Test fun aPlaylistWithNoArtworkAnywhereKeepsThePreviousHero() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        hero.focused(item(MediaType.PLAYLIST, "Bare", art = null))
+        settle()
+        assertEquals("A", hero.target.value?.name)
+        firstTrackArt = { error("the server failed") }
+        hero.focused(item(MediaType.PLAYLIST, "Broken", art = null))
+        settle()
+        assertEquals("A", hero.target.value?.name)
+    }
+}

@@ -1,5 +1,12 @@
 package com.skullpluggery.casaamp.ui.tv.library
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -33,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -45,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
@@ -56,11 +65,13 @@ import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FocusMemory
 import com.skullpluggery.casaamp.ui.common.LibraryTab
+import com.skullpluggery.casaamp.ui.common.LocalContentScroll
 import com.skullpluggery.casaamp.ui.common.MediaCard
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
@@ -78,6 +89,10 @@ import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.tv.frame.HeroText
+import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
+import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
+import com.skullpluggery.casaamp.ui.tv.frame.heroTextHeight
 import kotlinx.coroutines.flow.first
 
 private const val COLUMNS = 6
@@ -85,6 +100,7 @@ private const val LOAD_MORE_ROWS = 2
 private const val LOAD_AHEAD = LOAD_MORE_ROWS * COLUMNS
 private const val FOOTER_KEY = "footer"
 private const val SKELETON_GRID_ROWS = 2
+private val tabsHeight = 56.dp
 
 private val LibraryKind.label: Int
     @StringRes get() = when (this) {
@@ -121,12 +137,23 @@ fun LibraryScreen(
     val tabsFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
     val tabStates = rememberSaveableStateHolder()
+    val hero = LocalHero.current
+    val scroll = LocalContentScroll.current
+    val heroHeight = heroTextHeight(LocalFrame.current.barHeight) - tabsHeight
     Column(
         modifier = Modifier
             .fillMaxSize()
             .focusRestorer(if (lastArea == LibraryArea.Content) contentFocus else tabsFocus)
             .focusGroup(),
     ) {
+        /* Gives its room to the grid once the grid scrolls, so more than a row of the library shows. */
+        AnimatedVisibility(
+            visible = scroll?.scrolled != true,
+            enter = if (LocalEffects.current.motion) fadeIn() + expandVertically() else EnterTransition.None,
+            exit = if (LocalEffects.current.motion) fadeOut() + shrinkVertically() else ExitTransition.None,
+        ) {
+            HeroText(hero = hero(), height = heroHeight, nameLines = 1)
+        }
         LibraryTabs(
             selected = tab.kind,
             contentFocusable = tab.page.items.isNotEmpty() || tab.page.failed,
@@ -166,7 +193,9 @@ private fun LibraryTabs(
         modifier = modifier
             .focusRestorer(selectedFocus)
             .focusGroup()
-            .padding(horizontal = CasaSpace.control, vertical = CasaSpace.small),
+            .height(tabsHeight)
+            .padding(horizontal = CasaSpace.control),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
         LibraryKind.entries.forEach { kind ->

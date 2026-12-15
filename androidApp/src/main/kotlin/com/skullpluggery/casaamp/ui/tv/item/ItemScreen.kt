@@ -48,6 +48,7 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.MediaShelf
+import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
@@ -128,6 +129,7 @@ fun ItemScreen(
         actions.retry()
     }
 
+    ReportScroll(state)
     AlignedScrolling(state) { endRoom ->
         LazyColumn(
             state = state,

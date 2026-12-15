@@ -37,6 +37,7 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.scrollEdges
@@ -79,6 +80,7 @@ fun SettingsScreen(
 ) {
     var themesOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    ReportScroll(listState)
     AlignedScrolling(listState) { endRoom ->
         LazyColumn(
             state = listState,

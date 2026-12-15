@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.ui.tv.search
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -48,6 +47,7 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.MediaShelf
+import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SearchAnswer
@@ -93,8 +93,6 @@ fun SearchScreen(
     onRetry: () -> Unit,
 ) {
     var lastArea by rememberSaveable { mutableStateOf(SearchArea.Field) }
-    var fieldFocused by remember { mutableStateOf(false) }
-    var screenFocused by remember { mutableStateOf(false) }
     val fieldFocus = remember { FocusRequester() }
     val memory = rememberFocusMemory()
     val state = rememberLazyListState()
@@ -115,7 +113,7 @@ fun SearchScreen(
             fieldFocus.tryRequestFocus()
         }
     }
-    BackHandler(enabled = screenFocused && !fieldFocused, onBack = focusField)
+    ReportScroll(state)
 
     AlignedScrolling(state) { endRoom ->
         LazyColumn(
@@ -124,10 +122,7 @@ fun SearchScreen(
                 .bleedToEnd(CasaSpace.edgeHorizontal)
                 .fillMaxSize()
                 .scrollEdges(shelfSpacing, state::bottomCut)
-                .onFocusChanged {
-                    screenFocused = it.hasFocus
-                    if (!it.hasFocus) memory.left()
-                }
+                .onFocusChanged { if (!it.hasFocus) memory.left() }
                 .focusRestorer(memory.restorer(restoreKey.takeIf { lastArea == SearchArea.Results }, fieldFocus))
                 .focusGroup(),
             contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
@@ -150,7 +145,6 @@ fun SearchScreen(
                             right = FocusRequester.Cancel
                         }
                         .onFocusChanged {
-                            fieldFocused = it.hasFocus
                             if (!it.hasFocus) return@onFocusChanged
                             lastArea = SearchArea.Field
                             memory.left()

@@ -1,6 +1,10 @@
 package com.skullpluggery.casaamp.ui.common
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -8,7 +12,15 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
@@ -170,3 +182,89 @@ fun Modifier.scrollEdges(spacing: Dp, bottomCut: () -> Float): Modifier = fading
     val height = bottomCut().coerceIn(0f, size.height)
     fadeBand(size.height - height, size.height, topAlpha = 0f, bottomAlpha = 1f)
 }
+
+private const val TO_TOP_MILLIS = 300
+private const val TO_TOP_ITEMS = 2
+
+/* A screen's main list as the frame sees it: whether it is at its top, and a quick way back there. */
+interface ScrollTarget {
+    val atTop: Boolean
+    suspend fun toTop(animated: Boolean)
+}
+
+@Stable
+class ContentScroll {
+    var target by mutableStateOf<ScrollTarget?>(null)
+
+    val scrolled: Boolean get() = target?.atTop == false
+}
+
+val LocalContentScroll = staticCompositionLocalOf<ContentScroll?> { null }
+
+/* A far list first jumps to a couple of items from its top, so the eased part is short wherever it starts.
+   The ease uses the laid-out items' average extent; the last step lands exactly on the top. */
+private class ListTop(
+    private val state: ScrollableState,
+    private val atTopState: State<Boolean>,
+    private val first: () -> Int,
+    private val offset: () -> Int,
+    private val averageExtent: () -> Float,
+    private val jump: suspend (Int) -> Unit,
+) : ScrollTarget {
+    override val atTop: Boolean get() = atTopState.value
+
+    override suspend fun toTop(animated: Boolean) {
+        if (!animated) return jump(0)
+        if (first() > TO_TOP_ITEMS) jump(TO_TOP_ITEMS)
+        state.animateScrollBy(-(first() * averageExtent() + offset()), tween(TO_TOP_MILLIS, easing = FastOutSlowInEasing))
+        jump(0)
+    }
+}
+
+@Composable
+private fun ReportScroll(target: () -> ScrollTarget, key: Any) {
+    val holder = LocalContentScroll.current ?: return
+    DisposableEffect(holder, key) {
+        val reported = target()
+        holder.target = reported
+        onDispose { if (holder.target === reported) holder.target = null }
+    }
+}
+
+/* Tells the frame this list is the screen's main one, for Back's jump to the top. */
+@Composable
+fun ReportScroll(state: LazyListState) = ReportScroll(
+    target = {
+        ListTop(
+            state = state,
+            atTopState = derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 },
+            first = { state.firstVisibleItemIndex },
+            offset = { state.firstVisibleItemScrollOffset },
+            averageExtent = {
+                val info = state.layoutInfo
+                info.visibleItemsInfo.takeIf { it.isNotEmpty() }?.let { items -> items.sumOf { it.size }.toFloat() / items.size + info.mainAxisItemSpacing } ?: 0f
+            },
+            jump = { state.scrollToItem(it) },
+        )
+    },
+    key = state,
+)
+
+@Composable
+fun ReportScroll(state: LazyGridState) = ReportScroll(
+    target = {
+        ListTop(
+            state = state,
+            atTopState = derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 },
+            first = { state.firstVisibleItemIndex },
+            offset = { state.firstVisibleItemScrollOffset },
+            averageExtent = {
+                val info = state.layoutInfo
+                val columns = info.visibleItemsInfo.map { it.column }.distinct().size.coerceAtLeast(1)
+                info.visibleItemsInfo.takeIf { it.isNotEmpty() }?.let { items -> items.maxOf { it.size.height }.toFloat() / columns + info.mainAxisItemSpacing / columns } ?: 0f
+            },
+            jump = { state.scrollToItem(it) },
+        )
+    },
+    key = state,
+)

@@ -1,0 +1,75 @@
+package com.skullpluggery.casaamp.ui.tv.frame
+
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+private val album = Destination.Item(MediaType.ALBUM, "21", "library", "Quiet Hours", "library://album/21", null)
+
+class FrameFocusTest {
+    private val withPlayer = barItems(hasPlayer = true)
+    private val withoutPlayer = barItems(hasPlayer = false)
+
+    @Test fun upFromTheFirstRowGoesToTheCurrentDestination() {
+        assertEquals(BarItem.Home, barEntry(Destination.Home))
+        assertEquals(BarItem.Search, barEntry(Destination.Search))
+        assertEquals(BarItem.Library, barEntry(Destination.Library))
+        assertEquals(BarItem.Profile, barEntry(Destination.Settings))
+    }
+
+    @Test fun downReturnsToRememberedFocus() {
+        withPlayer.forEach { assertEquals(BarMove.Content, barMove(withPlayer, it, BarKey.Down)) }
+        withPlayer.forEach { assertEquals(BarMove.Stay, barMove(withPlayer, it, BarKey.Up)) }
+    }
+
+    @Test fun leftAndRightMoveAlongTheBarAndStopAtItsEnds() {
+        assertEquals(BarMove.Stay, barMove(withPlayer, BarItem.Player, BarKey.Left))
+        assertEquals(BarMove.To(BarItem.Speakers), barMove(withPlayer, BarItem.Player, BarKey.Right))
+        assertEquals(BarMove.To(BarItem.Search), barMove(withPlayer, BarItem.Home, BarKey.Right))
+        assertEquals(BarMove.To(BarItem.Speakers), barMove(withPlayer, BarItem.Home, BarKey.Left))
+        assertEquals(BarMove.To(BarItem.Profile), barMove(withPlayer, BarItem.Library, BarKey.Right))
+        assertEquals(BarMove.Stay, barMove(withPlayer, BarItem.Profile, BarKey.Right))
+    }
+
+    @Test fun okOnADestinationKeepsFocusOnTheBar() {
+        assertEquals(BarAction.Navigate(Destination.Home), barPress(BarItem.Home))
+        assertEquals(BarAction.Navigate(Destination.Search), barPress(BarItem.Search))
+        assertEquals(BarAction.Navigate(Destination.Library), barPress(BarItem.Library))
+        assertEquals(BarAction.OpenNowPlaying, barPress(BarItem.Player))
+        assertEquals(BarAction.OpenSpeakers, barPress(BarItem.Speakers))
+    }
+
+    @Test fun theProfileOpensSettings() = assertEquals(BarAction.Navigate(Destination.Settings), barPress(BarItem.Profile))
+
+    @Test fun thePlayerIsSkippedWhenNothingIsQueued() {
+        assertEquals(listOf(BarItem.Speakers, BarItem.Home, BarItem.Search, BarItem.Library, BarItem.Profile), withoutPlayer)
+        assertEquals(listOf(BarItem.Player) + withoutPlayer, withPlayer)
+        assertEquals(BarMove.Stay, barMove(withoutPlayer, BarItem.Speakers, BarKey.Left))
+    }
+
+    @Test fun backFromScrolledContentGoesToTheTopAndTheBar() {
+        listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Settings, album).forEach {
+            assertEquals(BackAction.ToTopAndBar, backAction(it, onBar = false, scrolled = true))
+        }
+    }
+
+    @Test fun backAtTheTopOfATopLevelScreenFocusesTheBar() {
+        listOf(Destination.Home, Destination.Search, Destination.Library).forEach {
+            assertEquals(BackAction.FocusBar, backAction(it, onBar = false, scrolled = false))
+        }
+    }
+
+    @Test fun backOnTheBarLeavesOrGoesHome() {
+        assertEquals(BackAction.Leave, backAction(Destination.Home, onBar = true, scrolled = false))
+        assertEquals(BackAction.GoHome, backAction(Destination.Search, onBar = true, scrolled = false))
+        assertEquals(BackAction.GoHome, backAction(Destination.Library, onBar = true, scrolled = true))
+    }
+
+    @Test fun backAtTheTopOfAnItemPageGoesBack() {
+        assertEquals(BackAction.GoBack, backAction(album, onBar = false, scrolled = false))
+        assertEquals(BackAction.GoBack, backAction(Destination.Settings, onBar = false, scrolled = false))
+        assertEquals(BackAction.GoBack, backAction(album, onBar = true, scrolled = true))
+        assertEquals(BackAction.GoBack, backAction(Destination.Settings, onBar = true, scrolled = false))
+    }
+}

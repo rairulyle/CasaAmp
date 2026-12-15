@@ -32,12 +32,17 @@ private val blurRadius = 24.dp
 private const val BLUR_INPUT_SCALE = 0.5f
 
 /* PANEL: side panels and the rail's open pane. BAR: the mini-player, which sits over the backdrop only, so
-   blurring it would soften an already soft image. CONTROL: the backing of a now-playing button. */
+   blurring it would soften an already soft image. CONTROL: the backing of a now-playing button; with tonal
+   surfaces it draws nothing, because the filled button is the whole control. */
 enum class SurfaceKind { PANEL, BAR, CONTROL }
 
 /* `fill` is what shows when there is no blur. */
 @Immutable
-internal data class SurfaceLook(val fill: Color, val edge: Color, val blur: Boolean)
+internal data class SurfaceLook(val fill: Color, val edge: Color, val blur: Boolean) {
+    companion object {
+        val None = SurfaceLook(fill = Color.Transparent, edge = Color.Transparent, blur = false)
+    }
+}
 
 internal fun surfaceLook(style: SurfaceStyle, kind: SurfaceKind, colors: CasaColors, blurAllowed: Boolean): SurfaceLook =
     when (style) {
@@ -46,11 +51,11 @@ internal fun surfaceLook(style: SurfaceStyle, kind: SurfaceKind, colors: CasaCol
             SurfaceKind.BAR -> SurfaceLook(fill = colors.fill, edge = colors.outline, blur = false)
             SurfaceKind.CONTROL -> SurfaceLook(fill = colors.controlFill, edge = colors.outline, blur = false)
         }
-        SurfaceStyle.TONAL -> SurfaceLook(
-            fill = if (kind == SurfaceKind.CONTROL) colors.surfaceFocused else colors.surface,
-            edge = colors.outline,
-            blur = false,
-        )
+        SurfaceStyle.TONAL -> when (kind) {
+            SurfaceKind.PANEL -> SurfaceLook(fill = colors.surface, edge = colors.outline, blur = false)
+            SurfaceKind.BAR -> SurfaceLook(fill = colors.fill, edge = colors.outline, blur = false)
+            SurfaceKind.CONTROL -> SurfaceLook.None
+        }
     }
 
 @Composable
@@ -84,7 +89,7 @@ fun ThemedSurface(
     }
     Box(modifier = modifier) {
         // A sibling, not a clip on the content: a focused control scales past the surface and its ring must not be cut.
-        Box(modifier = Modifier.matchParentSize().then(surface).border(CasaSpace.hairline, look.edge, shape))
+        if (look != SurfaceLook.None) Box(modifier = Modifier.matchParentSize().then(surface).border(CasaSpace.hairline, look.edge, shape))
         content()
     }
 }

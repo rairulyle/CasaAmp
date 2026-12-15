@@ -53,6 +53,13 @@ sealed interface SessionState {
     data class Ready(val server: ServerInfo, val username: String, val seq: Int, val baseUrl: String) : SessionState
 }
 
+val SessionState.baseUrl: String
+    get() = when (this) {
+        is SessionState.Ready -> baseUrl
+        is SessionState.Connecting -> baseUrl
+        is SessionState.SignedOut -> ""
+    }
+
 enum class SignInError { INVALID_ADDRESS, UNREACHABLE, SERVER_TOO_OLD, WRONG_CREDENTIALS, FAILED, BUSY }
 
 sealed interface SignInResult {

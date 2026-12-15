@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.baseUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,12 +35,6 @@ private fun pick(listed: List<Player>, chosenId: String?, previousId: String?): 
         ?: listed.firstOrNull { it.playerId == previousId }
         ?: listed.firstOrNull { it.available && it.playbackState == PlaybackState.PLAYING }
         ?: listed.firstOrNull { it.available }
-
-private fun baseUrlOf(state: SessionState) = when (state) {
-    is SessionState.Ready -> state.baseUrl
-    is SessionState.Connecting -> state.baseUrl
-    is SessionState.SignedOut -> ""
-}
 
 fun defaultPlayOption(mediaType: MediaType): PlayOption =
     if (mediaType == MediaType.TRACK) PlayOption.PLAY else PlayOption.REPLACE
@@ -71,7 +66,7 @@ class SelectedSpeaker(
 
     val nowPlaying: StateFlow<NowPlaying?> =
         combine(selected, players.players, queues.queues, session.state) { player, all, queueMap, state ->
-            player?.let { nowPlayingOf(sourceOf(it, all, queueMap), baseUrlOf(state)) }
+            player?.let { nowPlayingOf(sourceOf(it, all, queueMap), state.baseUrl) }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
     private val queueWatcher = QueueWatcher(

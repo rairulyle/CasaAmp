@@ -107,8 +107,8 @@ private fun SettingToggleGlassOffPreview() = SettingTogglePreview(Themes.glass, 
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SettingToggleMaterialYouOnPreview() = SettingTogglePreview(Themes.materialYou, on = true)
+private fun SettingToggleDynamicOnPreview() = SettingTogglePreview(Themes.dynamic, on = true)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SettingToggleMaterialYouOffPreview() = SettingTogglePreview(Themes.materialYou, on = false)
+private fun SettingToggleDynamicOffPreview() = SettingTogglePreview(Themes.dynamic, on = false)

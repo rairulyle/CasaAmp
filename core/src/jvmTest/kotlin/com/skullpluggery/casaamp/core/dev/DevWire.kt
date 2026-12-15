@@ -272,6 +272,7 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
             put("duration", 0)
             put("is_dynamic", false)
         }
+        is Podcast -> Unit
     }
 }
 

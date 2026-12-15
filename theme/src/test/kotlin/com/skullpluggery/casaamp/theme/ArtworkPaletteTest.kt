@@ -70,12 +70,12 @@ class ArtworkPaletteTest {
         }
     }
 
-    /* Text sits on the background, panels, buttons and focused rows. */
+    /* Text sits on the background, panels, buttons, focused rows and the top of a tonal backdrop. */
     @Test
     fun everyTextRoleHasAtLeast4Point5ToOneOnEveryFillTextCanSitOn() {
         seeds().forEach { seed ->
             val colors = casaColors(artworkPalette(seed), SurfaceStyle.TONAL)
-            val fills = listOf(colors.background, colors.surface, colors.surfaceFocused, colors.fill, colors.fillFocused)
+            val fills = listOf(colors.background, colors.surface, colors.surfaceFocused, colors.fill, colors.fillFocused, colors.tonalTop)
             listOf(colors.text, colors.textSecondary, colors.textTertiary).forEach { role ->
                 fills.forEach { under ->
                     val ratio = contrast(role.argb(), under.argb())
@@ -92,7 +92,7 @@ class ArtworkPaletteTest {
     fun accentAndFocusStandOutAndFocusedFillsAreAStepUp() {
         seeds().forEach { seed ->
             val colors = casaColors(artworkPalette(seed), SurfaceStyle.TONAL)
-            listOf(colors.background, colors.surface, colors.fill).forEach { under ->
+            listOf(colors.background, colors.surface, colors.fill, colors.tonalTop).forEach { under ->
                 assertTrue(contrast(colors.accent.argb(), under.argb()) >= 3.0, "seed ${hex(seed)}: accent on ${hex(under.argb())}")
                 assertTrue(contrast(colors.focus.argb(), under.argb()) >= 3.0, "seed ${hex(seed)}: focus on ${hex(under.argb())}")
             }
@@ -100,6 +100,16 @@ class ArtworkPaletteTest {
             assertTrue(step >= 1.15, "seed ${hex(seed)}: the focused fill is only $step brighter")
             assertTrue(contrast(colors.textSecondary.argb(), colors.textTertiary.argb()) >= 1.3, "seed ${hex(seed)}: tertiary text is not quieter")
         }
+    }
+
+    @Test
+    fun theTonalBackdropCarriesTheMusicsHue() {
+        val seed = Hct.from(150.0, 60.0, 50.0).toInt()
+        val colors = casaColors(artworkPalette(seed), SurfaceStyle.TONAL)
+        val top = Hct.fromInt(colors.tonalTop.argb())
+        assertTrue(top.chroma >= 12.0, "top chroma ${top.chroma}")
+        assertTrue(top.tone <= 18.0, "top tone ${top.tone}")
+        assertTrue(hueDistance(top.hue, Hct.fromInt(colors.accent.argb()).hue) < 15.0)
     }
 
     @Test

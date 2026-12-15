@@ -36,6 +36,7 @@ import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
+import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.LocalContentScroll
@@ -92,7 +93,7 @@ private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaIte
                 .bleedToEnd(CasaSpace.edgeHorizontal)
                 .fillMaxSize()
                 .scrollEdges(shelfSpacing, state::bottomCut)
-                .remembersFocus(memory, restoreKey),
+                .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),
             contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
         ) {

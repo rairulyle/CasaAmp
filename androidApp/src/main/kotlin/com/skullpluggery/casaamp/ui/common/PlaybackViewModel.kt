@@ -6,20 +6,20 @@ import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.model.PlayOption
+import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
-import com.skullpluggery.casaamp.core.model.PlayOption
-import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
-import com.skullpluggery.casaamp.playback.StreamQuality
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -72,7 +72,7 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker, localSpeaker: Loca
             SpeakersView(speakersBeside(rows, thisTv), thisTv)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SpeakersView(speaker.speakerRows.value, null))
     val speakersLoaded: StateFlow<Boolean> = speaker.speakersLoaded
-    val quality: StateFlow<StreamQuality?> = combine(localSpeaker.quality, speaker.isOwnSelected) { quality, own -> quality.takeIf { own } }
+    val quality: StateFlow<StreamQualityInfo?> = combine(localSpeaker.quality, speaker.isOwnSelected) { quality, own -> quality.takeIf { own } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val queueList: StateFlow<QueueList?> = speaker.queueList
 

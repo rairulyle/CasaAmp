@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.playback
 
 import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.isServerSupported
@@ -121,7 +122,7 @@ class LocalSpeaker(
         }
     }.stateIn(scope, SharingStarted.Eagerly, LocalSpeakerStatus.Off)
 
-    val quality: StateFlow<StreamQuality?> = probe.quality
+    val quality: StateFlow<StreamQualityInfo?> = probe.quality
 
     val isPlaying: StateFlow<Boolean> = player.state.map(::isPlaying).stateIn(scope, SharingStarted.Eagerly, false)
 

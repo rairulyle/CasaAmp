@@ -27,7 +27,9 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 fun Artwork(url: String?, modifier: Modifier, shape: Shape) {
     val context = LocalContext.current
     var loaded by remember(url) { mutableStateOf(false) }
-    Box(modifier = modifier.clip(shape).background(CasaTheme.colors.fill), contentAlignment = Alignment.Center) {
+    // The fill is the placeholder only: under a loaded image it would be one more blended draw for nothing.
+    val placeholder = if (loaded) Modifier else Modifier.background(CasaTheme.colors.fill)
+    Box(modifier = modifier.clip(shape).then(placeholder), contentAlignment = Alignment.Center) {
         if (!loaded) {
             Icon(
                 imageVector = Icons.Rounded.MusicNote,

@@ -86,8 +86,9 @@ class FocusedItem(
         if (followsPlaying && settling?.isActive != true) show(hero)
     }
 
-    fun ready(hero: Hero) {
-        if (hero == _target.value) _shown.value = hero
+    /* The image at `url` has loaded; it counts only for the hero to show now. */
+    fun ready(url: String) {
+        _target.value?.takeIf { it.largeArt == url }?.let { _shown.value = it }
     }
 
     /* After signing out nothing of the last session is shown or remembered. */

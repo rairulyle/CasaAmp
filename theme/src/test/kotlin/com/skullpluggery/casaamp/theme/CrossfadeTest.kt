@@ -52,6 +52,18 @@ class CrossfadeTest {
     }
 
     @Test
+    fun aClearedCrossfadeShowsTheNextValueAtOnce() = runBlocking {
+        val fade = Crossfade<String>()
+        fade.show("old", crossfade = false)
+        fade.clear()
+        assertNull(fade.above)
+        fade.show("new", crossfade = true)
+        assertEquals("new", fade.above)
+        assertNull(fade.below)
+        assertEquals(1f, fade.fade.value)
+    }
+
+    @Test
     fun onlyAnotherArtworkCrossfades() {
         val shown = FakeBitmap()
         assertFalse(isNewArtwork(shown, shown))

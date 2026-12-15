@@ -100,6 +100,7 @@ fun SearchScreen(
     results: Loadable<SearchAnswer>?,
     baseUrl: String,
     onItem: (MediaItem) -> Unit,
+    onSearchNow: () -> Unit,
     onRetry: () -> Unit,
 ) {
     var lastArea by rememberSaveable { mutableStateOf(SearchArea.Field) }
@@ -125,7 +126,7 @@ fun SearchScreen(
             placeholder = stringResource(R.string.search_placeholder),
             leadingIcon = Icons.Rounded.Search,
             imeAction = ImeAction.Search,
-            onImeAction = {},
+            onImeAction = onSearchNow,
             modifier = Modifier
                 .padding(horizontal = CasaSpace.control, vertical = CasaSpace.small)
                 .widthIn(max = fieldMaxWidth)
@@ -229,7 +230,7 @@ private val previewResults = SearchResults(
 private fun SearchPreview(text: String, results: Loadable<SearchAnswer>?) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
-            SearchScreen(query = TextFieldState(text), results = results, baseUrl = "", onItem = {}, onRetry = {})
+            SearchScreen(query = TextFieldState(text), results = results, baseUrl = "", onItem = {}, onSearchNow = {}, onRetry = {})
         }
     }
 }

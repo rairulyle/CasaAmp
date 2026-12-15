@@ -75,6 +75,22 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun searchKeySearchesAtOnce() = runTest(dispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.query.setTextAndPlaceCursorAtEnd("lan")
+        viewModel.searchNow()
+        runCurrent()
+        assertEquals(listOf("lan"), calls)
+        assertEquals(answered("lan"), viewModel.results.value)
+
+        Snapshot.sendApplyNotifications()
+        advanceUntilIdle()
+        assertEquals(listOf("lan"), calls)
+        assertEquals(answered("lan"), viewModel.results.value)
+    }
+
+    @Test
     fun shortQueryDoesNotSearch() = runTest(dispatcher) {
         val viewModel = viewModel()
 

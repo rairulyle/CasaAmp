@@ -111,13 +111,14 @@ fun SearchScreen(
     val scope = rememberCoroutineScope()
     val shown = rememberShown(results)
     val shelves = remember(shown) { shown?.shelves().orEmpty() }
-    val canLeaveFieldDown = shelves.isNotEmpty() || results == Loadable.Failed
+    val shelvesFocusable = shelves.isNotEmpty() && results is Loadable.Ready
+    val canLeaveFieldDown = shelvesFocusable || results == Loadable.Failed
     BackHandler(enabled = resultsFocused) { fieldFocus.requestFocus() }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .focusRestorer(if (lastArea == SearchArea.Results && shelves.isNotEmpty()) resultsFocus else fieldFocus)
+            .focusRestorer(if (lastArea == SearchArea.Results && shelvesFocusable) resultsFocus else fieldFocus)
             .focusGroup(),
     ) {
         CasaTextField(

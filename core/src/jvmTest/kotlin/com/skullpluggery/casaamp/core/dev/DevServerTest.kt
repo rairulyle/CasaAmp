@@ -520,6 +520,18 @@ class DevServerTest {
     }
 
     @Test
+    fun oneAlbumHasTwoDiscs() = devTest {
+        signIn()
+        val album = library.library(LibraryKind.ALBUMS, 0, 100).items.single { it.name == "Twelve Hundred Small Studies" }
+        val tracks = library.albumTracks(album.itemId, album.provider)
+        val discs = tracks.groupBy { it.discNumber }
+        assertEquals(listOf(1, 2), discs.keys.toList())
+        discs.values.forEach { disc -> assertEquals((1..disc.size).toList(), disc.map { it.trackNumber }) }
+        val others = library.library(LibraryKind.ALBUMS, 0, 100).items.filter { it.itemId != album.itemId }
+        assertTrue(library.albumTracks(others.first().itemId, "library").all { it.discNumber == 1 })
+    }
+
+    @Test
     fun albumPageData() = devTest {
         signIn()
         val summary = library.library(LibraryKind.ALBUMS, 0, 100).items.first { it.art != null }

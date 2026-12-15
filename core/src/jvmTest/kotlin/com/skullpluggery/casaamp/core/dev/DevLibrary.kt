@@ -52,6 +52,7 @@ internal class Track(
     name: String,
     val artist: Artist,
     val album: Album,
+    val discNumber: Int,
     val trackNumber: Int,
     override val duration: Int,
     art: Art?,
@@ -136,6 +137,7 @@ internal const val RECOMMENDATIONS = "recommendations"
 private const val ALBUM_COUNT = 60
 private val albumsWithoutArt = setOf("8", "27", "52")
 private const val ARTIST_WITHOUT_ART = "18"
+private const val TWO_DISC_ALBUM = "33"
 private val podcast = Podcast("1", "The Kettle Hour Podcast")
 private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
 
@@ -332,7 +334,10 @@ class DevLibrary {
                     number == GUEST_TRACK_NUMBER -> artists.last()
                     else -> artists[random.nextInt(artistNames.size)]
                 }
-                Track(id, title, artist, album, number, random.nextInt(25, 41), album.art?.let { Art("tracks/$id.png") })
+                val firstDiscSize = if (album.itemId == TWO_DISC_ALBUM) count / 2 else count
+                val disc = if (number > firstDiscSize) 2 else 1
+                val trackNumber = if (disc == 2) number - firstDiscSize else number
+                Track(id, title, artist, album, disc, trackNumber, random.nextInt(25, 41), album.art?.let { Art("tracks/$id.png") })
                     .also(album.tracks::add)
             }
         }

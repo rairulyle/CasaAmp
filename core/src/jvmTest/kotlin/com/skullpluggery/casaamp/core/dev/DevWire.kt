@@ -259,7 +259,7 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
             putJsonArray("artists") { add(related(item.artist)) }
             put("last_played", 0)
             put("album", related(item.album))
-            put("disc_number", 1)
+            put("disc_number", item.discNumber)
             put("track_number", item.trackNumber)
         }
         is Playlist -> {

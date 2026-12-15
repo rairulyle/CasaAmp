@@ -91,10 +91,16 @@ Each step gives what to do, what you should see, and what a failure most likely 
 2. Expected: the music resumes and keeps playing.
 3. Failure: it starts and stops again at once: the service was no longer in the foreground. Capture a log.
 
-## 13. Playback started from elsewhere after the app was left paused
+## 13. Playback started from elsewhere within a minute of a pause
 
-1. Pause this TV in CasaAmp, press Home, wait about 10 seconds (the TV is still a speaker for 30 seconds), then start playback on this TV from Music Assistant's web UI or another device.
-2. Expected: the music starts and is paused again at once (the TV cannot keep playing safely when playback begins while the app is in the background and the service is not in the foreground). Open CasaAmp and press play: it plays.
+1. Pause this TV in CasaAmp, press Home, wait about 10 seconds, then start playback on this TV from Music Assistant's web UI or another device.
+2. Expected: the music plays and keeps playing. For a minute after a pause the service stays in the foreground, so playback that resumes then is protected.
+3. Failure: it starts and stops again at once (the service left the foreground right after the pause; check with the service check in step 15).
+
+## 13b. Playback started from elsewhere with no recent pause
+
+1. Open CasaAmp without playing anything on this TV (or pause it and wait more than a minute with the app still open), then press Home and, within 30 seconds, start playback on this TV from Music Assistant's web UI or another device.
+2. Expected: the music starts and is paused again about two seconds later (the TV cannot keep playing safely when playback begins while the app is in the background and the service is not in the foreground). Open CasaAmp and press play: it plays.
 3. Failure: it keeps playing in the background (it may be cut off later without warning), or it does not play after reopening the app.
 
 ## 14. Pause, leave, wait a minute: the speaker drops out

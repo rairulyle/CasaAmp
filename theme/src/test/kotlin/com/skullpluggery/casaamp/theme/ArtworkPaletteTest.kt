@@ -45,22 +45,55 @@ class ArtworkPaletteTest {
     }
 
     @Test
-    fun aSmallVividAccentOnGreyIsPicked() {
-        val orange = 0xFFFF6D00.toInt()
-        val pixels = IntArray(size) { i -> if (i % 20 == 0) orange else grey(40 + i % 120) }
-        assertTrue(hueDistance(Hct.fromInt(orange).hue, Hct.fromInt(seedOf(pixels)).hue) < 10.0)
+    fun aRedAndBlackCoverWithPaleFiguresIsRed() {
+        assertSeedHue(SeedFixtures.redAndBlack(), near = 25.0, within = 20.0)
     }
 
     @Test
-    fun theSeedIsTheSameForTheSameImage() {
+    fun anOrangeAndNavyChequerWithThinTealLinesIsOrangeOrNavyNotTeal() {
+        val hue = Hct.fromInt(seedOf(SeedFixtures.orangeNavyChequer())).hue
+        val orange = Hct.fromInt(0xFFE8731C.toInt()).hue
+        val navy = Hct.fromInt(0xFF1B2A4A.toInt()).hue
+        assertTrue(hueDistance(hue, orange) < 20.0 || hueDistance(hue, navy) < 20.0, "seed hue $hue")
+    }
+
+    @Test
+    fun aMostlyBlueCoverWithASmallRedLogoIsBlue() {
+        assertSeedHue(SeedFixtures.mostlyBlueWithRedLogo(), near = Hct.fromInt(0xFF1E4DB7.toInt()).hue, within = 20.0)
+    }
+
+    @Test
+    fun aPastelPinkCoverIsPink() {
+        assertSeedHue(SeedFixtures.pastelPink(), near = Hct.fromInt(0xFFF8C8DC.toInt()).hue, within = 20.0)
+    }
+
+    @Test
+    fun aGreyCoverWithASmallVividAccentTakesTheAccent() {
+        assertSeedHue(SeedFixtures.greyWithOrangeAccent(), near = Hct.fromInt(0xFFFF6D00.toInt()).hue, within = 10.0)
+    }
+
+    @Test
+    fun shadesOfOneHueCountTogether() {
+        assertSeedHue(SeedFixtures.shadesOfRedAndGreen(), near = 25.0, within = 20.0)
+    }
+
+    @Test
+    fun theChoiceIsDeterministic() {
         val random = Random(42)
-        val pixels = IntArray(size) { 0xFF000000.toInt() or random.nextInt(0x1000000) }
-        assertEquals(seedOf(pixels), seedOf(pixels.copyOf()))
+        val noise = IntArray(size) { 0xFF000000.toInt() or random.nextInt(0x1000000) }
+        (SeedFixtures.all().map { it.second } + listOf(noise)).forEach { pixels ->
+            assertEquals(seedOf(pixels), seedOf(pixels.copyOf()))
+        }
     }
 
     @Test
-    fun greyscaleArtworkGivesANeutralPalette() {
-        listOf(IntArray(size) { i -> grey(i % 256) }, IntArray(size) { grey(0) }, IntArray(size) { grey(255) }).forEach { pixels ->
+    fun greyscaleBlackAndWhiteCoversStayNeutral() {
+        listOf(
+            IntArray(size) { i -> grey(i % 256) },
+            IntArray(size) { grey(0) },
+            IntArray(size) { grey(255) },
+            SeedFixtures.blackWithABlueCast(),
+        ).forEach { pixels ->
             val seed = seedOf(pixels)
             assertTrue(Hct.fromInt(seed).chroma < 5.0, "seed ${hex(seed)}")
             val palette = artworkPalette(seed)
@@ -169,7 +202,12 @@ class ArtworkPaletteTest {
     private fun seeds(): List<Int> =
         (0 until 24).map { Hct.from(it * 15.0, 48.0, 50.0).toInt() } + listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080, fallback.toLong()).map { it.toInt() }
 
-    private fun grey(level: Int) = 0xFF000000.toInt() or (level shl 16) or (level shl 8) or level
+    private fun grey(level: Int) = SeedFixtures.grey(level)
+
+    private fun assertSeedHue(pixels: IntArray, near: Double, within: Double) {
+        val seed = Hct.fromInt(seedOf(pixels))
+        assertTrue(seed.chroma >= 5.0 && hueDistance(seed.hue, near) < within, "seed ${hex(seed.toInt())} hue ${seed.hue}, wanted $near")
+    }
 
     private fun hueDistance(a: Double, b: Double) = abs(a - b).let { min(it, 360 - it) }
 

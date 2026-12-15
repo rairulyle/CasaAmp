@@ -45,7 +45,7 @@ private class Cluster(val argb: Int, val share: Double) {
    the most of the cover, weighted by how colourful it is, counting only clearly coloured clusters. A cover
    where no colour covers 2% is neutral and gets a grey at its most common tone. */
 internal fun seedOf(pixels: IntArray): Int {
-    val population = QuantizerCelebi.quantize(pixels, MAX_COLORS)
+    val population = QuantizerCelebi.quantize(pixels.sortedArray(), MAX_COLORS)
     val total = population.values.sum().toDouble()
     val clusters = population.entries.sortedBy { it.key }.map { (argb, count) -> Cluster(argb, count / total) }
     val colourful = clusters.filter { it.colourful }

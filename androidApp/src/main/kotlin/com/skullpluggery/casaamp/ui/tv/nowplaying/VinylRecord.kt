@@ -53,6 +53,21 @@ private const val NANOS_PER_SECOND = 1_000_000_000f
 private const val GROOVES = 72
 private const val GROOVE_SEED = 33
 
+/* Light caught by the grooves: two opposed wedges, fixed while the record turns under them, each with a
+   bright streak along its middle. Positions are fractions of a turn from three o'clock. */
+private val sheenStops = listOf(0.125f, 0.625f).flatMap { middle ->
+    listOf(
+        middle - 0.075f to Color.Transparent,
+        middle - 0.03f to Color.White.copy(alpha = 0.16f),
+        middle - 0.006f to Color.White.copy(alpha = 0.34f),
+        middle to Color.White.copy(alpha = 0.42f),
+        middle + 0.006f to Color.White.copy(alpha = 0.34f),
+        middle + 0.03f to Color.White.copy(alpha = 0.16f),
+        middle + 0.075f to Color.Transparent,
+    )
+}.toTypedArray()
+private val trackGaps = floatArrayOf(0.42f, 0.61f, 0.79f)
+
 internal fun advanceRecordAngle(angle: Float, elapsedNanos: Long, speed: Float): Float =
     (angle + elapsedNanos / NANOS_PER_SECOND * DEGREES_PER_SECOND * speed) % 360f
 
@@ -86,14 +101,7 @@ fun VinylRecord(artUrl: String?, spinning: Boolean, modifier: Modifier = Modifie
                         0.965f to Color.Black.copy(alpha = 0.35f),
                         1f to Color.Black.copy(alpha = 0.7f),
                     )
-                    val sheen = Brush.sweepGradient(
-                        0.05f to Color.Transparent,
-                        0.12f to Color.White.copy(alpha = 0.13f),
-                        0.2f to Color.Transparent,
-                        0.55f to Color.Transparent,
-                        0.62f to Color.White.copy(alpha = 0.10f),
-                        0.7f to Color.Transparent,
-                    )
+                    val sheen = Brush.sweepGradient(*sheenStops)
                     onDrawBehind { drawRecordSurface(grooves, rimShade, sheen) }
                 },
         )
@@ -160,12 +168,12 @@ private fun DrawScope.drawRecordSurface(grooves: FloatArray, rimShade: Brush, sh
     val radius = size.minDimension / 2
     val hairline = 1.dp.toPx() / 2
     grooves.forEachIndexed { i, fraction ->
-        val color = if (i % 3 == 0) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.1f)
+        val color = if (i % 3 == 0) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.2f)
         drawCircle(color, radius * fraction, style = Stroke(hairline))
     }
-    listOf(0.42f, 0.61f, 0.79f).forEach { gap ->
-        drawCircle(Color.Black.copy(alpha = 0.32f), radius * gap, style = Stroke(hairline * 3))
-        drawCircle(Color.White.copy(alpha = 0.07f), radius * gap + hairline * 3, style = Stroke(hairline))
+    trackGaps.forEach { gap ->
+        drawCircle(Color.Black.copy(alpha = 0.5f), radius * gap, style = Stroke(hairline * 4))
+        drawCircle(Color.White.copy(alpha = 0.14f), radius * gap + hairline * 3, style = Stroke(hairline))
     }
     drawCircle(rimShade, radius)
     drawCircle(sheen, radius)

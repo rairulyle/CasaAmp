@@ -71,7 +71,7 @@ All lyric text is invented. Living Room's queue holds tracks 1 to 14 (it plays t
 
 ### Audio path and quality
 
-Each track's stream and its listing follow its id, in a cycle of ten, so Living Room's queue (tracks 1 to 14) shows every case with Next and Previous. Only the item that plays carries `streamdetails.audio_processing`, with its queue's speaker (and that speaker's group members) in `outputs[].player_ids`; every other item has none, as on the real server.
+Each track's stream and its listing follow its id, in a cycle of ten, so Living Room's queue (tracks 1 to 14) shows every case with Next and Previous. Every track streams what it lists, except the Spotify-like case 3. Only the item that plays carries `streamdetails.audio_processing`, with its queue's speaker (and that speaker's group members) in `outputs[].player_ids`; every other item has none, as on the real server.
 
 | Track (id, then every tenth) | Listed (`provider_mappings`) | Stream (`streamdetails`) | Path |
 |---|---|---|---|
@@ -79,7 +79,7 @@ Each track's stream and its listing follow its id, in a cycle of ten, so Living 
 | 2 | SoundCloud, MP3 128 kbps | MP3 128 kbps, delivered FLAC 16/44.1 | lossy source below 256 kbps (−50) |
 | 3 | Spotify, Ogg Vorbis 320 kbps | FLAC 16/44.1 from Spotify, untouched, bit-perfect | 100: the listing says lossy, the stream is lossless |
 | 4 | Dev Files, the album's FLAC | the same, untouched, bit-perfect | 100 (Living Room starts here) |
-| 5 | Dev Files, the album's FLAC | FLAC 24/96, delivered FLAC 24/48 | resampled (−15) |
+| 5 | Dev Files, FLAC 24/96 | the same FLAC 24/96, delivered FLAC 24/48 | resampled (−15) |
 | 6 | Dev Files, the album's FLAC | float processing, a parametric EQ and −2 dB output gain, normalisation −6.2 dB | DSP (−10), normalisation (−5) (Bedroom is paused on track 16, this case) |
 | 7 | Dev Files, the album's FLAC | float processing, standard crossfade | crossfade (−3) |
 | 8 | two mappings: Spotify Ogg 320 and Dev Files FLAC 24/96 | FLAC 24/96, untouched, bit-perfect | 100, rated hi-res; the list shows the FLAC, the better mapping |

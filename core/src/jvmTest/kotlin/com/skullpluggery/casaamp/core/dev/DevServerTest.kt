@@ -16,6 +16,7 @@ import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
+import com.skullpluggery.casaamp.core.audio.qualityLineOf
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.PagedList
@@ -391,6 +392,19 @@ class DevServerTest {
         assertEquals(null, stream(11).audioProcessing)
         val radio = maJson.decodeFromJsonElement(QueueItem.serializer(), itemJson("q", Item("r", library.radios.first()), 0, listOf("p")))
         assertEquals(listOf(DeductionReason.LOSSY_SOURCE_LOW), audioPathOf(radio.streamDetails, "p", "p", null, names)!!.deductions.map { it.reason })
+    }
+
+    @Test
+    fun everyTrackButTheSpotifyLikeOneStreamsWhatItLists() {
+        val library = DevLibrary()
+        val names = ProviderNames(mapOf(FILES to "Dev Files", SPOTIFY to "Spotify", SOUNDCLOUD to "SoundCloud"), emptyMap())
+        library.tracks.take(40).filter { pathCaseOf(it) != PathCase.LISTED_LOSSY_PLAYS_LOSSLESS }.forEach { track ->
+            val item = maJson.decodeFromJsonElement(MediaItem.serializer(), fullJson(track))
+            val listed = listedQualityOf(item, names)!!
+            val stream = maJson.decodeFromJsonElement(QueueItem.serializer(), itemJson("q", Item("i", track), 0)).streamDetails
+            val playing = qualityLineOf(stream, "p", "p", null, names)!!
+            assertEquals(listed.format to listed.sourceName, playing.format to playing.sourceName, "track ${track.itemId}")
+        }
     }
 
     @Test

@@ -75,6 +75,7 @@ internal fun mappingsOf(track: Track): List<Mapping> = when (pathCaseOf(track)) 
     PathCase.LISTED_LOSSY_PLAYS_LOSSLESS, PathCase.LOSSY_HIGH -> listOf(Mapping(SPOTIFY, OGG_320))
     PathCase.LOSSY_LOW -> listOf(Mapping(SOUNDCLOUD, MP3_128))
     PathCase.HI_RES_TWO_MAPPINGS -> listOf(Mapping(SPOTIFY, OGG_320), Mapping(FILES, HI_RES))
+    PathCase.RESAMPLED -> listOf(Mapping(FILES, HI_RES))
     else -> listOf(Mapping(FILES, track.format))
 }
 

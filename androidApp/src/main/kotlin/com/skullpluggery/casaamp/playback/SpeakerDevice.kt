@@ -1,8 +1,6 @@
 package com.skullpluggery.casaamp.playback
 
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings.Global
 import com.russhwolf.settings.Settings
@@ -24,7 +22,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 private const val NAME_KEY = "speaker_name"
-private const val DEFAULT_OUTPUT_RATE = 48000
 private const val PAIR_COMMAND = "sendspin/pair_web_player"
 
 /* The server gives a Sendspin client its own player and queue only when the product name is one of
@@ -37,17 +34,6 @@ fun speakerName(context: Context, settings: Settings): String {
     val name = Global.getString(context.contentResolver, Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: Build.MODEL
     settings.putString(NAME_KEY, name)
     return name
-}
-
-fun outputMaxSampleRate(context: Context): Int {
-    val audio = context.getSystemService(AudioManager::class.java)
-    val routed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
-        audio.getAudioDevicesForAttributes(media).flatMap { it.sampleRates.toList() }.maxOrNull()
-    } else {
-        null
-    }
-    return routed ?: audio.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: DEFAULT_OUTPUT_RATE
 }
 
 fun sendspinPlayerFactory(

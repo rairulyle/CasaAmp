@@ -19,7 +19,6 @@ class SpeakerConfigTest {
         serverVersion = "2.10.16",
         name = "Living Room TV",
         sdkInt = 34,
-        outputMaxSampleRate = 48000,
     )
 
     private fun configOf(inputs: SpeakerInputs) = buildConfig(inputs, endpointFor(inputs, null), volume)
@@ -43,15 +42,15 @@ class SpeakerConfigTest {
     }
 
     @Test
-    fun highRatesOnlyWhenOutputSupportsThem() {
-        assertEquals(SampleRateRange.STANDARD, configOf(inputs.copy(outputMaxSampleRate = 48000)).sampleRates)
-        assertEquals(SampleRateRange.HIGH, configOf(inputs.copy(outputMaxSampleRate = 96000)).sampleRates)
+    fun advertisesStandardRatesOnly() {
+        assertEquals(SampleRateRange.STANDARD, configOf(inputs).sampleRates)
+        assertEquals(SampleRateRange.STANDARD, configOf(inputs.copy(sdkInt = 30)).sampleRates)
     }
 
     @Test
     fun endpointIsReusedWhenNothingChanged() {
         val first = endpointFor(inputs, null)
-        assertSame(first, endpointFor(inputs.copy(name = "Den", sdkInt = 30, outputMaxSampleRate = 96000), first))
+        assertSame(first, endpointFor(inputs.copy(name = "Den", sdkInt = 30), first))
         assertSame(first, endpointFor(inputs.copy(serverVersion = "2.10.20"), first))
     }
 

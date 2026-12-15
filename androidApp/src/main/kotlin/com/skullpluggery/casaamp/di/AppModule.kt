@@ -19,7 +19,6 @@ import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.playback.GainVolumeControl
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.QualityProbe
-import com.skullpluggery.casaamp.playback.outputMaxSampleRate
 import com.skullpluggery.casaamp.playback.sendspinPlayerFactory
 import com.skullpluggery.casaamp.playback.speakerName
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
@@ -100,7 +99,6 @@ val appModule = module {
             probe = probe,
             name = { speakerName(context, get(speakerSettings)) },
             sdkInt = Build.VERSION.SDK_INT,
-            outputMaxSampleRate = { outputMaxSampleRate(context) },
             scope = get(),
             playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), volume, probe),
         )

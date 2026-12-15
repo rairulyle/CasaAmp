@@ -23,9 +23,9 @@ private val deeperPcm = setOf(AudioFormat.ENCODING_PCM_24BIT_PACKED, AudioFormat
 /* An output that lists no encoding takes any, so only a list with 16-bit PCM and nothing deeper is 16-bit. */
 internal fun outputFormatOf(mixerRate: String?, routedEncodings: IntArray?): OutputFormat? {
     val rate = mixerRate?.toIntOrNull()?.takeIf { it > 0 } ?: return null
-    if (routedEncodings == null) return OutputFormat(rate, bitDepth = null, verified = false)
+    if (routedEncodings == null) return OutputFormat(rate, bitDepth = null, fromDevice = false)
     val only16Bit = AudioFormat.ENCODING_PCM_16BIT in routedEncodings && routedEncodings.none { it in deeperPcm }
-    return OutputFormat(rate, bitDepth = if (only16Bit) PCM_16 else null, verified = true)
+    return OutputFormat(rate, bitDepth = if (only16Bit) PCM_16 else null, fromDevice = true)
 }
 
 /* The mixer's rate is what Android's mixer sends to the primary output. Which device media goes to is
@@ -57,7 +57,7 @@ class OutputDetector(context: Context) {
     }
 
     private fun describe(output: OutputFormat?): String =
-        "output ${output?.sampleRate ?: "unknown"} Hz, ${output?.bitDepth ?: "unknown"} bit, verified=${output?.verified}"
+        "output ${output?.sampleRate ?: "unknown"} Hz, ${output?.bitDepth ?: "unknown"} bit, fromDevice=${output?.fromDevice}"
 
     private fun read(): OutputFormat? = outputFormatOf(audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE), routedEncodings())
 

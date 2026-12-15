@@ -11,24 +11,24 @@ class OutputDetectorTest {
 
     @Test
     fun anOutputListingOnly16BitPcmIs16Bit() {
-        assertEquals(OutputFormat(48_000, 16, verified = true), outputFormatOf("48000", hdmi))
+        assertEquals(OutputFormat(48_000, 16, fromDevice = true), outputFormatOf("48000", hdmi))
     }
 
     @Test
     fun aDeeperPcmEncodingMakesTheDepthUnknown() {
         listOf(AudioFormat.ENCODING_PCM_24BIT_PACKED, AudioFormat.ENCODING_PCM_32BIT, AudioFormat.ENCODING_PCM_FLOAT).forEach {
-            assertEquals(OutputFormat(48_000, null, verified = true), outputFormatOf("48000", hdmi + it))
+            assertEquals(OutputFormat(48_000, null, fromDevice = true), outputFormatOf("48000", hdmi + it))
         }
     }
 
     @Test
     fun anOutputThatListsNoEncodingTakesAnyAndIsUnknown() {
-        assertEquals(OutputFormat(44_100, null, verified = true), outputFormatOf("44100", intArrayOf()))
+        assertEquals(OutputFormat(44_100, null, fromDevice = true), outputFormatOf("44100", intArrayOf()))
     }
 
     @Test
-    fun anUnknownRoutedDeviceLeavesTheDepthUnknownAndUnverified() {
-        assertEquals(OutputFormat(48_000, null, verified = false), outputFormatOf("48000", null))
+    fun anUnknownRoutedDeviceLeavesTheDepthUnknownAndNotFromTheDevice() {
+        assertEquals(OutputFormat(48_000, null, fromDevice = false), outputFormatOf("48000", null))
     }
 
     @Test

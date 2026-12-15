@@ -6,10 +6,11 @@ private const val BASE_DEPTH = 16
 private const val HI_RES_DEPTH = 24
 
 /**
- * What this device's audio output really is. [bitDepth] is null when the device does not say;
- * [verified] is true when both values were read from the output the audio is routed to now.
+ * What this device reports about its audio output. [bitDepth] is null when the device does not say;
+ * [fromDevice] is true when the depth comes from the capabilities that the device media is routed to
+ * reports. The rate is always the primary mixer's. Neither value is measured on the audio that plays.
  */
-data class OutputFormat(val sampleRate: Int, val bitDepth: Int?, val verified: Boolean)
+data class OutputFormat(val sampleRate: Int, val bitDepth: Int?, val fromDevice: Boolean)
 
 /** [PCM] is the uncompressed 16-bit 48 kHz stream every Sendspin server must produce. */
 enum class SpeakerCodec { FLAC, PCM }

@@ -253,7 +253,7 @@ A reverse proxy that does not pass `/sendspin` (only if you reach Music Assistan
 1. `adb shell am force-stop com.skullpluggery.casaamp`, open CasaAmp, and as the first play after the start, play a FLAC album at 44.1 kHz on this TV.
 2. Expected: the music starts within two seconds of pressing play, and it does not pause or show a message.
 3. Expected in the log, in this order:
-   - `CasaAmp.Output` `output 48000 Hz, 16 bit, verified=true`
+   - `CasaAmp.Output` `output 48000 Hz, 16 bit, fromDevice=true`
    - `CasaAmp.Speaker` `request PCM 16 bit at 48000 Hz`
    - `Sendspin.AudioPipeline` `Stream start: gen=1`
    - `Sendspin.AudioTrackSink` `AudioTrack opened: 48000Hz 2ch 16bit`

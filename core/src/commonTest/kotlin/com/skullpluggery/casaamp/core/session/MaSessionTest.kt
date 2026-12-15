@@ -522,7 +522,7 @@ class MaSessionTest {
         assertEquals(opens, server.openCount)
     }
 
-    @Test fun signOutDuringAnAddressChangeEndsSignedOut() = runTest {
+    @Test fun signOutDuringAnAddressChangeLogsOutOnTheOldServer() = runTest {
         val session = signedInSession()
         server.on("auth/logout") { Reply.Ok(null) }
         server.onAt(OTHER_WS, "auth") { Reply.Silent }
@@ -530,12 +530,48 @@ class MaSessionTest {
         runCurrent()
         session.signOut()
         assertEquals(ChangeAddressResult.Failed(ChangeAddressError.NOT_SIGNED_IN), change.await())
+        val logouts = server.receivedAt.filter { it.second["command"]!!.jsonPrimitive.content == "auth/logout" }
+        assertEquals(listOf(URL_WS), logouts.map { it.first })
+        val oldFrames = server.receivedAt.filter { it.first == URL_WS }.map { it.second["command"]!!.jsonPrimitive.content }
+        assertEquals(listOf("auth/login", "auth", "auth", "auth/logout"), oldFrames)
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
         assertEquals(StoredSession(URL, "dev", null), store.load())
         val opens = server.openCount
         advanceTimeBy(60_000)
         assertEquals(opens, server.openCount)
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+    }
+
+    @Test fun noAuthReachesTheNewAddressAfterASignOut() = runTest {
+        val session = signedInSession()
+        server.on("auth/logout") { Reply.Ok(null) }
+        server.refusedUrls += OTHER_WS
+        val change = async { session.changeAddress(OTHER) }
+        runCurrent(); advanceTimeBy(2_000)
+        session.signOut()
+        val opensAfterSignOut = server.openedUrls.size
+        server.refusedUrls.clear()
+        advanceTimeBy(60_000)
+        assertEquals(ChangeAddressResult.Failed(ChangeAddressError.NOT_SIGNED_IN), change.await())
+        assertTrue(server.receivedAt.none { it.first == OTHER_WS }, "frames: ${server.receivedAt}")
+        assertFalse(OTHER_WS in server.openedUrls.drop(opensAfterSignOut))
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+    }
+
+    @Test fun signOutDuringAnAddressChangeStillEndsWhenTheOldServerIsGone() = runTest {
+        val session = signedInSession()
+        server.on("auth/logout") { Reply.Ok(null) }
+        server.onAt(OTHER_WS, "auth") { Reply.Silent }
+        val change = async { session.changeAddress(OTHER) }
+        runCurrent()
+        server.refusedUrls += URL_WS
+        val start = currentTime
+        session.signOut()
+        assertTrue(currentTime - start <= 5_000, "took ${currentTime - start} ms")
+        assertEquals(ChangeAddressResult.Failed(ChangeAddressError.NOT_SIGNED_IN), change.await())
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+        assertEquals(StoredSession(URL, "dev", null), store.load())
+        assertTrue(server.receivedAt.none { it.second["command"]!!.jsonPrimitive.content == "auth/logout" })
     }
 
     @Test fun readyCarriesTheNewAddressOnlyAfterTheTokenWasAccepted() = runTest {

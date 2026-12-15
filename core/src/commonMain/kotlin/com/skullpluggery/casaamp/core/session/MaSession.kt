@@ -7,7 +7,14 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.api.reconnectDelay
 import com.skullpluggery.casaamp.core.server.ServerAddress
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -117,6 +124,9 @@ class MaSession(
        the check talks to the new one: its token goes out only once, in the check's own `auth`. */
     private val checkingAddress = MutableStateFlow(false)
 
+    /* The running address change; set under `lock` together with taking `busy`, so a sign-out always finds it. */
+    private var addressChange: Job? = null
+
     init {
         scope.launch {
             combine(client.state, current, checkingAddress, ::Triple).collectLatest { (connection, session, checking) ->
@@ -150,29 +160,58 @@ class MaSession(
         }
     }
 
-    suspend fun changeAddress(input: String): ChangeAddressResult {
-        if (!busy.tryLock()) return failed(ChangeAddressError.BUSY)
+    suspend fun changeAddress(input: String): ChangeAddressResult = coroutineScope {
+        val change = async(start = CoroutineStart.LAZY) { changeAddressTo(input) }
+        val claimed = lock.withLock { busy.tryLock().also { if (it) addressChange = change } }
+        if (!claimed) {
+            change.cancel()
+            return@coroutineScope failed(ChangeAddressError.BUSY)
+        }
         try {
-            val session = lock.withLock { current.value } ?: return failed(ChangeAddressError.NOT_SIGNED_IN)
-            val address = ServerAddress.parse(input) ?: return failed(ChangeAddressError.INVALID_ADDRESS)
-            if (address.baseUrl == session.baseUrl) return ChangeAddressResult.Success
-            return switchTo(address, session)
+            change.await()
+        } catch (_: CancellationException) {
+            ensureActive()
+            failed(ChangeAddressError.NOT_SIGNED_IN)
         } finally {
-            busy.unlock()
+            withContext(NonCancellable) {
+                lock.withLock {
+                    addressChange = null
+                    busy.unlock()
+                }
+            }
         }
     }
 
-    /* A sign-out never waits, but holding `busy` while it runs keeps an address change from starting meanwhile. */
+    /* A sign-out never waits for a sign-in, but it ends a running address change first, so the
+       change reverts to the old server and the logout revokes the token where it is valid. */
     suspend fun signOut() {
-        val holdsBusy = busy.tryLock()
+        val (holdsBusy, change) = lock.withLock { if (busy.tryLock()) true to null else false to addressChange }
         try {
-            withTimeoutOrNull(logoutTimeout) { client.call("auth/logout") }
+            withTimeoutOrNull(logoutTimeout) {
+                if (change != null) {
+                    change.cancelAndJoin()
+                    authenticatedConnection().first()
+                }
+                client.call("auth/logout", baseUrl = current.value?.baseUrl)
+            }
         } catch (_: MaException) {
         } catch (_: NotConnectedException) {
         } finally {
             withContext(NonCancellable) { lock.withLock { endSession(current.value ?: store.load()) } }
             if (holdsBusy) busy.unlock()
         }
+    }
+
+    private fun authenticatedConnection() = combine(state, client.state) { session, connection ->
+        connection is ConnectionState.Connected && session is SessionState.Ready &&
+            session.seq == connection.seq && session.baseUrl == connection.baseUrl
+    }.filter { it }
+
+    private suspend fun changeAddressTo(input: String): ChangeAddressResult {
+        val session = lock.withLock { current.value } ?: return failed(ChangeAddressError.NOT_SIGNED_IN)
+        val address = ServerAddress.parse(input) ?: return failed(ChangeAddressError.INVALID_ADDRESS)
+        if (address.baseUrl == session.baseUrl) return ChangeAddressResult.Success
+        return switchTo(address, session)
     }
 
     private suspend fun isSignedOut() = lock.withLock { current.value == null && _state.value is SessionState.SignedOut }
@@ -243,8 +282,15 @@ class MaSession(
 
     private suspend fun switchTo(address: ServerAddress, session: StoredSession): ChangeAddressResult {
         val previous = checkNotNull(ServerAddress.parse(session.baseUrl))
-        checkingAddress.value = true
-        client.connect(address)
+        val started = lock.withLock {
+            (current.value === session).also { signedIn ->
+                if (signedIn) {
+                    checkingAddress.value = true
+                    client.connect(address)
+                }
+            }
+        }
+        if (!started) return failed(ChangeAddressError.NOT_SIGNED_IN)
         val connected = try {
             withTimeoutOrNull(connectTimeout) { tryAddress(address, checkNotNull(session.token)) }
                 ?: throw ChangeAddressFailure(ChangeAddressError.UNREACHABLE)

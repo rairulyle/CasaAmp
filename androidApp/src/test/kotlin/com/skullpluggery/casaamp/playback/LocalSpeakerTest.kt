@@ -18,6 +18,7 @@ import io.music_assistant.sendspin.api.PlayerState
 import io.music_assistant.sendspin.api.SampleRateRange
 import io.music_assistant.sendspin.api.SendspinPlayer
 import io.music_assistant.sendspin.api.StopCause
+import io.music_assistant.sendspin.api.WarningCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -409,6 +410,17 @@ class LocalSpeakerTest {
             h.player.emit(PlayerEvent.PlaybackStopped(cause))
             assertNull(h.speaker.quality.value, cause.name)
         }
+    }
+
+    @Test
+    fun aDecoderFailureClearsTheQuality() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
+        h.player.emit(PlayerEvent.Warning(WarningCode.ClockUnstable))
+        assertEquals(StreamQuality("FLAC", 48000, 24), h.speaker.quality.value)
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        assertNull(h.speaker.quality.value)
     }
 
     @Test

@@ -8,6 +8,9 @@ import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -346,5 +349,27 @@ class MaSessionTest {
             SessionState.SignedOut(Prefill("https://c.example.com", "dev")),
         )
         assertEquals(listOf("https://a.example.com", "https://b.example.com", ""), states.map { it.baseUrl })
+    }
+
+    @Test fun newConnectionsSkipTheCurrentOne() = runTest {
+        val server = ServerInfo(serverId = "s", serverVersion = "2.10.16", schemaVersion = 65)
+        fun ready(seq: Int) = SessionState.Ready(server, "dev", seq, "https://music.example.com")
+        val state = MutableStateFlow<SessionState>(ready(1))
+        val seen = mutableListOf<Int>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { state.newConnections().collect { seen += it } }
+        state.value = SessionState.Connecting("https://music.example.com", "dev", server)
+        state.value = ready(2)
+        state.value = ready(2)
+        state.value = ready(3)
+        assertEquals(listOf(2, 3), seen)
+    }
+
+    @Test fun newConnectionsIncludeTheFirstWhenStartedWhileConnecting() = runTest {
+        val server = ServerInfo(serverId = "s", serverVersion = "2.10.16", schemaVersion = 65)
+        val state = MutableStateFlow<SessionState>(SessionState.Connecting("https://music.example.com", "dev"))
+        val seen = mutableListOf<Int>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { state.newConnections().collect { seen += it } }
+        state.value = SessionState.Ready(server, "dev", 1, "https://music.example.com")
+        assertEquals(listOf(1), seen)
     }
 }

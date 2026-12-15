@@ -10,13 +10,17 @@ import com.skullpluggery.casaamp.core.server.ServerAddress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,6 +55,12 @@ sealed interface SessionState {
     data class SignedOut(val prefill: Prefill? = null) : SessionState
     data class Connecting(val baseUrl: String, val username: String, val server: ServerInfo? = null) : SessionState
     data class Ready(val server: ServerInfo, val username: String, val seq: Int, val baseUrl: String) : SessionState
+}
+
+/* The seq of every connection made after this call; the one current at the call is not repeated. */
+fun StateFlow<SessionState>.newConnections(): Flow<Int> {
+    val current = (value as? SessionState.Ready)?.seq
+    return mapNotNull { (it as? SessionState.Ready)?.seq }.distinctUntilChanged().filter { it != current }
 }
 
 val SessionState.baseUrl: String

@@ -158,11 +158,11 @@ expect_focus "Paper Thimbles"
 load open-album DPAD_CENTER
 expect_shown "Play next"
 leg album-down DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
-# Back on a scrolled page jumps to its top and puts focus on the bar's Home; the compact player is two Lefts away.
+# Back on a scrolled page jumps to its top and puts focus on the bar's Home; the compact player is one Left away.
 expect_focus "Slow Postcard"
 leg to-top BACK
 expect_focus "Home"
-leg to-mini DPAD_LEFT DPAD_LEFT
+leg to-mini DPAD_LEFT
 expect_focus_miniplayer
 load now-playing DPAD_CENTER
 expect_gone "Library"

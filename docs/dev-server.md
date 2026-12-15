@@ -46,11 +46,11 @@ Generated from a fixed seed, so every start (and every screenshot) is the same. 
 - 60 albums: 45 albums, 6 EPs, 6 singles, 3 compilations, 4 to 12 tracks each, years 1971 to 2026, each in FLAC 16/44.1, 24/48 or 24/96. Albums 8, 27 and 52 have no artwork (nor do their tracks). A few titles are long (album 6, 19, 47). On a compilation each track has its own artist. "Twelve Hundred Small Studies" (album 33) has two discs, each numbered from 1.
 - 512 tracks.
 - One more artist, "Tamsin Gale-Ferrow", owns no album: she has track 3 of each compilation, so the Artists list (`album_artists_only`) leaves her out while search and `album_artists_only=false` find her.
-- 6 playlists; "The Very Long Drive North" has 1,300 tracks (repeating the library), so it arrives in partial replies.
+- 8 playlists; "The Very Long Drive North" has 1,300 tracks (repeating the library), so it arrives in partial replies. Two have no artwork of their own, for the hero's playlist fallback on Home and Library: "Mixtape Without a Sleeve" (its tracks all have artwork; it is also in Recently played) and "Unlabelled Field Recordings" (only tracks of the albums without artwork, so no artwork anywhere).
 - 5 radio stations.
-- Apart from those, every item has artwork with its own `proxy_id`, served by `/imageproxy/`.
+- Apart from those, every item has artwork (every other artist has an image too) with its own `proxy_id`, served by `/imageproxy/`.
 - Artwork is a two-colour gradient made from the item's id, except four test covers on Living Room's queue, right after the track it starts on (item 4), so Next reaches them: track 5 is pure white, track 6 pure black, track 7 hard-edged coloured rings cut by fine dark lines, track 8 a checkerboard with a bright disc and fine diagonal lines. They show how text, the background and the vinyl record cope with the extremes and with detail.
-- Home (`music/recommendations`) has 7 rows: Recently played (a mix of every kind, plus one podcast, a kind the app leaves out), Recently added albums, Random artists, Favorite playlists, Favorite radio stations, Most played tracks (`enabled_by_default` false, so the app shows it after the default rows) and Recently favorited tracks (its items call returns an empty list).
+- Home (`music/recommendations`) has 7 rows: Recently played (a mix of every kind: albums, artists, playlists, tracks and a radio station, plus one podcast, a kind the app leaves out), Recently added albums, Random artists, Favorite playlists, Favorite radio stations, Most played tracks (`enabled_by_default` false, so the app shows it after the default rows) and Recently favorited tracks (its items call returns an empty list).
 - The search word "quill" finds something of every kind.
 
 ### Lyrics

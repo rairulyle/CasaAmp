@@ -56,6 +56,7 @@ import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.ui.common.Artwork
+import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.qualityLabel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -64,6 +65,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
+import com.skullpluggery.casaamp.ui.tv.frame.color
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 
 private const val DETAILS_WIDTH_FRACTION = 0.4f
@@ -96,7 +98,7 @@ class NowPlayingActions(
 fun NowPlayingScreen(
     state: NowPlaying?,
     @StringRes noSpeaker: Int,
-    @StringRes message: Int?,
+    message: PlaybackMessage?,
     reconnecting: Boolean,
     position: () -> Double,
     actions: NowPlayingActions,
@@ -202,7 +204,7 @@ fun NowPlayingScreen(
 }
 
 @Composable
-private fun ActionMessage(@StringRes message: Int?, modifier: Modifier = Modifier) {
+private fun ActionMessage(message: PlaybackMessage?, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .height(TransportHeight)
@@ -211,9 +213,9 @@ private fun ActionMessage(@StringRes message: Int?, modifier: Modifier = Modifie
     ) {
         message?.let {
             Text(
-                text = stringResource(it),
+                text = stringResource(it.text),
                 style = CasaType.body,
-                color = CasaColors.error,
+                color = it.tone.color,
                 modifier = Modifier.widthIn(max = messageMaxWidth),
             )
         }

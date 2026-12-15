@@ -78,6 +78,13 @@ class ArtworkPaletteTest {
     }
 
     @Test
+    fun anEmptyOrFullyTransparentCoverIsNeutral() {
+        listOf(IntArray(0), IntArray(size)).forEach { pixels ->
+            assertTrue(Hct.fromInt(seedOf(pixels)).chroma < 5.0)
+        }
+    }
+
+    @Test
     fun theChoiceIsDeterministic() {
         val random = Random(42)
         val noise = IntArray(size) { 0xFF000000.toInt() or random.nextInt(0x1000000) }

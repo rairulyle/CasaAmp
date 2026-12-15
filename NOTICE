@@ -9,3 +9,10 @@ sendspin-kmp
   Licence: Apache License 2.0, see sendspin-kmp/LICENSE
   The sources under sendspin-kmp/src are unmodified; the build file is trimmed
   (see sendspin-kmp/VENDORED.md).
+
+Adapted code
+  androidApp/src/main/kotlin/com/skullpluggery/casaamp/playback/WireVersions.kt
+    adapts the server-version to Sendspin wire table of sendspinWireFor from
+    composeApp/src/commonMain/kotlin/io/music_assistant/client/data/model/server/EncryptedSendspinSupport.kt
+    (same repository and commit as above, Apache License 2.0): the version
+    thresholds 2.10.7, 2.10.14, 2.11.0b4 and 2.11.0b12 and the cases they select.

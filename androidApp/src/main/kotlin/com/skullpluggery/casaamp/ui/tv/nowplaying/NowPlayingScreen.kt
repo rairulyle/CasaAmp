@@ -106,6 +106,17 @@ class NowPlayingActions(
     val cycleRepeat: () -> Unit,
 )
 
+internal enum class ControlsFocus { Screen, Speaker, FirstControl }
+
+/* Where focus goes when the controls show or hide, or the arrangement changes under them. Null with a panel
+   open: the panel holds focus, and closing it returns focus where it came from. */
+internal fun controlsFocus(controlsVisible: Boolean, hasTrack: Boolean, panelOpen: Boolean): ControlsFocus? = when {
+    panelOpen -> null
+    !controlsVisible -> ControlsFocus.Screen
+    !hasTrack -> ControlsFocus.Speaker
+    else -> ControlsFocus.FirstControl
+}
+
 @Composable
 fun NowPlayingScreen(
     state: NowPlaying?,
@@ -134,10 +145,11 @@ fun NowPlayingScreen(
     LaunchedEffect(panelOpen) { controls.hold(panelOpen) }
     // A theme change while the controls show replaces the focused control with the other arrangement's.
     LaunchedEffect(controls.visible, vinyl) {
-        when {
-            !controls.visible -> screenFocus.requestFocus()
-            track == null -> speakerFocus.requestFocus()
-            else -> firstControlFocus.requestFocus()
+        when (controlsFocus(controls.visible, hasTrack = track != null, panelOpen)) {
+            ControlsFocus.Screen -> screenFocus.requestFocus()
+            ControlsFocus.Speaker -> speakerFocus.requestFocus()
+            ControlsFocus.FirstControl -> firstControlFocus.requestFocus()
+            null -> Unit
         }
     }
 

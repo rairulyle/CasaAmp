@@ -302,7 +302,7 @@ private fun RowScope.SpeakerLabels(name: String, status: String, available: Bool
 @Composable
 private fun ThisTvTag(available: Boolean) {
     Text(
-        text = stringResource(R.string.speaker_this_tv),
+        text = stringResource(R.string.speaker_this_device),
         style = CasaType.badge,
         color = if (available) CasaTheme.colors.textSecondary else CasaTheme.colors.textTertiary,
         maxLines = 1,

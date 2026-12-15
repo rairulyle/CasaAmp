@@ -1,0 +1,357 @@
+package com.skullpluggery.casaamp.playback
+
+import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.session.SessionState
+import io.music_assistant.sendspin.api.AudioCodec
+import io.music_assistant.sendspin.api.AudioFormatSpec
+import io.music_assistant.sendspin.api.AudioPhase
+import io.music_assistant.sendspin.api.AudioStatus
+import io.music_assistant.sendspin.api.ClockQuality
+import io.music_assistant.sendspin.api.Endpoint
+import io.music_assistant.sendspin.api.FailureCause
+import io.music_assistant.sendspin.api.LocalPlayerConfig
+import io.music_assistant.sendspin.api.PlayerEvent
+import io.music_assistant.sendspin.api.PlayerState
+import io.music_assistant.sendspin.api.SampleRateRange
+import io.music_assistant.sendspin.api.SendspinPlayer
+import io.music_assistant.sendspin.api.StopCause
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+
+private const val PLAYER_ID = "own-player"
+
+private class FakePlayer(val config: StateFlow<LocalPlayerConfig?>, scope: CoroutineScope) : SendspinPlayer {
+    override val state = MutableStateFlow<PlayerState>(PlayerState.Disabled)
+    override val events = MutableSharedFlow<PlayerEvent>(extraBufferCapacity = 16)
+    val history = mutableListOf<LocalPlayerConfig?>()
+    var checks = 0
+
+    init {
+        scope.launch {
+            config.collect {
+                history += it
+                if (it == null) state.value = PlayerState.Disabled
+            }
+        }
+    }
+
+    override fun hold(held: Boolean) = Unit
+
+    override fun checkConnection() {
+        checks++
+    }
+
+    fun connect(id: String = PLAYER_ID, phase: AudioPhase = AudioPhase.Idle) {
+        state.value = PlayerState.Connected(id, "Home", ClockQuality.Good, AudioStatus(phase, 0, false))
+    }
+
+    suspend fun emit(event: PlayerEvent) = events.emit(event)
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private class Harness(scope: TestScope) {
+    val session = MutableStateFlow<SessionState>(SessionState.SignedOut())
+    var token: String? = "token-1"
+    var outputRate = 48000
+    val listed = mutableSetOf<String>()
+    val calls = mutableListOf<String>()
+    var failPause = false
+    val probe = QualityProbe(FakeDecoders())
+    lateinit var player: FakePlayer
+    val speaker = LocalSpeaker(
+        session = session,
+        token = { token },
+        isListed = { it in listed },
+        setOwnPlayerId = { calls += "own:$it" },
+        refreshPlayers = { calls += "refresh" },
+        pauseOwn = {
+            calls += "pause"
+            if (failPause) throw NotConnectedException()
+        },
+        resumeOwn = { calls += "resume" },
+        volume = GainVolumeControl(MapSettings()),
+        probe = probe,
+        name = { "Living Room TV" },
+        sdkInt = 34,
+        outputMaxSampleRate = { outputRate },
+        scope = scope.backgroundScope,
+        playerFactory = { config, playerScope -> FakePlayer(config, playerScope).also { player = it } },
+    )
+
+    val config: LocalPlayerConfig? get() = player.config.value
+
+    fun ready(seq: Int = 1, version: String = "2.10.16", schema: Int = 45) {
+        session.value = SessionState.Ready(ServerInfo("id", version, schema), "demo", seq, "https://music.example.com")
+    }
+
+    fun connecting() {
+        session.value = SessionState.Connecting("https://music.example.com", "demo")
+    }
+
+    fun refreshes() = calls.count { it == "refresh" }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LocalSpeakerTest {
+    private fun test(body: suspend TestScope.(Harness) -> Unit) = runTest(UnconfinedTestDispatcher()) {
+        body(Harness(this))
+    }
+
+    @Test
+    fun configIsNullUntilReadyAndWanted() = test { h ->
+        assertNull(h.config)
+        h.ready()
+        assertNull(h.config)
+        h.speaker.setWanted(true)
+        val config = assertNotNull(h.config)
+        val endpoint = config.endpoint as Endpoint.WebSocket
+        assertEquals("wss://music.example.com/sendspin", endpoint.url)
+        assertEquals("token-1", endpoint.authToken)
+        assertEquals("Living Room TV", config.deviceName)
+        assertEquals(24, config.bitDepth)
+        assertEquals(SampleRateRange.STANDARD, config.sampleRates)
+        h.speaker.setWanted(false)
+        assertNull(h.config)
+    }
+
+    @Test
+    fun configSurvivesAControlConnectionBlip() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready(seq = 1)
+        val config = assertNotNull(h.config)
+        h.connecting()
+        assertSame(config, h.config)
+        h.ready(seq = 2)
+        assertSame(config, h.config)
+        assertEquals(listOf(null, config), h.player.history)
+    }
+
+    @Test
+    fun signOutClearsConfig() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        assertNotNull(h.config)
+        h.connecting()
+        h.session.value = SessionState.SignedOut()
+        assertNull(h.config)
+    }
+
+    @Test
+    fun endpointInstanceIsReusedAcrossConfigUpdates() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready(seq = 1)
+        val first = assertNotNull(h.config)
+        h.outputRate = 96000
+        h.ready(seq = 2)
+        val second = assertNotNull(h.config)
+        assertNotSame(first, second)
+        assertEquals(SampleRateRange.HIGH, second.sampleRates)
+        assertSame(first.endpoint, second.endpoint)
+        h.speaker.setWanted(false)
+        h.speaker.setWanted(true)
+        assertSame(first.endpoint, h.config?.endpoint)
+    }
+
+    @Test
+    fun connectedSetsOwnPlayerIdAndRefreshes() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.state.value = PlayerState.Connecting(1)
+        assertEquals(LocalSpeakerStatus.Connecting, h.speaker.status.value)
+        h.listed += PLAYER_ID
+        h.player.connect()
+        assertEquals(LocalSpeakerStatus.Ready(PLAYER_ID), h.speaker.status.value)
+        assertEquals(listOf("own:$PLAYER_ID", "refresh"), h.calls)
+        h.player.connect(phase = AudioPhase.Playing)
+        advanceUntilIdle()
+        assertEquals(1, h.refreshes())
+    }
+
+    @Test
+    fun ownPlayerNotListedYetTriggersBoundedRefreshes() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        assertEquals(1, h.refreshes())
+        advanceTimeBy(999)
+        assertEquals(1, h.refreshes())
+        advanceTimeBy(2)
+        assertEquals(2, h.refreshes())
+        advanceTimeBy(2_000)
+        assertEquals(3, h.refreshes())
+        advanceTimeBy(4_000)
+        assertEquals(4, h.refreshes())
+        advanceTimeBy(60_000)
+        assertEquals(4, h.refreshes())
+
+        h.player.state.value = PlayerState.Reconnecting(1, null, AudioStatus.IDLE)
+        h.player.connect()
+        assertEquals(5, h.refreshes())
+        advanceTimeBy(1_001)
+        assertEquals(6, h.refreshes())
+        h.listed += PLAYER_ID
+        advanceTimeBy(60_000)
+        assertEquals(6, h.refreshes())
+    }
+
+    @Test
+    fun failedMapsToUnavailableWithTheReasonForEachCause() = test { h ->
+        val expected = mapOf(
+            FailureCause.Unauthorized to R.string.speaker_not_accepted,
+            FailureCause.Unpaired to R.string.speaker_not_accepted,
+            FailureCause.ServerRejected to R.string.speaker_server_incompatible,
+            FailureCause.IncompatibleProtocol to R.string.speaker_server_incompatible,
+            FailureCause.SetupFailed to R.string.speaker_audio_failed,
+        )
+        expected.forEach { (cause, reason) ->
+            h.player.state.value = PlayerState.Failed(cause)
+            assertEquals(LocalSpeakerStatus.Unavailable(reason), h.speaker.status.value, cause.name)
+        }
+        h.player.state.value = PlayerState.Disabled
+        assertEquals(LocalSpeakerStatus.Off, h.speaker.status.value)
+        h.player.state.value = PlayerState.Reconnecting(2, 1_000, AudioStatus.IDLE)
+        assertEquals(LocalSpeakerStatus.Connecting, h.speaker.status.value)
+    }
+
+    @Test
+    fun failedIsRetriedOnTheNextReadyOrForeground() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready(seq = 1)
+        val config = assertNotNull(h.config)
+        h.player.state.value = PlayerState.Failed(FailureCause.Unpaired)
+        h.connecting()
+        h.ready(seq = 2)
+        advanceUntilIdle()
+        assertEquals(listOf(null, config, null, config), h.player.history)
+
+        h.player.state.value = PlayerState.Failed(FailureCause.SetupFailed)
+        h.speaker.checkConnection()
+        advanceUntilIdle()
+        assertEquals(listOf(null, config, null, config, null, config), h.player.history)
+        assertEquals(0, h.player.checks)
+        h.player.connect()
+        h.speaker.checkConnection()
+        assertEquals(1, h.player.checks)
+    }
+
+    @Test
+    fun oldServerIsUnavailableAndBuildsNoConfig() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready(version = "2.10.6", schema = 45)
+        assertNull(h.config)
+        assertEquals(LocalSpeakerStatus.Unavailable(R.string.speaker_server_incompatible), h.speaker.status.value)
+        h.ready(seq = 2, version = "2.10.16", schema = 44)
+        assertNull(h.config)
+        assertEquals(LocalSpeakerStatus.Unavailable(R.string.speaker_server_incompatible), h.speaker.status.value)
+        h.session.value = SessionState.SignedOut()
+        assertEquals(LocalSpeakerStatus.Off, h.speaker.status.value)
+    }
+
+    @Test
+    fun focusLostPausesAndFocusRegainedResumesOnlyIfWePaused() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.calls.clear()
+        h.player.emit(PlayerEvent.FocusRegained)
+        assertEquals(emptyList(), h.calls)
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.FocusLost))
+        assertEquals(listOf("pause"), h.calls)
+        h.player.emit(PlayerEvent.FocusRegained)
+        assertEquals(listOf("pause", "resume"), h.calls)
+        h.player.emit(PlayerEvent.FocusRegained)
+        assertEquals(listOf("pause", "resume"), h.calls)
+    }
+
+    @Test
+    fun starvedAndSinkFailedPause() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.calls.clear()
+        h.failPause = true
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.Starved))
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.SinkFailed))
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.ServerEnded))
+        h.player.emit(PlayerEvent.FocusRegained)
+        assertEquals(listOf("pause", "pause"), h.calls)
+    }
+
+    @Test
+    fun streamStartedWhileHeldPauses() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.calls.clear()
+        h.player.emit(PlayerEvent.StreamStartedWhileHeld(PLAYER_ID))
+        assertEquals(listOf("pause"), h.calls)
+    }
+
+    @Test
+    fun serverRefreshNeededRefreshes() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.emit(PlayerEvent.ServerRefreshNeeded)
+        assertEquals(1, h.refreshes())
+    }
+
+    @Test
+    fun anyStopClearsTheQuality() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        StopCause.entries.forEach { cause ->
+            h.probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
+            assertEquals(StreamQuality("FLAC", 48000, 24), h.speaker.quality.value)
+            h.player.emit(PlayerEvent.PlaybackStopped(cause))
+            assertNull(h.speaker.quality.value, cause.name)
+        }
+    }
+
+    @Test
+    fun tokenChangeRestartsWithANewEndpoint() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready(seq = 1)
+        val first = assertNotNull(h.config).endpoint
+        h.connecting()
+        h.token = "token-2"
+        h.ready(seq = 2)
+        val second = assertNotNull(h.config).endpoint as Endpoint.WebSocket
+        assertNotSame(first, second)
+        assertEquals("token-2", second.authToken)
+    }
+
+    @Test
+    fun isPlayingFollowsTheAudioPhase() = test { h ->
+        h.player.connect(phase = AudioPhase.Buffering)
+        assertEquals(false, h.speaker.isPlaying.value)
+        h.player.connect(phase = AudioPhase.Playing)
+        assertTrue(h.speaker.isPlaying.value)
+        h.player.state.value = PlayerState.Reconnecting(1, null, AudioStatus(AudioPhase.Playing, 500, false))
+        assertTrue(h.speaker.isPlaying.value)
+        h.player.state.value = PlayerState.Disabled
+        assertEquals(false, h.speaker.isPlaying.value)
+    }
+
+    @Test
+    fun nameIsTheProvidedName() = test { h ->
+        assertEquals("Living Room TV", h.speaker.name.value)
+    }
+}

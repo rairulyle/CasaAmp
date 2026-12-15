@@ -1,9 +1,9 @@
 package com.skullpluggery.casaamp.theme
 
-import androidx.compose.ui.graphics.Color
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class CoverFadeTest {
     /* The eased fade at a quarter of its way: one of the stops the gradient used to draw. */
@@ -53,35 +53,46 @@ class CoverFadeTest {
     }
 
     @Test
-    fun asAHeroTheArtworkIsSolidAtTheTopRightAndGoneAtTheLeftAndBottom() {
+    fun asAHeroTheCoverFadesOnlyAtItsLeftEdgeAndLowerPart() {
         assertEquals(1f, coverFadeAlpha(1f, 0f, FadeShape.HERO))
-        assertEquals(1f, coverFadeAlpha(0.45f, 0.35f, FadeShape.HERO))
+        assertEquals(1f, coverFadeAlpha(0.38f, 0.7f, FadeShape.HERO))
         assertEquals(0f, coverFadeAlpha(0f, 0.2f, FadeShape.HERO), 1e-5f)
-        assertEquals(0f, coverFadeAlpha(0.8f, 0.95f, FadeShape.HERO), 1e-5f)
-        assertEquals(0.5f, coverFadeAlpha(0.225f, 0.2f, FadeShape.HERO), 1e-5f)
-        assertEquals(0.5f, coverFadeAlpha(0.9f, 0.65f, FadeShape.HERO), 1e-5f)
+        assertEquals(0f, coverFadeAlpha(0.8f, 1f, FadeShape.HERO), 1e-5f)
+        assertEquals(0.5f, coverFadeAlpha(0.19f, 0.2f, FadeShape.HERO), 1e-5f)
+        assertEquals(0.5f, coverFadeAlpha(0.9f, 0.85f, FadeShape.HERO), 1e-5f)
+    }
+
+    @Test
+    fun aHeroKeepsTheWholeImageWhileACoverIsCroppedToItsBox() {
+        assertEquals(512 to 512, coverCrop(512, 512, boxAspect = 1152f / 594, FadeShape.HERO))
+        assertEquals(512 to 288, coverCrop(512, 288, boxAspect = 1152f / 594, FadeShape.HERO))
+        assertEquals(512 to 264, coverCrop(512, 512, boxAspect = 1152f / 594, FadeShape.SIDE))
+    }
+
+    @Test
+    fun aHeroFitsTheHeightOfItsBoxAndIsNeverEnlargedPastAFifth() {
+        assertEquals(594f / 512, heroScale(512f, 512f, 1152f, 594f), 1e-5f)
+        assertEquals(HERO_MAX_SCALE, heroScale(512f, 288f, 1152f, 594f), 1e-5f)
+        assertEquals(594f / 800, heroScale(600f, 800f, 1152f, 594f), 1e-5f)
+        assertEquals(1152f / 1600, heroScale(1600f, 400f, 1152f, 594f), 1e-5f)
     }
 
     private fun hero(argb: Int, size: Int = 40) = fadeCover(Pixels(IntArray(size * size) { argb }, size, size), FadeShape.HERO)
 
-    private fun brightestUnderTheBar(image: Pixels) =
-        brightestLuminance(image.argb, image.width, image.height, TextRegion(left = 0f, top = 0f, right = 1f, bottom = HERO_BAR_BAND))
-
     @Test
-    fun underTheBarAWhiteHeroIsShadedEnoughForTheBarsDimmestText() {
-        val shaded = hero(0xFFFFFFFF.toInt())
-        assertEquals(0f, textShadeFor(brightestUnderTheBar(shaded), HERO_BAR_TEXT, Color.Black))
+    fun underTheBarABrightHeroIsShadedOnlyLightly() {
+        val top = hero(0xFFFFFFFF.toInt()).argb[2 * 40 + 39] and 0xFF
+        assertTrue(top < 0xFF, "shaded: $top")
+        assertTrue(top >= (0xFF * (1 - HERO_SHADE_MAX)).toInt(), "only lightly: $top")
     }
 
     @Test
     fun belowTheBarTheHeroKeepsItsColours() {
-        val shaded = hero(0xFFFFFFFF.toInt())
-        assertEquals(0xFFFFFF, shaded.argb[30 * 40 + 39] and 0xFFFFFF)
+        assertEquals(0xFFFFFF, hero(0xFFFFFFFF.toInt()).argb[24 * 40 + 39] and 0xFFFFFF)
     }
 
     @Test
     fun aHeroDarkEnoughAlreadyIsNotShaded() {
-        val shaded = hero(0xFF202020.toInt())
-        assertEquals(0x202020, shaded.argb[2 * 40 + 39] and 0xFFFFFF)
+        assertEquals(0x202020, hero(0xFF202020.toInt()).argb[2 * 40 + 39] and 0xFFFFFF)
     }
 }

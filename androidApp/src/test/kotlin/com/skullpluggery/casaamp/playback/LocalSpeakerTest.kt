@@ -88,7 +88,7 @@ private class FakePlayer(val config: StateFlow<LocalPlayerConfig?>, scope: Corou
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private class Harness(scope: TestScope) {
+private class Harness(scope: TestScope, sdkInt: Int = 34) {
     val session = MutableStateFlow<SessionState>(SessionState.SignedOut())
     var token: String? = "token-1"
     val listed = MutableStateFlow<Set<String>>(emptySet())
@@ -118,7 +118,7 @@ private class Harness(scope: TestScope) {
         ownPlaying = { ownPlaying },
         now = { nowMs },
         name = { "Living Room TV" },
-        sdkInt = 34,
+        sdkInt = sdkInt,
         scope = scope.backgroundScope,
         playerFactory = { config, playerScope -> FakePlayer(config, playerScope).also { player = it } },
     )
@@ -138,8 +138,8 @@ private class Harness(scope: TestScope) {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LocalSpeakerTest {
-    private fun test(body: suspend TestScope.(Harness) -> Unit) = runTest(UnconfinedTestDispatcher()) {
-        body(Harness(this))
+    private fun test(sdkInt: Int = 34, body: suspend TestScope.(Harness) -> Unit) = runTest(UnconfinedTestDispatcher()) {
+        body(Harness(this, sdkInt))
     }
 
     @Test
@@ -546,6 +546,17 @@ class LocalSpeakerTest {
         h.matchOutput.value = false
         assertEquals(listOf(AudioCodec.FLAC), assertNotNull(h.config).codecPreference)
         assertEquals(24, assertNotNull(h.config).bitDepth)
+    }
+
+    @Test
+    fun belowApi31NothingAsksFor24Bit() = test(sdkInt = 30) { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        assertEquals(16, assertNotNull(h.config).bitDepth)
+        h.output.value = OutputFormat(48_000, 24, fromDevice = true)
+        assertEquals(16, assertNotNull(h.config).bitDepth)
+        h.matchOutput.value = false
+        assertEquals(16, assertNotNull(h.config).bitDepth)
     }
 
     @Test

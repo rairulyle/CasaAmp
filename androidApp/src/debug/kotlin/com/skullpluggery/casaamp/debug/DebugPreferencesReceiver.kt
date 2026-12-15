@@ -7,7 +7,7 @@ import com.skullpluggery.casaamp.core.prefs.Preferences
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-/* adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --ez vinyl true --ez reduce_effects false */
+// adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --ez vinyl true (docs/dev-server.md)
 class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
     private val preferences: Preferences by inject()
 

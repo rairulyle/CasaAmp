@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
-        <!-- Debug builds only: lets adb set display preferences before Settings has rows for them. DUMP is held by the shell. -->
+        <!-- DUMP is held by the adb shell only. See "Debug switches" in docs/dev-server.md. -->
         <receiver
             android:name=".debug.DebugPreferencesReceiver"
             android:exported="true"

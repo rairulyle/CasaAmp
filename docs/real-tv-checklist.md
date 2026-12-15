@@ -28,7 +28,7 @@ Use a **debug** build: release builds keep every log line out of logcat.
 
 ## 2. Start the session log
 
-Run these once, in their own terminal, and leave the last one running until step 26.
+Run these once, in their own terminal, and leave the last one running until step 27.
 
 ```sh
 adb logcat -G 16M

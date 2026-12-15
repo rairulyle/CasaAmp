@@ -47,7 +47,7 @@ Generated from a fixed seed, so every start (and every screenshot) is the same. 
 - 6 playlists; "The Very Long Drive North" has 1,300 tracks (repeating the library), so it arrives in partial replies.
 - 5 radio stations.
 - Apart from those, every item has artwork with its own `proxy_id`, served by `/imageproxy/`.
-- Home (`music/recommendations`) has 7 rows: Recently played (a mix of every kind), Recently added albums, Random artists, Favorite playlists, Favorite radio stations, Most played tracks (`enabled_by_default` false, so the app shows it after the default rows) and Recently favorited tracks (its items call returns an empty list).
+- Home (`music/recommendations`) has 7 rows: Recently played (a mix of every kind, plus one podcast, a kind the app leaves out), Recently added albums, Random artists, Favorite playlists, Favorite radio stations, Most played tracks (`enabled_by_default` false, so the app shows it after the default rows) and Recently favorited tracks (its items call returns an empty list).
 - The search word "quill" finds something of every kind.
 
 ## What it imitates

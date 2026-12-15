@@ -32,7 +32,7 @@ class LyricContrastTest {
     }
 
     private fun loaded(lyricsLuminance: Float) = ArtworkStatus.Loaded(
-        ArtworkLook(FakeBitmap, textLuminance = 0.5f, lyricsLuminance = lyricsLuminance, palette = artworkPalette(0xFF336699.toInt())),
+        ArtworkLook(FakeBitmap, textLuminance = 0.5f, centredTextLuminance = 0.5f, lyricsLuminance = lyricsLuminance, palette = artworkPalette(0xFF336699.toInt())),
     )
 
     private fun contrast(text: Color, behind: Color): Double {

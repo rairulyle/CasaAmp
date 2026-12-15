@@ -22,16 +22,24 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/* The part of the artwork behind now playing's title block: the block sits in the cover's lower half and
-   spans most of its width, at its left with the lyrics beside it and in its middle without. */
-private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.45f, right = 1f, bottom = 1f)
+/* The part of the artwork behind now playing's title block, in the cover's lower half: with the lyrics
+   beside it, the cover fills the left half of the screen and the details column covers most of its width;
+   without, the cover stands in the middle and the centred column covers all but its edges. */
+private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.45f, right = 0.9f, bottom = 1f)
+private val centredTextBlockOfArtwork = TextRegion(left = 0.05f, top = 0.45f, right = 0.95f, bottom = 1f)
 
 /* The part of the softened backdrop behind the lyrics: the right half of the screen, with some margin for
    the drift. */
 private val lyricsSideOfBackdrop = TextRegion(left = 0.4f, top = 0f, right = 1f, bottom = 1f)
 
 @Immutable
-internal class ArtworkLook(val backdrop: ImageBitmap, val textLuminance: Float, val lyricsLuminance: Float, val palette: ThemeColors)
+internal class ArtworkLook(
+    val backdrop: ImageBitmap,
+    val textLuminance: Float,
+    val centredTextLuminance: Float,
+    val lyricsLuminance: Float,
+    val palette: ThemeColors,
+)
 
 @Immutable
 internal sealed interface ArtworkStatus {
@@ -88,6 +96,7 @@ private suspend fun loadLook(context: Context, url: String): ArtworkLook? = orNo
         ArtworkLook(
             backdrop = soft.asImageBitmap(),
             textLuminance = brightestLuminance(pixels, bitmap.width, bitmap.height, textBlockOfArtwork),
+            centredTextLuminance = brightestLuminance(pixels, bitmap.width, bitmap.height, centredTextBlockOfArtwork),
             lyricsLuminance = brightestLuminance(softPixels, soft.width, soft.height, lyricsSideOfBackdrop),
             palette = artworkLookPalette(pixels),
         )

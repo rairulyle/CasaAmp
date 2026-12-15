@@ -34,7 +34,7 @@ class ArtworkPaletteTest {
         override fun prepareToDraw() = Unit
     }
 
-    private fun look(palette: ThemeColors) = ArtworkLook(FakeBitmap, textLuminance = 0.5f, lyricsLuminance = 0.5f, palette = palette)
+    private fun look(palette: ThemeColors) = ArtworkLook(FakeBitmap, textLuminance = 0.5f, centredTextLuminance = 0.5f, lyricsLuminance = 0.5f, palette = palette)
 
     @Test
     fun seedOfASolidImageIsThatHue() {

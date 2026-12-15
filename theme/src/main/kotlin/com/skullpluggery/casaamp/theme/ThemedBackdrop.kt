@@ -5,6 +5,7 @@ import android.graphics.ComposeShader
 import android.graphics.Matrix
 import android.graphics.PorterDuff
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -44,7 +46,6 @@ import androidx.compose.ui.unit.toSize
 import com.skullpluggery.casaamp.core.theme.BackdropStyle
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -129,49 +130,60 @@ internal class BackdropState {
 internal val LocalBackdrop = staticCompositionLocalOf { BackdropState() }
 
 /* At most two values are alive: the one fading in and the one under it. A change during a fade keeps
-   whichever of the two shows more. */
+   whichever of the two shows more. `begin` puts the next value on top at once, still invisible, so a caller can
+   time it with other changes of the same frame; `run` then fades it in. */
 @Stable
 internal class Crossfade<T : Any> {
     var below by mutableStateOf<T?>(null)
         private set
     var above by mutableStateOf<T?>(null)
         private set
-    val fade = Animatable(1f)
+    var fade by mutableFloatStateOf(1f)
+        private set
 
-    suspend fun show(next: T, crossfade: Boolean) {
-        if (next == above) return
-        if (!crossfade || above == null) {
+    /* Returns whether `run` has a fade to do. The first value shows at once, unless `fromNothing`. */
+    fun begin(next: T, crossfade: Boolean, fromNothing: Boolean = false): Boolean {
+        if (next == above) return false
+        if (!crossfade || (above == null && !fromNothing)) {
             below = null
             above = next
-            fade.snapTo(1f)
-            return
+            fade = 1f
+            return false
         }
-        if (fade.value >= 0.5f) below = above
+        if (fade >= 0.5f) below = above
         above = next
-        fade.snapTo(0f)
+        fade = 0f
+        return true
+    }
+
+    suspend fun run(next: T) {
         try {
-            fade.animateTo(1f, tween(CROSSFADE_MILLIS))
+            animate(fade, 1f, animationSpec = tween(CROSSFADE_MILLIS)) { value, _ -> if (above === next) fade = value }
         } finally {
-            /* Cut short (the caller's effect was cancelled), the fade still ends on one value at full strength,
-               the one that showed more, unless a later show has already taken over. */
+            /* Also when cut short (the caller's effect was cancelled): one value at full strength, the one that
+               showed more, unless a later value has already taken over. */
             if (above === next) {
-                below?.takeIf { fade.value < 0.5f }?.let { above = it }
+                below?.takeIf { fade < 0.5f }?.let { above = it }
                 below = null
-                withContext(NonCancellable) { fade.snapTo(1f) }
+                fade = 1f
             }
         }
     }
 
-    suspend fun clear() {
+    suspend fun show(next: T, crossfade: Boolean) {
+        if (begin(next, crossfade)) run(next)
+    }
+
+    fun clear() {
         below = null
         above = null
-        fade.snapTo(1f)
+        fade = 1f
     }
 
     inline fun forEachShown(draw: (T, Float) -> Unit) {
         val under = below
         under?.let { draw(it, 1f) }
-        above?.let { draw(it, if (under != null) fade.value else 1f) }
+        above?.let { draw(it, if (under != null || fade < 1f) fade else 1f) }
     }
 }
 

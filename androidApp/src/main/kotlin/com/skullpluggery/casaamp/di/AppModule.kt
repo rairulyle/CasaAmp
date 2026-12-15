@@ -36,6 +36,7 @@ import io.music_assistant.sendspin.android.AndroidDecoderFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -90,7 +91,7 @@ val appModule = module {
         LocalSpeaker(
             session = session.state,
             token = session::accessToken,
-            isListed = { id -> selected.speakers.value.any { it.playerId == id } },
+            listedIds = selected.speakers.map { listed -> listed.map { it.playerId } },
             setOwnPlayerId = selected::setOwnPlayerId,
             refreshPlayers = players::refresh,
             pauseOwn = selected::pauseOwn,

@@ -16,7 +16,7 @@ import io.music_assistant.sendspin.api.StopCause
 import io.music_assistant.sendspin.api.VolumeControl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 sealed interface LocalSpeakerStatus {
@@ -40,8 +41,9 @@ sealed interface LocalSpeakerStatus {
 }
 
 /* The server lists a new player a moment after the player connects, so the list is fetched again
-   at 1, 3 and 7 seconds until it shows up. */
+   at 1, 3 and 7 seconds until it shows up; a second after the last fetch it counts as not listed. */
 private val listingRetryDelays = listOf(1.seconds, 2.seconds, 4.seconds)
+private val listingGrace = 1.seconds
 private val disableWait = 1.seconds
 
 @StringRes
@@ -67,7 +69,7 @@ private fun isPlaying(state: PlayerState): Boolean = when (state) {
 class LocalSpeaker(
     session: StateFlow<SessionState>,
     private val token: () -> String?,
-    private val isListed: (playerId: String) -> Boolean,
+    private val listedIds: Flow<Collection<String>>,
     private val setOwnPlayerId: (String) -> Unit,
     private val refreshPlayers: suspend () -> Unit,
     private val pauseOwn: suspend () -> Unit,
@@ -84,11 +86,16 @@ class LocalSpeaker(
     private val wanted = MutableStateFlow(false)
     private val retries = MutableStateFlow(0)
     private val serverUnsupported = MutableStateFlow(false)
+    private val unlisted = MutableStateFlow(false)
     private var endpoint: Endpoint.WebSocket? = null
     private var pausedForFocus = false
 
-    val status: StateFlow<LocalSpeakerStatus> = combine(player.state, serverUnsupported) { state, unsupported ->
-        if (unsupported) LocalSpeakerStatus.Unavailable(R.string.speaker_server_incompatible) else statusOf(state)
+    val status: StateFlow<LocalSpeakerStatus> = combine(player.state, serverUnsupported, unlisted) { state, unsupported, notListed ->
+        when {
+            unsupported -> LocalSpeakerStatus.Unavailable(R.string.speaker_server_incompatible)
+            notListed && state is PlayerState.Connected -> LocalSpeakerStatus.Unavailable(R.string.speaker_not_listed)
+            else -> statusOf(state)
+        }
     }.stateIn(scope, SharingStarted.Eagerly, LocalSpeakerStatus.Off)
 
     val quality: StateFlow<StreamQuality?> = probe.quality
@@ -160,12 +167,21 @@ class LocalSpeaker(
     private suspend fun announce(playerId: String) {
         setOwnPlayerId(playerId)
         attempt(refreshPlayers)
-        listingRetryDelays.forEach { wait ->
-            delay(wait)
-            if (isListed(playerId)) return
-            attempt(refreshPlayers)
+        try {
+            for (wait in listingRetryDelays) {
+                if (listedWithin(playerId, wait)) return
+                attempt(refreshPlayers)
+            }
+            if (listedWithin(playerId, listingGrace)) return
+            unlisted.value = true
+            listedIds.first { playerId in it }
+        } finally {
+            unlisted.value = false
         }
     }
+
+    private suspend fun listedWithin(playerId: String, wait: Duration): Boolean =
+        withTimeoutOrNull(wait) { listedIds.first { playerId in it } } != null
 
     private suspend fun handle(event: PlayerEvent) {
         when (event) {

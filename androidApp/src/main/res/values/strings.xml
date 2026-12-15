@@ -117,6 +117,7 @@
     <string name="speaker_this_tv">This TV</string>
     <string name="speaker_not_accepted">Music Assistant didn\'t accept this TV as a speaker.</string>
     <string name="speaker_server_incompatible">This server\'s version doesn\'t work with this TV\'s speaker.</string>
+    <string name="speaker_not_listed">Music Assistant hasn\'t listed this TV as a speaker.</string>
     <string name="speaker_audio_failed">This TV\'s audio couldn\'t be set up.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_server">Server</string>

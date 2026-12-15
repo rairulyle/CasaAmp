@@ -34,7 +34,7 @@ class ArtworkPaletteTest {
         override fun prepareToDraw() = Unit
     }
 
-    private fun look(seed: Int) = ArtworkLook(FakeBitmap, textLuminance = 0.5f, seed = seed)
+    private fun look(palette: ThemeColors) = ArtworkLook(FakeBitmap, textLuminance = 0.5f, palette = palette)
 
     @Test
     fun seedOfASolidImageIsThatHue() {
@@ -137,22 +137,33 @@ class ArtworkPaletteTest {
 
     @Test
     fun fallbackSeedIsUsedWithoutArtwork() {
-        assertNull(paletteSeed(fromArtwork, ArtworkStatus.None))
-        assertNull(paletteSeed(fromArtwork, ArtworkStatus.Loading(previous = null)))
+        assertNull(artworkColors(fromArtwork, ArtworkStatus.None))
+        assertNull(artworkColors(fromArtwork, ArtworkStatus.Loading(previous = null)))
         val spec = Themes.glass.copy(palette = fromArtwork)
-        assertEquals(artworkPalette(fallback), spec.paletteColors(seed = null))
+        assertEquals(artworkPalette(fallback), spec.paletteColors(fromArtwork = null))
     }
 
     @Test
-    fun thePreviousPaletteStaysWhileTheNextArtworkLoads() {
-        assertEquals(0xFF112233.toInt(), paletteSeed(fromArtwork, ArtworkStatus.Loading(previous = look(0xFF112233.toInt()))))
-        assertEquals(0xFF445566.toInt(), paletteSeed(fromArtwork, ArtworkStatus.Loaded(look(0xFF445566.toInt()))))
+    fun thePaletteReadWithTheArtworkIsUsedAndKeptWhileTheNextLoads() {
+        val first = artworkPalette(0xFF112233.toInt())
+        val second = artworkPalette(0xFF445566.toInt())
+        assertEquals(first, artworkColors(fromArtwork, ArtworkStatus.Loading(previous = look(first))))
+        assertEquals(second, artworkColors(fromArtwork, ArtworkStatus.Loaded(look(second))))
+        assertEquals(second, Themes.glass.copy(palette = fromArtwork).paletteColors(fromArtwork = second))
+    }
+
+    /* The scheme is built where the artwork is read, off the main thread; composition only picks it up. */
+    @Test
+    fun aLookCarriesThePaletteOfItsPixels() {
+        val pixels = IntArray(size) { 0xFF1565C0.toInt() }
+        assertEquals(artworkPalette(seedOf(pixels)), artworkLookPalette(pixels))
     }
 
     @Test
     fun aFixedPaletteIgnoresTheArtwork() {
-        assertNull(paletteSeed(Themes.glass.palette, ArtworkStatus.Loaded(look(0xFF445566.toInt()))))
-        assertEquals((Themes.glass.palette as ThemePalette.Fixed).colors, Themes.glass.paletteColors(seed = 0xFF445566.toInt()))
+        val other = artworkPalette(0xFF445566.toInt())
+        assertNull(artworkColors(Themes.glass.palette, ArtworkStatus.Loaded(look(other))))
+        assertEquals((Themes.glass.palette as ThemePalette.Fixed).colors, Themes.glass.paletteColors(fromArtwork = other))
     }
 
     private fun seeds(): List<Int> =

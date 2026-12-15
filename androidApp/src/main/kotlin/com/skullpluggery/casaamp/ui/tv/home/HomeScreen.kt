@@ -28,6 +28,7 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.HomeShelf
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.MediaShelf
+import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
@@ -67,6 +68,7 @@ private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaIte
     val restoreKey = memory.savedKey { key -> shelves.any { it.row.key == key && it.items is Loadable.Ready } }
     val state = rememberLazyListState()
     val shelfHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.size ?: 0 } }
+    ReportScroll(state)
     AlignedScrolling(state) { endRoom ->
         LazyColumn(
             state = state,

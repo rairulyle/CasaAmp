@@ -278,7 +278,7 @@ The perf build is the release build (R8, shrunk, the libraries' baseline profile
 3. For each leg below, the computer runs `sh scripts/tv-frames.sh watch <tv serial> <seconds> <label> | tee -a tv-frames.txt` and says "go"; the owner does the leg with his remote until the seconds are up:
    - `home-moving` (20 s): Home, moving left and right along shelves and down and up between them.
    - `open-album` (10 s): opening an album from a shelf and waiting until its page has its artwork and tracks.
-   - `library` (15 s): Library from the rail, moving through the grid.
+   - `library` (15 s): Library from the top bar, moving through the grid.
    - `np-rest` (15 s): now playing with something playing, no key pressed.
    - `np-controls` (10 s): the controls shown, moving between the buttons without pressing OK.
    - `panel` (10 s): the queue or speakers panel open, moving through its list.

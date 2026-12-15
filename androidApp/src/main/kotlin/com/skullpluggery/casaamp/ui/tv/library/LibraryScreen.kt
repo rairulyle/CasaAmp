@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.ui.tv.library
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -63,6 +62,7 @@ import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FocusMemory
 import com.skullpluggery.casaamp.ui.common.LibraryTab
 import com.skullpluggery.casaamp.ui.common.MediaCard
+import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
@@ -121,8 +121,6 @@ fun LibraryScreen(
     val tabsFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
     val tabStates = rememberSaveableStateHolder()
-    var contentFocused by remember { mutableStateOf(false) }
-    BackHandler(enabled = contentFocused) { tabsFocus.tryRequestFocus() }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -140,10 +138,7 @@ fun LibraryScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .onFocusChanged {
-                    contentFocused = it.hasFocus
-                    if (it.hasFocus) lastArea = LibraryArea.Content
-                }
+                .onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Content }
                 .focusRequester(contentFocus)
                 .focusGroup(),
         ) {
@@ -281,6 +276,7 @@ private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMo
     val state = rememberLazyGridState()
     val paged = rememberPagedItems(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, onItem, onLoadMore)
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
+    ReportScroll(state)
     AlignedScrolling(state) { endRoom ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
@@ -325,6 +321,7 @@ private fun TrackList(
 ) {
     val state = rememberLazyListState()
     val paged = rememberPagedItems(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, onItem, onLoadMore)
+    ReportScroll(state)
     AlignedScrolling(state) { endRoom ->
         LazyColumn(
             state = state,

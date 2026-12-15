@@ -55,7 +55,6 @@ class ThemeMappingTest {
         val today = mapOf(
             "background" to (Color(0xFF0B0B0F) to glass.background),
             "panel" to (Color(0xFF17171D) to glass.surface),
-            "glassFallback" to (Color(0xFF17171D) to surfaceLook(SurfaceStyle.GLASS, SurfaceKind.PANEL, glass, blurAllowed = false).fill),
             "glass" to (Color.White.copy(alpha = 0.08f) to glass.fill),
             "glassFocused" to (Color.White.copy(alpha = 0.16f) to glass.fillFocused),
             "glassFocused over panel" to (Color.White.copy(alpha = 0.16f).compositeOverSrgb(Color(0xFF17171D)) to glass.surfaceFocused),
@@ -97,38 +96,36 @@ class ThemeMappingTest {
         assertEquals(RoundedCornerShape(28.dp), casaShapes(ThemeShapes(cardDp = 28, artDp = 16, panelDp = 24)).card)
     }
 
+    /* A glass panel is the backdrop again under the panel tint; nothing else is frosted. */
     @Test
-    fun surfaceForGlassBlursOnlyWhenEffectsAllow() {
-        assertTrue(surfaceLook(SurfaceStyle.GLASS, SurfaceKind.PANEL, glass, blurAllowed = true).blur)
-        assertFalse(surfaceLook(SurfaceStyle.GLASS, SurfaceKind.PANEL, glass, blurAllowed = false).blur)
-        assertFalse(surfaceLook(SurfaceStyle.GLASS, SurfaceKind.CONTROL, glass, blurAllowed = true).blur)
-        SurfaceKind.entries.forEach { assertFalse(surfaceLook(SurfaceStyle.TONAL, it, glass, blurAllowed = true).blur) }
+    fun onlyGlassPanelsAreFrosted() {
+        assertEquals(SurfaceLook(fill = glass.panelTint, edge = glass.outline, frosted = true), surfaceLook(SurfaceStyle.GLASS, SurfaceKind.PANEL, glass))
+        assertFalse(surfaceLook(SurfaceStyle.GLASS, SurfaceKind.CONTROL, glass).frosted)
+        SurfaceKind.entries.forEach { assertFalse(surfaceLook(SurfaceStyle.TONAL, it, glass).frosted) }
     }
 
     @Test
-    fun barIsNeverBlurred() {
-        SurfaceStyle.entries.forEach { style ->
-            listOf(true, false).forEach { assertFalse(surfaceLook(style, SurfaceKind.BAR, glass, blurAllowed = it).blur) }
-        }
-        assertEquals(SurfaceLook(fill = glass.fill, edge = glass.outline, blur = false), surfaceLook(SurfaceStyle.GLASS, SurfaceKind.BAR, glass, true))
+    fun barIsNeverFrosted() {
+        SurfaceStyle.entries.forEach { assertFalse(surfaceLook(it, SurfaceKind.BAR, glass).frosted) }
+        assertEquals(SurfaceLook(fill = glass.fill, edge = glass.outline, frosted = false), surfaceLook(SurfaceStyle.GLASS, SurfaceKind.BAR, glass))
     }
 
     @Test
     fun tonalSurfacesAreSolidFillsFromThePalette() {
         val colors = casaColors(roles, SurfaceStyle.TONAL)
-        assertEquals(colors.surface, surfaceLook(SurfaceStyle.TONAL, SurfaceKind.PANEL, colors, blurAllowed = true).fill)
-        assertEquals(colors.fill, surfaceLook(SurfaceStyle.TONAL, SurfaceKind.BAR, colors, blurAllowed = true).fill)
+        assertEquals(colors.surface, surfaceLook(SurfaceStyle.TONAL, SurfaceKind.PANEL, colors).fill)
+        assertEquals(colors.fill, surfaceLook(SurfaceStyle.TONAL, SurfaceKind.BAR, colors).fill)
     }
 
     /* Glass puts a dark backing under a translucent button; a tonal control is the filled button alone. */
     @Test
     fun aTonalControlIsTheFilledButtonAlone() {
         val colors = casaColors(roles, SurfaceStyle.TONAL)
-        assertEquals(SurfaceLook.None, surfaceLook(SurfaceStyle.TONAL, SurfaceKind.CONTROL, colors, blurAllowed = true))
+        assertEquals(SurfaceLook.None, surfaceLook(SurfaceStyle.TONAL, SurfaceKind.CONTROL, colors))
         assertEquals(colors.surfaceFocused, colors.fill)
         assertTrue(colors.fillFocused != colors.fill)
         assertEquals(1f, colors.fillFocused.alpha)
-        assertEquals(glass.controlFill, surfaceLook(SurfaceStyle.GLASS, SurfaceKind.CONTROL, glass, blurAllowed = true).fill)
+        assertEquals(glass.controlFill, surfaceLook(SurfaceStyle.GLASS, SurfaceKind.CONTROL, glass).fill)
     }
 
     /* A combination no shipped theme uses: every value resolves from the spec alone. */
@@ -150,11 +147,10 @@ class ThemeMappingTest {
             assertEquals(roleList(casaColors(expected, SurfaceStyle.GLASS)), roleList(colors))
             assertEquals(Color(expected.accent), colors.accent)
             assertEquals(Color(expected.text).copy(alpha = 0.08f), colors.fill)
-            assertEquals(SurfaceLook(fill = colors.surface, edge = colors.outline, blur = true), surfaceLook(fourth.surface, SurfaceKind.PANEL, colors, blurAllowed = true))
-            assertEquals(SurfaceLook(fill = colors.fill, edge = colors.outline, blur = false), surfaceLook(fourth.surface, SurfaceKind.BAR, colors, blurAllowed = true))
-            assertEquals(SurfaceLook(fill = colors.controlFill, edge = colors.outline, blur = false), surfaceLook(fourth.surface, SurfaceKind.CONTROL, colors, blurAllowed = true))
+            assertEquals(SurfaceLook(fill = colors.panelTint, edge = colors.outline, frosted = true), surfaceLook(fourth.surface, SurfaceKind.PANEL, colors))
+            assertEquals(SurfaceLook(fill = colors.fill, edge = colors.outline, frosted = false), surfaceLook(fourth.surface, SurfaceKind.BAR, colors))
+            assertEquals(SurfaceLook(fill = colors.controlFill, edge = colors.outline, frosted = false), surfaceLook(fourth.surface, SurfaceKind.CONTROL, colors))
         }
-        assertTrue(recordsBackdrop(fourth.surface, Effects(blur = true, motion = true)))
         val shapes = ThemeLook(fourth).shapes
         assertEquals(RoundedCornerShape(12.dp), shapes.card)
         assertEquals(RoundedCornerShape(20.dp), shapes.art)

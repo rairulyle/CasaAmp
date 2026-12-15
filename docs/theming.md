@@ -29,7 +29,7 @@ flowchart LR
     nowplaying --> screens
 ```
 
-`CasaTheme` wraps the whole app. It loads the current track's artwork once per track at 80 px, off the main thread. That one load gives the soft image behind the screens, the brightness behind now playing's title, and, for a theme whose palette follows the artwork, that palette itself. It also creates the blur source when the surfaces are glass and blur is allowed.
+`CasaTheme` wraps the whole app. It loads the current track's artwork once per track at 80 px, off the main thread. That one load gives the soft image behind the screens, the brightness behind now playing's title, and, for a theme whose palette follows the artwork, that palette itself.
 
 The chosen theme is stored as its id in the preference `theme`. An id the app does not know draws the default theme, Glass. In debug builds the id can be set from a computer: `adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme material-you` (see "Debug switches" in `docs/dev-server.md`). Changing the theme keeps the screen, the back stack, open panels and the loaded artwork. Focus stays where it was, with one exception: on now playing with the controls shown, a change between the cover and the record replaces the arrangement, so focus moves to the new arrangement's play button. With a panel open, focus stays in the panel, and closing it returns focus to the button that opened it, in whichever arrangement is shown.
 
@@ -60,8 +60,8 @@ Surfaces come in kinds, and each style draws each kind its own way.
 
 | Kind | Where | `GLASS` | `TONAL` |
 |---|---|---|---|
-| Panel | the side panels (queue, speakers), the open side rail | the backdrop blurred under a dark tint, where blur is allowed; otherwise a solid `surface` fill. A hairline `outline` edge. | a solid `surface` fill with a hairline `outline` edge |
-| Bar | the mini-player | `fill` (never blurred: it sits over the backdrop only) with an `outline` edge | `fill` with an `outline` edge |
+| Panel | the side panels (queue, speakers), the open side rail | frosted: the backdrop's own soft image again, lined up with the backdrop behind the panel, under a dark tint, so it hides what lies behind it as a blur would. Nothing is blurred live. A hairline `outline` edge. | a solid `surface` fill with a hairline `outline` edge |
+| Bar | the mini-player | `fill` (not frosted: it sits over the backdrop only) with an `outline` edge | `fill` with an `outline` edge |
 | Control | the backing of each now-playing button | a dark translucent backing, `scrim` made opaque at 22%, with an `outline` edge, under a translucent button | nothing: the filled button is the whole control |
 
 The fills of buttons, chips, the text field, skeleton placeholders and the selected rail item follow the surface style too (see `fill` and `fillFocused` under "Colours the app derives").
@@ -93,7 +93,7 @@ Every role is an ARGB number. "Must contrast with" is the rule a palette has to 
 | Role | What it is for | Where the app uses it | Must contrast with |
 |---|---|---|---|
 | `background` | the darkest tone of the theme | the Connect screen's fill, the bottom of a tonal backdrop, the base of an artwork backdrop's shade, TV Material's background | text roles: 4.5:1; `accent`, `focus`: 3:1 |
-| `surface` | panels, one step above the background | side panels and the open rail (tonal, or glass without blur), the mini-player's message chip, the start of an artwork backdrop's gradient when there is no artwork | text roles: 4.5:1; `accent`, `focus`: 3:1 |
+| `surface` | panels, one step above the background | side panels and the open rail (tonal; glass only until the backdrop is first painted), the mini-player's message chip, the start of an artwork backdrop's gradient when there is no artwork | text roles: 4.5:1; `accent`, `focus`: 3:1 |
 | `surfaceFocused` | a step above `surface` | under tonal surfaces, the resting fill of every button, chip and placeholder (`fill`), and the tone the focused fill steps up from; under glass surfaces it is not drawn | text roles: 4.5:1 |
 | `text` | primary text and icons | titles, row names, button icons, the played part and thumb of the progress bar, focused labels | every fill text can sit on (see "Contrast"): 4.5:1 |
 | `textSecondary` | secondary text | subtitles, times, artist lines, unselected chips | every fill text can sit on: 4.5:1 |
@@ -118,7 +118,7 @@ A theme does not set these. The theme module derives them from the roles and the
 
 Lyrics are drawn in `text`: the current line opaque, the lines next to it at 55% where that keeps 4.5:1 over the lightest point of the backdrop behind the lyrics (more over a bright cover), the lines further away at 30%.
 
-The top of a tonal backdrop is the accent's hue at tone 16, its chroma capped at 24. Glass panels are tinted with `scrim` made opaque at 40%. The artwork backdrop's shade is `background` mixed 30% toward opaque `scrim`, and its neutral gradient (no artwork) starts from `surface` mixed 2.5% toward `text`.
+The top of a tonal backdrop is the accent's hue at tone 16, its chroma capped at 24. Glass panels are the backdrop's image tinted with `scrim` made opaque at 40%. The artwork backdrop's shade is `background` mixed 30% toward opaque `scrim`, and its neutral gradient (no artwork) starts from `surface` mixed 2.5% toward `text`.
 
 ## The themes that ship
 
@@ -196,7 +196,7 @@ These are app code, not theme choices, so that every theme stays usable from a s
 - **Type sizes and spacing** (`CasaType`, `CasaSpace`). They are sized for reading at TV distance.
 - **D-pad behaviour**: what is focusable, where focus goes, what each key does, how far a focused item grows (5%, 2% for wide rows) and the focus ring's width (3 dp).
 - **New artwork presentations, surface styles or backdrops.** Adding a value to `SurfaceStyle`, `BackdropStyle` or `NowPlayingStyle` is code in the theme module, done once, which every theme can then use.
-- **"Reduce effects".** It belongs to the viewer, not the theme: a person on a slow box turns it on, and it applies on top of any theme. It turns off live blur and the backdrop's drift.
+- **"Reduce effects".** It belongs to the viewer, not the theme: a person on a slow box turns it on, and it applies on top of any theme. It stops everything that moves by itself: the backdrop's drift and the eases of the lyrics and the title.
 
 ## Contrast
 
@@ -213,9 +213,9 @@ These are app code, not theme choices, so that every theme stays usable from a s
 
 A TV box has little GPU to spare, and a dropped frame is a failure.
 
-- **Blur only where the surface style is glass.** Live blur needs Android 12 and "reduce effects" off. With tonal surfaces nothing blurs and the backdrop is not recorded for blurring at all.
+- **No live blur.** The TV box's graphics chip showed it as a grainy mosaic and could not afford it. Glass panels are frosted with the backdrop's own soft image instead.
 - **At rest, keep redraws to the progress bar.** A tonal backdrop is static, so with it nothing else redraws. An artwork backdrop drifts only on now playing, with no panel open, while motion is allowed; it steps about 12 times a second, not every frame. The record turns while music plays.
 - **The artwork is read once per track**, at 80 px, off the main thread. The backdrop, the title's shade and the palette share that one load, and the palette's scheme is built there too.
 - **A palette from the artwork changes once per track.** Every colour reader then recomposes once; the colours are provided apart from the spec and shapes, so a reader of those alone does not. Animating colours instead would recompose the whole screen on every frame, so only what is drawn without recomposing (the tonal backdrop) fades.
 - **Lyrics redraw only when the line changes:** a line's size changes at once and only its brightness and the list's position ease, over 300 ms (nothing eases with motion off). Nothing is drawn between lines, and no lyric line is blurred or drawn offscreen.
-- **What costs frames:** live blur over something moving, the drift, the record's turning, and track-change crossfades (600 ms each). A new theme that only picks from the existing values adds no new cost.
+- **What costs frames:** the drift, the record's turning, and track-change crossfades (600 ms each). A new theme that only picks from the existing values adds no new cost.

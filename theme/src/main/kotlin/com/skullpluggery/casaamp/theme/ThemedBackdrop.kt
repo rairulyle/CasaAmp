@@ -44,7 +44,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.toSize
 import com.skullpluggery.casaamp.core.theme.BackdropStyle
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -100,9 +99,8 @@ fun ThemedBackdrop(browsing: Boolean, drifting: Boolean, modifier: Modifier = Mo
     LaunchedEffect(tones) { state.tonal.show(tones, crossfade = true) }
     LaunchedEffect(browsing) { state.dimFor(browsing) }
     Drift(state, backdropDrifts(drifting, artwork, LocalEffects.current.motion))
-    val blurSource = LocalBackdropSource.current?.let { modifier.hazeSource(it) } ?: modifier
     Box(
-        modifier = blurSource
+        modifier = modifier
             .fillMaxSize()
             .onGloballyPositioned {
                 state.origin = it.positionInRoot()

@@ -825,6 +825,7 @@ class SelectedSpeakerTest {
 
     @Test fun ownPlayerNotReturnedByServerIsNotListed() = runTest {
         val speaker = stack(ownSettings()).speaker
+        advanceTimeBy(8_001); runCurrent()
         assertEquals(listOf("kitchen", "living", "patio"), speaker.speakers.value.map { it.playerId })
         assertEquals("living", speaker.selectedId())
         assertFalse(speaker.isOwnSelected.value)
@@ -861,6 +862,7 @@ class SelectedSpeakerTest {
 
     @Test fun selectionLeavesAndReturnsToTheOwnPlayer() = runTest {
         val speaker = stack(ownSettings()).speaker
+        advanceTimeBy(8_001); runCurrent()
         assertEquals("living", speaker.selectedId())
 
         event("player_added", OWN_ID, OWN_TV)
@@ -876,6 +878,47 @@ class SelectedSpeakerTest {
         speaker.select("kitchen"); runCurrent()
         event("player_added", OWN_ID, OWN_TV)
         assertEquals("kitchen", speaker.selectedId())
+    }
+
+    @Test fun coldStartWaitsForTheOwnPlayerBeforeFallingBack() = runTest {
+        val speaker = stack(ownSettings()).speaker
+        assertNull(speaker.selected.value)
+        assertTrue(speaker.waitingForOwn.value)
+        advanceTimeBy(7_000); runCurrent()
+        assertNull(speaker.selected.value)
+
+        event("player_added", OWN_ID, OWN_TV)
+        assertEquals(OWN_ID, speaker.selectedId())
+        assertFalse(speaker.waitingForOwn.value)
+    }
+
+    @Test fun fallsBackAfterEightSecondsWithoutTheOwnPlayer() = runTest {
+        val speaker = stack(ownSettings()).speaker
+        advanceTimeBy(7_999); runCurrent()
+        assertNull(speaker.selected.value)
+        advanceTimeBy(2); runCurrent()
+        assertEquals("living", speaker.selectedId())
+        assertFalse(speaker.waitingForOwn.value)
+
+        event("player_added", OWN_ID, OWN_TV)
+        assertEquals(OWN_ID, speaker.selectedId())
+    }
+
+    @Test fun fallsBackAtOnceWhenTheLocalSpeakerIsUnavailable() = runTest {
+        val speaker = stack(ownSettings()).speaker
+        assertNull(speaker.selected.value)
+        speaker.setOwnSpeakerGaveUp(true); runCurrent()
+        assertEquals("living", speaker.selectedId())
+        assertFalse(speaker.waitingForOwn.value)
+    }
+
+    @Test fun anExplicitChoiceIsNotDelayed() = runTest {
+        val speaker = stack(ownSettings("selected_player" to "kitchen")).speaker
+        assertEquals("kitchen", speaker.selectedId())
+        assertFalse(speaker.waitingForOwn.value)
+
+        val noOwnId = speaker()
+        assertEquals("living", noOwnId.selectedId())
     }
 
     @Test fun ownPlayerIdSurvivesANewInstance() = runTest {

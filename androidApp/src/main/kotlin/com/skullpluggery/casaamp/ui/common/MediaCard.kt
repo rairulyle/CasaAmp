@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -34,16 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -153,8 +146,6 @@ internal fun slotScrollDistance(offset: Float, extent: Float, containerSize: Flo
     return offset - (room + slot * pitch)
 }
 
-internal class FocusedCard(var uri: String? = null)
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MediaShelf(
@@ -165,12 +156,8 @@ fun MediaShelf(
     modifier: Modifier = Modifier,
     cardWidth: Dp = MediaCardWidth,
 ) {
-    /* The focused card is noted without state and only becomes the restore target when focus leaves
-       the shelf or a card is opened, so moving along a shelf recomposes nothing. */
-    var restoreUri by rememberSaveable { mutableStateOf<String?>(null) }
-    val focused = remember { FocusedCard() }
-    val lastFocused = remember { FocusRequester() }
-    val restoreTarget = items.firstOrNull { it.uri == restoreUri }?.uri ?: items.firstOrNull()?.uri
+    val memory = rememberFocusMemory()
+    val restoreKey = memory.savedKey { key -> items.any { it.uri == key } } ?: items.firstOrNull()?.uri
     val density = LocalDensity.current
     val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }
     val spec = remember(density, pitch) { SlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
@@ -181,9 +168,7 @@ fun MediaShelf(
                 state = rememberLazyListState(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onFocusChanged { if (!it.hasFocus) focused.uri?.let { restoreUri = it } }
-                    .focusRestorer(lastFocused)
-                    .focusGroup(),
+                    .remembersFocus(memory, restoreKey),
                 /* Room for the focus ring and scale, which a lazy row would otherwise clip. The extra card
                    width at the end lets the last card scroll to a whole slot. */
                 contentPadding = PaddingValues(
@@ -200,13 +185,10 @@ fun MediaShelf(
                         item = item,
                         artUrl = url,
                         onClick = {
-                            restoreUri = item.uri
+                            memory.opened(item.uri)
                             onItem(item)
                         },
-                        modifier = Modifier
-                            .width(cardWidth)
-                            .onFocusChanged { if (it.hasFocus) focused.uri = item.uri }
-                            .then(if (item.uri == restoreTarget) Modifier.focusRequester(lastFocused) else Modifier),
+                        modifier = Modifier.width(cardWidth).then(memory.child(item.uri, restoreKey)),
                     )
                 }
             }

@@ -487,7 +487,8 @@ private fun TimeRow(
     right: FocusRequester,
     actions: NowPlayingActions,
 ) {
-    Box(modifier = Modifier.fillMaxWidth().height(TransportHeight)) {
+    // Its own layer: the elapsed time changes every second, and redrawing it must not redraw the screen.
+    Box(modifier = Modifier.fillMaxWidth().height(TransportHeight).graphicsLayer()) {
         if (duration != null) {
             ElapsedTime(position = elapsed, modifier = Modifier.align(Alignment.TopStart))
             Text(

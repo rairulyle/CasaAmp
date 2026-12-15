@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ClickableSurfaceColors
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
@@ -68,12 +69,13 @@ fun CasaPill(
     icon: ImageVector? = null,
     iconTint: Color? = null,
     selected: Boolean? = null,
+    colors: ClickableSurfaceColors? = null,
 ) {
     Surface(
         onClick = onClick,
         modifier = if (selected == null) modifier else modifier.semantics { this.selected = selected },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
-        colors = when (selected) {
+        colors = colors ?: when (selected) {
             null, true -> CasaFocus.colors()
             false -> CasaFocus.colors(container = Color.Transparent, content = CasaTheme.colors.textSecondary)
         },

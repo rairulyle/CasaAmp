@@ -40,6 +40,9 @@ internal fun heroDetails(item: MediaItem): HeroDetails {
     }
 }
 
+/* A playlist without artwork shows the album artwork of its first track that has any, else that track's own. */
+fun playlistArtOf(tracks: List<MediaItem>): MediaImage? = tracks.firstNotNullOfOrNull { it.album?.art ?: it.art }
+
 fun NowPlaying.hero(): Hero? {
     if (title.isEmpty()) return null
     val large = artUrl(ArtSize.S512) ?: return null

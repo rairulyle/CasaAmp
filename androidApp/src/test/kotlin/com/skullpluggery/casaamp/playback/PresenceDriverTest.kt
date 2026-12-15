@@ -8,24 +8,28 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 private val absent = Presence(wanted = false, serviceRunning = false)
-private val present = Presence(wanted = true, serviceRunning = false)
-private val playing = Presence(wanted = true, serviceRunning = true)
+private val present = Presence(wanted = true, serviceRunning = true)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 private class DriverHarness(scope: TestScope) {
     val foreground = MutableStateFlow(false)
     val isPlaying = MutableStateFlow(false)
+    val signedIn = MutableStateFlow(true)
     var starts = 0
     val driver = PresenceDriver(
         foreground = foreground,
         playing = isPlaying,
+        signedIn = signedIn,
         now = { scope.testScheduler.currentTime },
         scope = scope.backgroundScope,
         startService = { starts++ },
     )
     val presence: Presence get() = driver.presence.value
+    val serviceWanted: Boolean get() = driver.serviceWanted.value
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -38,24 +42,24 @@ class PresenceDriverTest {
     fun foregroundIsWanted() = test { h ->
         h.foreground.value = true
         assertEquals(present, h.presence)
+        assertTrue(h.serviceWanted)
+        assertEquals(1, h.starts)
         advanceTimeBy(600_000)
         assertEquals(present, h.presence)
-        assertEquals(0, h.starts)
+        assertEquals(1, h.starts)
     }
 
     @Test
     fun leavingWhilePlayingKeepsTheSpeakerAndStartsNothingNew() = test { h ->
         h.foreground.value = true
         h.isPlaying.value = true
-        assertEquals(playing, h.presence)
-        assertEquals(1, h.starts)
         h.foreground.value = false
         advanceTimeBy(600_000)
-        assertEquals(playing, h.presence)
+        assertEquals(present, h.presence)
         h.isPlaying.value = false
         advanceTimeBy(10_000)
         h.isPlaying.value = true
-        assertEquals(playing, h.presence)
+        assertEquals(present, h.presence)
         assertEquals(1, h.starts)
     }
 
@@ -65,8 +69,10 @@ class PresenceDriverTest {
         h.foreground.value = false
         advanceTimeBy(29_999)
         assertEquals(present, h.presence)
+        assertTrue(h.serviceWanted)
         advanceTimeBy(2)
         assertEquals(absent, h.presence)
+        assertFalse(h.serviceWanted)
     }
 
     @Test
@@ -76,26 +82,12 @@ class PresenceDriverTest {
         h.foreground.value = false
         advanceTimeBy(300_000)
         h.isPlaying.value = false
-        advanceTimeBy(5_001)
         assertEquals(present, h.presence)
-        advanceTimeBy(54_998)
+        advanceTimeBy(59_999)
         assertEquals(present, h.presence)
         advanceTimeBy(2)
         assertEquals(absent, h.presence)
-    }
-
-    @Test
-    fun aBriefGapInPlaybackKeepsTheService() = test { h ->
-        h.foreground.value = true
-        h.isPlaying.value = true
-        h.isPlaying.value = false
-        advanceTimeBy(4_999)
-        assertEquals(playing, h.presence)
-        h.isPlaying.value = true
-        assertEquals(1, h.starts)
-        h.isPlaying.value = false
-        advanceTimeBy(5_001)
-        assertEquals(present, h.presence)
+        assertFalse(h.serviceWanted)
     }
 
     @Test
@@ -106,13 +98,8 @@ class PresenceDriverTest {
         assertEquals(absent, h.presence)
         h.foreground.value = true
         assertEquals(present, h.presence)
-
-        h.foreground.value = false
-        h.isPlaying.value = true
-        assertEquals(playing, h.presence)
-        assertEquals(0, h.starts)
-        h.foreground.value = true
-        assertEquals(1, h.starts)
+        assertTrue(h.serviceWanted)
+        assertEquals(2, h.starts)
     }
 
     @Test
@@ -138,5 +125,18 @@ class PresenceDriverTest {
         assertEquals(present, h.presence)
         advanceTimeBy(2)
         assertEquals(absent, h.presence)
+    }
+
+    @Test
+    fun theServiceIsOnlyWantedWhileSignedIn() = test { h ->
+        h.signedIn.value = false
+        h.foreground.value = true
+        assertFalse(h.serviceWanted)
+        assertEquals(0, h.starts)
+        h.signedIn.value = true
+        assertTrue(h.serviceWanted)
+        assertEquals(1, h.starts)
+        h.signedIn.value = false
+        assertFalse(h.serviceWanted)
     }
 }

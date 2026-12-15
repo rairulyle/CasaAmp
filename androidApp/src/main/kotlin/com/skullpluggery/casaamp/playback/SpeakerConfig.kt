@@ -1,12 +1,14 @@
 package com.skullpluggery.casaamp.playback
 
+import com.skullpluggery.casaamp.core.audio.SpeakerCodec
+import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import io.music_assistant.sendspin.api.AudioCodec
 import io.music_assistant.sendspin.api.Endpoint
 import io.music_assistant.sendspin.api.LocalPlayerConfig
 import io.music_assistant.sendspin.api.SampleRateRange
 import io.music_assistant.sendspin.api.VolumeControl
 
-private const val HI_RES_MIN_SDK = 31
+internal const val HI_RES_MIN_SDK = 31
 private const val BUFFER_SECONDS = 10
 
 data class SpeakerInputs(
@@ -14,7 +16,7 @@ data class SpeakerInputs(
     val token: String,
     val serverVersion: String,
     val name: String,
-    val sdkInt: Int,
+    val request: SpeakerRequest,
 ) {
     // It holds the session token: keep it out of any log or crash report.
     override fun toString(): String = "SpeakerInputs(redacted)"
@@ -23,8 +25,12 @@ data class SpeakerInputs(
 fun buildConfig(inputs: SpeakerInputs, endpoint: Endpoint.WebSocket, volume: VolumeControl): LocalPlayerConfig = LocalPlayerConfig(
     endpoint = endpoint,
     deviceName = inputs.name,
-    codecPreference = listOf(AudioCodec.FLAC),
-    bitDepth = if (inputs.sdkInt >= HI_RES_MIN_SDK) 24 else 16,
+    codecPreference = when (inputs.request.codec) {
+        SpeakerCodec.FLAC -> listOf(AudioCodec.FLAC)
+        // With no codec listed, the module advertises only PCM at 48 kHz and 16 bits.
+        SpeakerCodec.PCM -> emptyList()
+    },
+    bitDepth = inputs.request.bitDepth,
     bufferSeconds = BUFFER_SECONDS,
     userDelayMs = 0,
     source = null,

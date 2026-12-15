@@ -1,162 +1,255 @@
 # Real TV checklist: this TV as a speaker
 
-The steps below cover everything in plan 4 that only the real Music Assistant server and the real TV can show. The emulator and the dev server cannot: the dev server has no Sendspin endpoint and plays no audio. Run them with a **debug** build (release builds keep the audio module's logs out of logcat), on the TV, signed in to your own server.
+These steps cover everything in plan 4 that only the real Music Assistant server and the real TV can show. The emulator and the dev server cannot: the dev server has no Sendspin endpoint and plays no audio, so the TV's audio path has never run before this session.
 
-Each step gives what to do, what you should see, and what a failure most likely means. Where a step fails, capture a log (see the end) before trying again.
+Plan on about an hour and a half for steps 0 to 24, then the hour-long soak (step 25). Do the steps in order, in one sitting. Each step is one action at a time; each gives what you should see and, if it goes wrong, what that most likely means. When something fails, write down the clock time and carry on unless the step says to stop: the session log (step 2) already holds what is needed.
 
-## 0. Before you start
+Use a **debug** build: release builds keep every log line out of logcat.
 
-- Build and install: `./gradlew :androidApp:installDebug` with the TV connected over `adb`.
-- Know the TV's name: the Android device name (Settings, Device Preferences, About, Device name). The app uses it for the speaker the first time it runs.
-- Have Music Assistant's own web UI open on a phone or computer.
-- A receiver or soundbar on the TV: note its volume. The app must never change it.
+## 0. Before anything
 
-## 1. The "This TV" row on first run
+1. **Turn the receiver's (or soundbar's, or the TV's own) volume well down** before anything plays on this TV. A wrong sample format would come out as full-scale noise. Bring it up slowly at the first play.
+2. Note the receiver's volume. The app must never change it.
+3. Connect the TV over `adb` from a computer (Git Bash works for every command below) and write down:
+   - the Android version: `adb shell getprop ro.build.version.release`
+   - the API level: `adb shell getprop ro.build.version.sdk` (24-bit audio is used from 31, Android 12)
+   - the commit you install: `git rev-parse --short HEAD`
+4. If CasaAmp was ever installed on this TV, uninstall it (`adb uninstall com.skullpluggery.casaamp`) so this session starts as a fresh install. If that old install had registered the TV in Music Assistant, its old player stays there: delete it in Music Assistant's player settings.
+5. Build and install: `./gradlew :androidApp:installDebug`. Do not uninstall, reinstall from scratch or clear the app's data again during the session: that gives the TV a new identity, leaves an orphan player in Music Assistant and repeats the pairing. (`installDebug` on top of an installed build keeps the app's data and identity; only step 7's 24-bit fallback needs it.)
+6. Know the TV's name: Settings, Device Preferences, About, Device name. The app uses it for the speaker the first time it runs.
+7. Have Music Assistant's own web UI open on a phone or computer, through the **same server address** the TV will use.
+
+## 1. Pre-flight: the browser player through the same address
+
+1. In Music Assistant's web UI (opened through the same address as the TV), turn on its own web player for that browser and play a track on it.
+2. Expected: the browser plays. Music Assistant's web player uses the same Sendspin connection as the TV, so this proves the address (and any reverse proxy in front of it) passes `/sendspin`.
+3. Failure: the browser player stays unavailable or silent. The proxy does not forward `/sendspin` as a WebSocket: fix that first (step 24 shows what the TV does in that case), or the TV will show "can't open its audio connection".
+4. Stop the browser player.
+
+## 2. Start the session log
+
+Run these once, in their own terminal, and leave the last one running until step 26.
+
+```sh
+adb logcat -G 16M
+adb logcat -c
+adb logcat -v threadtime > casaamp-session.log
+```
+
+- Use Git Bash. In Windows PowerShell 5.1, `>` writes UTF-16, which is hard to search; there, use `adb logcat -v threadtime | Out-File -Encoding utf8 casaamp-session.log` instead.
+- If the TV restarts or `adb` disconnects, the capture stops: start it again with `>>` instead of `>` so the file is kept.
+- From now on, **write down the clock time** when you start each step. The log's times match the TV's clock.
+- The lines that matter carry the tags `CasaAmp.Speaker`, `CasaAmp.Presence`, `CasaAmp.Service`, `CasaAmp.Selection` (this app's playback decisions) and `Sendspin.*` (the audio module, for example `Sendspin.ConnectionSupervisor`, `Sendspin.AudioScheduler`, `Sendspin.PairingHandler`). See them with `grep -E "CasaAmp\.|Sendspin\." casaamp-session.log`.
+- The app's own lines never contain the token or the server's address, but the module's lines and the rest of the system's log can contain the server's address. **Keep every file from this session on your own machine; do not share it.**
+
+## 3. The "This TV" row on first run
 
 1. Open CasaAmp, sign in, open the Speakers panel.
-2. Expected: a "This TV" row at the top with the TV's name and "Connecting…" while the speaker connects, then the same row as a normal speaker (volume, check mark when selected) once Music Assistant lists it, within about 10 seconds. The list does not jump when the placeholder row turns into the listed row.
+2. Expected: a "This TV" row at the top with the TV's name and "Connecting…" while the speaker connects, then the same row as a normal speaker (volume, check mark when selected) once Music Assistant lists it, within about 10 seconds. The list does not jump when the placeholder row turns into the listed row. The log shows `status Connecting, wire …` then `own player listed after N refreshes`. Write down the `wire` value.
 3. If it shows a reason instead:
-   - "This TV can't open its audio connection to the server. Check that the server's address passes /sendspin." The audio link failed four times in a row. Most likely a reverse proxy that does not forward `/sendspin` as a WebSocket (see step 18), or the server's Sendspin provider is off.
+   - "This TV can't open its audio connection to the server. Check that the server's address passes /sendspin." The audio link failed four times in a row. Most likely a reverse proxy that does not forward `/sendspin` as a WebSocket (step 1 should have caught it), or the server's Sendspin provider is off.
    - "Music Assistant didn't accept this TV as a speaker." The server refused the pairing or the token. Sign out and in again; if it persists, check the server log for Sendspin authentication errors.
    - "This server's version doesn't work with this TV's speaker." The server is older than the app supports. Update Music Assistant.
-   - "Music Assistant hasn't listed this TV as a speaker." The audio link is up but the player never appeared in the player list. Most likely the server registered it as a hidden protocol player: check the server log for the client's product name.
+   - "Music Assistant hasn't listed this TV as a speaker." The audio link is up but the player never appeared in the player list (the log says `own player not listed after 4 refreshes`). Most likely the server registered it as a hidden protocol player: check the server log for the client's product name.
    - "This TV's audio couldn't be set up." The TV refused the audio output. Restart the TV and try again.
-4. If the server lists the player but it is unavailable, the row shows the same reason as above instead of a plain "Unavailable". This can be produced once the TV has been registered: do step 18 (a proxy that blocks `/sendspin`) after the TV has played once, so Music Assistant still lists the player but cannot reach it. Otherwise check it only if it happens. Failure: a plain "Unavailable" row while the reason is known means the placeholder decision did not see the listed row as this TV's.
+4. Any reason row: press OK on it. Expected: it goes back to "Connecting…" and the speaker starts again from its first attempt (log: `restart requested`). Pressing Home and reopening the app retries too.
+5. If the server lists the player but it is unavailable, the row shows the same reason as above instead of a plain "Unavailable". Check it only if it happens (step 24 can produce it). Failure: a plain "Unavailable" row while the reason is known means the placeholder decision did not see the listed row as this TV's.
 
-## 2. Pairing
+## 4. Pairing, and the TV in Music Assistant's list
 
-1. On first run nothing asks you to pair: the TV pairs silently with your Music Assistant sign-in.
-2. Expected: no prompt in the app or in Music Assistant, and step 1 ends with the listed row.
-3. Failure: "Music Assistant didn't accept this TV as a speaker." (see step 1). A log with `Sendspin.SilentPairing` or `Sendspin.PairingHandler` errors confirms it.
+1. Nothing asks you to pair: the TV pairs silently with your Music Assistant sign-in.
+2. Expected: no prompt in the app or in Music Assistant, and step 3 ends with the listed row.
+3. Failure: "Music Assistant didn't accept this TV as a speaker." (see step 3). `Sendspin.SilentPairing` or `Sendspin.PairingHandler` errors in the log confirm it.
+4. In Music Assistant's web UI, open the player list. Expected: a player with the TV's name. Music Assistant marks app players as hidden for other clients by default, so it may only appear after you enable showing hidden players (or in the player settings), while CasaAmp on the TV always lists it as "This TV".
+5. Failure: not there at all, even with hidden players shown, while CasaAmp shows "Connecting…" or a reason. The audio link never connected: see step 3.
 
-## 3. The TV in Music Assistant's own speaker list
+## 5. "This TV" is the selected speaker
 
-1. In Music Assistant's web UI, open the player list.
-2. Expected: a player with the TV's name. Music Assistant marks app players as hidden for other clients by default, so it may only appear after you enable showing hidden players (or in the player settings), while CasaAmp on the TV always lists it as "This TV".
-3. Failure: not there at all, even with hidden players shown, while CasaAmp shows "Connecting…" or a reason. The audio link never connected: see step 1.
+1. Look at the mini player's speaker name and the check mark in the Speakers panel.
+2. Expected: on this fresh install, "This TV" becomes the selected speaker by itself as soon as it is listed (you have not picked another speaker yet). The log has `default speaker waits for this TV: false`.
+3. Failure: another room stays selected after the TV is listed. The own player's id was not stored, or the selection rule did not see it as this TV's: note the time.
+4. (Later starts, for reference: when the app starts cold and nothing was ever picked, the mini player reads "Connecting…" for up to 8 seconds until this TV is listed, rather than picking another room first. Once you pick a speaker yourself, that pick always wins.)
 
-## 4. Play an album on the TV
+## 6. First play on this TV, and the notification prompt
 
-1. In CasaAmp select "This TV" in the Speakers panel, open an album and play it.
-2. Expected: sound from the TV (or its receiver) within a few seconds; the mini player and Now Playing show the track and move on.
-3. Failure: the track shows as playing but there is no sound. Most likely the audio output: check the TV's sound output setting, then capture a log (`Sendspin.AudioScheduler`, `Sendspin.AudioPipeline`).
+1. With the volume still low, open an album and play it on "This TV".
+2. Expected on Android 13 and newer: right at this first play the system asks once whether CasaAmp may post notifications. Answer **Don't allow**: music plays anyway, and the now-playing card of step 12 still appears (Android exempts media notifications from this permission). It is never asked again, including after the reopen in step 21 and the force-stop in step 24. Older Android versions never ask.
+3. Expected: sound within a few seconds; bring the volume up slowly. The mini player and Now Playing show the track and move on.
+4. Failure, notification: asked again later in the session (the "asked" flag is not stored), or music stops when refused (playback wrongly depends on the permission).
+5. Failure, sound: the track shows as playing but there is no sound. Most likely the audio output: check the TV's sound output setting; look for `Sendspin.AudioScheduler` and `Sendspin.AudioPipeline` lines. Noise or distortion instead of music: see step 7's 24-bit fallback.
 
-## 5. The quality badge
+## 7. Right after the first play: the service and first snapshots
 
-1. With an album in FLAC playing on this TV, look at the quality badge in Now Playing.
+Do this before any Home press, with the music playing.
+
+1. `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-1-services.txt`
+2. Expected in it: a `ServiceRecord` for `PlaybackService` with `isForeground=true`. The log shows `service foreground=true`.
+3. Failure: no `isForeground=true` while playing. media3 never promoted the service, so background playback is at risk: steps 13 to 18 will show how.
+4. Collect the other snapshots:
+   - `adb shell dumpsys media_session > dump-1-media-session.txt`
+   - `adb shell dumpsys audio > dump-1-audio.txt`
+   - `adb shell dumpsys media.audio_flinger > dump-1-audio-flinger.txt`
+5. Write down what the receiver's display reports as its input format (for example PCM 2ch 48 kHz).
+
+## 8. The quality badge and the stream format
+
+1. With a FLAC album playing on this TV, look at the quality badge in Now Playing.
 2. Expected: FLAC with 16 or 24 bits and 44.1 or 48 kHz, matching what the TV decodes (24-bit only on Android 12 and newer). A 96 kHz source shows 48 kHz: the TV asks for the standard rates. The badge is hidden when another speaker is selected.
 3. Seek forward and back with the progress bar or the media keys. Expected: the badge stays and keeps the same values.
-4. Failure: no badge while sound plays (the decoder was not reported), or the badge vanishes after a seek. Capture a log around the seek.
+4. In Music Assistant's web UI, open this TV player's now-playing details. Expected: a FLAC stream at 44.1 or 48 kHz, never a higher rate. Failure: another codec, which means the server did not take the TV's lossless-first format list.
+5. Failure, badge: no badge while sound plays (the decoder was not reported), or the badge vanishes after a seek.
+6. **If 24-bit audio is wrong** (noise or distortion on 24-bit albums only, while 16-bit albums play fine): force 16-bit for the rest of the session. In `androidApp/src/main/kotlin/com/skullpluggery/casaamp/playback/SpeakerConfig.kt`, change `HI_RES_MIN_SDK` from `31` to `99`, then run `./gradlew :androidApp:installDebug` (an update install: the app's data and the TV's identity are kept). Reopen the app and play again. Write down that you did. Plan 5 adds a setting for this.
 
-## 6. Volume from Music Assistant
+## 9. A 44.1 kHz album then a 48 kHz one in one queue
+
+1. Queue a 44.1 kHz album and then add a 48 kHz album after it (Music Assistant shows each album's sample rate). Let the first one end, or skip to the last track and let it end.
+2. Expected: the second album starts without noise, clicks or a long gap; the badge changes from 44.1 to 48 kHz.
+3. Failure: noise or silence at the change (the module rebuilt the output for the new rate badly). The log's `Sendspin.AudioScheduler` lines around that time ("Format switch") show it.
+
+## 10. Volume from Music Assistant and from CasaAmp
 
 1. In Music Assistant's web UI, move the TV player's volume slider down and up, and mute and unmute it.
 2. Expected: the loudness follows smoothly, without clicks or pops; CasaAmp's speaker row shows the same level. The receiver's or the TV's own volume does not move.
-3. Failure: clicks on every change (the gain ramp is not applied), or the receiver's volume changes (the app touched the system volume, which it must never do).
+3. In CasaAmp's Speakers panel, open the "This TV" row and set its volume to a level you will recognise (for example 40).
+4. Expected: the loudness changes smoothly and Music Assistant's slider follows. Step 22 checks that the level survives a restart.
+5. Failure: clicks on every change (the gain ramp is not applied), or the receiver's volume changes (the app touched the system volume, which it must never do).
 
-## 7. Notification permission
+## 11. Audio focus
 
-1. On a fresh install (or after clearing the app's data), start playback on this TV for the first time with the app open.
-2. Expected on Android 13 and newer: the system asks once whether CasaAmp may post notifications. Music plays whatever you answer. Refuse it, stop, play again, leave and reopen the app: it is never asked again. Older Android versions never ask.
-3. Failure: asked on every play (the "asked" flag is not stored), or music stops when refused (playback wrongly depends on the permission).
+1. With music playing on this TV, press the remote's Assistant or voice button, say nothing (or ask something short) and let it close.
+2. Expected: the music pauses while the Assistant listens and resumes by itself afterwards. The log shows `pausing this TV: focus loss` then `resuming this TV: focus regained`.
+3. Now start another app's audio (for example a YouTube video), then go back to CasaAmp.
+4. Expected: the music pauses when the other app starts and does **not** resume by itself; play resumes it.
+5. Failure: the music keeps playing over the other app (focus is not followed), or it resumes on its own after a pause you made yourself.
 
-## 8. The notification and the system's now-playing card
+## 12. The notification and the system's now-playing card
 
 1. With music playing on this TV, press Home, then open the system's notifications or now-playing card (on Google TV: hold Home, or the notification panel in Settings).
 2. Expected: the current track's title, artist and album line and its artwork; play/pause, next and previous controls that act on this TV.
-3. Failure: no card at all (the media session is not registered with the service), no artwork (the artwork address cannot be loaded from the TV, for example a server that needs sign-in for images), or no next/previous (the session does not advertise them for a queue).
+3. Failure: no card at all (the media session is not registered with the service; if it appears only after allowing notifications in the TV's app settings, the permission refused in step 6 is the cause, so note that), no artwork (the artwork address cannot be loaded from the TV, for example a server that needs sign-in for images), or no next/previous (the session does not advertise them for a queue).
 
-## 9. Leave with Home mid-song, and leave it for an hour
+## 13. Leave with Home mid-song
 
-1. With music playing on this TV, press Home on the remote.
-2. Expected: the music keeps playing without a gap, through track changes. Leave it for an hour: it is still playing, without drops.
-3. Failure: the music stops on Home, at a track change or later. The service was not in the foreground: run the service check below and capture a log; look for `PlaybackService` lines ("refused to put playback in the foreground").
+1. With music playing on this TV, press Home on the remote (if you are still on the launcher from step 12, you already did).
+2. Expected: the music keeps playing without a gap, through a track change. The hour-long version of this is step 25.
+3. Failure: the music stops on Home or at a track change. The service was not in the foreground: look in the log for `the system refused to put playback in the foreground` or `pausing this TV: unprotected start`.
 
-## 10. Media keys from the launcher
+## 14. Media keys from the launcher
 
 1. Still on the launcher with music playing on this TV, press play/pause, next and previous on the remote (or the media buttons of a keyboard or a phone remote app). Fast-forward and rewind if the remote has them.
 2. Expected: each key acts once on this TV's own player: pause, resume, next track, previous track, 10 s skips. A single press never skips two tracks.
-3. Failure: keys do nothing (another app holds the media session, or the session did not start), or a press acts twice. Capture a log.
+3. Failure: keys do nothing (another app holds the media session, or the session did not start), or a press acts twice.
 4. Back in CasaAmp, the media keys act on whichever speaker is selected in the app, as before; none acts on this TV unless it is the selected speaker.
 
-## 11. Pause from the launcher, play again 20 seconds later
+## 15. Pause from the launcher, play again 20 seconds later
 
 1. With music playing on this TV and CasaAmp in the background, press play/pause on the remote to pause. Wait 20 seconds. Press play/pause again.
 2. Expected: the music resumes where it paused, and keeps playing.
-3. Failure: the key does nothing (the media session went away on the pause) or the music starts and stops again at once (the service had left the foreground, so the app paused it as unprotected).
+3. Failure: the key does nothing (the media session went away on the pause) or the music starts and stops again at once (the service had left the foreground, so the app paused it as unprotected: the log says `pausing this TV: unprotected start`).
 
-## 12. Resume from Music Assistant while the app is in the background
+## 16. Resume from Music Assistant while the app is in the background
 
 1. Pause this TV from CasaAmp, press Home, and within a minute press play for the TV player in Music Assistant's own web UI.
 2. Expected: the music resumes and keeps playing.
-3. Failure: it starts and stops again at once: the service was no longer in the foreground. Capture a log.
+3. Failure: it starts and stops again at once: the service was no longer in the foreground.
 
-## 13. Playback started from elsewhere within a minute of a pause
+## 17. Playback started from elsewhere within a minute of a pause
 
 1. Pause this TV in CasaAmp, press Home, wait about 10 seconds, then start playback on this TV from Music Assistant's web UI or another device.
 2. Expected: the music plays and keeps playing. For a minute after a pause the service stays in the foreground, so playback that resumes then is protected.
-3. Failure: it starts and stops again at once (the service left the foreground right after the pause; check with the service check in step 15).
+3. Failure: it starts and stops again at once: the service left the foreground right after the pause (the log shows `service foreground=false` soon after the pause).
 
-## 13b. Playback started from elsewhere with no recent pause
+## 18. Playback started from elsewhere with no recent pause
 
 1. Open CasaAmp without playing anything on this TV (or pause it and wait more than a minute with the app still open), then press Home and, within 30 seconds, start playback on this TV from Music Assistant's web UI or another device.
-2. Expected: the music starts and is paused again about two seconds later (the TV cannot keep playing safely when playback begins while the app is in the background and the service is not in the foreground). Open CasaAmp and press play: it plays.
-3. Failure: it keeps playing in the background (it may be cut off later without warning), or it does not play after reopening the app.
+2. Expected: the music starts and is paused again about two seconds later (the TV cannot keep playing safely when playback begins while the app is in the background and the service is not in the foreground). The log says `pausing this TV: unprotected start, not promoted within 2000 ms`. Open CasaAmp and press play: it plays.
+3. Failure: it keeps playing in the background. Most likely media3 did promote the service after all (the log shows `service foreground=true` within the two seconds): that is good news, but it may still be cut off later, so note it. If instead it does not play after reopening the app, the speaker had dropped out: check the "This TV" row.
 
-## 13c. Home right after pressing play
+## 19. Home right after pressing play
 
 1. In CasaAmp, press play on this TV and press Home within a second.
 2. Expected: the music keeps playing.
-3. Failure: it pauses after about two seconds. The service's promotion to the foreground was not seen in time: run `adb shell dumpsys activity services com.skullpluggery.casaamp` and capture a log.
+3. Failure: it pauses after about two seconds. The service's promotion to the foreground was not seen in time: run `adb shell dumpsys activity services com.skullpluggery.casaamp` and note the time.
 
-## 13d. The server restarts while this TV plays in the background
-
-1. With music playing on this TV and CasaAmp in the background, restart the Music Assistant server.
-2. Expected: the audio stops with the server. When the server is back, the TV reconnects on its own and stays paused until you resume it (from the launcher's play key within a minute, from Music Assistant, or from the app).
-3. Failure: the TV never reconnects (check the "This TV" row after opening the app), or the app crashes.
-
-## 14. Pause, leave, wait a minute: the speaker drops out
+## 20. Pause, leave, wait a minute: the speaker drops out
 
 1. Pause the music on this TV, then press Home.
 2. Wait a little over one minute.
-3. Expected: the TV player goes unavailable or disappears in Music Assistant's web UI. (A speaker left while not playing drops after 30 seconds; one that stopped playing in the background drops 60 seconds after it stopped.) The notification is gone.
-4. Failure: it is still available after two minutes. Capture a log: the speaker was not switched off.
+3. Expected: the TV player goes unavailable or disappears in Music Assistant's web UI. (A speaker left while not playing drops after 30 seconds; one that stopped playing in the background drops 60 seconds after it stopped.) The notification is gone. The log shows `speaker wanted=false`, `config off: not wanted` and `service destroyed`.
+4. Wi-Fi lock check, from the computer: `adb shell dumpsys wifi | grep -i casaamp` shows a lock named `CasaAmp:Playback` while music plays and none a moment after pausing. (A TV on Ethernet may show no lock at all.)
+5. Failure: still available after two minutes (the speaker was not switched off), or a lock still held after pausing (a leak: battery and radio stay on).
 
-## 15. Service and Wi-Fi lock checks
-
-Run these from a computer with the TV connected over `adb`:
-
-- `adb shell dumpsys activity services com.skullpluggery.casaamp`: while the app is open and signed in, a `ServiceRecord` for `PlaybackService`; while music plays, it shows `isForeground=true`; after a pause it stays in the foreground for about a minute, then the service is gone once the speaker drops out. No record on the sign-in screen.
-- `adb shell dumpsys wifi | grep -i casaamp`: a lock named `CasaAmp:Playback` while music plays; none a moment after pausing. (A TV on Ethernet may show no lock at all.)
-- Failure: no foreground while playing (media3 never promoted the service: background playback is at risk), or a lock still held after pausing (a leak: battery and radio stay on).
-
-## 16. Reopen: the speaker returns
+## 21. Reopen: the speaker returns
 
 1. Open CasaAmp again.
 2. Expected: "This TV" connects again within about 10 seconds and Music Assistant lists it as available.
-3. Failure: it stays on "Connecting…" or a reason. See step 1.
+3. Failure: it stays on "Connecting…" or a reason. See step 3.
 
-## 17. Pull the network for 20 seconds
+## 22. The screensaver
+
+The screensaver runs on top of the app, so Android treats it like leaving the app. Checked on the emulator: with CasaAmp open and idle, the log shows `app foreground=false` when the screensaver starts, then 30 seconds later `speaker wanted=false`, `config off: not wanted` and `service destroyed`; waking the TV brings the app back to the front and the speaker reconnects at once.
+
+1. Idle: open CasaAmp with nothing playing on this TV and leave the remote alone until the screensaver starts (or start it from Settings, Screen saver, Start now, while CasaAmp is the app underneath). Wait a minute.
+2. Expected: about 30 seconds after the screensaver starts, the TV player goes unavailable in Music Assistant, exactly as after Home. Press a key: the app is back and "This TV" reconnects within about 10 seconds.
+3. Still idle with the screensaver on: start playback on this TV from Music Assistant within those 30 seconds. Expected: it starts and is paused about two seconds later, as in step 18 (the screensaver counts as the background, and nothing promoted the service). This is the current rule, not a fault; note what you saw for the owner's decision in plan 5.
+4. Playing: play an album on this TV in CasaAmp and let the screensaver start. Expected: the music keeps playing for as long as it plays, as after Home.
+5. Failure: the music stops when the screensaver starts while playing (the service was not in the foreground; see step 7), or the TV never comes back after the screensaver (see step 21).
+
+## 23. Sleep and wake, and the receiver
+
+1. With music playing on this TV, put the TV to sleep with the remote's power button. Wait a minute. Wake it.
+2. Expected: depending on the box, the music either keeps playing while the box stays awake behind a dark screen, or stops when the box suspends. After waking and opening CasaAmp, "This TV" is listed again within about 10 seconds and play works. No crash.
+3. Failure: after waking, the row stays on "Connecting…" or a reason (the audio link did not recover after the network came back), or the app crashed (the log shows `AndroidRuntime`).
+4. With music playing on this TV, switch the receiver off, or switch it to another input. Wait 20 seconds, then switch it back.
+5. Expected: the music pauses (the transient message may read "This TV's audio output stopped. Paused.", or the log shows a focus loss), and it does **not** resume by itself when the receiver comes back. Play resumes it.
+6. Failure: the music keeps playing into nothing, or it resumes by itself, or noise when the receiver comes back. Note the time: the log's `event PlaybackStopped(...)` line says what the module saw.
+
+## 24. Network, server restart, force-stop, sign-out and the proxy
+
+Pull the network for 20 seconds:
 
 1. Play an album on this TV, then unplug the network cable (or turn Wi-Fi off on the router) for 20 seconds and reconnect.
-2. Expected: the music plays on from its buffer for a while. If the buffer runs dry, the music stops and the queue is paused in Music Assistant; once the network is back, the speaker reconnects within a few seconds and pressing play resumes it. The app never crashes and the remote side of the app comes back on its own.
-3. Failure: the speaker never reconnects (stays on "Connecting…" or a reason after the network is back), or playback resumes on its own at a different place. Capture a log covering the drop.
+2. Expected: the music plays on from its buffer for a while. If the buffer runs dry, the music stops with "This TV's audio connection fell behind. Paused." and the queue is paused in Music Assistant; once the network is back, the speaker reconnects within a few seconds and pressing play resumes it. The app never crashes and the remote side of the app comes back on its own.
+3. Failure: the speaker never reconnects (stays on "Connecting…" or a reason after the network is back), or playback resumes on its own at a different place.
 
-## 18. A reverse proxy that does not pass `/sendspin`
+The server restarts while this TV plays in the background:
 
-Only if you reach Music Assistant through a reverse proxy.
+4. With music playing on this TV and CasaAmp in the background, restart the Music Assistant server.
+5. Expected: the audio stops with the server. When the server is back, the TV reconnects on its own and stays paused until you resume it (from the launcher's play key within a minute, from Music Assistant, or from the app). If the restart takes longer than about a minute, the TV drops out by rule (it stopped playing in the background more than 60 seconds earlier) and comes back only when you open CasaAmp.
+6. Failure: the TV never reconnects even after opening the app (check the "This TV" row), or the app crashes.
 
-1. Sign in through the proxy's address with the proxy set to not forward `/sendspin` (or note what happens with your usual setup).
-2. Expected: the app works as a remote; the "This TV" row shows "This TV can't open its audio connection to the server. Check that the server's address passes /sendspin." after a few attempts.
-3. Fix: forward `/sendspin` to Music Assistant as a WebSocket, the same way as `/ws`. After reopening the app the speaker connects.
+Force-stop and relaunch:
 
-## Capturing a log
+7. `adb shell am force-stop com.skullpluggery.casaamp`, then open CasaAmp from the launcher.
+8. Expected: the same player in Music Assistant comes back (same name, no second "This TV" player, no new pairing), and the "This TV" row shows the volume you set in step 10.
+9. Failure: a duplicate player appears in Music Assistant (the TV's identity was not kept), or the volume is back at 100 (the level is not stored).
 
-With the TV connected over `adb` and the app running:
+Sign-out while playing:
 
-```sh
-adb logcat -c
-adb logcat -v time --pid=$(adb shell pidof -s com.skullpluggery.casaamp) > casaamp.log
-```
+10. Play on this TV, then sign out in CasaAmp's Settings.
+11. Expected: the music stops, the notification goes away, and the TV player goes unavailable in Music Assistant. No crash. The log shows `config off: signed out`.
+12. Sign in again. Expected: "This TV" connects again as in step 21, without a new pairing.
 
-Reproduce the problem, stop the capture with Ctrl+C, then look for the audio module's lines with `grep "Sendspin" casaamp.log` (tags such as `Sendspin.Player`, `Sendspin.ConnectionSupervisor`, `Sendspin.AudioScheduler`, `Sendspin.PairingHandler`) and the service's with `grep "PlaybackService" casaamp.log`. If the app restarted, run the second command again: the process id changes. Remove your server's address from the log before you share it.
+A reverse proxy that does not pass `/sendspin` (only if you reach Music Assistant through a reverse proxy):
+
+13. Sign in through the proxy's address with the proxy set to not forward `/sendspin`.
+14. Expected: the app works as a remote; the "This TV" row shows "This TV can't open its audio connection to the server. Check that the server's address passes /sendspin." after a few attempts. Because the TV has played before, Music Assistant may still list its player as unavailable: the row then shows this reason rather than a plain "Unavailable" (step 3.5).
+15. Fix: forward `/sendspin` to Music Assistant as a WebSocket, the same way as `/ws`. Press OK on the row (or reopen the app): the speaker connects.
+
+## 25. The soak: an hour in the background
+
+1. Play a long playlist or album on this TV, press Home, and leave it for an hour without touching anything.
+2. Expected: still playing after an hour, without drops, through every track change.
+3. Failure: it stopped at some point. Note when the sound stopped; the log around that time says why (`pausing this TV: ...`, `service foreground=false`, `Sendspin.ConnectionSupervisor` lines).
+
+## 26. Wrap up
+
+1. With music still playing, collect the second set of snapshots:
+   - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`
+   - `adb shell dumpsys media_session > dump-2-media-session.txt`
+   - `adb shell dumpsys audio > dump-2-audio.txt`
+   - `adb shell dumpsys media.audio_flinger > dump-2-audio-flinger.txt`
+2. Take a bug report: `adb bugreport casaamp-bugreport.zip` (it takes a few minutes).
+3. Stop the log capture with Ctrl+C.
+4. Keep `casaamp-session.log`, the `dump-*.txt` files, the bug report and your notes with the times together, on your own machine. They can contain the server's address: do not share them as they are.
+5. A note for later: clearing CasaAmp's data or uninstalling it gives the TV a new identity next time, and the old player stays in Music Assistant as an orphan. Delete it there in the player settings.

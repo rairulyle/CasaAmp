@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -59,6 +58,7 @@ import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.TrackRowHeight
 import com.skullpluggery.casaamp.ui.common.albumMetaLine
 import com.skullpluggery.casaamp.ui.common.artistMetaLine
+import com.skullpluggery.casaamp.ui.common.discStarts
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
@@ -215,15 +215,21 @@ private fun LazyListScope.tracksSection(
                 item(key = TRACKS_STATE_KEY, contentType = "empty") { SectionMessage(stringResource(R.string.item_no_tracks)) }
             }
             val numbered = header.mediaType == MediaType.ALBUM
-            itemsIndexed(tracks.value, key = { index, _ -> trackKey(index) }, contentType = { _, _ -> "track" }) { index, track ->
-                TrackRow(
-                    track = track,
-                    artUrl = if (numbered) null else remember(baseUrl, track) { artworkUrl(baseUrl, track.art, ArtSize.S160) },
-                    number = if (numbered) track.trackNumber.takeIf { it > 0 } ?: (index + 1) else null,
-                    onClick = { onTrack(index, track) },
-                    actions = actions.track,
-                    modifier = rowModifier(trackKey(index)).padding(horizontal = CasaSpace.control),
-                )
+            val discs = if (numbered) discStarts(tracks.value) else emptyMap()
+            tracks.value.forEachIndexed { index, track ->
+                discs[index]?.let { disc ->
+                    item(key = "disc:$disc", contentType = "disc") { DiscTitle(disc) }
+                }
+                item(key = trackKey(index), contentType = "track") {
+                    TrackRow(
+                        track = track,
+                        artUrl = if (numbered) null else remember(baseUrl, track) { artworkUrl(baseUrl, track.art, ArtSize.S160) },
+                        number = if (numbered) track.trackNumber.takeIf { it > 0 } ?: (index + 1) else null,
+                        onClick = { onTrack(index, track) },
+                        actions = actions.track,
+                        modifier = rowModifier(trackKey(index)).padding(horizontal = CasaSpace.control),
+                    )
+                }
             }
         }
     }
@@ -308,6 +314,16 @@ private fun SectionTitle(text: String) {
         style = CasaType.rowTitle,
         color = CasaColors.text,
         modifier = Modifier.padding(start = CasaSpace.control, end = CasaSpace.control, top = CasaSpace.medium),
+    )
+}
+
+@Composable
+private fun DiscTitle(disc: Int) {
+    Text(
+        text = stringResource(R.string.item_disc, disc),
+        style = CasaType.caption,
+        color = CasaColors.textSecondary,
+        modifier = Modifier.padding(start = CasaSpace.control + CasaSpace.small, top = CasaSpace.medium),
     )
 }
 

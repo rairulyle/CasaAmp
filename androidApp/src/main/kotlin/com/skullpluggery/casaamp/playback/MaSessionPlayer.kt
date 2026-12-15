@@ -20,6 +20,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 private const val MS_PER_SECOND = 1000L
@@ -39,12 +41,20 @@ data class SessionPlayerState(val playbackState: Int, val playWhenReady: Boolean
 
 private val idle = SessionPlayerState(Player.STATE_IDLE, playWhenReady = false, track = null, commands = emptySet())
 
-/* media3 drops the service out of the foreground as soon as the player goes idle, and a background app
-   cannot get it back, so a blank between tracks or during a reconnect keeps the last track, paused, for
+/* media3 drops the service out of the foreground as soon as the player goes idle or paused, and a
+   background app cannot get it back. So the session plays while this TV's audio plays, whatever the
+   control connection says, and a blank between tracks or during a reconnect keeps the last track for
    the speaker's grace period. */
-fun sessionPlayerStateOf(nowPlaying: NowPlaying?, previous: SessionPlayerState? = null, msSinceBlank: Long = 0): SessionPlayerState {
+fun sessionPlayerStateOf(
+    nowPlaying: NowPlaying?,
+    previous: SessionPlayerState? = null,
+    msSinceBlank: Long = 0,
+    localPlaying: Boolean = false,
+): SessionPlayerState {
     if (nowPlaying == null || !nowPlaying.speakerAvailable || (nowPlaying.title.isBlank() && !nowPlaying.hasQueue)) {
-        return previous?.takeIf { it.track != null && msSinceBlank < STOPPED_GRACE_MS }?.copy(playWhenReady = false) ?: idle
+        return previous?.takeIf { it.track != null && (localPlaying || msSinceBlank < STOPPED_GRACE_MS) }
+            ?.copy(playWhenReady = localPlaying)
+            ?: idle
     }
     val track = SessionTrack(
         id = "${nowPlaying.title}\n${nowPlaying.subtitle}",
@@ -56,7 +66,7 @@ fun sessionPlayerStateOf(nowPlaying: NowPlaying?, previous: SessionPlayerState? 
     val commands = transportCommands +
         (if (nowPlaying.hasQueue) queueCommands else emptySet()) +
         (if (nowPlaying.canSeek) seekCommands else emptySet())
-    return SessionPlayerState(Player.STATE_READY, nowPlaying.isPlaying, track, commands)
+    return SessionPlayerState(Player.STATE_READY, nowPlaying.isPlaying || localPlaying, track, commands)
 }
 
 private const val PREVIOUS_UID = "previous"
@@ -69,10 +79,13 @@ private const val NEXT_UID = "next"
 @OptIn(UnstableApi::class)
 class MaSessionPlayer(
     private val speaker: SelectedSpeaker,
+    private val localPlaying: StateFlow<Boolean>,
     private val appScope: CoroutineScope,
     private val mainScope: CoroutineScope,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
-    private val watcher: Job = mainScope.launch { speaker.ownNowPlaying.collect { invalidateState() } }
+    private val watcher: Job = mainScope.launch {
+        combine(speaker.ownNowPlaying, localPlaying) { _, _ -> }.collect { invalidateState() }
+    }
     private var shown: SessionPlayerState? = null
     private var blankSince: Long? = null
     private var blankExpiry: Job? = null
@@ -129,7 +142,7 @@ class MaSessionPlayer(
             blankSince = null
             blankExpiry?.cancel()
         }
-        return sessionPlayerStateOf(nowPlaying, shown, blankSince?.let { now - it } ?: 0).also { shown = it }
+        return sessionPlayerStateOf(nowPlaying, shown, blankSince?.let { now - it } ?: 0, localPlaying.value).also { shown = it }
     }
 
     private fun send(done: SettableFuture<Unit>? = null, command: suspend () -> Unit): ListenableFuture<*> {

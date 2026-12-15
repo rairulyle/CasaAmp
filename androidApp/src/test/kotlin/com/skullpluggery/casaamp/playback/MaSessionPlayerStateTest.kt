@@ -109,4 +109,24 @@ class MaSessionPlayerStateTest {
         assertEquals(emptySet(), idle.commands)
         assertEquals(idle, sessionPlayerStateOf(null, previous = idle, msSinceBlank = 10))
     }
+
+    @Test
+    fun audioStillPlayingKeepsTheSessionPlayingThroughAControlOutage() {
+        val playing = sessionPlayerStateOf(nowPlaying())
+        val stale = sessionPlayerStateOf(nowPlaying(isPlaying = false), previous = playing, localPlaying = true)
+        assertTrue(stale.playWhenReady)
+        listOf(null, nowPlaying(available = false)).forEach {
+            val outage = sessionPlayerStateOf(it, previous = playing, msSinceBlank = 120_000, localPlaying = true)
+            assertEquals(Player.STATE_READY, outage.playbackState)
+            assertTrue(outage.playWhenReady)
+            assertEquals(playing.track, outage.track)
+        }
+    }
+
+    @Test
+    fun pausedOnTheServerWithNoLocalAudioIsPaused() {
+        val state = sessionPlayerStateOf(nowPlaying(isPlaying = false), localPlaying = false)
+        assertEquals(Player.STATE_READY, state.playbackState)
+        assertFalse(state.playWhenReady)
+    }
 }

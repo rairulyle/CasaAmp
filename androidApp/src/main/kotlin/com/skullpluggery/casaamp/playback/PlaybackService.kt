@@ -75,7 +75,7 @@ class PlaybackService : MediaSessionService() {
                 }
             },
         )
-        val built = MediaSession.Builder(this, MaSessionPlayer(speaker, appScope, mainScope))
+        val built = MediaSession.Builder(this, MaSessionPlayer(speaker, localSpeaker.isPlaying, appScope, mainScope))
             .setSessionActivity(
                 PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
             )

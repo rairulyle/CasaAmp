@@ -419,8 +419,8 @@ class DevServerTest {
         val twoMappings = library.item(MediaType.TRACK, "8", "library")
         assertEquals(2, twoMappings.providerMappings.size)
         assertEquals(QualityLine(QualityTier.HI_RES, FormatParts("FLAC", true, 24, 96_000), "Dev Files"), listed(8))
-        assertEquals(QualityLine(null, FormatParts("VORBIS", false, sampleRate = 44_100, bitRate = 320), "Spotify"), listed(3))
-        assertEquals(QualityLine(null, FormatParts("MP3", false, sampleRate = 44_100, bitRate = 128), "SoundCloud"), listed(2))
+        assertEquals(QualityLine(null, FormatParts("VORBIS", false, bitRate = 320), "Spotify"), listed(3))
+        assertEquals(QualityLine(null, FormatParts("MP3", false, bitRate = 128), "SoundCloud"), listed(2))
         assertTrue(listed(4).tier != null)
         assertEquals("Dev Files", listed(4).sourceName)
     }

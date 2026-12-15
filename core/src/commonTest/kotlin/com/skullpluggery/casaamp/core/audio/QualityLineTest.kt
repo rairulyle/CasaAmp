@@ -39,7 +39,7 @@ class QualityLineTest {
         val spotify = track(mapping(OGG_320, instance = "spotify--s"))
         val asListed = listedQualityOf(spotify, PROVIDERS)!!
         assertNull(asListed.tier)
-        assertEquals(FormatParts("OGG", lossless = false, sampleRate = 44100, bitRate = 320), asListed.format)
+        assertEquals(FormatParts("OGG", lossless = false, bitRate = 320), asListed.format)
 
         val playing = stream(FLAC_16_44).copy(provider = "spotify--s")
         val line = qualityLineOf(playing, "living", "living", null, PROVIDERS)!!
@@ -79,7 +79,7 @@ class QualityLineTest {
         val aac = AudioFormat("aac", 44100, 16, bitRate = 256)
         val line = qualityLineOf(stream(aac, inputQuality = AudioQuality.STANDARD), "living", "living", null, PROVIDERS)!!
         assertNull(line.tier)
-        assertEquals(FormatParts("AAC", lossless = false, sampleRate = 44100, bitRate = 256), line.format)
+        assertEquals(FormatParts("AAC", lossless = false, bitRate = 256), line.format)
     }
 
     @Test fun onThisDeviceTheTierIsNeverHiResWithoutAHiResOutput() {

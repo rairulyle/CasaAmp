@@ -39,6 +39,14 @@ private val mediaActions: Map<Int, suspend SelectedSpeaker.() -> Unit> = mapOf(
     KeyEvent.KEYCODE_MEDIA_REWIND to { skip(-SKIP_SECONDS) },
 )
 
+/* Every key the platform would hand to a media session if the app left it unhandled (KeyEvent.isMediaSessionKey
+   needs API 31): consumed here, so in the app none reaches this TV's own session. */
+private val mediaSessionKeys = mediaActions.keys + setOf(
+    KeyEvent.KEYCODE_HEADSETHOOK,
+    KeyEvent.KEYCODE_MEDIA_STOP,
+    KeyEvent.KEYCODE_MEDIA_RECORD,
+)
+
 class MainActivity : ComponentActivity() {
     private val session: MaSession by inject()
     private val client: MaClient by inject()
@@ -71,8 +79,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val action = mediaActions[event.keyCode] ?: return super.dispatchKeyEvent(event)
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) playback.act(action)
+        if (event.keyCode !in mediaSessionKeys) return super.dispatchKeyEvent(event)
+        val action = mediaActions[event.keyCode]
+        if (action != null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) playback.act(action)
         return true
     }
 

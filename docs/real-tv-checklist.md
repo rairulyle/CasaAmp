@@ -250,22 +250,24 @@ A reverse proxy that does not pass `/sendspin` (only if you reach Music Assistan
 
 ## 27. Sound: what this TV asks for and plays
 
-1. `adb shell am force-stop com.skullpluggery.casaamp`, open CasaAmp, and as the first play after the start, play a FLAC album at 44.1 kHz on this TV.
-2. Expected: the music starts within two seconds of pressing play, and it does not pause or show a message.
-3. Expected in the log, in this order:
+This is the first build that sends PCM through your speakers. A format mismatch would come out as full-scale noise, so keep the receiver low until step 3 says the sound is right.
+
+1. **Before the first play, turn the receiver down to a low level.**
+2. `adb shell am force-stop com.skullpluggery.casaamp`, open CasaAmp, and as the first play after the start, play a FLAC album at 44.1 kHz on this TV.
+3. Expected: clean music at the low level, starting within two seconds of pressing play, with no pause and no message. Then raise the receiver to your usual level.
+4. Failure (noise, distortion, crackle, music at the wrong speed, or anything else wrong): **turn the receiver down first.** Then, in CasaAmp's Settings, switch "Match this TV's audio output" to Off, and write down what you heard. In a debug or perf build, also copy the `CasaAmp.Output` and `CasaAmp.Speaker` `request` lines from the log.
+5. Expected in the log (debug and perf builds only, because release builds write no app log), in this order:
    - `CasaAmp.Output` `output 48000 Hz, 16 bit, fromDevice=true`
    - `CasaAmp.Speaker` `request PCM 16 bit`
    - `Sendspin.AudioPipeline` `Stream start: gen=1`
    - `Sendspin.AudioTrackSink` `AudioTrack opened: 48000Hz 2ch 16bit`
    - `Sendspin.AudioScheduler` `First audio: gen=1 setupMs=...`, with `setupMs` under 2000 and `lateDrops=0`
-4. Failure: `setupMs` over 2000, `Correction late` or `Audio loop gap` lines in the first seconds, or a pause. Note the `clock=` value of the `First audio` line, and count the `concurrent copying GC` lines from the `art` tag in the same seconds.
-5. In Music Assistant, open this TV's player and look at what it streams. Expected: PCM at 48 kHz and 16 bits for the 44.1 kHz track, so the server made the one resample. If the receiver shows the incoming format, it shows PCM 48 kHz.
-6. Set CasaAmp's volume for this TV to 80, then back to 100. Expected: no click and no gap.
-7. Turn the output matching off (debug and perf builds only):
-   `adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --ez match_output false`
-   Expected: a short break while the speaker reconnects, then the same track as FLAC. The log shows `request FLAC 24 bit` and `AudioTrack opened: 44100Hz 2ch 24bit`, which is the behaviour from before this change. Turn it back on with `--ez match_output true`, and the log shows `request PCM 16 bit` again.
-8. If a FLAC stream's decoder fails (matching off): the log shows `restarting this TV's stream: decoder failed`, and the music comes back at the same place within a few seconds with no message. A second failure within 30 seconds pauses the TV with "This TV had trouble playing this stream. Paused."
-9. If you prefer FLAC over the network at 48 kHz, Music Assistant can do it on its own: turn the matching off (step 7). Then, in Music Assistant's advanced settings for this TV's player, choose the preferred Sendspin format FLAC 48 kHz, or set the flow mode sample rate to 48000. The server then resamples to 48 kHz, and Android's mixer reduces the 24 bits to 16 itself, without dither. CasaAmp never changes these server settings.
+6. Failure: `setupMs` over 2000, `Correction late` or `Audio loop gap` lines in the first seconds, or a pause. Note the `clock=` value of the `First audio` line, and count the `concurrent copying GC` lines from the `art` tag in the same seconds.
+7. In Music Assistant, open this TV's player and look at what it streams. Expected: PCM at 48 kHz and 16 bits for the 44.1 kHz track, so the server made the one resample. If the receiver shows the incoming format, it shows PCM 48 kHz.
+8. Set CasaAmp's volume for this TV to 80, then back to 100. Expected: no click and no gap.
+9. In CasaAmp's Settings, under Theme, switch "Match this TV's audio output" to Off. Expected: a short break while the speaker reconnects, then the same track as FLAC, sounding the same. In the log: `request FLAC 24 bit` and `AudioTrack opened: 44100Hz 2ch 24bit`, the behaviour from before this change. Switch it back On: another short break, then PCM again (`request PCM 16 bit`). The setting is kept after a restart of the app.
+10. If a FLAC stream's decoder fails (matching Off): the music comes back at the same place within a few seconds with no message (log: `restarting this TV's stream: decoder failed`). A second failure within 30 seconds pauses the TV with "This TV had trouble playing this stream. Paused."
+11. If you prefer FLAC over the network at 48 kHz, Music Assistant can do it on its own. Switch the matching Off (step 9). Then, in Music Assistant's advanced settings for this TV's player, choose the preferred Sendspin format FLAC 48 kHz, or set the flow mode sample rate to 48000. The server then resamples to 48 kHz, and Android's mixer reduces the 24 bits to 16 itself, without dither. CasaAmp never changes these server settings.
 
 ## 28. Frame timing with the perf build
 

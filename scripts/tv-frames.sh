@@ -70,16 +70,21 @@ stop() {
     exit 1
 }
 
-# The screen as lines of focused|text|content-desc|left|top|right|bottom, one per node.
+DUMP=/sdcard/casaamp-route.xml
+
+# The screen as lines of focused|text|content-desc|resource-id|left|top|right|bottom, one per node. A dump that
+# fails stops the route: an old file must never stand in for the screen.
 screen() {
-    shell uiautomator dump /sdcard/casaamp-route.xml > /dev/null
-    shell cat /sdcard/casaamp-route.xml | tr -d '\r' | sed 's/<node /\n<node /g' | awk '
+    shell rm -f "$DUMP"
+    shell uiautomator dump "$DUMP" | grep -q "dumped to" || stop "the screen could not be read"
+    shell cat "$DUMP" | tr -d '\r' | sed 's/<node /\n<node /g' | awk '
         /^<node / {
             f = $0; sub(/.* focused="/, "", f); sub(/".*/, "", f)
             t = $0; sub(/.* text="/, "", t); sub(/".*/, "", t)
             d = $0; sub(/.* content-desc="/, "", d); sub(/".*/, "", d)
+            r = $0; sub(/.* resource-id="/, "", r); sub(/".*/, "", r)
             b = $0; sub(/.* bounds="\[/, "", b); sub(/\]".*/, "", b); gsub(/\]\[/, ",", b)
-            print f "|" t "|" d "|" b
+            print f "|" t "|" d "|" r "|" b
         }' | tr ',' '|'
 }
 
@@ -106,7 +111,7 @@ expect_gone() {
 # The focused node has this text or description, holds a node that has it, or is labelled by it just below.
 expect_focus() {
     screen | awk -F'|' -v want="$1" '
-        { f[NR] = $1; t[NR] = $2; d[NR] = $3; l[NR] = $4; top[NR] = $5; r[NR] = $6; b[NR] = $7 }
+        { f[NR] = $1; t[NR] = $2; d[NR] = $3; l[NR] = $5; top[NR] = $6; r[NR] = $7; b[NR] = $8 }
         END {
             for (i = 1; i <= NR; i++) if (f[i] == "true") {
                 if (t[i] == want || d[i] == want) exit 0
@@ -119,9 +124,9 @@ expect_focus() {
         }' || stop "expected focus on '$1'"
 }
 
-# The focused node is wide and at the bottom of the screen: the mini-player's track, not its buttons.
+# The focused node is the mini-player's track (its test tag), not its buttons or a track row.
 expect_focus_miniplayer() {
-    screen | awk -F'|' '$1 == "true" && $5 > 800 && $6 - $4 > 600 { found = 1 } END { exit !found }' || stop "expected focus on the mini-player's track"
+    screen | awk -F'|' '$1 == "true" && $4 == "mini-player" { found = 1 } END { exit !found }' || stop "expected focus on the mini-player's track"
 }
 
 run() {

@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,6 +53,8 @@ import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
+/* What the emulator frame route (scripts/tv-frames.sh) looks for before it presses OK. */
+const val MINI_PLAYER_TAG = "mini-player"
 private val barHeight = 80.dp
 private val artSize = 56.dp
 private val speakerMaxWidth = 240.dp
@@ -99,7 +102,7 @@ fun MiniPlayer(
         ) {
             Surface(
                 onClick = onOpen,
-                modifier = Modifier.weight(1f).height(barHeight),
+                modifier = Modifier.weight(1f).height(barHeight).testTag(MINI_PLAYER_TAG),
                 shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
                 colors = CasaFocus.colors(),
                 border = CasaFocus.border(CasaTheme.shapes.card, resting = CasaFocus.edge(CasaTheme.shapes.card)),

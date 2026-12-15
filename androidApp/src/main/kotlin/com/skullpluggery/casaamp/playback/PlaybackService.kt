@@ -13,7 +13,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import co.touchlab.kermit.Logger
 import com.google.common.util.concurrent.ListenableFuture
 import com.skullpluggery.casaamp.MainActivity
 import com.skullpluggery.casaamp.R
@@ -33,7 +32,7 @@ private const val NOTIFICATION_ID = 1
 private const val WIFI_LOCK_TAG = "CasaAmp:Playback"
 private const val NOT_IN_FOREGROUND = 0
 
-private val log = Logger.withTag("PlaybackService")
+private val log = playbackLog("Service")
 
 /* Runs while this TV is a wanted speaker. It is started as a plain service while the app is visible;
    media3 promotes it to the foreground when playback starts and keeps it there for the speaker's grace
@@ -53,6 +52,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        log.i { "service created" }
         NotificationManagerCompat.from(this).createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
                 .setName(getString(R.string.playback_channel_name))
@@ -70,7 +70,7 @@ class PlaybackService : MediaSessionService() {
         setListener(
             object : Listener {
                 override fun onForegroundServiceStartNotAllowedException() {
-                    log.w { "The system refused to put playback in the foreground; pausing" }
+                    log.w { "the system refused to put playback in the foreground" }
                     presence.refusePlayback()
                 }
             },
@@ -90,26 +90,30 @@ class PlaybackService : MediaSessionService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         lastStartId = startId
+        log.i { "service start command $startId, wanted=${presence.serviceWanted.value}" }
         if (stopWatch == null) {
             stopWatch = mainScope.launch {
-                presence.serviceWanted.collect { wanted -> if (!wanted) stopSelfResult(lastStartId) }
+                presence.serviceWanted.collect { wanted -> if (!wanted) stopUnwanted(lastStartId) }
             }
         }
-        if (!presence.serviceWanted.value) stopSelfResult(startId)
+        if (!presence.serviceWanted.value) stopUnwanted(startId)
         return START_NOT_STICKY
     }
 
     override fun onUpdateNotificationAsync(session: MediaSession, startInForegroundRequired: Boolean): ListenableFuture<Void?> =
         super.onUpdateNotificationAsync(session, startInForegroundRequired).also { update ->
-            update.addListener({ inForeground.value = isInForeground(startInForegroundRequired) }, ContextCompat.getMainExecutor(this))
+            update.addListener({ setInForeground(isInForeground(startInForegroundRequired)) }, ContextCompat.getMainExecutor(this))
         }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!localSpeaker.isPlaying.value) stopSelf()
+        val playing = localSpeaker.isPlaying.value
+        log.i { "task removed, playing=$playing" }
+        if (!playing) stopSelf()
     }
 
     override fun onDestroy() {
-        inForeground.value = false
+        log.i { "service destroyed" }
+        setInForeground(false)
         holdWifi(false)
         mainScope.cancel()
         session?.run {
@@ -120,6 +124,16 @@ class PlaybackService : MediaSessionService() {
         session = null
         NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
         super.onDestroy()
+    }
+
+    private fun stopUnwanted(startId: Int) {
+        log.i { "stopping the service: not wanted (start $startId)" }
+        stopSelfResult(startId)
+    }
+
+    private fun setInForeground(foreground: Boolean) {
+        if (inForeground.value != foreground) log.i { "service foreground=$foreground" }
+        inForeground.value = foreground
     }
 
     private fun isInForeground(requested: Boolean): Boolean =
@@ -147,7 +161,7 @@ class PlaybackService : MediaSessionService() {
             try {
                 context.startService(Intent(context, PlaybackService::class.java))
             } catch (e: IllegalStateException) {
-                log.w(e) { "The playback service could not be started" }
+                log.w { "the service could not be started: ${e::class.simpleName}" }
             }
         }
     }

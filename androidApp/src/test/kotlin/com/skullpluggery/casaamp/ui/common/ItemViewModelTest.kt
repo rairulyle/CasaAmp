@@ -2,12 +2,15 @@ package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -20,6 +23,10 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+
+private val SERVER = ServerInfo("srv", "2.10.16", 65, "Home")
+
+private fun ready(seq: Int) = SessionState.Ready(SERVER, "demo", seq, "https://music.example.com")
 
 private fun mediaItem(type: MediaType, id: String, name: String = id) = MediaItem(
     itemId = id,
@@ -72,6 +79,7 @@ private class FakeItemLibrary {
 class ItemViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val library = FakeItemLibrary()
+    private val session = MutableStateFlow<SessionState>(ready(1))
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -86,6 +94,7 @@ class ItemViewModelTest {
         artistAlbums = library::artistAlbums,
         artistTracks = library::artistTracks,
         playlistTracks = library::playlistTracks,
+        sessionState = session,
     ).also { runCurrent() }
 
     @Test
@@ -172,5 +181,25 @@ class ItemViewModelTest {
         assertEquals("Card al1", viewModel.header.value.name)
         assertEquals(MediaImage(proxyId = "proxy-al1"), viewModel.header.value.image)
         assertEquals(Loadable.Ready(sampleAlbumTracks), viewModel.tracks.value)
+    }
+
+    @Test
+    fun aFailedLoadRetriesAfterAReconnect() = runTest(dispatcher) {
+        library.albumTracksReply = { throw NotConnectedException() }
+        library.itemReply = { _, _ -> throw NotConnectedException() }
+        val viewModel = viewModel(destinationOf(MediaType.ALBUM, "al1"))
+        assertEquals(Loadable.Failed, viewModel.tracks.value)
+
+        library.albumTracksReply = { sampleAlbumTracks }
+        library.itemReply = { type, id -> mediaItem(type, id, "Full $id") }
+        session.value = ready(2)
+        advanceUntilIdle()
+        assertEquals(Loadable.Ready(sampleAlbumTracks), viewModel.tracks.value)
+        assertEquals("Full al1", viewModel.header.value.name)
+
+        session.value = ready(3)
+        advanceUntilIdle()
+        assertEquals(2, library.calls.count { it.startsWith("albumTracks") })
+        assertEquals(2, library.calls.count { it.startsWith("item") })
     }
 }

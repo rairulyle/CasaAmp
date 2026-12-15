@@ -68,7 +68,7 @@ val appModule = module {
     viewModelOf(::PlaybackViewModel)
     viewModelOf(::SettingsViewModel)
     viewModel { HomeViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
-    viewModel { LibraryViewModel(library = get<LibraryRepository>()) }
-    viewModel { SearchViewModel(library = get<LibraryRepository>()) }
-    viewModel { (destination: Destination.Item) -> ItemViewModel(destination = destination, library = get<LibraryRepository>()) }
+    viewModel { LibraryViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
+    viewModel { SearchViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
+    viewModel { (destination: Destination.Item) -> ItemViewModel(destination = destination, library = get<LibraryRepository>(), session = get<MaSession>()) }
 }

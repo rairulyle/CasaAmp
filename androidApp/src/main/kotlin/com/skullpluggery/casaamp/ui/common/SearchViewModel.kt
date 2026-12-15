@@ -8,6 +8,9 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.SearchResults
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.newConnections
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,8 +27,8 @@ data class SearchAnswer(val query: String, val results: SearchResults)
 // `attempt` makes a retry of the same text a new value.
 private data class Wanted(val text: String, val attempt: Int)
 
-class SearchViewModel(private val search: suspend (String) -> SearchResults) : ViewModel() {
-    constructor(library: LibraryRepository) : this({ library.search(it) })
+class SearchViewModel(private val search: suspend (String) -> SearchResults, sessionState: StateFlow<SessionState>) : ViewModel() {
+    constructor(library: LibraryRepository, session: MaSession) : this({ library.search(it) }, session.state)
 
     val query = TextFieldState()
 
@@ -55,6 +58,9 @@ class SearchViewModel(private val search: suspend (String) -> SearchResults) : V
                 _results.value = Loadable.Loading
                 _results.value = attempt { search(wanted.text) }?.let { Loadable.Ready(SearchAnswer(wanted.text, it)) } ?: Loadable.Failed
             }
+        }
+        viewModelScope.launch {
+            sessionState.newConnections().collect { if (_results.value == Loadable.Failed) retry() }
         }
     }
 

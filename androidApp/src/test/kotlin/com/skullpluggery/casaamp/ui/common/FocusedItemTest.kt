@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.common
 
+import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -234,5 +235,22 @@ class FocusedItemTest {
         assertEquals("album-art", playlistArtOf(listOf(bare, track))?.path)
         assertEquals("track-art", playlistArtOf(listOf(track.copy(album = null)))?.path)
         assertNull(playlistArtOf(listOf(bare)))
+    }
+
+    @Test fun aFailedPlaylistFetchIsAskedAgainLater() = runTest {
+        var fails = true
+        firstTrackArt = { if (fails) throw NotConnectedException() else image("late-art") }
+        val hero = holder()
+        val mix = item(MediaType.PLAYLIST, "Mix", art = null)
+        hero.focused(mix)
+        settle()
+        assertNull(hero.target.value)
+        fails = false
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        hero.focused(mix)
+        settle()
+        assertEquals("late-art@512", hero.target.value?.largeArt)
+        assertEquals(listOf("Mix", "Mix"), asked)
     }
 }

@@ -108,6 +108,10 @@ class ItemViewModelTest {
             viewModel.header.value,
         )
 
+        runCurrent()
+        assertEquals("Card al1", viewModel.header.value.name)
+        assertEquals(Loadable.Ready(sampleAlbumTracks), viewModel.tracks.value)
+
         advanceUntilIdle()
         assertEquals(mediaItem(MediaType.ALBUM, "al1", "Full al1"), viewModel.header.value)
     }

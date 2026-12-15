@@ -49,6 +49,7 @@ Generated from a fixed seed, so every start (and every screenshot) is the same. 
 - 6 playlists; "The Very Long Drive North" has 1,300 tracks (repeating the library), so it arrives in partial replies.
 - 5 radio stations.
 - Apart from those, every item has artwork with its own `proxy_id`, served by `/imageproxy/`.
+- Artwork is a two-colour gradient made from the item's id, except four test covers on Living Room's queue, right after the track it starts on (item 4), so Next reaches them: track 5 is pure white, track 6 pure black, track 7 hard-edged coloured rings cut by fine dark lines, track 8 a checkerboard with a bright disc and fine diagonal lines. They show how text, the background and the vinyl record cope with the extremes and with detail.
 - Home (`music/recommendations`) has 7 rows: Recently played (a mix of every kind, plus one podcast, a kind the app leaves out), Recently added albums, Random artists, Favorite playlists, Favorite radio stations, Most played tracks (`enabled_by_default` false, so the app shows it after the default rows) and Recently favorited tracks (its items call returns an empty list).
 - The search word "quill" finds something of every kind.
 
@@ -97,3 +98,16 @@ All lyric text is invented. Living Room's queue holds tracks 1 to 14 (it plays t
 - Token expiry. Any token the dev server issued is accepted after a restart (with the same token epoch) until it is revoked, and revocations are forgotten on restart.
 - Partial replies for anything but `playlist_tracks`, the outbound queue limit and the 25 s heartbeat timing beyond Ktor's own pings.
 - Server-side search ranking and caching, shuffle-aware `add`, and the per-type default when `option` is missing.
+
+## Debug switches
+
+Debug builds of the app (not release builds) have a receiver that sets the display preferences before Settings has rows for them. It is protected by the `DUMP` permission, which the adb shell holds:
+
+```sh
+adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --ez vinyl true --ez reduce_effects false
+```
+
+- `vinyl`: vinyl mode on now playing.
+- `reduce_effects`: no live blur and no background drift.
+
+Either extra may be left out. The change applies at once and is saved like a setting.

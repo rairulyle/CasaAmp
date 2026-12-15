@@ -99,6 +99,8 @@ class DevWorld(
 
     fun hasImage(proxyId: String): Boolean = library.hasImage(proxyId)
 
+    internal fun cover(proxyId: String): Cover = library.cover(proxyId)
+
     fun playMedia(queueId: String, media: JsonElement, option: String?, startItem: String?) = synchronized(lock) {
         val queue = controllable(queueId)
         val playables = mediaUris(media).flatMap(library::resolve)

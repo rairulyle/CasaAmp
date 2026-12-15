@@ -338,6 +338,17 @@ class AudioPathTest {
         assertFalse(path.outputStage().resampled)
     }
 
+    @Test fun aFloatOrWiderContainerIsNotDepthToLose() {
+        val float = AudioFormat("f32le", 44100, 32)
+        val path = path(stream(FLAC_16_44, delivered = float), local(output = OutputFormat(44100, 16, fromDevice = true)))
+        assertEquals(100, path.score)
+        assertFalse(path.outputStage().depthReduced)
+        val wider = path(stream(FLAC_16_44, delivered = AudioFormat("s24le", 44100, 24)), local(output = OutputFormat(44100, 16, fromDevice = true)))
+        assertEquals(emptyList(), wider.reasons())
+        val fromHiRes = path(stream(FLAC_24_44, delivered = float, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(44100, 16, fromDevice = true)))
+        assertEquals(listOf(OUTPUT_REDUCED_DEPTH), fromHiRes.reasons())
+    }
+
     @Test fun anUnknownOutputClaimsNothing() {
         val unknown = path(stream(), local(output = null))
         assertEquals(100, unknown.score)

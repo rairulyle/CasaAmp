@@ -1,11 +1,13 @@
 package com.skullpluggery.casaamp.ui.common
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.navigation3.runtime.NavKey
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -41,6 +43,10 @@ fun NowPlaying.hero(): Hero? {
     val small = artUrl(ArtSize.S80) ?: return null
     return Hero(key = "playing:$large", name = title, details = HeroDetails(null, listOfNotNull(subtitle.takeIf { it.isNotEmpty() })), largeArt = large, smallArt = small)
 }
+
+/* The artwork the screen's colours come from: the hero's on Home and Library, the playing track's elsewhere. */
+fun artworkInView(top: NavKey?, hero: Hero?, playing: String?): String? =
+    if (top == Destination.Home || top == Destination.Library) hero?.smallArt ?: playing else playing
 
 /* Decides the hero of Home and Library from the card under focus. Nothing happens until focus has rested on a
    card for HERO_SETTLE, so moving along a shelf loads nothing. `target` is the hero to load; `shown` follows it

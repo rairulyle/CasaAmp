@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -181,5 +182,18 @@ class FocusedItemTest {
         hero.focused(item(MediaType.PLAYLIST, "Broken", art = null))
         settle()
         assertEquals("A", hero.target.value?.name)
+    }
+
+    @Test fun theThemeFollowsTheHeroOnlyOnHomeAndLibrary() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        val shown = hero.shownAfterReady()
+        assertEquals("A@80", artworkInView(Destination.Home, shown, playing = "now@80"))
+        assertEquals("A@80", artworkInView(Destination.Library, shown, playing = "now@80"))
+        listOf(Destination.Search, Destination.Settings, Destination.NowPlaying, null).forEach {
+            assertEquals("now@80", artworkInView(it, shown, playing = "now@80"))
+        }
+        assertEquals("now@80", artworkInView(Destination.Home, null, playing = "now@80"))
     }
 }

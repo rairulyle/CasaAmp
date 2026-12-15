@@ -133,4 +133,9 @@
     <string name="settings_signed_in_as">Signed in as</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_signing_out">Signing out…</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_current">Current theme</string>
+    <string name="theme_glass_description">Frosted panels over the artwork</string>
+    <string name="theme_vinyl_description">A spinning record on now playing</string>
+    <string name="theme_material_you_description">Colours from the artwork</string>
 </resources>

@@ -134,6 +134,8 @@ class LocalSpeaker(
     private val probe: QualityProbe,
     output: StateFlow<OutputFormat?>,
     matchOutput: StateFlow<Boolean>,
+    private val ownPlaying: () -> Boolean,
+    private val now: () -> Long,
     name: () -> String,
     private val sdkInt: Int,
     scope: CoroutineScope,
@@ -150,6 +152,7 @@ class LocalSpeaker(
     private var restartPending = false
     @Volatile private var restartRequested = false
     private var lastDecision: String? = null
+    private var lastRestartMs: Long? = null
 
     val status: StateFlow<LocalSpeakerStatus> = combine(
         player.state.runningFold(Tracked(PlayerState.Disabled, false), ::track),
@@ -329,9 +332,26 @@ class LocalSpeaker(
             }
             is PlayerEvent.Warning -> if (event.code is WarningCode.DecoderFailed) {
                 probe.clear()
-                pauseFor("decoder failed", R.string.speaker_paused_decoder_failed)
+                recoverFromDecoderFailure()
             }
             is PlayerEvent.PlaybackStarted -> pausedForFocus = false
+        }
+    }
+
+    /* The module ends a stream whose decoder failed and decodes again only from the next stream/start.
+       A seek or a resume while playing reaches it as stream/clear, which it ignores once the stream has
+       ended; a pause ends the server's stream, so the resume after it sends a fresh stream/start. */
+    private suspend fun recoverFromDecoderFailure() {
+        val at = now()
+        when (decoderRecovery(at, lastRestartMs, userPaused = !ownPlaying())) {
+            DecoderRecovery.Restart -> {
+                lastRestartMs = at
+                log.i { "restarting this TV's stream: decoder failed" }
+                attempt("pause", pauseOwn)
+                attempt("resume", resumeOwn)
+            }
+            DecoderRecovery.Pause -> pauseFor("decoder failed again", R.string.speaker_paused_decoder_failed)
+            DecoderRecovery.Leave -> log.i { "decoder failed while paused by the user" }
         }
     }
 

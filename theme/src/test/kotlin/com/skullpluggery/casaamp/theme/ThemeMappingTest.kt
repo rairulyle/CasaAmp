@@ -144,14 +144,14 @@ class ThemeMappingTest {
             shapes = ThemeShapes(cardDp = 12, artDp = 20, panelDp = 32),
         )
         listOf(null, 0xFFC62828.toInt()).forEach { seed ->
-            val colors = themeColors(fourth, seed)
+            val colors = themeColors(fourth, seed?.let { artworkPalette(it) })
             listOf(colors.background, colors.surface, colors.surfaceFocused, colors.text, colors.textSecondary, colors.textTertiary,
                 colors.accent, colors.focus, colors.outline, colors.track, colors.error, colors.scrim, colors.fill, colors.fillFocused)
                 .forEach { assertTrue(it.isSpecified) }
             assertEquals(RoundedCornerShape(12.dp), ThemeLook(fourth).shapes.card)
             SurfaceKind.entries.forEach { kind -> listOf(true, false).forEach { surfaceLook(fourth.surface, kind, colors, it) } }
         }
-        assertTrue(themeColors(fourth, null).accent != themeColors(fourth, 0xFFC62828.toInt()).accent)
+        assertTrue(themeColors(fourth, null).accent != themeColors(fourth, artworkPalette(0xFFC62828.toInt())).accent)
     }
 
     @Test

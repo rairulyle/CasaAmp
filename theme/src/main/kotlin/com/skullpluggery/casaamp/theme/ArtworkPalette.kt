@@ -54,20 +54,22 @@ internal fun artworkPalette(seed: Int): ThemeColors {
     )
 }
 
-/* The seed the palette is built from; null means the theme's fallback. A fixed palette has none, so the
-   artwork never changes its colours. While the next track's artwork loads, the previous seed stays. */
-internal fun paletteSeed(palette: ThemePalette, artwork: ArtworkStatus): Int? = when (palette) {
+internal fun artworkLookPalette(pixels: IntArray): ThemeColors = artworkPalette(seedOf(pixels))
+
+/* The colours the artwork gives the theme; null means the theme's fallback. A fixed palette takes none, so the
+   artwork never changes its colours. While the next track's artwork loads, the previous colours stay. */
+internal fun artworkColors(palette: ThemePalette, artwork: ArtworkStatus): ThemeColors? = when (palette) {
     is ThemePalette.Fixed -> null
     is ThemePalette.FromArtwork -> when (artwork) {
         ArtworkStatus.None -> null
-        is ArtworkStatus.Loading -> artwork.previous?.seed
-        is ArtworkStatus.Loaded -> artwork.look.seed
+        is ArtworkStatus.Loading -> artwork.previous?.palette
+        is ArtworkStatus.Loaded -> artwork.look.palette
     }
 }
 
-internal fun ThemeSpec.paletteColors(seed: Int?): ThemeColors = when (val palette = palette) {
+internal fun ThemeSpec.paletteColors(fromArtwork: ThemeColors?): ThemeColors = when (val palette = palette) {
     is ThemePalette.Fixed -> palette.colors
-    is ThemePalette.FromArtwork -> artworkPalette(seed ?: palette.fallbackSeed)
+    is ThemePalette.FromArtwork -> fromArtwork ?: artworkPalette(palette.fallbackSeed)
 }
 
 private fun Int.withAlpha(alpha: Int) = this and 0xFFFFFF or (alpha shl 24)

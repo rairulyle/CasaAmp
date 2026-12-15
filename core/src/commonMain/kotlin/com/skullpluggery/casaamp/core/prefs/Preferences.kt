@@ -22,6 +22,7 @@ class Preferences(private val settings: Settings) {
     private val lyrics = Flag("show_lyrics", default = true)
     private val effects = Flag("reduce_effects", default = false)
     private val hiRes = Flag("hi_res_audio", default = true)
+    private val matchOutputFlag = Flag("match_output", default = true)
 
     private val chosenTheme = MutableStateFlow(settings.getString(THEME_KEY, Themes.default.id))
 
@@ -30,6 +31,7 @@ class Preferences(private val settings: Settings) {
     val showLyrics: StateFlow<Boolean> = lyrics.value
     val reduceEffects: StateFlow<Boolean> = effects.value
     val hiResAudio: StateFlow<Boolean> = hiRes.value
+    val matchOutput: StateFlow<Boolean> = matchOutputFlag.value
 
     fun setTheme(id: String) {
         settings.putString(THEME_KEY, id)
@@ -39,4 +41,5 @@ class Preferences(private val settings: Settings) {
     fun setShowLyrics(on: Boolean) = lyrics.set(on)
     fun setReduceEffects(on: Boolean) = effects.set(on)
     fun setHiResAudio(on: Boolean) = hiRes.set(on)
+    fun setMatchOutput(on: Boolean) = matchOutputFlag.set(on)
 }

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv
 
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -68,9 +69,12 @@ import org.koin.core.parameter.parametersOf
 private const val NOW_PLAYING_DIM = 0.35f
 private const val BROWSE_DIM = 0.7f
 private const val TRANSITION_MILLIS = 220
+private const val TRANSITION_OUT_MILLIS = 90
 
+/* Screens share one background, so the outgoing one would show through the incoming one's empty
+   areas: it leaves quickly while the incoming one eases in. */
 private fun fade(): ContentTransform =
-    fadeIn(tween(TRANSITION_MILLIS)) togetherWith fadeOut(tween(TRANSITION_MILLIS))
+    fadeIn(tween(TRANSITION_MILLIS, easing = LinearOutSlowInEasing)) togetherWith fadeOut(tween(TRANSITION_OUT_MILLIS))
 
 @Composable
 fun CasaAmpRoot() {

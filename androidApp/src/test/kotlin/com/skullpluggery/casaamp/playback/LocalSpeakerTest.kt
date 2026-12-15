@@ -1,5 +1,9 @@
 package com.skullpluggery.casaamp.playback
 
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
+import co.touchlab.kermit.platformLogWriter
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.NotConnectedException
@@ -447,6 +451,36 @@ class LocalSpeakerTest {
         assertTrue(h.speaker.isPlaying.value)
         h.player.state.value = PlayerState.Disabled
         assertEquals(false, h.speaker.isPlaying.value)
+    }
+
+    @Test
+    fun statusLogNeverCarriesTheTokenOrHost() {
+        val lines = mutableListOf<String>()
+        Logger.setLogWriters(
+            object : LogWriter() {
+                override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+                    lines += "$tag $message"
+                }
+            },
+        )
+        try {
+            test { h ->
+                h.speaker.setWanted(true)
+                h.ready()
+                val config = assertNotNull(h.config)
+                assertEquals("status Connecting, wire SPEC_1_0_RC2", statusLine(LocalSpeakerStatus.Connecting, config))
+                h.player.state.value = PlayerState.Connecting(1)
+                h.player.connect()
+                advanceTimeBy(9_000)
+                h.player.emit(PlayerEvent.PlaybackStopped(StopCause.Starved))
+                h.player.state.value = PlayerState.Failed(FailureCause.Unauthorized)
+            }
+        } finally {
+            Logger.setLogWriters(platformLogWriter())
+        }
+        assertTrue(lines.any { it.startsWith("CasaAmp.Speaker status Connecting, wire SPEC_1_0_RC2") }, lines.toString())
+        assertTrue(lines.any { it.endsWith("status Unavailable(notAccepted), wire SPEC_1_0_RC2") }, lines.toString())
+        assertTrue(lines.none { "token-1" in it || "music.example.com" in it }, lines.toString())
     }
 
     @Test

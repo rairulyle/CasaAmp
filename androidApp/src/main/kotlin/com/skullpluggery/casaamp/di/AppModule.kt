@@ -24,6 +24,7 @@ import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.PlaybackService
 import com.skullpluggery.casaamp.playback.PresenceDriver
 import com.skullpluggery.casaamp.playback.QualityProbe
+import com.skullpluggery.casaamp.playback.playbackLog
 import com.skullpluggery.casaamp.playback.sendspinPlayerFactory
 import com.skullpluggery.casaamp.playback.speakerName
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
@@ -57,6 +58,8 @@ import java.util.concurrent.TimeUnit
 private val sendspinHttp = named("sendspin")
 val speakerSettings = named("speaker")
 val serviceInForeground = named("serviceInForeground")
+
+private val presenceLog = playbackLog("Presence")
 
 val appModule = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
@@ -135,7 +138,8 @@ val appModule = module {
                         selected.pauseOwn()
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        presenceLog.w { "pause failed: ${e::class.simpleName}" }
                     }
                 }
             },

@@ -20,6 +20,8 @@ import kotlinx.coroutines.launch
 /* Audio can reach playing just after the app leaves the front, before media3 has published its promotion. */
 private const val PROMOTION_WAIT_MS = 2_000L
 
+private val log = playbackLog("Presence")
+
 private data class Inputs(val foreground: Boolean, val playing: Boolean, val backgroundedAt: Long, val stoppedAt: Long?)
 
 /* The service may only be started while the app is visible, so it is started when it becomes wanted
@@ -59,6 +61,13 @@ class PresenceDriver(
         .stateIn(scope, SharingStarted.Eagerly, false)
 
     init {
+        combine(foreground, presence, serviceWanted, serviceInForeground) { isForeground, current, isServiceWanted, isServiceForeground ->
+            "presence: app foreground=$isForeground, wanted=${current.wanted}, " +
+                "service wanted=$isServiceWanted, service foreground=$isServiceForeground"
+        }
+            .distinctUntilChanged()
+            .onEach { line -> log.i { line } }
+            .launchIn(scope)
         combine(serviceWanted, foreground) { wanted, isForeground -> wanted && isForeground }
             .distinctUntilChanged()
             .filter { it }
@@ -70,12 +79,18 @@ class PresenceDriver(
                 .collectLatest { (was, isPlaying) ->
                     if (was || !isPlaying || !isUnprotectedStart(foreground.value, serviceInForeground.value)) return@collectLatest
                     delay(PROMOTION_WAIT_MS)
-                    if (playing.value && isUnprotectedStart(foreground.value, serviceInForeground.value)) pauseUnprotected()
+                    if (playing.value && isUnprotectedStart(foreground.value, serviceInForeground.value)) {
+                        log.i { "pausing this TV: unprotected start, not promoted within ${PROMOTION_WAIT_MS} ms" }
+                        pauseUnprotected()
+                    }
                 }
         }
     }
 
-    fun refusePlayback() = pauseUnprotected()
+    fun refusePlayback() {
+        log.i { "pausing this TV: refused promotion" }
+        pauseUnprotected()
+    }
 
     private fun Inputs.at(time: Long) = PresenceInput(
         foreground = foreground,

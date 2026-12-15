@@ -33,9 +33,12 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.playback.defaultPlayOption
+import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.core.theme.NowPlayingStyle
+import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
@@ -366,7 +369,7 @@ private fun NowPlayingRoute(
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val quality by playback.quality.collectAsStateWithLifecycle()
-    val vinylMode by playback.vinylMode.collectAsStateWithLifecycle()
+    val theme by koinInject<Preferences>().theme.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         NowPlayingActions(
             playPause = { playback.act { playPause() } },
@@ -389,7 +392,7 @@ private fun NowPlayingRoute(
         onOpenQueue = onOpenQueue,
         onOpenSpeakers = onOpenSpeakers,
         onBack = onBack,
-        vinylMode = vinylMode,
+        vinylMode = Themes.byId(theme).nowPlaying == NowPlayingStyle.VINYL,
     )
 }
 

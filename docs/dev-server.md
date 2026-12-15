@@ -104,10 +104,10 @@ All lyric text is invented. Living Room's queue holds tracks 1 to 14 (it plays t
 Debug builds of the app (not release builds) have a receiver that sets the display preferences before Settings has rows for them. It is protected by the `DUMP` permission, which the adb shell holds:
 
 ```sh
-adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --ez vinyl true --ez reduce_effects false
+adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme vinyl --ez reduce_effects false
 ```
 
-- `vinyl`: vinyl mode on now playing.
+- `theme`: the id of the theme to use (`glass` or `vinyl`, see `core/.../core/theme/Themes.kt`). An unknown id is stored as given and draws the default theme.
 - `reduce_effects`: no live blur and no background drift.
 
 Either extra may be left out. The change applies at once and is saved like a setting.

@@ -1,22 +1,33 @@
 package com.skullpluggery.casaamp
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.di.speakerSettings
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.tv.CasaAmpRoot
 import com.skullpluggery.casaamp.ui.tv.nowplaying.SKIP_SECONDS
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
+
+private const val NOTIFICATIONS_ASKED_KEY = "notifications_asked"
 
 private val mediaActions: Map<Int, suspend SelectedSpeaker.() -> Unit> = mapOf(
     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to { playPause() },
@@ -32,7 +43,9 @@ class MainActivity : ComponentActivity() {
     private val session: MaSession by inject()
     private val client: MaClient by inject()
     private val localSpeaker: LocalSpeaker by inject()
+    private val settings: Settings by inject(speakerSettings)
     private val playback: PlaybackViewModel by viewModel()
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +53,20 @@ class MainActivity : ComponentActivity() {
             CasaAmpTheme {
                 CasaAmpRoot()
             }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                localSpeaker.isPlaying.first { it }
+                askForNotificationsOnce()
+            }
+        }
+    }
+
+    private fun askForNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || settings.getBoolean(NOTIFICATIONS_ASKED_KEY, false)) return
+        settings.putBoolean(NOTIFICATIONS_ASKED_KEY, true)
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 

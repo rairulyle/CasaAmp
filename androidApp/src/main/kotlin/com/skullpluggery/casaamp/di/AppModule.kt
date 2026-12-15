@@ -20,6 +20,7 @@ import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.playback.GainVolumeControl
 import com.skullpluggery.casaamp.playback.LocalSpeaker
+import com.skullpluggery.casaamp.playback.PlaybackService
 import com.skullpluggery.casaamp.playback.PresenceDriver
 import com.skullpluggery.casaamp.playback.QualityProbe
 import com.skullpluggery.casaamp.playback.sendspinPlayerFactory
@@ -48,7 +49,7 @@ import org.koin.dsl.module
 import java.util.concurrent.TimeUnit
 
 private val sendspinHttp = named("sendspin")
-private val speakerSettings = named("speaker")
+val speakerSettings = named("speaker")
 
 val appModule = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
@@ -113,7 +114,7 @@ val appModule = module {
             playing = get<LocalSpeaker>().isPlaying,
             now = SystemClock::elapsedRealtime,
             scope = get(),
-            startService = {},
+            startService = { PlaybackService.start(androidContext()) },
         )
     }
     viewModelOf(::ConnectViewModel)

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -31,6 +32,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -41,8 +43,10 @@ import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
@@ -57,29 +61,36 @@ private val themeDescriptions = mapOf(
 @StringRes
 internal fun themeDescription(id: String): Int? = themeDescriptions[id]
 
+/* The group's first focus callback, on attach, reports no focus: only a loss after focus was inside closes the list. */
+internal fun closesOnFocusChange(hadFocus: Boolean, hasFocus: Boolean): Boolean = hadFocus && !hasFocus
+
 @Composable
 fun ThemeSetting(
     themes: List<ThemeSpec>,
     current: String,
     onChoose: (String) -> Unit,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    initiallyOpen: Boolean = false,
 ) {
-    var open by remember { mutableStateOf(initiallyOpen) }
     val rowFocus = remember { FocusRequester() }
     val choiceFocus = remember(themes) { themes.associate { it.id to FocusRequester() } }
+    var hadFocus by remember { mutableStateOf(false) }
     LaunchedEffect(open) { if (open) choiceFocus[current]?.tryRequestFocus() }
     BackHandler(enabled = open) {
         rowFocus.requestFocus()
-        open = false
+        onOpenChange(false)
     }
     Column(
         modifier = modifier
             .background(if (open) CasaTheme.colors.fill else Color.Transparent, CasaTheme.shapes.card)
-            .onFocusChanged { if (!it.hasFocus) open = false }
+            .onFocusChanged {
+                if (closesOnFocusChange(hadFocus, it.hasFocus)) onOpenChange(false)
+                hadFocus = it.hasFocus
+            }
             .focusGroup(),
     ) {
-        ThemeRow(name = Themes.byId(current).name, open = open, onClick = { open = !open }, focus = rowFocus)
+        ThemeRow(name = Themes.byId(current).name, open = open, onClick = { onOpenChange(!open) }, focus = rowFocus)
         if (open) {
             Column(modifier = Modifier.padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
                 themes.forEach { theme ->
@@ -157,3 +168,35 @@ private fun ThemeChoice(theme: ThemeSpec, current: Boolean, onClick: () -> Unit,
         }
     }
 }
+
+@Composable
+private fun ThemeSettingPreview(spec: ThemeSpec, open: Boolean) {
+    CasaThemePreview(spec) {
+        CasaAmpTheme {
+            Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
+                ThemeSetting(
+                    themes = Themes.all,
+                    current = spec.id,
+                    onChoose = {},
+                    open = open,
+                    onOpenChange = {},
+                    modifier = Modifier.width(previewWidth),
+                )
+            }
+        }
+    }
+}
+
+private val previewWidth = 640.dp
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ThemeSettingClosedPreview() = ThemeSettingPreview(Themes.glass, open = false)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ThemeSettingOpenGlassPreview() = ThemeSettingPreview(Themes.glass, open = true)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ThemeSettingOpenMaterialYouPreview() = ThemeSettingPreview(Themes.materialYou, open = true)

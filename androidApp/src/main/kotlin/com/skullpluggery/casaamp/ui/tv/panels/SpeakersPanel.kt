@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -58,6 +59,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
+import androidx.tv.material3.Surface
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -68,9 +71,11 @@ import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
+import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.ThisTvRow
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
+import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
@@ -228,26 +233,28 @@ private fun SpeakerCard(
 }
 
 /* This TV before the server lists its player, or when it cannot be one: shown dimmed with its state,
-   focusable like an unavailable speaker, but never selected or expanded. */
+   focusable like an unavailable speaker, but never selected or expanded. Its reason can run to a few
+   lines, so the row grows with it. */
 @Composable
 private fun ThisTvCard(row: ThisTvRow, rowFocus: FocusRequester) {
-    val noActions = remember { FocusRequester() }
-    ExpandableRow(
-        expanded = false,
-        onExpandedChange = {},
-        canExpand = false,
+    Surface(
         onClick = {},
-        rowFocus = rowFocus,
-        firstActionFocus = noActions,
-        actions = {},
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = ExpandableRowHeight)
+            .focusRequester(rowFocus),
+        shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
+        colors = CasaFocus.colors(container = Color.Transparent),
+        border = CasaFocus.border(CasaSpace.cardShape),
+        scale = CasaFocus.wideScale,
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
+            modifier = Modifier.fillMaxWidth().padding(CasaSpace.small),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SpeakerIcon(group = false, tint = CasaColors.textTertiary)
-            SpeakerLabels(name = row.name, status = stringResource(row.status), available = false, isOwn = true)
+            SpeakerLabels(name = row.name, status = stringResource(row.status), available = false, isOwn = true, statusLines = Int.MAX_VALUE)
         }
     }
 }
@@ -263,7 +270,7 @@ private fun SpeakerIcon(group: Boolean, tint: Color) {
 }
 
 @Composable
-private fun RowScope.SpeakerLabels(name: String, status: String, available: Boolean, isOwn: Boolean) {
+private fun RowScope.SpeakerLabels(name: String, status: String, available: Boolean, isOwn: Boolean, statusLines: Int = 1) {
     Column(modifier = Modifier.weight(1f)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
@@ -283,7 +290,7 @@ private fun RowScope.SpeakerLabels(name: String, status: String, available: Bool
             text = status,
             style = CasaType.caption,
             color = if (available) CasaColors.textSecondary else CasaColors.textTertiary,
-            maxLines = 1,
+            maxLines = statusLines,
             overflow = TextOverflow.Ellipsis,
         )
     }

@@ -43,12 +43,13 @@ private enum class FrameArea { Content, MiniPlayer, Rail }
 val LocalClaimContentFocus = staticCompositionLocalOf<() -> Unit> { {} }
 
 /* Each destination composes its own frame, so the area that last had focus is saved with the
-   destination: coming back from Now Playing puts focus on the mini-player again. A new destination
-   starts in its content, or the mini-player when the content has nothing to focus. */
+   destination: coming back from Now Playing puts focus on the mini-player again. A destination
+   starts in its content, or the mini-player when the content has nothing to focus. `onNavigate`
+   returns whether it went anywhere. */
 @Composable
 fun BrowseFrame(
     current: Destination,
-    onNavigate: (Destination) -> Unit,
+    onNavigate: (Destination) -> Boolean,
     banner: @Composable () -> Unit,
     miniPlayer: @Composable () -> Unit,
     content: @Composable () -> Unit,
@@ -100,7 +101,7 @@ fun BrowseFrame(
             }
             SideRail(
                 current = current,
-                onNavigate = onNavigate,
+                onNavigate = { onNavigate(it) },
                 selectedFocus = railFocus,
                 modifier = Modifier.onFocusChanged { if (it.hasFocus) focusedArea = FrameArea.Rail },
             )
@@ -132,7 +133,7 @@ private fun FramePreview(reconnecting: Boolean, speakerFound: Boolean = true, pl
     CasaAmpTheme {
         BrowseFrame(
             current = Destination.Home,
-            onNavigate = {},
+            onNavigate = { false },
             banner = { ReconnectBanner(visible = reconnecting) },
             miniPlayer = {
                 MiniPlayer(

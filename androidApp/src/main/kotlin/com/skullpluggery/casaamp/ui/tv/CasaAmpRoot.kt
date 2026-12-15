@@ -91,15 +91,18 @@ private fun ConnectRoute() {
     )
 }
 
-private fun NavBackStack<NavKey>.navigate(destination: Destination) {
+/* Returns whether the back stack changed: two quick OKs must not open the same page twice. */
+private fun NavBackStack<NavKey>.navigate(destination: Destination): Boolean {
+    if (lastOrNull() == destination) return false
     val target = when (destination) {
         Destination.Home -> listOf(Destination.Home)
         Destination.Search, Destination.Library, Destination.Settings -> listOf(Destination.Home, destination)
         Destination.NowPlaying, is Destination.Item -> this + destination
     }
-    if (target == this) return
+    if (target == this) return false
     clear()
     addAll(target)
+    return true
 }
 
 private enum class Panel { Queue, Speakers }
@@ -145,7 +148,7 @@ private fun SignedInNavigation(
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
         val section = remember(destination) { backStack.railSectionOf(destination) }
-        FramedRoute(playback, section, navigate, { openPanel(Panel.Speakers, listOf(it)) }, content)
+        FramedRoute(playback, section, backStack::navigate, { openPanel(Panel.Speakers, listOf(it)) }, content)
     }
     NavDisplay(
         backStack = backStack,
@@ -177,7 +180,7 @@ private fun SignedInNavigation(
 private fun FramedRoute(
     playback: PlaybackViewModel,
     destination: Destination,
-    onNavigate: (Destination) -> Unit,
+    onNavigate: (Destination) -> Boolean,
     onOpenSpeakers: (FocusRequester) -> Unit,
     content: @Composable () -> Unit,
 ) {

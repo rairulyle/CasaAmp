@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.AudioFormat
+import com.skullpluggery.casaamp.core.model.AudioProcessing
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.players.PlayersRepository
@@ -234,6 +235,41 @@ class SelectedSpeakerTest {
         event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"shuffle_enabled\":false", "\"shuffle_enabled\":true"))
         assertEquals(2, seen.size)
         assertTrue(seen.last()!!.shuffle)
+    }
+
+    @Test fun exposesTheCurrentItemsStreamDetails() = runTest {
+        val speaker = speaker()
+        val playing = speaker.playingStream.value!!
+        assertEquals("filesystem--x", playing.details.provider)
+        assertEquals(AudioFormat("flac", 96000, 24, 2), playing.details.audioFormat)
+        assertEquals(setOf("living"), playing.speakerIds)
+    }
+
+    @Test fun aGroupedSpeakersStreamNamesItAndItsLeader() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, KITCHEN_SYNCED)
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        assertEquals(setOf("kitchen", "living"), speaker.playingStream.value?.speakerIds)
+    }
+
+    @Test fun noStreamWithoutStreamDetails() = runTest {
+        queuesJson = "[${Fixtures.PLAYING_QUEUE.replace(Fixtures.CURRENT_ITEM, Fixtures.RADIO_ITEM)}]"
+        assertNull(speaker().playingStream.value)
+    }
+
+    @Test fun streamDetailsDoNotReEmitOnUnrelatedEvents() = runTest {
+        val speaker = speaker()
+        val seen = mutableListOf<PlayingStream?>()
+        backgroundScope.launch { speaker.playingStream.collect { seen += it } }
+        runCurrent()
+        event("player_updated", "kitchen", Fixtures.KITCHEN.replace("\"volume_level\":20", "\"volume_level\":25"))
+        event("player_updated", "living", Fixtures.LIVING_ROOM.replace("\"volume_level\":35", "\"volume_level\":40"))
+        event("queue_time_updated", "living", "41.0")
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"shuffle_enabled\":false", "\"shuffle_enabled\":true"))
+        assertEquals(1, seen.size)
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"audio_format\":{", "\"audio_processing\":{},\"audio_format\":{"))
+        assertEquals(2, seen.size)
+        assertEquals(AudioProcessing(), seen.last()!!.details.audioProcessing)
     }
 
     @Test fun trackRefOnlyForTracks() = runTest {

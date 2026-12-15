@@ -22,12 +22,11 @@ fi
 
 shell() { adb -s "$serial" shell "$@"; }
 
-start() {
+in_front() {
     if ! shell dumpsys window | grep -q "mCurrentFocus=.*$package/"; then
-        echo "stopped before '$1': $package is not in front" >&2
+        echo "stopped at '$1': $package is not in front" >&2
         exit 1
     fi
-    shell dumpsys gfxinfo "$package" reset > /dev/null
 }
 
 report() {
@@ -42,12 +41,15 @@ report() {
         END { printf "%-14s %7s %9s %7s %7s %7s %9s %9s\n", leg, frames, janky, p50, p90, p99, g50, g90 }'
 }
 
-# A leg: the keys, one every KEY_PAUSE seconds, then SETTLE seconds for what they started to finish.
+# A leg: the keys, one every KEY_PAUSE seconds and each only while the app is in front, then SETTLE
+# seconds for what they started to finish.
 leg() {
     name=$1
     shift
-    start "$name"
+    in_front "$name"
+    shell dumpsys gfxinfo "$package" reset > /dev/null
     for key in "$@"; do
+        in_front "$name"
         shell input keyevent "KEYCODE_$key"
         sleep "$KEY_PAUSE"
     done
@@ -57,7 +59,8 @@ leg() {
 
 # A leg with no keys: REST seconds of what the screen draws by itself.
 rest() {
-    start "$1"
+    in_front "$1"
+    shell dumpsys gfxinfo "$package" reset > /dev/null
     sleep "$REST"
     report "$1"
 }
@@ -76,5 +79,6 @@ leg queue-open DPAD_RIGHT DPAD_RIGHT DPAD_CENTER
 leg queue-close BACK
 # The controls hide by themselves after 5 s, so the next Back leaves now playing.
 rest np-after-queue
-leg back-item BACK
-leg back-home BACK
+leg leave-np BACK
+# To Home through the rail, never with Back: Back on Home would leave the app.
+leg back-home DPAD_LEFT DPAD_CENTER

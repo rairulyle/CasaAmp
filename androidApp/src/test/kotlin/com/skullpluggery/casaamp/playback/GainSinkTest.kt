@@ -84,7 +84,6 @@ class GainSinkTest {
         val handle = sink.open(SinkFormat(48000, 1, 16))
         val chunk = byteArrayOf(0xe8.toByte(), 0x03, 0xe8.toByte(), 0x03, 0xe8.toByte(), 0x03)
         handle.write(chunk, 0, 6)
-        handle.flush()
         gain.value = 0f
         handle.flush()
         handle.write(chunk, 0, 6)

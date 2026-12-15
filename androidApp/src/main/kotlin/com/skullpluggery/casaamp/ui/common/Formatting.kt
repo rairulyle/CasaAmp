@@ -1,7 +1,7 @@
 package com.skullpluggery.casaamp.ui.common
 
-import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.playback.StreamQuality
 
 private const val SECONDS_PER_HOUR = 3600
 private const val SECONDS_PER_MINUTE = 60
@@ -15,15 +15,15 @@ fun formatTime(seconds: Double): String {
     return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$secs" else "$minutes:$secs"
 }
 
-fun qualityLabel(format: AudioFormat?): String? {
-    val codec = format?.contentType?.takeUnless { it.isBlank() || it == "?" } ?: return null
-    if (format.sampleRate <= 0 || format.bitDepth <= 0) return null
-    val kiloHertz = if (format.sampleRate % HZ_PER_KHZ == 0) {
-        (format.sampleRate / HZ_PER_KHZ).toString()
+fun qualityLabel(quality: StreamQuality?): String? {
+    val codec = quality?.codec?.takeUnless { it.isBlank() } ?: return null
+    if (quality.sampleRate <= 0 || quality.bitDepth <= 0) return null
+    val kiloHertz = if (quality.sampleRate % HZ_PER_KHZ == 0) {
+        (quality.sampleRate / HZ_PER_KHZ).toString()
     } else {
-        (format.sampleRate.toDouble() / HZ_PER_KHZ).toString()
+        (quality.sampleRate.toDouble() / HZ_PER_KHZ).toString()
     }
-    return "${codec.uppercase()} ${format.bitDepth}/$kiloHertz"
+    return "${codec.uppercase()} ${quality.bitDepth}/$kiloHertz"
 }
 
 private const val META_SEPARATOR = " · "

@@ -22,10 +22,17 @@ object CasaColors {
     val scrim = Color.Black.copy(alpha = 0.55f)
     val scrimStrong = Color.Black.copy(alpha = 0.95f)
     val panel = Color(0xFF17171D)
+    val textShade = Color.Black.copy(alpha = 0.7f)
+    val vinyl = Color(0xFF111114)
+    val vinylLabel = Color(0xFF2B2B32)
+    val metal = Color(0xFFD2D2D7)
+    val metalShadow = Color(0xFF7C7C84)
+    val metalDark = Color(0xFF26262B)
 }
 
 object CasaType {
     val hero = TextStyle(fontSize = 40.sp, lineHeight = 48.sp, fontWeight = FontWeight.SemiBold)
+    val trackTitle = TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
     val screenTitle = TextStyle(fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold)
     val rowTitle = TextStyle(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium)
     val body = TextStyle(fontSize = 16.sp, lineHeight = 24.sp)

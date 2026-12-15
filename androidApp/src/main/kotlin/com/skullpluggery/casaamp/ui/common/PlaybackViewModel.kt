@@ -14,6 +14,7 @@ import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
+import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import kotlinx.coroutines.Job
@@ -72,11 +73,16 @@ internal fun speakersBeside(rows: List<SpeakerRow>, thisTv: ThisTvRow?): List<Sp
 
 data class SpeakersView(val rows: List<SpeakerRow>, val thisTv: ThisTvRow?)
 
-class PlaybackViewModel(private val speaker: SelectedSpeaker, private val localSpeaker: LocalSpeaker) : ViewModel() {
+class PlaybackViewModel(
+    private val speaker: SelectedSpeaker,
+    private val localSpeaker: LocalSpeaker,
+    preferences: Preferences,
+) : ViewModel() {
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
     val backgroundArt: StateFlow<String?> = speaker.nowPlaying
         .map { it?.takeIf { playing -> playing.title.isNotEmpty() }?.artUrl(ArtSize.S80) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val vinylMode: StateFlow<Boolean> = preferences.vinylMode
     val selected: StateFlow<Player?> = speaker.selected
     val speakers: StateFlow<SpeakersView> =
         combine(speaker.speakerRows, localSpeaker.status, localSpeaker.name) { rows, status, name ->

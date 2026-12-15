@@ -33,6 +33,7 @@ fun Transport(
     hasQueue: Boolean,
     playPauseFocus: FocusRequester,
     up: FocusRequester,
+    right: FocusRequester,
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
@@ -52,13 +53,16 @@ fun Transport(
             size = TransportHeight,
             iconSize = playIconSize,
             onClick = onPlayPause,
-            modifier = Modifier.focusRequester(playPauseFocus),
+            modifier = Modifier.focusRequester(playPauseFocus).then(if (hasQueue) Modifier else Modifier.exitRight(right)),
         )
         if (hasQueue) {
-            TransportButton(Icons.Rounded.SkipNext, R.string.action_next, skipButtonSize, skipIconSize, onNext)
+            TransportButton(Icons.Rounded.SkipNext, R.string.action_next, skipButtonSize, skipIconSize, onNext, Modifier.exitRight(right))
         }
     }
 }
+
+/* The side buttons can sit above the row (vinyl mode), outside the beam the focus search follows by itself. */
+private fun Modifier.exitRight(target: FocusRequester) = focusProperties { right = target }
 
 @Composable
 private fun TransportButton(

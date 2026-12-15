@@ -40,7 +40,7 @@ import kotlinx.coroutines.delay
 const val SKIP_SECONDS = 10
 private const val TICK_MILLIS = 250L
 private const val SKIP_REPEAT_MILLIS = 300L
-private val barHeight = 24.dp
+val ProgressBarHeight = 24.dp
 private val trackHeight = 4.dp
 private val trackHeightFocused = 8.dp
 private val thumbRadius = 8.dp
@@ -72,7 +72,7 @@ fun ProgressBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(barHeight)
+            .height(ProgressBarHeight)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

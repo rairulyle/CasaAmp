@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.model
 
+import com.skullpluggery.casaamp.core.audio.OutputFormat
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -49,7 +50,7 @@ data class AudioFormat(
     val channels: Int = 2,
 )
 
-data class StreamQualityInfo(val codec: String, val sampleRate: Int, val bitDepth: Int)
+data class StreamQualityInfo(val codec: String, val sampleRate: Int, val bitDepth: Int, val output: OutputFormat? = null)
 
 @Serializable
 data class Metadata(

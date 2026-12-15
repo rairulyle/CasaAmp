@@ -1,6 +1,8 @@
 package com.skullpluggery.casaamp.playback
 
 import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.audio.SpeakerCodec
+import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import io.music_assistant.sendspin.api.AudioCodec
 import io.music_assistant.sendspin.api.SampleRateRange
 import io.music_assistant.sendspin.api.WireVersion
@@ -18,8 +20,9 @@ class SpeakerConfigTest {
         token = "token-1",
         serverVersion = "2.10.16",
         name = "Living Room TV",
-        sdkInt = 34,
+        request = SpeakerRequest(SpeakerCodec.FLAC, bitDepth = 24, sampleRates = listOf(48_000, 44_100)),
     )
+    private val pcmOnly = SpeakerRequest(SpeakerCodec.PCM, bitDepth = 16, sampleRates = listOf(48_000))
 
     private fun configOf(inputs: SpeakerInputs) = buildConfig(inputs, endpointFor(inputs, null), volume)
 
@@ -36,21 +39,33 @@ class SpeakerConfigTest {
     }
 
     @Test
-    fun bitDepth24FromApi31() {
-        assertEquals(16, configOf(inputs.copy(sdkInt = 30)).bitDepth)
-        assertEquals(24, configOf(inputs.copy(sdkInt = 31)).bitDepth)
+    fun theRequestedBitDepthIsAdvertised() {
+        assertEquals(24, configOf(inputs).bitDepth)
+        assertEquals(16, configOf(inputs.copy(request = inputs.request.copy(bitDepth = 16))).bitDepth)
     }
 
     @Test
-    fun advertisesStandardRatesOnly() {
+    fun flacIsAdvertisedAtTheStandardRates() {
         assertEquals(SampleRateRange.STANDARD, configOf(inputs).sampleRates)
-        assertEquals(SampleRateRange.STANDARD, configOf(inputs.copy(sdkInt = 30)).sampleRates)
+    }
+
+    @Test
+    fun pcmOnlyAdvertisesNoCodecSoOnlyTheGuaranteedPcmFormatRemains() {
+        val config = configOf(inputs.copy(request = pcmOnly))
+        assertEquals(emptyList(), config.codecPreference)
+        assertEquals(16, config.bitDepth)
+        assertEquals(SampleRateRange.STANDARD, config.sampleRates)
+    }
+
+    @Test
+    fun opusIsNeverAdvertised() {
+        listOf(inputs, inputs.copy(request = pcmOnly)).forEach { assertFalse(AudioCodec.OPUS in configOf(it).codecPreference) }
     }
 
     @Test
     fun endpointIsReusedWhenNothingChanged() {
         val first = endpointFor(inputs, null)
-        assertSame(first, endpointFor(inputs.copy(name = "Den", sdkInt = 30), first))
+        assertSame(first, endpointFor(inputs.copy(name = "Den", request = pcmOnly), first))
         assertSame(first, endpointFor(inputs.copy(serverVersion = "2.10.20"), first))
     }
 

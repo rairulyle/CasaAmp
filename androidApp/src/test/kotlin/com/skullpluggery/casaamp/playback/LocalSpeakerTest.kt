@@ -8,6 +8,7 @@ import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.session.SessionState
 import io.music_assistant.sendspin.api.AudioCodec
@@ -94,6 +95,8 @@ private class Harness(scope: TestScope) {
     val calls = mutableListOf<String>()
     var failPause = false
     val probe = QualityProbe(FakeDecoders())
+    val output = MutableStateFlow<OutputFormat?>(null)
+    val matchOutput = MutableStateFlow(true)
     lateinit var player: FakePlayer
     val speaker = LocalSpeaker(
         session = session,
@@ -108,6 +111,8 @@ private class Harness(scope: TestScope) {
         resumeOwn = { calls += "resume" },
         volume = GainVolumeControl(MapSettings()),
         probe = probe,
+        output = output,
+        matchOutput = matchOutput,
         name = { "Living Room TV" },
         sdkInt = 34,
         scope = scope.backgroundScope,
@@ -482,6 +487,40 @@ class LocalSpeakerTest {
         assertEquals(StreamQualityInfo("FLAC", 48000, 24), h.speaker.quality.value)
         h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
         assertNull(h.speaker.quality.value)
+    }
+
+    @Test
+    fun theDetectedOutputChoosesTheRequest() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        assertEquals(listOf(AudioCodec.FLAC), assertNotNull(h.config).codecPreference)
+        assertEquals(24, assertNotNull(h.config).bitDepth)
+        h.output.value = OutputFormat(48_000, 16, verified = true)
+        assertEquals(emptyList(), assertNotNull(h.config).codecPreference)
+        assertEquals(16, assertNotNull(h.config).bitDepth)
+        h.matchOutput.value = false
+        assertEquals(listOf(AudioCodec.FLAC), assertNotNull(h.config).codecPreference)
+        assertEquals(24, assertNotNull(h.config).bitDepth)
+    }
+
+    @Test
+    fun anOutputChangeThatAsksForTheSameKeepsTheConfig() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        val before = h.player.history.size
+        h.output.value = OutputFormat(48_000, 24, verified = true)
+        h.output.value = OutputFormat(44_100, null, verified = false)
+        assertEquals(before, h.player.history.size)
+    }
+
+    @Test
+    fun qualityCarriesTheDetectedOutput() = test { h ->
+        val output = OutputFormat(48_000, 16, verified = true)
+        h.output.value = output
+        h.probe.create(AudioCodec.PCM).configure(AudioFormatSpec(AudioCodec.PCM, 2, 48000, 16), null)
+        assertEquals(StreamQualityInfo("PCM", 48000, 16, output), h.speaker.quality.value)
+        h.output.value = null
+        assertEquals(StreamQualityInfo("PCM", 48000, 16, null), h.speaker.quality.value)
     }
 
     @Test

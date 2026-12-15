@@ -2,6 +2,9 @@ package com.skullpluggery.casaamp.playback
 
 import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.SpeakerRequest
+import com.skullpluggery.casaamp.core.audio.requestFor
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -32,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -128,6 +132,8 @@ class LocalSpeaker(
     private val resumeOwn: suspend () -> Unit,
     private val volume: VolumeControl,
     private val probe: QualityProbe,
+    output: StateFlow<OutputFormat?>,
+    matchOutput: StateFlow<Boolean>,
     name: () -> String,
     private val sdkInt: Int,
     scope: CoroutineScope,
@@ -158,7 +164,12 @@ class LocalSpeaker(
         }
     }.stateIn(scope, SharingStarted.Eagerly, LocalSpeakerStatus.Off)
 
-    val quality: StateFlow<StreamQualityInfo?> = probe.quality
+    val quality: StateFlow<StreamQualityInfo?> = combine(probe.quality, output) { stream, out -> stream?.copy(output = out) }
+        .stateIn(scope, SharingStarted.Eagerly, probe.quality.value?.copy(output = output.value))
+
+    private val request: Flow<SpeakerRequest> = combine(output, matchOutput) { out, match ->
+        requestFor(out, canPlay24Bit = sdkInt >= HI_RES_MIN_SDK, matchOutput = match)
+    }.distinctUntilChanged().onEach { log.i { "request ${it.codec} ${it.bitDepth} bit at ${it.sampleRates.joinToString("/")} Hz" } }
 
     val isPlaying: StateFlow<Boolean> = player.state.map(::isPlaying).stateIn(scope, SharingStarted.Eagerly, false)
 
@@ -169,9 +180,8 @@ class LocalSpeaker(
 
     init {
         scope.launch {
-            combine(session, wanted, retries) { state, isWanted, _ -> state to isWanted }.collectLatest { (state, isWanted) ->
-                apply(state, isWanted)
-            }
+            combine(session, wanted, request, retries) { state, isWanted, asked, _ -> Triple(state, isWanted, asked) }
+                .collectLatest { (state, isWanted, asked) -> apply(state, isWanted, asked) }
         }
         scope.launch {
             player.state.map { (it as? PlayerState.Connected)?.playerId }.distinctUntilChanged().collectLatest { playerId ->
@@ -203,7 +213,7 @@ class LocalSpeaker(
         }
     }
 
-    private suspend fun apply(state: SessionState, isWanted: Boolean) {
+    private suspend fun apply(state: SessionState, isWanted: Boolean, request: SpeakerRequest) {
         when (state) {
             is SessionState.SignedOut -> {
                 endpoint = null
@@ -218,7 +228,7 @@ class LocalSpeaker(
             is SessionState.Ready -> {
                 val supported = isServerSupported(state.server)
                 serverUnsupported.value = !supported
-                val inputs = if (supported && isWanted) inputsFor(state) else null
+                val inputs = if (supported && isWanted) inputsFor(state, request) else null
                 if (inputs == null) {
                     config.value = null
                     decided(
@@ -249,10 +259,10 @@ class LocalSpeaker(
         log.i { decision }
     }
 
-    private fun inputsFor(state: SessionState.Ready): SpeakerInputs? {
+    private fun inputsFor(state: SessionState.Ready, request: SpeakerRequest): SpeakerInputs? {
         val url = ServerAddress.parse(state.baseUrl)?.sendspinUrl ?: return null
         val token = token() ?: return null
-        return SpeakerInputs(url, token, state.server.serverVersion, name.value, sdkInt)
+        return SpeakerInputs(url, token, state.server.serverVersion, name.value, request)
     }
 
     /* A failed player only leaves that state when it sees its config go away and come back, so the

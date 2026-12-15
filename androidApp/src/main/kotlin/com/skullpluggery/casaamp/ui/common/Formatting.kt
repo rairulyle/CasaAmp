@@ -43,3 +43,9 @@ fun playlistMetaLine(tracks: List<MediaItem>?, trackCount: (Int) -> String): Str
 
 fun artistMetaLine(albums: List<MediaItem>?, albumCount: (Int) -> String): String =
     albums?.size?.takeIf { it > 0 }?.let(albumCount).orEmpty()
+
+/* The index of each track that starts a new disc, with that disc's number; the first disc has no break. */
+fun discStarts(tracks: List<MediaItem>): Map<Int, Int> =
+    tracks.zipWithNext().withIndex()
+        .filter { (_, pair) -> pair.first.discNumber != pair.second.discNumber }
+        .associate { (index, pair) -> index + 1 to pair.second.discNumber }

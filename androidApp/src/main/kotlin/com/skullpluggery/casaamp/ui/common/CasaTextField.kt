@@ -47,10 +47,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.focusRing
 import kotlinx.coroutines.launch
 
@@ -121,8 +121,8 @@ fun CasaTextField(
             else -> false
         }
     }
-        .focusRing(CasaSpace.cardShape, CasaFocus.FOCUSED_SCALE_WIDE)
-        .background(if (focused) CasaColors.glassFocused else CasaColors.glass, CasaSpace.cardShape)
+        .focusRing(CasaTheme.shapes.card, CasaFocus.FOCUSED_SCALE_WIDE)
+        .background(if (focused) CasaTheme.colors.fillFocused else CasaTheme.colors.fill, CasaTheme.shapes.card)
     val decorator = TextFieldDecorator { innerTextField ->
         Row(
             modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
@@ -133,22 +133,22 @@ fun CasaTextField(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = if (focused) CasaColors.text else CasaColors.textSecondary,
+                    tint = if (focused) CasaTheme.colors.text else CasaTheme.colors.textSecondary,
                     modifier = Modifier.size(leadingIconSize),
                 )
             }
             Box(modifier = Modifier.weight(1f)) {
                 if (placeholder != null && state.text.isEmpty()) {
-                    Text(text = placeholder, style = CasaType.rowTitle, color = CasaColors.textTertiary, maxLines = 1)
+                    Text(text = placeholder, style = CasaType.rowTitle, color = CasaTheme.colors.textTertiary, maxLines = 1)
                 }
                 innerTextField()
             }
         }
     }
-    val textStyle = CasaType.rowTitle.copy(color = CasaColors.text)
-    val cursor = SolidColor(CasaColors.text)
+    val textStyle = CasaType.rowTitle.copy(color = CasaTheme.colors.text)
+    val cursor = SolidColor(CasaTheme.colors.text)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-        if (label != null) Text(text = label, style = CasaType.caption, color = CasaColors.textSecondary)
+        if (label != null) Text(text = label, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
         if (keyboardType == KeyboardType.Password) {
             BasicSecureTextField(
                 state = state,

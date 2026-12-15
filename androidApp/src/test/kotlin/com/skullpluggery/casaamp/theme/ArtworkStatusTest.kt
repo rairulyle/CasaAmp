@@ -1,4 +1,4 @@
-package com.skullpluggery.casaamp.ui.common.effects
+package com.skullpluggery.casaamp.theme
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageBitmapConfig

@@ -41,6 +41,8 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.SearchResults
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaTextField
@@ -56,8 +58,6 @@ import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.launch
 
@@ -210,7 +210,7 @@ private val previewResults = SearchResults(
 @Composable
 private fun SearchPreview(text: String, results: Loadable<SearchAnswer>?) {
     CasaAmpTheme {
-        Box(modifier = Modifier.fillMaxSize().background(CasaColors.background).padding(CasaSpace.edgeHorizontal)) {
+        Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
             SearchScreen(query = TextFieldState(text), results = results, shown = null, baseUrl = "", onItem = {}, onSearchNow = {}, onRetry = {})
         }
     }

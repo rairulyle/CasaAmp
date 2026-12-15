@@ -19,10 +19,10 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
 private val pillIconSize = 18.dp
 
@@ -44,9 +44,9 @@ fun CasaIconButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.then(repeats).size(size),
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
         colors = CasaFocus.colors(),
-        border = CasaFocus.border(CasaSpace.pillShape),
+        border = CasaFocus.border(CasaTheme.shapes.pill),
         scale = CasaFocus.scale,
     ) {
         Icon(
@@ -72,12 +72,12 @@ fun CasaPill(
     Surface(
         onClick = onClick,
         modifier = if (selected == null) modifier else modifier.semantics { this.selected = selected },
-        shape = ClickableSurfaceDefaults.shape(CasaSpace.pillShape),
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
         colors = when (selected) {
             null, true -> CasaFocus.colors()
-            false -> CasaFocus.colors(container = Color.Transparent, content = CasaColors.textSecondary)
+            false -> CasaFocus.colors(container = Color.Transparent, content = CasaTheme.colors.textSecondary)
         },
-        border = CasaFocus.border(CasaSpace.pillShape),
+        border = CasaFocus.border(CasaTheme.shapes.pill),
         scale = CasaFocus.scale,
     ) {
         Row(

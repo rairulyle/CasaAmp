@@ -9,7 +9,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +36,9 @@ import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
-import com.skullpluggery.casaamp.core.theme.NowPlayingStyle
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
@@ -48,13 +48,7 @@ import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.shownMessage
-import com.skullpluggery.casaamp.ui.common.effects.ArtBackground
-import com.skullpluggery.casaamp.ui.common.effects.LocalArtwork
-import com.skullpluggery.casaamp.ui.common.effects.LocalEffects
-import com.skullpluggery.casaamp.ui.common.effects.LocalGlassSource
-import com.skullpluggery.casaamp.ui.common.effects.glassSource
-import com.skullpluggery.casaamp.ui.common.effects.rememberArtwork
-import com.skullpluggery.casaamp.ui.common.effects.rememberGlassSource
+import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
@@ -89,12 +83,20 @@ private fun fade(): ContentTransform =
 
 @Composable
 fun CasaAmpRoot() {
-    val session = koinInject<MaSession>()
-    val state by session.state.collectAsStateWithLifecycle()
-    Surface(modifier = Modifier.fillMaxSize(), colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
-        /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
-           provider, which clears every entry's ViewModels: nothing browsed survives into the next session. */
-        if (state is SessionState.SignedOut) ConnectRoute() else SignedInRoot()
+    val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
+    val preferences = koinInject<Preferences>()
+    val themeId by preferences.theme.collectAsStateWithLifecycle()
+    val reduceEffects by preferences.reduceEffects.collectAsStateWithLifecycle()
+    val artUrl by koinViewModel<PlaybackViewModel>().backgroundArt.collectAsStateWithLifecycle()
+    val signedOut = state is SessionState.SignedOut
+    CasaTheme(spec = Themes.byId(themeId), artUrl = artUrl.takeUnless { signedOut }, reduceEffects = reduceEffects) {
+        CasaAmpTheme {
+            Surface(modifier = Modifier.fillMaxSize(), colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
+                /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
+                   provider, which clears every entry's ViewModels: nothing browsed survives into the next session. */
+                if (signedOut) ConnectRoute() else SignedInRoot()
+            }
+        }
     }
 }
 
@@ -152,37 +154,21 @@ private fun SignedInRoot() {
         }
     }
     val backStack = rememberNavBackStack(Destination.Home)
-    val glass = rememberGlassSource()
-    val artUrl by playback.backgroundArt.collectAsStateWithLifecycle()
-    // The one background behind every signed-in screen: frames, screens and the rail draw none of their own.
-    CompositionLocalProvider(LocalArtwork provides rememberArtwork(artUrl)) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            BackgroundRoute(backStack, hasArtwork = artUrl != null, panelOpen = panel != null, Modifier.glassSource(glass, LocalEffects.current.blur))
-            CompositionLocalProvider(LocalGlassSource provides glass) {
-                SignedInNavigation(backStack, playback, panelOpen = panel != null, openPanel = openPanel)
-                QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
-                SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
-            }
-        }
+    // The one backdrop behind every signed-in screen: frames, screens and the rail draw none of their own.
+    Box(modifier = Modifier.fillMaxSize()) {
+        val top = backStack.lastOrNull()
+        ThemedBackdrop(dim = backgroundDim(top), drifting = backgroundDrifts(top, panelOpen = panel != null))
+        SignedInNavigation(backStack, playback, panelOpen = panel != null, openPanel = openPanel)
+        QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
+        SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
     }
 }
 
 internal fun backgroundDim(top: NavKey?): Float = if (top == Destination.NowPlaying) NOW_PLAYING_DIM else BROWSE_DIM
 
-/* Drifting redraws the screen and re-blurs any glass over it, so it runs only where the artwork is the
-   point: now playing, with artwork, and no panel over it. */
-internal fun backgroundDrifts(top: NavKey?, hasArtwork: Boolean, panelOpen: Boolean, motion: Boolean): Boolean =
-    motion && top == Destination.NowPlaying && hasArtwork && !panelOpen
-
-@Composable
-private fun BackgroundRoute(backStack: NavBackStack<NavKey>, hasArtwork: Boolean, panelOpen: Boolean, modifier: Modifier) {
-    val top = backStack.lastOrNull()
-    ArtBackground(
-        dim = backgroundDim(top),
-        drifting = backgroundDrifts(top, hasArtwork = hasArtwork, panelOpen = panelOpen, motion = LocalEffects.current.motion),
-        modifier = modifier,
-    )
-}
+/* Drifting redraws the screen and re-blurs any glass over it, so it is asked for only where the artwork
+   is the point: now playing, with no panel over it. */
+internal fun backgroundDrifts(top: NavKey?, panelOpen: Boolean): Boolean = top == Destination.NowPlaying && !panelOpen
 
 @Composable
 private fun SignedInNavigation(
@@ -369,7 +355,6 @@ private fun NowPlayingRoute(
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val quality by playback.quality.collectAsStateWithLifecycle()
-    val theme by koinInject<Preferences>().theme.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         NowPlayingActions(
             playPause = { playback.act { playPause() } },
@@ -392,7 +377,6 @@ private fun NowPlayingRoute(
         onOpenQueue = onOpenQueue,
         onOpenSpeakers = onOpenSpeakers,
         onBack = onBack,
-        vinylMode = Themes.byId(theme).nowPlaying == NowPlayingStyle.VINYL,
     )
 }
 

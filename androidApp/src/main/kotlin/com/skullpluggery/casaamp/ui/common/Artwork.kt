@@ -21,18 +21,18 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
+import com.skullpluggery.casaamp.theme.CasaTheme
 
 @Composable
 fun Artwork(url: String?, modifier: Modifier, shape: Shape) {
     val context = LocalContext.current
     var loaded by remember(url) { mutableStateOf(false) }
-    Box(modifier = modifier.clip(shape).background(CasaColors.glass), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.clip(shape).background(CasaTheme.colors.fill), contentAlignment = Alignment.Center) {
         if (!loaded) {
             Icon(
                 imageVector = Icons.Rounded.MusicNote,
                 contentDescription = null,
-                tint = CasaColors.textTertiary,
+                tint = CasaTheme.colors.textTertiary,
                 modifier = Modifier.fillMaxSize(0.4f),
             )
         }

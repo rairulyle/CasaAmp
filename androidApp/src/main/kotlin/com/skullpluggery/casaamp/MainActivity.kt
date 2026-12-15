@@ -8,25 +8,17 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
-import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.di.speakerSettings
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
-import com.skullpluggery.casaamp.ui.common.effects.LocalEffects
-import com.skullpluggery.casaamp.ui.common.effects.effectsFor
-import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.tv.CasaAmpRoot
 import com.skullpluggery.casaamp.ui.tv.nowplaying.SKIP_SECONDS
 import kotlinx.coroutines.flow.first
@@ -59,21 +51,12 @@ class MainActivity : ComponentActivity() {
     private val client: MaClient by inject()
     private val localSpeaker: LocalSpeaker by inject()
     private val settings: Settings by inject(speakerSettings)
-    private val preferences: Preferences by inject()
     private val playback: PlaybackViewModel by viewModel()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            val reduceEffects by preferences.reduceEffects.collectAsStateWithLifecycle()
-            val effects = remember(reduceEffects) { effectsFor(Build.VERSION.SDK_INT, reduceEffects) }
-            CompositionLocalProvider(LocalEffects provides effects) {
-                CasaAmpTheme {
-                    CasaAmpRoot()
-                }
-            }
-        }
+        setContent { CasaAmpRoot() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 localSpeaker.isPlaying.first { it }

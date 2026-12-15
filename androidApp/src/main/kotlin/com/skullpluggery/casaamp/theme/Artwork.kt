@@ -1,4 +1,4 @@
-package com.skullpluggery.casaamp.ui.common.effects
+package com.skullpluggery.casaamp.theme
 
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -26,10 +26,10 @@ private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.45f, right = 0.9f
 
 /* What one load of a track's small artwork gives the screens. */
 @Immutable
-class ArtworkLook(val backdrop: ImageBitmap, val textLuminance: Float)
+internal class ArtworkLook(val backdrop: ImageBitmap, val textLuminance: Float)
 
 @Immutable
-sealed interface ArtworkStatus {
+internal sealed interface ArtworkStatus {
     /* No artwork, or it failed to load. */
     data object None : ArtworkStatus
 
@@ -54,13 +54,13 @@ internal val ArtworkStatus.backdrop: ImageBitmap?
         is ArtworkStatus.Loaded -> look.backdrop
     }
 
-val LocalArtwork = compositionLocalOf<ArtworkStatus> { ArtworkStatus.None }
+internal val LocalArtwork = compositionLocalOf<ArtworkStatus> { ArtworkStatus.None }
 
 /* One request per track for the small artwork. Its pixels give both the softened backdrop and the
    brightness behind the title block, read before softening: blurred, a detailed cover's bright bands
    would average away. */
 @Composable
-fun rememberArtwork(artUrl: String?): ArtworkStatus {
+internal fun rememberArtwork(artUrl: String?): ArtworkStatus {
     val context = LocalContext.current
     var latest by remember { mutableStateOf<ArtworkReading?>(null) }
     LaunchedEffect(artUrl) {

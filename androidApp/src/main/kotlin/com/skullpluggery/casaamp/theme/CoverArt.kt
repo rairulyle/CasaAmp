@@ -1,4 +1,4 @@
-package com.skullpluggery.casaamp.ui.tv.nowplaying
+package com.skullpluggery.casaamp.theme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -15,24 +15,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.tv.material3.Icon
 import coil3.compose.AsyncImage
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.skullpluggery.casaamp.ui.common.effects.ArtBackdrop
-import com.skullpluggery.casaamp.ui.common.effects.WithPreviewArt
-import com.skullpluggery.casaamp.ui.common.effects.previewArt
-import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 
 private const val SOLID_TO_RIGHT = 0.5f
 private const val GONE_TO_RIGHT = 0.98f
@@ -44,7 +40,8 @@ private const val FADE_STOPS = 8
 /* The artwork with no edges: it fades out toward the right and the bottom into the background. Drawn
    into its own layer once, so the fade costs nothing per frame. */
 @Composable
-fun CoverArt(artUrl: String?, modifier: Modifier = Modifier) {
+internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier) {
+    val colors = CasaTheme.colors
     Box(
         modifier = modifier
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
@@ -60,11 +57,11 @@ fun CoverArt(artUrl: String?, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         if (artUrl == null) {
-            Box(modifier = Modifier.fillMaxSize().background(CasaColors.glass))
-            Icon(
+            Box(modifier = Modifier.fillMaxSize().background(colors.fill))
+            Image(
                 imageVector = Icons.Rounded.MusicNote,
                 contentDescription = null,
-                tint = CasaColors.textTertiary,
+                colorFilter = ColorFilter.tint(colors.textTertiary),
                 modifier = Modifier.fillMaxSize(PLACEHOLDER_ICON_FRACTION),
             )
         } else {
@@ -96,10 +93,10 @@ private fun easedFade(solid: Float, gone: Float): Array<Pair<Float, Color>> = Ar
 }
 
 @Composable
-private fun CoverArtPreview(artUrl: String?) = CasaAmpTheme {
+private fun CoverArtPreview(artUrl: String?) = CasaThemePreview {
     Box(modifier = Modifier.fillMaxSize()) {
         ArtBackdrop(art = previewArt(0xF97316, 0x1E1B4B), dim = 0.35f)
-        WithPreviewArt { CoverArt(artUrl = artUrl, modifier = Modifier.fillMaxHeight().fillMaxWidth(0.52f)) }
+        CoverArt(artUrl = artUrl, modifier = Modifier.fillMaxHeight().fillMaxWidth(0.52f))
     }
 }
 

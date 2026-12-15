@@ -41,13 +41,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.ui.common.effects.ArtBackdrop
-import com.skullpluggery.casaamp.ui.common.effects.GlassSurface
-import com.skullpluggery.casaamp.ui.common.effects.previewArt
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaThemePreview
+import com.skullpluggery.casaamp.theme.SurfaceKind
+import com.skullpluggery.casaamp.theme.ThemedBackdrop
+import com.skullpluggery.casaamp.theme.ThemedSurface
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
 private const val WIDTH_FRACTION = 0.4f
 private const val SLIDE_MILLIS = 240
@@ -71,8 +72,9 @@ fun SidePanel(
         exit = fadeOut(tween(SLIDE_MILLIS)),
         modifier = modifier.fillMaxSize(),
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(CasaColors.scrim)) {
-            GlassSurface(
+        Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.scrim)) {
+            ThemedSurface(
+                kind = SurfaceKind.PANEL,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
@@ -81,7 +83,6 @@ fun SidePanel(
                         enter = slideInHorizontally(tween(SLIDE_MILLIS)) { it },
                         exit = slideOutHorizontally(tween(SLIDE_MILLIS)) { it },
                     ),
-                shape = CasaSpace.panelShape,
             ) {
                 Column(
                     modifier = Modifier
@@ -112,12 +113,12 @@ private fun PanelHeader(title: String, subtitle: String?, action: @Composable Ro
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = CasaType.screenTitle, color = CasaColors.text, maxLines = 1)
+            Text(text = title, style = CasaType.screenTitle, color = CasaTheme.colors.text, maxLines = 1)
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = CasaType.caption,
-                    color = CasaColors.textSecondary,
+                    color = CasaTheme.colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -152,7 +153,7 @@ fun PanelMessage(text: String, focus: FocusRequester, modifier: Modifier = Modif
     Text(
         text = text,
         style = CasaType.body,
-        color = CasaColors.textSecondary,
+        color = CasaTheme.colors.textSecondary,
         modifier = modifier
             .padding(horizontal = CasaSpace.small, vertical = CasaSpace.medium)
             .focusRequester(focus)
@@ -163,11 +164,13 @@ fun PanelMessage(text: String, focus: FocusRequester, modifier: Modifier = Modif
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SidePanelPreview() {
-    CasaAmpTheme {
-        Box(modifier = Modifier.fillMaxSize()) {
-            ArtBackdrop(art = previewArt(0xF97316, 0x312E81), dim = 0.35f)
-            SidePanel(visible = true, title = "Queue", subtitle = "14 items", onClose = {}) {
-                PanelMessage(text = "The queue is empty.", focus = remember { FocusRequester() })
+    CasaThemePreview {
+        CasaAmpTheme {
+            Box(modifier = Modifier.fillMaxSize()) {
+                ThemedBackdrop(dim = 0.35f, drifting = false)
+                SidePanel(visible = true, title = "Queue", subtitle = "14 items", onClose = {}) {
+                    PanelMessage(text = "The queue is empty.", focus = remember { FocusRequester() })
+                }
             }
         }
     }

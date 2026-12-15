@@ -57,7 +57,7 @@ fun SettingToggle(label: String, on: Boolean, onToggle: (Boolean) -> Unit, modif
         scale = CasaFocus.wideScale,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
+            modifier = Modifier.heightIn(min = ExpandableRowHeight).padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
             verticalAlignment = Alignment.CenterVertically,
         ) {

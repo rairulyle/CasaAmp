@@ -44,6 +44,7 @@ import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.TrackActions
+import com.skullpluggery.casaamp.ui.common.shownMessage
 import com.skullpluggery.casaamp.ui.common.effects.ArtBackground
 import com.skullpluggery.casaamp.ui.common.effects.LocalEffects
 import com.skullpluggery.casaamp.ui.common.effects.LocalGlassSource
@@ -237,7 +238,7 @@ private fun FramedRoute(
                 nowPlaying = nowPlaying,
                 speaker = speaker,
                 noSpeaker = noSpeaker,
-                message = message,
+                message = shownMessage(message, reconnecting = state is SessionState.Connecting),
                 onOpen = { onNavigate(Destination.NowPlaying) },
                 onPlayPause = { playback.act { playPause() } },
                 onOpenSpeakers = onOpenSpeakers,
@@ -377,7 +378,7 @@ private fun NowPlayingRoute(
         state = nowPlaying,
         quality = quality,
         noSpeaker = noSpeaker,
-        message = message,
+        message = shownMessage(message, reconnecting = state is SessionState.Connecting),
         reconnecting = state is SessionState.Connecting,
         position = playback::position,
         actions = actions,

@@ -18,7 +18,10 @@ import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -104,6 +107,10 @@ class PlaybackViewModel(
     val message: StateFlow<PlaybackMessage?> = _message.asStateFlow()
     private var messageTimer: Job? = null
 
+    /* How each play the user asked for here was started, once the speaker accepted it. */
+    private val _played = MutableSharedFlow<PlayOption>(extraBufferCapacity = 1)
+    val played: SharedFlow<PlayOption> = _played.asSharedFlow()
+
     init {
         viewModelScope.launch { localSpeaker.stopMessages.collect { show(PlaybackMessage(it, MessageTone.Error)) } }
     }
@@ -133,7 +140,9 @@ class PlaybackViewModel(
     }
 
     fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, @StringRes done: Int? = null) = act {
-        playMediaMessage(this.playMedia(uris, option, startItem), done)?.let(::show)
+        val started = this.playMedia(uris, option, startItem)
+        playMediaMessage(started, done)?.let(::show)
+        if (started) _played.tryEmit(option)
     }
 
     private fun show(message: PlaybackMessage) {

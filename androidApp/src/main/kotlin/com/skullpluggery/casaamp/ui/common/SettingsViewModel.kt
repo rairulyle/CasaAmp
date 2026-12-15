@@ -33,6 +33,14 @@ class SettingsViewModel(private val session: MaSession, private val preferences:
 
     fun setMatchOutput(on: Boolean) = preferences.setMatchOutput(on)
 
+    val openNowPlayingOnPlay: StateFlow<Boolean> = preferences.openNowPlayingOnPlay
+
+    fun setOpenNowPlayingOnPlay(on: Boolean) = preferences.setOpenNowPlayingOnPlay(on)
+
+    val showNowPlayingWhenIdle: StateFlow<Boolean> = preferences.showNowPlayingWhenIdle
+
+    fun setShowNowPlayingWhenIdle(on: Boolean) = preferences.setShowNowPlayingWhenIdle(on)
+
     fun signOut() {
         if (_signingOut.value) return
         _signingOut.value = true

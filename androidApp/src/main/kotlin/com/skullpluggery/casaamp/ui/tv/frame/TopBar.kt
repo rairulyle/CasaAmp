@@ -81,6 +81,7 @@ class FrameState {
         internal set
     var barHeight by mutableStateOf(CasaSpace.edgeVertical + BarItemHeight + BarGap)
         internal set
+    var typing by mutableStateOf(false)
 
     /* A key is held: focus that moves now moves by the user's hand. */
     var movingByKey = false

@@ -136,6 +136,8 @@
     <string name="settings_signing_out">Signing out…</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_current">Current theme</string>
+    <string name="settings_open_now_playing_on_play">Open now playing when music starts</string>
+    <string name="settings_now_playing_when_idle">Show now playing after a minute</string>
     <string name="settings_match_output">Match this device\'s audio output</string>
     <string name="settings_match_output_help">On: music arrives in the format this device can play. Turn off if the sound is wrong.</string>
     <string name="settings_on">On</string>

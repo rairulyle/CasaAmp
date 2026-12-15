@@ -1,4 +1,11 @@
 CasaAmp
 
-Portions of this software are adapted from music-assistant/mobile-app
-(https://github.com/music-assistant/mobile-app), licensed under the Apache License 2.0.
+This product includes software developed by the Music Assistant project:
+
+sendspin-kmp
+  Directory: sendspin-kmp/
+  Source: https://github.com/music-assistant/mobile-app (directory sendspin-kmp/)
+  Commit: 21a09006ead556b2f3d912fcafdc563cb08cffc4
+  Licence: Apache License 2.0, see sendspin-kmp/LICENSE
+  The sources under sendspin-kmp/src are unmodified; the build file is trimmed
+  (see sendspin-kmp/VENDORED.md).

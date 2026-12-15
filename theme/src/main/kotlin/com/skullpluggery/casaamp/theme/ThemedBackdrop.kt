@@ -84,12 +84,13 @@ fun ThemedBackdrop(browsing: Boolean, modifier: Modifier = Modifier) {
     val window = LocalWindowInfo.current.containerSize
     val aspect = if (window.height > 0) window.width.toFloat() / window.height else SCREEN_ASPECT
     val tones = tonalTones(colors)
-    // Baked whatever the style, so switching to an artwork theme shows the loaded image at once.
-    LaunchedEffect(artwork.backdrop, colors.backdropShade, colors.neutralTop, colors.background, aspect) {
+    // Only the backdrop the theme draws is kept up to date: under a tonal theme the palette changes per track.
+    LaunchedEffect(style, artwork.backdrop, colors.backdropShade, colors.neutralTop, colors.background, aspect) {
+        if (style != BackdropStyle.ARTWORK) return@LaunchedEffect
         val baked = withContext(Dispatchers.Default) { bake(artwork.backdrop, aspect, colors) }
-        state.art.show(baked, crossfade = style == BackdropStyle.ARTWORK && baked.source !== state.art.above?.source)
+        state.art.show(baked, crossfade = baked.source !== state.art.above?.source)
     }
-    LaunchedEffect(tones) { state.tonal.show(tones, crossfade = true) }
+    LaunchedEffect(style, tones) { if (style == BackdropStyle.TONAL) state.tonal.show(tones, crossfade = true) }
     LaunchedEffect(browsing) { state.dimFor(browsing) }
     Box(
         modifier = modifier

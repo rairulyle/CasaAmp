@@ -35,6 +35,10 @@ class SearchViewModel(private val search: suspend (String) -> SearchResults, ses
     private val _results = MutableStateFlow<Loadable<SearchAnswer>?>(null)
     val results: StateFlow<Loadable<SearchAnswer>?> = _results.asStateFlow()
 
+    /* The last answer, kept on screen (dimmed) while the next search loads or after it fails. */
+    private val _shown = MutableStateFlow<SearchAnswer?>(null)
+    val shown: StateFlow<SearchAnswer?> = _shown.asStateFlow()
+
     private val wanted = MutableStateFlow<Wanted?>(null)
     private var attempts = 0
 
@@ -53,10 +57,13 @@ class SearchViewModel(private val search: suspend (String) -> SearchResults, ses
             wanted.collectLatest { wanted ->
                 if (wanted == null) {
                     _results.value = null
+                    _shown.value = null
                     return@collectLatest
                 }
                 _results.value = Loadable.Loading
-                _results.value = attempt { search(wanted.text) }?.let { Loadable.Ready(SearchAnswer(wanted.text, it)) } ?: Loadable.Failed
+                val answer = attempt { search(wanted.text) }?.let { SearchAnswer(wanted.text, it) }
+                answer?.let { _shown.value = it }
+                _results.value = answer?.let { Loadable.Ready(it) } ?: Loadable.Failed
             }
         }
         viewModelScope.launch {

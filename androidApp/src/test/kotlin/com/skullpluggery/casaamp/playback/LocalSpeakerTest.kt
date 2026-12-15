@@ -392,6 +392,35 @@ class LocalSpeakerTest {
     }
 
     @Test
+    fun starvedAndSinkFailedSayWhy() = test { h ->
+        val said = mutableListOf<Int>()
+        backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.Starved))
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.SinkFailed))
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.ServerEnded))
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.FocusLost))
+        assertEquals(listOf(R.string.speaker_paused_starved, R.string.speaker_paused_sink_failed), said)
+    }
+
+    @Test
+    fun aDecoderFailurePausesAndSaysWhy() = test { h ->
+        val said = mutableListOf<Int>()
+        backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.calls.clear()
+        h.player.emit(PlayerEvent.Warning(WarningCode.ClockUnstable))
+        assertEquals(emptyList(), h.calls)
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        assertEquals(listOf("pause"), h.calls)
+        assertEquals(listOf(R.string.speaker_paused_decoder_failed), said)
+    }
+
+    @Test
     fun streamStartedWhileHeldPauses() = test { h ->
         h.speaker.setWanted(true)
         h.ready()

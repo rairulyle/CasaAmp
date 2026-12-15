@@ -18,10 +18,14 @@ import io.music_assistant.sendspin.api.VolumeControl
 import io.music_assistant.sendspin.api.WarningCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -159,6 +163,9 @@ class LocalSpeaker(
 
     val name: StateFlow<String> = MutableStateFlow(name()).asStateFlow()
 
+    private val _stopMessages = MutableSharedFlow<Int>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val stopMessages: SharedFlow<Int> = _stopMessages.asSharedFlow()
+
     init {
         scope.launch {
             combine(session, wanted, retries) { state, isWanted, _ -> state to isWanted }.collectLatest { (state, isWanted) ->
@@ -294,18 +301,22 @@ class LocalSpeaker(
                         pausedForFocus = true
                         pauseFor("focus loss")
                     }
-                    StopCause.Starved -> pauseFor("starved")
-                    StopCause.SinkFailed -> pauseFor("sink failed")
+                    StopCause.Starved -> pauseFor("starved", R.string.speaker_paused_starved)
+                    StopCause.SinkFailed -> pauseFor("sink failed", R.string.speaker_paused_sink_failed)
                     StopCause.ServerEnded, StopCause.Cleared, StopCause.Disabled -> Unit
                 }
             }
-            is PlayerEvent.Warning -> if (event.code is WarningCode.DecoderFailed) probe.clear()
+            is PlayerEvent.Warning -> if (event.code is WarningCode.DecoderFailed) {
+                probe.clear()
+                pauseFor("decoder failed", R.string.speaker_paused_decoder_failed)
+            }
             is PlayerEvent.PlaybackStarted -> pausedForFocus = false
         }
     }
 
-    private suspend fun pauseFor(rule: String) {
+    private suspend fun pauseFor(rule: String, @StringRes message: Int? = null) {
         log.i { "pausing this TV: $rule" }
+        message?.let(_stopMessages::tryEmit)
         attempt("pause", pauseOwn)
     }
 

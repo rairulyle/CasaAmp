@@ -20,8 +20,8 @@ private const val TERTIARY_TEXT_TONE = 70
 /* Below this chroma a colour reads as grey. */
 private const val NEUTRAL_CHROMA = 5.0
 
-/* Below this chroma, or outside these tones, a colour reads as black, white or grey on a cover: the near-blacks
-   of a print carry a faint hue cast that must not count as the cover's colour. */
+/* Printed blacks carry a faint hue cast (chroma up to about 14) that is not the cover's colour. On light tones a
+   faint tint is what a viewer sees, and paper whites stay below chroma 8. */
 private const val DARK_COLOURFUL_CHROMA = 16.0
 private const val LIGHT_COLOURFUL_CHROMA = 8.0
 private const val DARK_TONE = 40.0
@@ -41,9 +41,8 @@ private class Cluster(val argb: Int, val share: Double) {
     val weight = share * minOf(hct.chroma, CHROMA_CAP)
 }
 
-/* The colour a viewer would name as the cover's: the hue family (hues within 15 degrees of one another) that covers
-   the most of the cover, weighted by how colourful it is, counting only clearly coloured clusters. A cover
-   where no colour covers 2% is neutral and gets a grey at its most common tone. */
+/* Nearby hues count together because a red cover is many shades of red. The pixels are sorted because the
+   quantiser's result depends on their order. */
 internal fun seedOf(pixels: IntArray): Int {
     val population = QuantizerCelebi.quantize(pixels.sortedArray(), MAX_COLORS)
     val total = population.values.sum().toDouble()

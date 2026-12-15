@@ -7,7 +7,10 @@ import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.signedIn
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -24,11 +27,22 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.coroutines.CoroutineContext
+
+private class CountingDispatcher(private val inner: CoroutineDispatcher) : CoroutineDispatcher() {
+    var dispatches = 0
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        dispatches++
+        inner.dispatch(context, block)
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryRepositoryTest {
     private val server = FakeMaServer()
     private val sent = mutableListOf<Pair<String, JsonObject?>>()
+    private var decoding: CountingDispatcher? = null
 
     private fun reply(command: String, json: String) = answer(command) { Reply.Ok(maJson.parseToJsonElement(json)) }
 
@@ -40,7 +54,9 @@ class LibraryRepositoryTest {
     private suspend fun TestScope.repository(): LibraryRepository {
         val signedIn = signedIn(server)
         runCurrent()
-        return LibraryRepository(signedIn.client)
+        val dispatcher = CountingDispatcher(StandardTestDispatcher(testScheduler))
+        decoding = dispatcher
+        return LibraryRepository(signedIn.client, dispatcher)
     }
 
     private fun args(build: JsonObjectBuilder.() -> Unit) = buildJsonObject(build)
@@ -228,6 +244,28 @@ class LibraryRepositoryTest {
         assertNull(track.art)
         assertEquals("The Lanterns", track.artistNames)
         assertEquals(180, track.duration)
+    }
+
+    @Test fun decodingRunsOnTheGivenDispatcher() = runTest {
+        reply("music/recommendations", Fixtures.RECOMMENDATIONS)
+        reply("music/albums/library_items", "[${Fixtures.ALBUM_SUMMARY}]")
+        reply("music/albums/get", Fixtures.ALBUM_FULL)
+        reply("music/albums/album_tracks", "[${Fixtures.TRACK_WITHOUT_ALBUM}]")
+        reply("music/search", Fixtures.SEARCH)
+        val repository = repository()
+        val counter = decoding!!
+        val calls = listOf<suspend () -> Unit>(
+            { repository.homeRows() },
+            { repository.library(LibraryKind.ALBUMS, 0, 100) },
+            { repository.item(MediaType.ALBUM, "21", "library") },
+            { repository.albumTracks("21", "library") },
+            { repository.search("lan") },
+        )
+        calls.forEach { call ->
+            val before = counter.dispatches
+            call()
+            assertTrue(counter.dispatches > before)
+        }
     }
 
     @Test fun serverErrorReachesCaller() = runTest {

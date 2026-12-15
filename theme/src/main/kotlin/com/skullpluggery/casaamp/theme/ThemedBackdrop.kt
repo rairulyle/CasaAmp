@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -83,17 +84,49 @@ fun ThemedBackdrop(dim: Float, drifting: Boolean, modifier: Modifier = Modifier)
 internal fun backdropDrifts(wanted: Boolean, artwork: ArtworkStatus, motion: Boolean): Boolean =
     wanted && motion && artwork != ArtworkStatus.None
 
+/* A quiet gradient of the palette that never moves. When a palette taken from the artwork changes with the
+   track, the new gradient fades in over the old one as the artwork backdrop does; only this layer redraws. */
 @Composable
 private fun TonalBackdrop(modifier: Modifier) {
     val colors = CasaTheme.colors
+    val target = TonalTones(top = colors.surface, bottom = colors.background)
+    val layers = remember { TonalLayers(target) }
+    LaunchedEffect(target) { layers.show(target) }
     Box(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer()
             .drawWithCache {
-                val gradient = Brush.verticalGradient(listOf(colors.surface, colors.background))
-                onDrawBehind { drawRect(gradient) }
+                val below = layers.below.brush()
+                val above = layers.above.brush()
+                onDrawBehind {
+                    val fade = layers.fade.value
+                    if (fade < 1f) drawRect(below)
+                    drawRect(above, alpha = fade)
+                }
             },
     )
+}
+
+@Immutable
+private data class TonalTones(val top: Color, val bottom: Color) {
+    fun brush() = Brush.verticalGradient(listOf(top, bottom))
+}
+
+@Stable
+private class TonalLayers(initial: TonalTones) {
+    var below by mutableStateOf(initial)
+    var above by mutableStateOf(initial)
+    val fade = Animatable(1f)
+
+    suspend fun show(next: TonalTones) {
+        if (next == above) return
+        if (fade.value >= 0.5f) below = above
+        above = next
+        fade.snapTo(0f)
+        fade.animateTo(1f, tween(CROSSFADE_MILLIS))
+        below = next
+    }
 }
 
 @Composable

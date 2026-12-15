@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,6 +68,7 @@ import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
+import com.skullpluggery.casaamp.ui.common.ThisTvRow
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
@@ -91,24 +93,36 @@ class SpeakerActions(
 )
 
 @Composable
-fun SpeakersPanel(visible: Boolean, loaded: Boolean, speakers: List<SpeakerRow>, actions: SpeakerActions, onClose: () -> Unit) {
+fun SpeakersPanel(
+    visible: Boolean,
+    loaded: Boolean,
+    speakers: List<SpeakerRow>,
+    thisTv: ThisTvRow?,
+    actions: SpeakerActions,
+    onClose: () -> Unit,
+) {
     SidePanel(visible = visible, title = stringResource(R.string.action_speakers), onClose = onClose) {
-        SpeakersContent(loaded = loaded, speakers = speakers, actions = actions)
+        SpeakersContent(loaded = loaded, speakers = speakers, thisTv = thisTv, actions = actions)
     }
 }
 
 @Composable
-private fun ColumnScope.SpeakersContent(loaded: Boolean, speakers: List<SpeakerRow>, actions: SpeakerActions) {
+private fun ColumnScope.SpeakersContent(loaded: Boolean, speakers: List<SpeakerRow>, thisTv: ThisTvRow?, actions: SpeakerActions) {
     val latest by rememberUpdatedState(speakers)
     val messageFocus = remember { FocusRequester() }
+    val thisTvFocus = remember { FocusRequester() }
     val rowFocus = remember { mutableMapOf<String, FocusRequester>() }
     val focusOf = { id: String -> rowFocus.getOrPut(id) { FocusRequester() } }
     var expandedId by remember { mutableStateOf<String?>(null) }
-    val empty = speakers.isEmpty()
+    val empty = speakers.isEmpty() && thisTv == null
 
     LaunchedEffect(empty) {
         val target = latest.firstOrNull { it.selected } ?: latest.firstOrNull()
-        if (target == null) messageFocus.requestFocus() else focusOf(target.player.playerId).requestFocus()
+        when {
+            target != null -> focusOf(target.player.playerId).requestFocus()
+            empty -> messageFocus.requestFocus()
+            else -> thisTvFocus.requestFocus()
+        }
     }
 
     if (empty) {
@@ -127,6 +141,7 @@ private fun ColumnScope.SpeakersContent(loaded: Boolean, speakers: List<SpeakerR
                 .padding(CasaSpace.small),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
+            thisTv?.let { ThisTvCard(row = it, rowFocus = thisTvFocus) }
             speakers.forEach { entry ->
                 val id = entry.player.playerId
                 key(id) {
@@ -212,6 +227,81 @@ private fun SpeakerCard(
     }
 }
 
+/* This TV before the server lists its player, or when it cannot be one: shown dimmed with its state,
+   focusable like an unavailable speaker, but never selected or expanded. */
+@Composable
+private fun ThisTvCard(row: ThisTvRow, rowFocus: FocusRequester) {
+    val noActions = remember { FocusRequester() }
+    ExpandableRow(
+        expanded = false,
+        onExpandedChange = {},
+        canExpand = false,
+        onClick = {},
+        rowFocus = rowFocus,
+        firstActionFocus = noActions,
+        actions = {},
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SpeakerIcon(group = false, tint = CasaColors.textTertiary)
+            SpeakerLabels(name = row.name, status = stringResource(row.status), available = false, isOwn = true)
+        }
+    }
+}
+
+@Composable
+private fun SpeakerIcon(group: Boolean, tint: Color) {
+    Icon(
+        imageVector = if (group) Icons.Rounded.SpeakerGroup else Icons.Rounded.Speaker,
+        contentDescription = null,
+        tint = tint,
+        modifier = Modifier.size(speakerIconSize),
+    )
+}
+
+@Composable
+private fun RowScope.SpeakerLabels(name: String, status: String, available: Boolean, isOwn: Boolean) {
+    Column(modifier = Modifier.weight(1f)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = name,
+                style = CasaType.body,
+                color = if (available) CasaColors.text else CasaColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (isOwn) ThisTvTag(available)
+        }
+        Text(
+            text = status,
+            style = CasaType.caption,
+            color = if (available) CasaColors.textSecondary else CasaColors.textTertiary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun ThisTvTag(available: Boolean) {
+    Text(
+        text = stringResource(R.string.speaker_this_tv),
+        style = CasaType.badge,
+        color = if (available) CasaColors.textSecondary else CasaColors.textTertiary,
+        maxLines = 1,
+        modifier = Modifier
+            .background(CasaColors.glass, CasaSpace.pillShape)
+            .padding(horizontal = CasaSpace.small),
+    )
+}
+
 @Composable
 private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron: Boolean) {
     val player = entry.player
@@ -220,32 +310,15 @@ private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron:
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = if (player.groupMembers.size > 1) Icons.Rounded.SpeakerGroup else Icons.Rounded.Speaker,
-            contentDescription = null,
+        SpeakerIcon(
+            group = player.groupMembers.size > 1,
             tint = when {
                 !player.available -> CasaColors.textTertiary
                 entry.selected -> CasaColors.playing
                 else -> LocalContentColor.current
             },
-            modifier = Modifier.size(speakerIconSize),
         )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = player.name,
-                style = CasaType.body,
-                color = if (player.available) CasaColors.text else CasaColors.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = speakerStatus(entry.status),
-                style = CasaType.caption,
-                color = if (player.available) CasaColors.textSecondary else CasaColors.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        SpeakerLabels(name = player.name, status = speakerStatus(entry.status), available = player.available, isOwn = entry.isOwn)
         if (player.available && !expanded) CompactVolume(level = player.volumeLevel, muted = player.volumeMuted == true)
         Icon(
             imageVector = Icons.Rounded.Check,
@@ -461,10 +534,10 @@ private val previewSpeakers = listOf(
 private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, {})
 
 @Composable
-private fun SpeakersPanelPreview(speakers: List<SpeakerRow>) {
+private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaColors.background)) {
-            SpeakersPanel(visible = true, loaded = true, speakers = speakers, actions = previewActions, onClose = {})
+            SpeakersPanel(visible = true, loaded = true, speakers = speakers, thisTv = thisTv, actions = previewActions, onClose = {})
         }
     }
 }
@@ -476,3 +549,13 @@ private fun SpeakersPanelGroupedPreview() = SpeakersPanelPreview(previewSpeakers
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SpeakersPanelEmptyPreview() = SpeakersPanelPreview(emptyList())
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun SpeakersPanelThisTvConnectingPreview() =
+    SpeakersPanelPreview(previewSpeakers, ThisTvRow("Living Room TV", R.string.speakers_connecting))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun SpeakersPanelThisTvListedPreview() =
+    SpeakersPanelPreview(listOf(previewSpeakers.last().copy(player = Player(playerId = "tv", name = "Living Room TV"), status = SpeakerStatus.Idle, isOwn = true)) + previewSpeakers)

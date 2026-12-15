@@ -3,13 +3,10 @@ package com.skullpluggery.casaamp.playback
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationChannelCompat
-import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -24,7 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
@@ -34,6 +30,9 @@ private const val WIFI_LOCK_TAG = "CasaAmp:Playback"
 
 private val log = Logger.withTag("PlaybackService")
 
+/* Runs while this TV is a wanted speaker. It is started as a plain service while the app is visible;
+   media3 promotes it to the foreground when playback starts and keeps it there for the speaker's grace
+   after a pause, so a resume within that time needs no new promotion. */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private val speaker: SelectedSpeaker by inject()
@@ -43,6 +42,7 @@ class PlaybackService : MediaSessionService() {
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: MediaSession? = null
     private var stopWatch: Job? = null
+    private var lastStartId = 0
     private var wifiLock: WifiManager.WifiLock? = null
 
     override fun onCreate() {
@@ -60,11 +60,11 @@ class PlaybackService : MediaSessionService() {
                 .build()
                 .apply { setSmallIcon(R.drawable.ic_notification) },
         )
-        setForegroundServiceTimeoutMs(0)
+        setForegroundServiceTimeoutMs(STOPPED_GRACE_MS)
         setListener(
             object : Listener {
                 override fun onForegroundServiceStartNotAllowedException() {
-                    log.w { "The system refused to keep playback in the foreground" }
+                    log.w { "The system refused to put playback in the foreground" }
                 }
             },
         )
@@ -80,48 +80,32 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
-    /* startForegroundService obliges the service to enter the foreground in time even when the player
-       has not reported playing yet; media3 replaces this notification with its own under the same id. */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (!isPlaybackOngoing()) enterForeground()
+        lastStartId = startId
         if (stopWatch == null) {
             stopWatch = mainScope.launch {
-                presence.presence.first { !it.serviceRunning }
-                ServiceCompat.stopForeground(this@PlaybackService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                stopSelf()
+                presence.serviceWanted.collect { wanted -> if (!wanted) stopSelfResult(lastStartId) }
             }
         }
         return START_NOT_STICKY
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!isPlaybackOngoing()) stopSelf()
+        if (!localSpeaker.isPlaying.value) stopSelf()
     }
 
     override fun onDestroy() {
         holdWifi(false)
         mainScope.cancel()
         session?.run {
+            removeSession(this)
             player.release()
             release()
         }
         session = null
+        NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
         super.onDestroy()
-    }
-
-    private fun enterForeground() {
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.app_name))
-            .setSilent(true)
-            .build()
-        try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } catch (e: IllegalStateException) {
-            log.w(e) { "Playback could not enter the foreground" }
-            stopSelf()
-        }
     }
 
     private fun holdWifi(hold: Boolean) {
@@ -144,9 +128,9 @@ class PlaybackService : MediaSessionService() {
     companion object {
         fun start(context: Context) {
             try {
-                ContextCompat.startForegroundService(context, Intent(context, PlaybackService::class.java))
+                context.startService(Intent(context, PlaybackService::class.java))
             } catch (e: IllegalStateException) {
-                log.w(e) { "Playback could not be started in the foreground" }
+                log.w(e) { "The playback service could not be started" }
             }
         }
     }

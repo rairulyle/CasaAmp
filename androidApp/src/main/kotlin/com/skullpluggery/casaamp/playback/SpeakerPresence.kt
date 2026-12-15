@@ -7,10 +7,9 @@ data class PresenceInput(val foreground: Boolean, val playing: Boolean, val msSi
 
 data class Presence(val wanted: Boolean, val serviceRunning: Boolean)
 
-fun presenceFor(input: PresenceInput): Presence = when {
-    input.playing -> Presence(wanted = true, serviceRunning = true)
-    input.foreground -> Presence(wanted = true, serviceRunning = false)
-    else -> Presence(wanted = msUntilPresenceChanges(input) != null, serviceRunning = false)
+fun presenceFor(input: PresenceInput): Presence {
+    val wanted = input.foreground || input.playing || msUntilPresenceChanges(input) != null
+    return Presence(wanted = wanted, serviceRunning = wanted)
 }
 
 fun msUntilPresenceChanges(input: PresenceInput): Long? {

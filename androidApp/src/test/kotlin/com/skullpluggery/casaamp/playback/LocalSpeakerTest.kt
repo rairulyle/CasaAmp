@@ -71,7 +71,6 @@ private class FakePlayer(val config: StateFlow<LocalPlayerConfig?>, scope: Corou
 private class Harness(scope: TestScope) {
     val session = MutableStateFlow<SessionState>(SessionState.SignedOut())
     var token: String? = "token-1"
-    var outputRate = 48000
     val listed = mutableSetOf<String>()
     val calls = mutableListOf<String>()
     var failPause = false
@@ -92,7 +91,6 @@ private class Harness(scope: TestScope) {
         probe = probe,
         name = { "Living Room TV" },
         sdkInt = 34,
-        outputMaxSampleRate = { outputRate },
         scope = scope.backgroundScope,
         playerFactory = { config, playerScope -> FakePlayer(config, playerScope).also { player = it } },
     )
@@ -160,14 +158,12 @@ class LocalSpeakerTest {
         h.speaker.setWanted(true)
         h.ready(seq = 1)
         val first = assertNotNull(h.config)
-        h.outputRate = 96000
-        h.ready(seq = 2)
-        val second = assertNotNull(h.config)
-        assertNotSame(first, second)
-        assertEquals(SampleRateRange.HIGH, second.sampleRates)
-        assertSame(first.endpoint, second.endpoint)
         h.speaker.setWanted(false)
         h.speaker.setWanted(true)
+        val second = assertNotNull(h.config)
+        assertNotSame(first, second)
+        assertSame(first.endpoint, second.endpoint)
+        h.ready(seq = 2)
         assertSame(first.endpoint, h.config?.endpoint)
     }
 

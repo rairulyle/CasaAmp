@@ -25,6 +25,7 @@ import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.playback.GainVolumeControl
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.OutputDetector
+import com.skullpluggery.casaamp.playback.outputDetector
 import com.skullpluggery.casaamp.playback.OwnPlayback
 import com.skullpluggery.casaamp.playback.PlaybackService
 import com.skullpluggery.casaamp.playback.PresenceDriver
@@ -103,7 +104,7 @@ val appModule = module {
     single<Settings>(speakerSettings) { SharedPreferencesSettings(androidContext().getSharedPreferences("speaker", Context.MODE_PRIVATE)) }
     single { GainVolumeControl(get(speakerSettings)) }
     single { QualityProbe(AndroidDecoderFactory()) }
-    single { OutputDetector(androidContext()) }
+    single { outputDetector(androidContext(), get()) }
     single {
         val context = androidContext()
         val session = get<MaSession>()

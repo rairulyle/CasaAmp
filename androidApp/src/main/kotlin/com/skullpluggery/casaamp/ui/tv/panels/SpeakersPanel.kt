@@ -1,9 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +43,6 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -59,10 +56,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.PlaybackState
@@ -71,16 +66,15 @@ import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
 
 private const val VOLUME_STEP = 5
 private const val VOLUME_REPEAT_MILLIS = 150L
 private const val MAX_VOLUME = 100f
-private val rowHeight = 64.dp
 private val speakerIconSize = 28.dp
 private val controlSize = 40.dp
 private val controlIconSize = 20.dp
@@ -162,40 +156,15 @@ private fun SpeakerCard(
     val player = entry.player
     val id = player.playerId
     val volumeDownFocus = remember { FocusRequester() }
-    var rowFocused by remember { mutableStateOf(false) }
 
-    LaunchedEffect(expanded) { if (expanded) volumeDownFocus.requestFocus() }
-    if (expanded) BackHandler { rowFocus.requestFocus() }
-
-    Column(
-        modifier = Modifier
-            .background(if (expanded) CasaColors.glass else Color.Transparent, CasaSpace.cardShape)
-            .onFocusChanged { if (!it.hasFocus) onExpandedChange(false) }
-            .focusGroup(),
-    ) {
-        Surface(
-            onClick = { if (player.available) actions.select(id) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(rowHeight)
-                .focusRequester(rowFocus)
-                .onFocusChanged {
-                    rowFocused = it.isFocused
-                    if (it.isFocused) onExpandedChange(false)
-                }
-                .onPreviewKeyEvent { event ->
-                    val opens = player.available && event.key == Key.DirectionRight
-                    if (opens && event.type == KeyEventType.KeyDown) onExpandedChange(true)
-                    opens
-                },
-            shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
-            colors = CasaFocus.colors(container = Color.Transparent),
-            border = CasaFocus.border(CasaSpace.cardShape),
-            scale = CasaFocus.wideScale,
-        ) {
-            SpeakerRowContent(entry = entry, expanded = expanded, showChevron = rowFocused && player.available)
-        }
-        if (expanded) {
+    ExpandableRow(
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
+        canExpand = player.available,
+        onClick = { if (player.available) actions.select(id) },
+        rowFocus = rowFocus,
+        firstActionFocus = volumeDownFocus,
+        actions = {
             Column(
                 modifier = Modifier.padding(CasaSpace.small),
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
@@ -237,7 +206,9 @@ private fun SpeakerCard(
                     }
                 }
             }
-        }
+        },
+    ) { rowFocused ->
+        SpeakerRowContent(entry = entry, expanded = expanded, showChevron = rowFocused && player.available)
     }
 }
 

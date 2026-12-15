@@ -49,7 +49,7 @@ import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
-import com.skullpluggery.casaamp.ui.common.TrackRowHeight
+import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.albumMetaLine
 import com.skullpluggery.casaamp.ui.common.artistMetaLine
 import com.skullpluggery.casaamp.ui.common.discStarts
@@ -135,7 +135,7 @@ fun ItemScreen(
                 .fillMaxSize()
                 .scrollEdges(CasaSpace.small, state::bottomCut)
                 .remembersFocus(memory, restoreKey, fallback = playFocus),
-            contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(TrackRowHeight)),
+            contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(ExpandableRowHeight)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
             item(key = HEADER_KEY, contentType = HEADER_KEY) {

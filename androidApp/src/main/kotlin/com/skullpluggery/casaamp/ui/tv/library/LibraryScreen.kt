@@ -63,7 +63,7 @@ import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
-import com.skullpluggery.casaamp.ui.common.TrackRowHeight
+import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.previewItem
@@ -335,7 +335,7 @@ private fun TrackList(
                 start = CasaSpace.control,
                 top = ScrollRoom,
                 end = CasaSpace.control,
-                bottom = endRoom(TrackRowHeight),
+                bottom = endRoom(ExpandableRowHeight),
             ),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {

@@ -1,0 +1,34 @@
+# Vendored sendspin-kmp
+
+This module is a copy of the `sendspin-kmp` module of Music Assistant's official mobile app.
+
+- Upstream: https://github.com/music-assistant/mobile-app (directory `sendspin-kmp/`)
+- Commit: `21a09006ead556b2f3d912fcafdc563cb08cffc4` (upstream version `0.3.0`, not released as a package)
+- Copied: 2026-12-15
+- Licence: Apache License 2.0, in `LICENSE` (upstream's root `LICENSE`, unchanged)
+
+## What was copied
+
+- `src/commonMain` and `src/androidMain`: byte-for-byte upstream. Do not edit them here; a fix goes upstream, or is re-applied on every re-sync and listed in this file.
+- `consumer-rules.pro` and `README.md`: unchanged. The README describes upstream's publishing and test setup, which this copy does not have.
+- `build.gradle.kts`: upstream's, trimmed (below).
+
+## What was left out
+
+- The iOS targets (`iosArm64`, `iosSimulatorArm64`), `src/iosMain` and its CryptoKit dependency.
+- The tests: `src/commonTest`, `src/androidHostTest`, the host-test builder (`withHostTestBuilder`) and the test dependencies.
+- `api/` and the ABI validation (`abiValidation()`).
+- `consumer-check/`.
+- Publishing: the `maven-publish` plugin and the `publishing {}` block.
+- `CHANGELOG.md`.
+
+The build file keeps `explicitApi()`, the Kotlin 2.3 language and API pin, and the consumer keep rules. The version, which upstream reads from the mandatory Gradle property `sendspinVersion`, is set in the build file. Because the tests are left out, the root `gradle.properties` suppresses the Kotlin plugin's warning that `commonTest` is unused.
+
+## Re-sync
+
+1. In a clone of upstream, check out the new commit.
+2. Replace `src/commonMain` and `src/androidMain` here with upstream's, and refresh `consumer-rules.pro`, `README.md` and `LICENSE`.
+3. Check: `diff -r <clone>/sendspin-kmp/src/commonMain src/commonMain` and the same for `src/androidMain` print nothing.
+4. Compare upstream's `build.gradle.kts` with the old commit's, carry its changes into the trimmed file, and set `version` to upstream's `sendspinVersion`. Add any new catalog entry at upstream's version.
+5. Build: `./gradlew :sendspin-kmp:assemble :androidApp:assembleDebug`.
+6. Update the commit and date above, and the entry in the root `NOTICE`.

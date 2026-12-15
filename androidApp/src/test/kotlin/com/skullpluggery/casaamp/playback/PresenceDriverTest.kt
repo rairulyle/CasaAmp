@@ -186,6 +186,19 @@ class PresenceDriverTest {
     }
 
     @Test
+    fun aWaitIsCancelledByReturningToTheForeground() = test { h ->
+        h.foreground.value = true
+        h.foreground.value = false
+        h.isPlaying.value = true
+        advanceTimeBy(1_000)
+        h.foreground.value = true
+        advanceTimeBy(500)
+        h.foreground.value = false
+        advanceTimeBy(600)
+        assertEquals(0, h.pauses)
+    }
+
+    @Test
     fun aStartThatStopsOnItsOwnWithinTwoSecondsDoesNothing() = test { h ->
         h.foreground.value = true
         h.foreground.value = false

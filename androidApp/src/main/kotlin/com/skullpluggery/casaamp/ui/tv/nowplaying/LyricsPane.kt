@@ -137,7 +137,7 @@ private fun PaneLines(
     modifier: Modifier,
 ) {
     val sizes = if (arrangement == LyricsArrangement.UnderControls) underSizes else besideSizes
-    val state = remember { PaneState(lyricsShown(arrangement.hidesWithControls, controls.shown.value)) }
+    val state = remember { PaneState(lyricsShown(arrangement.hidesWithControls, Snapshot.withoutReadObservation { controls.shown.value })) }
     val motion = LocalEffects.current.motion
     val density = LocalDensity.current
     val gap = with(density) { sizes.gap.roundToPx() }

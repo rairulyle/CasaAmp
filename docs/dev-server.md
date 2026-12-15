@@ -112,3 +112,19 @@ adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesRecei
 - `show_lyrics`: the lyrics on now playing, as the lyrics button sets them.
 
 Any extra may be left out. The change applies at once and is saved like a setting.
+
+### Audio output probe
+
+A second debug receiver, under the same `DUMP` protection, shows which audio outputs the box lets an app reach. It writes to logcat under the tag `CasaAmp.AudioProbe`:
+
+```sh
+adb logcat -s CasaAmp.AudioProbe
+adb shell am broadcast -n com.skullpluggery.casaamp/.debug.AudioOutputProbeReceiver --es mode report
+adb shell am broadcast -n com.skullpluggery.casaamp/.debug.AudioOutputProbeReceiver --es mode play
+adb shell am broadcast -n com.skullpluggery.casaamp/.debug.AudioOutputProbeReceiver --es mode play --ei only 5
+```
+
+- `report` logs the output devices with their formats, the direct profiles and mixer attributes, and a support matrix (direct and offloaded playback for PCM 16, 24, 32 bit and float at 44.1 to 192 kHz in stereo, 5.1 and 7.1). It takes a second or two.
+- `play` opens ten test tracks in turn (plain stereo, offloaded, 5.1 and 7.1, tunnelled, 24 bit), logs `PLAY <n> <label>` with what each track really got, and plays each for 4 seconds with a 1 second gap. It writes digital silence only, never a tone, so nothing is heard. A full run takes about a minute and ends with `PLAY done`. `--ei only <n>` runs one track. While it plays, `adb shell dumpsys media.audio_flinger` shows whether the track went to a mixer or a direct output thread and at which sample rate.
+
+Stop the app's own playback first, and keep the app open while `play` runs, so Android does not stop its process in the middle of a run.

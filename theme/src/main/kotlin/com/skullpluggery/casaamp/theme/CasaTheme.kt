@@ -48,7 +48,7 @@ internal class ThemeValues(val spec: ThemeSpec) {
 
 private val LocalCasaTheme = compositionLocalOf { ThemeValues(Themes.default) }
 
-/* The one thing glass blurs: the backdrop, painted once behind every signed-in screen. */
+/* The one thing glass blurs: the backdrop, painted once behind every signed-in screen. Null when nothing blurs. */
 internal val LocalBackdropSource = staticCompositionLocalOf<HazeState?> { null }
 
 /* Everything under it draws with `spec`. It loads the artwork of `artUrl` once per track for the backdrop
@@ -62,7 +62,7 @@ fun CasaTheme(spec: ThemeSpec, artUrl: String?, reduceEffects: Boolean, content:
         LocalEffects provides effects,
         LocalCasaTheme provides values,
         LocalArtwork provides rememberArtwork(artUrl),
-        LocalBackdropSource provides rememberHazeState(blurEnabled = effects.blur),
+        LocalBackdropSource provides if (recordsBackdrop(spec.surface, effects)) rememberHazeState(blurEnabled = true) else null,
         content = content,
     )
 }

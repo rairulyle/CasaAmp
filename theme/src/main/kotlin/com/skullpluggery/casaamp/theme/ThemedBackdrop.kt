@@ -64,8 +64,7 @@ private val shadeAlphas = floatArrayOf(0.05f, 0.42f, 0.5f)
 @Composable
 fun ThemedBackdrop(dim: Float, drifting: Boolean, modifier: Modifier = Modifier) {
     val effects = LocalEffects.current
-    val source = LocalBackdropSource.current
-    val blurSource = if (effects.blur && source != null) modifier.hazeSource(source) else modifier
+    val blurSource = LocalBackdropSource.current?.let { modifier.hazeSource(it) } ?: modifier
     when (CasaTheme.spec.backdrop) {
         BackdropStyle.ARTWORK -> {
             val artwork = LocalArtwork.current

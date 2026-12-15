@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,8 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -27,7 +24,6 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -40,11 +36,9 @@ import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
+import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.TrackActions
-import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
 import com.skullpluggery.casaamp.ui.tv.frame.MiniPlayer
@@ -60,6 +54,7 @@ import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
 import com.skullpluggery.casaamp.ui.tv.panels.QueuePanel
 import com.skullpluggery.casaamp.ui.tv.panels.SpeakerActions
 import com.skullpluggery.casaamp.ui.tv.panels.SpeakersPanel
+import com.skullpluggery.casaamp.ui.tv.search.SearchScreen
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -160,7 +155,7 @@ private fun SignedInNavigation(
         predictivePopTransitionSpec = { fade() },
         entryProvider = entryProvider {
             entry<Destination.Home> { framed(Destination.Home) { HomeRoute(playback, navigate) } }
-            entry<Destination.Search> { framed(Destination.Search) { TitleOnlyScreen(stringResource(R.string.search_title)) } }
+            entry<Destination.Search> { framed(Destination.Search) { SearchRoute(playback, navigate) } }
             entry<Destination.Library> { framed(Destination.Library) { LibraryRoute(playback, navigate) } }
             entry<Destination.Item> { framed(it) { ItemRoute(it, playback, navigate) } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute() } }
@@ -295,14 +290,15 @@ private fun ItemRoute(destination: Destination.Item, playback: PlaybackViewModel
 }
 
 @Composable
-private fun TitleOnlyScreen(title: String) {
-    Text(
-        text = title,
-        style = CasaType.screenTitle,
-        color = CasaColors.text,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(horizontal = CasaSpace.control),
+private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
+    val viewModel = koinViewModel<SearchViewModel>()
+    val results by viewModel.results.collectAsStateWithLifecycle()
+    SearchScreen(
+        query = viewModel.query,
+        results = results,
+        baseUrl = rememberBaseUrl(),
+        onItem = { item -> openOrPlay(item, playback, onNavigate) },
+        onRetry = viewModel::retry,
     )
 }
 

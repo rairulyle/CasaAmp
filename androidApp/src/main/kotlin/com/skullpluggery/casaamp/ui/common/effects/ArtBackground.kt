@@ -46,6 +46,7 @@ import coil3.size.Size
 import coil3.toBitmap
 import coil3.transform.Transformation
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -60,7 +61,7 @@ private const val SMOOTH_RADIUS = 4
 private const val CROSSFADE_MILLIS = 600
 private const val DIM_MILLIS = 500
 private const val DRIFT_PERIOD_NANOS = 40_000_000_000L
-private const val DRIFT_STEP_NANOS = 83_000_000L
+private const val DRIFT_PAUSE_MILLIS = 70L
 private const val DRIFT_BASE_SCALE = 1.12f
 private const val DRIFT_SCALE_SWING = 0.04f
 private const val DRIFT_PAN = 0.03f
@@ -148,8 +149,8 @@ private class ArtLayers {
     }
 }
 
-/* Drift steps about 12 times a second: a step moves the soft image by about a pixel, and every frame
-   not drawn is GPU time the TV box keeps. */
+/* Drift steps about 12 times a second, sleeping between steps instead of waking every frame: a step moves
+   the soft image by about a pixel, and every frame not drawn is GPU time the TV box keeps. */
 @Composable
 private fun rememberDriftPhase(motion: Boolean): FloatState {
     val phase = remember { mutableFloatStateOf(0f) }
@@ -157,11 +158,10 @@ private fun rememberDriftPhase(motion: Boolean): FloatState {
         LaunchedEffect(Unit) {
             var last = withFrameNanos { it }
             while (true) {
+                delay(DRIFT_PAUSE_MILLIS)
                 withFrameNanos { now ->
-                    if (now - last >= DRIFT_STEP_NANOS) {
-                        phase.floatValue = (phase.floatValue + (now - last).toFloat() / DRIFT_PERIOD_NANOS) % 1f
-                        last = now
-                    }
+                    phase.floatValue = (phase.floatValue + (now - last).toFloat() / DRIFT_PERIOD_NANOS) % 1f
+                    last = now
                 }
             }
         }

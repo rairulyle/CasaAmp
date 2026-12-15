@@ -5,6 +5,7 @@ Music Assistant client. Android TV first. Design: `docs/superpowers/specs/`. Pla
 - **DRY and KISS.** No module, setting, interface or abstraction without a present use.
 - **Where code goes:** if a phone or iOS app would need the same logic, it belongs in `core`. `core` has no Compose and no Android UI dependency. ViewModels stay thin.
 - **Never copy code or assets from other projects.** GPLv3 projects are visual references only.
+- **Reference clones** live in `D:\git\reference` (see its README): the Music Assistant server, models and mobile app (Apache 2.0, the authority for the API) and the other projects studied.
 - **Never hardcode a server address.** Tests use `music.example.com`.
 - **Never commit `local.properties`.** It holds the dev server credentials.
 - **Build:** set `JAVA_HOME` to Android Studio's `jbr` folder, then `./gradlew :core:jvmTest :androidApp:assembleDebug`.

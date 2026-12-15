@@ -20,12 +20,12 @@ class PagedList<T>(
         val loading: Boolean = false,
         val endReached: Boolean = false,
         val failed: Boolean = false,
+        val offset: Int = 0,
     )
 
     private val _state = MutableStateFlow(State<T>())
     val state: StateFlow<State<T>> = _state.asStateFlow()
     private val loading = Mutex()
-    private var offset = 0
     private val seen = mutableSetOf<Any?>()
 
     suspend fun loadMore() {
@@ -35,7 +35,7 @@ class PagedList<T>(
             if (current.endReached) return
             _state.value = current.copy(loading = true, failed = false)
             val page = try {
-                fetch(offset, pageSize)
+                fetch(current.offset, pageSize)
             } catch (e: CancellationException) {
                 _state.value = current
                 throw e
@@ -43,9 +43,8 @@ class PagedList<T>(
                 _state.value = current.copy(failed = true)
                 return
             }
-            offset += page.rawSize
             val fresh = page.items.filter { seen.add(keyOf(it)) }
-            _state.value = State(current.items + fresh, endReached = page.rawSize < pageSize)
+            _state.value = State(current.items + fresh, endReached = page.rawSize < pageSize, offset = current.offset + page.rawSize)
         } finally {
             loading.unlock()
         }

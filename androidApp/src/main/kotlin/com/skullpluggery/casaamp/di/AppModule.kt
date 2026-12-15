@@ -12,12 +12,14 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.playback.GainVolumeControl
@@ -32,6 +34,7 @@ import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
+import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
@@ -81,6 +84,7 @@ val appModule = module {
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
     single { LibraryRepository(get()) }
+    single { LyricsRepository(get(), baseUrl = { get<MaSession>().state.value.baseUrl }) }
     single { Preferences(SharedPreferencesSettings(androidContext().getSharedPreferences("preferences", Context.MODE_PRIVATE))) }
     single {
         SelectedSpeaker(
@@ -149,6 +153,7 @@ val appModule = module {
     }
     viewModelOf(::ConnectViewModel)
     viewModelOf(::PlaybackViewModel)
+    viewModel { LyricsViewModel(nowPlaying = get<SelectedSpeaker>().nowPlaying, fetch = get<LyricsRepository>()::lyrics) }
     viewModelOf(::SettingsViewModel)
     viewModel { HomeViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
     viewModel { LibraryViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }

@@ -1,6 +1,20 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import com.skullpluggery.casaamp.core.lyrics.LyricLine
+import com.skullpluggery.casaamp.core.lyrics.Lyrics
+import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.theme.NOW_PLAYING_DIM
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -79,6 +93,8 @@ import kotlin.math.roundToInt
 
 private const val COVER_WIDTH_FRACTION = 0.52f
 private const val DETAILS_WIDTH_FRACTION = 0.46f
+private const val LYRICS_START_FRACTION = 0.54f
+private const val LYRICS_WIDTH_FRACTION = 0.37f
 private const val RECORD_HEIGHT_FRACTION = 0.78f
 private const val TITLE_MAX_LINES = 2
 private const val TITLE_BLOCK_MAX_LINES = 3
@@ -125,6 +141,7 @@ fun NowPlayingScreen(
     message: PlaybackMessage?,
     reconnecting: Boolean,
     position: () -> Double,
+    lyrics: LyricsShown,
     actions: NowPlayingActions,
     panelOpen: Boolean,
     onOpenQueue: (returnFocus: List<FocusRequester>) -> Unit,
@@ -139,6 +156,7 @@ fun NowPlayingScreen(
     val queueFocus = remember { FocusRequester() }
     val swallowed = remember { mutableSetOf<Key>() }
     val vinyl = CasaTheme.spec.nowPlaying == NowPlayingStyle.VINYL
+    var controlsTop by remember { mutableStateOf<Float?>(null) }
 
     BackHandler { if (controls.visible) controls.hide() else onBack() }
     InitialFocusEffect { screenFocus.requestFocus() }
@@ -188,16 +206,18 @@ fun NowPlayingScreen(
                 visible = controls.visible,
                 enter = fadeIn() + slideInHorizontally { it / 4 },
                 exit = fadeOut() + slideOutHorizontally { it / 4 },
-                modifier = placement,
+                modifier = placement.onGloballyPositioned { controlsTop = it.positionInRoot().y },
             ) {
                 SideButtons(
                     speakerName = state?.let { speakerLabel(it) } ?: stringResource(R.string.action_speakers),
                     speakerAvailable = state?.speakerAvailable != false,
                     modes = track?.takeIf { it.hasQueue }?.let { PlaybackModes(it.shuffle, it.repeat) },
+                    lyricsOn = track?.let { lyrics.on },
                     showQueue = track == null || track.hasQueue,
                     speakerFocus = speakerFocus,
                     queueFocus = queueFocus,
                     onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },
+                    onToggleLyrics = lyrics.toggle,
                     onToggleShuffle = actions.toggleShuffle,
                     onCycleRepeat = actions.cycleRepeat,
                     onOpenQueue = { onOpenQueue(listOf(queueFocus, speakerFocus, screenFocus)) },
@@ -206,7 +226,10 @@ fun NowPlayingScreen(
         }
         if (track != null) {
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
-            val view = TrackView(track, quality, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons)
+            val pane = lyrics.takeIf { it.on && it.present }?.let {
+                LyricsSpace(it.lyrics) { controlsTop.takeIf { controls.visible } }
+            }
+            val view = TrackView(track, quality, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons, pane)
             if (vinyl) view.VinylLayout() else view.CoverLayout()
         }
         if (track == null || !vinyl) {
@@ -220,8 +243,15 @@ fun NowPlayingScreen(
     }
 }
 
+/* The lyrics as now playing shows them. `present` is whether the track's lyrics exist once known: while
+   they load it keeps the previous track's answer, so the arrangement does not change twice. */
+class LyricsShown(val lyrics: Lyrics, val present: Boolean, val on: Boolean, val toggle: () -> Unit)
+
+private class LyricsSpace(val lyrics: Lyrics, val controlsTop: () -> Float?)
+
 /* What both arrangements show for a track. Cover and vinyl mode place the same pieces, so the focus
-   order and the remote model are the same in both. */
+   order and the remote model are the same in both. Each arrangement keeps its pieces at the same place in
+   the composition with lyrics and without, so a focused control keeps focus when the lyrics come or go. */
 private class TrackView(
     val track: NowPlaying,
     val quality: StreamQualityInfo?,
@@ -232,45 +262,74 @@ private class TrackView(
     val sideFocus: FocusRequester,
     val message: PlaybackMessage?,
     val sideButtons: @Composable (Modifier) -> Unit,
+    val pane: LyricsSpace?,
 )
 
+/* With lyrics, the mockup's arrangement: the cover at the left, the details under it, the lyrics on the
+   right. Without, the cover and the details stand in the middle and the message moves to the left. */
 @Composable
 private fun TrackView.CoverLayout() {
+    val centred = pane == null
+    val screenWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val detailsWidth = screenWidth * DETAILS_WIDTH_FRACTION
     Box(modifier = Modifier.fillMaxSize()) {
         NowPlayingArt(
             artUrl = track.artUrl(ArtSize.S1024),
             playing = track.isPlaying,
-            modifier = Modifier.fillMaxHeight().fillMaxWidth(COVER_WIDTH_FRACTION),
+            centred = centred,
+            modifier = if (centred) {
+                Modifier.align(Alignment.TopCenter).fillMaxHeight().aspectRatio(1f)
+            } else {
+                Modifier.fillMaxHeight().fillMaxWidth(COVER_WIDTH_FRACTION)
+            },
         )
-        TextShade(modifier = Modifier.fillMaxSize())
+        TextShade(modifier = Modifier.fillMaxSize(), centred = centred)
         Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth(DETAILS_WIDTH_FRACTION)
-                .padding(start = CasaSpace.edgeHorizontal, bottom = CasaSpace.edgeVertical),
+            horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
+            modifier = if (centred) {
+                Modifier.align(Alignment.BottomCenter).width(detailsWidth).padding(bottom = CasaSpace.edgeVertical)
+            } else {
+                Modifier.align(Alignment.BottomStart).width(detailsWidth).padding(start = CasaSpace.edgeHorizontal, bottom = CasaSpace.edgeVertical)
+            },
         ) {
-            Title()
+            Title(centred)
             Spacer(modifier = Modifier.height(CasaSpace.medium))
             Playback()
         }
-        Row(modifier = Modifier.fillMaxSize()) {
-            Spacer(modifier = Modifier.fillMaxWidth(DETAILS_WIDTH_FRACTION))
-            Message(
-                modifier = Modifier
-                    .align(Alignment.Bottom)
-                    .padding(start = CasaSpace.large, bottom = CasaSpace.edgeVertical)
-                    .height(TransportHeight),
-            )
+        if (pane != null) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                Spacer(modifier = Modifier.weight(LYRICS_START_FRACTION))
+                Lyrics(pane, Modifier.weight(LYRICS_WIDTH_FRACTION).fillMaxHeight().padding(vertical = CasaSpace.edgeVertical))
+                Spacer(modifier = Modifier.weight(1 - LYRICS_START_FRACTION - LYRICS_WIDTH_FRACTION))
+            }
         }
+        Message(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(
+                    start = if (centred) CasaSpace.edgeHorizontal else detailsWidth + CasaSpace.large,
+                    bottom = CasaSpace.edgeVertical,
+                )
+                .width(if (centred) (screenWidth - detailsWidth) / 2 - CasaSpace.edgeHorizontal - CasaSpace.large else messageMaxWidth)
+                .height(TransportHeight),
+        )
     }
 }
 
-/* The right column is title, then the middle (the side buttons stand at its bottom right while the
-   controls show; the lyrics pane will fill the rest), then the progress bar and transport. The message
-   sits under the record, where nothing else can be. */
+@Composable
+private fun TrackView.Lyrics(space: LyricsSpace, modifier: Modifier) {
+    LyricsPane(lyrics = space.lyrics, position = position, duration = track.duration, controlsTop = space.controlsTop, modifier = modifier)
+}
+
+/* The right column is title, then the middle (the lyrics, and the side buttons at its bottom right while
+   the controls show), then the progress bar and transport. Without lyrics, the title moves down to the
+   middle of the space above the progress bar while the controls are hidden; it moves by its layer, so
+   the column is not laid out again. The message sits under the record, where nothing else can be. */
 @Composable
 private fun TrackView.VinylLayout() {
     val inset = recordInset()
+    val middleHeight = remember { mutableIntStateOf(0) }
+    val lowered = rememberLowered(pane == null && !controlsVisible)
     Box(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             NowPlayingArt(
@@ -284,8 +343,9 @@ private fun TrackView.VinylLayout() {
                     .fillMaxHeight()
                     .padding(start = CasaSpace.large, end = CasaSpace.edgeHorizontal, top = inset, bottom = CasaSpace.edgeVertical),
             ) {
-                Title()
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Box(modifier = Modifier.graphicsLayer { translationY = lowered.value * middleHeight.intValue / 2 }) { Title() }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { middleHeight.intValue = it.height }) {
+                    if (pane != null) Lyrics(pane, Modifier.fillMaxSize())
                     sideButtons(Modifier.align(Alignment.BottomEnd).padding(bottom = CasaSpace.medium))
                 }
                 Playback()
@@ -300,6 +360,16 @@ private fun TrackView.VinylLayout() {
     }
 }
 
+@Composable
+private fun rememberLowered(lowered: Boolean): State<Float> {
+    val motion = LocalEffects.current.motion
+    val shift = remember { Animatable(if (lowered) 1f else 0f) }
+    LaunchedEffect(lowered, motion) {
+        if (motion) shift.animateTo(if (lowered) 1f else 0f) else shift.snapTo(if (lowered) 1f else 0f)
+    }
+    return shift.asState()
+}
+
 /* The title starts level with the top of the record. */
 @Composable
 private fun recordInset(): Dp {
@@ -310,7 +380,8 @@ private fun recordInset(): Dp {
 /* Title and subtitle share three lines. Both subtitle lengths are composed, and the one that fits next to
    the measured title is placed in the same pass, so a new title never lays out twice. */
 @Composable
-private fun TrackView.Title() {
+private fun TrackView.Title(centred: Boolean = false) {
+    val align = if (centred) TextAlign.Center else TextAlign.Start
     Layout(
         content = {
             Text(
@@ -319,6 +390,7 @@ private fun TrackView.Title() {
                 color = CasaTheme.colors.text,
                 maxLines = TITLE_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = align,
             )
             if (track.subtitle.isNotEmpty()) {
                 (TITLE_BLOCK_MAX_LINES - 1 downTo 1).forEach { lines ->
@@ -328,6 +400,7 @@ private fun TrackView.Title() {
                         color = CasaTheme.colors.textSecondary,
                         maxLines = lines,
                         overflow = TextOverflow.Ellipsis,
+                        textAlign = align,
                     )
                 }
             }
@@ -339,8 +412,8 @@ private fun TrackView.Title() {
         val subtitle = measurables.getOrNull(titleLines)?.measure(loose)
         val width = maxOf(title.width, subtitle?.width ?: 0)
         layout(width, title.height + (subtitle?.height ?: 0)) {
-            title.place(0, 0)
-            subtitle?.place(0, title.height)
+            title.place(if (centred) (width - title.width) / 2 else 0, 0)
+            subtitle?.place(if (centred) (width - subtitle.width) / 2 else 0, title.height)
         }
     }
 }
@@ -481,12 +554,22 @@ private val previewTrack = previewNowPlaying.copy(
     imageUrl = "https://music.example.com/cover.png",
 )
 
+private val previewLyrics = Lyrics.Synced(
+    listOf("Streetlights hum a quiet tune", "Paper moons above the wires", "We drift along the avenue", "Counting down the city's fires", "Hold the night a little longer")
+        .mapIndexed { i, text -> LyricLine(timeMs = 47_000L + i * 4_000L, text = text) },
+)
+
 @Composable
-private fun NowPlayingPreview(state: NowPlaying?, controlsVisible: Boolean, nowPlaying: NowPlayingStyle = NowPlayingStyle.COVER) {
+private fun NowPlayingPreview(
+    state: NowPlaying?,
+    controlsVisible: Boolean,
+    nowPlaying: NowPlayingStyle = NowPlayingStyle.COVER,
+    lyrics: Lyrics = previewLyrics,
+) {
     CasaThemePreview(Themes.default.copy(nowPlaying = nowPlaying)) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
-                ThemedBackdrop(dim = 0.35f, drifting = false)
+                ThemedBackdrop(dim = NOW_PLAYING_DIM, drifting = false)
                 NowPlayingScreen(
                     state = state,
                     quality = StreamQualityInfo("FLAC", 48000, 24),
@@ -494,6 +577,7 @@ private fun NowPlayingPreview(state: NowPlaying?, controlsVisible: Boolean, nowP
                     message = null,
                     reconnecting = false,
                     position = { 55.0 },
+                    lyrics = LyricsShown(lyrics, present = lyrics != Lyrics.None, on = true, toggle = {}),
                     actions = previewActions,
                     panelOpen = false,
                     onOpenQueue = {},
@@ -525,6 +609,14 @@ private fun NowPlayingExternalPreview() = NowPlayingPreview(
     previewTrack.copy(hasQueue = false, canSeek = false, queueId = null, audioFormat = null),
     controlsVisible = true,
 )
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun NowPlayingNoLyricsPreview() = NowPlayingPreview(previewTrack, controlsVisible = false, lyrics = Lyrics.None)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun NowPlayingVinylNoLyricsPreview() = NowPlayingPreview(previewTrack, controlsVisible = false, nowPlaying = NowPlayingStyle.VINYL, lyrics = Lyrics.None)
 
 @Preview(device = "id:tv_1080p")
 @Composable

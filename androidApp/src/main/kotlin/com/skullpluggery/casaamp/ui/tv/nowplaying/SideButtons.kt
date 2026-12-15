@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
@@ -48,10 +49,12 @@ fun SideButtons(
     speakerName: String,
     speakerAvailable: Boolean,
     modes: PlaybackModes?,
+    lyricsOn: Boolean?,
     showQueue: Boolean,
     speakerFocus: FocusRequester,
     queueFocus: FocusRequester,
     onOpenSpeakers: () -> Unit,
+    onToggleLyrics: () -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenQueue: () -> Unit,
@@ -66,6 +69,14 @@ fun SideButtons(
             onClick = onOpenSpeakers,
             modifier = Modifier.focusRequester(speakerFocus),
         )
+        if (lyricsOn != null) {
+            SideButton(
+                icon = Icons.Rounded.Lyrics,
+                label = stringResource(if (lyricsOn) R.string.lyrics_on else R.string.lyrics_off),
+                active = lyricsOn,
+                onClick = onToggleLyrics,
+            )
+        }
         if (modes != null) {
             SideButton(
                 icon = Icons.Rounded.Shuffle,

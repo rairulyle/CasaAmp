@@ -16,6 +16,7 @@ import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.playback.GainVolumeControl
@@ -40,7 +41,9 @@ import io.music_assistant.sendspin.android.AndroidDecoderFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -109,11 +112,15 @@ val appModule = module {
         )
     }
     single {
+        val scope = get<CoroutineScope>()
         PresenceDriver(
-            foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) },
+            foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
+                .map { it.isAtLeast(Lifecycle.State.STARTED) }
+                .stateIn(scope, SharingStarted.Eagerly, false),
             playing = get<LocalSpeaker>().isPlaying,
+            signedIn = get<MaSession>().state.map { it !is SessionState.SignedOut }.stateIn(scope, SharingStarted.Eagerly, false),
             now = SystemClock::elapsedRealtime,
-            scope = get(),
+            scope = scope,
             startService = { PlaybackService.start(androidContext()) },
         )
     }

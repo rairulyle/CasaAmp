@@ -3,7 +3,6 @@ package com.skullpluggery.casaamp.playback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -16,19 +15,15 @@ import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 
-/* A seek or a new stream drops the audio out of playing for a moment; the service must outlast that,
-   because once stopped in the background it cannot be started again. */
-private const val PLAYBACK_SETTLE_MS = 5_000L
-
 private data class Inputs(val foreground: Boolean, val playing: Boolean, val backgroundedAt: Long, val stoppedAt: Long?)
 
-/* Holds what presenceFor needs and evaluates it again whenever an input changes or a grace period runs out.
-   The service may only be started from the foreground, so it is started when this TV plays while the app
-   is in front, never when playback begins in the background. */
+/* The service may only be started while the app is visible, so it is started when it becomes wanted
+   in front, never from the background. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PresenceDriver(
-    foreground: Flow<Boolean>,
-    playing: Flow<Boolean>,
+    foreground: StateFlow<Boolean>,
+    playing: StateFlow<Boolean>,
+    signedIn: StateFlow<Boolean>,
     private val now: () -> Long,
     scope: CoroutineScope,
     startService: () -> Unit,
@@ -46,29 +41,27 @@ class PresenceDriver(
         .filterNotNull()
         .transformLatest { inputs ->
             while (true) {
-                val time = now()
-                val settling = inputs.settlingAt(time)
-                val input = inputs.at(time, settling)
+                val input = inputs.at(now())
                 emit(presenceFor(input))
-                delay(settling ?: msUntilPresenceChanges(input) ?: break)
+                delay(msUntilPresenceChanges(input) ?: break)
             }
         }
         .stateIn(scope, SharingStarted.Eagerly, Presence(wanted = false, serviceRunning = false))
 
+    val serviceWanted: StateFlow<Boolean> = combine(presence, signedIn) { current, isSignedIn -> current.serviceRunning && isSignedIn }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
     init {
-        combine(presence, foreground) { current, isForeground -> current.serviceRunning && isForeground }
+        combine(serviceWanted, foreground) { wanted, isForeground -> wanted && isForeground }
             .distinctUntilChanged()
             .filter { it }
             .onEach { startService() }
             .launchIn(scope)
     }
 
-    private fun Inputs.settlingAt(time: Long): Long? =
-        stoppedAt?.takeIf { !playing }?.let { PLAYBACK_SETTLE_MS - (time - it) }?.takeIf { it > 0 }
-
-    private fun Inputs.at(time: Long, settling: Long?) = PresenceInput(
+    private fun Inputs.at(time: Long) = PresenceInput(
         foreground = foreground,
-        playing = playing || settling != null,
+        playing = playing,
         msSinceBackgrounded = time - backgroundedAt,
         msSincePlaybackStopped = stoppedAt?.let { time - it } ?: Long.MAX_VALUE,
     )

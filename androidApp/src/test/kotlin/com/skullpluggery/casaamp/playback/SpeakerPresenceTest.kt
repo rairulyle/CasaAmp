@@ -11,7 +11,7 @@ class SpeakerPresenceTest {
 
     @Test
     fun foregroundIdle() {
-        assertEquals(Presence(wanted = true, serviceRunning = false), presence(foreground = true, playing = false))
+        assertEquals(Presence(wanted = true, serviceRunning = true), presence(foreground = true, playing = false))
     }
 
     @Test
@@ -26,7 +26,7 @@ class SpeakerPresenceTest {
 
     @Test
     fun backgroundJustLeftPaused() {
-        assertEquals(Presence(wanted = true, serviceRunning = false), presence(foreground = false, playing = false, sinceBackgrounded = 10_000))
+        assertEquals(Presence(wanted = true, serviceRunning = true), presence(foreground = false, playing = false, sinceBackgrounded = 10_000))
     }
 
     @Test
@@ -41,7 +41,7 @@ class SpeakerPresenceTest {
     @Test
     fun backgroundStoppedRecently() {
         assertEquals(
-            Presence(wanted = true, serviceRunning = false),
+            Presence(wanted = true, serviceRunning = true),
             presence(foreground = false, playing = false, sinceBackgrounded = 300_000, sinceStopped = 20_000),
         )
     }

@@ -140,6 +140,44 @@ class PlayersRepositoryTest {
         assertEquals(listOf("living", "kitchen", "patio", "office", "web-1", "den"), repository.ids())
     }
 
+    @Test fun refreshRefetches() = runTest {
+        val (repository) = ready()
+        playersJson = "[${Fixtures.KITCHEN},${Fixtures.WEB_PRIVATE}]"
+        repository.refresh(); runCurrent()
+        assertEquals(2, allCalls())
+        assertEquals(listOf("kitchen", "web-1"), repository.ids())
+        event("player_removed", "kitchen", "null")
+        assertEquals(listOf("web-1"), repository.ids())
+    }
+
+    @Test fun eventDuringRefreshIsNotLost() = runTest {
+        val (repository) = ready()
+        server.on("players/all") { Reply.Silent }
+        repository.refresh(); runCurrent()
+        assertEquals(2, allCalls())
+        event("player_added", "den", """{"player_id":"den","name":"Den"}""")
+        replyToLast("players/all", "[${Fixtures.KITCHEN}]")
+        assertEquals(listOf("kitchen", "den"), repository.ids())
+    }
+
+    @Test fun failedRefreshKeepsTheListAndKeepsFollowing() = runTest {
+        val (repository) = ready()
+        server.on("players/all") { Reply.Fail(999, "busy") }
+        repository.refresh(); runCurrent()
+        assertEquals(listOf("living", "kitchen", "patio", "office", "web-1"), repository.ids())
+        event("player_removed", "patio", "null")
+        assertEquals(listOf("living", "kitchen", "office", "web-1"), repository.ids())
+    }
+
+    @Test fun refreshWhileSignedOutDoesNotRefetchLater() = runTest {
+        val (repository, signedIn) = ready()
+        signedIn.session.signOut(); runCurrent()
+        repository.refresh(); runCurrent()
+        signedIn.session.signIn("https://music.example.com", "dev", "pw"); runCurrent()
+        assertEquals(2, allCalls())
+        assertEquals(listOf("living", "kitchen", "patio", "office", "web-1"), repository.ids())
+    }
+
     @Test fun eventsAfterSignOutAreIgnored() = runTest {
         val (repository, signedIn) = ready()
         signedIn.session.signOut(); runCurrent()

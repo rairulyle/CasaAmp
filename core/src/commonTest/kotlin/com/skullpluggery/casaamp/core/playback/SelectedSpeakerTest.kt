@@ -59,6 +59,22 @@ private fun bigQueueItems(offset: Int, limit: Int) =
 
 private fun players(vararg json: String) = json.joinToString(",", "[", "]")
 
+private const val OWN_ID = "Zq3vT8kLm2Rx9Wb4Np6Yc1Hd7Fs5Gj0Ka8Ue3Vo2Ti5"
+
+private const val OWN_TV = """{
+    "player_id":"$OWN_ID","provider":"sendspin","type":"player","name":"Lounge TV","display_name":"Lounge TV",
+    "available":true,"enabled":true,"playback_state":"idle","state":"idle","volume_level":100,"volume_muted":false,
+    "group_members":[],"can_group_with":[],"synced_to":null,"active_group":null,"active_source":"$OWN_ID",
+    "current_media":null,"supported_features":["volume_set","volume_mute","pause"],
+    "hide_in_ui":true,"private":true,"icon":"speaker","expose_to_ha":false
+}"""
+
+private val OWN_QUEUE = Fixtures.PLAYING_QUEUE
+    .replace("\"queue_id\":\"living\"", "\"queue_id\":\"$OWN_ID\"")
+    .replace("Neon Rain", "Tidal Lights")
+
+private val PLAYERS_WITH_OWN = players(Fixtures.PLAYERS.removeSurrounding("[", "]"), OWN_TV)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class SelectedSpeakerTest {
     private val server = FakeMaServer()
@@ -789,11 +805,157 @@ class SelectedSpeakerTest {
         assertEquals(5, list.total)
     }
 
+    private fun ownSettings(vararg extra: Pair<String, String>) = MapSettings("own_player_id" to OWN_ID, *extra)
+
+    @Test fun ownPlayerIsListedThoughPrivateAndHidden() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        val speaker = stack(ownSettings()).speaker
+        assertEquals(listOf(OWN_ID, "kitchen", "living", "patio"), speaker.speakers.value.map { it.playerId })
+        val rows = speaker.speakerRows.value
+        assertEquals(listOf(OWN_ID), rows.filter { it.isOwn }.map { it.player.playerId })
+        assertEquals(listOf(OWN_ID, "kitchen", "living", "patio"), rows.map { it.player.playerId })
+    }
+
+    @Test fun ownPlayerNotReturnedByServerIsNotListed() = runTest {
+        val speaker = stack(ownSettings()).speaker
+        assertEquals(listOf("kitchen", "living", "patio"), speaker.speakers.value.map { it.playerId })
+        assertEquals("living", speaker.selectedId())
+        assertFalse(speaker.isOwnSelected.value)
+        assertNull(speaker.ownNowPlaying.value)
+        assertTrue(speaker.speakerRows.value.none { it.isOwn })
+    }
+
+    @Test fun defaultsToOwnPlayerWhenNothingWasChosen() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        val speaker = speaker()
+        assertEquals("living", speaker.selectedId())
+        assertFalse(speaker.isOwnSelected.value)
+
+        speaker.setOwnPlayerId(OWN_ID); runCurrent()
+        assertEquals(OWN_ID, speaker.selectedId())
+        assertTrue(speaker.isOwnSelected.value)
+        assertNull(settings.getStringOrNull("selected_player"))
+    }
+
+    @Test fun explicitChoiceBeatsOwnPlayer() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        val stored = stack(ownSettings("selected_player" to "kitchen")).speaker
+        assertEquals("kitchen", stored.selectedId())
+        assertFalse(stored.isOwnSelected.value)
+
+        val speaker = stack(ownSettings()).speaker
+        assertEquals(OWN_ID, speaker.selectedId())
+        speaker.select("living"); runCurrent()
+        assertEquals("living", speaker.selectedId())
+        speaker.select(OWN_ID); runCurrent()
+        assertEquals(OWN_ID, speaker.selectedId())
+        assertTrue(speaker.isOwnSelected.value)
+    }
+
+    @Test fun selectionLeavesAndReturnsToTheOwnPlayer() = runTest {
+        val speaker = stack(ownSettings()).speaker
+        assertEquals("living", speaker.selectedId())
+
+        event("player_added", OWN_ID, OWN_TV)
+        assertEquals(OWN_ID, speaker.selectedId())
+
+        event("player_removed", OWN_ID, "null")
+        assertEquals("living", speaker.selectedId())
+        assertFalse(speaker.isOwnSelected.value)
+        event("player_added", OWN_ID, OWN_TV)
+        assertEquals(OWN_ID, speaker.selectedId())
+
+        event("player_removed", OWN_ID, "null")
+        speaker.select("kitchen"); runCurrent()
+        event("player_added", OWN_ID, OWN_TV)
+        assertEquals("kitchen", speaker.selectedId())
+    }
+
+    @Test fun ownPlayerIdSurvivesANewInstance() = runTest {
+        val stack = stack()
+        assertNull(stack.speaker.ownPlayerId.value)
+        stack.speaker.setOwnPlayerId(OWN_ID)
+        assertEquals(OWN_ID, stack.speaker.ownPlayerId.value)
+        assertEquals(OWN_ID, settings.getStringOrNull("own_player_id"))
+
+        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, backgroundScope)
+        assertEquals(OWN_ID, again.ownPlayerId.value)
+
+        again.setOwnPlayerId(null)
+        assertNull(again.ownPlayerId.value)
+        assertNull(settings.getStringOrNull("own_player_id"))
+    }
+
+    @Test fun ownCommandsTargetTheOwnQueueWhileAnotherSpeakerIsSelected() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        queuesJson = "[${Fixtures.PLAYING_QUEUE},${Fixtures.EMPTY_QUEUE},$OWN_QUEUE]"
+        val speaker = stack(ownSettings("selected_player" to "living")).speaker
+        assertEquals("living", speaker.selectedId())
+
+        speaker.pauseOwn()
+        speaker.resumeOwn()
+        speaker.playPauseOwn()
+        speaker.nextOwn()
+        speaker.previousOwn()
+        speaker.skipOwn(-10)
+        speaker.seekOwn(90)
+        assertEquals(
+            listOf("pause", "resume", "play_pause", "next", "previous", "seek", "seek").map { "player_queues/$it" },
+            commands(),
+        )
+        assertTrue(sent.all { it.second!!.string("queue_id") == OWN_ID })
+        assertEquals(listOf(40, 90), seekPositions())
+        assertEquals(50.0, speaker.ownPosition(), 1e-6)
+        advanceTimeBy(5_000)
+        assertEquals(55.0, speaker.ownPosition(), 1e-6)
+    }
+
+    @Test fun pauseAndResumeOnANonQueueSourceUsePlayerCommands() = runTest {
+        playersJson = players(
+            Fixtures.LIVING_ROOM,
+            OWN_TV.replace("\"active_source\":\"$OWN_ID\"", "\"active_source\":\"line_in\""),
+        )
+        queuesJson = "[${Fixtures.PLAYING_QUEUE},$OWN_QUEUE]"
+        val speaker = stack(ownSettings("selected_player" to "living")).speaker
+        speaker.pauseOwn()
+        speaker.resumeOwn()
+        assertEquals(listOf("players/cmd/pause", "players/cmd/play"), commands())
+        assertTrue(sent.all { it.second!!.string("player_id") == OWN_ID })
+    }
+
+    @Test fun ownCommandsAreNoOpsWithoutAnOwnPlayer() = runTest {
+        val noId = speaker()
+        val notReturned = stack(ownSettings()).speaker
+        listOf(noId, notReturned).forEach { speaker ->
+            speaker.pauseOwn(); speaker.resumeOwn(); speaker.playPauseOwn()
+            speaker.nextOwn(); speaker.previousOwn(); speaker.skipOwn(10); speaker.seekOwn(10)
+            assertEquals(0.0, speaker.ownPosition())
+            assertNull(speaker.ownNowPlaying.value)
+        }
+        assertEquals(emptyList(), sent.toList())
+    }
+
+    @Test fun ownNowPlayingFollowsTheOwnPlayer() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        queuesJson = "[${Fixtures.PLAYING_QUEUE},$OWN_QUEUE]"
+        val speaker = stack(ownSettings("selected_player" to "living")).speaker
+        assertEquals("Neon Rain", speaker.nowPlaying.value?.title)
+        val own = speaker.ownNowPlaying.value!!
+        assertEquals(OWN_ID, own.speakerId)
+        assertEquals("Lounge TV", own.speakerName)
+        assertEquals("Tidal Lights", own.title)
+        assertEquals(OWN_ID, own.queueId)
+
+        event("player_removed", OWN_ID, "null")
+        assertNull(speaker.ownNowPlaying.value)
+        assertEquals("Neon Rain", speaker.nowPlaying.value?.title)
+    }
+
     private companion object {
         val COMMANDS = listOf(
-            "play_pause", "next", "previous", "skip", "seek", "play_index", "shuffle", "repeat",
+            "pause", "resume", "play_pause", "next", "previous", "skip", "seek", "play_index", "shuffle", "repeat",
             "move_item", "delete_item", "clear", "transfer", "play_media",
         ).map { "player_queues/$it" } +
-            listOf("play_pause", "volume_set", "volume_mute", "set_members").map { "players/cmd/$it" }
+            listOf("play_pause", "pause", "play", "volume_set", "volume_mute", "set_members").map { "players/cmd/$it" }
     }
 }

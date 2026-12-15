@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -24,14 +25,18 @@ import kotlinx.coroutines.flow.stateIn
 import kotlin.concurrent.Volatile
 
 private const val SELECTED_PLAYER_KEY = "selected_player"
+private const val OWN_PLAYER_KEY = "own_player_id"
 
 private val byName = compareBy(String.CASE_INSENSITIVE_ORDER, Player::name)
 
-private fun isListed(player: Player) =
-    player.enabled && player.type != "protocol" && !player.hideInUi && !player.private
+/* The server registers this device's own player as private and hidden, so it is listed in spite of both. */
+private fun isListed(player: Player, ownId: String?) =
+    player.enabled && player.type != "protocol" &&
+        (player.playerId == ownId || (!player.hideInUi && !player.private))
 
-private fun pick(listed: List<Player>, chosenId: String?, previousId: String?): Player? =
+private fun pick(listed: List<Player>, chosenId: String?, ownId: String?, previousId: String?): Player? =
     listed.firstOrNull { it.playerId == chosenId }
+        ?: listed.firstOrNull { it.playerId == ownId && it.available }
         ?: listed.firstOrNull { it.playerId == previousId }
         ?: listed.firstOrNull { it.available && it.playbackState == PlaybackState.PLAYING }
         ?: listed.firstOrNull { it.available }
@@ -48,25 +53,41 @@ class SelectedSpeaker(
     scope: CoroutineScope,
 ) {
     private val chosenId = MutableStateFlow(settings.getStringOrNull(SELECTED_PLAYER_KEY))
+    private val _ownPlayerId = MutableStateFlow(settings.getStringOrNull(OWN_PLAYER_KEY))
     private val transport = Transport(players, queues, clock)
     private val mutes = InFlight<Boolean>()
     @Volatile private var lastPosition = 0.0
+    @Volatile private var lastOwnPosition = 0.0
 
-    val speakers: StateFlow<List<Player>> = players.players
-        .map { all -> all.filter(::isListed).sortedWith(byName) }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val ownPlayerId: StateFlow<String?> = _ownPlayerId.asStateFlow()
+
+    val speakers: StateFlow<List<Player>> = combine(players.players, ownPlayerId) { all, ownId ->
+        val (own, others) = all.filter { isListed(it, ownId) }.partition { it.playerId == ownId }
+        own + others.sortedWith(byName)
+    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     val speakersLoaded: StateFlow<Boolean> = players.loaded
 
     /* Falling back to the previous pick before re-running the defaults keeps a fallback speaker
        steady while the chosen one is gone, instead of hopping to whichever speaker plays next. */
-    val selected: StateFlow<Player?> = combine(speakers, chosenId, ::Pair)
-        .runningFold(null as Player?) { previous, (listed, chosen) -> pick(listed, chosen, previous?.playerId) }
+    val selected: StateFlow<Player?> = combine(speakers, chosenId, ownPlayerId, ::Triple)
+        .runningFold(null as Player?) { previous, (listed, chosen, ownId) ->
+            pick(listed, chosen, ownId, previous?.playerId)
+        }
         .stateIn(scope, SharingStarted.Eagerly, null)
+
+    val isOwnSelected: StateFlow<Boolean> = combine(selected, ownPlayerId) { player, ownId ->
+        player != null && player.playerId == ownId
+    }.stateIn(scope, SharingStarted.Eagerly, false)
 
     val nowPlaying: StateFlow<NowPlaying?> =
         combine(selected, players.players, queues.queues, session.state) { player, all, queueMap, state ->
             player?.let { nowPlayingOf(sourceOf(it, all, queueMap), state.baseUrl) }
+        }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    val ownNowPlaying: StateFlow<NowPlaying?> =
+        combine(ownPlayerId, players.players, queues.queues, session.state) { ownId, all, queueMap, state ->
+            all.firstOrNull { it.playerId == ownId }?.let { nowPlayingOf(sourceOf(it, all, queueMap), state.baseUrl) }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
     private val queueWatcher = QueueWatcher(
@@ -79,8 +100,8 @@ class SelectedSpeaker(
     val queueList: StateFlow<QueueList?> = queueWatcher.list
 
     val speakerRows: StateFlow<List<SpeakerRow>> =
-        combine(speakers, selected, players.players, nowPlaying) { listed, chosen, all, now ->
-            speakerRows(listed, chosen, all, hasMusic = (now?.queueItemCount ?: 0) > 0)
+        combine(speakers, selected, players.players, nowPlaying, ownPlayerId) { listed, chosen, all, now, ownId ->
+            speakerRows(listed, chosen, all, hasMusic = (now?.queueItemCount ?: 0) > 0, ownId)
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     fun select(playerId: String) {
@@ -89,11 +110,18 @@ class SelectedSpeaker(
         chosenId.value = playerId
     }
 
-    /* Without a connection nothing reports a pause or a track change, so the position stops where it was last shown. */
-    fun position(): Double {
-        if (session.state.value !is SessionState.Ready) return lastPosition
-        return (selectedSource()?.let(transport::position) ?: 0.0).also { lastPosition = it }
+    fun setOwnPlayerId(id: String?) {
+        if (id == null) settings.remove(OWN_PLAYER_KEY) else settings.putString(OWN_PLAYER_KEY, id)
+        _ownPlayerId.value = id
     }
+
+    fun position(): Double = positionOf(selectedSource(), lastPosition).also { lastPosition = it }
+
+    fun ownPosition(): Double = positionOf(ownSource(), lastOwnPosition).also { lastOwnPosition = it }
+
+    /* Without a connection nothing reports a pause or a track change, so the position stops where it was last shown. */
+    private fun positionOf(source: PlaybackSource?, last: Double): Double =
+        if (session.state.value !is SessionState.Ready) last else source?.let(transport::position) ?: 0.0
 
     fun watchQueue(watching: Boolean) = queueWatcher.watch(watching)
 
@@ -120,6 +148,20 @@ class SelectedSpeaker(
     suspend fun seek(position: Int) {
         selectedSource()?.let { transport.seek(it, position) }
     }
+
+    suspend fun pauseOwn() = onOwn { transport.pause(it) }
+
+    suspend fun resumeOwn() = onOwn { transport.resume(it) }
+
+    suspend fun playPauseOwn() = onOwn { transport.playPause(it) }
+
+    suspend fun nextOwn() = onOwn { transport.next(it) }
+
+    suspend fun previousOwn() = onOwn { transport.previous(it) }
+
+    suspend fun skipOwn(seconds: Int) = onOwn { transport.skip(it, seconds) }
+
+    suspend fun seekOwn(position: Int) = onOwn { transport.seek(it, position) }
 
     suspend fun toggleShuffle() {
         selectedSource()?.let { transport.toggleShuffle(it) }
@@ -197,6 +239,16 @@ class SelectedSpeaker(
         val chosen = selected.value ?: return null
         val all = players.players.value
         return sourceOf(all.firstOrNull { it.playerId == chosen.playerId } ?: chosen, all, queues.queues.value)
+    }
+
+    private fun ownSource(): PlaybackSource? {
+        val ownId = ownPlayerId.value ?: return null
+        val all = players.players.value
+        return all.firstOrNull { it.playerId == ownId }?.let { sourceOf(it, all, queues.queues.value) }
+    }
+
+    private suspend inline fun onOwn(action: (PlaybackSource) -> Unit) {
+        ownSource()?.let(action)
     }
 
     private fun activeQueueId() = selectedSource()?.activeQueue?.queueId

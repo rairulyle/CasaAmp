@@ -18,6 +18,7 @@ data class SpeakerRow(
     val canGroup: Boolean,
     val canReceiveQueue: Boolean,
     val status: SpeakerStatus,
+    val isOwn: Boolean,
 )
 
 internal fun leaderOf(player: Player, all: List<Player>): Player {
@@ -45,7 +46,13 @@ private fun statusOf(player: Player, all: List<Player>): SpeakerStatus {
     }
 }
 
-internal fun speakerRows(listed: List<Player>, selected: Player?, all: List<Player>, hasMusic: Boolean): List<SpeakerRow> {
+internal fun speakerRows(
+    listed: List<Player>,
+    selected: Player?,
+    all: List<Player>,
+    hasMusic: Boolean,
+    ownId: String?,
+): List<SpeakerRow> {
     val target = selected?.let { leaderOf(it, all) }
     return listed.map { player ->
         val isSelected = player.playerId == selected?.playerId
@@ -56,6 +63,7 @@ internal fun speakerRows(listed: List<Player>, selected: Player?, all: List<Play
             canGroup = canJoin(target, player),
             canReceiveQueue = hasMusic && player.available && !isSelected,
             status = statusOf(player, all),
+            isOwn = player.playerId == ownId,
         )
     }
 }

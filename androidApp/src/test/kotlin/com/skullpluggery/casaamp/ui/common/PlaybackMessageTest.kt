@@ -42,4 +42,14 @@ class PlaybackMessageTest {
         assertEquals(R.string.mini_no_speakers, noSpeakerMessage(loaded = true, noneListed = true, waitingForOwn = false))
         assertEquals(R.string.mini_no_speaker_available, noSpeakerMessage(loaded = true, noneListed = false, waitingForOwn = false))
     }
+
+    @Test
+    fun theReconnectBannerReplacesTheNotConnectedMessage() {
+        val notConnected = PlaybackMessage(R.string.playback_not_connected, MessageTone.Error)
+        assertNull(shownMessage(notConnected, reconnecting = true))
+        assertEquals(notConnected, shownMessage(notConnected, reconnecting = false))
+        val failed = PlaybackMessage(R.string.playback_failed, MessageTone.Error)
+        assertEquals(failed, shownMessage(failed, reconnecting = true))
+        assertNull(shownMessage(null, reconnecting = true))
+    }
 }

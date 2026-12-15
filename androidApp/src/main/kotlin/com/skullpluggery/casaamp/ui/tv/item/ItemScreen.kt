@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,6 +70,8 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import kotlinx.coroutines.launch
 
 private val headerArtSize = 256.dp
 private const val HEADER_KEY = "header"
@@ -125,8 +128,14 @@ fun ItemScreen(
     val noted = { key: String -> Modifier.onFocusChanged { if (it.hasFocus) focused.key = key } }
     val restorable = { key: String -> if (key == restoreKey) Modifier.focusRequester(lastFocus) else Modifier }
     val isArtist = header.mediaType == MediaType.ARTIST
+    val scope = rememberCoroutineScope()
     val retry = {
-        playFocus.requestFocus()
+        if (!playFocus.tryRequestFocus()) {
+            scope.launch {
+                state.scrollToItem(0)
+                playFocus.tryRequestFocus()
+            }
+        }
         actions.retry()
     }
 

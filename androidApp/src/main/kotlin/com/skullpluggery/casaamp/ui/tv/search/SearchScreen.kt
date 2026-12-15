@@ -58,6 +58,7 @@ import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.launch
 
 private val fieldMaxWidth = 720.dp
@@ -122,7 +123,7 @@ fun SearchScreen(
     val focusField: () -> Unit = {
         scope.launch {
             state.animateScrollToItem(0)
-            fieldFocus.requestFocus()
+            fieldFocus.tryRequestFocus()
         }
     }
     BackHandler(enabled = screenFocused && !fieldFocused, onBack = focusField)

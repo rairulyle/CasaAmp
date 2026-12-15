@@ -74,6 +74,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.flow.first
 
 private const val COLUMNS = 6
@@ -117,7 +118,7 @@ fun LibraryScreen(
     val contentFocus = remember { FocusRequester() }
     val tabStates = rememberSaveableStateHolder()
     var contentFocused by remember { mutableStateOf(false) }
-    BackHandler(enabled = contentFocused) { tabsFocus.requestFocus() }
+    BackHandler(enabled = contentFocused) { tabsFocus.tryRequestFocus() }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -142,7 +143,7 @@ fun LibraryScreen(
         ) {
             tabStates.SaveableStateProvider(tab.kind.name) {
                 TabContent(tab, baseUrl, onLoadMore, onItem, trackActions) {
-                    tabsFocus.requestFocus()
+                    tabsFocus.tryRequestFocus()
                     onLoadMore()
                 }
             }
@@ -333,7 +334,7 @@ private fun PageFooter(failed: Boolean, onRetry: () -> Unit, lastItemFocus: Focu
             CasaPill(
                 text = stringResource(R.string.action_retry),
                 onClick = {
-                    lastItemFocus.requestFocus()
+                    lastItemFocus.tryRequestFocus()
                     onRetry()
                 },
             )

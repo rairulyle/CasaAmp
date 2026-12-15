@@ -18,6 +18,7 @@ sealed interface Destination : NavKey {
         val itemId: String,
         val provider: String,
         val name: String,
+        val uri: String,
         val artProxyId: String?,
     ) : Destination
 }

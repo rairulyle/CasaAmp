@@ -12,6 +12,9 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +25,9 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration.Companion.seconds
 
 private const val SELECTED_PLAYER_KEY = "selected_player"
 private const val OWN_PLAYER_KEY = "own_player_id"
@@ -33,16 +38,26 @@ private val byName = compareBy(String.CASE_INSENSITIVE_ORDER, Player::name)
 private fun isListed(player: Player, ownId: String?) =
     player.enabled && player.type != "protocol" && (player.playerId == ownId || !player.hideInUi)
 
-private fun pick(listed: List<Player>, chosenId: String?, ownId: String?, previousId: String?): Player? =
+/* On a cold start this TV's own player takes a few seconds to connect and be listed; until then, or
+   until the local speaker gives up, the default is not another room. */
+private val ownPlayerWait = 8.seconds
+
+private data class PickInputs(val listed: List<Player>, val chosenId: String?, val ownId: String?, val waitForOwn: Boolean)
+
+private fun pick(inputs: PickInputs, previousId: String?): Player? = with(inputs) {
     listed.firstOrNull { it.playerId == chosenId }
         ?: listed.firstOrNull { it.playerId == ownId && it.available }
         ?: listed.firstOrNull { it.playerId == previousId }
-        ?: listed.firstOrNull { it.available && it.playbackState == PlaybackState.PLAYING }
-        ?: listed.firstOrNull { it.available }
+        ?: fallback(listed).takeUnless { waitForOwn }
+}
+
+private fun fallback(listed: List<Player>): Player? =
+    listed.firstOrNull { it.available && it.playbackState == PlaybackState.PLAYING } ?: listed.firstOrNull { it.available }
 
 fun defaultPlayOption(mediaType: MediaType): PlayOption =
     if (mediaType == MediaType.TRACK) PlayOption.PLAY else PlayOption.REPLACE
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SelectedSpeaker(
     private val players: PlayersRepository,
     private val queues: QueuesRepository,
@@ -53,6 +68,7 @@ class SelectedSpeaker(
 ) {
     private val chosenId = MutableStateFlow(settings.getStringOrNull(SELECTED_PLAYER_KEY))
     private val _ownPlayerId = MutableStateFlow(settings.getStringOrNull(OWN_PLAYER_KEY))
+    private val ownSpeakerGaveUp = MutableStateFlow(false)
     private val transport = Transport(players, queues, clock)
     private val mutes = InFlight<Boolean>()
     @Volatile private var lastPosition = 0.0
@@ -67,12 +83,25 @@ class SelectedSpeaker(
 
     val speakersLoaded: StateFlow<Boolean> = players.loaded
 
+    private val readyGrace: Flow<Boolean> = session.state.map { it is SessionState.Ready }
+        .distinctUntilChanged()
+        .transformLatest { ready ->
+            emit(true)
+            if (ready) {
+                delay(ownPlayerWait)
+                emit(false)
+            }
+        }
+
+    val waitingForOwn: StateFlow<Boolean> =
+        combine(readyGrace, chosenId, ownPlayerId, ownSpeakerGaveUp, speakers) { grace, chosen, ownId, gaveUp, listed ->
+            grace && chosen == null && ownId != null && !gaveUp && listed.none { it.playerId == ownId && it.available }
+        }.stateIn(scope, SharingStarted.Eagerly, false)
+
     /* Falling back to the previous pick before re-running the defaults keeps a fallback speaker
        steady while the chosen one is gone, instead of hopping to whichever speaker plays next. */
-    val selected: StateFlow<Player?> = combine(speakers, chosenId, ownPlayerId, ::Triple)
-        .runningFold(null as Player?) { previous, (listed, chosen, ownId) ->
-            pick(listed, chosen, ownId, previous?.playerId)
-        }
+    val selected: StateFlow<Player?> = combine(speakers, chosenId, ownPlayerId, waitingForOwn, ::PickInputs)
+        .runningFold(null as Player?) { previous, inputs -> pick(inputs, previous?.playerId) }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     val isOwnSelected: StateFlow<Boolean> = combine(selected, ownPlayerId) { player, ownId ->
@@ -107,6 +136,10 @@ class SelectedSpeaker(
         if (speakers.value.none { it.playerId == playerId && it.available }) return
         settings.putString(SELECTED_PLAYER_KEY, playerId)
         chosenId.value = playerId
+    }
+
+    fun setOwnSpeakerGaveUp(gaveUp: Boolean) {
+        ownSpeakerGaveUp.value = gaveUp
     }
 
     fun setOwnPlayerId(id: String?) {

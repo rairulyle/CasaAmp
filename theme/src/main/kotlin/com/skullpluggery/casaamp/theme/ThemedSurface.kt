@@ -15,7 +15,11 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.Shape
@@ -128,6 +132,50 @@ private class FrostedNode(var shape: Shape, var tint: Color, var fallback: Color
         val outline = shape.createOutline(size, layoutDirection, this)
         if (!paintBackdropHere(outline, tint = tint)) drawOutline(outline, fallback)
         drawContent()
+    }
+}
+
+/* Lets content fade into what is behind it without an offscreen layer: `draw` draws the content (and may clip
+   it), then paints with `fadeBand` what is behind this element (the backdrop, or the panel it sits on when
+   `inPanel`) over bands of it. Painted over the content, a band looks as if the content itself had faded. */
+fun Modifier.fadingIntoBackground(inPanel: Boolean = false, draw: FadeScope.() -> Unit): Modifier = this then FadeElement(inPanel, draw)
+
+interface FadeScope : ContentDrawScope {
+    /* What is behind, over the rows from `top` to `bottom`, its opacity going from `topAlpha` to `bottomAlpha`. */
+    fun fadeBand(top: Float, bottom: Float, topAlpha: Float, bottomAlpha: Float)
+}
+
+private data class FadeElement(val inPanel: Boolean, val block: FadeScope.() -> Unit) : ModifierNodeElement<FadeNode>() {
+    override fun create() = FadeNode(inPanel, block)
+
+    override fun update(node: FadeNode) {
+        node.inPanel = inPanel
+        node.block = block
+        node.invalidateDraw()
+    }
+}
+
+private class FadeNode(var inPanel: Boolean, var block: FadeScope.() -> Unit) : BackdropPainterNode() {
+    override fun ContentDrawScope.draw() {
+        block(Bands(this))
+    }
+
+    private inner class Bands(scope: ContentDrawScope) : FadeScope, ContentDrawScope by scope {
+        override fun fadeBand(top: Float, bottom: Float, topAlpha: Float, bottomAlpha: Float) {
+            if (bottom <= top) return
+            val panel = if (inPanel) surfaceLook(currentValueOf(LocalThemeLook).spec.surface, SurfaceKind.PANEL, currentValueOf(LocalCasaColors)) else null
+            if (panel == null || panel.frosted) {
+                val mask = LinearGradientShader(Offset(0f, top), Offset(0f, bottom), listOf(Color.Black.copy(alpha = topAlpha), Color.Black.copy(alpha = bottomAlpha)))
+                paintBackdropHere(Outline.Rectangle(Rect(0f, top, size.width, bottom)), mask, panel?.fill)
+            } else {
+                val fill = panel.fill
+                drawRect(
+                    brush = Brush.verticalGradient(listOf(fill.copy(alpha = fill.alpha * topAlpha), fill.copy(alpha = fill.alpha * bottomAlpha)), startY = top, endY = bottom),
+                    topLeft = Offset(0f, top),
+                    size = Size(size.width, bottom - top),
+                )
+            }
+        }
     }
 }
 

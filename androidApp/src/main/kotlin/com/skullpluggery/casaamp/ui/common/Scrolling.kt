@@ -10,19 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.fadingIntoBackground
 import kotlin.math.abs
 
 /* Room kept between a focused item and the edges, for its focus ring and scale. */
@@ -171,21 +163,10 @@ fun LazyGridState.bottomCut(): Float {
 
 /* Fades out exactly the part of an item cut by the bottom edge, so a cut reads as "more below". Above the
    top item's room the previous item's last few pixels would show when items are spaced closer than that
-   room, so that strip is hidden. */
-fun Modifier.scrollEdges(spacing: Dp, bottomCut: () -> Float): Modifier =
-    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithCache {
-        val hidden = (ScrollRoom - spacing).toPx().coerceAtLeast(0f)
-        val fade = Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = 0f, endY = 1f)
-        onDrawWithContent {
-            drawContent()
-            if (hidden > 0f) drawRect(Color.Transparent, size = Size(size.width, hidden), blendMode = BlendMode.Clear)
-            val height = bottomCut().coerceIn(0f, size.height)
-            if (height > 0f) {
-                translate(top = size.height - height) {
-                    scale(scaleX = 1f, scaleY = height, pivot = Offset.Zero) {
-                        drawRect(brush = fade, size = Size(size.width, 1f), blendMode = BlendMode.DstIn)
-                    }
-                }
-            }
-        }
-    }
+   room, so that strip is hidden. Nothing outside the list is drawn. */
+fun Modifier.scrollEdges(spacing: Dp, bottomCut: () -> Float): Modifier = fadingIntoBackground {
+    val hidden = (ScrollRoom - spacing).toPx().coerceAtLeast(0f)
+    clipRect(top = hidden) { this@fadingIntoBackground.drawContent() }
+    val height = bottomCut().coerceIn(0f, size.height)
+    fadeBand(size.height - height, size.height, topAlpha = 0f, bottomAlpha = 1f)
+}

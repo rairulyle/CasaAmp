@@ -31,13 +31,16 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.playback.defaultPlayOption
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
+import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
+import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
@@ -46,6 +49,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
 import com.skullpluggery.casaamp.ui.tv.frame.MiniPlayer
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
+import com.skullpluggery.casaamp.ui.tv.library.LibraryScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
@@ -153,7 +157,7 @@ private fun SignedInNavigation(
         entryProvider = entryProvider {
             entry<Destination.Home> { framed(Destination.Home) { HomeRoute(playback, navigate) } }
             entry<Destination.Search> { framed(Destination.Search) { TitleOnlyScreen(stringResource(R.string.search_title)) } }
-            entry<Destination.Library> { framed(Destination.Library) { TitleOnlyScreen(stringResource(R.string.library_title)) } }
+            entry<Destination.Library> { framed(Destination.Library) { LibraryRoute(playback, navigate) } }
             entry<Destination.Item> { framed(it) { TitleOnlyScreen(it.name) } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute() } }
             entry<Destination.NowPlaying> {
@@ -221,6 +225,41 @@ private fun openOrPlay(item: MediaItem, playback: PlaybackViewModel, onNavigate:
             onNavigate(Destination.Item(item.mediaType, item.itemId, item.provider, item.name, item.art?.proxyId))
         MediaType.FOLDER, MediaType.UNKNOWN -> Unit
     }
+}
+
+private val SessionState.baseUrl: String
+    get() = when (this) {
+        is SessionState.Ready -> baseUrl
+        is SessionState.Connecting -> baseUrl
+        is SessionState.SignedOut -> ""
+    }
+
+@Composable
+private fun rememberBaseUrl(): String {
+    val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
+    return state.baseUrl
+}
+
+@Composable
+private fun rememberTrackActions(playback: PlaybackViewModel) = remember(playback) {
+    TrackActions(
+        playNext = { playback.playMedia(listOf(it.uri), PlayOption.NEXT) },
+        addToQueue = { playback.playMedia(listOf(it.uri), PlayOption.ADD) },
+    )
+}
+
+@Composable
+private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
+    val viewModel = koinViewModel<LibraryViewModel>()
+    val tab by viewModel.tab.collectAsStateWithLifecycle()
+    LibraryScreen(
+        tab = tab,
+        baseUrl = rememberBaseUrl(),
+        onSelect = viewModel::select,
+        onLoadMore = viewModel::loadMore,
+        onItem = { item -> openOrPlay(item, playback, onNavigate) },
+        trackActions = rememberTrackActions(playback),
+    )
 }
 
 @Composable

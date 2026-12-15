@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,7 +77,6 @@ private val playIconSize = 22.dp
 private val skeletonTitleWidth = 220.dp
 private const val SKELETON_CARDS = 7
 
-
 private val MediaItem.playsOnClick get() = mediaType == MediaType.TRACK || mediaType == MediaType.RADIO
 
 private fun shapeOf(item: MediaItem): Shape = if (item.mediaType == MediaType.ARTIST) CircleShape else CasaSpace.cardShape
@@ -93,13 +95,13 @@ fun MediaCard(item: MediaItem, artUrl: String?, onClick: () -> Unit, modifier: M
     Column(modifier = modifier.width(MediaCardWidth)) {
         Surface(
             onClick = onClick,
-            modifier = Modifier.size(MediaCardWidth),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
             shape = ClickableSurfaceDefaults.shape(shape),
             colors = CasaFocus.colors(),
             border = CasaFocus.border(shape),
             scale = CasaFocus.scale,
         ) {
-            Artwork(url = artUrl, modifier = Modifier.size(MediaCardWidth), shape = shape)
+            Artwork(url = artUrl, modifier = Modifier.fillMaxSize(), shape = shape)
             if (item.playsOnClick) PlayGlyph(modifier = Modifier.align(Alignment.BottomEnd).padding(CasaSpace.small))
         }
         Spacer(modifier = Modifier.height(CasaSpace.control))
@@ -131,19 +133,25 @@ private fun PlayGlyph(modifier: Modifier) {
     }
 }
 
-/* Scrolls a shelf a whole card at a time, so the first card always lines up with the shelf's title and
-   the card before it is fully out of view: a sliver of it next to the rail reads as a glitch. The width
-   left after the last whole slot shows part of the next card, so the row reads as going on. */
+/* Scrolls a row or list a whole item at a time. On a shelf the first card always lines up with the
+   shelf's title and the card before it is fully out of view: a sliver of it next to the rail reads as a
+   glitch. The room left after the last whole slot shows part of the next item, so the row reads as going on. */
 @OptIn(ExperimentalFoundationApi::class)
-private class CardSlotSpec(private val room: Float, private val pitch: Float) : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-        val lastSlot = floor((containerSize - size - 2 * room) / pitch).coerceAtLeast(0f)
-        val slot = ((offset - room) / pitch).coerceIn(0f, lastSlot)
-        return offset - (room + slot * pitch)
-    }
+internal class SlotSpec(private val room: Float, private val pitch: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        slotScrollDistance(offset, size, containerSize, room, pitch)
 }
 
-private class FocusedCard(var uri: String? = null)
+/* Slots start `room` in from the container's edge and repeat every `pitch`. An item between the first and
+   the last slot that shows it whole stays where it is; any other moves to the nearer of those two, so items
+   that start in slots stay in slots. */
+internal fun slotScrollDistance(offset: Float, extent: Float, containerSize: Float, room: Float, pitch: Float): Float {
+    val lastSlot = floor((containerSize - extent - 2 * room) / pitch).coerceAtLeast(0f)
+    val slot = ((offset - room) / pitch).coerceIn(0f, lastSlot)
+    return offset - (room + slot * pitch)
+}
+
+internal class FocusedCard(var uri: String? = null)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -162,7 +170,7 @@ fun MediaShelf(
     val restoreTarget = items.firstOrNull { it.uri == restoreUri }?.uri ?: items.firstOrNull()?.uri
     val density = LocalDensity.current
     val pitch = with(density) { MediaCardWidth.roundToPx() + CasaSpace.large.roundToPx() }
-    val spec = remember(density) { CardSlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
+    val spec = remember(density) { SlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
     Column(modifier = modifier) {
         ShelfTitle(title)
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
@@ -222,13 +230,16 @@ private fun ShelfTitle(title: String) {
 }
 
 @Composable
+internal fun rememberSkeletonPulse(): State<Float> = rememberInfiniteTransition(label = "skeleton").animateFloat(
+    initialValue = 0.5f,
+    targetValue = 1f,
+    animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+    label = "skeletonAlpha",
+)
+
+@Composable
 fun SkeletonShelf(title: String?, modifier: Modifier = Modifier) {
-    val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
-        initialValue = 0.5f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "skeletonAlpha",
-    )
+    val pulse by rememberSkeletonPulse()
     Column(modifier = modifier.graphicsLayer { alpha = pulse }) {
         if (title != null) {
             ShelfTitle(title)

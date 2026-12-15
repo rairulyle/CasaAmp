@@ -23,7 +23,6 @@ cryptography-kotlin = "0.6.0"
 bouncycastle = "1.85.2"
 concentus = "1.0.2"
 media3 = "1.11.1"
-haze = "1.7.3"
 materialkolor = "5.0.1"
 
 [libraries]
@@ -67,7 +66,6 @@ cryptography-provider-jdk = { module = "dev.whyoleg.cryptography:cryptography-pr
 bouncycastle-provider = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }
-haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 materialkolor-utilities = { module = "com.materialkolor:material-color-utilities", version.ref = "materialkolor" }
 concentus = { module = "io.github.jaredmdobson:concentus", version.ref = "concentus" }
 

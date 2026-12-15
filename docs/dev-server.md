@@ -41,7 +41,7 @@ The queues hold library tracks. Tracks are 25 to 40 s long, so track changes can
 Generated from a fixed seed, so every start (and every screenshot) is the same. All names are invented.
 
 - 24 album artists, one without artwork ("Wrenfield Static"). One name is long enough to truncate ("The Extraordinarily Patient Lighthouse Keepers of Wenmouth").
-- 60 albums: 45 albums, 6 EPs, 6 singles, 3 compilations, 4 to 12 tracks each, years 1971 to 2026, each in FLAC 16/44.1, 24/48 or 24/96. Albums 8, 27 and 52 have no artwork (nor do their tracks). A few titles are long (album 6, 19, 47). On a compilation each track has its own artist.
+- 60 albums: 45 albums, 6 EPs, 6 singles, 3 compilations, 4 to 12 tracks each, years 1971 to 2026, each in FLAC 16/44.1, 24/48 or 24/96. Albums 8, 27 and 52 have no artwork (nor do their tracks). A few titles are long (album 6, 19, 47). On a compilation each track has its own artist. "Twelve Hundred Small Studies" (album 33) has two discs, each numbered from 1.
 - 512 tracks.
 - One more artist, "Tamsin Gale-Ferrow", owns no album: she has track 3 of each compilation, so the Artists list (`album_artists_only`) leaves her out while search and `album_artists_only=false` find her.
 - 6 playlists; "The Very Long Drive North" has 1,300 tracks (repeating the library), so it arrives in partial replies.

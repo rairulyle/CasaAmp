@@ -320,6 +320,21 @@ class LocalSpeakerTest {
     }
 
     @Test
+    fun checkingAfterRepeatedConnectFailuresRestartsTheSpeaker() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        val config = assertNotNull(h.config)
+        h.player.state.value = PlayerState.Reconnecting(4, 1_000, AudioStatus.IDLE)
+        assertEquals(LocalSpeakerStatus.Unavailable(R.string.speaker_cannot_connect), h.speaker.status.value)
+        h.speaker.checkConnection()
+        advanceUntilIdle()
+        assertEquals(listOf(null, config, null, config), h.player.history)
+        assertEquals(0, h.player.checks)
+        h.player.state.value = PlayerState.Connecting(0)
+        assertEquals(LocalSpeakerStatus.Connecting, h.speaker.status.value)
+    }
+
+    @Test
     fun aRestartInterruptedByANewSessionStillRestarts() = test { h ->
         h.player.disableDelayMs = 500
         h.speaker.setWanted(true)

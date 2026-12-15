@@ -63,7 +63,7 @@ internal fun speakersBeside(rows: List<SpeakerRow>, thisTv: ThisTvRow?): List<Sp
 
 data class SpeakersView(val rows: List<SpeakerRow>, val thisTv: ThisTvRow?)
 
-class PlaybackViewModel(private val speaker: SelectedSpeaker, localSpeaker: LocalSpeaker) : ViewModel() {
+class PlaybackViewModel(private val speaker: SelectedSpeaker, private val localSpeaker: LocalSpeaker) : ViewModel() {
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
     val selected: StateFlow<Player?> = speaker.selected
     val speakers: StateFlow<SpeakersView> =
@@ -101,6 +101,8 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker, localSpeaker: Loca
     fun retryQueue() = speaker.retryQueue()
 
     fun select(playerId: String) = speaker.select(playerId)
+
+    fun retryThisTv() = localSpeaker.checkConnection()
 
     fun act(block: suspend SelectedSpeaker.() -> Unit) {
         viewModelScope.launch {

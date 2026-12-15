@@ -70,6 +70,8 @@ fun SettingsScreen(
     themes: List<ThemeSpec>,
     theme: String,
     onChooseTheme: (String) -> Unit,
+    matchOutput: Boolean,
+    onMatchOutputChange: (Boolean) -> Unit,
 ) {
     var themesOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -92,6 +94,15 @@ fun SettingsScreen(
                     onChoose = onChooseTheme,
                     open = themesOpen,
                     onOpenChange = { themesOpen = it },
+                    modifier = Modifier.widthIn(max = detailsMaxWidth).fillMaxWidth(),
+                )
+            }
+            item(key = "matchOutput") {
+                SettingToggle(
+                    label = stringResource(R.string.settings_match_output),
+                    help = stringResource(R.string.settings_match_output_help),
+                    on = matchOutput,
+                    onToggle = onMatchOutputChange,
                     modifier = Modifier.widthIn(max = detailsMaxWidth).fillMaxWidth(),
                 )
             }
@@ -164,6 +175,8 @@ private fun SettingsPreview(state: SessionState, signingOut: Boolean = false) {
                     themes = Themes.all,
                     theme = Themes.glass.id,
                     onChooseTheme = {},
+                    matchOutput = true,
+                    onMatchOutputChange = {},
                 )
             }
         }

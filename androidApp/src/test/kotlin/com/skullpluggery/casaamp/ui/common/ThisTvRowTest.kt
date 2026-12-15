@@ -10,8 +10,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ThisTvRowTest {
-    private fun row(id: String, isOwn: Boolean) = SpeakerRow(
-        player = Player(playerId = id, name = id),
+    private fun row(id: String, isOwn: Boolean, available: Boolean = true) = SpeakerRow(
+        player = Player(playerId = id, name = id, available = available),
         selected = false,
         grouped = false,
         canGroup = false,
@@ -47,6 +47,19 @@ class ThisTvRowTest {
     fun readyButNotListedShowsConnecting() {
         assertEquals(ThisTvRow("Den TV", R.string.speakers_connecting), thisTvRow(others, LocalSpeakerStatus.Ready("own"), "Den TV"))
         assertNull(thisTvRow(others + row("own", isOwn = true), LocalSpeakerStatus.Ready("own"), "Den TV"))
+    }
+
+    @Test
+    fun listedButUnavailableShowsTheLocalReason() {
+        val listed = others + row("own", isOwn = true, available = false)
+        assertEquals(
+            ThisTvRow("own", R.string.speaker_cannot_connect),
+            thisTvRow(listed, LocalSpeakerStatus.Unavailable(R.string.speaker_cannot_connect), "Den TV"),
+        )
+        assertNull(thisTvRow(listed, LocalSpeakerStatus.Connecting, "Den TV"))
+        assertNull(thisTvRow(listed, LocalSpeakerStatus.Off, "Den TV"))
+        assertEquals(others, speakersBeside(listed, ThisTvRow("own", R.string.speaker_cannot_connect)))
+        assertEquals(listed, speakersBeside(listed, null))
     }
 
     @Test

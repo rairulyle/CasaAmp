@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
@@ -45,20 +46,35 @@ internal fun failureMessage(error: Exception): PlaybackMessage = PlaybackMessage
 
 data class ThisTvRow(val name: String, @StringRes val status: Int)
 
-internal fun thisTvRow(rows: List<SpeakerRow>, status: LocalSpeakerStatus, name: String): ThisTvRow? = when {
-    rows.any { it.isOwn } -> null
-    status is LocalSpeakerStatus.Connecting || status is LocalSpeakerStatus.Ready -> ThisTvRow(name, R.string.speakers_connecting)
-    status is LocalSpeakerStatus.Unavailable -> ThisTvRow(name, status.reason)
-    else -> null
+/* This TV's own row stands in for its listed row whenever that one cannot be used and the local
+   speaker knows why, so the reason shows instead of a plain "Unavailable". */
+internal fun thisTvRow(rows: List<SpeakerRow>, status: LocalSpeakerStatus, name: String): ThisTvRow? {
+    val listed = rows.firstOrNull { it.isOwn }?.player
+    return when {
+        listed?.available == true -> null
+        status is LocalSpeakerStatus.Unavailable -> ThisTvRow(listed?.name ?: name, status.reason)
+        listed != null -> null
+        status is LocalSpeakerStatus.Connecting || status is LocalSpeakerStatus.Ready -> ThisTvRow(name, R.string.speakers_connecting)
+        else -> null
+    }
 }
+
+internal fun speakersBeside(rows: List<SpeakerRow>, thisTv: ThisTvRow?): List<SpeakerRow> =
+    if (thisTv == null) rows else rows.filterNot { it.isOwn }
+
+private data class SpeakersView(val rows: List<SpeakerRow>, val thisTv: ThisTvRow?)
 
 class PlaybackViewModel(private val speaker: SelectedSpeaker, localSpeaker: LocalSpeaker) : ViewModel() {
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
     val selected: StateFlow<Player?> = speaker.selected
-    val speakerRows: StateFlow<List<SpeakerRow>> = speaker.speakerRows
+    private val speakersView: StateFlow<SpeakersView> =
+        combine(speaker.speakerRows, localSpeaker.status, localSpeaker.name) { rows, status, name ->
+            val thisTv = thisTvRow(rows, status, name)
+            SpeakersView(speakersBeside(rows, thisTv), thisTv)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, SpeakersView(speaker.speakerRows.value, null))
+    val speakerRows: StateFlow<List<SpeakerRow>> = speakersView.mapState { it.rows }
     val speakersLoaded: StateFlow<Boolean> = speaker.speakersLoaded
-    val thisTv: StateFlow<ThisTvRow?> = combine(speaker.speakerRows, localSpeaker.status, localSpeaker.name, ::thisTvRow)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val thisTv: StateFlow<ThisTvRow?> = speakersView.mapState { it.thisTv }
     val quality: StateFlow<StreamQuality?> = combine(localSpeaker.quality, speaker.isOwnSelected) { quality, own -> quality.takeIf { own } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val queueList: StateFlow<QueueList?> = speaker.queueList
@@ -74,6 +90,9 @@ class PlaybackViewModel(private val speaker: SelectedSpeaker, localSpeaker: Loca
     private val _message = MutableStateFlow<PlaybackMessage?>(null)
     val message: StateFlow<PlaybackMessage?> = _message.asStateFlow()
     private var messageTimer: Job? = null
+
+    private fun <T> StateFlow<SpeakersView>.mapState(pick: (SpeakersView) -> T): StateFlow<T> =
+        map(pick).stateIn(viewModelScope, SharingStarted.Eagerly, pick(value))
 
     fun position(): Double = speaker.position()
 

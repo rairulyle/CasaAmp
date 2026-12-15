@@ -40,6 +40,7 @@ class OutputDetector(context: Context) {
     val output: StateFlow<OutputFormat?> = _output.asStateFlow()
 
     init {
+        log.i { describe(_output.value) }
         audioManager.registerAudioDeviceCallback(
             object : AudioDeviceCallback() {
                 override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = refresh()
@@ -51,9 +52,12 @@ class OutputDetector(context: Context) {
 
     private fun refresh() {
         val next = read()
-        if (next != _output.value) log.i { "output ${next?.sampleRate ?: "unknown"} Hz, ${next?.bitDepth ?: "unknown"} bit, verified=${next?.verified}" }
+        if (next != _output.value) log.i { describe(next) }
         _output.value = next
     }
+
+    private fun describe(output: OutputFormat?): String =
+        "output ${output?.sampleRate ?: "unknown"} Hz, ${output?.bitDepth ?: "unknown"} bit, verified=${output?.verified}"
 
     private fun read(): OutputFormat? = outputFormatOf(audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE), routedEncodings())
 

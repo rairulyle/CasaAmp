@@ -71,7 +71,7 @@ private class FakePlayer(val config: StateFlow<LocalPlayerConfig?>, scope: Corou
 private class Harness(scope: TestScope) {
     val session = MutableStateFlow<SessionState>(SessionState.SignedOut())
     var token: String? = "token-1"
-    val listed = mutableSetOf<String>()
+    val listed = MutableStateFlow<Set<String>>(emptySet())
     val calls = mutableListOf<String>()
     var failPause = false
     val probe = QualityProbe(FakeDecoders())
@@ -79,7 +79,7 @@ private class Harness(scope: TestScope) {
     val speaker = LocalSpeaker(
         session = session,
         token = { token },
-        isListed = { it in listed },
+        listedIds = listed,
         setOwnPlayerId = { calls += "own:$it" },
         refreshPlayers = { calls += "refresh" },
         pauseOwn = {
@@ -173,7 +173,7 @@ class LocalSpeakerTest {
         h.ready()
         h.player.state.value = PlayerState.Connecting(1)
         assertEquals(LocalSpeakerStatus.Connecting, h.speaker.status.value)
-        h.listed += PLAYER_ID
+        h.listed.value += PLAYER_ID
         h.player.connect()
         assertEquals(LocalSpeakerStatus.Ready(PLAYER_ID), h.speaker.status.value)
         assertEquals(listOf("own:$PLAYER_ID", "refresh"), h.calls)
@@ -204,9 +204,34 @@ class LocalSpeakerTest {
         assertEquals(5, h.refreshes())
         advanceTimeBy(1_001)
         assertEquals(6, h.refreshes())
-        h.listed += PLAYER_ID
+        h.listed.value += PLAYER_ID
         advanceTimeBy(60_000)
         assertEquals(6, h.refreshes())
+    }
+
+    @Test
+    fun stillNotListedAfterTheRefreshesShowsTheReason() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        advanceTimeBy(7_001)
+        assertEquals(LocalSpeakerStatus.Ready(PLAYER_ID), h.speaker.status.value)
+        advanceTimeBy(1_000)
+        assertEquals(LocalSpeakerStatus.Unavailable(R.string.speaker_not_listed), h.speaker.status.value)
+        advanceTimeBy(60_000)
+        assertEquals(LocalSpeakerStatus.Unavailable(R.string.speaker_not_listed), h.speaker.status.value)
+        assertEquals(4, h.refreshes())
+    }
+
+    @Test
+    fun listedLaterClearsTheReason() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        advanceTimeBy(9_000)
+        assertEquals(LocalSpeakerStatus.Unavailable(R.string.speaker_not_listed), h.speaker.status.value)
+        h.listed.value += PLAYER_ID
+        assertEquals(LocalSpeakerStatus.Ready(PLAYER_ID), h.speaker.status.value)
     }
 
     @Test

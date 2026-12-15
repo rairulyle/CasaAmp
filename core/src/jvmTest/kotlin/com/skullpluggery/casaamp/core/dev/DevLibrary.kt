@@ -138,6 +138,7 @@ internal const val RECOMMENDATIONS = "recommendations"
 private const val ALBUM_COUNT = 60
 private val albumsWithoutArt = setOf("8", "27", "52")
 private const val ARTIST_WITHOUT_ART = "18"
+private val trackCovers = mapOf("5" to Cover.WHITE, "6" to Cover.BLACK, "7" to Cover.RINGS, "8" to Cover.GRID)
 private const val TWO_DISC_ALBUM = "33"
 private val podcast = Podcast("1", "The Kettle Hour Podcast")
 private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
@@ -196,6 +197,11 @@ class DevLibrary {
         (artists + albums + tracks + playlists + radios).mapNotNull { it.art?.proxyId }.toSet()
 
     fun hasImage(proxyId: String): Boolean = proxyId in proxyIds
+
+    private val covers: Map<String, Cover> =
+        tracks.mapNotNull { track -> trackCovers[track.itemId]?.let { cover -> track.art?.let { it.proxyId to cover } } }.toMap()
+
+    internal fun cover(proxyId: String): Cover = covers[proxyId] ?: Cover.GRADIENT
 
     fun recommendations(): JsonArray = JsonArray(rows.map(::rowJson))
 

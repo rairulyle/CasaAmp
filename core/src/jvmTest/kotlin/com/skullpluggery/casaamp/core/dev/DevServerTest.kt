@@ -250,6 +250,18 @@ class DevServerTest {
     }
 
     @Test
+    fun tracksFiveToEightHaveTheTestCovers() = devTest {
+        signIn()
+        val items = queueItems(DevWorld.LIVING_ROOM)
+        suspend fun cover(track: Int) =
+            ImageIO.read(ByteArrayInputStream(http.get("$baseUrl/imageproxy/${items[track - 1].image!!.proxyId}?size=256").readRawBytes()))
+        assertEquals(0xFFFFFF, cover(5).getRGB(2, 2) and 0xFFFFFF)
+        assertEquals(0x000000, cover(6).getRGB(2, 2) and 0xFFFFFF)
+        val rings = cover(7)
+        assertTrue((0 until 256).map { rings.getRGB(it, 100) and 0xFFFFFF }.toSet().size > 8)
+    }
+
+    @Test
     fun infoReturnsTheHello() = devTest {
         val info = maJson.parseToJsonElement(http.get("$baseUrl/info").bodyAsText()).jsonObject
         assertEquals("2.10.16", info.getValue("server_version").jsonPrimitive.content)

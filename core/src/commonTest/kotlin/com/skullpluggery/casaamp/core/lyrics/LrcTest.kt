@@ -51,6 +51,11 @@ class LrcTest {
         assertEquals(emptyList(), parseLrc("[aa:bb]x\n[00]y\n[:12]z\n[12:]w"))
     }
 
+    @Test fun absurdNumbersAreDroppedNotThrown() = assertEquals(
+        listOf(LyricLine(1_000, "ok")),
+        parseLrc("[99999999999999999999:00.00]huge\n[00:01.00]ok\n[00:02.00][99999999999999999999999:00]mixed\n[offset:99999999999999999999]"),
+    )
+
     @Test fun currentLineIndexBoundaries() {
         val lines = listOf(LyricLine(1_000, "a"), LyricLine(5_000, "b"), LyricLine(9_000, "c"))
         assertEquals(-1, currentLineIndex(lines, 999))

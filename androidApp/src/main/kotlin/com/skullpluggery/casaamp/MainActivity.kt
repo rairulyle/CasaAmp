@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 localSpeaker.isPlaying.first { it }
                 askForNotificationsOnce()
             }

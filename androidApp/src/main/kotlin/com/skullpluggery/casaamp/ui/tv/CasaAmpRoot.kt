@@ -39,6 +39,7 @@ import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.TrackActions
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
 import com.skullpluggery.casaamp.ui.tv.frame.MiniPlayer
@@ -107,9 +108,6 @@ private fun NavBackStack<NavKey>.railSectionOf(destination: Destination): Destin
 }
 
 private val railSections = listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Settings)
-
-/* The control that opened a panel can leave the screen while the panel is open, and an unattached requester throws. */
-private fun FocusRequester.tryRequestFocus() = runCatching { requestFocus() }.getOrDefault(false)
 
 @Composable
 private fun SignedInRoot() {

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import kotlin.math.abs
+import kotlin.math.min
 
 internal const val NO_LINE = -1
 
@@ -33,14 +34,22 @@ internal fun lineLook(index: Int, current: Int, window: IntRange): LineLook = wh
 internal fun plainLook(index: Int, window: IntRange): LineLook = if (index in window) LineLook.Near else LineLook.Hidden
 
 /* Only whole lines show: a line cut by the edge of the space, or by the side buttons, is hidden instead.
-   Every line but the current one is drawn at `shrink` of its slot, about the slot's centre. */
+   Every line but the current one is drawn at `shrink` of its slot, pulled toward the current line. */
 internal fun visibleWindow(slots: Slots, offset: Int, viewTop: Int, viewBottom: Int, current: Int = NO_LINE, shrink: Float = 1f): IntRange {
     val inside = slots.tops.indices.filter {
-        val half = slots.heights[it] * (if (it == current) 1f else shrink) / 2
-        val centre = slots.tops[it] + slots.heights[it] / 2f + offset
-        centre - half >= viewTop && centre + half <= viewBottom
+        val drawn = slots.heights[it] * (if (it == current) 1f else shrink)
+        val top = slots.tops[it] + offset + (slots.heights[it] - drawn) * lineOrigin(it, current)
+        top >= viewTop && top + drawn <= viewBottom
     }
     return if (inside.isEmpty()) IntRange.EMPTY else inside.first()..inside.last()
+}
+
+/* Where in its slot a shrunk line sits, as a fraction of the slot's height: lines above the current one at
+   the bottom of theirs, lines below at the top, so the lines next to the current one stay close to it. */
+internal fun lineOrigin(index: Int, current: Int): Float = when {
+    index < current -> 1f
+    index == current -> 0.5f
+    else -> 0f
 }
 
 /* The current line at the vertical centre of the space. If it does not fit there whole, nothing shows. */
@@ -64,6 +73,13 @@ internal fun plainTarget(slots: Slots, progress: Float, viewTop: Int, viewBottom
     }
     return PaneTarget(offset, visibleWindow(slots, offset, viewTop, viewBottom))
 }
+
+/* Lyrics that stand under the side buttons (vinyl) have no room beside them, so they hide while the buttons
+   show; lyrics beside the buttons (cover) stay and keep to the space above them. */
+internal fun lyricsShown(hidesWithControls: Boolean, controlsShown: Boolean): Boolean = !(hidesWithControls && controlsShown)
+
+/* The bottom of the lyrics' space: the pane's own, or the top of the side buttons where that is higher. */
+internal fun spaceBottom(height: Int, controlsTop: Int?): Int = controlsTop?.let { min(height, it) } ?: height
 
 internal fun trackFraction(position: Double, duration: Int?): Float =
     if (duration == null || duration <= 0) 0f else (position / duration).toFloat().coerceIn(0f, 1f)

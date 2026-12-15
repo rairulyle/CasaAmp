@@ -20,6 +20,7 @@ object CasaColors {
     val playing = Color(0xFF5BD68A)
     val error = Color(0xFFFF8A80)
     val scrim = Color.Black.copy(alpha = 0.55f)
+    val scrimStrong = Color.Black.copy(alpha = 0.95f)
     val panel = Color(0xFF17171D)
 }
 

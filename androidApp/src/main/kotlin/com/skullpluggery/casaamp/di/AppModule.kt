@@ -19,9 +19,9 @@ import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
-import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
+import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.playback.GainVolumeControl
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.PlaybackService

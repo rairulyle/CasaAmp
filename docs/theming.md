@@ -211,9 +211,11 @@ These are app code, not theme choices, so that every theme stays usable from a s
 
 ## Performance
 
-A TV box has little GPU to spare, and a dropped frame is a failure.
+A TV box has little GPU to spare, and a dropped frame is a failure. On the owner's box (Mali-G31, the app drawing at 1920x1080) each blended draw the size of the screen costs a few milliseconds, so the budget is counted in those: **at most two full-screen-sized blended draws on any screen, plus the content.**
 
-- **No live blur.** The TV box's graphics chip showed it as a grainy mosaic and could not afford it. Glass panels are frosted with the backdrop's own soft image instead.
+- **No live blur.** The TV box's graphics chip showed it as a grainy mosaic and could not afford it. Glass panels are frosted with the backdrop's own soft image instead: one draw the size of the panel.
+- **The artwork backdrop is one opaque image.** The shade and the dim level are baked into it once per track, off the main thread, one image for now playing and one for browsing; only the half-second ease between them draws both. Nothing is drawn over it.
+- **No offscreen layer at rest.** The cover's fade is baked into its image once per track. Lists fade their cut edge by painting what is behind them over it (`fadingIntoBackground`), not through a layer. The window has no background under Compose. The record keeps one cached layer for its grooves and sheen: it never changes while the record turns, so it costs one image draw, as a baked bitmap would.
 - **At rest, keep redraws to the progress bar.** A tonal backdrop is static, so with it nothing else redraws. An artwork backdrop drifts only on now playing, with no panel open, while motion is allowed; it steps about 12 times a second, not every frame. The record turns while music plays.
 - **The artwork is read once per track**, at 80 px, off the main thread. The backdrop, the title's shade and the palette share that one load, and the palette's scheme is built there too.
 - **A palette from the artwork changes once per track.** Every colour reader then recomposes once; the colours are provided apart from the spec and shapes, so a reader of those alone does not. Animating colours instead would recompose the whole screen on every frame, so only what is drawn without recomposing (the tonal backdrop) fades.

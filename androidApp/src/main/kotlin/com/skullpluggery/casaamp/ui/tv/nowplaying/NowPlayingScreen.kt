@@ -1,5 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
+import android.graphics.ComposeShader
+import android.graphics.PorterDuff
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
@@ -36,8 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -82,9 +87,14 @@ private const val DETAILS_WIDTH_FRACTION = 0.46f
 private const val RECORD_HEIGHT_FRACTION = 0.78f
 private const val TITLE_MAX_LINES = 2
 private const val TITLE_BLOCK_MAX_LINES = 3
-private const val SHADE_START = 0.45f
-private const val SHADE_MIDDLE = 0.75f
-private const val SHADE_MIDDLE_ALPHA = 0.45f
+private const val SHADE_START = 0.2f
+private const val SHADE_FULL = 0.54f
+private const val SHADE_FULL_ALPHA = 0.62f
+private const val SHADE_BOTTOM_ALPHA = 0.72f
+private const val SHADE_STOPS = 12
+private const val SHADE_THIN_FROM = 0.46f
+private const val SHADE_THIN_TO = 0.95f
+private const val SHADE_THIN_ALPHA = 0.3f
 private val messageMaxWidth = 480.dp
 private val placeholderArtSize = 200.dp
 private val badgeBorderWidth = 1.dp
@@ -279,14 +289,35 @@ private fun recordInset(): Dp {
 private val vinylSideButtonsBottom = CasaSpace.edgeVertical + ProgressBarHeight + CasaSpace.small + TransportHeight + CasaSpace.medium
 
 
-/* Keeps text over any artwork at least 60% black: the bottom of the screen, where the details sit. */
+/* Black over the cover at a fraction of the screen's height. The title block's top is never above
+   SHADE_FULL (three lines of title and subtitle over the progress bar and transport on a 540 dp screen
+   start at 55%), and from there down the shade is at least 60% black even over pure white artwork. */
+internal fun textShadeAlpha(heightFraction: Float): Float = when {
+    heightFraction <= SHADE_START -> 0f
+    heightFraction <= SHADE_FULL -> SHADE_FULL_ALPHA * smoothstep((heightFraction - SHADE_START) / (SHADE_FULL - SHADE_START))
+    else -> SHADE_FULL_ALPHA + (SHADE_BOTTOM_ALPHA - SHADE_FULL_ALPHA) * (heightFraction - SHADE_FULL) / (1 - SHADE_FULL)
+}
+
+private fun smoothstep(t: Float) = t * t * (3 - 2 * t)
+
+/* The shade is needed over the cover; toward the right it thins out, where the background's own shade
+   already keeps text dark enough. One fill, the two gradients multiplied by the shader. */
 private fun Modifier.textShade() = drawWithCache {
-    val shade = Brush.verticalGradient(
-        SHADE_START to Color.Transparent,
-        SHADE_MIDDLE to CasaColors.textShade.copy(alpha = SHADE_MIDDLE_ALPHA),
-        1f to CasaColors.textShade,
+    val top = size.height * SHADE_START
+    val heights = FloatArray(SHADE_STOPS + 1) { SHADE_START + (1 - SHADE_START) * it / SHADE_STOPS }
+    val vertical = LinearGradientShader(
+        from = Offset(0f, top),
+        to = Offset(0f, size.height),
+        colors = heights.map { CasaColors.textShade.copy(alpha = textShadeAlpha(it)) },
+        colorStops = heights.map { (it - SHADE_START) / (1 - SHADE_START) },
     )
-    onDrawBehind { drawRect(shade) }
+    val across = LinearGradientShader(
+        from = Offset(size.width * SHADE_THIN_FROM, 0f),
+        to = Offset(size.width * SHADE_THIN_TO, 0f),
+        colors = listOf(Color.Black, Color.Black.copy(alpha = SHADE_THIN_ALPHA)),
+    )
+    val shade = ShaderBrush(ComposeShader(vertical, across, PorterDuff.Mode.DST_IN))
+    onDrawBehind { drawRect(shade, topLeft = Offset(0f, top), size = Size(size.width, size.height - top)) }
 }
 
 @Composable

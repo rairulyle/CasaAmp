@@ -84,12 +84,13 @@ fun ThemedBackdrop(dim: Float, drifting: Boolean, modifier: Modifier = Modifier)
 internal fun backdropDrifts(wanted: Boolean, artwork: ArtworkStatus, motion: Boolean): Boolean =
     wanted && motion && artwork != ArtworkStatus.None
 
-/* A quiet gradient of the palette that never moves. When a palette taken from the artwork changes with the
-   track, the new gradient fades in over the old one as the artwork backdrop does; only this layer redraws. */
+/* A quiet gradient of the palette that never moves, from the accent's hue at a dark tone down to the
+   background. When a palette taken from the artwork changes with the track, the new gradient fades in over the
+   old one as the artwork backdrop does; only this layer redraws. */
 @Composable
 private fun TonalBackdrop(modifier: Modifier) {
     val colors = CasaTheme.colors
-    val target = TonalTones(top = colors.surface, bottom = colors.background)
+    val target = remember(colors) { tonalTones(colors) }
     val layers = remember { TonalLayers(target) }
     LaunchedEffect(target) { layers.show(target) }
     Box(
@@ -108,8 +109,10 @@ private fun TonalBackdrop(modifier: Modifier) {
     )
 }
 
+internal fun tonalTones(colors: CasaColors) = TonalTones(top = colors.tonalTop, bottom = colors.background)
+
 @Immutable
-private data class TonalTones(val top: Color, val bottom: Color) {
+internal data class TonalTones(val top: Color, val bottom: Color) {
     fun brush() = Brush.verticalGradient(listOf(top, bottom))
 }
 

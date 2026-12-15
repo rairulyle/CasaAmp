@@ -25,9 +25,10 @@ import kotlinx.coroutines.withContext
    so the details column covers most of its width, and the block sits in its lower half. */
 private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.45f, right = 0.9f, bottom = 1f)
 
-/* What one load of a track's small artwork gives the screens. */
+/* What one load of a track's small artwork gives the screens; `seed` is its colour for a palette taken from
+   the artwork. */
 @Immutable
-internal class ArtworkLook(val backdrop: ImageBitmap, val textLuminance: Float)
+internal class ArtworkLook(val backdrop: ImageBitmap, val textLuminance: Float, val seed: Int)
 
 @Immutable
 internal sealed interface ArtworkStatus {
@@ -57,9 +58,9 @@ internal val ArtworkStatus.backdrop: ImageBitmap?
 
 internal val LocalArtwork = compositionLocalOf<ArtworkStatus> { ArtworkStatus.None }
 
-/* One request per track for the small artwork. Its pixels give both the softened backdrop and the
-   brightness behind the title block, read before softening: blurred, a detailed cover's bright bands
-   would average away. */
+/* One request per track for the small artwork. Its pixels give the softened backdrop, the seed colour and
+   the brightness behind the title block, the last two read before softening: blurred, a detailed cover's
+   bright bands and small vivid accents would average away. */
 @Composable
 internal fun rememberArtwork(artUrl: String?): ArtworkStatus {
     val context = LocalContext.current
@@ -79,6 +80,7 @@ private suspend fun loadLook(context: Context, url: String): ArtworkLook? = orNo
         ArtworkLook(
             backdrop = softened(pixels, bitmap.width, bitmap.height).asImageBitmap(),
             textLuminance = brightestLuminance(pixels, bitmap.width, bitmap.height, textBlockOfArtwork),
+            seed = seedOf(pixels),
         )
     }
 }

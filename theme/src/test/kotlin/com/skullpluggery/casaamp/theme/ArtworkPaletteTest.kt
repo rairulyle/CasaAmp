@@ -1,0 +1,169 @@
+package com.skullpluggery.casaamp.theme
+
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.colorspace.ColorSpace
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import com.materialkolor.hct.Hct
+import com.materialkolor.scheme.SchemeTonalSpot
+import com.skullpluggery.casaamp.core.theme.SurfaceStyle
+import com.skullpluggery.casaamp.core.theme.ThemeColors
+import com.skullpluggery.casaamp.core.theme.ThemePalette
+import com.skullpluggery.casaamp.core.theme.Themes
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ArtworkPaletteTest {
+    private val size = ART_PX * ART_PX
+    private val fallback = 0xFF6750A4.toInt()
+    private val fromArtwork = ThemePalette.FromArtwork(fallbackSeed = fallback)
+
+    private object FakeBitmap : ImageBitmap {
+        override val width = 1
+        override val height = 1
+        override val colorSpace: ColorSpace = ColorSpaces.Srgb
+        override val hasAlpha = false
+        override val config = ImageBitmapConfig.Argb8888
+        override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) = Unit
+        override fun prepareToDraw() = Unit
+    }
+
+    private fun look(seed: Int) = ArtworkLook(FakeBitmap, textLuminance = 0.5f, seed = seed)
+
+    @Test
+    fun seedOfASolidImageIsThatHue() {
+        listOf(0xFFD32F2F, 0xFF2E7D32, 0xFF1565C0, 0xFFF9A825, 0xFF6A1B9A).map { it.toInt() }.forEach { color ->
+            val seed = seedOf(IntArray(size) { color })
+            assertTrue(hueDistance(Hct.fromInt(color).hue, Hct.fromInt(seed).hue) < 2.0, "${hex(color)} gave ${hex(seed)}")
+        }
+    }
+
+    @Test
+    fun aSmallVividAccentOnGreyIsPicked() {
+        val orange = 0xFFFF6D00.toInt()
+        val pixels = IntArray(size) { i -> if (i % 20 == 0) orange else grey(40 + i % 120) }
+        assertTrue(hueDistance(Hct.fromInt(orange).hue, Hct.fromInt(seedOf(pixels)).hue) < 10.0)
+    }
+
+    @Test
+    fun theSeedIsTheSameForTheSameImage() {
+        val random = Random(42)
+        val pixels = IntArray(size) { 0xFF000000.toInt() or random.nextInt(0x1000000) }
+        assertEquals(seedOf(pixels), seedOf(pixels.copyOf()))
+    }
+
+    @Test
+    fun greyscaleArtworkGivesANeutralPalette() {
+        listOf(IntArray(size) { i -> grey(i % 256) }, IntArray(size) { grey(0) }, IntArray(size) { grey(255) }).forEach { pixels ->
+            val seed = seedOf(pixels)
+            assertTrue(Hct.fromInt(seed).chroma < 5.0, "seed ${hex(seed)}")
+            val palette = artworkPalette(seed)
+            listOf(palette.background, palette.surface, palette.surfaceFocused, palette.text, palette.accent).forEach {
+                assertTrue(Hct.fromInt(it).chroma < 5.0, "${hex(it)} is not neutral")
+            }
+        }
+    }
+
+    @Test
+    fun everyTextRoleHasAtLeast4Point5ToOneContrastOnBackgroundAndSurface() {
+        seeds().forEach { seed ->
+            val palette = artworkPalette(seed)
+            listOf(palette.text, palette.textSecondary, palette.textTertiary, palette.error).forEach { role ->
+                listOf(palette.background, palette.surface).forEach { under ->
+                    assertTrue(contrast(role, under) >= 4.5, "seed ${hex(seed)}: ${hex(role)} on ${hex(under)} is ${contrast(role, under)}")
+                }
+            }
+            listOf(palette.accent, palette.focus).forEach { role ->
+                listOf(palette.background, palette.surface).forEach { under ->
+                    assertTrue(contrast(role, under) >= 3.0, "seed ${hex(seed)}: ${hex(role)} on ${hex(under)} is ${contrast(role, under)}")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun controlsKeepTheirContrastWhenFocused() {
+        seeds().forEach { seed ->
+            val colors = casaColors(artworkPalette(seed), SurfaceStyle.TONAL)
+            listOf(colors.fill, colors.fillFocused, colors.surfaceFocused).forEach { fill ->
+                assertTrue(contrast(colors.text.argb(), fill.argb()) >= 4.5, "seed ${hex(seed)}: text on ${hex(fill.argb())}")
+            }
+            listOf(colors.background, colors.surface, colors.fill).forEach { under ->
+                assertTrue(contrast(colors.focus.argb(), under.argb()) >= 3.0, "seed ${hex(seed)}: focus on ${hex(under.argb())}")
+            }
+        }
+    }
+
+    @Test
+    fun rolesFollowTheDarkTonalScheme() {
+        val seed = Hct.from(250.0, 48.0, 50.0).toInt()
+        val scheme = SchemeTonalSpot(Hct.fromInt(seed), isDark = true, contrastLevel = 0.0)
+        assertEquals(
+            ThemeColors(
+                background = scheme.surface,
+                surface = scheme.surfaceContainer,
+                surfaceFocused = scheme.surfaceContainerHighest,
+                text = scheme.onSurface,
+                textSecondary = scheme.onSurfaceVariant,
+                textTertiary = scheme.outline,
+                accent = scheme.primary,
+                focus = scheme.primary,
+                outline = scheme.outlineVariant,
+                track = scheme.onSurface and 0xFFFFFF or (0x40 shl 24),
+                error = scheme.error,
+                scrim = scheme.scrim and 0xFFFFFF or (0x8C shl 24),
+            ),
+            artworkPalette(seed),
+        )
+    }
+
+    @Test
+    fun fallbackSeedIsUsedWithoutArtwork() {
+        assertNull(paletteSeed(fromArtwork, ArtworkStatus.None))
+        assertNull(paletteSeed(fromArtwork, ArtworkStatus.Loading(previous = null)))
+        val spec = Themes.glass.copy(palette = fromArtwork)
+        assertEquals(artworkPalette(fallback), spec.paletteColors(seed = null))
+    }
+
+    @Test
+    fun thePreviousPaletteStaysWhileTheNextArtworkLoads() {
+        assertEquals(0xFF112233.toInt(), paletteSeed(fromArtwork, ArtworkStatus.Loading(previous = look(0xFF112233.toInt()))))
+        assertEquals(0xFF445566.toInt(), paletteSeed(fromArtwork, ArtworkStatus.Loaded(look(0xFF445566.toInt()))))
+    }
+
+    @Test
+    fun aFixedPaletteIgnoresTheArtwork() {
+        assertNull(paletteSeed(Themes.glass.palette, ArtworkStatus.Loaded(look(0xFF445566.toInt()))))
+        assertEquals((Themes.glass.palette as ThemePalette.Fixed).colors, Themes.glass.paletteColors(seed = 0xFF445566.toInt()))
+    }
+
+    private fun seeds(): List<Int> =
+        (0 until 24).map { Hct.from(it * 15.0, 48.0, 50.0).toInt() } + listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080, fallback.toLong()).map { it.toInt() }
+
+    private fun grey(level: Int) = 0xFF000000.toInt() or (level shl 16) or (level shl 8) or level
+
+    private fun hueDistance(a: Double, b: Double) = abs(a - b).let { min(it, 360 - it) }
+
+    private fun hex(argb: Int) = "0x" + argb.toUInt().toString(16)
+
+    private fun androidx.compose.ui.graphics.Color.argb(): Int =
+        (0xFF shl 24) or ((red * 255 + 0.5f).toInt() shl 16) or ((green * 255 + 0.5f).toInt() shl 8) or (blue * 255 + 0.5f).toInt()
+
+    private fun contrast(a: Int, b: Int): Double {
+        assertEquals(0xFF, a ushr 24, "${hex(a)} must be opaque")
+        assertEquals(0xFF, b ushr 24, "${hex(b)} must be opaque")
+        val (light, dark) = listOf(luminance(a), luminance(b)).sortedDescending()
+        return (light + 0.05) / (dark + 0.05)
+    }
+
+    private fun luminance(argb: Int): Double {
+        val linear = { channel: Int -> (channel / 255.0).let { if (it <= 0.04045) it / 12.92 else ((it + 0.055) / 1.055).pow(2.4) } }
+        return 0.2126 * linear(argb shr 16 and 0xFF) + 0.7152 * linear(argb shr 8 and 0xFF) + 0.0722 * linear(argb and 0xFF)
+    }
+}

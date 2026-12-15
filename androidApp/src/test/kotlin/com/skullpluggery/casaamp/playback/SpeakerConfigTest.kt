@@ -20,9 +20,9 @@ class SpeakerConfigTest {
         token = "token-1",
         serverVersion = "2.10.16",
         name = "Living Room TV",
-        request = SpeakerRequest(SpeakerCodec.FLAC, bitDepth = 24, sampleRates = listOf(48_000, 44_100)),
+        request = SpeakerRequest(SpeakerCodec.FLAC, bitDepth = 24),
     )
-    private val pcmOnly = SpeakerRequest(SpeakerCodec.PCM, bitDepth = 16, sampleRates = listOf(48_000))
+    private val pcmOnly = SpeakerRequest(SpeakerCodec.PCM, bitDepth = 16)
 
     private fun configOf(inputs: SpeakerInputs) = buildConfig(inputs, endpointFor(inputs, null), volume)
 

@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.core.audio
 
-private const val CD_RATE = 44_100
 private const val MIXER_RATE = 48_000
 private const val BASE_DEPTH = 16
 private const val HI_RES_DEPTH = 24
@@ -12,21 +11,21 @@ private const val HI_RES_DEPTH = 24
  */
 data class OutputFormat(val sampleRate: Int, val bitDepth: Int?, val fromDevice: Boolean)
 
-/** [PCM] is the uncompressed 16-bit 48 kHz stream every Sendspin server must produce. */
+/** [PCM] is the uncompressed 16-bit 48 kHz stream every Sendspin server must produce; FLAC is offered at 48 and 44.1 kHz. */
 enum class SpeakerCodec { FLAC, PCM }
 
 /** What this TV advertises to the server, best first. */
-data class SpeakerRequest(val codec: SpeakerCodec, val bitDepth: Int, val sampleRates: List<Int>)
+data class SpeakerRequest(val codec: SpeakerCodec, val bitDepth: Int)
 
 /*
  * Music Assistant keeps a track's own rate whenever the player advertises it, so the only way to have
  * its resampler and dither do the one conversion to a 48 kHz 16-bit output is to advertise nothing else.
  */
 fun requestFor(output: OutputFormat?, canPlay24Bit: Boolean, matchOutput: Boolean): SpeakerRequest {
-    val flac = SpeakerRequest(SpeakerCodec.FLAC, if (canPlay24Bit) HI_RES_DEPTH else BASE_DEPTH, listOf(MIXER_RATE, CD_RATE))
+    val flac = SpeakerRequest(SpeakerCodec.FLAC, if (canPlay24Bit) HI_RES_DEPTH else BASE_DEPTH)
     if (!matchOutput || output?.bitDepth != BASE_DEPTH) return flac
     return if (output.sampleRate == MIXER_RATE) {
-        SpeakerRequest(SpeakerCodec.PCM, BASE_DEPTH, listOf(MIXER_RATE))
+        SpeakerRequest(SpeakerCodec.PCM, BASE_DEPTH)
     } else {
         flac.copy(bitDepth = BASE_DEPTH)
     }

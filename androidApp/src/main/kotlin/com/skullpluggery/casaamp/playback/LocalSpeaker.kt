@@ -172,7 +172,7 @@ class LocalSpeaker(
 
     private val request: Flow<SpeakerRequest> = combine(output, matchOutput) { out, match ->
         requestFor(out, canPlay24Bit = sdkInt >= HI_RES_MIN_SDK, matchOutput = match)
-    }.distinctUntilChanged().onEach { log.i { "request ${it.codec} ${it.bitDepth} bit at ${it.sampleRates.joinToString("/")} Hz" } }
+    }.distinctUntilChanged().onEach { log.i { "request ${it.codec} ${it.bitDepth} bit" } }
 
     val isPlaying: StateFlow<Boolean> = player.state.map(::isPlaying).stateIn(scope, SharingStarted.Eagerly, false)
 

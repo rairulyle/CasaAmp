@@ -7,7 +7,8 @@
 #       time percentiles. Use it on a real TV.
 #   scripts/tv-frames.sh route <emulator serial>
 #       Drives a fixed D-pad route on the emulator, signed in to the dev server: Home shelves, an album
-#       page, now playing, the controls, the queue panel and Library. It checks the screen (uiautomator)
+#       page, the top bar and its compact player, now playing, the controls, the queue panel and Library.
+#       It checks the screen (uiautomator)
 #       before every OK and every Back and stops on any surprise. It refuses any serial that is not an
 #       emulator: keys sent to a real device can land on a track, a play button or Sign out.
 set -eu
@@ -156,8 +157,12 @@ leg home-down DPAD_DOWN
 expect_focus "Paper Thimbles"
 load open-album DPAD_CENTER
 expect_shown "Play next"
-leg album-down DPAD_DOWN DPAD_DOWN DPAD_DOWN
-leg to-mini DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+leg album-down DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+# Back on a scrolled page jumps to its top and puts focus on the bar's Home; the compact player is two Lefts away.
+expect_focus "Slow Postcard"
+leg to-top BACK
+expect_focus "Home"
+leg to-mini DPAD_LEFT DPAD_LEFT
 expect_focus_miniplayer
 load now-playing DPAD_CENTER
 expect_gone "Library"
@@ -174,16 +179,20 @@ rest np-after-queue
 expect_gone "Library"
 expect_gone "Clear"
 leg leave-np BACK
-# The album page, scrolled to its last track by the walk to the mini-player.
-expect_shown "Comet in Harrowgate Fen"
+# The album page again, with focus back on the compact player; Back from the bar of a page goes back.
+expect_focus_miniplayer
+expect_shown "Play next"
 load album-back BACK
 expect_home
-leg to-rail DPAD_LEFT DPAD_DOWN DPAD_DOWN
+leg to-bar DPAD_UP DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT
 expect_focus "Library"
 load open-library DPAD_CENTER
-leg library-grid DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_DOWN DPAD_DOWN
-# Enough Lefts to leave the grid from its fourth column for the rail, then up to Home.
-leg rail-home DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_UP DPAD_UP
+leg library-grid DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_DOWN DPAD_DOWN
+# Back from the scrolled grid jumps to its top and the bar's Library, then Home is two Lefts away.
+expect_shown "Albums"
+leg library-top BACK
+expect_focus "Library"
+leg bar-home DPAD_LEFT DPAD_LEFT
 expect_focus "Home"
 load open-home DPAD_CENTER
 expect_home

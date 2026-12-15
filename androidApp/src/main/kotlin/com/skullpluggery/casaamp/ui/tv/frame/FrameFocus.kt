@@ -1,0 +1,71 @@
+package com.skullpluggery.casaamp.ui.tv.frame
+
+import com.skullpluggery.casaamp.ui.tv.nav.Destination
+
+/* The top bar, left to right. The compact player shows only while something is queued; the speaker button
+   stays so a speaker can be chosen before anything plays. */
+enum class BarItem { Player, Speakers, Home, Search, Library, Profile }
+
+enum class BarKey { Up, Down, Left, Right }
+
+sealed interface BarMove {
+    data class To(val item: BarItem) : BarMove
+    /* Into the content, where its own focus memory puts focus back where it was. */
+    data object Content : BarMove
+    data object Stay : BarMove
+}
+
+sealed interface BarAction {
+    /* Focus stays on the bar; Down then enters the new screen's content. */
+    data class Navigate(val destination: Destination) : BarAction
+    data object OpenNowPlaying : BarAction
+    data object OpenSpeakers : BarAction
+}
+
+fun barItems(hasPlayer: Boolean): List<BarItem> = BarItem.entries.filter { it != BarItem.Player || hasPlayer }
+
+/* Where focus lands on the bar when it comes up from a screen: the destination the screen belongs to. */
+fun barEntry(section: Destination): BarItem = when (section) {
+    Destination.Search -> BarItem.Search
+    Destination.Library -> BarItem.Library
+    Destination.Settings -> BarItem.Profile
+    else -> BarItem.Home
+}
+
+fun barMove(items: List<BarItem>, from: BarItem, key: BarKey): BarMove {
+    val at = items.indexOf(from)
+    return when (key) {
+        BarKey.Up -> BarMove.Stay
+        BarKey.Down -> BarMove.Content
+        BarKey.Left -> items.getOrNull(at - 1)?.let { BarMove.To(it) } ?: BarMove.Stay
+        BarKey.Right -> items.getOrNull(at + 1)?.let { BarMove.To(it) } ?: BarMove.Stay
+    }
+}
+
+fun barPress(item: BarItem): BarAction = when (item) {
+    BarItem.Player -> BarAction.OpenNowPlaying
+    BarItem.Speakers -> BarAction.OpenSpeakers
+    BarItem.Home -> BarAction.Navigate(Destination.Home)
+    BarItem.Search -> BarAction.Navigate(Destination.Search)
+    BarItem.Library -> BarAction.Navigate(Destination.Library)
+    BarItem.Profile -> BarAction.Navigate(Destination.Settings)
+}
+
+enum class BackAction {
+    /* Scroll the content to its top quickly and put focus on the bar's current destination. */
+    ToTopAndBar,
+    FocusBar,
+    GoHome,
+    /* Leave the app, as the system does with nothing to go back to. */
+    Leave,
+    GoBack,
+}
+
+private val topLevel = setOf(Destination.Home, Destination.Search, Destination.Library)
+
+fun backAction(screen: Destination, onBar: Boolean, scrolled: Boolean): BackAction = when {
+    screen !in topLevel -> if (scrolled && !onBar) BackAction.ToTopAndBar else BackAction.GoBack
+    onBar -> if (screen == Destination.Home) BackAction.Leave else BackAction.GoHome
+    scrolled -> BackAction.ToTopAndBar
+    else -> BackAction.FocusBar
+}

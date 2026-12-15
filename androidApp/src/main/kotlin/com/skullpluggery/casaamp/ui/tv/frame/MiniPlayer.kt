@@ -6,11 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -18,24 +17,20 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -47,7 +42,6 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Artwork
-import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -55,12 +49,13 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
 /* What the emulator frame route (scripts/tv-frames.sh) looks for before it presses OK. */
 const val MINI_PLAYER_TAG = "mini-player"
-private val barHeight = 80.dp
-private val artSize = 56.dp
-private val speakerMaxWidth = 240.dp
+val BarItemHeight = 56.dp
+private val playerWidth = 264.dp
+private val artSize = 40.dp
+private val stateIconSize = 24.dp
+private val speakerIconSize = 22.dp
 private val stateDotSize = 8.dp
-private val playPauseIconSize = 36.dp
-private val speakerIconSize = 20.dp
+private val speakerTextMaxWidth = 220.dp
 
 internal val MessageTone.color: Color
     @Composable get() = when (this) {
@@ -68,145 +63,98 @@ internal val MessageTone.color: Color
         MessageTone.Info -> CasaTheme.colors.textSecondary
     }
 
+/* The bar's compact player: what plays and whether it plays. OK opens now playing; play and pause are there
+   and on the remote's media keys. */
 @Composable
-fun MiniPlayer(
-    nowPlaying: NowPlaying?,
-    speaker: Player?,
-    @StringRes noSpeaker: Int,
-    message: PlaybackMessage?,
-    onOpen: () -> Unit,
-    onPlayPause: () -> Unit,
-    onOpenSpeakers: (returnFocus: FocusRequester) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val speakerFocus = remember { FocusRequester() }
-    val track = nowPlaying?.takeIf { it.title.isNotEmpty() }
-    Column(modifier = modifier.fillMaxWidth()) {
-        Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.aboveWithoutSpace()) {
-            message?.let {
-                Text(
-                    text = stringResource(it.text),
-                    style = CasaType.body,
-                    color = it.tone.color,
-                    modifier = Modifier
-                        .padding(bottom = CasaSpace.small)
-                        .background(CasaTheme.colors.surface, CasaTheme.shapes.pill)
-                        .padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().height(barHeight),
-            horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                onClick = onOpen,
-                modifier = Modifier.weight(1f).height(barHeight).testTag(MINI_PLAYER_TAG),
-                shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
-                colors = CasaFocus.colors(),
-                border = CasaFocus.border(CasaTheme.shapes.card, resting = CasaFocus.edge(CasaTheme.shapes.card)),
-                scale = CasaFocus.wideScale,
-            ) {
-                Row(modifier = Modifier.height(barHeight), verticalAlignment = Alignment.CenterVertically) {
-                    BarContent(
-                        title = when {
-                            speaker == null -> stringResource(noSpeaker)
-                            track == null -> stringResource(R.string.mini_nothing_playing)
-                            else -> track.title
-                        },
-                        subtitle = track?.subtitle.orEmpty(),
-                        artUrl = track?.artUrl(ArtSize.S160),
-                    )
-                }
-            }
-            SpeakerButton(
-                speaker = speaker,
-                playing = track?.isPlaying == true,
-                onClick = { onOpenSpeakers(speakerFocus) },
-                modifier = Modifier.focusRequester(speakerFocus),
-            )
-            if (track != null) PlayPauseButton(playing = track.isPlaying, onClick = onPlayPause)
-        }
-    }
-}
-
-/* The message sits on the content above the bar instead of taking a line from it, so it does not resize the content. */
-private fun Modifier.aboveWithoutSpace() = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(placeable.width, 0) { placeable.place(0, -placeable.height) }
-}
-
-@Composable
-private fun RowScope.BarContent(title: String, subtitle: String, artUrl: String?) {
-    Artwork(url = artUrl, modifier = Modifier.padding(start = (barHeight - artSize) / 2).size(artSize), shape = CasaTheme.shapes.card)
-    Column(modifier = Modifier.weight(1f).padding(horizontal = CasaSpace.medium)) {
-        Text(text = title, style = CasaType.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (subtitle.isNotEmpty()) {
-            Text(
-                text = subtitle,
-                style = CasaType.caption,
-                color = CasaTheme.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SpeakerButton(speaker: Player?, playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun MiniPlayer(track: NowPlaying, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
-        onClick = onClick,
-        modifier = modifier.height(barHeight),
+        onClick = onOpen,
+        modifier = modifier.width(playerWidth).height(BarItemHeight).testTag(MINI_PLAYER_TAG),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(),
         border = CasaFocus.border(CasaTheme.shapes.card, resting = CasaFocus.edge(CasaTheme.shapes.card)),
         scale = CasaFocus.scale,
     ) {
         Row(
-            modifier = Modifier.height(barHeight).padding(horizontal = CasaSpace.large).widthIn(max = speakerMaxWidth),
-            horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+            modifier = Modifier.height(BarItemHeight).padding(horizontal = (BarItemHeight - artSize) / 2),
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (speaker == null) {
+            Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize), shape = CasaTheme.shapes.card)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = track.title, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (track.subtitle.isNotEmpty()) {
+                    Text(text = track.subtitle, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Icon(
+                imageVector = if (track.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = stringResource(if (track.isPlaying) R.string.speaker_playing else R.string.speaker_paused),
+                modifier = Modifier.size(stateIconSize),
+            )
+        }
+    }
+}
+
+/* Opens the speakers panel. With a speaker chosen it is a round button with that speaker's state; with none,
+   it says why, since nothing can play until one is chosen. */
+@Composable
+fun SpeakerButton(speaker: Player?, playing: Boolean, @StringRes noSpeaker: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = CasaTheme.shapes.pill
+    val name = speaker?.name ?: stringResource(noSpeaker)
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(BarItemHeight).semantics { contentDescription = name },
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = CasaFocus.colors(),
+        border = CasaFocus.border(shape),
+        scale = CasaFocus.scale,
+    ) {
+        if (speaker == null) {
+            Row(
+                modifier = Modifier.height(BarItemHeight).padding(horizontal = CasaSpace.medium),
+                horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Icon(imageVector = Icons.Rounded.Speaker, contentDescription = null, modifier = Modifier.size(speakerIconSize))
-            } else {
+                Text(text = name, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = speakerTextMaxWidth))
+            }
+        } else {
+            Box(modifier = Modifier.size(BarItemHeight), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.Speaker,
+                    contentDescription = null,
+                    tint = if (speaker.available) CasaTheme.colors.text else CasaTheme.colors.textTertiary,
+                    modifier = Modifier.size(speakerIconSize),
+                )
                 Box(
                     modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(CasaSpace.control)
                         .size(stateDotSize)
                         .background(if (playing) CasaTheme.colors.accent else CasaTheme.colors.textTertiary, CircleShape),
                 )
-            }
-            Column {
-                Text(
-                    text = speaker?.name ?: stringResource(R.string.action_speakers),
-                    style = CasaType.body,
-                    color = if (speaker?.available == false) CasaTheme.colors.textTertiary else LocalContentColor.current,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (speaker?.available == false) {
-                    Text(
-                        text = stringResource(R.string.speaker_unavailable),
-                        style = CasaType.caption,
-                        color = CasaTheme.colors.textTertiary,
-                        maxLines = 1,
-                    )
-                }
             }
         }
     }
 }
 
+/* A short message about the last thing asked of the speaker; it goes by itself. */
 @Composable
-private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) = CasaIconButton(
-    icon = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-    contentDescription = stringResource(if (playing) R.string.action_pause else R.string.action_play),
-    onClick = onClick,
-    size = barHeight,
-    iconSize = playPauseIconSize,
-)
+fun MessageChip(message: PlaybackMessage?, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        message?.let {
+            Text(
+                text = stringResource(it.text),
+                style = CasaType.body,
+                color = it.tone.color,
+                modifier = Modifier
+                    .background(CasaTheme.colors.surface, CasaTheme.shapes.pill)
+                    .padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
+            )
+        }
+    }
+}
 
 internal val previewSpeaker = Player(playerId = "living", name = "Living Room")
 
@@ -232,49 +180,29 @@ internal val previewNowPlaying = NowPlaying(
 )
 
 @Composable
-private fun MiniPlayerPreview(
-    nowPlaying: NowPlaying?,
-    speaker: Player?,
-    noSpeaker: Int = R.string.mini_no_speaker_available,
-    message: PlaybackMessage? = null,
-) {
+private fun PlayerPreview(content: @Composable () -> Unit) {
     CasaAmpTheme {
-        Box(modifier = Modifier.background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            MiniPlayer(
-                nowPlaying = nowPlaying,
-                speaker = speaker,
-                noSpeaker = noSpeaker,
-                message = message,
-                onOpen = {},
-                onPlayPause = {},
-                onOpenSpeakers = {},
-            )
-        }
+        Box(modifier = Modifier.background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) { content() }
     }
 }
 
-@Preview(device = "id:tv_1080p")
+@Preview
 @Composable
-private fun MiniPlayerPlayingPreview() = MiniPlayerPreview(previewNowPlaying, previewSpeaker)
+private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewNowPlaying, onOpen = {}) }
 
-@Preview(device = "id:tv_1080p")
+@Preview
 @Composable
-private fun MiniPlayerPausedWithMessagePreview() = MiniPlayerPreview(
-    previewNowPlaying.copy(isPlaying = false),
-    previewSpeaker,
-    message = PlaybackMessage(R.string.playback_failed, MessageTone.Error),
-)
+private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewNowPlaying.copy(isPlaying = false), onOpen = {}) }
 
-@Preview(device = "id:tv_1080p")
+@Preview
 @Composable
-private fun MiniPlayerNothingPlayingPreview() =
-    MiniPlayerPreview(previewNowPlaying.copy(title = "", subtitle = "", isPlaying = false), previewSpeaker)
+private fun SpeakerButtonPreview() = PlayerPreview {
+    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
+        SpeakerButton(previewSpeaker, playing = true, noSpeaker = R.string.mini_no_speakers, onClick = {})
+        SpeakerButton(null, playing = false, noSpeaker = R.string.mini_no_speakers, onClick = {})
+    }
+}
 
-@Preview(device = "id:tv_1080p")
+@Preview
 @Composable
-private fun MiniPlayerNoSpeakersPreview() =
-    MiniPlayerPreview(nowPlaying = null, speaker = null, noSpeaker = R.string.mini_no_speakers)
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun MiniPlayerNoSpeakerAvailablePreview() = MiniPlayerPreview(nowPlaying = null, speaker = null)
+private fun MessageChipPreview() = PlayerPreview { MessageChip(PlaybackMessage(R.string.playback_failed, MessageTone.Error)) }

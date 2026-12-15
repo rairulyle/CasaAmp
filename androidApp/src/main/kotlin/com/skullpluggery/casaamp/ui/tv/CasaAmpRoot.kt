@@ -7,16 +7,27 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +50,7 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
@@ -54,9 +66,17 @@ import com.skullpluggery.casaamp.ui.common.shownMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
+import com.skullpluggery.casaamp.ui.tv.frame.BarAction
+import com.skullpluggery.casaamp.ui.tv.frame.BarGap
+import com.skullpluggery.casaamp.ui.tv.frame.BarItem
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
-import com.skullpluggery.casaamp.ui.tv.frame.MiniPlayer
+import com.skullpluggery.casaamp.ui.tv.frame.FrameState
+import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
+import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
+import com.skullpluggery.casaamp.ui.tv.frame.TopBar
+import com.skullpluggery.casaamp.ui.tv.frame.barPress
+import com.skullpluggery.casaamp.ui.tv.frame.profileInitial
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.item.ItemActions
 import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
@@ -89,15 +109,17 @@ fun CasaAmpRoot() {
     val preferences = koinInject<Preferences>()
     val themeId by preferences.theme.collectAsStateWithLifecycle()
     val reduceEffects by preferences.reduceEffects.collectAsStateWithLifecycle()
-    val artUrl by koinViewModel<PlaybackViewModel>().backgroundArt.collectAsStateWithLifecycle()
+    val playback = koinViewModel<PlaybackViewModel>()
+    val playingArt by playback.backgroundArt.collectAsStateWithLifecycle()
     val signedOut = state is SessionState.SignedOut
-    CasaTheme(spec = Themes.byId(themeId), artUrl = artUrl.takeUnless { signedOut }, reduceEffects = reduceEffects) {
+    val artUrl = playingArt.takeUnless { signedOut }
+    CasaTheme(spec = Themes.byId(themeId), artUrl = artUrl, reduceEffects = reduceEffects) {
         CasaAmpTheme {
             // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.
             Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
                 /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
                    provider, which clears every entry's ViewModels: nothing browsed survives into the next session. */
-                if (signedOut) ConnectRoute() else SignedInRoot()
+                if (signedOut) ConnectRoute() else SignedInRoot(playback)
             }
         }
     }
@@ -133,17 +155,19 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination): Boolean {
 private enum class Panel { Queue, Speakers }
 
 /* An entry leaving with the pop transition is no longer on the back stack, so the section is remembered from when it opened. */
-private fun NavBackStack<NavKey>.railSectionOf(destination: Destination): Destination {
+private fun NavBackStack<NavKey>.sectionOf(destination: Destination): Destination {
     val stack = filterIsInstance<Destination>()
-    return stack.take(stack.indexOf(destination) + 1).lastOrNull { it in railSections } ?: Destination.Home
+    return stack.take(stack.indexOf(destination) + 1).lastOrNull { it in sections } ?: Destination.Home
 }
 
-private val railSections = listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Settings)
+private val sections = listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Settings)
+
+private val directionKeys = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
 @Composable
-private fun SignedInRoot() {
-    val playback = koinViewModel<PlaybackViewModel>()
+private fun SignedInRoot(playback: PlaybackViewModel) {
     val lyrics = koinViewModel<LyricsViewModel>()
+    val frame = remember { FrameState() }
     var panel by remember { mutableStateOf<Panel?>(null) }
     var returnFocus by remember { mutableStateOf(emptyList<FocusRequester>()) }
     val openPanel = { opened: Panel, targets: List<FocusRequester> ->
@@ -158,18 +182,78 @@ private fun SignedInRoot() {
         }
     }
     val backStack = rememberNavBackStack(Destination.Home)
-    // The one backdrop behind every signed-in screen: frames, screens and the rail draw none of their own.
-    Box(modifier = Modifier.fillMaxSize()) {
-        val top = backStack.lastOrNull()
-        ThemedBackdrop(browsing = backdropBrowsing(top))
-        SignedInNavigation(backStack, playback, lyrics, panelOpen = panel != null, openPanel = openPanel)
-        QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
-        SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
+    val top = backStack.lastOrNull()
+    /* Back from now playing comes back to the screen, and to the bar item that had focus if one had. */
+    val openNowPlaying = {
+        val from = frame.focusedBarItem
+        if (backStack.navigate(Destination.NowPlaying)) frame.pendingBarFocus = from
+    }
+    val onPress = { item: BarItem ->
+        when (val action = barPress(item)) {
+            is BarAction.Navigate -> if (backStack.navigate(action.destination)) frame.pendingBarFocus = item
+            BarAction.OpenNowPlaying -> openNowPlaying()
+            BarAction.OpenSpeakers -> openPanel(Panel.Speakers, listOf(frame.requesters.getValue(BarItem.Speakers)))
+        }
+    }
+    CompositionLocalProvider(LocalFrame provides frame) {
+        // The one backdrop behind every signed-in screen: the bar, frames and screens draw none of their own.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent { event ->
+                    when (event.type) {
+                        KeyEventType.KeyDown -> {
+                            frame.keyPresses++
+                            frame.movingByKey = event.key in directionKeys
+                        }
+                        KeyEventType.KeyUp -> frame.movingByKey = false
+                    }
+                    false
+                },
+        ) {
+            ThemedBackdrop(browsing = backdropBrowsing(top))
+            SignedInNavigation(backStack, playback, lyrics, panelOpen = panel != null, openPanel = openPanel)
+            if (top is Destination && top != Destination.NowPlaying) BarArea(backStack.sectionOf(top), playback, frame, onPress)
+            QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
+            SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
+        }
     }
 }
 
 internal fun backdropBrowsing(top: NavKey?): Boolean = top != Destination.NowPlaying
 
+@Composable
+private fun BarArea(section: Destination, playback: PlaybackViewModel, frame: FrameState, onPress: (BarItem) -> Unit) {
+    val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
+    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val speaker by playback.selected.collectAsStateWithLifecycle()
+    val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
+    val message by playback.message.collectAsStateWithLifecycle()
+    val density = LocalDensity.current
+    val username = when (val session = state) {
+        is SessionState.Ready -> session.username
+        is SessionState.Connecting -> session.username
+        is SessionState.SignedOut -> ""
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
+            ReconnectBanner(visible = state is SessionState.Connecting)
+            TopBar(
+                section = section,
+                track = nowPlaying?.takeIf { it.title.isNotEmpty() },
+                speaker = speaker,
+                noSpeaker = noSpeaker,
+                profileInitial = profileInitial(username),
+                frame = frame,
+                onPress = onPress,
+            )
+        }
+        MessageChip(
+            message = shownMessage(message, reconnecting = state is SessionState.Connecting),
+            modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = CasaSpace.edgeHorizontal, vertical = CasaSpace.edgeVertical),
+        )
+    }
+}
 
 @Composable
 private fun SignedInNavigation(
@@ -181,8 +265,8 @@ private fun SignedInNavigation(
 ) {
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
-        val section = remember(destination) { backStack.railSectionOf(destination) }
-        FramedRoute(playback, section, backStack::navigate, { openPanel(Panel.Speakers, listOf(it)) }, content)
+        val section = remember(destination) { backStack.sectionOf(destination) }
+        BrowseFrame(screen = destination, section = section, onGoHome = { backStack.navigate(Destination.Home) }, content = content)
     }
     NavDisplay(
         backStack = backStack,
@@ -208,38 +292,6 @@ private fun SignedInNavigation(
                 )
             }
         },
-    )
-}
-
-@Composable
-private fun FramedRoute(
-    playback: PlaybackViewModel,
-    destination: Destination,
-    onNavigate: (Destination) -> Boolean,
-    onOpenSpeakers: (FocusRequester) -> Unit,
-    content: @Composable () -> Unit,
-) {
-    val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
-    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
-    val speaker by playback.selected.collectAsStateWithLifecycle()
-    val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
-    val message by playback.message.collectAsStateWithLifecycle()
-    BrowseFrame(
-        current = destination,
-        onNavigate = onNavigate,
-        banner = { ReconnectBanner(visible = state is SessionState.Connecting) },
-        miniPlayer = {
-            MiniPlayer(
-                nowPlaying = nowPlaying,
-                speaker = speaker,
-                noSpeaker = noSpeaker,
-                message = shownMessage(message, reconnecting = state is SessionState.Connecting),
-                onOpen = { onNavigate(Destination.NowPlaying) },
-                onPlayPause = { playback.act { playPause() } },
-                onOpenSpeakers = onOpenSpeakers,
-            )
-        },
-        content = content,
     )
 }
 

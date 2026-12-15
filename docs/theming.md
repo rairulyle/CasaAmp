@@ -68,7 +68,7 @@ The fills of buttons, chips, the text field, skeleton placeholders and the selec
 
 ### Backdrop style
 
-- **`ARTWORK`**: the current track's artwork, softened on the CPU once per track and scaled up, under a left-to-right shade. It is darker while browsing than on now playing. On now playing, with no panel open, it drifts slowly (a 40 s loop) unless motion is turned off. It crossfades over 600 ms when the track changes. With no artwork it is a neutral gradient of the palette.
+- **`ARTWORK`**: the current track's artwork, softened on the CPU once per track and scaled up, under a left-to-right shade. It is darker while browsing than on now playing. It does not move: on the TV box every frame of a drifting backdrop took longer than a frame lasts. It crossfades over 600 ms when the track changes. With no artwork it is a neutral gradient of the palette.
 - **`TONAL`**: a vertical gradient from a dark tone in the accent's hue at the top (tone 16, chroma at most 24) to `background` at the bottom, so the music's colour reaches the whole screen. It never moves. It fades to the new gradient over 600 ms when the palette changes.
 
 ### Now-playing style
@@ -151,7 +151,7 @@ val glass = ThemeSpec(
 )
 ```
 
-Fixed dark colours, frosted glass over the drifting artwork, and the cover melting into it. On its own background, `textTertiary` is 4.5:1 and `textSecondary` 9.7:1.
+Fixed dark colours, frosted glass over the artwork, and the cover melting into it. On its own background, `textTertiary` is 4.5:1 and `textSecondary` 9.7:1.
 
 ### Vinyl
 
@@ -196,7 +196,7 @@ These are app code, not theme choices, so that every theme stays usable from a s
 - **Type sizes and spacing** (`CasaType`, `CasaSpace`). They are sized for reading at TV distance.
 - **D-pad behaviour**: what is focusable, where focus goes, what each key does, how far a focused item grows (5%, 2% for wide rows) and the focus ring's width (3 dp).
 - **New artwork presentations, surface styles or backdrops.** Adding a value to `SurfaceStyle`, `BackdropStyle` or `NowPlayingStyle` is code in the theme module, done once, which every theme can then use.
-- **"Reduce effects".** It belongs to the viewer, not the theme: a person on a slow box turns it on, and it applies on top of any theme. It stops everything that moves by itself: the backdrop's drift and the eases of the lyrics and the title.
+- **"Reduce effects".** It belongs to the viewer, not the theme: a person on a slow box turns it on, and it applies on top of any theme. It stops the eases of the lyrics and the title.
 
 ## Contrast
 
@@ -216,8 +216,8 @@ A TV box has little GPU to spare, and a dropped frame is a failure. On the owner
 - **No live blur.** The TV box's graphics chip showed it as a grainy mosaic and could not afford it. Glass panels are frosted with the backdrop's own soft image instead: one draw the size of the panel.
 - **The artwork backdrop is one opaque image.** The shade and the dim level are baked into it once per track, off the main thread, one image for now playing and one for browsing; only the half-second ease between them draws both. Nothing is drawn over it.
 - **No offscreen layer at rest.** The cover's fade is baked into its image once per track. Lists fade their cut edge by painting what is behind them over it (`fadingIntoBackground`), not through a layer. The window has no background under Compose. The record keeps one cached layer for its grooves and sheen: it never changes while the record turns, so it costs one image draw, as a baked bitmap would.
-- **At rest, keep redraws to the progress bar.** A tonal backdrop is static, so with it nothing else redraws. An artwork backdrop drifts only on now playing, with no panel open, while motion is allowed; it steps about 12 times a second, not every frame. The record turns while music plays.
+- **At rest, keep redraws to the progress bar.** Neither backdrop moves, so at rest nothing else redraws. The record turns while music plays.
 - **The artwork is read once per track**, at 80 px, off the main thread. The backdrop, the title's shade and the palette share that one load, and the palette's scheme is built there too.
 - **A palette from the artwork changes once per track.** Every colour reader then recomposes once; the colours are provided apart from the spec and shapes, so a reader of those alone does not. Animating colours instead would recompose the whole screen on every frame, so only what is drawn without recomposing (the tonal backdrop) fades.
 - **Lyrics redraw only when the line changes:** a line's size changes at once and only its brightness and the list's position ease, over 300 ms (nothing eases with motion off). Nothing is drawn between lines, and no lyric line is blurred or drawn offscreen.
-- **What costs frames:** the drift, the record's turning, and track-change crossfades (600 ms each). A new theme that only picks from the existing values adds no new cost.
+- **What costs frames:** the record's turning, and track-change crossfades (600 ms each). A new theme that only picks from the existing values adds no new cost.

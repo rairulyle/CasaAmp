@@ -33,7 +33,7 @@ class BackdropBakeTest {
         listOf(NOW_PLAYING_DIM, BROWSE_DIM).forEach { dim ->
             val baked = shaded(art, shade, dim)
             listOf(0, 40, 160, 250, 319).forEach { x ->
-                val alpha = shownShadeAlpha(screenXAtRest((x + 0.5f) / 320), phase = 0f, dim = dim)
+                val alpha = backdropShadeAlpha(screenX((x + 0.5f) / 320), dim)
                 val pixel = baked.argb[90 * 320 + x]
                 assertEquals(expectedChannel(255, shade.red, alpha), channel(pixel, 16), "red at $x, dim $dim")
                 assertEquals(expectedChannel(255, shade.blue, alpha), channel(pixel, 0), "blue at $x, dim $dim")
@@ -52,26 +52,6 @@ class BackdropBakeTest {
     }
 
     @Test
-    fun atRestTheScreenShowsTheShadeWhereItAlwaysWas() {
-        listOf(0f, 0.2f, 0.5f, 0.55f, 0.8f, 1f).forEach { x ->
-            assertEquals(backdropShadeAlpha(x, NOW_PLAYING_DIM), shownShadeAlpha(x, phase = 0f, dim = NOW_PLAYING_DIM), 1e-4f, "at $x")
-        }
-    }
-
-    /* The lyrics' contrast is worked out against the shade at the lyrics' left edge; the drift must never show less. */
-    @Test
-    fun whileDriftingTheLyricsSideNeverHasLessShadeThanTheContrastRuleAssumes() {
-        val assumed = backdropShadeAlpha(LYRICS_LEFT, NOW_PLAYING_DIM)
-        (0 until 200).forEach { step ->
-            val phase = step / 200f
-            (0..20).forEach { i ->
-                val x = LYRICS_LEFT + (1 - LYRICS_LEFT) * i / 20
-                assertTrue(shownShadeAlpha(x, phase, NOW_PLAYING_DIM) >= assumed - 1e-4f, "at $x, phase $phase")
-            }
-        }
-    }
-
-    @Test
     fun theNeutralBackdropRunsCornerToCornerFromItsTopToneToTheBackground() {
         val top = Color(0xFF1B1B24)
         val bottom = Color(0xFF0B0B0F)
@@ -87,10 +67,9 @@ class BackdropBakeTest {
     fun aPanelShowsTheSamePartOfTheImageAsTheBackdropBehindIt() {
         val image = Size(320f, 180f)
         val screen = Size(1920f, 1080f)
-        val panel = Rect(Offset(1152f, 0f), Size(768f, 1080f))
-        listOf(0f, 0.13f, 0.5f, 0.77f).forEach { phase ->
-            val behind = backdropPlacement(image, screen, phase, Offset.Zero)
-            val onPanel = backdropPlacement(image, screen, phase, panel.topLeft)
+        listOf(Rect(Offset(1152f, 0f), Size(768f, 1080f)), Rect(Offset(0f, 0f), Size(300f, 1080f)), Rect(Offset(40f, 200f), Size(900f, 60f))).forEach { panel ->
+            val behind = backdropPlacement(image, screen, Offset.Zero)
+            val onPanel = backdropPlacement(image, screen, panel.topLeft)
             val expected = Rect(
                 (panel.left - behind.left) / behind.scaleX,
                 (panel.top - behind.top) / behind.scaleY,
@@ -99,13 +78,13 @@ class BackdropBakeTest {
             )
             val shown = onPanel.shownRegion(panel.size)
             listOf(expected.left to shown.left, expected.top to shown.top, expected.right to shown.right, expected.bottom to shown.bottom)
-                .forEach { (a, b) -> assertEquals(a, b, 1e-3f, "phase $phase") }
+                .forEach { (a, b) -> assertEquals(a, b, 1e-3f, "$panel") }
         }
     }
 
     @Test
-    fun atRestTheImageIsEnlargedAboutTheMiddleAndShiftedAsTheDriftStarts() {
-        val placement = backdropPlacement(Size(320f, 180f), Size(1920f, 1080f), 0f, Offset.Zero)
+    fun theImageIsEnlargedAboutTheMiddleAndShiftedALittleRight() {
+        val placement = backdropPlacement(Size(320f, 180f), Size(1920f, 1080f), Offset.Zero)
         val shown = placement.shownRegion(Size(1920f, 1080f))
         assertEquals(1920f / 320f * 1.12f, placement.scaleX, 1e-4f)
         assertEquals(160f - 160f / 1.12f - 0.03f * 320f / 1.12f, shown.left, 1e-3f)

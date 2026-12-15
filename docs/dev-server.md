@@ -114,7 +114,7 @@ adb shell am broadcast -n com.skullpluggery.casaamp.perf/com.skullpluggery.casaa
 ```
 
 - `theme`: the id of the theme to use (`glass`, `vinyl` or `material-you`, see `core/.../core/theme/Themes.kt` and `docs/theming.md`). An unknown id is stored as given and draws the default theme.
-- `reduce_effects`: no motion: the backdrop does not drift and the lyrics and the title do not ease.
+- `reduce_effects`: the lyrics and the title do not ease.
 - `show_lyrics`: the lyrics on now playing, as the lyrics button sets them.
 
 Any extra may be left out. The change applies at once and is saved like a setting.

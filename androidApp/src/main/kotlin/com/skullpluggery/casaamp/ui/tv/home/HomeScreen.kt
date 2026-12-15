@@ -31,9 +31,9 @@ import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
-import com.skullpluggery.casaamp.ui.common.rememberShelfFocusMemory
+import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
+import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
-import com.skullpluggery.casaamp.ui.common.shelfColumn
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
@@ -63,8 +63,8 @@ fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaI
 
 @Composable
 private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaItem) -> Unit) {
-    val memory = rememberShelfFocusMemory()
-    val focusable = shelves.filter { it.items is Loadable.Ready }.map { it.row.key }
+    val memory = rememberFocusMemory()
+    val restoreKey = memory.savedKey { key -> shelves.any { it.row.key == key && it.items is Loadable.Ready } }
     val state = rememberLazyListState()
     val shelfHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.size ?: 0 } }
     AlignedScrolling(state) { endRoom ->
@@ -74,7 +74,7 @@ private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaIte
                 .bleedToEnd(CasaSpace.edgeHorizontal)
                 .fillMaxSize()
                 .scrollEdges(shelfSpacing, state::bottomCut)
-                .shelfColumn(memory, focusable),
+                .remembersFocus(memory, restoreKey),
             contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
         ) {
@@ -87,7 +87,7 @@ private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaIte
                         memory.opened(shelf.row.key)
                         onItem(item)
                     },
-                    modifier = memory.shelf(shelf.row.key),
+                    modifier = memory.child(shelf.row.key, restoreKey),
                 )
             }
         }

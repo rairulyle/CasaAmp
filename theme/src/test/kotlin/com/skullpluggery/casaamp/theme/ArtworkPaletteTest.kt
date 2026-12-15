@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.colorspace.ColorSpace
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import com.materialkolor.hct.Hct
+import com.materialkolor.quantize.QuantizerCelebi
 import com.materialkolor.scheme.SchemeTonalSpot
 import com.skullpluggery.casaamp.core.theme.SurfaceStyle
 import com.skullpluggery.casaamp.core.theme.ThemeColors
@@ -46,7 +47,20 @@ class ArtworkPaletteTest {
 
     @Test
     fun aRedAndBlackCoverWithPaleFiguresIsRed() {
-        assertSeedHue(SeedFixtures.redAndBlack(), near = 25.0, within = 20.0)
+        val pixels = SeedFixtures.redAndBlack()
+        assertTrue(paleFiguresCountAsColour(pixels), "the pale blue-grey figures must be in the running")
+        assertSeedHue(pixels, near = 25.0, within = 20.0)
+    }
+
+    @Test
+    fun aVeryPalePastelCoverKeepsItsTint() {
+        assertSeedHue(SeedFixtures.veryPalePastel(), near = 300.0, within = 15.0)
+    }
+
+    @Test
+    fun anOffWhiteCoverIsNeutral() {
+        val seed = seedOf(SeedFixtures.offWhite())
+        assertTrue(Hct.fromInt(seed).chroma < 5.0, "seed ${hex(seed)}")
     }
 
     @Test
@@ -64,7 +78,10 @@ class ArtworkPaletteTest {
 
     @Test
     fun aPastelPinkCoverIsPink() {
-        assertSeedHue(SeedFixtures.pastelPink(), near = Hct.fromInt(0xFFF8C8DC.toInt()).hue, within = 20.0)
+        val pixels = SeedFixtures.pastelPink()
+        assertSeedHue(pixels, near = Hct.fromInt(0xFFF8C8DC.toInt()).hue, within = 20.0)
+        val tone = Hct.fromInt(seedOf(pixels)).tone
+        assertTrue(tone > 70.0, "the seed is the mauve lettering (tone $tone), not the pink")
     }
 
     @Test
@@ -210,6 +227,10 @@ class ArtworkPaletteTest {
         (0 until 24).map { Hct.from(it * 15.0, 48.0, 50.0).toInt() } + listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080, fallback.toLong()).map { it.toInt() }
 
     private fun grey(level: Int) = SeedFixtures.grey(level)
+
+    private fun paleFiguresCountAsColour(pixels: IntArray) = QuantizerCelebi.quantize(pixels, 128).keys
+        .map { Hct.fromInt(it) }
+        .any { it.tone in 60.0..85.0 && it.chroma in 12.0..16.0 && hueDistance(it.hue, 260.0) < 20.0 && isColourful(it) }
 
     private fun assertSeedHue(pixels: IntArray, near: Double, within: Double) {
         val seed = Hct.fromInt(seedOf(pixels))

@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.theme
 
+import com.materialkolor.hct.Hct
 import kotlin.random.Random
 
 internal object SeedFixtures {
@@ -69,6 +70,18 @@ internal object SeedFixtures {
         0.20 to listOf(rgb(0x2E9E3A)),
     )
 
+    fun veryPalePastel() = mix(
+        7,
+        0.80 to listOf(Hct.from(300.0, 11.0, 85.0), Hct.from(300.0, 13.0, 84.0), Hct.from(305.0, 12.0, 86.0)).map { it.toInt() },
+        0.20 to listOf(rgb(0xFFFFFF), rgb(0xF7F7F7)),
+    )
+
+    fun offWhite() = mix(
+        8,
+        0.90 to listOf(Hct.from(80.0, 4.0, 93.0), Hct.from(85.0, 5.0, 91.0)).map { it.toInt() },
+        0.10 to listOf(rgb(0x2B2B2B)),
+    )
+
     fun blackWithABlueCast() = mix(6, 1.0 to listOf(rgb(0x03050B), rgb(0x0A121D), rgb(0x050B13), rgb(0x11181C), rgb(0x020304)))
 
     fun greyWithOrangeAccent() = IntArray(SIZE) { i -> if (i % 20 == 0) rgb(0xFF6D00) else grey(40 + i % 120) }
@@ -83,5 +96,7 @@ internal object SeedFixtures {
         "shadesOfRedAndGreen" to shadesOfRedAndGreen(),
         "greyWithOrangeAccent" to greyWithOrangeAccent(),
         "blackWithABlueCast" to blackWithABlueCast(),
+        "veryPalePastel" to veryPalePastel(),
+        "offWhite" to offWhite(),
     )
 }

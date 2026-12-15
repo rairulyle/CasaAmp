@@ -125,6 +125,10 @@ fun ItemScreen(
     val noted = { key: String -> Modifier.onFocusChanged { if (it.hasFocus) focused.key = key } }
     val restorable = { key: String -> if (key == restoreKey) Modifier.focusRequester(lastFocus) else Modifier }
     val isArtist = header.mediaType == MediaType.ARTIST
+    val retry = {
+        playFocus.requestFocus()
+        actions.retry()
+    }
 
     AlignedScrolling(state) { endRoom ->
         LazyColumn(
@@ -157,7 +161,7 @@ fun ItemScreen(
                             lastKey = ALBUMS_KEY
                             actions.openAlbum(it)
                         },
-                        onRetry = actions.retry,
+                        onRetry = retry,
                         modifier = noted(ALBUMS_KEY).then(restorable(ALBUMS_KEY)),
                     )
                 }
@@ -174,6 +178,7 @@ fun ItemScreen(
                     actions.playTrack(track)
                 },
                 actions = actions,
+                onRetry = retry,
                 rowModifier = { key -> noted(key).then(restorable(key)) },
             )
         }
@@ -186,6 +191,7 @@ private fun LazyListScope.tracksSection(
     baseUrl: String,
     onTrack: (Int, MediaItem) -> Unit,
     actions: ItemActions,
+    onRetry: () -> Unit,
     rowModifier: (String) -> Modifier,
 ) {
     when (tracks) {
@@ -193,7 +199,7 @@ private fun LazyListScope.tracksSection(
             SkeletonTrackRows(modifier = Modifier.padding(horizontal = CasaSpace.control))
         }
         Loadable.Failed -> item(key = TRACKS_STATE_KEY, contentType = "failed") {
-            SectionMessage(stringResource(R.string.item_failed), onRetry = actions.retry, modifier = rowModifier(TRACKS_STATE_KEY))
+            SectionMessage(stringResource(R.string.item_failed), onRetry = onRetry, modifier = rowModifier(TRACKS_STATE_KEY))
         }
         is Loadable.Ready -> {
             if (tracks.value.isEmpty() && header.mediaType != MediaType.ARTIST) {

@@ -44,8 +44,8 @@ val LocalClaimContentFocus = staticCompositionLocalOf<() -> Unit> { {} }
 
 /* Each destination composes its own frame, so the area that last had focus is saved with the
    destination: coming back from Now Playing puts focus on the mini-player again. A destination
-   starts in its content, or the mini-player when the content has nothing to focus. `onNavigate`
-   returns whether it went anywhere. */
+   starts in its content, or the mini-player when the content has nothing to focus; one left from the
+   rail starts in its content too. `onNavigate` returns whether it went anywhere. */
 @Composable
 fun BrowseFrame(
     current: Destination,
@@ -66,7 +66,8 @@ fun BrowseFrame(
 
     InitialFocusEffect {
         val requesters = mapOf(FrameArea.Rail to railFocus, FrameArea.Content to contentFocus, FrameArea.MiniPlayer to miniPlayerFocus)
-        (listOf(focusedArea) + FrameArea.entries).firstOrNull { requesters.getValue(it).requestFocus() }
+        val first = if (focusedArea == FrameArea.Rail) FrameArea.Content else focusedArea
+        (listOf(first) + FrameArea.entries).firstOrNull { requesters.getValue(it).requestFocus() }
     }
 
     Column(
@@ -101,7 +102,7 @@ fun BrowseFrame(
             }
             SideRail(
                 current = current,
-                onNavigate = { onNavigate(it) },
+                onNavigate = { if (!onNavigate(it)) contentFocus.requestFocus() },
                 selectedFocus = railFocus,
                 modifier = Modifier.onFocusChanged { if (it.hasFocus) focusedArea = FrameArea.Rail },
             )

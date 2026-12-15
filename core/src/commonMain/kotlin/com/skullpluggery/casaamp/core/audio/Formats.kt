@@ -1,0 +1,88 @@
+package com.skullpluggery.casaamp.core.audio
+
+import com.skullpluggery.casaamp.core.model.AudioFormat
+import com.skullpluggery.casaamp.core.model.AudioQuality
+
+private const val UNKNOWN_CODEC = "?"
+private const val CD_DEPTH = 16
+private const val CD_MAX_RATE = 48_000
+private const val STANDARD_MIN_KBPS = 256
+
+private val pcmCodecs = setOf(
+    "pcm", "s16le", "s24le", "s32le", "f32le", "f64le", "s16be", "s24be", "s32be", "pcm_bluray", "pcm_dvd",
+)
+private val floatCodecs = setOf("f32le", "f64le")
+
+/*
+ * Music Assistant's ContentType.is_lossless (music_assistant_models/enums.py), except that it also counts
+ * the G.711 telephone codecs alaw and mulaw as PCM; those are lossy and are not counted here.
+ */
+private val losslessCodecs = pcmCodecs + setOf(
+    "dsf", "flac", "aiff", "wav", "alac", "wavpack", "tak", "ape", "truehd",
+    "dsd_lsbf", "dsd_msbf", "dsd_lsbf_planar", "dsd_msbf_planar", "ralf",
+)
+
+internal enum class CodecFamily { LOSSLESS, LOSSY, UNKNOWN }
+
+/* The server rates by the probed codec when it has one, else by the container (get_audio_quality). */
+internal val AudioFormat.codec: String
+    get() = codecType.lowercase().takeUnless { it.isBlank() || it == UNKNOWN_CODEC } ?: contentType.lowercase()
+
+internal val AudioFormat.family: CodecFamily
+    get() = when (codec) {
+        "", UNKNOWN_CODEC -> CodecFamily.UNKNOWN
+        in losslessCodecs -> CodecFamily.LOSSLESS
+        else -> CodecFamily.LOSSY
+    }
+
+internal val AudioFormat.isPcm: Boolean get() = codec in pcmCodecs
+
+internal val AudioFormat.isHiRes: Boolean get() = bitDepth > CD_DEPTH || sampleRate > CD_MAX_RATE
+
+/* Music Assistant's get_audio_quality (controllers/streams/audio_processing.py). */
+internal fun ratingOf(format: AudioFormat): AudioQuality = when (format.family) {
+    CodecFamily.UNKNOWN -> AudioQuality.UNKNOWN
+    CodecFamily.LOSSLESS -> if (format.isHiRes) AudioQuality.HI_RES else AudioQuality.LOSSLESS
+    CodecFamily.LOSSY -> when {
+        format.bitRate <= 0 -> AudioQuality.UNKNOWN
+        format.bitRate >= STANDARD_MIN_KBPS -> AudioQuality.STANDARD
+        else -> AudioQuality.LOW
+    }
+}
+
+enum class QualityTier { HI_RES, LOSSLESS }
+
+internal fun tierOf(quality: AudioQuality): QualityTier? = when (quality) {
+    AudioQuality.HI_RES -> QualityTier.HI_RES
+    AudioQuality.LOSSLESS -> QualityTier.LOSSLESS
+    else -> null
+}
+
+/**
+ * A format as the UI shows it. [codec] is the codec's own short name ("FLAC", "AAC", "PCM"), not prose.
+ * [bitDepth] is given for lossless formats only, [bitRate] (kbps) for lossy ones whose rate is known.
+ */
+data class FormatParts(
+    val codec: String,
+    val lossless: Boolean,
+    val bitDepth: Int? = null,
+    val sampleRate: Int? = null,
+    val bitRate: Int? = null,
+    val isFloat: Boolean = false,
+)
+
+internal fun partsOf(format: AudioFormat): FormatParts? {
+    val lossless = when (format.family) {
+        CodecFamily.UNKNOWN -> return null
+        CodecFamily.LOSSLESS -> true
+        CodecFamily.LOSSY -> false
+    }
+    return FormatParts(
+        codec = if (format.isPcm) "PCM" else format.codec.uppercase(),
+        lossless = lossless,
+        bitDepth = format.bitDepth.takeIf { lossless && it > 0 },
+        sampleRate = format.sampleRate.takeIf { it > 0 },
+        bitRate = format.bitRate.takeIf { !lossless && it > 0 },
+        isFloat = format.codec in floatCodecs,
+    )
+}

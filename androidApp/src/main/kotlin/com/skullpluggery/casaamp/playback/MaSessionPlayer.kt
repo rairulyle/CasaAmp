@@ -11,6 +11,7 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
@@ -96,7 +97,7 @@ class MaSessionPlayer(
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> =
-        send { if (playWhenReady) speaker.resumeOwn() else speaker.pauseOwn() }
+        send(SettableFuture.create()) { if (playWhenReady) speaker.resumeOwn() else speaker.pauseOwn() }
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> = when (seekCommand) {
         Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> send { speaker.nextOwn() }
@@ -131,16 +132,18 @@ class MaSessionPlayer(
         return sessionPlayerStateOf(nowPlaying, shown, blankSince?.let { now - it } ?: 0).also { shown = it }
     }
 
-    private fun send(command: suspend () -> Unit): ListenableFuture<*> {
+    private fun send(done: SettableFuture<Unit>? = null, command: suspend () -> Unit): ListenableFuture<*> {
         appScope.launch {
             try {
                 command()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+            } finally {
+                done?.set(Unit)
             }
         }
-        return Futures.immediateVoidFuture()
+        return done ?: Futures.immediateVoidFuture()
     }
 
     private fun itemOf(track: SessionTrack, seekable: Boolean): MediaItemData {

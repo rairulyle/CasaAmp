@@ -29,10 +29,9 @@ private const val OWN_PLAYER_KEY = "own_player_id"
 
 private val byName = compareBy(String.CASE_INSENSITIVE_ORDER, Player::name)
 
-/* The server registers this device's own player as private and hidden, so it is listed in spite of both. */
+// The server registers this device's own player as hidden, so it is listed in spite of that.
 private fun isListed(player: Player, ownId: String?) =
-    player.enabled && player.type != "protocol" &&
-        (player.playerId == ownId || (!player.hideInUi && !player.private))
+    player.enabled && player.type != "protocol" && (player.playerId == ownId || !player.hideInUi)
 
 private fun pick(listed: List<Player>, chosenId: String?, ownId: String?, previousId: String?): Player? =
     listed.firstOrNull { it.playerId == chosenId }

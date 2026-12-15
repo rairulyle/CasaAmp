@@ -65,7 +65,8 @@ class DevWorld(
         Speaker(BEDROOM, "Bedroom", canGroupWith = listOf(SPEAKERS_PROVIDER), volume = 15),
         Speaker(OFFICE, "Office", available = false, canGroupWith = listOf(SPEAKERS_PROVIDER), volume = 40),
         Speaker(GARAGE, "Garage Subwoofer", hideInUi = true, volume = 50),
-        Speaker(WEB_PLAYER, "Lobby Web Player", provider = WEB_PROVIDER, private = true, features = webFeatures, volume = 100),
+        Speaker(WEB_PLAYER, "Lobby Web Player", provider = WEB_PROVIDER, hideInUi = true, private = true, features = webFeatures, volume = 100),
+        Speaker(SHOWN_WEB_PLAYER, "Study Web Player", provider = WEB_PROVIDER, private = true, features = webFeatures, volume = 60),
     ).associateBy { it.playerId }
 
     private val queues = speakers.keys.associateWith { Queue(it) }
@@ -471,5 +472,6 @@ class DevWorld(
         const val OFFICE = "dev-office"
         const val GARAGE = "dev-garage"
         const val WEB_PLAYER = "dev-web-player"
+        const val SHOWN_WEB_PLAYER = "dev-shown-web-player"
     }
 }

@@ -53,8 +53,10 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val ART_PX = 80
+private const val SOFT_PX = 320
 private const val BLUR_PASSES = 3
 private const val BLUR_RADIUS_FRACTION = 0.08f
+private const val SMOOTH_RADIUS = 4
 private const val CROSSFADE_MILLIS = 600
 private const val DIM_MILLIS = 500
 private const val DRIFT_PERIOD_NANOS = 40_000_000_000L
@@ -187,18 +189,25 @@ private suspend fun loadSoftArt(context: Context, url: String): ImageBitmap? {
     return result?.image?.toBitmap()?.asImageBitmap()
 }
 
-/* Blurred once on the CPU at 80 px, so the background needs no live blur to read as soft colour. */
+/* Blurred once on the CPU at 80 px, so the background needs no live blur to read as soft colour, then
+   enlarged to 320 px and smoothed: stretched straight from 80 px, bilinear filtering shows stripes. */
 private object SoftenArt : Transformation() {
-    override val cacheKey = "casaamp.softenArt"
+    override val cacheKey = "casaamp.softenArt.320"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
-        val width = input.width
-        val height = input.height
+        val radius = (max(input.width, input.height) * BLUR_RADIUS_FRACTION).roundToInt().coerceAtLeast(1)
+        val soft = blurred(input, radius, BLUR_PASSES)
+        val large = Bitmap.createScaledBitmap(soft, SOFT_PX, SOFT_PX * input.height / input.width, true)
+        return blurred(large, SMOOTH_RADIUS, BLUR_PASSES)
+    }
+
+    private fun blurred(bitmap: Bitmap, radius: Int, passes: Int): Bitmap {
+        val width = bitmap.width
+        val height = bitmap.height
         val pixels = IntArray(width * height)
-        input.getPixels(pixels, 0, width, 0, 0, width, height)
-        val radius = (max(width, height) * BLUR_RADIUS_FRACTION).roundToInt().coerceAtLeast(1)
-        val blurred = (1..BLUR_PASSES).fold(pixels) { acc, _ -> boxBlur(acc, width, height, radius) }
-        return Bitmap.createBitmap(blurred, width, height, Bitmap.Config.ARGB_8888)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        val result = (1..passes).fold(pixels) { acc, _ -> boxBlur(acc, width, height, radius) }
+        return Bitmap.createBitmap(result, width, height, Bitmap.Config.ARGB_8888)
     }
 }
 

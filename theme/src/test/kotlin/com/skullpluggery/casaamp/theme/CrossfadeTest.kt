@@ -46,7 +46,7 @@ class CrossfadeTest {
         fade.show("a", crossfade = true)
         assertEquals("a", fade.above)
         assertNull(fade.below)
-        assertEquals(1f, fade.fade.value)
+        assertEquals(1f, fade.fade)
     }
 
     @Test
@@ -56,7 +56,7 @@ class CrossfadeTest {
         fade.show("b", crossfade = false)
         assertEquals("b", fade.above)
         assertNull(fade.below)
-        assertEquals(1f, fade.fade.value)
+        assertEquals(1f, fade.fade)
     }
 
     @Test
@@ -66,7 +66,7 @@ class CrossfadeTest {
         fade.show("a", crossfade = true)
         assertEquals("a", fade.above)
         assertNull(fade.below)
-        assertEquals(1f, fade.fade.value)
+        assertEquals(1f, fade.fade)
     }
 
     @Test
@@ -78,7 +78,7 @@ class CrossfadeTest {
         fade.show("new", crossfade = true)
         assertEquals("new", fade.above)
         assertNull(fade.below)
-        assertEquals(1f, fade.fade.value)
+        assertEquals(1f, fade.fade)
     }
 
     @Test
@@ -106,11 +106,11 @@ class CrossfadeTest {
         val late = cutShortAfter(450)
         assertEquals("b", late.above)
         assertNull(late.below)
-        assertEquals(1f, late.fade.value)
+        assertEquals(1f, late.fade)
         val early = cutShortAfter(100)
         assertEquals("a", early.above)
         assertNull(early.below)
-        assertEquals(1f, early.fade.value)
+        assertEquals(1f, early.fade)
     }
 
     @Test
@@ -124,11 +124,34 @@ class CrossfadeTest {
         first.cancel()
         runCurrent()
         assertEquals("c", fade.above)
-        assertTrue(fade.fade.value < 1f, "still fading: ${fade.fade.value}")
+        assertTrue(fade.fade < 1f, "still fading: ${fade.fade}")
         advanceTimeBy(1_000)
         assertEquals("c", fade.above)
         assertNull(fade.below)
-        assertEquals(1f, fade.fade.value)
+        assertEquals(1f, fade.fade)
         second.join()
+    }
+
+    @Test
+    fun beginPutsTheNextValueOnTopAtOnceStillInvisible() {
+        val fade = Crossfade<String>()
+        fade.begin("a", crossfade = false)
+        assertTrue(fade.begin("b", crossfade = true))
+        assertEquals("b", fade.above)
+        assertEquals("a", fade.below)
+        assertEquals(0f, fade.fade)
+    }
+
+    @Test
+    fun theFirstValueCanFadeInFromNothing() = runTest {
+        val fade = Crossfade<String>()
+        assertTrue(fade.begin("a", crossfade = true, fromNothing = true))
+        assertEquals(0f, fade.fade)
+        val shown = mutableListOf<Pair<String, Float>>()
+        fade.forEachShown { value, alpha -> shown += value to alpha }
+        assertEquals(listOf("a" to 0f), shown)
+        launch(frames()) { fade.run("a") }
+        advanceTimeBy(1_000)
+        assertEquals(1f, fade.fade)
     }
 }

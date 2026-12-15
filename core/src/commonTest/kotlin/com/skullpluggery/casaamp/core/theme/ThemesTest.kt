@@ -53,4 +53,22 @@ class ThemesTest {
         assertEquals("Glass", glass.name)
         assertEquals("Vinyl", Themes.vinyl.name)
     }
+
+    @Test
+    fun materialYouIsListedThird() {
+        assertEquals(listOf(Themes.glass, Themes.vinyl, Themes.materialYou), Themes.all)
+        assertEquals(Themes.materialYou, Themes.byId("material-you"))
+    }
+
+    @Test
+    fun materialYouTakesItsPaletteFromTheArtwork() {
+        val theme = Themes.materialYou
+        assertEquals("Material You", theme.name)
+        assertTrue(theme.palette is ThemePalette.FromArtwork)
+        assertEquals(0xFF, (theme.palette as ThemePalette.FromArtwork).fallbackSeed ushr 24)
+        assertEquals(SurfaceStyle.TONAL, theme.surface)
+        assertEquals(BackdropStyle.TONAL, theme.backdrop)
+        assertEquals(NowPlayingStyle.COVER, theme.nowPlaying)
+        assertEquals(ThemeShapes(cardDp = 16, artDp = 28, panelDp = 28), theme.shapes)
+    }
 }

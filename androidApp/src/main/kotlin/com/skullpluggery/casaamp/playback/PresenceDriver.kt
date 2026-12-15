@@ -16,6 +16,10 @@ import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 
+/* A seek or a new stream drops the audio out of playing for a moment; the service must outlast that,
+   because once stopped in the background it cannot be started again. */
+private const val PLAYBACK_SETTLE_MS = 5_000L
+
 private data class Inputs(val foreground: Boolean, val playing: Boolean, val backgroundedAt: Long, val stoppedAt: Long?)
 
 /* Holds what presenceFor needs and evaluates it again whenever an input changes or a grace period runs out.
@@ -42,9 +46,11 @@ class PresenceDriver(
         .filterNotNull()
         .transformLatest { inputs ->
             while (true) {
-                val input = inputs.at(now())
+                val time = now()
+                val settling = inputs.settlingAt(time)
+                val input = inputs.at(time, settling)
                 emit(presenceFor(input))
-                delay(msUntilPresenceChanges(input) ?: break)
+                delay(settling ?: msUntilPresenceChanges(input) ?: break)
             }
         }
         .stateIn(scope, SharingStarted.Eagerly, Presence(wanted = false, serviceRunning = false))
@@ -57,9 +63,12 @@ class PresenceDriver(
             .launchIn(scope)
     }
 
-    private fun Inputs.at(time: Long) = PresenceInput(
+    private fun Inputs.settlingAt(time: Long): Long? =
+        stoppedAt?.takeIf { !playing }?.let { PLAYBACK_SETTLE_MS - (time - it) }?.takeIf { it > 0 }
+
+    private fun Inputs.at(time: Long, settling: Long?) = PresenceInput(
         foreground = foreground,
-        playing = playing,
+        playing = playing || settling != null,
         msSinceBackgrounded = time - backgroundedAt,
         msSincePlaybackStopped = stoppedAt?.let { time - it } ?: Long.MAX_VALUE,
     )

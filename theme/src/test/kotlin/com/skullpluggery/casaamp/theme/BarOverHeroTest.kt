@@ -15,7 +15,8 @@ private fun contrast(a: Color, b: Color): Float {
     return (light + 0.05f) / (dark + 0.05f)
 }
 
-/* The brightest the hero can be under the bar: white, after its light shade. */
+/* The brightest the hero can be under the bar, white after its light shade; pure white is checked too, for
+   artwork beside the shade's band. */
 private val brightestArt = Color.White.copy(red = 1 - HERO_SHADE_MAX, green = 1 - HERO_SHADE_MAX, blue = 1 - HERO_SHADE_MAX)
 
 class BarOverHeroTest {
@@ -29,7 +30,7 @@ class BarOverHeroTest {
     @Test
     fun theBarsTextReadsOverTheBrightestHeroInEveryTheme() {
         palettes.forEach { (name, colors) ->
-            listOf(Color.Black, brightestArt).forEach { art ->
+            listOf(Color.Black, brightestArt, Color.White).forEach { art ->
                 val resting = colors.overArt.compositeOver(art)
                 assertTrue(contrast(colors.text, resting) >= 4.5f, "$name: text on a resting item over $art")
                 assertTrue(contrast(colors.textSecondary.compositeOver(resting), resting) >= 4.5f, "$name: secondary text on a resting item over $art")

@@ -153,7 +153,14 @@ val appModule = module {
     }
     viewModelOf(::ConnectViewModel)
     viewModelOf(::PlaybackViewModel)
-    viewModel { LyricsViewModel(nowPlaying = get<SelectedSpeaker>().nowPlaying, fetch = get<LyricsRepository>()::lyrics) }
+    viewModel {
+        LyricsViewModel(
+            nowPlaying = get<SelectedSpeaker>().nowPlaying,
+            server = get<MaSession>().state.map { it.baseUrl },
+            showLyrics = get<Preferences>().showLyrics,
+            fetch = get<LyricsRepository>()::lyrics,
+        )
+    }
     viewModelOf(::SettingsViewModel)
     viewModel { HomeViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
     viewModel { LibraryViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }

@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,7 +30,10 @@ private fun syncedFor(id: String) = Lyrics.Synced(listOf(LyricLine(0, "line of $
 class LyricsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val nowPlaying = MutableStateFlow<NowPlaying?>(null)
+    private val server = MutableStateFlow("https://music.example.com")
+    private val showLyrics = MutableStateFlow(true)
     private val calls = mutableListOf<String>()
+    private val cancelled = mutableListOf<String>()
     private val pending = mutableMapOf<String, CompletableDeferred<Lyrics>>()
 
     @BeforeTest
@@ -40,9 +44,16 @@ class LyricsViewModelTest {
 
     private fun TestScope.viewModel(answerAtOnce: Boolean = true) = LyricsViewModel(
         nowPlaying = nowPlaying,
+        server = server,
+        showLyrics = showLyrics,
         fetch = { itemId, _ ->
             calls += itemId
-            if (answerAtOnce) syncedFor(itemId) else pending.getOrPut(itemId) { CompletableDeferred() }.await()
+            try {
+                if (answerAtOnce) syncedFor(itemId) else pending.getOrPut(itemId) { CompletableDeferred() }.await()
+            } catch (e: CancellationException) {
+                cancelled += itemId
+                throw e
+            }
         },
     ).also { runCurrent() }
 
@@ -115,5 +126,46 @@ class LyricsViewModelTest {
         pending.getValue("b").complete(Lyrics.None)
         runCurrent()
         assertFalse(viewModel.hasLyrics.value)
+    }
+
+    @Test
+    fun doesNotFetchWhileLyricsAreOff() = runTest(dispatcher) {
+        showLyrics.value = false
+        val viewModel = viewModel()
+        play("a")
+        assertEquals(emptyList(), calls)
+        assertEquals(Lyrics.None, viewModel.lyrics.value)
+        assertFalse(viewModel.hasLyrics.value)
+    }
+
+    @Test
+    fun turningLyricsOnFetchesTheCurrentTrack() = runTest(dispatcher) {
+        showLyrics.value = false
+        val viewModel = viewModel()
+        play("a")
+        showLyrics.value = true
+        runCurrent()
+        assertEquals(listOf("a"), calls)
+        assertEquals(syncedFor("a"), viewModel.lyrics.value)
+    }
+
+    @Test
+    fun signOutCancelsTheFetchAndClears() = runTest(dispatcher) {
+        val viewModel = viewModel(answerAtOnce = false)
+        play("a")
+        server.value = ""
+        runCurrent()
+        assertEquals(listOf("a"), cancelled)
+        assertEquals(Lyrics.None, viewModel.lyrics.value)
+        assertFalse(viewModel.hasLyrics.value)
+    }
+
+    @Test
+    fun aNewServerRefetchesTheSameTrackRef() = runTest(dispatcher) {
+        viewModel()
+        play("a")
+        server.value = "https://other.example.com"
+        runCurrent()
+        assertEquals(listOf("a", "a"), calls)
     }
 }

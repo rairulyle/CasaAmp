@@ -20,7 +20,7 @@ private fun MatchResult.timeMs(): Long {
 
 /* LRC's `[offset:]` is in milliseconds and a positive value makes every line come earlier. */
 fun parseLrc(text: String): List<LyricLine> {
-    val rows = text.removePrefix("﻿").lines().map { it.trim() }
+    val rows = text.removePrefix("\uFEFF").lines().map { it.trim() }
     val offset = rows.firstNotNullOfOrNull { offsetTag.find(it)?.groupValues?.get(1)?.toLongOrNull() } ?: 0
     return rows.flatMap { row ->
         val stamps = leadingTimestamps.find(row) ?: return@flatMap emptyList()

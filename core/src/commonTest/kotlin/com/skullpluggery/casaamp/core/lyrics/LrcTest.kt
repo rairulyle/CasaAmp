@@ -42,7 +42,7 @@ class LrcTest {
 
     @Test fun handlesCrLfAndBom() = assertEquals(
         listOf(LyricLine(1_000, "one"), LyricLine(2_000, "two")),
-        parseLrc("﻿[00:01.00]one\r\n[00:02.00]two\r\n"),
+        parseLrc("\uFEFF[00:01.00]one\r\n[00:02.00]two\r\n"),
     )
 
     @Test fun garbageGivesEmptyList() {

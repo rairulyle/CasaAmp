@@ -10,11 +10,22 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.skullpluggery.casaamp.core.audio.OutputFormat
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val PCM_16 = 16
+private val ROUTE_SETTLE = 500.milliseconds
 
 private val log = playbackLog("Output")
 
@@ -28,41 +39,51 @@ internal fun outputFormatOf(mixerRate: String?, routedEncodings: IntArray?): Out
     return OutputFormat(rate, bitDepth = if (only16Bit) PCM_16 else null, fromDevice = true)
 }
 
-/* The mixer's rate is what Android's mixer sends to the primary output. Which device media goes to is
-   only public from API 33; below it the depth stays unknown, so nothing is reduced on a guess. */
-class OutputDetector(context: Context) {
-    private val audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private val mediaAttributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_MEDIA)
-        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-        .build()
-    private val _output = MutableStateFlow(read())
-    val output: StateFlow<OutputFormat?> = _output.asStateFlow()
+/* A plug or unplug arrives as a burst of device callbacks; reading once they settle reconnects the
+   speaker once instead of once per callback, and reads the mixer's rate after the switch. */
+@OptIn(FlowPreview::class)
+class OutputDetector(private val read: () -> OutputFormat?, scope: CoroutineScope) {
+    private val routeChanges = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    val output: StateFlow<OutputFormat?> = routeChanges
+        .debounce(ROUTE_SETTLE)
+        .map { read() }
+        .stateIn(scope, SharingStarted.Eagerly, read().also { log.i { describe(it) } })
 
     init {
-        log.i { describe(_output.value) }
-        audioManager.registerAudioDeviceCallback(
-            object : AudioDeviceCallback() {
-                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = refresh()
-                override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = refresh()
-            },
-            Handler(Looper.getMainLooper()),
-        )
+        output.drop(1).onEach { log.i { describe(it) } }.launchIn(scope)
     }
 
-    private fun refresh() {
-        val next = read()
-        if (next != _output.value) log.i { describe(next) }
-        _output.value = next
+    fun routeChanged() {
+        routeChanges.tryEmit(Unit)
     }
 
     private fun describe(output: OutputFormat?): String =
         "output ${output?.sampleRate ?: "unknown"} Hz, ${output?.bitDepth ?: "unknown"} bit, fromDevice=${output?.fromDevice}"
+}
 
-    private fun read(): OutputFormat? = outputFormatOf(audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE), routedEncodings())
-
-    private fun routedEncodings(): IntArray? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-        return audioManager.getAudioDevicesForAttributes(mediaAttributes).singleOrNull()?.encodings
+/* The mixer's rate is what Android's mixer sends to the primary output. Which device media goes to is
+   only public from API 33; below it the depth stays unknown, so nothing is reduced on a guess. */
+fun outputDetector(context: Context, scope: CoroutineScope): OutputDetector {
+    val audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    val media = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+    val routed = {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            null
+        } else {
+            audioManager.getAudioDevicesForAttributes(media).singleOrNull()?.encodings
+        }
     }
+    val detector = OutputDetector(read = { outputFormatOf(audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE), routed()) }, scope = scope)
+    audioManager.registerAudioDeviceCallback(
+        object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = detector.routeChanged()
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = detector.routeChanged()
+        },
+        Handler(Looper.getMainLooper()),
+    )
+    return detector
 }

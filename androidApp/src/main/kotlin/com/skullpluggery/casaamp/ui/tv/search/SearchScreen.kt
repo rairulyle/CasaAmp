@@ -58,6 +58,8 @@ import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.previewItem
+import com.skullpluggery.casaamp.ui.common.rememberShelfFocusMemory
+import com.skullpluggery.casaamp.ui.common.shelfColumn
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
@@ -85,8 +87,6 @@ private fun Shown.shelves(): List<Shelf> = listOf(
     Shelf("playlists/$query", R.string.search_playlists, results.playlists),
     Shelf("radio/$query", R.string.search_radio, results.radio),
 ).filter { it.items.isNotEmpty() }
-
-private class FocusedShelf(var key: String? = null)
 
 /* A reply only arrives while the field still holds the query it answers (typing cancels a search in
    flight), so the text read when results change is the query they are for. */
@@ -183,12 +183,7 @@ fun SearchScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -> Unit, state: LazyListState, stale: Boolean) {
-    /* As on Home, the focused shelf is noted without state and becomes the restore target only when
-       focus leaves the list or a card is opened. */
-    var lastShelf by rememberSaveable { mutableStateOf<String?>(null) }
-    val focused = remember { FocusedShelf() }
-    val lastShelfFocus = remember { FocusRequester() }
-    val restorer = if (shelves.any { it.key == lastShelf }) Modifier.focusRestorer(lastShelfFocus) else Modifier.focusRestorer()
+    val memory = rememberShelfFocusMemory()
     val alpha by animateFloatAsState(if (stale) STALE_ALPHA else 1f, label = "staleResults")
     val shelfHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0 } }
     AlignedScrolling(state) { endRoom ->
@@ -199,9 +194,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                 .fillMaxSize()
                 .graphicsLayer { this.alpha = alpha }
                 .scrollEdges(shelfSpacing, state::bottomCut)
-                .onFocusChanged { if (!it.hasFocus) focused.key?.let { lastShelf = it } }
-                .then(restorer)
-                .focusGroup(),
+                .shelfColumn(memory, shelves.map { it.key }),
             contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
         ) {
@@ -211,12 +204,10 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                     items = shelf.items,
                     baseUrl = baseUrl,
                     onItem = { item ->
-                        lastShelf = shelf.key
+                        memory.opened(shelf.key)
                         onItem(item)
                     },
-                    modifier = Modifier
-                        .onFocusChanged { if (it.hasFocus) focused.key = shelf.key }
-                        .then(if (shelf.key == lastShelf) Modifier.focusRequester(lastShelfFocus) else Modifier),
+                    modifier = memory.shelf(shelf.key),
                 )
             }
         }

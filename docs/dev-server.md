@@ -107,11 +107,6 @@ Debug builds and the perf build (not release builds) have a receiver that sets t
 adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme vinyl --ez reduce_effects false
 ```
 
-The perf build has its own application id, so its component is named in full:
-
-```sh
-adb shell am broadcast -n com.skullpluggery.casaamp.perf/com.skullpluggery.casaamp.debug.DebugPreferencesReceiver --es theme vinyl
-```
 
 - `theme`: the id of the theme to use (`glass`, `vinyl` or `material-you`, see `core/.../core/theme/Themes.kt` and `docs/theming.md`). An unknown id is stored as given and draws the default theme.
 - `reduce_effects`: the lyrics and the title do not ease.
@@ -121,7 +116,7 @@ Any extra may be left out. The change applies at once and is saved like a settin
 
 ### Audio output probe
 
-A second debug receiver (also in the perf build, named in full there), under the same `DUMP` protection, shows which audio outputs the box lets an app reach. It writes to logcat under the tag `CasaAmp.AudioProbe`:
+A second debug receiver (also in the perf build), under the same `DUMP` protection, shows which audio outputs the box lets an app reach. It writes to logcat under the tag `CasaAmp.AudioProbe`:
 
 ```sh
 adb logcat -s CasaAmp.AudioProbe
@@ -137,6 +132,6 @@ Stop the app's own playback first, and keep the app open while `play` runs, so A
 
 ## The perf build and frame timing
 
-`./gradlew :androidApp:assemblePerf` builds the release build (R8, shrunk resources, the libraries' baseline profiles) as a separate app: application id `com.skullpluggery.casaamp.perf`, named "CasaAmp Perf", signed with the debug key, with the app's logs and the debug switches above. It installs beside a debug or release copy and keeps its own sign-in. `assembleRelease` stays unsigned; sign it with the debug key from the command line to install it.
+`./gradlew :androidApp:assemblePerf` builds the release build (R8, shrunk resources, the libraries' baseline profiles) signed with the debug key, with the app's logs and the debug switches above. It has the app's own id, so it installs over a debug or release copy (signed with the same key) and keeps its sign-in. `assembleRelease` stays unsigned; sign it with the debug key from the command line to install it.
 
-`scripts/tv-frames.sh <adb serial> com.skullpluggery.casaamp.perf` drives the perf build along a fixed route and prints the frames and frame times of each leg. It refuses any other package. On the emulator: install `androidApp/build/outputs/apk/perf/androidApp-perf.apk`, clear its data, sign in to `http://10.0.2.2:8095`, leave it on Home in Glass, compile it (`adb shell cmd package compile -m speed-profile -f com.skullpluggery.casaamp.perf`: a sideloaded app runs interpreted until Android's idle maintenance compiles it), then run the script. The emulator's times say nothing about a TV's; compare frame counts there. The real TV's run is step 27 of `docs/real-tv-checklist.md`.
+`scripts/tv-frames.sh <adb serial> com.skullpluggery.casaamp` drives the app along a fixed route that only moves focus and opens pages, and prints the frames, frame times and drawing time of each leg. It refuses any other package. On the emulator: install `androidApp/build/outputs/apk/perf/androidApp-perf.apk`, sign in to `http://10.0.2.2:8095`, leave it on Home, compile it (`adb shell cmd package compile -m speed -f com.skullpluggery.casaamp`: a sideloaded app runs interpreted until Android's idle maintenance compiles it), then run the script. The emulator's times say nothing about a TV's; compare frame counts there. The real TV's run is step 27 of `docs/real-tv-checklist.md`.

@@ -86,4 +86,27 @@ class MaSessionPlayerStateTest {
     fun artworkUsesTheEnteredServerAddress() {
         assertEquals("https://music.example.com/imageproxy/abc123?size=512", sessionPlayerStateOf(nowPlaying()).track?.artworkUrl)
     }
+
+    @Test
+    fun aBlankBetweenTracksKeepsTheLastTrackPaused() {
+        val playing = sessionPlayerStateOf(nowPlaying())
+        listOf(null, nowPlaying(available = false), nowPlaying(isPlaying = false, canSeek = false, hasQueue = false, title = "")).forEach {
+            val kept = sessionPlayerStateOf(it, previous = playing, msSinceBlank = 59_999)
+            assertEquals(Player.STATE_READY, kept.playbackState)
+            assertFalse(kept.playWhenReady)
+            assertEquals(playing.track, kept.track)
+            assertEquals(playing.commands, kept.commands)
+            assertEquals(kept, sessionPlayerStateOf(it, previous = kept, msSinceBlank = 30_000))
+        }
+    }
+
+    @Test
+    fun aLongBlankBecomesIdle() {
+        val playing = sessionPlayerStateOf(nowPlaying())
+        val idle = sessionPlayerStateOf(null, previous = playing, msSinceBlank = 60_000)
+        assertEquals(Player.STATE_IDLE, idle.playbackState)
+        assertNull(idle.track)
+        assertEquals(emptySet(), idle.commands)
+        assertEquals(idle, sessionPlayerStateOf(null, previous = idle, msSinceBlank = 10))
+    }
 }

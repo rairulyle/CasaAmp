@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.playback
 
 import android.net.Uri
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaMetadata
@@ -17,6 +18,7 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.SKIP_SECONDS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val MS_PER_SECOND = 1000L
@@ -36,8 +38,13 @@ data class SessionPlayerState(val playbackState: Int, val playWhenReady: Boolean
 
 private val idle = SessionPlayerState(Player.STATE_IDLE, playWhenReady = false, track = null, commands = emptySet())
 
-fun sessionPlayerStateOf(nowPlaying: NowPlaying?): SessionPlayerState {
-    if (nowPlaying == null || !nowPlaying.speakerAvailable || (nowPlaying.title.isBlank() && !nowPlaying.hasQueue)) return idle
+/* media3 drops the service out of the foreground as soon as the player goes idle, and a background app
+   cannot get it back, so a blank between tracks or during a reconnect keeps the last track, paused, for
+   the speaker's grace period. */
+fun sessionPlayerStateOf(nowPlaying: NowPlaying?, previous: SessionPlayerState? = null, msSinceBlank: Long = 0): SessionPlayerState {
+    if (nowPlaying == null || !nowPlaying.speakerAvailable || (nowPlaying.title.isBlank() && !nowPlaying.hasQueue)) {
+        return previous?.takeIf { it.track != null && msSinceBlank < STOPPED_GRACE_MS }?.copy(playWhenReady = false) ?: idle
+    }
     val track = SessionTrack(
         id = "${nowPlaying.title}\n${nowPlaying.subtitle}",
         title = nowPlaying.title,
@@ -62,12 +69,15 @@ private const val NEXT_UID = "next"
 class MaSessionPlayer(
     private val speaker: SelectedSpeaker,
     private val appScope: CoroutineScope,
-    mainScope: CoroutineScope,
+    private val mainScope: CoroutineScope,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     private val watcher: Job = mainScope.launch { speaker.ownNowPlaying.collect { invalidateState() } }
+    private var shown: SessionPlayerState? = null
+    private var blankSince: Long? = null
+    private var blankExpiry: Job? = null
 
     override fun getState(): State {
-        val session = sessionPlayerStateOf(speaker.ownNowPlaying.value)
+        val session = sessionState()
         val track = session.track
         val builder = State.Builder()
             .setAvailableCommands(Player.Commands.Builder().addAll(*session.commands.toIntArray()).build())
@@ -99,7 +109,26 @@ class MaSessionPlayer(
 
     override fun handleRelease(): ListenableFuture<*> {
         watcher.cancel()
+        blankExpiry?.cancel()
         return Futures.immediateVoidFuture()
+    }
+
+    private fun sessionState(): SessionPlayerState {
+        val nowPlaying = speaker.ownNowPlaying.value
+        val now = SystemClock.elapsedRealtime()
+        if (sessionPlayerStateOf(nowPlaying).track == null) {
+            if (blankSince == null) {
+                blankSince = now
+                blankExpiry = mainScope.launch {
+                    delay(STOPPED_GRACE_MS)
+                    invalidateState()
+                }
+            }
+        } else {
+            blankSince = null
+            blankExpiry?.cancel()
+        }
+        return sessionPlayerStateOf(nowPlaying, shown, blankSince?.let { now - it } ?: 0).also { shown = it }
     }
 
     private fun send(command: suspend () -> Unit): ListenableFuture<*> {

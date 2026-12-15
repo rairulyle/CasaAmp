@@ -115,7 +115,6 @@ internal fun tonalTones(colors: CasaColors) = TonalTones(top = colors.tonalTop, 
 internal data class TonalTones(val top: Color, val bottom: Color) {
     fun brush() = Brush.verticalGradient(listOf(top, bottom))
 
-    /* The colour at a fraction of the height, from the top. */
     fun at(fraction: Float) = mix(top, bottom, fraction)
 }
 

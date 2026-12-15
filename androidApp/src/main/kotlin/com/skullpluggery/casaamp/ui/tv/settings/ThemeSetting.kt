@@ -112,7 +112,7 @@ private fun ThemeRow(name: String, open: Boolean, onClick: () -> Unit, focus: Fo
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(ExpandableRowHeight).focusRequester(focus),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
-        colors = CasaFocus.colors(),
+        colors = CasaFocus.colors(container = if (open) Color.Transparent else CasaTheme.colors.fill),
         border = CasaFocus.border(CasaTheme.shapes.card),
         scale = CasaFocus.wideScale,
     ) {

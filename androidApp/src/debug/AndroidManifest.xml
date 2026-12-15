@@ -7,6 +7,10 @@
             android:name=".debug.DebugPreferencesReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <receiver
+            android:name=".debug.AudioOutputProbeReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 
 </manifest>

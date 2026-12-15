@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
@@ -63,13 +64,14 @@ class PresenceDriver(
         .stateIn(scope, SharingStarted.Eagerly, false)
 
     init {
-        combine(foreground, presence, serviceWanted, serviceInForeground) { isForeground, current, isServiceWanted, isServiceForeground ->
-            "presence: app foreground=$isForeground, wanted=${current.wanted}, " +
-                "service wanted=$isServiceWanted, service foreground=$isServiceForeground"
+        mapOf(
+            "app foreground" to foreground,
+            "speaker wanted" to presence.map { it.wanted },
+            "service wanted" to serviceWanted,
+            "service foreground" to serviceInForeground,
+        ).forEach { (name, flag) ->
+            flag.distinctUntilChanged().onEach { log.i { "$name=$it" } }.launchIn(scope)
         }
-            .distinctUntilChanged()
-            .onEach { line -> log.i { line } }
-            .launchIn(scope)
         combine(serviceWanted, foreground) { wanted, isForeground -> wanted && isForeground }
             .distinctUntilChanged()
             .filter { it }

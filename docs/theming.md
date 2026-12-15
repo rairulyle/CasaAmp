@@ -31,7 +31,7 @@ flowchart LR
 
 `CasaTheme` wraps the whole app. It loads the current track's artwork once per track at 80 px, off the main thread. That one load gives the soft image behind the screens, the brightness behind now playing's title, and, for a theme whose palette follows the artwork, that palette itself.
 
-The viewer chooses a theme in Settings, on the Theme row: OK opens the list of `Themes.all` in place, and choosing one applies it at once. The choice is stored as the theme's id in the preference `theme`. An id the app does not know draws the default theme, Glass, and Settings shows Glass as current. For scripted runs, debug builds can also set the id from a computer: `adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme material-you` (see "Debug switches" in `docs/dev-server.md`). Changing the theme keeps the screen, the back stack, open panels and the loaded artwork. Focus stays where it was, with one exception: on now playing with the controls shown, a change between the cover and the record replaces the arrangement, so focus moves to the new arrangement's play button. With a panel open, focus stays in the panel, and closing it returns focus to the button that opened it, in whichever arrangement is shown.
+The viewer chooses a theme in Settings, on the Theme row: OK opens the list of `Themes.all` in place, and choosing one applies it at once. The choice is stored as the theme's id in the preference `theme`. An id the app does not know, or no choice yet, draws the default theme, Material You, and Settings shows Material You as current. For scripted runs, debug builds can also set the id from a computer: `adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme material-you` (see "Debug switches" in `docs/dev-server.md`). Changing the theme keeps the screen, the back stack, open panels and the loaded artwork. Focus stays where it was, with one exception: on now playing with the controls shown, a change between the cover and the record replaces the arrangement, so focus moves to the new arrangement's play button. With a panel open, focus stays in the panel, and closing it returns focus to the button that opened it, in whichever arrangement is shown.
 
 ## The fields of a theme
 
@@ -122,7 +122,7 @@ The top of a tonal backdrop is the accent's hue at tone 16, its chroma capped at
 
 ## The themes that ship
 
-### Glass (the default)
+### Glass
 
 ```kotlin
 private val dark = ThemeColors(
@@ -161,7 +161,7 @@ val vinyl = glass.copy(id = "vinyl", name = "Vinyl", nowPlaying = NowPlayingStyl
 
 Glass with the turning record on now playing. Everywhere else it looks exactly like Glass.
 
-### Material You
+### Material You (the default)
 
 ```kotlin
 val materialYou = ThemeSpec(

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -41,7 +42,7 @@ class PreferencesTest {
         assertEquals(false, Preferences(settings).matchOutput.value)
     }
 
-    @Test fun themeDefaultsToGlass() = assertEquals("glass", Preferences(settings).theme.value)
+    @Test fun themeDefaultsToTheDefaultTheme() = assertEquals(Themes.default.id, Preferences(settings).theme.value)
 
     @Test fun themeIsStored() {
         val preferences = Preferences(settings)

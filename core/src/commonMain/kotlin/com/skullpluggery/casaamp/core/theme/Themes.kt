@@ -41,7 +41,7 @@ object Themes {
 
     val all: List<ThemeSpec> = listOf(glass, vinyl, materialYou)
 
-    val default: ThemeSpec = glass
+    val default: ThemeSpec = materialYou
 
     fun byId(id: String): ThemeSpec = all.firstOrNull { it.id == id } ?: default
 }

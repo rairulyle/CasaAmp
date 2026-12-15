@@ -596,7 +596,7 @@ private fun NowPlayingPreview(
     nowPlaying: NowPlayingStyle = NowPlayingStyle.COVER,
     lyrics: Lyrics = previewLyrics,
 ) {
-    CasaThemePreview(Themes.default.copy(nowPlaying = nowPlaying)) {
+    CasaThemePreview(Themes.glass.copy(nowPlaying = nowPlaying)) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
                 ThemedBackdrop(browsing = false)

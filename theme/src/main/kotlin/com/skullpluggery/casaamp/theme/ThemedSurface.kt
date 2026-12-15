@@ -182,7 +182,7 @@ private class FadeNode(var inPanel: Boolean, var block: FadeScope.() -> Unit) : 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun ThemedSurfacePreview() {
-    CasaThemePreview(Themes.default) {
+    CasaThemePreview(Themes.glass) {
         Box(modifier = Modifier.fillMaxSize()) {
             ThemedBackdrop(browsing = false)
             Row(modifier = Modifier.fillMaxSize()) {

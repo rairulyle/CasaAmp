@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -223,18 +224,18 @@ private fun DrawScope.drawTonearm() {
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun VinylRecordArtPreview() = CasaThemePreview {
+private fun VinylRecordArtPreview() = CasaThemePreview(Themes.vinyl) {
     VinylRecord(artUrl = "preview", spinning = true, modifier = Modifier.height(420.dp))
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun VinylRecordPausedPreview() = CasaThemePreview {
+private fun VinylRecordPausedPreview() = CasaThemePreview(Themes.vinyl) {
     VinylRecord(artUrl = "preview", spinning = false, modifier = Modifier.height(420.dp))
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun VinylRecordNoArtPreview() = CasaThemePreview {
+private fun VinylRecordNoArtPreview() = CasaThemePreview(Themes.vinyl) {
     VinylRecord(artUrl = null, spinning = true, modifier = Modifier.height(420.dp))
 }

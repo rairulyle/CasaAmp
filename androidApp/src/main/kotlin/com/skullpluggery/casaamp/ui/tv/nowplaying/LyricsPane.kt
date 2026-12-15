@@ -45,6 +45,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.currentLineIndex
+import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -269,7 +270,7 @@ private val previewSynced = Lyrics.Synced(
 )
 
 @Composable
-private fun LyricsPanePreview(lyrics: Lyrics, seconds: Double) = CasaThemePreview {
+private fun LyricsPanePreview(lyrics: Lyrics, seconds: Double) = CasaThemePreview(Themes.glass) {
     val controls = remember { LyricsControls(mutableStateOf(false), mutableStateOf(null)) }
     Box(modifier = Modifier.fillMaxSize()) {
         ThemedBackdrop(browsing = false)

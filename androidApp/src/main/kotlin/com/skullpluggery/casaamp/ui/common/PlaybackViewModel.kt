@@ -46,6 +46,10 @@ internal fun failureMessage(error: Exception): PlaybackMessage = PlaybackMessage
     tone = MessageTone.Error,
 )
 
+/* While the reconnect banner shows, it already says what the not-connected message would. */
+internal fun shownMessage(message: PlaybackMessage?, reconnecting: Boolean): PlaybackMessage? =
+    message?.takeUnless { reconnecting && it.text == R.string.playback_not_connected }
+
 @StringRes
 internal fun noSpeakerMessage(loaded: Boolean, noneListed: Boolean, waitingForOwn: Boolean): Int = when {
     !loaded || waitingForOwn -> R.string.speakers_connecting

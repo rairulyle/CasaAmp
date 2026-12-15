@@ -17,7 +17,7 @@ class HeroViewModel(library: LibraryRepository, session: MaSession, speaker: Sel
     val focused = FocusedItem(
         scope = viewModelScope,
         artUrl = { image, size -> artworkUrl(session.state.value.baseUrl, image, size) },
-        firstTrackArt = { playlist -> library.firstPlaylistTracks(playlist.itemId, playlist.provider).firstNotNullOfOrNull { it.art } },
+        firstTrackArt = { playlist -> playlistArtOf(library.firstPlaylistTracks(playlist.itemId, playlist.provider)) },
     )
 
     init {

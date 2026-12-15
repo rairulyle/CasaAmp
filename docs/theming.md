@@ -73,8 +73,8 @@ The fills of buttons, chips, the text field, skeleton placeholders and the selec
 
 ### Now-playing style
 
-- **`COVER`**: the large artwork fills the left of the screen at full height and fades into the backdrop to the right and the bottom. The title, details, progress bar and buttons sit over its lower part. A shade behind the title, as strong as the artwork needs, keeps the secondary text at 4.5:1. Over an artwork backdrop the shade is black; over a tonal backdrop it has the backdrop's own colour at each height, so it melts into the gradient, and its strength is worked out against the lightest point of the gradient under the text.
-- **`VINYL`**: the artwork covers a record drawn in code, which turns at 33⅓ rpm while music plays, with a tonearm. The title, details, progress bar and buttons sit in the right column.
+- **`COVER`**: the large artwork fills the left of the screen at full height and fades into the backdrop to the right and the bottom. The title, details, progress bar and buttons sit over its lower part, and the lyrics take the right half. When there are no lyrics, or they are switched off, the artwork stands in the middle, fading away on both sides, with the details centred under it. A shade behind the title, as strong as the artwork needs, keeps the secondary text at 4.5:1. Over an artwork backdrop the shade is black; over a tonal backdrop it has the backdrop's own colour at each height, so it melts into the gradient, and its strength is worked out against the lightest point of the gradient under the text.
+- **`VINYL`**: the artwork covers a record drawn in code, which turns at 33⅓ rpm while music plays, with a tonearm. The title, details, progress bar and buttons sit in the right column, with the lyrics between the title and the progress bar. Without lyrics the title moves to the middle of the column while the buttons are hidden.
 
 ### Shapes
 
@@ -115,6 +115,8 @@ A theme does not set these. The theme module derives them from the roles and the
 |---|---|---|
 | `fill`: resting fill of buttons, chips, the text field, placeholders, the selected rail item, the current queue row | `text` at 8% | `surfaceFocused` |
 | `fillFocused`: the same when focused | `text` at 16% | the accent's hue, its chroma capped at 24, seven tones lighter than `surfaceFocused` |
+
+Lyrics are drawn in `text`: the current line opaque, the lines next to it at 55% where that keeps 4.5:1 over the lightest point of the backdrop behind the lyrics (more over a bright cover), the lines further away at 30%.
 
 The top of a tonal backdrop is the accent's hue at tone 16, its chroma capped at 24. Glass panels are tinted with `scrim` made opaque at 40%. The artwork backdrop's shade is `background` mixed 30% toward opaque `scrim`, and its neutral gradient (no artwork) starts from `surface` mixed 2.5% toward `text`.
 
@@ -215,4 +217,5 @@ A TV box has little GPU to spare, and a dropped frame is a failure.
 - **At rest, keep redraws to the progress bar.** A tonal backdrop is static, so with it nothing else redraws. An artwork backdrop drifts only on now playing, with no panel open, while motion is allowed; it steps about 12 times a second, not every frame. The record turns while music plays.
 - **The artwork is read once per track**, at 80 px, off the main thread. The backdrop, the title's shade and the palette share that one load, and the palette's scheme is built there too.
 - **A palette from the artwork changes once per track.** Every colour reader then recomposes once; the colours are provided apart from the spec and shapes, so a reader of those alone does not. Animating colours instead would recompose the whole screen on every frame, so only what is drawn without recomposing (the tonal backdrop) fades.
+- **Lyrics redraw only when the line changes:** one eased move of about half a second per line (none with motion off). Nothing is drawn between lines, and no lyric line is blurred or drawn offscreen.
 - **What costs frames:** live blur over something moving, the drift, the record's turning, and track-change crossfades (600 ms each). A new theme that only picks from the existing values adds no new cost.

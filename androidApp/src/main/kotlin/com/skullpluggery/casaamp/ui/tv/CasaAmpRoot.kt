@@ -38,6 +38,7 @@ import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.NOW_PLAYING_DIM
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
@@ -59,6 +60,8 @@ import com.skullpluggery.casaamp.ui.tv.item.ItemActions
 import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
 import com.skullpluggery.casaamp.ui.tv.library.LibraryScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import com.skullpluggery.casaamp.ui.common.LyricsViewModel
+import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
 import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
@@ -71,7 +74,6 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-private const val NOW_PLAYING_DIM = 0.35f
 private const val BROWSE_DIM = 0.7f
 private const val TRANSITION_MILLIS = 220
 private const val TRANSITION_OUT_MILLIS = 90
@@ -140,6 +142,7 @@ private val railSections = listOf(Destination.Home, Destination.Search, Destinat
 @Composable
 private fun SignedInRoot() {
     val playback = koinViewModel<PlaybackViewModel>()
+    val lyrics = koinViewModel<LyricsViewModel>()
     var panel by remember { mutableStateOf<Panel?>(null) }
     var returnFocus by remember { mutableStateOf(emptyList<FocusRequester>()) }
     val openPanel = { opened: Panel, targets: List<FocusRequester> ->
@@ -158,7 +161,7 @@ private fun SignedInRoot() {
     Box(modifier = Modifier.fillMaxSize()) {
         val top = backStack.lastOrNull()
         ThemedBackdrop(dim = backgroundDim(top), drifting = backgroundDrifts(top, panelOpen = panel != null))
-        SignedInNavigation(backStack, playback, panelOpen = panel != null, openPanel = openPanel)
+        SignedInNavigation(backStack, playback, lyrics, panelOpen = panel != null, openPanel = openPanel)
         QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
         SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
     }
@@ -174,6 +177,7 @@ internal fun backgroundDrifts(top: NavKey?, panelOpen: Boolean): Boolean = top =
 private fun SignedInNavigation(
     backStack: NavBackStack<NavKey>,
     playback: PlaybackViewModel,
+    lyrics: LyricsViewModel,
     panelOpen: Boolean,
     openPanel: (Panel, List<FocusRequester>) -> Unit,
 ) {
@@ -198,6 +202,7 @@ private fun SignedInNavigation(
             entry<Destination.NowPlaying> {
                 NowPlayingRoute(
                     playback = playback,
+                    lyricsModel = lyrics,
                     panelOpen = panelOpen,
                     onOpenQueue = { openPanel(Panel.Queue, it) },
                     onOpenSpeakers = { openPanel(Panel.Speakers, it) },
@@ -345,6 +350,7 @@ private fun SettingsRoute() {
 @Composable
 private fun NowPlayingRoute(
     playback: PlaybackViewModel,
+    lyricsModel: LyricsViewModel,
     panelOpen: Boolean,
     onOpenQueue: (List<FocusRequester>) -> Unit,
     onOpenSpeakers: (List<FocusRequester>) -> Unit,
@@ -355,6 +361,10 @@ private fun NowPlayingRoute(
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val quality by playback.quality.collectAsStateWithLifecycle()
+    val preferences = koinInject<Preferences>()
+    val lyrics by lyricsModel.lyrics.collectAsStateWithLifecycle()
+    val hasLyrics by lyricsModel.hasLyrics.collectAsStateWithLifecycle()
+    val showLyrics by preferences.showLyrics.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         NowPlayingActions(
             playPause = { playback.act { playPause() } },
@@ -372,6 +382,7 @@ private fun NowPlayingRoute(
         message = shownMessage(message, reconnecting = state is SessionState.Connecting),
         reconnecting = state is SessionState.Connecting,
         position = playback::position,
+        lyrics = LyricsShown(lyrics, present = hasLyrics, on = showLyrics) { preferences.setShowLyrics(!showLyrics) },
         actions = actions,
         panelOpen = panelOpen,
         onOpenQueue = onOpenQueue,

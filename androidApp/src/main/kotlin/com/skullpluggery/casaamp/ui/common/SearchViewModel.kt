@@ -13,15 +13,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TYPING_PAUSE_MILLIS = 400L
 private const val MIN_QUERY_LENGTH = 2
 
 data class SearchAnswer(val query: String, val results: SearchResults)
+
+// `attempt` makes a retry of the same text a new value.
+private data class Wanted(val text: String, val attempt: Int)
 
 class SearchViewModel(private val search: suspend (String) -> SearchResults) : ViewModel() {
     constructor(library: LibraryRepository) : this({ library.search(it) })
@@ -31,27 +32,40 @@ class SearchViewModel(private val search: suspend (String) -> SearchResults) : V
     private val _results = MutableStateFlow<Loadable<SearchAnswer>?>(null)
     val results: StateFlow<Loadable<SearchAnswer>?> = _results.asStateFlow()
 
-    private val retries = MutableStateFlow(0)
+    private val wanted = MutableStateFlow<Wanted?>(null)
+    private var attempts = 0
 
     init {
         viewModelScope.launch {
-            val typed = snapshotFlow { query.text.toString().trim() }.distinctUntilChanged()
-            var lastRetry = retries.value
-            combine(typed, retries, ::Pair).collectLatest { (text, retry) ->
-                val retrying = retry != lastRetry
-                lastRetry = retry
+            snapshotFlow { typed() }.distinctUntilChanged().collectLatest { text ->
                 if (text.length < MIN_QUERY_LENGTH) {
+                    wanted.value = null
+                    return@collectLatest
+                }
+                delay(TYPING_PAUSE_MILLIS)
+                if (wanted.value?.text != text) wanted.value = Wanted(text, ++attempts)
+            }
+        }
+        viewModelScope.launch {
+            wanted.collectLatest { wanted ->
+                if (wanted == null) {
                     _results.value = null
                     return@collectLatest
                 }
-                if (!retrying) delay(TYPING_PAUSE_MILLIS)
                 _results.value = Loadable.Loading
-                _results.value = attempt { search(text) }?.let { Loadable.Ready(SearchAnswer(text, it)) } ?: Loadable.Failed
+                _results.value = attempt { search(wanted.text) }?.let { Loadable.Ready(SearchAnswer(wanted.text, it)) } ?: Loadable.Failed
             }
         }
     }
 
-    fun retry() = retries.update { it + 1 }
+    fun searchNow() {
+        val text = typed()
+        wanted.value = if (text.length < MIN_QUERY_LENGTH) null else Wanted(text, ++attempts)
+    }
+
+    fun retry() = searchNow()
+
+    private fun typed() = query.text.toString().trim()
 
     private suspend fun <T> attempt(block: suspend () -> T): T? = try {
         block()

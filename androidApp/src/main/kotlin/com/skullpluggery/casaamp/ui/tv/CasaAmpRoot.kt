@@ -298,6 +298,7 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
         results = results,
         baseUrl = rememberBaseUrl(),
         onItem = { item -> openOrPlay(item, playback, onNavigate) },
+        onSearchNow = viewModel::searchNow,
         onRetry = viewModel::retry,
     )
 }

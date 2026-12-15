@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.theme
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class ThemesTest {
@@ -64,8 +65,7 @@ class ThemesTest {
     fun materialYouTakesItsPaletteFromTheArtwork() {
         val theme = Themes.materialYou
         assertEquals("Material You", theme.name)
-        assertTrue(theme.palette is ThemePalette.FromArtwork)
-        assertEquals(0xFF, (theme.palette as ThemePalette.FromArtwork).fallbackSeed ushr 24)
+        assertEquals(0xFF, assertIs<ThemePalette.FromArtwork>(theme.palette).fallbackSeed ushr 24)
         assertEquals(SurfaceStyle.TONAL, theme.surface)
         assertEquals(BackdropStyle.TONAL, theme.backdrop)
         assertEquals(NowPlayingStyle.COVER, theme.nowPlaying)

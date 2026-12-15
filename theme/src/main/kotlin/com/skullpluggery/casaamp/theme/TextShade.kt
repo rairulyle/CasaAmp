@@ -25,7 +25,7 @@ private val channelWeights = doubleArrayOf(0.2126, 0.7152, 0.0722)
 /* Where now playing's title block sits, in fractions of the screen: the details column and the lower half.
    The shade is full over it and fades out within SHADE_FALLOFF around it. */
 private const val TEXT_RIGHT = 0.46f
-private const val TEXT_TOP = 0.54f
+internal const val TEXT_TOP = 0.54f
 private const val SHADE_FALLOFF = 0.12f
 
 /* The least shade that gives `text` (the dimmer of the title block's colours) at least 4.5:1 against
@@ -55,11 +55,11 @@ internal fun textShadeOf(artwork: ArtworkStatus, text: Color, shade: Color): Flo
     is ArtworkStatus.Loaded -> textShadeFor(artwork.look.textLuminance, text, shade)
 }
 
-/* The shade melts into what is around the cover: black into the darkened artwork, the background tone into a
-   tonal backdrop. */
+/* The colour the shade's strength is worked out against. Over the darkened artwork the shade is black; over a
+   tonal backdrop it is the backdrop's own gradient, whose lightest point under the text is at TEXT_TOP. */
 internal fun textShadeColor(backdrop: BackdropStyle, colors: CasaColors): Color = when (backdrop) {
     BackdropStyle.ARTWORK -> colors.shade
-    BackdropStyle.TONAL -> colors.background
+    BackdropStyle.TONAL -> tonalTones(colors).at(TEXT_TOP)
 }
 
 private fun channels(color: Color) = doubleArrayOf(color.red.toDouble(), color.green.toDouble(), color.blue.toDouble())
@@ -77,20 +77,36 @@ private fun encoded(luminance: Double) =
 @Composable
 fun TextShade(modifier: Modifier = Modifier) {
     val colors = CasaTheme.colors
-    val shade = textShadeColor(CasaTheme.spec.backdrop, colors)
+    val backdrop = CasaTheme.spec.backdrop
+    val shade = textShadeColor(backdrop, colors)
     val strength by animateFloatAsState(textShadeOf(LocalArtwork.current, colors.textSecondary, shade), tween(EASE_MILLIS), label = "textShade")
-    Box(modifier = modifier.textShade(shade) { strength })
+    val tones = when (backdrop) {
+        BackdropStyle.ARTWORK -> null
+        BackdropStyle.TONAL -> tonalTones(colors)
+    }
+    Box(modifier = modifier.textShade(shade, tones) { strength })
 }
 
-/* One fill: the two falloffs multiplied by the shader. */
-private fun Modifier.textShade(shade: Color, strength: () -> Float) = drawWithCache {
+/* One fill: the two falloffs multiplied by the shader. Over a tonal backdrop the downward falloff also carries
+   the backdrop's gradient, so the shade has the backdrop's colour at every height. */
+private fun Modifier.textShade(shade: Color, tones: TonalTones?, strength: () -> Float) = drawWithCache {
     val top = size.height * (TEXT_TOP - SHADE_FALLOFF)
     val right = size.width * (TEXT_RIGHT + SHADE_FALLOFF)
-    val down = LinearGradientShader(
-        from = Offset(0f, top),
-        to = Offset(0f, size.height * TEXT_TOP),
-        colors = listOf(Color.Transparent, shade),
-    )
+    val down = if (tones == null) {
+        LinearGradientShader(
+            from = Offset(0f, top),
+            to = Offset(0f, size.height * TEXT_TOP),
+            colors = listOf(Color.Transparent, shade),
+        )
+    } else {
+        val start = TEXT_TOP - SHADE_FALLOFF
+        LinearGradientShader(
+            from = Offset(0f, top),
+            to = Offset(0f, size.height),
+            colors = listOf(tones.at(start).copy(alpha = 0f), tones.at(TEXT_TOP), tones.bottom),
+            colorStops = listOf(0f, SHADE_FALLOFF / (1 - start), 1f),
+        )
+    }
     val across = LinearGradientShader(
         from = Offset(size.width * TEXT_RIGHT, 0f),
         to = Offset(right, 0f),

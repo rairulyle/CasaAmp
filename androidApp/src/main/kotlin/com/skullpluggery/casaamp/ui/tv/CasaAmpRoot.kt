@@ -68,6 +68,7 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.common.HeroViewModel
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
+import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.tv.frame.BarAction
 import com.skullpluggery.casaamp.ui.tv.frame.BarGap
 import com.skullpluggery.casaamp.ui.tv.frame.BarItem
@@ -116,15 +117,17 @@ fun CasaAmpRoot() {
     val playback = koinViewModel<PlaybackViewModel>()
     val heroes = koinViewModel<HeroViewModel>()
     val playingArt by playback.backgroundArt.collectAsStateWithLifecycle()
+    val hero by heroes.focused.shown.collectAsStateWithLifecycle()
+    var top by remember { mutableStateOf<NavKey?>(null) }
     val signedOut = state is SessionState.SignedOut
-    val artUrl = playingArt.takeUnless { signedOut }
+    val artUrl = artworkInView(top, hero, playingArt).takeUnless { signedOut }
     CasaTheme(spec = Themes.byId(themeId), artUrl = artUrl, reduceEffects = reduceEffects) {
         CasaAmpTheme {
             // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.
             Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
                 /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
                    provider, which clears every entry's ViewModels: nothing browsed survives into the next session. */
-                if (signedOut) ConnectRoute() else SignedInRoot(playback, heroes)
+                if (signedOut) ConnectRoute() else SignedInRoot(playback, heroes, onTop = { top = it })
             }
         }
     }
@@ -172,7 +175,7 @@ private val heroScreens = setOf<NavKey>(Destination.Home, Destination.Library)
 private val directionKeys = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
 @Composable
-private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel) {
+private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onTop: (NavKey?) -> Unit) {
     val lyrics = koinViewModel<LyricsViewModel>()
     val frame = remember { FrameState() }
     var panel by remember { mutableStateOf<Panel?>(null) }
@@ -190,6 +193,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel) {
     }
     val backStack = rememberNavBackStack(Destination.Home)
     val top = backStack.lastOrNull()
+    LaunchedEffect(top) { onTop(top) }
     /* Back from now playing comes back to the screen, and to the bar item that had focus if one had. */
     val openNowPlaying = {
         val from = frame.focusedBarItem

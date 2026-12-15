@@ -31,4 +31,11 @@ class HeldArtworkTest {
         val held = mapOf<CoverFade?, Held<String>>(side to Held("track-1", "side-1"))
         assertNull(heldPlaceholder(held, "track-1", centred, lastFade = side))
     }
+
+    @Test
+    fun onlyASuccessForTheImageAskedForNowCounts() {
+        assertEquals(true, successFor(loaded = "hero-2", asked = "hero-2"))
+        assertEquals(false, successFor(loaded = "hero-1", asked = "hero-2"))
+        assertEquals(false, successFor(loaded = null, asked = "hero-2"))
+    }
 }

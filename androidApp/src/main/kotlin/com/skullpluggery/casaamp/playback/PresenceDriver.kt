@@ -24,9 +24,11 @@ class PresenceDriver(
     foreground: StateFlow<Boolean>,
     playing: StateFlow<Boolean>,
     signedIn: StateFlow<Boolean>,
+    serviceInForeground: StateFlow<Boolean>,
     private val now: () -> Long,
     scope: CoroutineScope,
     startService: () -> Unit,
+    private val pauseUnprotected: () -> Unit,
 ) {
     val presence: StateFlow<Presence> = combine(foreground, playing, ::Pair)
         .runningFold(null as Inputs?) { previous, (isForeground, isPlaying) ->
@@ -57,7 +59,14 @@ class PresenceDriver(
             .filter { it }
             .onEach { startService() }
             .launchIn(scope)
+        playing
+            .runningFold(false to false) { (_, was), isPlaying -> was to isPlaying }
+            .filter { (was, isPlaying) -> !was && isPlaying && isUnprotectedStart(foreground.value, serviceInForeground.value) }
+            .onEach { pauseUnprotected() }
+            .launchIn(scope)
     }
+
+    fun refusePlayback() = pauseUnprotected()
 
     private fun Inputs.at(time: Long) = PresenceInput(
         foreground = foreground,

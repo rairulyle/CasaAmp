@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.wifi.WifiManager
+import android.os.Build
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
@@ -13,20 +14,24 @@ import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import co.touchlab.kermit.Logger
+import com.google.common.util.concurrent.ListenableFuture
 import com.skullpluggery.casaamp.MainActivity
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.di.serviceInForeground
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
 private const val CHANNEL_ID = "playback"
 private const val NOTIFICATION_ID = 1
 private const val WIFI_LOCK_TAG = "CasaAmp:Playback"
+private const val NOT_IN_FOREGROUND = 0
 
 private val log = Logger.withTag("PlaybackService")
 
@@ -39,6 +44,7 @@ class PlaybackService : MediaSessionService() {
     private val localSpeaker: LocalSpeaker by inject()
     private val presence: PresenceDriver by inject()
     private val appScope: CoroutineScope by inject()
+    private val inForeground: MutableStateFlow<Boolean> by inject(serviceInForeground)
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: MediaSession? = null
     private var stopWatch: Job? = null
@@ -64,7 +70,8 @@ class PlaybackService : MediaSessionService() {
         setListener(
             object : Listener {
                 override fun onForegroundServiceStartNotAllowedException() {
-                    log.w { "The system refused to put playback in the foreground" }
+                    log.w { "The system refused to put playback in the foreground; pausing" }
+                    presence.refusePlayback()
                 }
             },
         )
@@ -91,11 +98,17 @@ class PlaybackService : MediaSessionService() {
         return START_NOT_STICKY
     }
 
+    override fun onUpdateNotificationAsync(session: MediaSession, startInForegroundRequired: Boolean): ListenableFuture<Void?> =
+        super.onUpdateNotificationAsync(session, startInForegroundRequired).also { update ->
+            update.addListener({ inForeground.value = isInForeground(startInForegroundRequired) }, ContextCompat.getMainExecutor(this))
+        }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (!localSpeaker.isPlaying.value) stopSelf()
     }
 
     override fun onDestroy() {
+        inForeground.value = false
         holdWifi(false)
         mainScope.cancel()
         session?.run {
@@ -107,6 +120,9 @@ class PlaybackService : MediaSessionService() {
         NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
         super.onDestroy()
     }
+
+    private fun isInForeground(requested: Boolean): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) foregroundServiceType != NOT_IN_FOREGROUND else requested
 
     private fun holdWifi(hold: Boolean) {
         val lock = wifiLock ?: if (hold) createWifiLock() else null

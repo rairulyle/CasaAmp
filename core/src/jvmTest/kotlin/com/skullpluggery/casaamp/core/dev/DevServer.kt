@@ -40,12 +40,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import java.awt.image.BufferedImage
-import java.io.ByteArrayOutputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
-import javax.imageio.ImageIO
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -228,7 +225,7 @@ class DevServer(
         if (!world.hasImage(id)) return call.respondText("Image not found", status = HttpStatusCode.NotFound)
         call.response.header("Cache-Control", "max-age=31536000")
         call.response.header("Access-Control-Allow-Origin", "*")
-        call.respondBytes(gradientPng(id, if (size == 0) ORIGINAL_IMAGE_SIZE else size), ContentType.Image.PNG)
+        call.respondBytes(coverPng(id, world.cover(id), if (size == 0) ORIGINAL_IMAGE_SIZE else size), ContentType.Image.PNG)
     }
 
     private suspend fun converse(socket: DefaultWebSocketServerSession) {
@@ -394,23 +391,6 @@ private fun action(block: (JsonObject) -> Unit): (JsonObject) -> JsonElement? = 
 
 private fun JsonObject.number(name: String, default: Int? = null): Int =
     (this[name] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull ?: default ?: throw missing(name)
-
-private fun gradientPng(id: String, size: Int): ByteArray {
-    val from = id.substring(0, 6).toInt(16)
-    val to = id.substring(6, 12).toInt(16)
-    val image = BufferedImage(size, size, BufferedImage.TYPE_INT_RGB)
-    val span = (2 * (size - 1)).coerceAtLeast(1).toDouble()
-    val pixels = IntArray(size * size) { i -> mix(from, to, (i % size + i / size) / span) }
-    image.setRGB(0, 0, size, size, pixels, 0, size)
-    return ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
-}
-
-private fun mix(from: Int, to: Int, t: Double): Int =
-    listOf(16, 8, 0).fold(0) { rgb, shift ->
-        val a = (from shr shift) and 0xff
-        val b = (to shr shift) and 0xff
-        rgb or ((a + (b - a) * t).toInt() shl shift)
-    }
 
 fun main() {
     val server = DevServer(

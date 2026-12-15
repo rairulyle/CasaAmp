@@ -37,6 +37,7 @@ import coil3.size.pxOrElse
 import coil3.transform.Transformation
 import kotlin.math.min
 import kotlin.math.roundToInt
+import com.skullpluggery.casaamp.core.theme.Themes
 
 private const val SOLID_TO_RIGHT = 0.5f
 private const val GONE_TO_RIGHT = 0.98f
@@ -171,7 +172,7 @@ private val notePath by lazy {
 }
 
 @Composable
-private fun CoverArtPreview(artUrl: String?) = CasaThemePreview {
+private fun CoverArtPreview(artUrl: String?) = CasaThemePreview(Themes.glass) {
     Box(modifier = Modifier.fillMaxSize()) {
         ThemedBackdrop(browsing = false)
         CoverArt(artUrl = artUrl, modifier = Modifier.fillMaxHeight().fillMaxWidth(0.52f))

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -153,7 +154,7 @@ fun PanelMessage(text: String, focus: FocusRequester, modifier: Modifier = Modif
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SidePanelPreview() {
-    CasaThemePreview {
+    CasaThemePreview(Themes.glass) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
                 ThemedBackdrop(browsing = false)

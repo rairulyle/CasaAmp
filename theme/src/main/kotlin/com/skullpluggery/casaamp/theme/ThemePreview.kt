@@ -12,7 +12,6 @@ import coil3.asImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
 import com.skullpluggery.casaamp.core.theme.ThemeSpec
-import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.math.roundToInt
 
 private const val PREVIEW_FROM = 0x3730A3
@@ -33,7 +32,7 @@ internal fun previewArt(from: Int, to: Int): ImageBitmap {
 /* For previews: the theme with a gradient as every artwork, since a preview loads no image. */
 @OptIn(ExperimentalCoilApi::class)
 @Composable
-fun CasaThemePreview(spec: ThemeSpec = Themes.default, content: @Composable () -> Unit) {
+fun CasaThemePreview(spec: ThemeSpec, content: @Composable () -> Unit) {
     val art = remember { previewArt(PREVIEW_FROM, PREVIEW_TO) }
     CasaTheme(spec = spec, artUrl = null, reduceEffects = false) {
         CompositionLocalProvider(

@@ -1,9 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
 import android.os.SystemClock
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,24 +34,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
@@ -63,12 +51,13 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.ui.common.Artwork
-import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.RowActions
+import com.skullpluggery.casaamp.ui.common.RowAction
+import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
-import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
 import kotlinx.coroutines.delay
@@ -77,10 +66,7 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val LOAD_MORE_AHEAD = 40
 private val clearConfirmWindow = 3.seconds
-private val rowHeight = 64.dp
 private val artSize = 48.dp
-private val actionSize = 40.dp
-private val actionIconSize = 20.dp
 private val markerSize = 20.dp
 
 class QueueActions(
@@ -272,7 +258,6 @@ private fun QueueRow(
     val rowFocus = remember { FocusRequester() }
     val firstActionFocus = remember { FocusRequester() }
     var actionsOpen by remember { mutableStateOf(false) }
-    val upcoming = placement == Placement.Upcoming
 
     LaunchedEffect(focusRequested) {
         if (focusRequested) {
@@ -280,45 +265,30 @@ private fun QueueRow(
             onFocusRequestHandled()
         }
     }
-    LaunchedEffect(actionsOpen) { if (actionsOpen) firstActionFocus.requestFocus() }
 
-    Column(
-        modifier = modifier
-            .background(if (actionsOpen) CasaColors.glass else Color.Transparent, CasaSpace.cardShape)
-            .onFocusChanged { if (!it.hasFocus) actionsOpen = false }
-            .focusGroup(),
-    ) {
-        Surface(
-            onClick = onPlay,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(rowHeight)
-                .focusRequester(rowFocus)
-                .onFocusChanged { if (it.isFocused) actionsOpen = false }
-                .onPreviewKeyEvent { event ->
-                    val opensActions = upcoming && event.key == Key.DirectionRight && event.type == KeyEventType.KeyDown
-                    if (opensActions) actionsOpen = true
-                    opensActions
-                },
-            shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
-            colors = CasaFocus.colors(container = if (placement == Placement.Current) CasaColors.glass else Color.Transparent),
-            border = CasaFocus.border(CasaSpace.cardShape),
-            scale = CasaFocus.wideScale,
-        ) {
-            QueueRowContent(item = item, artUrl = artUrl, placement = placement)
-        }
-        if (actionsOpen) {
-            QueueItemActions(
-                canPlayNext = canPlayNext,
-                canMoveUp = canMoveUp,
-                canMoveDown = canMoveDown,
+    ExpandableRow(
+        expanded = actionsOpen,
+        onExpandedChange = { actionsOpen = it },
+        canExpand = placement == Placement.Upcoming,
+        onClick = onPlay,
+        rowFocus = rowFocus,
+        firstActionFocus = firstActionFocus,
+        modifier = modifier,
+        container = if (placement == Placement.Current) CasaColors.glass else Color.Transparent,
+        actions = {
+            RowActions(
+                actions = listOf(
+                    RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.queue_play_next, onPlayNext, enabled = canPlayNext),
+                    RowAction(Icons.Rounded.ArrowUpward, R.string.queue_move_up, { onMove(-1) }, enabled = canMoveUp),
+                    RowAction(Icons.Rounded.ArrowDownward, R.string.queue_move_down, { onMove(1) }, enabled = canMoveDown),
+                    RowAction(Icons.Rounded.Close, R.string.queue_remove, onRemove),
+                ),
                 firstFocus = firstActionFocus,
                 rowFocus = rowFocus,
-                onPlayNext = onPlayNext,
-                onMove = onMove,
-                onRemove = onRemove,
             )
-        }
+        },
+    ) {
+        QueueRowContent(item = item, artUrl = artUrl, placement = placement)
     }
 }
 
@@ -365,66 +335,6 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
             }
         }
     }
-}
-
-@Composable
-private fun QueueItemActions(
-    canPlayNext: Boolean,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    firstFocus: FocusRequester,
-    rowFocus: FocusRequester,
-    onPlayNext: () -> Unit,
-    onMove: (Int) -> Unit,
-    onRemove: () -> Unit,
-) {
-    var focusedLabel by remember { mutableStateOf<Int?>(null) }
-    val onFocused = { label: Int -> focusedLabel = label }
-    val firstEnabled = listOf(canPlayNext, canMoveUp, canMoveDown, true).indexOf(true)
-    val entry = { index: Int ->
-        val first = if (index == 0) Modifier.focusProperties { left = rowFocus } else Modifier
-        if (index == firstEnabled) first.focusRequester(firstFocus) else first
-    }
-    Row(
-        modifier = Modifier
-            .padding(start = CasaSpace.small, top = CasaSpace.small, bottom = CasaSpace.small)
-            .onFocusChanged { if (!it.hasFocus) focusedLabel = null },
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ActionButton(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.queue_play_next, canPlayNext, onPlayNext, onFocused, entry(0))
-        ActionButton(Icons.Rounded.ArrowUpward, R.string.queue_move_up, canMoveUp, { onMove(-1) }, onFocused, entry(1))
-        ActionButton(Icons.Rounded.ArrowDownward, R.string.queue_move_down, canMoveDown, { onMove(1) }, onFocused, entry(2))
-        ActionButton(Icons.Rounded.Close, R.string.queue_remove, true, onRemove, onFocused, entry(3))
-        Text(
-            text = focusedLabel?.let { stringResource(it) }.orEmpty(),
-            style = CasaType.caption,
-            color = CasaColors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = CasaSpace.small),
-        )
-    }
-}
-
-@Composable
-private fun ActionButton(
-    icon: ImageVector,
-    @StringRes label: Int,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    onFocused: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    CasaIconButton(
-        icon = icon,
-        contentDescription = stringResource(label),
-        onClick = onClick,
-        size = actionSize,
-        iconSize = actionIconSize,
-        modifier = modifier.onFocusChanged { if (it.isFocused) onFocused(label) },
-        enabled = enabled,
-    )
 }
 
 private val previewItems = (1..14).map { n ->

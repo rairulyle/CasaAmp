@@ -7,7 +7,7 @@ private const val ROOM = 10f
 private const val CONTAINER = 500f
 
 private fun distance(offset: Float, extent: Float, vararg items: Pair<Float, Float>) =
-    alignedScrollDistance(offset, extent, CONTAINER, ROOM, items.map { (start, size) -> Span(start, size) })
+    alignedScrollDistance(offset, extent, CONTAINER, ROOM, Spans().apply { items.forEach { (start, size) -> add(start, size) } })
 
 class AlignedScrollTest {
     private val headerAndRows = arrayOf(10f to 400f, 420f to 64f, 492f to 64f)

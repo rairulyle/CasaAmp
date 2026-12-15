@@ -44,6 +44,7 @@ import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
+import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
@@ -60,7 +61,6 @@ import com.skullpluggery.casaamp.ui.tv.item.ItemActions
 import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
 import com.skullpluggery.casaamp.ui.tv.library.LibraryScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
-import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
@@ -375,14 +375,17 @@ private fun NowPlayingRoute(
             cycleRepeat = { playback.act { cycleRepeat() } },
         )
     }
+    val position = remember(playback) { playback::position }
+    val toggleLyrics = remember(preferences) { { preferences.setShowLyrics(!preferences.showLyrics.value) } }
+    val lyricsShown = remember(lyrics, hasLyrics, showLyrics) { LyricsShown(lyrics, present = hasLyrics, on = showLyrics, toggle = toggleLyrics) }
     NowPlayingScreen(
         state = nowPlaying,
         quality = quality,
         noSpeaker = noSpeaker,
         message = shownMessage(message, reconnecting = state is SessionState.Connecting),
         reconnecting = state is SessionState.Connecting,
-        position = playback::position,
-        lyrics = LyricsShown(lyrics, present = hasLyrics, on = showLyrics) { preferences.setShowLyrics(!showLyrics) },
+        position = position,
+        lyrics = lyricsShown,
         actions = actions,
         panelOpen = panelOpen,
         onOpenQueue = onOpenQueue,

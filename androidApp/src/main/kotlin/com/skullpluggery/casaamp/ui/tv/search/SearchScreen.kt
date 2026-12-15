@@ -53,7 +53,7 @@ import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.previewItem
-import com.skullpluggery.casaamp.ui.common.rememberShelfFocusMemory
+import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
@@ -106,14 +106,14 @@ fun SearchScreen(
     var fieldFocused by remember { mutableStateOf(false) }
     var screenFocused by remember { mutableStateOf(false) }
     val fieldFocus = remember { FocusRequester() }
-    val memory = rememberShelfFocusMemory()
+    val memory = rememberFocusMemory()
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val shown = rememberShown(results)
     val shelves = remember(shown) { shown?.shelves().orEmpty() }
     val stale = results == Loadable.Loading
     val shelvesFocusable = shelves.isNotEmpty() && results is Loadable.Ready
-    val restoreShelf = memory.restoreTarget(if (shelvesFocusable) shelves.map { it.key } else emptyList())
+    val restoreKey = memory.savedKey { key -> shelvesFocusable && shelves.any { it.key == key } }
     val alpha by animateFloatAsState(if (stale) STALE_ALPHA else 1f, label = "staleResults")
     val shelfHeight by remember(state) {
         derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull { it.key != FIELD_KEY }?.size ?: 0 }
@@ -138,7 +138,7 @@ fun SearchScreen(
                     screenFocused = it.hasFocus
                     if (!it.hasFocus) memory.left()
                 }
-                .focusRestorer(restoreShelf?.takeIf { lastArea == SearchArea.Results } ?: fieldFocus)
+                .focusRestorer(memory.restorer(restoreKey.takeIf { lastArea == SearchArea.Results }, fieldFocus))
                 .focusGroup(),
             contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
@@ -189,7 +189,7 @@ fun SearchScreen(
                             onItem(item)
                         },
                         cardWidth = searchCardWidth,
-                        modifier = memory.shelf(shelf.key)
+                        modifier = memory.child(shelf.key, restoreKey)
                             .onFocusChanged { if (it.hasFocus) lastArea = SearchArea.Results }
                             .graphicsLayer { this.alpha = alpha }
                             .then(if (stale) Modifier.focusProperties { onEnter = { cancelFocusChange() } } else Modifier),

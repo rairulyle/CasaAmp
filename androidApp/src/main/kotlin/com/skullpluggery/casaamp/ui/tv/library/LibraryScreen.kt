@@ -55,7 +55,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
-import com.skullpluggery.casaamp.ui.common.FocusedCard
+import com.skullpluggery.casaamp.ui.common.FocusMemory
 import com.skullpluggery.casaamp.ui.common.LibraryTab
 import com.skullpluggery.casaamp.ui.common.MediaCard
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
@@ -67,6 +67,8 @@ import com.skullpluggery.casaamp.ui.common.TrackRowHeight
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.previewItem
+import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
+import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.previewTrackActions
 import com.skullpluggery.casaamp.ui.common.previewTracks
 import com.skullpluggery.casaamp.ui.common.rememberSkeletonPulse
@@ -213,29 +215,71 @@ private fun TabContent(
     }
 }
 
+/* What the card grid and the track list share: focus memory by uri, the last item (Retry in the footer
+   puts focus back on it) and loading the next page when the end comes into view. */
+private class PagedItems(
+    val page: PagedList.State<MediaItem>,
+    private val memory: FocusMemory,
+    private val restoreKey: String,
+    private val lastItemFocus: FocusRequester,
+    private val onItem: (MediaItem) -> Unit,
+    private val onLoadMore: () -> Unit,
+) {
+    val showsFooter: Boolean get() = page.failed || page.loading
+
+    fun list(): Modifier = Modifier.remembersFocus(memory, restoreKey)
+
+    fun item(item: MediaItem): Modifier = memory.child(item.uri, restoreKey)
+        .then(if (item.uri == page.items.last().uri) Modifier.focusRequester(lastItemFocus) else Modifier)
+
+    fun open(item: MediaItem) {
+        memory.opened(item.uri)
+        onItem(item)
+    }
+
+    @Composable
+    fun Footer() {
+        Box(modifier = Modifier.fillMaxWidth().padding(vertical = CasaSpace.small)) {
+            if (page.failed) {
+                CasaPill(
+                    text = stringResource(R.string.action_retry),
+                    onClick = {
+                        lastItemFocus.tryRequestFocus()
+                        onLoadMore()
+                    },
+                )
+            } else {
+                Text(text = stringResource(R.string.library_loading), style = CasaType.caption, color = CasaColors.textTertiary)
+            }
+        }
+    }
+}
+
 @Composable
-private fun LoadMoreWhenNearTheEnd(page: PagedList.State<MediaItem>, lastVisible: () -> Int, ahead: Int, onLoadMore: () -> Unit) {
+private fun rememberPagedItems(
+    page: PagedList.State<MediaItem>,
+    lastVisible: () -> Int,
+    onItem: (MediaItem) -> Unit,
+    onLoadMore: () -> Unit,
+): PagedItems {
+    val memory = rememberFocusMemory()
+    val lastItemFocus = remember { FocusRequester() }
     val count = page.items.size
     LaunchedEffect(count, page.endReached, page.failed) {
         if (page.endReached || page.failed) return@LaunchedEffect
-        snapshotFlow(lastVisible).first { it >= count - ahead }
+        snapshotFlow(lastVisible).first { it >= count - LOAD_AHEAD }
         onLoadMore()
     }
+    val restoreKey = memory.savedKey { key -> page.items.any { it.uri == key } } ?: page.items.first().uri
+    return PagedItems(page, memory, restoreKey, lastItemFocus, onItem, onLoadMore)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMore: () -> Unit, onItem: (MediaItem) -> Unit) {
-    /* As in a shelf, the focused card is noted without state and becomes the restore target only when
-       focus leaves the grid or a card is opened. */
-    var restoreUri by rememberSaveable { mutableStateOf<String?>(null) }
-    val focused = remember { FocusedCard() }
-    val lastFocused = remember { FocusRequester() }
-    val restoreTarget = page.items.firstOrNull { it.uri == restoreUri }?.uri ?: page.items.first().uri
-    val lastItemFocus = remember { FocusRequester() }
     val state = rememberLazyGridState()
+    val paged = rememberPagedItems(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, onItem, onLoadMore)
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
-    LoadMoreWhenNearTheEnd(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, LOAD_AHEAD, onLoadMore)
     AlignedScrolling(state) { endRoom ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
@@ -243,9 +287,7 @@ private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMo
             modifier = Modifier
                 .fillMaxSize()
                 .scrollEdges(CasaSpace.medium, state::bottomCut)
-                .onFocusChanged { if (!it.hasFocus) focused.uri?.let { restoreUri = it } }
-                .focusRestorer(lastFocused)
-                .focusGroup(),
+                .then(paged.list()),
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
                 top = ScrollRoom,
@@ -260,21 +302,12 @@ private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMo
                 MediaCard(
                     item = item,
                     artUrl = url,
-                    onClick = {
-                        restoreUri = item.uri
-                        onItem(item)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { if (it.hasFocus) focused.uri = item.uri }
-                        .then(if (item.uri == restoreTarget) Modifier.focusRequester(lastFocused) else Modifier)
-                        .then(if (item.uri == page.items.last().uri) Modifier.focusRequester(lastItemFocus) else Modifier),
+                    onClick = { paged.open(item) },
+                    modifier = Modifier.fillMaxWidth().then(paged.item(item)),
                 )
             }
-            if (page.failed || page.loading) {
-                item(key = FOOTER_KEY, span = { GridItemSpan(maxLineSpan) }, contentType = FOOTER_KEY) {
-                    PageFooter(failed = page.failed, onRetry = onLoadMore, lastItemFocus = lastItemFocus)
-                }
+            if (paged.showsFooter) {
+                item(key = FOOTER_KEY, span = { GridItemSpan(maxLineSpan) }, contentType = FOOTER_KEY) { paged.Footer() }
             }
         }
     }
@@ -289,22 +322,15 @@ private fun TrackList(
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
 ) {
-    var restoreUri by rememberSaveable { mutableStateOf<String?>(null) }
-    val focused = remember { FocusedCard() }
-    val lastFocused = remember { FocusRequester() }
-    val restoreTarget = page.items.firstOrNull { it.uri == restoreUri }?.uri ?: page.items.first().uri
-    val lastItemFocus = remember { FocusRequester() }
     val state = rememberLazyListState()
-    LoadMoreWhenNearTheEnd(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, LOAD_AHEAD, onLoadMore)
+    val paged = rememberPagedItems(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, onItem, onLoadMore)
     AlignedScrolling(state) { endRoom ->
         LazyColumn(
             state = state,
             modifier = Modifier
                 .fillMaxSize()
                 .scrollEdges(CasaSpace.small, state::bottomCut)
-                .onFocusChanged { if (!it.hasFocus) focused.uri?.let { restoreUri = it } }
-                .focusRestorer(lastFocused)
-                .focusGroup(),
+                .then(paged.list()),
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
                 top = ScrollRoom,
@@ -319,39 +345,14 @@ private fun TrackList(
                     track = track,
                     artUrl = url,
                     number = null,
-                    onClick = {
-                        restoreUri = track.uri
-                        onItem(track)
-                    },
+                    onClick = { paged.open(track) },
                     actions = trackActions,
-                    modifier = Modifier
-                        .onFocusChanged { if (it.hasFocus) focused.uri = track.uri }
-                        .then(if (track.uri == restoreTarget) Modifier.focusRequester(lastFocused) else Modifier)
-                        .then(if (track.uri == page.items.last().uri) Modifier.focusRequester(lastItemFocus) else Modifier),
+                    modifier = paged.item(track),
                 )
             }
-            if (page.failed || page.loading) {
-                item(key = FOOTER_KEY, contentType = FOOTER_KEY) {
-                    PageFooter(failed = page.failed, onRetry = onLoadMore, lastItemFocus = lastItemFocus)
-                }
+            if (paged.showsFooter) {
+                item(key = FOOTER_KEY, contentType = FOOTER_KEY) { paged.Footer() }
             }
-        }
-    }
-}
-
-@Composable
-private fun PageFooter(failed: Boolean, onRetry: () -> Unit, lastItemFocus: FocusRequester) {
-    Box(modifier = Modifier.fillMaxWidth().padding(vertical = CasaSpace.small)) {
-        if (failed) {
-            CasaPill(
-                text = stringResource(R.string.action_retry),
-                onClick = {
-                    lastItemFocus.tryRequestFocus()
-                    onRetry()
-                },
-            )
-        } else {
-            Text(text = stringResource(R.string.library_loading), style = CasaType.caption, color = CasaColors.textTertiary)
         }
     }
 }

@@ -22,18 +22,12 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +57,8 @@ import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
 import com.skullpluggery.casaamp.ui.common.previewItem
+import com.skullpluggery.casaamp.ui.common.remembersFocus
+import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.previewTrackActions
 import com.skullpluggery.casaamp.ui.common.previewTracks
@@ -91,8 +87,6 @@ class ItemActions(
     val track: TrackActions,
 )
 
-private class FocusedRow(var key: String? = null)
-
 @Composable
 private fun metaLineOf(header: MediaItem, tracks: Loadable<List<MediaItem>>, albums: Loadable<List<MediaItem>>): String {
     val resources = LocalResources.current
@@ -117,16 +111,11 @@ fun ItemScreen(
     baseUrl: String,
     actions: ItemActions,
 ) {
-    /* As on Home, the focused row is noted without state and becomes the restore target only when focus
-       leaves the list or something on the page is opened. */
-    var lastKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val focused = remember { FocusedRow() }
-    val lastFocus = remember { FocusRequester() }
+    val memory = rememberFocusMemory()
     val playFocus = remember { FocusRequester() }
     val state = rememberLazyListState()
-    val restoreKey = lastKey.takeUnless { it == HEADER_KEY }
-    val noted = { key: String -> Modifier.onFocusChanged { if (it.hasFocus) focused.key = key } }
-    val restorable = { key: String -> if (key == restoreKey) Modifier.focusRequester(lastFocus) else Modifier }
+    val restoreKey = memory.savedKey { it != HEADER_KEY }
+    val remembered = { key: String -> memory.child(key, restoreKey) }
     val isArtist = header.mediaType == MediaType.ARTIST
     val scope = rememberCoroutineScope()
     val retry = {
@@ -145,9 +134,7 @@ fun ItemScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .scrollEdges(CasaSpace.small, state::bottomCut)
-                .onFocusChanged { if (!it.hasFocus) focused.key?.let { lastKey = it } }
-                .focusRestorer(if (restoreKey != null) lastFocus else playFocus)
-                .focusGroup(),
+                .remembersFocus(memory, restoreKey, fallback = playFocus),
             contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(TrackRowHeight)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
@@ -158,7 +145,7 @@ fun ItemScreen(
                     artUrl = remember(baseUrl, header.art) { artworkUrl(baseUrl, header.art, ArtSize.S512) },
                     actions = actions,
                     playFocus = playFocus,
-                    modifier = noted(HEADER_KEY),
+                    modifier = remembered(HEADER_KEY),
                 )
             }
             if (isArtist) {
@@ -167,11 +154,11 @@ fun ItemScreen(
                         albums = albums,
                         baseUrl = baseUrl,
                         onAlbum = {
-                            lastKey = ALBUMS_KEY
+                            memory.opened(ALBUMS_KEY)
                             actions.openAlbum(it)
                         },
                         onRetry = retry,
-                        modifier = noted(ALBUMS_KEY).then(restorable(ALBUMS_KEY)),
+                        modifier = remembered(ALBUMS_KEY),
                     )
                 }
                 if (tracks != Loadable.Ready(emptyList<MediaItem>())) {
@@ -183,12 +170,12 @@ fun ItemScreen(
                 tracks = tracks,
                 baseUrl = baseUrl,
                 onTrack = { index, track ->
-                    lastKey = trackKey(index)
+                    memory.opened(trackKey(index))
                     actions.playTrack(track)
                 },
                 actions = actions,
                 onRetry = retry,
-                rowModifier = { key -> noted(key).then(restorable(key)) },
+                rowModifier = remembered,
             )
         }
     }

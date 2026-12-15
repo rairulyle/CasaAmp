@@ -140,7 +140,10 @@ fun LibraryScreen(
                 .focusGroup(),
         ) {
             tabStates.SaveableStateProvider(tab.kind.name) {
-                TabContent(tab, baseUrl, onLoadMore, onItem, trackActions)
+                TabContent(tab, baseUrl, onLoadMore, onItem, trackActions) {
+                    tabsFocus.requestFocus()
+                    onLoadMore()
+                }
             }
         }
     }
@@ -171,7 +174,14 @@ private fun LibraryTabs(selected: LibraryKind, onSelect: (LibraryKind) -> Unit, 
 }
 
 @Composable
-private fun TabContent(tab: LibraryTab, baseUrl: String, onLoadMore: () -> Unit, onItem: (MediaItem) -> Unit, trackActions: TrackActions) {
+private fun TabContent(
+    tab: LibraryTab,
+    baseUrl: String,
+    onLoadMore: () -> Unit,
+    onItem: (MediaItem) -> Unit,
+    trackActions: TrackActions,
+    onRetryFirstPage: () -> Unit,
+) {
     val page = tab.page
     when {
         page.items.isNotEmpty() ->
@@ -181,7 +191,7 @@ private fun TabContent(tab: LibraryTab, baseUrl: String, onLoadMore: () -> Unit,
                 CardGrid(page, baseUrl, onLoadMore, onItem)
             }
         page.failed -> Message(stringResource(R.string.library_failed)) {
-            CasaPill(text = stringResource(R.string.action_retry), onClick = onLoadMore)
+            CasaPill(text = stringResource(R.string.action_retry), onClick = onRetryFirstPage)
         }
         page.endReached -> Message(stringResource(tab.kind.empty))
         tab.kind == LibraryKind.TRACKS -> SkeletonTrackRows(modifier = Modifier.padding(CasaSpace.control))
@@ -208,6 +218,7 @@ private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMo
     val focused = remember { FocusedCard() }
     val lastFocused = remember { FocusRequester() }
     val restoreTarget = page.items.firstOrNull { it.uri == restoreUri }?.uri ?: page.items.first().uri
+    val lastItemFocus = remember { FocusRequester() }
     val state = rememberLazyGridState()
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
     LoadMoreWhenNearTheEnd(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, LOAD_AHEAD, onLoadMore)
@@ -242,12 +253,13 @@ private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMo
                     modifier = Modifier
                         .fillMaxWidth()
                         .onFocusChanged { if (it.hasFocus) focused.uri = item.uri }
-                        .then(if (item.uri == restoreTarget) Modifier.focusRequester(lastFocused) else Modifier),
+                        .then(if (item.uri == restoreTarget) Modifier.focusRequester(lastFocused) else Modifier)
+                        .then(if (item.uri == page.items.last().uri) Modifier.focusRequester(lastItemFocus) else Modifier),
                 )
             }
             if (page.failed || page.loading) {
                 item(key = FOOTER_KEY, span = { GridItemSpan(maxLineSpan) }, contentType = FOOTER_KEY) {
-                    PageFooter(failed = page.failed, onRetry = onLoadMore)
+                    PageFooter(failed = page.failed, onRetry = onLoadMore, lastItemFocus = lastItemFocus)
                 }
             }
         }
@@ -267,6 +279,7 @@ private fun TrackList(
     val focused = remember { FocusedCard() }
     val lastFocused = remember { FocusRequester() }
     val restoreTarget = page.items.firstOrNull { it.uri == restoreUri }?.uri ?: page.items.first().uri
+    val lastItemFocus = remember { FocusRequester() }
     val state = rememberLazyListState()
     LoadMoreWhenNearTheEnd(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, LOAD_AHEAD, onLoadMore)
     AlignedScrolling(state) { endRoom ->
@@ -299,21 +312,30 @@ private fun TrackList(
                     actions = trackActions,
                     modifier = Modifier
                         .onFocusChanged { if (it.hasFocus) focused.uri = track.uri }
-                        .then(if (track.uri == restoreTarget) Modifier.focusRequester(lastFocused) else Modifier),
+                        .then(if (track.uri == restoreTarget) Modifier.focusRequester(lastFocused) else Modifier)
+                        .then(if (track.uri == page.items.last().uri) Modifier.focusRequester(lastItemFocus) else Modifier),
                 )
             }
             if (page.failed || page.loading) {
-                item(key = FOOTER_KEY, contentType = FOOTER_KEY) { PageFooter(failed = page.failed, onRetry = onLoadMore) }
+                item(key = FOOTER_KEY, contentType = FOOTER_KEY) {
+                    PageFooter(failed = page.failed, onRetry = onLoadMore, lastItemFocus = lastItemFocus)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PageFooter(failed: Boolean, onRetry: () -> Unit) {
+private fun PageFooter(failed: Boolean, onRetry: () -> Unit, lastItemFocus: FocusRequester) {
     Box(modifier = Modifier.fillMaxWidth().padding(vertical = CasaSpace.small)) {
         if (failed) {
-            CasaPill(text = stringResource(R.string.action_retry), onClick = onRetry)
+            CasaPill(
+                text = stringResource(R.string.action_retry),
+                onClick = {
+                    lastItemFocus.requestFocus()
+                    onRetry()
+                },
+            )
         } else {
             Text(text = stringResource(R.string.library_loading), style = CasaType.caption, color = CasaColors.textTertiary)
         }

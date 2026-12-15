@@ -29,7 +29,7 @@ flowchart LR
     nowplaying --> screens
 ```
 
-`CasaTheme` wraps the whole app. It loads the current track's artwork once per track at 80 px, off the main thread. That one load gives the soft image behind the screens, the brightness behind now playing's title, and the seed colour for a palette taken from the artwork. It also creates the blur source when the surfaces are glass and blur is allowed.
+`CasaTheme` wraps the whole app. It loads the current track's artwork once per track at 80 px, off the main thread. That one load gives the soft image behind the screens, the brightness behind now playing's title, and, for a theme whose palette follows the artwork, that palette itself. It also creates the blur source when the surfaces are glass and blur is allowed.
 
 The chosen theme is stored as its id in the preference `theme`. An id the app does not know draws the default theme, Glass. In debug builds the id can be set from a computer: `adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme material-you` (see "Debug switches" in `docs/dev-server.md`). Changing the theme keeps the screen, the back stack, open panels and the loaded artwork. Focus stays where it was, with one exception: on now playing with the controls shown, a change between the cover and the record replaces the arrangement, so focus moves to the new arrangement's play button. With a panel open, focus stays in the panel, and closing it returns focus to the button that opened it, in whichever arrangement is shown.
 
@@ -114,7 +114,7 @@ A theme does not set these. The theme module derives them from the roles and the
 | Colour | Under `GLASS` | Under `TONAL` |
 |---|---|---|
 | `fill`: resting fill of buttons, chips, the text field, placeholders, the selected rail item, the current queue row | `text` at 8% | `surfaceFocused` |
-| `fillFocused`: the same when focused | `text` at 16% | the accent's hue and chroma, seven tones lighter than `surfaceFocused` |
+| `fillFocused`: the same when focused | `text` at 16% | the accent's hue, its chroma capped at 24, seven tones lighter than `surfaceFocused` |
 
 The top of a tonal backdrop is the accent's hue at tone 16, its chroma capped at 24. Glass panels are tinted with `scrim` made opaque at 40%. The artwork backdrop's shade is `background` mixed 30% toward opaque `scrim`, and its neutral gradient (no artwork) starts from `surface` mixed 2.5% toward `text`.
 
@@ -173,7 +173,7 @@ val materialYou = ThemeSpec(
 )
 ```
 
-Android TV has no wallpaper colours to follow, so the palette follows the music: dark surfaces in the artwork's hue, solid tonal panels, filled tonal buttons, the artwork's primary colour for focus and "playing", a quiet static gradient behind everything, and rounder corners. The fallback seed is Material 3's baseline purple.
+Android TV has no wallpaper colours to follow, so the palette follows the music: dark surfaces in the artwork's hue, solid tonal panels, filled tonal buttons, the artwork's primary colour for focus and "playing", a static gradient behind everything that starts dark in the artwork's hue at the top, and rounder corners. The fallback seed is Material 3's baseline purple.
 
 ## Add a theme
 

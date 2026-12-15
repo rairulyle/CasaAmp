@@ -97,6 +97,10 @@ private val artistNames = listOf(
     "Fen & Farthing", "Ruben Castellane-Holt", "The Paper Comets",
 )
 private const val GUEST_ARTIST = "Tamsin Gale-Ferrow"
+private const val SLEEVELESS_PLAYLIST = "Mixtape Without a Sleeve"
+private const val BARE_PLAYLIST = "Unlabelled Field Recordings"
+private const val SLEEVELESS_SIZE = 12
+private const val BIG_PLAYLIST = "6"
 private const val GUEST_TRACK_NUMBER = 3
 
 private class FixedAlbum(val title: String, val artistIndex: Int)
@@ -165,20 +169,23 @@ class DevLibrary {
         val order = Random(SEED + i)
         val picked = generateSequence { tracks.shuffled(order) }.flatten().take(size).toList()
         Playlist(id, name, Art("playlists/$id.png"), picked)
-    }
+    } + listOf(
+        Playlist("7", SLEEVELESS_PLAYLIST, null, tracks.filter { it.art != null }.shuffled(Random(SEED + 7)).take(SLEEVELESS_SIZE)),
+        Playlist("8", BARE_PLAYLIST, null, tracks.filter { it.art == null }),
+    )
 
     internal val radios: List<Radio> = radioNames.mapIndexed { i, name ->
         val id = "${i + 1}"
         Radio(id, name, Art("radios/$id.png"))
     }
 
-    internal val bigPlaylist: Playlist get() = playlists.last()
+    internal val bigPlaylist: Playlist get() = playlist(BIG_PLAYLIST)
 
     private val rows = listOf(
         Row(
             "recently_played", "Recently played", "mdi-motion-play",
             listOf(album("3"), artist("5"), playlist("2"), track("40"), podcast, album("12"), radio("1"), artist("7"),
-                track("100"), album("33"), playlist("6")),
+                track("100"), album("33"), playlist("6"), playlist("7")),
         ),
         Row(
             "recently_added_albums", "Recently added albums", "mdi-album", albums.takeLast(12).reversed(),

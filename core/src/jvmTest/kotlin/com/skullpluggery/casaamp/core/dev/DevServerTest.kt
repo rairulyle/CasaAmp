@@ -467,7 +467,7 @@ class DevServerTest {
         )
         assertTrue(items.getValue("Recently added albums").all { it.mediaType == MediaType.ALBUM })
         assertTrue(items.getValue("Random artists").all { it.mediaType == MediaType.ARTIST })
-        assertEquals(6, items.getValue("Favorite playlists").size)
+        assertEquals(8, items.getValue("Favorite playlists").size)
         assertEquals(5, items.getValue("Favorite radio stations").size)
         val shown = items.values.flatten()
         assertTrue(shown.all { it.uri == "library://${it.mediaType.name.lowercase()}/${it.itemId}" })
@@ -562,11 +562,11 @@ class DevServerTest {
         }
         assertEquals(24, counts.getValue(LibraryKind.ARTISTS).size)
         assertEquals(60, counts.getValue(LibraryKind.ALBUMS).size)
-        assertEquals(6, counts.getValue(LibraryKind.PLAYLISTS).size)
+        assertEquals(8, counts.getValue(LibraryKind.PLAYLISTS).size)
         assertEquals(5, counts.getValue(LibraryKind.RADIO).size)
         assertEquals(1, counts.getValue(LibraryKind.ARTISTS).count { it.art == null })
         assertTrue(counts.getValue(LibraryKind.ALBUMS).count { it.art == null } in 2..4)
-        assertTrue(counts.getValue(LibraryKind.PLAYLISTS).all { it.art != null })
+        assertEquals(listOf("Mixtape Without a Sleeve", "Unlabelled Field Recordings"), counts.getValue(LibraryKind.PLAYLISTS).filter { it.art == null }.map { it.name })
         assertTrue(counts.getValue(LibraryKind.ALBUMS).any { it.name.length > 50 })
         assertTrue(counts.getValue(LibraryKind.ARTISTS).any { it.name.length > 40 })
         assertTrue(counts.getValue(LibraryKind.ALBUMS).mapNotNull { it.year }.distinct().size > 20)
@@ -662,6 +662,16 @@ class DevServerTest {
         assertEquals(playlist.name, library.item(MediaType.PLAYLIST, playlist.itemId, "library").name)
         val radio = library.library(LibraryKind.RADIO, 0, 10).items.first()
         assertEquals(radio.name, library.item(MediaType.RADIO, radio.itemId, "library").name)
+    }
+
+    @Test
+    fun aSleevelessPlaylistsFirstTrackHasArtAndABarePlaylistHasNone() = devTest {
+        signIn()
+        val playlists = library.library(LibraryKind.PLAYLISTS, 0, 10).items.associateBy { it.name }
+        val sleeveless = playlists.getValue("Mixtape Without a Sleeve")
+        assertTrue(library.firstPlaylistTracks(sleeveless.itemId, sleeveless.provider).first().art != null)
+        val bare = playlists.getValue("Unlabelled Field Recordings")
+        assertTrue(library.playlistTracks(bare.itemId, bare.provider).let { tracks -> tracks.isNotEmpty() && tracks.all { it.art == null } })
     }
 
     @Test

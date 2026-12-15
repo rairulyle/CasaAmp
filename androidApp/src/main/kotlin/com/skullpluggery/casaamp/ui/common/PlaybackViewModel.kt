@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
@@ -72,6 +74,9 @@ data class SpeakersView(val rows: List<SpeakerRow>, val thisTv: ThisTvRow?)
 
 class PlaybackViewModel(private val speaker: SelectedSpeaker, private val localSpeaker: LocalSpeaker) : ViewModel() {
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
+    val backgroundArt: StateFlow<String?> = speaker.nowPlaying
+        .map { it?.takeIf { playing -> playing.title.isNotEmpty() }?.artUrl(ArtSize.S80) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val selected: StateFlow<Player?> = speaker.selected
     val speakers: StateFlow<SpeakersView> =
         combine(speaker.speakerRows, localSpeaker.status, localSpeaker.name) { rows, status, name ->

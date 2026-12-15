@@ -14,6 +14,7 @@ import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -80,6 +81,7 @@ val appModule = module {
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
     single { LibraryRepository(get()) }
+    single { Preferences(SharedPreferencesSettings(androidContext().getSharedPreferences("preferences", Context.MODE_PRIVATE))) }
     single {
         SelectedSpeaker(
             players = get(),

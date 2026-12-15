@@ -3,7 +3,6 @@ package com.skullpluggery.casaamp.ui.tv.search
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -93,7 +92,6 @@ private fun rememberShown(results: Loadable<SearchAnswer>?): SearchAnswer? {
     return shown
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SearchScreen(
     query: TextFieldState,

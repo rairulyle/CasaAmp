@@ -32,25 +32,32 @@ import coil3.request.crossfade
 
 private const val SOLID_TO_RIGHT = 0.5f
 private const val GONE_TO_RIGHT = 0.98f
+private const val SOLID_FROM_LEFT_CENTRED = 0.3f
+private const val SOLID_TO_RIGHT_CENTRED = 0.7f
+private const val GONE_TO_LEFT = 0.02f
 private const val SOLID_TO_BOTTOM = 0.52f
 private const val GONE_TO_BOTTOM = 0.92f
 private const val PLACEHOLDER_ICON_FRACTION = 0.3f
 private const val FADE_STOPS = 8
 
-/* The artwork with no edges: it fades out toward the right and the bottom into the background. Drawn
-   into its own layer once, so the fade costs nothing per frame. */
+/* The artwork with no edges: it fades out toward the right (both sides when `centred`) and the bottom into
+   the background. Drawn into its own layer once, so the fade costs nothing per frame. */
 @Composable
-internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier) {
+internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: Boolean = false) {
     val colors = CasaTheme.colors
     Box(
         modifier = modifier
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .drawWithCache {
-                val toRight = Brush.horizontalGradient(*easedFade(SOLID_TO_RIGHT, GONE_TO_RIGHT))
+                val across = if (centred) {
+                    Brush.horizontalGradient(*easedFade(SOLID_FROM_LEFT_CENTRED, GONE_TO_LEFT).reversedArray(), *easedFade(SOLID_TO_RIGHT_CENTRED, GONE_TO_RIGHT))
+                } else {
+                    Brush.horizontalGradient(*easedFade(SOLID_TO_RIGHT, GONE_TO_RIGHT))
+                }
                 val toBottom = Brush.verticalGradient(*easedFade(SOLID_TO_BOTTOM, GONE_TO_BOTTOM))
                 onDrawWithContent {
                     drawContent()
-                    drawRect(toRight, blendMode = BlendMode.DstIn)
+                    drawRect(across, blendMode = BlendMode.DstIn)
                     drawRect(toBottom, blendMode = BlendMode.DstIn)
                 }
             },
@@ -95,7 +102,7 @@ private fun easedFade(solid: Float, gone: Float): Array<Pair<Float, Color>> = Ar
 @Composable
 private fun CoverArtPreview(artUrl: String?) = CasaThemePreview {
     Box(modifier = Modifier.fillMaxSize()) {
-        ArtBackdrop(rememberArtLayers(previewArt(0xF97316, 0x1E1B4B)), dim = 0.35f)
+        ArtBackdrop(rememberArtLayers(previewArt(0xF97316, 0x1E1B4B)), dim = NOW_PLAYING_DIM)
         CoverArt(artUrl = artUrl, modifier = Modifier.fillMaxHeight().fillMaxWidth(0.52f))
     }
 }

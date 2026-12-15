@@ -2,7 +2,6 @@ package com.skullpluggery.casaamp.ui.tv.home
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -23,10 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -41,6 +36,8 @@ import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.mediaShelfCardTop
+import com.skullpluggery.casaamp.ui.common.rememberShelfFocusMemory
+import com.skullpluggery.casaamp.ui.common.shelfColumn
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
@@ -91,21 +88,11 @@ private fun ClaimFocusOnceFocusable(focusable: Boolean) {
     }
 }
 
-private class FocusedShelf(var key: String? = null)
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaItem) -> Unit) {
-    /* As in a shelf, the focused shelf is noted without state and becomes the restore target only when
-       focus leaves the column or a card is opened, so moving up and down recomposes nothing. */
-    var lastShelf by rememberSaveable { mutableStateOf<String?>(null) }
-    val focused = remember { FocusedShelf() }
-    val lastShelfFocus = remember { FocusRequester() }
-    val restorer = if (shelves.any { it.row.key == lastShelf && it.items is Loadable.Ready }) {
-        Modifier.focusRestorer(lastShelfFocus)
-    } else {
-        Modifier.focusRestorer()
-    }
+    val memory = rememberShelfFocusMemory()
+    val focusable = shelves.filter { it.items is Loadable.Ready }.map { it.row.key }
     val pivot = with(LocalDensity.current) { mediaShelfCardTop().toPx() }
     val spec = remember(pivot) { ShelfPivotSpec(pivot) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
@@ -114,9 +101,7 @@ private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaIte
             modifier = Modifier
                 .bleedToEnd(CasaSpace.edgeHorizontal)
                 .fillMaxSize()
-                .onFocusChanged { if (!it.hasFocus) focused.key?.let { lastShelf = it } }
-                .then(restorer)
-                .focusGroup(),
+                .shelfColumn(memory, focusable),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
         ) {
             items(shelves, key = { it.row.key }, contentType = { if (it.items is Loadable.Ready) "shelf" else "skeleton" }) { shelf ->
@@ -125,12 +110,10 @@ private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaIte
                     items = shelf.items,
                     baseUrl = baseUrl,
                     onItem = { item ->
-                        lastShelf = shelf.row.key
+                        memory.opened(shelf.row.key)
                         onItem(item)
                     },
-                    modifier = Modifier
-                        .onFocusChanged { if (it.hasFocus) focused.key = shelf.row.key }
-                        .then(if (shelf.row.key == lastShelf) Modifier.focusRequester(lastShelfFocus) else Modifier),
+                    modifier = memory.shelf(shelf.row.key),
                 )
             }
         }

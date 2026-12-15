@@ -2,7 +2,6 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
@@ -21,9 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -31,6 +34,7 @@ import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.ui.common.theme.CasaColors
 import com.skullpluggery.casaamp.ui.common.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.theme.CasaType
+import kotlin.math.roundToInt
 
 private val buttonSize = 52.dp
 private val iconSize = 26.dp
@@ -52,11 +56,7 @@ fun SideButtons(
     onOpenQueue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-    ) {
+    FittedColumn(spacing = CasaSpace.small, modifier = modifier) {
         SideButton(
             icon = Icons.Rounded.Speaker,
             label = speakerName,
@@ -87,6 +87,38 @@ fun SideButtons(
                 onClick = onOpenQueue,
                 modifier = Modifier.focusRequester(queueFocus),
             )
+        }
+    }
+}
+
+/* Stacks the buttons right-aligned. When the space it gets is short (vinyl mode's right column at a large
+   font scale), the gaps close first, then the whole stack shrinks, so it never crosses the title above or
+   the progress bar below. */
+@Composable
+private fun FittedColumn(spacing: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val rows = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)) }
+        val total = rows.sumOf { it.height }
+        val available = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
+        val gaps = (rows.size - 1).coerceAtLeast(0)
+        val gap = if (gaps == 0) 0 else ((available - total) / gaps).coerceIn(0, spacing.roundToPx())
+        val scale = if (total > available) available.toFloat() / total else 1f
+        val width = rows.maxOfOrNull { it.width } ?: 0
+        layout(width, if (scale < 1f) available else total + gap * gaps) {
+            var y = 0f
+            rows.forEach { row ->
+                val x = width - row.width
+                if (scale < 1f) {
+                    row.placeWithLayer(x, y.roundToInt()) {
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(1f, 0f)
+                    }
+                } else {
+                    row.place(x, y.roundToInt())
+                }
+                y += row.height * scale + gap
+            }
         }
     }
 }

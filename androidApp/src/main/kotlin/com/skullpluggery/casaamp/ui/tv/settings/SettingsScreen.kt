@@ -46,6 +46,10 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 private val detailsMaxWidth = 640.dp
 private val detailLabelWidth = 160.dp
 
+/* A focused 640 dp row grows by about 6 dp on each side (CasaFocus.FOCUSED_SCALE_WIDE) and draws its
+   3 dp ring outside that; the list clips at its edges, so it keeps this much room on both sides. */
+private val focusRoom = CasaSpace.medium
+
 private class Detail(@StringRes val label: Int, val value: String)
 
 private fun detailsOf(state: SessionState): List<Detail> {
@@ -79,7 +83,7 @@ fun SettingsScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().scrollEdges(CasaSpace.large, listState::bottomCut),
-            contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(ExpandableRowHeight)),
+            contentPadding = PaddingValues(start = focusRoom, top = ScrollRoom, end = focusRoom, bottom = endRoom(ExpandableRowHeight)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.large),
         ) {
             item(key = "title") {

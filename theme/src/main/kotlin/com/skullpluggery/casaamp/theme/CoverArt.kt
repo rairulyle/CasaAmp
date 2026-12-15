@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Path
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import coil3.compose.AsyncImage
@@ -48,22 +50,27 @@ private const val SOLID_TO_RIGHT_CENTRED = 0.7f
 private const val GONE_TO_LEFT = 0.02f
 private const val SOLID_TO_BOTTOM = 0.52f
 private const val GONE_TO_BOTTOM = 0.92f
-private const val HERO_SOLID_FROM_LEFT = 0.45f
+private const val HERO_SOLID_FROM_LEFT = 0.38f
 private const val HERO_GONE_TO_LEFT = 0f
-private const val HERO_SOLID_TO_BOTTOM = 0.35f
-private const val HERO_GONE_TO_BOTTOM = 0.95f
+private const val HERO_SOLID_TO_BOTTOM = 0.7f
+private const val HERO_GONE_TO_BOTTOM = 1f
 
-/* The top bar lies over the hero's top third. There the hero is darkened, baked like its fade, just enough
-   for the dimmest text the bar uses (an unselected destination) to keep 4.5:1, and the darkening eases off
-   below it. */
-internal const val HERO_BAR_BAND = 0.3f
-private const val HERO_SHADE_GONE = 0.45f
-internal val HERO_BAR_TEXT = Color.White.copy(alpha = 0.7f)
+/* The top bar lies over the hero's top third. There a bright hero is darkened a little, baked like its fade:
+   the bar's items carry their own dark backing, so the shade only takes the glare off, and the cover still
+   reads as itself under the bar. */
+private const val HERO_BAR_BAND = 0.33f
+private const val HERO_SHADE_GONE = 0.5f
+internal const val HERO_SHADE_MAX = 0.25f
+private val heroShadeText = Color.White.copy(alpha = 0.7f)
+
+/* An image is never drawn larger than this many times its pixels: a small artist photo would turn soft. */
+internal const val HERO_MAX_SCALE = 1.2f
 private const val DEFAULT_CROSSFADE_MILLIS = 200
 private const val PLACEHOLDER_ICON_FRACTION = 0.3f
 private const val FADE_STOPS = 8
 
-/* The hero's box on a browse screen, as fractions of the screen: at its top right. */
+/* The hero's box on a browse screen, as fractions of the screen: at its top right. The artwork stands at the
+   box's right edge at its full height, whole and square for a cover; the backdrop fills the rest. */
 const val HERO_WIDTH = 0.6f
 const val HERO_HEIGHT = 0.55f
 
@@ -89,7 +96,25 @@ internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: B
 @Composable
 fun HeroArt(artUrl: String, onShown: (url: String) -> Unit, modifier: Modifier = Modifier) {
     val crossfade = if (LocalEffects.current.motion) CROSSFADE_MILLIS else 0
-    HeldArtwork(url = artUrl, fade = CoverFade(FadeShape.HERO), crossfadeMillis = crossfade, onShown = onShown, modifier = modifier)
+    HeldArtwork(
+        url = artUrl,
+        fade = CoverFade(FadeShape.HERO),
+        crossfadeMillis = crossfade,
+        onShown = onShown,
+        contentScale = HeroFit,
+        alignment = Alignment.TopEnd,
+        modifier = modifier,
+    )
+}
+
+/* By the box's height, so a cover is drawn whole; a very wide image by the box's width; never past
+   HERO_MAX_SCALE. */
+internal fun heroScale(imageWidth: Float, imageHeight: Float, boxWidth: Float, boxHeight: Float): Float =
+    minOf(boxHeight / imageHeight, boxWidth / imageWidth, HERO_MAX_SCALE)
+
+private object HeroFit : ContentScale {
+    override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor =
+        heroScale(srcSize.width, srcSize.height, dstSize.width, dstSize.height).let { ScaleFactor(it, it) }
 }
 
 /* Keeps showing the previous track's image until the new one has loaded, then crossfades, so a track
@@ -103,6 +128,8 @@ internal fun HeldArtwork(
     fade: CoverFade? = null,
     crossfadeMillis: Int = DEFAULT_CROSSFADE_MILLIS,
     onShown: (url: String) -> Unit = {},
+    contentScale: ContentScale = ContentScale.Crop,
+    alignment: Alignment = Alignment.Center,
 ) {
     val context = LocalContext.current
     val held = remember { mutableStateMapOf<CoverFade?, Held<MemoryCache.Key>>() }
@@ -114,7 +141,8 @@ internal fun HeldArtwork(
                 .build()
         },
         contentDescription = null,
-        contentScale = ContentScale.Crop,
+        contentScale = contentScale,
+        alignment = alignment,
         onSuccess = { result ->
             val loaded = result.result.request.data
             if (successFor(loaded, url)) {
@@ -140,21 +168,27 @@ internal fun <K> heldPlaceholder(held: Map<CoverFade?, Held<K>>, url: String, fa
     return mine.key.takeIf { mine.url == url || fade == lastFade }
 }
 
-/* The cover's fade, baked into the image: cropped to the shape it is shown in, as ContentScale.Crop would,
-   then faded, so the image lines up with the fade wherever it is drawn. */
+/* The cover's fade, baked into the image: cropped to the shape it is shown in, as ContentScale.Crop would
+   (a hero keeps the whole image), then faded, so the image lines up with the fade wherever it is drawn. */
 internal data class CoverFade(val shape: FadeShape) : Transformation() {
     override val cacheKey = "CoverFade($shape)"
 
     override suspend fun transform(input: Bitmap, size: coil3.size.Size): Bitmap {
         val aspect = size.width.pxOrElse { input.width }.toFloat() / size.height.pxOrElse { input.height }
-        val width = min(input.width, (input.height * aspect).roundToInt()).coerceAtLeast(1)
-        val height = min(input.height, (input.width / aspect).roundToInt()).coerceAtLeast(1)
+        val (width, height) = coverCrop(input.width, input.height, aspect, shape)
         val argb = IntArray(width * height)
         input.getPixels(argb, 0, width, (input.width - width) / 2, (input.height - height) / 2, width, height)
         val faded = fadeCover(Pixels(argb, width, height), shape)
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { setPixels(faded.argb, 0, width, 0, 0, width, height) }
     }
 }
+
+internal fun coverCrop(width: Int, height: Int, boxAspect: Float, shape: FadeShape): Pair<Int, Int> =
+    if (shape == FadeShape.HERO) {
+        width to height
+    } else {
+        min(width, (height * boxAspect).roundToInt()).coerceAtLeast(1) to min(height, (width / boxAspect).roundToInt()).coerceAtLeast(1)
+    }
 
 /* The cover's own alpha times the fade at each pixel's centre. */
 internal fun fadeCover(image: Pixels, shape: FadeShape): Pixels {
@@ -173,10 +207,11 @@ internal fun fadeCover(image: Pixels, shape: FadeShape): Pixels {
     )
 }
 
-/* Per row, how much of the hero's colour stays: what the bar's text needs over the brightest pixel under it. */
+/* Per row, how much of the hero's colour stays: as much shade as dim text would need over the brightest pixel
+   under the bar, but never more than HERO_SHADE_MAX. */
 private fun barShade(image: Pixels): FloatArray {
     val brightest = brightestLuminance(image.argb, image.width, image.height, TextRegion(left = 0f, top = 0f, right = 1f, bottom = HERO_BAR_BAND))
-    val strength = textShadeFor(brightest, HERO_BAR_TEXT, Color.Black)
+    val strength = textShadeFor(brightest, heroShadeText, Color.Black).coerceAtMost(HERO_SHADE_MAX)
     val falloff = easedStops(HERO_BAR_BAND, HERO_SHADE_GONE)
     return FloatArray(image.height) { 1 - strength * alphaAt(falloff, (it + 0.5f) / image.height) }
 }

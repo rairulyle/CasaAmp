@@ -1,64 +1,137 @@
 #!/bin/sh
-# Frame timing on a TV, leg by leg, in the owner's own copy of CasaAmp. See docs/real-tv-checklist.md.
-# Usage: scripts/tv-frames.sh <adb serial> com.skullpluggery.casaamp
-# The app must be showing Home, with nothing else in front. The route only moves focus and opens pages: it
-# never presses OK on a track, a play or transport button, a speaker or the queue, so nothing plays.
+# Frame timing for CasaAmp. See "The perf build and frame timing" in docs/dev-server.md.
+#
+#   scripts/tv-frames.sh watch <adb serial> <seconds> <label>
+#       Sends nothing. Resets the app's frame statistics, waits while a person uses the app (on a TV, the
+#       owner with his remote), then prints the frames, the janky frames (deadline missed) and the frame
+#       time percentiles. Use it on a real TV.
+#   scripts/tv-frames.sh route <emulator serial>
+#       Drives a fixed D-pad route on the emulator, signed in to the dev server: Home shelves, an album
+#       page, now playing, the controls, the queue panel and Library. It checks the screen (uiautomator)
+#       before every OK and every Back and stops on any surprise. It refuses any serial that is not an
+#       emulator: keys sent to a real device can land on a track, a play button or Sign out.
 set -eu
+# Git Bash would rewrite the device paths below into Windows paths.
+export MSYS_NO_PATHCONV=1
 
 APP=com.skullpluggery.casaamp
 KEY_PAUSE=0.4
 SETTLE=2
-LOAD=6
+LOAD=5
 REST=10
 
-if [ $# -ne 2 ]; then
-    echo "usage: $0 <adb serial> $APP" >&2
+usage() {
+    echo "usage: $0 watch <adb serial> <seconds> <label>" >&2
+    echo "       $0 route <emulator serial>" >&2
     exit 2
-fi
-serial=$1
-package=$2
-if [ "$package" != "$APP" ]; then
-    echo "refusing to drive $package: only $APP may be driven" >&2
-    exit 2
-fi
+}
+
+[ $# -ge 2 ] || usage
+mode=$1
+serial=$2
 
 shell() { adb -s "$serial" shell "$@"; }
 
-in_front() {
-    if ! shell dumpsys window | grep -q "mCurrentFocus=Window{[^ ]* [^ ]* $package/"; then
-        echo "stopped at '$1': $package is not in front" >&2
-        exit 1
-    fi
-}
+header() { printf "%-16s %7s %9s %7s %7s %7s %9s\n" leg frames janky p50 p90 p99 gpu-p50; }
 
-# Frames, janky share and percentiles since the leg started, and the span from the first frame's vsync to
-# the last frame's completion: for a leg that opens a page, how long the page took to be fully drawn.
 report() {
-    stats=$(shell dumpsys gfxinfo "$package" | tr -d '\r' | awk '
+    shell dumpsys gfxinfo "$APP" | tr -d '\r' | awk -v leg="$1" '
         /^Total frames rendered:/ { frames = $4 }
         /^Janky frames:/ { janky = $4 }
         /^50th percentile:/ { p50 = $3 }
         /^90th percentile:/ { p90 = $3 }
         /^99th percentile:/ { p99 = $3 }
         /^50th gpu percentile:/ { g50 = $4 }
-        END { printf "%7s %9s %7s %7s %7s %9s", frames, janky, p50, p90, p99, g50 }')
-    span=$(shell dumpsys gfxinfo "$package" framestats | tr -d '\r' | awk -F, '
-        /^Flags,/ { for (i = 1; i <= NF; i++) { if ($i == "IntendedVsync") v = i; if ($i == "FrameCompleted") c = i }; next }
-        v && /^[0-9]/ { if (first == "" || $v < first) first = $v; if ($c > last) last = $c }
-        END { if (first == "") print "-"; else printf "%dms", (last - first) / 1000000 }')
-    printf "%-14s %s %9s\n" "$1" "$stats" "$span"
+        END { printf "%-16s %7s %9s %7s %7s %7s %9s\n", leg, frames, janky, p50, p90, p99, g50 }'
 }
 
-# A leg: the keys, one every KEY_PAUSE seconds and each only while the app is in front, then `wait`
-# seconds for what they started to finish.
+reset() { shell dumpsys gfxinfo "$APP" reset > /dev/null; }
+
+if [ "$mode" = watch ]; then
+    [ $# -eq 4 ] || usage
+    reset
+    sleep "$3"
+    header
+    report "$4"
+    exit 0
+fi
+
+[ "$mode" = route ] && [ $# -eq 2 ] || usage
+case "$serial" in
+    emulator-*) ;;
+    *)
+        echo "refusing to send keys to $serial: the route runs only on an emulator; on a real device use watch" >&2
+        exit 2
+        ;;
+esac
+
+stop() {
+    echo "stopped: $1" >&2
+    exit 1
+}
+
+# The screen as lines of focused|text|content-desc|left|top|right|bottom, one per node.
+screen() {
+    shell uiautomator dump /sdcard/casaamp-route.xml > /dev/null
+    shell cat /sdcard/casaamp-route.xml | tr -d '\r' | sed 's/<node /\n<node /g' | awk '
+        /^<node / {
+            f = $0; sub(/.* focused="/, "", f); sub(/".*/, "", f)
+            t = $0; sub(/.* text="/, "", t); sub(/".*/, "", t)
+            d = $0; sub(/.* content-desc="/, "", d); sub(/".*/, "", d)
+            b = $0; sub(/.* bounds="\[/, "", b); sub(/\]".*/, "", b); gsub(/\]\[/, ",", b)
+            print f "|" t "|" d "|" b
+        }' | tr ',' '|'
+}
+
+in_front() {
+    shell dumpsys window | grep -q "mCurrentFocus=Window{[^ ]* [^ ]* $APP/" || stop "$APP is not in front"
+}
+
+# Home, scrolled to its first or its second shelf.
+expect_home() {
+    screen | awk -F'|' '$2 == "Recently played" || $2 == "Recently added albums" { found = 1 } END { exit !found }' || stop "expected Home"
+}
+
+# Some node on screen has this text or description.
+expect_shown() {
+    screen | awk -F'|' -v want="$1" '$2 == want || $3 == want { found = 1 } END { exit !found }' || stop "expected '$1' on screen"
+}
+
+expect_gone() {
+    if screen | awk -F'|' -v want="$1" '$2 == want || $3 == want { found = 1 } END { exit !found }'; then
+        stop "did not expect '$1' on screen"
+    fi
+}
+
+# The focused node has this text or description, holds a node that has it, or is labelled by it just below.
+expect_focus() {
+    screen | awk -F'|' -v want="$1" '
+        { f[NR] = $1; t[NR] = $2; d[NR] = $3; l[NR] = $4; top[NR] = $5; r[NR] = $6; b[NR] = $7 }
+        END {
+            for (i = 1; i <= NR; i++) if (f[i] == "true") {
+                if (t[i] == want || d[i] == want) exit 0
+                for (j = 1; j <= NR; j++) if (t[j] == want || d[j] == want) {
+                    if (l[j] >= l[i] && r[j] <= r[i] && top[j] >= top[i] && b[j] <= b[i]) exit 0
+                    if (t[j] == want && l[j] == l[i] && top[j] >= b[i] && top[j] - b[i] < 80) exit 0
+                }
+            }
+            exit 1
+        }' || stop "expected focus on '$1'"
+}
+
+# The focused node is wide and at the bottom of the screen: the mini-player's track, not its buttons.
+expect_focus_miniplayer() {
+    screen | awk -F'|' '$1 == "true" && $5 > 800 && $6 - $4 > 600 { found = 1 } END { exit !found }' || stop "expected focus on the mini-player's track"
+}
+
 run() {
     name=$1
     wait=$2
     shift 2
-    in_front "$name"
-    shell dumpsys gfxinfo "$package" reset > /dev/null
+    in_front
+    reset
     for key in "$@"; do
-        in_front "$name"
+        in_front
         shell input keyevent "KEYCODE_$key"
         sleep "$KEY_PAUSE"
     done
@@ -70,37 +143,42 @@ leg() { name=$1; shift; run "$name" "$SETTLE" "$@"; }
 load() { name=$1; shift; run "$name" "$LOAD" "$@"; }
 rest() { run "$1" "$REST"; }
 
-# Whether the app's own player has something (playing or paused), so now playing has a track to show.
-has_track() {
-    shell dumpsys media_session | tr -d '\r' | awk -v p="package=$package" '
-        index($0, p) && $0 !~ (p ".") { mine = 1; next }
-        /package=/ { mine = 0 }
-        mine && /state=PlaybackState/ { found = ($0 ~ /PLAYING|PAUSED/) }
-        END { exit found ? 0 : 1 }'
-}
-
-printf "%-14s %7s %9s %7s %7s %7s %9s %9s\n" leg frames janky p50 p90 p99 gpu-p50 drawn-in
+header
+expect_shown "Recently played"
 leg home-shelf DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT
 leg home-back DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT
-leg home-down DPAD_DOWN DPAD_DOWN DPAD_DOWN
-leg home-up DPAD_UP DPAD_UP DPAD_UP
-# Through the rail: Home's item is focused when the rail opens, Library is two below it.
-load open-library DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_CENTER
+leg home-down DPAD_DOWN
+expect_focus "Paper Thimbles"
+load open-album DPAD_CENTER
+expect_shown "Play next"
+leg album-down DPAD_DOWN DPAD_DOWN DPAD_DOWN
+leg to-mini DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+expect_focus_miniplayer
+load now-playing DPAD_CENTER
+expect_gone "Library"
+rest np-rest
+leg controls DPAD_UP DPAD_RIGHT DPAD_LEFT
+# No settling here: the controls hide 5 s after the last key, and the check below needs them.
+run to-queue 0 DPAD_RIGHT DPAD_RIGHT
+expect_focus "Queue"
+load queue-open DPAD_CENTER
+expect_shown "Clear"
+leg queue-close BACK
+# The controls hide by themselves after 5 s, so the next Back leaves now playing.
+rest np-after-queue
+expect_gone "Library"
+expect_gone "Clear"
+leg leave-np BACK
+# The album page, scrolled to its last track by the walk to the mini-player.
+expect_shown "Comet in Harrowgate Fen"
+load album-back BACK
+expect_home
+leg to-rail DPAD_LEFT DPAD_DOWN DPAD_DOWN
+expect_focus "Library"
+load open-library DPAD_CENTER
 leg library-grid DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_DOWN DPAD_DOWN
-# The Artists grid: OK opens an artist's page.
-load open-artist DPAD_CENTER
-leg back-library BACK
-# To Home through the rail, never with Back: Back on Home would leave the app.
-load back-home DPAD_LEFT DPAD_UP DPAD_UP DPAD_CENTER
-if has_track; then
-    leg to-mini DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN \
-        DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
-    load now-playing DPAD_CENTER
-    rest np-rest
-    leg controls DPAD_UP DPAD_RIGHT DPAD_LEFT
-    # The controls hide by themselves after 5 s, so the next Back leaves now playing for Home.
-    rest np-controls-hide
-    leg leave-np BACK
-else
-    echo "now playing skipped: the app's player has no track"
-fi
+# Enough Lefts to leave the grid from its fourth column for the rail, then up to Home.
+leg rail-home DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_UP DPAD_UP
+expect_focus "Home"
+load open-home DPAD_CENTER
+expect_home

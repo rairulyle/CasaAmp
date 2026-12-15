@@ -101,16 +101,16 @@ All lyric text is invented. Living Room's queue holds tracks 1 to 14 (it plays t
 
 ## Debug switches
 
-Debug builds and the perf build (not release builds) have a receiver that sets the display preferences before Settings has rows for them. It is protected by the `DUMP` permission, which the adb shell holds:
+Debug builds and the perf build (not release builds) have a receiver that sets the display and audio preferences before Settings has rows for them. It is protected by the `DUMP` permission, which the adb shell holds:
 
 ```sh
 adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme vinyl --ez reduce_effects false
 ```
 
-
 - `theme`: the id of the theme to use (`glass`, `vinyl` or `material-you`, see `core/.../core/theme/Themes.kt` and `docs/theming.md`). An unknown id is stored as given and draws the default theme.
 - `reduce_effects`: the lyrics and the title do not ease.
 - `show_lyrics`: the lyrics on now playing, as the lyrics button sets them.
+- `match_output` (default true): this TV asks the server for what its audio output really plays. On an output of 48 kHz and 16 bits, that is PCM at 48 kHz and 16 bits only, so the server makes the one resample and the 16-bit dither. On another 16-bit output it asks for FLAC at 16 bits. `--ez match_output false` brings back FLAC at 24 bits (16 below Android 12) at 44.1 and 48 kHz whatever the output. A change reconnects this TV's speaker, which restarts a stream that is playing.
 
 Any extra may be left out. The change applies at once and is saved like a setting.
 

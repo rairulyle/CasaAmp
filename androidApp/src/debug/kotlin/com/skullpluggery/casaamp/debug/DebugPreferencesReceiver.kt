@@ -15,5 +15,6 @@ class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
         intent.getStringExtra("theme")?.let(preferences::setTheme)
         if (intent.hasExtra("reduce_effects")) preferences.setReduceEffects(intent.getBooleanExtra("reduce_effects", false))
         if (intent.hasExtra("show_lyrics")) preferences.setShowLyrics(intent.getBooleanExtra("show_lyrics", true))
+        if (intent.hasExtra("match_output")) preferences.setMatchOutput(intent.getBooleanExtra("match_output", true))
     }
 }

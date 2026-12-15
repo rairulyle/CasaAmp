@@ -68,7 +68,7 @@ private fun luminance(channels: DoubleArray) = channels.indices.sumOf { channelW
 
 private fun linear(v: Double) = if (v <= 0.04045) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
 
-private fun encoded(luminance: Double) =
+internal fun encoded(luminance: Double) =
     if (luminance <= 0.0031308) luminance * 12.92 else 1.055 * luminance.pow(1 / 2.4) - 0.055
 
 /* Over now playing's cover: a shade behind the title block, as strong as the current artwork needs for the

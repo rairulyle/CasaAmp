@@ -3,11 +3,15 @@ package com.skullpluggery.casaamp.theme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.core.theme.BackdropStyle
+import com.skullpluggery.casaamp.core.theme.NowPlayingStyle
 import com.skullpluggery.casaamp.core.theme.SurfaceStyle
 import com.skullpluggery.casaamp.core.theme.ThemeColors
 import com.skullpluggery.casaamp.core.theme.ThemePalette
 import com.skullpluggery.casaamp.core.theme.ThemeShapes
+import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.math.abs
 import kotlin.test.Test
@@ -126,6 +130,29 @@ class ThemeMappingTest {
         assertTrue(colors.fillFocused != colors.fill)
         assertEquals(1f, colors.fillFocused.alpha)
         assertEquals(glass.controlFill, surfaceLook(SurfaceStyle.GLASS, SurfaceKind.CONTROL, glass, blurAllowed = true).fill)
+    }
+
+    @Test
+    fun aFourthThemeNeedsOnlyASpec() {
+        val fourth = ThemeSpec(
+            id = "fourth",
+            name = "Fourth",
+            palette = ThemePalette.FromArtwork(fallbackSeed = 0xFF00897B.toInt()),
+            surface = SurfaceStyle.GLASS,
+            backdrop = BackdropStyle.ARTWORK,
+            nowPlaying = NowPlayingStyle.VINYL,
+            shapes = ThemeShapes(cardDp = 12, artDp = 20, panelDp = 32),
+        )
+        listOf(null, 0xFFC62828.toInt()).forEach { seed ->
+            val values = ThemeValues(fourth, seed)
+            val colors = values.colors
+            listOf(colors.background, colors.surface, colors.surfaceFocused, colors.text, colors.textSecondary, colors.textTertiary,
+                colors.accent, colors.focus, colors.outline, colors.track, colors.error, colors.scrim, colors.fill, colors.fillFocused)
+                .forEach { assertTrue(it.isSpecified) }
+            assertEquals(RoundedCornerShape(12.dp), values.shapes.card)
+            SurfaceKind.entries.forEach { kind -> listOf(true, false).forEach { surfaceLook(fourth.surface, kind, colors, it) } }
+        }
+        assertTrue(ThemeValues(fourth, null).colors.accent != ThemeValues(fourth, 0xFFC62828.toInt()).colors.accent)
     }
 
     @Test

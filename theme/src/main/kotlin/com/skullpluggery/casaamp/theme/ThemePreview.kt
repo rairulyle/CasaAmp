@@ -37,7 +37,7 @@ fun CasaThemePreview(spec: ThemeSpec = Themes.default, content: @Composable () -
     val art = remember { previewArt(PREVIEW_FROM, PREVIEW_TO) }
     CasaTheme(spec = spec, artUrl = null, reduceEffects = false) {
         CompositionLocalProvider(
-            LocalArtwork provides ArtworkStatus.Loaded(ArtworkLook(backdrop = art, textLuminance = 0.5f)),
+            LocalArtwork provides ArtworkStatus.Loaded(ArtworkLook(backdrop = art, textLuminance = 0.5f, seed = PREVIEW_TO or (0xFF shl 24))),
             LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { art.asAndroidBitmap().asImage() },
             content = content,
         )

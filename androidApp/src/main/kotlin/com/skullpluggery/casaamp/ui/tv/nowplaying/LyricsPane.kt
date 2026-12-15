@@ -51,12 +51,11 @@ import com.skullpluggery.casaamp.theme.lyricNearAlpha
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.launch
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 private const val TICK_MILLIS = 250L
-private const val MOVE_MILLIS = 450
+private const val MOVE_MILLIS = 300
 private const val FAR_ALPHA = 0.3f
 private const val NEAR_SCALE = 28f / 36f
 private const val MAX_LINES = 3
@@ -183,21 +182,16 @@ private fun FollowPosition(state: PaneState, timed: List<LyricLine>?, duration: 
     }
 }
 
-/* Recomposes only when its look changes; the change then eases the layer's alpha and scale. */
+/* Recomposes only when its look changes. The size changes at once: easing it would rasterise the glyphs
+   again at every step. Only the alpha eases. */
 @Composable
 private fun PaneLine(text: String, look: State<LineLook>, nearAlpha: Float, motion: Boolean) {
     val target = look.value
+    val scale = scaleOf(target)
     val alpha = remember { Animatable(0f) }
-    val scale = remember { Animatable(scaleOf(target)) }
     LaunchedEffect(target, nearAlpha, motion) {
         val wantedAlpha = alphaOf(target, nearAlpha)
-        if (motion) {
-            launch { alpha.animateTo(wantedAlpha, tween(MOVE_MILLIS)) }
-            scale.animateTo(scaleOf(target), tween(MOVE_MILLIS, easing = FastOutSlowInEasing))
-        } else {
-            alpha.snapTo(wantedAlpha)
-            scale.snapTo(scaleOf(target))
-        }
+        if (motion) alpha.animateTo(wantedAlpha, tween(MOVE_MILLIS)) else alpha.snapTo(wantedAlpha)
     }
     Text(
         text = text,
@@ -207,8 +201,8 @@ private fun PaneLine(text: String, look: State<LineLook>, nearAlpha: Float, moti
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.graphicsLayer {
             this.alpha = alpha.value
-            scaleX = scale.value
-            scaleY = scale.value
+            scaleX = scale
+            scaleY = scale
             transformOrigin = TransformOrigin(0f, 0.5f)
             compositingStrategy = CompositingStrategy.ModulateAlpha
         },

@@ -79,7 +79,9 @@ fun SideRail(
     Box(modifier = modifier.fillMaxHeight()) {
         AnimatedVisibility(visible = expanded, enter = fadeIn(), exit = fadeOut()) {
             val paneWidth = with(LocalDensity.current) { railWidth.toDp() } + railStart
-            Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.scrim))
+            // Only beside the pane, reaching under its rounded corners: under the opaque pane it would be drawn for nothing.
+            val corner = CasaTheme.spec.shapes.panelDp.dp
+            Box(modifier = Modifier.fillMaxSize().padding(start = (paneWidth - corner).coerceAtLeast(0.dp)).background(CasaTheme.colors.scrim))
             val panel = CasaTheme.shapes.panel
             ThemedSurface(
                 kind = SurfaceKind.PANEL,

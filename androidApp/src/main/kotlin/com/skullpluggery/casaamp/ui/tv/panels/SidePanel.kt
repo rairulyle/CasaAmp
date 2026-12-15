@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -69,7 +70,16 @@ fun SidePanel(
         exit = fadeOut(tween(SLIDE_MILLIS)),
         modifier = modifier.fillMaxSize(),
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.scrim)) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Only beside the panel, reaching under its rounded corners: under the opaque panel it would be drawn for nothing.
+            val scrim = CasaTheme.colors.scrim
+            val corner = CasaTheme.spec.shapes.panelDp.dp
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(1 - WIDTH_FRACTION)
+                    .drawBehind { drawRect(scrim, size = size.copy(width = size.width + corner.toPx())) },
+            )
             ThemedSurface(
                 kind = SurfaceKind.PANEL,
                 modifier = Modifier

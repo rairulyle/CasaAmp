@@ -122,7 +122,7 @@ fun audioPathOf(
 
     val queue = chain?.queueProcessing
     val delivered = output.outputFormat
-    val outputStage = local?.let { outputStageOf(it, delivered ?: it.decoded?.asFormat()) }
+    val outputStage = local?.let { outputStageOf(it, stream.audioFormat, delivered ?: it.decoded?.asFormat()) }
     val stages = listOfNotNull(
         source,
         queue?.let { PathStage.Server(it.pcmFormat?.let(::partsOf), it.normalization, it.playbackSpeed, it.crossfadeMode, it.overlayActive, output.dsp) },
@@ -144,12 +144,13 @@ fun audioPathOf(
 
 private fun StreamQualityInfo.asFormat() = AudioFormat(contentType = codec.lowercase(), sampleRate = sampleRate, bitDepth = bitDepth)
 
-private fun outputStageOf(local: LocalStage, delivered: AudioFormat?): PathStage.Output {
+private fun outputStageOf(local: LocalStage, source: AudioFormat?, delivered: AudioFormat?): PathStage.Output {
     val output = local.output
     if (output == null || delivered == null) return PathStage.Output(output, resampled = false, depthReduced = false, matchedByServer = false)
     val resampled = output.sampleRate != delivered.sampleRate
     val outputDepth = output.bitDepth
-    val depthReduced = delivered.family == CodecFamily.LOSSLESS && outputDepth != null && outputDepth < delivered.bitDepth
+    val carried = carriedDepth(source, delivered)
+    val depthReduced = carried != null && outputDepth != null && outputDepth < carried
     val matched = delivered.isPcm && !resampled && outputDepth == delivered.bitDepth
     return PathStage.Output(output, resampled, depthReduced, matched)
 }

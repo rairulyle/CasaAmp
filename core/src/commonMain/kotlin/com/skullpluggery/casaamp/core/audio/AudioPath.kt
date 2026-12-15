@@ -94,9 +94,14 @@ internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: Str
     return outputs.firstOrNull { speakerId in it.playerIds } ?: outputs.firstOrNull { leaderId in it.playerIds }
 }
 
-internal fun capForThisDevice(quality: AudioQuality, local: LocalStage?): AudioQuality {
-    val hiResOutput = local?.output?.let { (it.bitDepth ?: 0) > 16 || it.sampleRate > 48_000 } ?: false
-    return if (local != null && quality == AudioQuality.HI_RES && !hiResOutput) AudioQuality.LOSSLESS else quality
+internal fun capForThisDevice(quality: AudioQuality, local: LocalStage?, source: AudioFormat?, delivered: AudioFormat?): AudioQuality {
+    if (local == null || quality != AudioQuality.HI_RES) return quality
+    val output = local.output
+    val keepsHiRes = output != null && delivered != null && (
+        ((carriedDepth(source, delivered) ?: 0) > CD_DEPTH && (output.bitDepth ?: 0) > CD_DEPTH) ||
+            (delivered.sampleRate > CD_MAX_RATE && output.sampleRate > CD_MAX_RATE)
+        )
+    return if (keepsHiRes) quality else AudioQuality.LOSSLESS
 }
 
 fun audioPathOf(
@@ -129,7 +134,7 @@ fun audioPathOf(
     val deductions = deductionsOf(stream.audioFormat, sourceQuality, queue, output, local, outputStage)
     return AudioPath(
         score = deductions?.let { found -> (FULL_SCORE - found.sumOf { it.points }).coerceAtLeast(0) },
-        rating = capForThisDevice(output.fidelity.quality, local),
+        rating = capForThisDevice(output.fidelity.quality, local, stream.audioFormat, delivered),
         bitPerfect = output.fidelity.bitPerfect == true && (local == null || (local.volumeLevel >= FULL_VOLUME && !local.muted)),
         stages = stages,
         deductions = deductions.orEmpty(),

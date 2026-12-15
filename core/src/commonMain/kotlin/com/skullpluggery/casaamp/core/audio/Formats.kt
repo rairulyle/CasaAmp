@@ -4,8 +4,8 @@ import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.AudioQuality
 
 private const val UNKNOWN_CODEC = "?"
-private const val CD_DEPTH = 16
-private const val CD_MAX_RATE = 48_000
+internal const val CD_DEPTH = 16
+internal const val CD_MAX_RATE = 48_000
 private const val STANDARD_MIN_KBPS = 256
 
 private val pcmCodecs = setOf(
@@ -38,6 +38,16 @@ internal val AudioFormat.family: CodecFamily
 internal val AudioFormat.isPcm: Boolean get() = codec in pcmCodecs
 
 internal val AudioFormat.isHiRes: Boolean get() = bitDepth > CD_DEPTH || sampleRate > CD_MAX_RATE
+
+internal val AudioFormat.isFloat: Boolean get() = codec in floatCodecs
+
+/* A float or wider container holds the source's samples untouched, so it carries no more depth than the source. */
+internal fun carriedDepth(source: AudioFormat?, delivered: AudioFormat): Int? {
+    if (delivered.family != CodecFamily.LOSSLESS) return null
+    val sourceDepth = source?.takeIf { it.family == CodecFamily.LOSSLESS }?.bitDepth
+    if (delivered.isFloat) return sourceDepth
+    return listOfNotNull(delivered.bitDepth, sourceDepth).min()
+}
 
 /* Music Assistant's get_audio_quality (controllers/streams/audio_processing.py). */
 internal fun ratingOf(format: AudioFormat): AudioQuality = when (format.family) {
@@ -83,6 +93,6 @@ internal fun partsOf(format: AudioFormat): FormatParts? {
         bitDepth = format.bitDepth.takeIf { lossless && it > 0 },
         sampleRate = format.sampleRate.takeIf { it > 0 },
         bitRate = format.bitRate.takeIf { !lossless && it > 0 },
-        isFloat = format.codec in floatCodecs,
+        isFloat = format.isFloat,
     )
 }

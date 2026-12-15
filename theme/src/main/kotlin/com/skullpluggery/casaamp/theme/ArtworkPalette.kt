@@ -22,7 +22,10 @@ private const val NEUTRAL_CHROMA = 5.0
 
 /* Below this chroma, or outside these tones, a colour reads as black, white or grey on a cover: the near-blacks
    of a print carry a faint hue cast that must not count as the cover's colour. */
-private const val COLOURFUL_CHROMA = 16.0
+private const val DARK_COLOURFUL_CHROMA = 16.0
+private const val LIGHT_COLOURFUL_CHROMA = 8.0
+private const val DARK_TONE = 40.0
+private const val LIGHT_TONE = 80.0
 private const val DARKEST_COLOURFUL_TONE = 10.0
 private const val LIGHTEST_COLOURFUL_TONE = 97.0
 
@@ -34,7 +37,7 @@ private const val NEUTRAL_SEED = 0xFF808080.toInt()
 
 private class Cluster(val argb: Int, val share: Double) {
     val hct: Hct = Hct.fromInt(argb)
-    val colourful = hct.chroma >= COLOURFUL_CHROMA && hct.tone in DARKEST_COLOURFUL_TONE..LIGHTEST_COLOURFUL_TONE
+    val colourful = isColourful(hct)
     val weight = share * minOf(hct.chroma, CHROMA_CAP)
 }
 
@@ -52,6 +55,14 @@ internal fun seedOf(pixels: IntArray): Int {
     return family?.takeIf { members -> members.sumOf { it.share } >= MEANINGFUL_SHARE }?.maxBy { it.weight }?.argb
         ?: clusters.maxByOrNull { it.share }?.hct?.let { Hct.from(it.hue, 0.0, it.tone).toInt() }
         ?: NEUTRAL_SEED
+}
+
+internal fun isColourful(colour: Hct) =
+    colour.tone in DARKEST_COLOURFUL_TONE..LIGHTEST_COLOURFUL_TONE && colour.chroma >= colourfulChroma(colour.tone)
+
+private fun colourfulChroma(tone: Double): Double {
+    val lightness = ((tone - DARK_TONE) / (LIGHT_TONE - DARK_TONE)).coerceIn(0.0, 1.0)
+    return DARK_COLOURFUL_CHROMA + (LIGHT_COLOURFUL_CHROMA - DARK_COLOURFUL_CHROMA) * lightness
 }
 
 private fun hueDistance(a: Double, b: Double) = abs(a - b).let { minOf(it, 360 - it) }

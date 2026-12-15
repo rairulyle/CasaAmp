@@ -339,7 +339,15 @@ private fun SettingsRoute() {
     val viewModel = koinViewModel<SettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
-    SettingsScreen(state = state, signingOut = signingOut, onSignOut = viewModel::signOut)
+    val theme by viewModel.theme.collectAsStateWithLifecycle()
+    SettingsScreen(
+        state = state,
+        signingOut = signingOut,
+        onSignOut = viewModel::signOut,
+        themes = viewModel.themes,
+        theme = theme,
+        onChooseTheme = viewModel::chooseTheme,
+    )
 }
 
 @Composable

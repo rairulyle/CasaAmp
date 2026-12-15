@@ -239,6 +239,8 @@ class DevServerTest {
     fun transferMovesTheQueue() = devTest {
         signIn()
         speaker.nowPlaying.awaitFirst { it?.isPlaying == true }
+        // moveQueueTo does nothing for a speaker it does not list yet.
+        speaker.speakers.awaitFirst { list -> list.any { it.playerId == DevWorld.KITCHEN } }
         speaker.moveQueueTo(DevWorld.KITCHEN)
         val moved = queues.queues.awaitFirst { it[DevWorld.KITCHEN]?.itemCount == 14 && it[DevWorld.LIVING_ROOM]?.itemCount == 0 }
         assertEquals(PlaybackState.PLAYING, moved.getValue(DevWorld.KITCHEN).state)

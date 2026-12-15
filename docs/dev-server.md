@@ -101,7 +101,7 @@ All lyric text is invented. Living Room's queue holds tracks 1 to 14 (it plays t
 
 ## Debug switches
 
-Debug builds and the perf build (not release builds) have a receiver that sets the display and audio preferences before Settings has rows for them. It is protected by the `DUMP` permission, which the adb shell holds:
+Debug builds and the perf build (not release builds) have a receiver that sets the display and audio preferences from a computer, for scripted runs. The normal way to choose a theme is the Theme row in Settings. It is protected by the `DUMP` permission, which the adb shell holds:
 
 ```sh
 adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme vinyl --ez reduce_effects false

@@ -25,10 +25,11 @@ class FrameFocusTest {
 
     @Test fun leftAndRightMoveAlongTheBarAndStopAtItsEnds() {
         assertEquals(BarMove.Stay, barMove(withPlayer, BarItem.Player, BarKey.Left))
-        assertEquals(BarMove.To(BarItem.Speakers), barMove(withPlayer, BarItem.Player, BarKey.Right))
+        assertEquals(BarMove.To(BarItem.Home), barMove(withPlayer, BarItem.Player, BarKey.Right))
         assertEquals(BarMove.To(BarItem.Search), barMove(withPlayer, BarItem.Home, BarKey.Right))
-        assertEquals(BarMove.To(BarItem.Speakers), barMove(withPlayer, BarItem.Home, BarKey.Left))
-        assertEquals(BarMove.To(BarItem.Profile), barMove(withPlayer, BarItem.Library, BarKey.Right))
+        assertEquals(BarMove.To(BarItem.Player), barMove(withPlayer, BarItem.Home, BarKey.Left))
+        assertEquals(BarMove.To(BarItem.Speakers), barMove(withPlayer, BarItem.Library, BarKey.Right))
+        assertEquals(BarMove.To(BarItem.Profile), barMove(withPlayer, BarItem.Speakers, BarKey.Right))
         assertEquals(BarMove.Stay, barMove(withPlayer, BarItem.Profile, BarKey.Right))
     }
 
@@ -43,9 +44,9 @@ class FrameFocusTest {
     @Test fun theProfileOpensSettings() = assertEquals(BarAction.Navigate(Destination.Settings), barPress(BarItem.Profile))
 
     @Test fun thePlayerIsSkippedWhenNothingIsQueued() {
-        assertEquals(listOf(BarItem.Speakers, BarItem.Home, BarItem.Search, BarItem.Library, BarItem.Profile), withoutPlayer)
+        assertEquals(listOf(BarItem.Home, BarItem.Search, BarItem.Library, BarItem.Speakers, BarItem.Profile), withoutPlayer)
         assertEquals(listOf(BarItem.Player) + withoutPlayer, withPlayer)
-        assertEquals(BarMove.Stay, barMove(withoutPlayer, BarItem.Speakers, BarKey.Left))
+        assertEquals(BarMove.Stay, barMove(withoutPlayer, BarItem.Home, BarKey.Left))
     }
 
     @Test fun backFromScrolledContentGoesToTheTopAndTheBar() {

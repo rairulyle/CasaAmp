@@ -50,12 +50,12 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 /* What the emulator frame route (scripts/tv-frames.sh) looks for before it presses OK. */
 const val MINI_PLAYER_TAG = "mini-player"
 val BarItemHeight = 56.dp
-private val playerWidth = 264.dp
+private val playerWidth = 240.dp
 private val artSize = 40.dp
 private val stateIconSize = 24.dp
 private val speakerIconSize = 22.dp
 private val stateDotSize = 8.dp
-private val speakerTextMaxWidth = 220.dp
+private val speakerTextMaxWidth = 140.dp
 
 internal val MessageTone.color: Color
     @Composable get() = when (this) {

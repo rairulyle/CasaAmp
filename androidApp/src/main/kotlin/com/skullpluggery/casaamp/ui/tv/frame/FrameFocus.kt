@@ -4,7 +4,7 @@ import com.skullpluggery.casaamp.ui.tv.nav.Destination
 
 /* The top bar, left to right. The compact player shows only while something is queued; the speaker button
    stays so a speaker can be chosen before anything plays. */
-enum class BarItem { Player, Speakers, Home, Search, Library, Profile }
+enum class BarItem { Player, Home, Search, Library, Speakers, Profile }
 
 enum class BarKey { Up, Down, Left, Right }
 

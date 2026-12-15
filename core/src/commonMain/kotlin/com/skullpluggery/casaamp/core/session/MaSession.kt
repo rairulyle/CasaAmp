@@ -122,6 +122,8 @@ class MaSession(
         client.connect(address)
     }
 
+    fun accessToken(): String? = current.value?.token
+
     suspend fun signIn(addressInput: String, username: String, password: String): SignInResult {
         if (!busy.tryLock()) return SignInResult.Failed(SignInError.BUSY)
         try {

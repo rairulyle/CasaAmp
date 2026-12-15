@@ -17,6 +17,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -69,10 +70,10 @@ internal fun rememberArtwork(artUrl: String?): ArtworkStatus {
     return artworkStatus(artUrl, latest)
 }
 
-private suspend fun loadLook(context: Context, url: String): ArtworkLook? {
+private suspend fun loadLook(context: Context, url: String): ArtworkLook? = orNoArtwork {
     val request = ImageRequest.Builder(context).data(url).size(ART_PX).allowHardware(false).build()
     val bitmap = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap() ?: return null
-    return withContext(Dispatchers.Default) {
+    withContext(Dispatchers.Default) {
         val pixels = IntArray(bitmap.width * bitmap.height)
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
         ArtworkLook(
@@ -80,4 +81,13 @@ private suspend fun loadLook(context: Context, url: String): ArtworkLook? {
             textLuminance = brightestLuminance(pixels, bitmap.width, bitmap.height, textBlockOfArtwork),
         )
     }
+}
+
+/* Artwork is decoration: an image that cannot be read draws as no artwork instead of ending the app. */
+internal inline fun <T : Any> orNoArtwork(read: () -> T?): T? = try {
+    read()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    null
 }

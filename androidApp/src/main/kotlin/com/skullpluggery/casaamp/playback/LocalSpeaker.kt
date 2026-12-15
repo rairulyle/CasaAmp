@@ -300,7 +300,7 @@ class LocalSpeaker(
                 }
             }
             is PlayerEvent.Warning -> if (event.code is WarningCode.DecoderFailed) probe.clear()
-            is PlayerEvent.PlaybackStarted -> Unit
+            is PlayerEvent.PlaybackStarted -> pausedForFocus = false
         }
     }
 

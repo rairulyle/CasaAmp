@@ -366,6 +366,18 @@ class LocalSpeakerTest {
     }
 
     @Test
+    fun focusRegainedAfterTheUserResumedDoesNothing() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.calls.clear()
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.FocusLost))
+        h.player.emit(PlayerEvent.PlaybackStarted(PLAYER_ID))
+        h.player.emit(PlayerEvent.FocusRegained)
+        assertEquals(listOf("pause"), h.calls)
+    }
+
+    @Test
     fun starvedAndSinkFailedPause() = test { h ->
         h.speaker.setWanted(true)
         h.ready()

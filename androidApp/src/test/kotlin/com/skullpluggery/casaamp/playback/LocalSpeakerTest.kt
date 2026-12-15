@@ -20,6 +20,7 @@ import io.music_assistant.sendspin.api.SendspinPlayer
 import io.music_assistant.sendspin.api.StopCause
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
@@ -44,12 +46,23 @@ private class FakePlayer(val config: StateFlow<LocalPlayerConfig?>, scope: Corou
     override val events = MutableSharedFlow<PlayerEvent>(extraBufferCapacity = 16)
     val history = mutableListOf<LocalPlayerConfig?>()
     var checks = 0
+    var disableDelayMs = 0L
+    var missedRestart = false
 
+    /* Like the module: a cleared config disables the player, and a config that arrives while it is
+       still failed is not a restart. */
     init {
         scope.launch {
             config.collect {
                 history += it
-                if (it == null) state.value = PlayerState.Disabled
+                when {
+                    it == null && disableDelayMs == 0L -> state.value = PlayerState.Disabled
+                    it == null -> scope.launch {
+                        delay(disableDelayMs)
+                        state.value = PlayerState.Disabled
+                    }
+                    state.value is PlayerState.Failed -> missedRestart = true
+                }
             }
         }
     }
@@ -298,6 +311,23 @@ class LocalSpeakerTest {
         h.player.connect()
         h.speaker.checkConnection()
         assertEquals(1, h.player.checks)
+    }
+
+    @Test
+    fun aRestartInterruptedByANewSessionStillRestarts() = test { h ->
+        h.player.disableDelayMs = 500
+        h.speaker.setWanted(true)
+        h.ready(seq = 1)
+        val config = assertNotNull(h.config)
+        h.player.state.value = PlayerState.Failed(FailureCause.Unpaired)
+        h.ready(seq = 2)
+        advanceTimeBy(100)
+        h.connecting()
+        h.ready(seq = 3)
+        advanceTimeBy(2_000)
+        assertFalse(h.player.missedRestart)
+        assertEquals(PlayerState.Disabled, h.player.state.value)
+        assertEquals(listOf(null, config, null, config), h.player.history)
     }
 
     @Test

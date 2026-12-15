@@ -105,6 +105,7 @@ class LocalSpeaker(
     private val unlisted = MutableStateFlow(false)
     private var endpoint: Endpoint.WebSocket? = null
     private var pausedForFocus = false
+    private var restartPending = false
 
     val status: StateFlow<LocalSpeakerStatus> = combine(
         player.state.runningFold(Tracked(PlayerState.Disabled, false), ::track),
@@ -164,7 +165,7 @@ class LocalSpeaker(
                     return
                 }
                 val next = endpointFor(inputs, endpoint).also { endpoint = it }.let { buildConfig(inputs, it, volume) }
-                if (player.state.value is PlayerState.Failed) restartWith(next) else config.value = next
+                if (player.state.value is PlayerState.Failed || restartPending) restartWith(next) else config.value = next
             }
         }
     }
@@ -176,13 +177,15 @@ class LocalSpeaker(
     }
 
     /* A failed player only leaves that state when it sees its config go away and come back, so the
-       null must reach it before the config is set again. */
+       null must reach it before the config is set again, even when a newer session cut the wait short. */
     private suspend fun restartWith(next: LocalPlayerConfig) {
         if (config.value != null) {
+            restartPending = true
             config.value = null
-            withTimeoutOrNull(disableWait) { player.state.first { it == PlayerState.Disabled } }
         }
+        if (restartPending) withTimeoutOrNull(disableWait) { player.state.first { it == PlayerState.Disabled } }
         config.value = next
+        restartPending = false
     }
 
     private suspend fun announce(playerId: String) {

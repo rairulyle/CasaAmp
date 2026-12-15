@@ -218,7 +218,7 @@ fun SkeletonTrackRows(modifier: Modifier = Modifier) {
     }
 }
 
-/* Track lists move a whole row at a time, so the row at the top edge is never cut through. */
+// Track lists move a whole row at a time, so the row at the top edge is never cut through.
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun rememberTrackListSpec(): BringIntoViewSpec {

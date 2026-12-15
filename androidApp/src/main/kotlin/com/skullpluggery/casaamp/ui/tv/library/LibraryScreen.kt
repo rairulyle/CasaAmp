@@ -117,7 +117,7 @@ fun LibraryScreen(
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
 ) {
-    /* Focus coming back to the screen (from the rail, the mini-player or an item page) returns to the area it left. */
+    // Focus coming back to the screen (from the rail, the mini-player or an item page) returns to the area it left.
     var lastArea by rememberSaveable { mutableStateOf(LibraryArea.Tabs) }
     val tabsFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
@@ -265,7 +265,7 @@ private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMo
                 .onFocusChanged { if (!it.hasFocus) focused.uri?.let { restoreUri = it } }
                 .focusRestorer(lastFocused)
                 .focusGroup(),
-            /* The extra row at the end lets the last row scroll to a whole slot, as a shelf's last card does. */
+            // The extra row at the end lets the last row scroll to a whole slot, as a shelf's last card does.
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
                 top = CasaSpace.control,
@@ -324,7 +324,7 @@ private fun TrackList(
                 .onFocusChanged { if (!it.hasFocus) focused.uri?.let { restoreUri = it } }
                 .focusRestorer(lastFocused)
                 .focusGroup(),
-            /* The extra row at the end lets the last track scroll to a whole slot, as a shelf's last card does. */
+            // The extra row at the end lets the last track scroll to a whole slot, as a shelf's last card does.
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
                 top = CasaSpace.control,

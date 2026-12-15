@@ -241,7 +241,6 @@ private fun ThisTvCard(row: ThisTvRow, rowFocus: FocusRequester) {
         onClick = {},
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = ExpandableRowHeight)
             .focusRequester(rowFocus),
         shape = ClickableSurfaceDefaults.shape(CasaSpace.cardShape),
         colors = CasaFocus.colors(container = Color.Transparent),
@@ -249,7 +248,10 @@ private fun ThisTvCard(row: ThisTvRow, rowFocus: FocusRequester) {
         scale = CasaFocus.wideScale,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(CasaSpace.small),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = ExpandableRowHeight)
+                .padding(CasaSpace.small),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {

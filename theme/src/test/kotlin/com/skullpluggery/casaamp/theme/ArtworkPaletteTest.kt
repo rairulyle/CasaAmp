@@ -70,33 +70,35 @@ class ArtworkPaletteTest {
         }
     }
 
+    /* Text sits on the background, panels, buttons and focused rows. */
     @Test
-    fun everyTextRoleHasAtLeast4Point5ToOneContrastOnBackgroundAndSurface() {
+    fun everyTextRoleHasAtLeast4Point5ToOneOnEveryFillTextCanSitOn() {
         seeds().forEach { seed ->
-            val palette = artworkPalette(seed)
-            listOf(palette.text, palette.textSecondary, palette.textTertiary, palette.error).forEach { role ->
-                listOf(palette.background, palette.surface).forEach { under ->
-                    assertTrue(contrast(role, under) >= 4.5, "seed ${hex(seed)}: ${hex(role)} on ${hex(under)} is ${contrast(role, under)}")
+            val colors = casaColors(artworkPalette(seed), SurfaceStyle.TONAL)
+            val fills = listOf(colors.background, colors.surface, colors.surfaceFocused, colors.fill, colors.fillFocused)
+            listOf(colors.text, colors.textSecondary, colors.textTertiary).forEach { role ->
+                fills.forEach { under ->
+                    val ratio = contrast(role.argb(), under.argb())
+                    assertTrue(ratio >= 4.5, "seed ${hex(seed)}: ${hex(role.argb())} on ${hex(under.argb())} is $ratio")
                 }
             }
-            listOf(palette.accent, palette.focus).forEach { role ->
-                listOf(palette.background, palette.surface).forEach { under ->
-                    assertTrue(contrast(role, under) >= 3.0, "seed ${hex(seed)}: ${hex(role)} on ${hex(under)} is ${contrast(role, under)}")
-                }
+            listOf(colors.background, colors.surface).forEach { under ->
+                assertTrue(contrast(colors.error.argb(), under.argb()) >= 4.5, "seed ${hex(seed)}: error on ${hex(under.argb())}")
             }
         }
     }
 
     @Test
-    fun controlsKeepTheirContrastWhenFocused() {
+    fun accentAndFocusStandOutAndFocusedFillsAreAStepUp() {
         seeds().forEach { seed ->
             val colors = casaColors(artworkPalette(seed), SurfaceStyle.TONAL)
-            listOf(colors.fill, colors.fillFocused, colors.surfaceFocused).forEach { fill ->
-                assertTrue(contrast(colors.text.argb(), fill.argb()) >= 4.5, "seed ${hex(seed)}: text on ${hex(fill.argb())}")
-            }
             listOf(colors.background, colors.surface, colors.fill).forEach { under ->
+                assertTrue(contrast(colors.accent.argb(), under.argb()) >= 3.0, "seed ${hex(seed)}: accent on ${hex(under.argb())}")
                 assertTrue(contrast(colors.focus.argb(), under.argb()) >= 3.0, "seed ${hex(seed)}: focus on ${hex(under.argb())}")
             }
+            val step = contrast(colors.fillFocused.argb(), colors.fill.argb())
+            assertTrue(step >= 1.15, "seed ${hex(seed)}: the focused fill is only $step brighter")
+            assertTrue(contrast(colors.textSecondary.argb(), colors.textTertiary.argb()) >= 1.3, "seed ${hex(seed)}: tertiary text is not quieter")
         }
     }
 
@@ -108,10 +110,10 @@ class ArtworkPaletteTest {
             ThemeColors(
                 background = scheme.surface,
                 surface = scheme.surfaceContainer,
-                surfaceFocused = scheme.surfaceContainerHighest,
+                surfaceFocused = scheme.surfaceContainerHigh,
                 text = scheme.onSurface,
                 textSecondary = scheme.onSurfaceVariant,
-                textTertiary = scheme.outline,
+                textTertiary = scheme.neutralVariantPalette.tone(70),
                 accent = scheme.primary,
                 focus = scheme.primary,
                 outline = scheme.outlineVariant,

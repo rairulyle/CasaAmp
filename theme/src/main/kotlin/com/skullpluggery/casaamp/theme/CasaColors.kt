@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import com.materialkolor.hct.Hct
 import com.skullpluggery.casaamp.core.theme.SurfaceStyle
 import com.skullpluggery.casaamp.core.theme.ThemeColors
 
@@ -11,11 +12,12 @@ private const val PANEL_TINT_ALPHA = 0.40f
 private const val CONTROL_FILL_ALPHA = 0.22f
 private const val BACKDROP_SHADE_DARKENING = 0.3f
 private const val NEUTRAL_TOP_LIGHTENING = 0.025f
-private const val TONAL_FOCUS_TINT = 0.2f
+private const val FOCUSED_TONE_STEP = 7.0
 
 /* The palette's roles as Compose colours. `fill` and `fillFocused` are the resting and focused fill of
    controls, chips and placeholders: translucent text over glass, so the backdrop shows through; with tonal
-   surfaces, the highest container, a step above panels, and focused, that tone tinted with the accent. */
+   surfaces, `surfaceFocused`, a step above panels, and focused, the accent's hue a few tones lighter, which
+   keeps every text role at 4.5:1 on it. */
 @Immutable
 class CasaColors internal constructor(
     val background: Color,
@@ -57,7 +59,7 @@ internal fun casaColors(colors: ThemeColors, surface: SurfaceStyle): CasaColors 
         },
         fillFocused = when (surface) {
             SurfaceStyle.GLASS -> text.copy(alpha = FILL_FOCUSED_ALPHA)
-            SurfaceStyle.TONAL -> mix(surfaceFocused, Color(colors.accent), TONAL_FOCUS_TINT)
+            SurfaceStyle.TONAL -> inAccentHue(colors.accent, Hct.fromInt(colors.surfaceFocused).tone + FOCUSED_TONE_STEP)
         },
     )
 }
@@ -68,6 +70,8 @@ internal val CasaColors.panelTint: Color get() = shade.copy(alpha = PANEL_TINT_A
 internal val CasaColors.controlFill: Color get() = shade.copy(alpha = CONTROL_FILL_ALPHA)
 internal val CasaColors.backdropShade: Color get() = mix(background, shade, BACKDROP_SHADE_DARKENING)
 internal val CasaColors.neutralTop: Color get() = mix(surface, text.copy(alpha = 1f), NEUTRAL_TOP_LIGHTENING)
+
+private fun inAccentHue(accent: Int, tone: Double): Color = Hct.fromInt(accent).let { Color(Hct.from(it.hue, it.chroma, tone).toInt()) }
 
 /* In sRGB, as the tokens these replace were picked; Compose's `lerp` mixes in Oklab. */
 private fun mix(from: Color, to: Color, fraction: Float) = Color(

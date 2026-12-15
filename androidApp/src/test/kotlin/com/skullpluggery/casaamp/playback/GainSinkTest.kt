@@ -78,7 +78,7 @@ class GainSinkTest {
 
     @Test
     fun fullGainIsBitExact() {
-        val handle = sink.open(SinkFormat(48000, 2, 16))
+        val handle = sink.open(SinkFormat(48000, 1, 16))
         handle.write(pcm16, 0, 6)
         assertEquals(pcm16.toList(), delegate.handle.writes.single().bytes)
     }
@@ -88,10 +88,10 @@ class GainSinkTest {
         gain.value = 0.25f
         val handle = sink.open(SinkFormat(48000, 2, 16))
         handle.write(pcm16, 2, 4)
-        handle.write(pcm16, 0, 2)
+        handle.write(pcm16, 0, 4)
         val (first, second) = delegate.handle.writes
         assertNear(listOf(250, -250), first.samples16())
-        assertNear(listOf(4), second.samples16())
+        assertNear(listOf(4, 250), second.samples16())
         assertSame(first.buffer, second.buffer)
         assertEquals(0, second.offset)
         assertContentEquals(byteArrayOf(0x10, 0x00, 0xe8.toByte(), 0x03, 0x18, 0xfc.toByte()), pcm16)
@@ -147,6 +147,46 @@ class GainSinkTest {
         assertEquals(SinkFormat(48000, 2, 16), delegate.opened)
         handle.write(pcm16, 0, 6)
         assertSame(pcm16, delegate.handle.writes.single().buffer)
+    }
+
+    @Test
+    fun aWriteEndingInsideAFrameKeepsTheRestForTheNextWrite() {
+        val handle = sink.open(SinkFormat(48000, 2, 16))
+        val pcm = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
+        assertEquals(6, handle.write(pcm, 0, 6))
+        assertEquals(2, handle.write(pcm, 6, 2))
+        assertEquals(listOf(4, 4), delegate.handle.writes.map { it.length })
+        assertEquals(pcm.toList(), delegate.handle.writes.flatMap { it.bytes })
+    }
+
+    @Test
+    fun aSplitFrameIsScaledOnceItIsWhole() {
+        gain.value = 0.5f
+        val handle = sink.open(SinkFormat(48000, 2, 16))
+        val pcm = byteArrayOf(0xe8.toByte(), 0x03, 0xe8.toByte(), 0x03, 0xe8.toByte(), 0x03, 0xe8.toByte(), 0x03)
+        assertEquals(3, handle.write(pcm, 0, 3))
+        assertEquals(emptyList(), delegate.handle.writes)
+        assertEquals(5, handle.write(pcm, 3, 5))
+        assertNear(listOf(500, 500, 500, 500), delegate.handle.writes.flatMap { it.samples16() })
+    }
+
+    @Test
+    fun aSplit24BitFrameIsReducedOnceItIsWhole() {
+        val handle = GainSink(delegate, gain, reduceTo16Bit = { true }).open(SinkFormat(48000, 2, 24))
+        val pcm24 = byteArrayOf(0x00, 0x10, 0x00, 0x00, 0xf0.toByte(), 0xff.toByte(), 0x00, 0x20, 0x00, 0x00, 0xe0.toByte(), 0xff.toByte())
+        assertEquals(9, handle.write(pcm24, 0, 9))
+        assertEquals(3, handle.write(pcm24, 9, 3))
+        assertNear(listOf(16, -16, 32, -32), delegate.handle.writes.flatMap { it.samples16() })
+    }
+
+    @Test
+    fun aFlushDropsAHalfWrittenFrame() {
+        val handle = sink.open(SinkFormat(48000, 2, 16))
+        handle.write(byteArrayOf(9, 9), 0, 2)
+        handle.flush()
+        val pcm = byteArrayOf(1, 2, 3, 4)
+        handle.write(pcm, 0, 4)
+        assertEquals(pcm.toList(), delegate.handle.writes.single().bytes)
     }
 
     @Test

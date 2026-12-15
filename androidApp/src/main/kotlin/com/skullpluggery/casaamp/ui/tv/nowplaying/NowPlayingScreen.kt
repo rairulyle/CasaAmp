@@ -132,7 +132,8 @@ fun NowPlayingScreen(
     BackHandler { if (controls.visible) controls.hide() else onBack() }
     InitialFocusEffect { screenFocus.requestFocus() }
     LaunchedEffect(panelOpen) { controls.hold(panelOpen) }
-    LaunchedEffect(controls.visible) {
+    // A theme change while the controls show replaces the focused control with the other arrangement's.
+    LaunchedEffect(controls.visible, vinyl) {
         when {
             !controls.visible -> screenFocus.requestFocus()
             track == null -> speakerFocus.requestFocus()

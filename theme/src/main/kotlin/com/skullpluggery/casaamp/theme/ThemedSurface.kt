@@ -184,7 +184,7 @@ private class FadeNode(var inPanel: Boolean, var block: FadeScope.() -> Unit) : 
 private fun ThemedSurfacePreview() {
     CasaThemePreview(Themes.default) {
         Box(modifier = Modifier.fillMaxSize()) {
-            ThemedBackdrop(browsing = false, drifting = false)
+            ThemedBackdrop(browsing = false)
             Row(modifier = Modifier.fillMaxSize()) {
                 Spacer(modifier = Modifier.weight(1f))
                 ThemedSurface(SurfaceKind.PANEL, modifier = Modifier.weight(0.7f).padding(vertical = CasaSpace.edgeVertical)) {

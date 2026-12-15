@@ -13,13 +13,4 @@ class BackgroundDimTest {
             assertTrue(backdropBrowsing(it))
         }
     }
-
-    @Test
-    fun driftsOnlyOnNowPlayingWithNoPanel() {
-        assertTrue(backgroundDrifts(Destination.NowPlaying, panelOpen = false))
-        assertFalse(backgroundDrifts(Destination.NowPlaying, panelOpen = true))
-        listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Settings, null).forEach {
-            assertFalse(backgroundDrifts(it, panelOpen = false))
-        }
-    }
 }

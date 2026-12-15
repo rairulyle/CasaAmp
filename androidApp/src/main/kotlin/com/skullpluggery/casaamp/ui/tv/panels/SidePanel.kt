@@ -156,7 +156,7 @@ private fun SidePanelPreview() {
     CasaThemePreview {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
-                ThemedBackdrop(browsing = false, drifting = false)
+                ThemedBackdrop(browsing = false)
                 SidePanel(visible = true, title = "Queue", subtitle = "14 items", onClose = {}) {
                     PanelMessage(text = "The queue is empty.", focus = remember { FocusRequester() })
                 }

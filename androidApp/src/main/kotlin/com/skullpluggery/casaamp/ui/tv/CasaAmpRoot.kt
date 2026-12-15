@@ -158,7 +158,7 @@ private fun SignedInRoot() {
     // The one backdrop behind every signed-in screen: frames, screens and the rail draw none of their own.
     Box(modifier = Modifier.fillMaxSize()) {
         val top = backStack.lastOrNull()
-        ThemedBackdrop(browsing = backdropBrowsing(top), drifting = backgroundDrifts(top, panelOpen = panel != null))
+        ThemedBackdrop(browsing = backdropBrowsing(top))
         SignedInNavigation(backStack, playback, lyrics, panelOpen = panel != null, openPanel = openPanel)
         QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
         SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
@@ -167,9 +167,6 @@ private fun SignedInRoot() {
 
 internal fun backdropBrowsing(top: NavKey?): Boolean = top != Destination.NowPlaying
 
-/* Drifting redraws the screen, so it is asked for only where the artwork is the point: now playing, with no
-   panel over it. */
-internal fun backgroundDrifts(top: NavKey?, panelOpen: Boolean): Boolean = top == Destination.NowPlaying && !panelOpen
 
 @Composable
 private fun SignedInNavigation(

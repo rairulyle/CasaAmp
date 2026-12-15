@@ -15,11 +15,11 @@ import io.music_assistant.sendspin.android.sendspinAudioDispatcher
 import io.music_assistant.sendspin.api.DeviceInfo
 import io.music_assistant.sendspin.api.LocalPlayerConfig
 import io.music_assistant.sendspin.api.SendspinDeps
-import io.music_assistant.sendspin.api.SendspinPlayer as SendspinPlayerApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import io.music_assistant.sendspin.api.SendspinPlayer as SendspinPlayerApi
 
 private const val NAME_KEY = "speaker_name"
 private const val PAIR_COMMAND = "sendspin/pair_web_player"

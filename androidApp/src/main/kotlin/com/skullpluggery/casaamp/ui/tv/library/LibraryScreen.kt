@@ -265,7 +265,7 @@ private fun rememberPagedItems(
     val memory = rememberFocusMemory()
     val lastItemFocus = remember { FocusRequester() }
     val count = page.items.size
-    LaunchedEffect(count, page.endReached, page.failed) {
+    LaunchedEffect(page.offset, page.endReached, page.failed) {
         if (page.endReached || page.failed) return@LaunchedEffect
         snapshotFlow(lastVisible).first { it >= count - LOAD_AHEAD }
         onLoadMore()

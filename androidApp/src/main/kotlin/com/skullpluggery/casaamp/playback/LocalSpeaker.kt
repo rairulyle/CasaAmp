@@ -1,0 +1,202 @@
+package com.skullpluggery.casaamp.playback
+
+import androidx.annotation.StringRes
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.server.ServerAddress
+import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.isServerSupported
+import io.music_assistant.sendspin.api.AudioPhase
+import io.music_assistant.sendspin.api.Endpoint
+import io.music_assistant.sendspin.api.FailureCause
+import io.music_assistant.sendspin.api.LocalPlayerConfig
+import io.music_assistant.sendspin.api.PlayerEvent
+import io.music_assistant.sendspin.api.PlayerState
+import io.music_assistant.sendspin.api.SendspinPlayer
+import io.music_assistant.sendspin.api.StopCause
+import io.music_assistant.sendspin.api.VolumeControl
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
+
+sealed interface LocalSpeakerStatus {
+    data object Off : LocalSpeakerStatus
+    data object Connecting : LocalSpeakerStatus
+    data class Ready(val playerId: String) : LocalSpeakerStatus
+    data class Unavailable(@StringRes val reason: Int) : LocalSpeakerStatus
+}
+
+/* The server lists a new player a moment after the player connects, so the list is fetched again
+   at 1, 3 and 7 seconds until it shows up. */
+private val listingRetryDelays = listOf(1.seconds, 2.seconds, 4.seconds)
+private val disableWait = 1.seconds
+
+@StringRes
+private fun reasonFor(cause: FailureCause): Int = when (cause) {
+    FailureCause.Unauthorized, FailureCause.Unpaired -> R.string.speaker_not_accepted
+    FailureCause.ServerRejected, FailureCause.IncompatibleProtocol -> R.string.speaker_server_incompatible
+    FailureCause.SetupFailed -> R.string.speaker_audio_failed
+}
+
+private fun statusOf(state: PlayerState): LocalSpeakerStatus = when (state) {
+    PlayerState.Disabled -> LocalSpeakerStatus.Off
+    is PlayerState.Connecting, is PlayerState.Reconnecting -> LocalSpeakerStatus.Connecting
+    is PlayerState.Connected -> LocalSpeakerStatus.Ready(state.playerId)
+    is PlayerState.Failed -> LocalSpeakerStatus.Unavailable(reasonFor(state.cause))
+}
+
+private fun isPlaying(state: PlayerState): Boolean = when (state) {
+    is PlayerState.Connected -> state.audio.phase == AudioPhase.Playing
+    is PlayerState.Reconnecting -> state.audio.phase == AudioPhase.Playing
+    else -> false
+}
+
+class LocalSpeaker(
+    session: StateFlow<SessionState>,
+    private val token: () -> String?,
+    private val isListed: (playerId: String) -> Boolean,
+    private val setOwnPlayerId: (String) -> Unit,
+    private val refreshPlayers: suspend () -> Unit,
+    private val pauseOwn: suspend () -> Unit,
+    private val resumeOwn: suspend () -> Unit,
+    private val volume: VolumeControl,
+    private val probe: QualityProbe,
+    name: () -> String,
+    private val sdkInt: Int,
+    private val outputMaxSampleRate: () -> Int,
+    scope: CoroutineScope,
+    playerFactory: (config: StateFlow<LocalPlayerConfig?>, scope: CoroutineScope) -> SendspinPlayer,
+) {
+    private val config = MutableStateFlow<LocalPlayerConfig?>(null)
+    private val player = playerFactory(config.asStateFlow(), scope)
+    private val wanted = MutableStateFlow(false)
+    private val retries = MutableStateFlow(0)
+    private val serverUnsupported = MutableStateFlow(false)
+    private var endpoint: Endpoint.WebSocket? = null
+    private var pausedForFocus = false
+
+    val status: StateFlow<LocalSpeakerStatus> = combine(player.state, serverUnsupported) { state, unsupported ->
+        if (unsupported) LocalSpeakerStatus.Unavailable(R.string.speaker_server_incompatible) else statusOf(state)
+    }.stateIn(scope, SharingStarted.Eagerly, LocalSpeakerStatus.Off)
+
+    val quality: StateFlow<StreamQuality?> = probe.quality
+
+    val isPlaying: StateFlow<Boolean> = player.state.map(::isPlaying).stateIn(scope, SharingStarted.Eagerly, false)
+
+    val name: StateFlow<String> = MutableStateFlow(name()).asStateFlow()
+
+    init {
+        scope.launch {
+            combine(session, wanted, retries) { state, isWanted, _ -> state to isWanted }.collectLatest { (state, isWanted) ->
+                apply(state, isWanted)
+            }
+        }
+        scope.launch {
+            player.state.map { (it as? PlayerState.Connected)?.playerId }.distinctUntilChanged().collectLatest { playerId ->
+                if (playerId != null) announce(playerId)
+            }
+        }
+        scope.launch { player.events.collect(::handle) }
+    }
+
+    fun setWanted(wanted: Boolean) {
+        this.wanted.value = wanted
+    }
+
+    fun checkConnection() {
+        if (player.state.value is PlayerState.Failed) retries.update { it + 1 } else player.checkConnection()
+    }
+
+    private suspend fun apply(state: SessionState, isWanted: Boolean) {
+        when (state) {
+            is SessionState.SignedOut -> {
+                endpoint = null
+                serverUnsupported.value = false
+                config.value = null
+            }
+            is SessionState.Connecting -> if (!isWanted) config.value = null
+            is SessionState.Ready -> {
+                val supported = isServerSupported(state.server)
+                serverUnsupported.value = !supported
+                val inputs = if (supported && isWanted) inputsFor(state) else null
+                if (inputs == null) {
+                    config.value = null
+                    return
+                }
+                val next = endpointFor(inputs, endpoint).also { endpoint = it }.let { buildConfig(inputs, it, volume) }
+                if (player.state.value is PlayerState.Failed) restartWith(next) else config.value = next
+            }
+        }
+    }
+
+    private fun inputsFor(state: SessionState.Ready): SpeakerInputs? {
+        val url = ServerAddress.parse(state.baseUrl)?.sendspinUrl ?: return null
+        val token = token() ?: return null
+        return SpeakerInputs(url, token, state.server.serverVersion, name.value, sdkInt, outputMaxSampleRate())
+    }
+
+    /* A failed player only leaves that state when it sees its config go away and come back, so the
+       null must reach it before the config is set again. */
+    private suspend fun restartWith(next: LocalPlayerConfig) {
+        if (config.value != null) {
+            config.value = null
+            withTimeoutOrNull(disableWait) { player.state.first { it == PlayerState.Disabled } }
+        }
+        config.value = next
+    }
+
+    private suspend fun announce(playerId: String) {
+        setOwnPlayerId(playerId)
+        attempt(refreshPlayers)
+        listingRetryDelays.forEach { wait ->
+            delay(wait)
+            if (isListed(playerId)) return
+            attempt(refreshPlayers)
+        }
+    }
+
+    private suspend fun handle(event: PlayerEvent) {
+        when (event) {
+            PlayerEvent.ServerRefreshNeeded -> attempt(refreshPlayers)
+            is PlayerEvent.StreamStartedWhileHeld -> attempt(pauseOwn)
+            PlayerEvent.FocusRegained -> if (pausedForFocus) {
+                pausedForFocus = false
+                attempt(resumeOwn)
+            }
+            is PlayerEvent.PlaybackStopped -> {
+                probe.clear()
+                when (event.cause) {
+                    StopCause.FocusLost -> {
+                        pausedForFocus = true
+                        attempt(pauseOwn)
+                    }
+                    StopCause.Starved, StopCause.SinkFailed -> attempt(pauseOwn)
+                    StopCause.ServerEnded, StopCause.Cleared, StopCause.Disabled -> Unit
+                }
+            }
+            is PlayerEvent.PlaybackStarted, is PlayerEvent.Warning -> Unit
+        }
+    }
+
+    private suspend fun attempt(action: suspend () -> Unit) {
+        try {
+            action()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+}

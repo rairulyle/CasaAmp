@@ -114,6 +114,9 @@
     <string name="speaker_ungroup">Ungroup</string>
     <string name="speaker_muted">Muted</string>
     <string name="speaker_move_here">Move music here</string>
+    <string name="speaker_not_accepted">Music Assistant didn\'t accept this TV as a speaker.</string>
+    <string name="speaker_server_incompatible">This server\'s version doesn\'t work with this TV\'s speaker.</string>
+    <string name="speaker_audio_failed">This TV\'s audio couldn\'t be set up.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_server">Server</string>
     <string name="settings_version">Version</string>

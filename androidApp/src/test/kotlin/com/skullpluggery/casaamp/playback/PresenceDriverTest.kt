@@ -76,11 +76,26 @@ class PresenceDriverTest {
         h.foreground.value = false
         advanceTimeBy(300_000)
         h.isPlaying.value = false
+        advanceTimeBy(5_001)
         assertEquals(present, h.presence)
-        advanceTimeBy(59_999)
+        advanceTimeBy(54_998)
         assertEquals(present, h.presence)
         advanceTimeBy(2)
         assertEquals(absent, h.presence)
+    }
+
+    @Test
+    fun aBriefGapInPlaybackKeepsTheService() = test { h ->
+        h.foreground.value = true
+        h.isPlaying.value = true
+        h.isPlaying.value = false
+        advanceTimeBy(4_999)
+        assertEquals(playing, h.presence)
+        h.isPlaying.value = true
+        assertEquals(1, h.starts)
+        h.isPlaying.value = false
+        advanceTimeBy(5_001)
+        assertEquals(present, h.presence)
     }
 
     @Test

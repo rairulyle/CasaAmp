@@ -30,6 +30,7 @@ private const val LIGHTEST_COLOURFUL_TONE = 97.0
 private const val CHROMA_CAP = 40.0
 private const val HUE_REACH = 15.0
 private const val MEANINGFUL_SHARE = 0.02
+private const val NEUTRAL_SEED = 0xFF808080.toInt()
 
 private class Cluster(val argb: Int, val share: Double) {
     val hct: Hct = Hct.fromInt(argb)
@@ -49,7 +50,8 @@ internal fun seedOf(pixels: IntArray): Int {
         .map { centre -> colourful.filter { hueDistance(it.hct.hue, centre.hct.hue) <= HUE_REACH } }
         .maxByOrNull { members -> members.sumOf { it.weight } }
     return family?.takeIf { members -> members.sumOf { it.share } >= MEANINGFUL_SHARE }?.maxBy { it.weight }?.argb
-        ?: clusters.maxBy { it.share }.hct.let { Hct.from(it.hue, 0.0, it.tone).toInt() }
+        ?: clusters.maxByOrNull { it.share }?.hct?.let { Hct.from(it.hue, 0.0, it.tone).toInt() }
+        ?: NEUTRAL_SEED
 }
 
 private fun hueDistance(a: Double, b: Double) = abs(a - b).let { minOf(it, 360 - it) }

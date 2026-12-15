@@ -15,4 +15,4 @@ dependencyResolutionManagement {
     }
 }
 
-include(":core", ":androidApp")
+include(":core", ":androidApp", ":sendspin-kmp")

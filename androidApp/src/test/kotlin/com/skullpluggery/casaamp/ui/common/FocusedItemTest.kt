@@ -49,7 +49,7 @@ class FocusedItemTest {
     }
 
     private fun FocusedItem.shownAfterReady(): Hero? {
-        target.value?.let(::ready)
+        target.value?.let { ready(it.largeArt) }
         return shown.value
     }
 
@@ -84,7 +84,9 @@ class FocusedItemTest {
         settle()
         assertEquals("B", hero.target.value?.name)
         assertEquals("A", hero.shown.value?.name)
-        hero.ready(hero.target.value!!.copy(key = "stale"))
+        hero.ready("A@512")
+        assertEquals("A", hero.shown.value?.name)
+        hero.ready("elsewhere@512")
         assertEquals("A", hero.shown.value?.name)
         assertEquals("B", hero.shownAfterReady()?.name)
     }

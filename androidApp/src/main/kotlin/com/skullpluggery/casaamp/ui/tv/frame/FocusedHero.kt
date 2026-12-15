@@ -53,7 +53,7 @@ val LocalHero = staticCompositionLocalOf<() -> Hero?> { { null } }
    scroll there redraws it without recomposing. Kept composed on other screens, undrawn, so coming back
    shows it at once. */
 @Composable
-fun FocusedHeroImage(target: Hero?, visible: Boolean, onShown: (Hero) -> Unit) {
+fun FocusedHeroImage(target: Hero?, visible: Boolean, onShown: (url: String) -> Unit) {
     val frame = LocalFrame.current
     Box(
         modifier = Modifier.fillMaxSize().drawnWithAlpha { if (visible) frame.contentScroll?.target?.firstItemShown ?: 1f else 0f },
@@ -61,7 +61,7 @@ fun FocusedHeroImage(target: Hero?, visible: Boolean, onShown: (Hero) -> Unit) {
         target?.let { hero ->
             HeroArt(
                 artUrl = hero.largeArt,
-                onShown = { onShown(hero) },
+                onShown = onShown,
                 modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT),
             )
         }

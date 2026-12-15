@@ -84,9 +84,10 @@ internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: B
 
 /* The focused item's artwork behind a browse screen, fading to nothing toward the left and the bottom, baked
    into the image as the cover's fade is: one draw, no layer. The previous image stays until the next has
-   loaded, then the two crossfade as the backdrop does (at once with reduce effects); `onShown` follows. */
+   loaded, then the two crossfade as the backdrop does (at once with reduce effects). `onShown` gets the url
+   of the image that has just loaded. */
 @Composable
-fun HeroArt(artUrl: String, onShown: () -> Unit, modifier: Modifier = Modifier) {
+fun HeroArt(artUrl: String, onShown: (url: String) -> Unit, modifier: Modifier = Modifier) {
     val crossfade = if (LocalEffects.current.motion) CROSSFADE_MILLIS else 0
     HeldArtwork(url = artUrl, fade = CoverFade(FadeShape.HERO), crossfadeMillis = crossfade, onShown = onShown, modifier = modifier)
 }
@@ -101,7 +102,7 @@ internal fun HeldArtwork(
     modifier: Modifier = Modifier,
     fade: CoverFade? = null,
     crossfadeMillis: Int = DEFAULT_CROSSFADE_MILLIS,
-    onShown: () -> Unit = {},
+    onShown: (url: String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val held = remember { mutableStateMapOf<CoverFade?, Held<MemoryCache.Key>>() }
@@ -115,15 +116,22 @@ internal fun HeldArtwork(
         contentDescription = null,
         contentScale = ContentScale.Crop,
         onSuccess = { result ->
-            result.result.memoryCacheKey?.let { held[fade] = Held(url, it) }
-            lastFade = fade
-            onShown()
+            val loaded = result.result.request.data
+            if (successFor(loaded, url)) {
+                result.result.memoryCacheKey?.let { held[fade] = Held(url, it) }
+                lastFade = fade
+                onShown(url)
+            }
         },
         modifier = modifier,
     )
 }
 
 internal class Held<K>(val url: String, val key: K)
+
+/* A request replaced before it finished can still report success; only the image asked for now counts, or a
+   new url would be held, and reported shown, with the old image. */
+internal fun successFor(loaded: Any?, asked: String): Boolean = loaded == asked
 
 /* The image to hold while `url` loads with `fade`: this fade's last image if it shows the same track (the
    arrangement changed back), or if this fade was the last one shown (the track changed). Otherwise nothing. */

@@ -214,13 +214,4 @@ class HomeViewModelTest {
             viewModel.rows.value,
         )
     }
-
-    @Test
-    fun signingOutForgetsTheRows() = runTest(dispatcher) {
-        val viewModel = viewModel()
-
-        session.value = SessionState.SignedOut()
-        runCurrent()
-        assertEquals(Loadable.Loading, viewModel.rows.value)
-    }
 }

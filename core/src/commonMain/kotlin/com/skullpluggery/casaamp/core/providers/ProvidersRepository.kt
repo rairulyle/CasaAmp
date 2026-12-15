@@ -1,0 +1,91 @@
+package com.skullpluggery.casaamp.core.providers
+
+import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.model.decodeList
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+private data class ProviderInstance(
+    @SerialName("instance_id") val instanceId: String,
+    val domain: String = "",
+    val name: String = "",
+)
+
+/* A domain names a provider only while one instance of it is loaded; two Tidal accounts have two names. */
+data class ProviderNames(private val byInstance: Map<String, String>, private val byDomain: Map<String, String>) {
+    fun nameOf(instanceOrDomain: String): String? = byInstance[instanceOrDomain] ?: byDomain[instanceOrDomain]
+
+    companion object {
+        val NONE = ProviderNames(emptyMap(), emptyMap())
+    }
+}
+
+private fun namesOf(providers: List<ProviderInstance>): ProviderNames {
+    val named = providers.filter { it.name.isNotBlank() }
+    return ProviderNames(
+        byInstance = named.associate { it.instanceId to it.name },
+        byDomain = named.groupBy { it.domain }.filterValues { it.size == 1 }.mapValues { (_, only) -> only.single().name },
+    )
+}
+
+private sealed interface Wanted {
+    data class Load(val seq: Int) : Wanted
+    data object Forget : Wanted
+}
+
+class ProvidersRepository(
+    private val client: MaClient,
+    session: MaSession,
+    scope: CoroutineScope,
+    private val decoding: CoroutineDispatcher = Dispatchers.Default,
+) {
+    private val _names = MutableStateFlow(ProviderNames.NONE)
+    val names: StateFlow<ProviderNames> = _names.asStateFlow()
+
+    init {
+        scope.launch {
+            session.state
+                .mapNotNull { state ->
+                    when (state) {
+                        is SessionState.Ready -> Wanted.Load(state.seq)
+                        is SessionState.SignedOut -> Wanted.Forget
+                        is SessionState.Connecting -> null
+                    }
+                }
+                .distinctUntilChanged()
+                .collectLatest { wanted ->
+                    when (wanted) {
+                        is Wanted.Load -> load()
+                        Wanted.Forget -> _names.value = ProviderNames.NONE
+                    }
+                }
+        }
+    }
+
+    private suspend fun load() {
+        val reply = try {
+            client.call("providers")
+        } catch (_: MaException) {
+            return
+        } catch (_: NotConnectedException) {
+            return
+        }
+        _names.value = withContext(decoding) { namesOf(decodeList(reply)) }
+    }
+}

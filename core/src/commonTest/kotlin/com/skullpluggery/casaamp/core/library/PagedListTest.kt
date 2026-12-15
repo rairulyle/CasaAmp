@@ -27,7 +27,7 @@ class PagedListTest {
         paged.loadMore()
         assertEquals(listOf(0, 1, 2), paged.state.value.items)
         paged.loadMore()
-        assertEquals(PagedList.State((0..5).toList()), paged.state.value)
+        assertEquals(PagedList.State((0..5).toList(), offset = 6), paged.state.value)
         assertEquals(listOf(0 to 3, 3 to 3), requests)
     }
 
@@ -35,7 +35,7 @@ class PagedListTest {
         val paged = pagedOf(total = 5)
         paged.loadMore()
         paged.loadMore()
-        assertEquals(PagedList.State((0..4).toList(), endReached = true), paged.state.value)
+        assertEquals(PagedList.State((0..4).toList(), endReached = true, offset = 5), paged.state.value)
     }
 
     @Test fun emptyFirstPageEndsWithNoItems() = runTest {
@@ -57,7 +57,7 @@ class PagedListTest {
         gate.complete(Unit)
         runCurrent()
         assertEquals(listOf(0 to 3), requests)
-        assertEquals(PagedList.State(listOf(1, 2, 3)), paged.state.value)
+        assertEquals(PagedList.State(listOf(1, 2, 3), offset = 3), paged.state.value)
     }
 
     @Test fun cancelledLoadLeavesTheListUsable() = runTest {
@@ -75,7 +75,7 @@ class PagedListTest {
         assertFalse(paged.state.value.loading)
         gate.complete(Unit)
         paged.loadMore()
-        assertEquals(PagedList.State(listOf(0, 1, 2)), paged.state.value)
+        assertEquals(PagedList.State(listOf(0, 1, 2), offset = 3), paged.state.value)
         assertEquals(listOf(0 to 3, 0 to 3), requests)
     }
 
@@ -89,10 +89,10 @@ class PagedListTest {
         paged.loadMore()
         failing = true
         paged.loadMore()
-        assertEquals(PagedList.State(listOf(0, 1, 2), failed = true), paged.state.value)
+        assertEquals(PagedList.State(listOf(0, 1, 2), failed = true, offset = 3), paged.state.value)
         failing = false
         paged.loadMore()
-        assertEquals(PagedList.State((0..5).toList()), paged.state.value)
+        assertEquals(PagedList.State((0..5).toList(), offset = 6), paged.state.value)
         assertEquals(listOf(0 to 3, 3 to 3, 3 to 3), requests)
     }
 
@@ -112,9 +112,9 @@ class PagedListTest {
             if (offset == 0) pageOf(listOf(0, 2), rawSize = 3) else pageOf(listOf(3))
         }
         paged.loadMore()
-        assertEquals(PagedList.State(listOf(0, 2)), paged.state.value)
+        assertEquals(PagedList.State(listOf(0, 2), offset = 3), paged.state.value)
         paged.loadMore()
-        assertEquals(PagedList.State(listOf(0, 2, 3), endReached = true), paged.state.value)
+        assertEquals(PagedList.State(listOf(0, 2, 3), endReached = true, offset = 4), paged.state.value)
     }
 
     @Test fun offsetsFollowTheRawReplySize() = runTest {
@@ -125,7 +125,23 @@ class PagedListTest {
         }
         repeat(3) { paged.loadMore() }
         assertEquals(listOf(0 to 3, 3 to 3, 6 to 3), requests)
-        assertEquals(PagedList.State(listOf(0, 2, 4, 6), endReached = true), paged.state.value)
+        assertEquals(PagedList.State(listOf(0, 2, 4, 6), endReached = true, offset = 8), paged.state.value)
+    }
+
+    @Test fun aPageThatAddsNothingNewStillChangesTheState() = runTest {
+        val paged = PagedList(3, keyOf = { it }) { offset, _ ->
+            requests += offset to 3
+            if (offset == 3) pageOf(listOf(0, 1, 2)) else pageOf((offset until offset + 3).toList())
+        }
+        paged.loadMore()
+        val before = paged.state.value
+        paged.loadMore()
+        assertEquals(before.items, paged.state.value.items)
+        assertFalse(paged.state.value.endReached)
+        assertEquals(6, paged.state.value.offset)
+        assertTrue(before != paged.state.value)
+        paged.loadMore()
+        assertEquals(listOf(0 to 3, 3 to 3, 6 to 3), requests)
     }
 
     @Test fun anItemRepeatedOnALaterPageIsKeptOnce() = runTest {
@@ -134,6 +150,6 @@ class PagedListTest {
         }
         paged.loadMore()
         paged.loadMore()
-        assertEquals(PagedList.State(listOf(0, 1, 2, 3), endReached = true), paged.state.value)
+        assertEquals(PagedList.State(listOf(0, 1, 2, 3), endReached = true, offset = 5), paged.state.value)
     }
 }

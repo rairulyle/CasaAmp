@@ -31,14 +31,14 @@ flowchart LR
 
 `CasaTheme` wraps the whole app. It loads the current track's artwork once per track at 80 px, off the main thread. That one load gives the soft image behind the screens, the brightness behind now playing's title, and, for a theme whose palette follows the artwork, that palette itself.
 
-The chosen theme is stored as its id in the preference `theme`. An id the app does not know draws the default theme, Glass. In debug builds the id can be set from a computer: `adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme material-you` (see "Debug switches" in `docs/dev-server.md`). Changing the theme keeps the screen, the back stack, open panels and the loaded artwork. Focus stays where it was, with one exception: on now playing with the controls shown, a change between the cover and the record replaces the arrangement, so focus moves to the new arrangement's play button. With a panel open, focus stays in the panel, and closing it returns focus to the button that opened it, in whichever arrangement is shown.
+The viewer chooses a theme in Settings, on the Theme row: OK opens the list of `Themes.all` in place, and choosing one applies it at once. The choice is stored as the theme's id in the preference `theme`. An id the app does not know draws the default theme, Glass, and Settings shows Glass as current. For scripted runs, debug builds can also set the id from a computer: `adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme material-you` (see "Debug switches" in `docs/dev-server.md`). Changing the theme keeps the screen, the back stack, open panels and the loaded artwork. Focus stays where it was, with one exception: on now playing with the controls shown, a change between the cover and the record replaces the arrangement, so focus moves to the new arrangement's play button. With a panel open, focus stays in the panel, and closing it returns focus to the button that opened it, in whichever arrangement is shown.
 
 ## The fields of a theme
 
 | Field | Allowed values | What it changes on screen |
 |---|---|---|
 | `id` | lower-case text, unique in `Themes.all` | Nothing visible. It is what the app stores to remember the choice. |
-| `name` | text | The theme's name for people. Nothing on screen shows it yet; the list of themes in Settings will. |
+| `name` | text | The theme's name for people, on the Theme row in Settings and in its list of themes. |
 | `palette` | `ThemePalette.Fixed(colors)` or `ThemePalette.FromArtwork(fallbackSeed)` | Every colour role (see "Colour roles"). |
 | `surface` | `SurfaceStyle.GLASS`, `SurfaceStyle.TONAL` | Side panels, the open side rail, the mini-player and the now-playing buttons, and the fill of every button, chip and placeholder. |
 | `backdrop` | `BackdropStyle.ARTWORK`, `BackdropStyle.TONAL` | What sits behind every signed-in screen. |
@@ -182,9 +182,9 @@ Android TV has no wallpaper colours to follow, so the palette follows the music:
 1. Open `core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/theme/Themes.kt`.
 2. Write a `ThemeSpec` with a new lower-case `id`, a `name`, and one value for each field. To change one thing about an existing theme, start from it with `copy`, as Vinyl does.
 3. With a fixed palette, write a `ThemeColors` and check its contrast (see "Contrast"). With `FromArtwork`, choose a fallback seed; the contrast of artwork palettes is already tested.
-4. Add the spec to `Themes.all`. It then renders everywhere with no other change.
+4. Add the spec to `Themes.all`. It then renders everywhere, and is listed in Settings, with no other change. Its line in that list shows only the name until a description is added in `themeDescription` (`androidApp/.../ui/tv/settings/ThemeSetting.kt`) and `strings.xml`.
 5. Run `./gradlew :core:jvmTest :theme:testDebugUnitTest`. `ThemesTest` checks that ids are unique and lower case and that fixed palettes keep the opaque roles opaque.
-6. Look at it on the emulator with the debug switch (`--es theme <id>`): Home, an album page, now playing with the controls shown, a side panel, the open rail and the mini-player, over a very bright, a very dark and a missing artwork.
+6. Look at it on the emulator, choosing it in Settings (or with the debug switch, `--es theme <id>`): Home, an album page, now playing with the controls shown, a side panel, the open rail and the mini-player, over a very bright, a very dark and a missing artwork.
 
 Any combination of the field values works. The test `ThemeMappingTest.aFourthThemeNeedsOnlyASpec` maps a theme that combines a palette from the artwork with glass surfaces, the artwork backdrop and the record, and every role comes out set.
 

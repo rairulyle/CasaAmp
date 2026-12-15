@@ -46,4 +46,12 @@ fun lyricsOf(lrc: String?, plain: String?): Lyrics {
     return text?.let(Lyrics::Plain) ?: Lyrics.None
 }
 
-fun currentLineIndex(lines: List<LyricLine>, positionMs: Long): Int = lines.indexOfLast { it.timeMs <= positionMs }
+fun currentLineIndex(lines: List<LyricLine>, positionMs: Long): Int {
+    var low = 0
+    var high = lines.size
+    while (low < high) {
+        val middle = (low + high) ushr 1
+        if (lines[middle].timeMs <= positionMs) low = middle + 1 else high = middle
+    }
+    return low - 1
+}

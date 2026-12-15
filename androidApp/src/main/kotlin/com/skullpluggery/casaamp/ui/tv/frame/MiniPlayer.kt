@@ -225,6 +225,7 @@ internal val previewNowPlaying = NowPlaying(
     canSeek = true,
     hasQueue = true,
     audioFormat = null,
+    trackRef = null,
 )
 
 @Composable

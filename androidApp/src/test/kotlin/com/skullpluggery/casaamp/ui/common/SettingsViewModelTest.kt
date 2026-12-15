@@ -63,4 +63,23 @@ class SettingsViewModelTest {
     fun listsEveryThemeInOrder() = runTest(dispatcher) {
         assertEquals(Themes.all, viewModel().themes)
     }
+
+    @Test
+    fun showsTheStoredMatchOutput() = runTest(dispatcher) {
+        assertEquals(true, viewModel().matchOutput.value)
+        preferences.setMatchOutput(false)
+        assertEquals(false, viewModel().matchOutput.value)
+    }
+
+    @Test
+    fun togglingMatchOutputStoresIt() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.setMatchOutput(false)
+        runCurrent()
+        assertEquals(false, viewModel.matchOutput.value)
+        assertEquals(false, Preferences(settings).matchOutput.value)
+        viewModel.setMatchOutput(true)
+        runCurrent()
+        assertEquals(true, viewModel.matchOutput.value)
+    }
 }

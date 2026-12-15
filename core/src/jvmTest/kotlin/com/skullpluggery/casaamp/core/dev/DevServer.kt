@@ -223,6 +223,7 @@ class DevServer(
         val size = call.request.queryParameters["size"]?.let { it.toIntOrNull() ?: -1 } ?: 0
         if (size !in imageSizes) return call.respondText("Unsupported size $size", status = HttpStatusCode.BadRequest)
         if (!world.hasImage(id)) return call.respondText("Image not found", status = HttpStatusCode.NotFound)
+        if (musicDelayMillis > 0) delay(musicDelayMillis)
         call.response.header("Cache-Control", "max-age=31536000")
         call.response.header("Access-Control-Allow-Origin", "*")
         call.respondBytes(coverPng(id, world.cover(id), if (size == 0) ORIGINAL_IMAGE_SIZE else size), ContentType.Image.PNG)

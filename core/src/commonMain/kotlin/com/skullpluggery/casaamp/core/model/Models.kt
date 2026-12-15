@@ -49,6 +49,8 @@ data class AudioFormat(
     val channels: Int = 2,
 )
 
+data class StreamQualityInfo(val codec: String, val sampleRate: Int, val bitDepth: Int)
+
 @Serializable
 data class Metadata(
     val images: List<MediaImage> = emptyList(),

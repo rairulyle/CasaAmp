@@ -60,12 +60,18 @@ private val focusMoves = mapOf(
 )
 private val openKeyboardKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
-/* The keyboard opens only on OK so that the D-pad moves between controls without it popping up. A
-   D-pad key moves the cursor only when there is nowhere to move focus that way. A state-based text
-   field shows the keyboard only when its input session starts with showKeyboardOnFocus, and the
-   software keyboard controller cannot show it, so OK restarts the session by turning that option off
-   and back on. After a Compose upgrade, re-check on a TV that OK on a focused field opens the keyboard
-   and that moving focus with the D-pad does not.
+private fun TextFieldState.letsFocusLeave(key: Key): Boolean = when (key) {
+    Key.DirectionLeft -> selection.collapsed && selection.start == 0
+    Key.DirectionRight -> selection.collapsed && selection.start == text.length
+    else -> true
+}
+
+/* The keyboard opens only on OK so that the D-pad moves between controls without it popping up. Left
+   and Right move the cursor until it reaches that end of the text, and only then move focus. A
+   state-based text field shows the keyboard only when its input session starts with
+   showKeyboardOnFocus, and the software keyboard controller cannot show it, so OK restarts the session
+   by turning that option off and back on. After a Compose upgrade, re-check on a TV that OK on a
+   focused field opens the keyboard and that moving focus with the D-pad does not.
    With no onImeAction the keyboard's action key moves focus down; otherwise it closes the keyboard first. */
 @Composable
 fun CasaTextField(
@@ -105,7 +111,7 @@ fun CasaTextField(
         val direction = focusMoves[event.key]
         when {
             event.type != KeyEventType.KeyDown -> false
-            direction != null -> focusManager.moveFocus(direction)
+            direction != null && state.letsFocusLeave(event.key) -> focusManager.moveFocus(direction)
             event.key in openKeyboardKeys -> true.also {
                 scope.launch {
                     typing = false

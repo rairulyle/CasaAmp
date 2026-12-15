@@ -139,7 +139,10 @@ fun SearchScreen(
                 .padding(horizontal = CasaSpace.control, vertical = CasaSpace.small)
                 .widthIn(max = fieldMaxWidth)
                 .fillMaxWidth()
-                .focusProperties { down = if (canLeaveFieldDown) FocusRequester.Default else FocusRequester.Cancel }
+                .focusProperties {
+                    down = if (canLeaveFieldDown) FocusRequester.Default else FocusRequester.Cancel
+                    right = FocusRequester.Cancel
+                }
                 .onFocusChanged {
                     if (!it.hasFocus) return@onFocusChanged
                     lastArea = SearchArea.Field

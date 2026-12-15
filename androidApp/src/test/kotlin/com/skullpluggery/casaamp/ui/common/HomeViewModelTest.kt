@@ -226,4 +226,31 @@ class HomeViewModelTest {
         runCurrent()
         assertEquals(Loadable.Ready(listOf(HomeShelf(played, Loadable.Ready(listOf(album("a1")))))), viewModel.rows.value)
     }
+
+    @Test
+    fun aRowNotEnabledByDefaultAppearsOnlyWithItsItems() = runTest(dispatcher) {
+        val extra = row("most_played").copy(enabledByDefault = false)
+        library.rows = { listOf(played, extra) }
+        library.items[played] = {
+            delay(1_000)
+            listOf(album("a1"))
+        }
+        library.items[extra] = {
+            delay(2_000)
+            listOf(album("c1"))
+        }
+        val viewModel = viewModel()
+        assertEquals(Loadable.Ready(listOf(HomeShelf(played, Loadable.Loading))), viewModel.rows.value)
+
+        advanceTimeBy(2_001)
+        assertEquals(
+            Loadable.Ready(
+                listOf(
+                    HomeShelf(played, Loadable.Ready(listOf(album("a1")))),
+                    HomeShelf(extra, Loadable.Ready(listOf(album("c1")))),
+                ),
+            ),
+            viewModel.rows.value,
+        )
+    }
 }

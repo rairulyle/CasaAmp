@@ -11,6 +11,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.core.theme.ThemeColors
 import com.skullpluggery.casaamp.core.theme.ThemeShapes
 import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
@@ -37,11 +38,11 @@ internal class ThemeLook(val spec: ThemeSpec) {
     val shapes = casaShapes(spec.shapes)
 }
 
-internal fun themeColors(spec: ThemeSpec, seed: Int?): CasaColors = casaColors(spec.paletteColors(seed), spec.surface)
+internal fun themeColors(spec: ThemeSpec, fromArtwork: ThemeColors?): CasaColors = casaColors(spec.paletteColors(fromArtwork), spec.surface)
 
 /* Apart, so a palette that changes with the track recomposes only what reads colours. */
 private val LocalThemeLook = compositionLocalOf { ThemeLook(Themes.default) }
-private val LocalCasaColors = compositionLocalOf { themeColors(Themes.default, seed = null) }
+private val LocalCasaColors = compositionLocalOf { themeColors(Themes.default, fromArtwork = null) }
 
 /* The one thing glass blurs: the backdrop, painted once behind every signed-in screen. Null when nothing blurs. */
 internal val LocalBackdropSource = staticCompositionLocalOf<HazeState?> { null }
@@ -54,9 +55,9 @@ internal val LocalBackdropSource = staticCompositionLocalOf<HazeState?> { null }
 fun CasaTheme(spec: ThemeSpec, artUrl: String?, reduceEffects: Boolean, content: @Composable () -> Unit) {
     val effects = remember(reduceEffects) { effectsFor(Build.VERSION.SDK_INT, reduceEffects) }
     val artwork = rememberArtwork(artUrl)
-    val seed = paletteSeed(spec.palette, artwork)
+    val fromArtwork = artworkColors(spec.palette, artwork)
     val look = remember(spec) { ThemeLook(spec) }
-    val colors = remember(spec, seed) { themeColors(spec, seed) }
+    val colors = remember(spec, fromArtwork) { themeColors(spec, fromArtwork) }
     CompositionLocalProvider(
         LocalEffects provides effects,
         LocalThemeLook provides look,

@@ -346,6 +346,15 @@ class DevServerTest {
         val items = rows.associate { it.name to library.rowItems(it) }
         assertEquals(emptyList(), items.getValue("Recently favorited tracks"))
         val played = items.getValue("Recently played")
+        val rawPlayed = client.call(
+            "music/recommendations/items",
+            buildJsonObject {
+                put("provider", "recommendations")
+                put("item_id", "recently_played")
+            },
+        )!!.jsonArray.map { it.jsonObject.getValue("media_type").jsonPrimitive.content }
+        assertTrue("podcast" in rawPlayed, "Recently played holds a kind the app does not handle")
+        assertEquals(rawPlayed.size - 1, played.size)
         assertEquals(
             setOf(MediaType.ALBUM, MediaType.ARTIST, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO),
             played.map { it.mediaType }.toSet(),

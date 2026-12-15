@@ -59,6 +59,9 @@ internal class Track(
     override val format: Format get() = album.format
 }
 
+/* A kind CasaAmp does not browse: the real server's rows can hold podcasts, audiobooks and genres. */
+internal class Podcast(itemId: String, name: String) : LibraryItem(itemId, name, "podcast", null)
+
 internal class Radio(itemId: String, name: String, art: Art?) : Playable(itemId, name, "radio", art) {
     override val duration: Int? = null
     override val format: Format = radioFormat
@@ -133,6 +136,7 @@ internal const val RECOMMENDATIONS = "recommendations"
 private const val ALBUM_COUNT = 60
 private val albumsWithoutArt = setOf("8", "27", "52")
 private const val ARTIST_WITHOUT_ART = "18"
+private val podcast = Podcast("1", "The Kettle Hour Podcast")
 private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
 
 class DevLibrary {
@@ -163,7 +167,7 @@ class DevLibrary {
     private val rows = listOf(
         Row(
             "recently_played", "Recently played", "mdi-motion-play",
-            listOf(album("3"), artist("5"), playlist("2"), track("40"), album("12"), radio("1"), artist("7"),
+            listOf(album("3"), artist("5"), playlist("2"), track("40"), podcast, album("12"), radio("1"), artist("7"),
                 track("100"), album("33"), playlist("6")),
         ),
         Row(

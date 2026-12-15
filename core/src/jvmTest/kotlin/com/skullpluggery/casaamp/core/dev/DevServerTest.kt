@@ -10,6 +10,8 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.PagedList
+import com.skullpluggery.casaamp.core.lyrics.Lyrics
+import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
@@ -21,6 +23,7 @@ import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.server.ServerAddress
+import com.skullpluggery.casaamp.core.session.ChangeAddressResult
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
@@ -50,6 +53,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
@@ -441,7 +446,7 @@ class DevServerTest {
         assertEquals((0..tracks.size / 100).map { it * 100 }, offsets)
         assertEquals(tracks.size, tracks.map { it.itemId }.distinct().size)
         assertTrue(tracks.all { it.mediaType == MediaType.TRACK && it.album != null && it.artists.isNotEmpty() })
-        assertTrue(tracks.all { it.duration in 25..40 })
+        assertTrue(tracks.all { it.duration in 25..40 || it.itemId == LONG_TRACK_ID })
     }
 
     @Test
@@ -663,6 +668,62 @@ class DevServerTest {
         assertEquals(PlaybackState.PLAYING, queue.state)
         assertEquals(0, queue.currentIndex)
     }
+
+    @Test
+    fun lyricsSyncedPlainAndNone() = devTest {
+        signIn()
+        val lyrics = LyricsRepository(client)
+        suspend fun synced(id: String) = (lyrics.lyrics(id, "library") as Lyrics.Synced).lines
+        assertEquals(6, synced("1").size)
+        assertTrue(lyrics.lyrics("2", "library") is Lyrics.Plain)
+        assertEquals(Lyrics.None, lyrics.lyrics("3", "library"))
+        val awkward = synced("4")
+        assertEquals(awkward.sortedBy { it.timeMs }, awkward)
+        assertEquals(2, awkward.count { it.text == "Oh, the lantern keeps the time" })
+        assertEquals(2, awkward.count { it.text.isEmpty() })
+        assertEquals(750, awkward.first().timeMs)
+        assertEquals(4, synced("5").size)
+        assertEquals(4, synced("6").size)
+        assertEquals(Lyrics.Plain("Compass in a coat pocket\npointing at the bakery"), lyrics.lyrics("7", "library"))
+        assertEquals(listOf(2_000L, 5_500L, 9_250L, 13_000L), synced("8").map { it.timeMs })
+
+        val long = synced(LONG_TRACK_ID)
+        assertEquals(LONG_TRACK_SECONDS, library.item(MediaType.TRACK, LONG_TRACK_ID, "library").duration)
+        assertTrue(long.zipWithNext { a, b -> b.timeMs - a.timeMs }.all { it in 3_000..5_000 })
+        assertTrue(long.size > 45 && long.last().timeMs < LONG_TRACK_SECONDS * 1_000L)
+
+        fun metadataOf(track: JsonObject) = track.getValue("metadata").jsonObject.let { it["lyrics"] to it["lrc_lyrics"] }
+        val stored = trackJson("4")
+        assertEquals(JsonNull to JsonPrimitive(storedLyrics.getValue("4").lrc), metadataOf(stored))
+        val lookedUp = trackJson("6")
+        assertEquals(JsonNull to JsonNull, metadataOf(lookedUp))
+        val reply = client.call("metadata/get_track_lyrics", buildJsonObject { put("track", lookedUp) })!!.jsonArray
+        assertEquals(2, reply.size)
+        val nothing = client.call("metadata/get_track_lyrics", buildJsonObject { put("track", trackJson("3")) })
+        assertEquals(JsonArray(listOf(JsonNull, JsonNull)), nothing)
+    }
+
+    @Test
+    fun aSecondInstanceAcceptsTheSameToken() = devTest {
+        val second = DevServer(0).apply { start() }
+        try {
+            signIn()
+            val otherUrl = "http://127.0.0.1:${second.boundPort}"
+            assertEquals(ChangeAddressResult.Success, session.changeAddress(otherUrl))
+            assertEquals(otherUrl, (session.state.value as SessionState.Ready).baseUrl)
+            assertTrue(players.players.awaitFirst { it.isNotEmpty() }.isNotEmpty())
+        } finally {
+            second.stop()
+        }
+    }
+
+    private suspend fun trackJson(itemId: String): JsonObject = client.call(
+        "music/tracks/get",
+        buildJsonObject {
+            put("item_id", itemId)
+            put("provider_instance_id_or_domain", "library")
+        },
+    )!!.jsonObject
 
     private fun queueOf(world: DevWorld, queueId: String): PlayerQueue =
         decodeList<PlayerQueue>(world.queues()).single { it.queueId == queueId }

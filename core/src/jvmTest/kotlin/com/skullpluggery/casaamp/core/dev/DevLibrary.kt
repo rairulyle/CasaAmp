@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.dev
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.security.MessageDigest
@@ -251,6 +252,12 @@ class DevLibrary {
         }
     }
 
+    fun trackLyrics(track: JsonObject): JsonArray {
+        val itemId = (track["item_id"] as? JsonPrimitive)?.content ?: throw DevError(3, "Missing argument: track")
+        val found = storedLyrics[itemId] ?: lookedUpLyrics[itemId]
+        return JsonArray(listOf(found?.plain, found?.lrc).map(::JsonPrimitive))
+    }
+
     internal fun resolve(uri: String): List<Playable> {
         val (provider, mediaType, itemId) = uriPattern.matchEntire(uri)?.destructured
             ?: throw DevError(14, "Invalid uri: $uri")
@@ -337,7 +344,8 @@ class DevLibrary {
                 val firstDiscSize = if (album.itemId == TWO_DISC_ALBUM) count / 2 else count
                 val disc = if (number > firstDiscSize) 2 else 1
                 val trackNumber = if (disc == 2) number - firstDiscSize else number
-                Track(id, title, artist, album, disc, trackNumber, random.nextInt(25, 41), album.art?.let { Art("tracks/$id.png") })
+                val duration = random.nextInt(25, 41).let { if (id == LONG_TRACK_ID) LONG_TRACK_SECONDS else it }
+                Track(id, title, artist, album, disc, trackNumber, duration, album.art?.let { Art("tracks/$id.png") })
                     .also(album.tracks::add)
             }
         }

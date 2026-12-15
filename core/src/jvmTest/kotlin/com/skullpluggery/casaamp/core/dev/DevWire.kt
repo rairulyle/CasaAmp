@@ -303,6 +303,10 @@ private val emptyMetadataKeys = listOf(
 private fun metadataJson(item: LibraryItem) = buildJsonObject {
     emptyMetadataKeys.forEach { put(it, JsonNull) }
     putJsonArray("images") { item.art?.let { add(artJson(it)) } }
+    storedLyrics[item.itemId]?.takeIf { item is Track }?.let { lyrics ->
+        put("lyrics", lyrics.plain)
+        put("lrc_lyrics", lyrics.lrc)
+    }
 }
 
 private fun dateAdded(item: LibraryItem): String {

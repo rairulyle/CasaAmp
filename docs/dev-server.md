@@ -11,6 +11,7 @@ A fake Music Assistant 2.10.16 server for checks on the emulator, so browsing, p
 - Serves `http://127.0.0.1:8095`, bound to loopback only. The emulator reaches it as `http://10.0.2.2:8095`; enter that address on the sign-in screen.
 - Sign in with username `demo`, password `demo`. These are fixed test values, not secrets.
 - `CASAAMP_DEV_PORT=9000` picks another port.
+- A second copy can run at the same time on another port, for checking an address change: start `CASAAMP_DEV_PORT=8096 ./gradlew :core:devServer` in a second terminal while the first runs, then change the address in Settings from `http://10.0.2.2:8095` to `http://10.0.2.2:8096`. Both copies accept every token either one issued (with the same token epoch), so the change succeeds without signing in again; stopping the second copy before the check gives the "unreachable" case.
 - `CASAAMP_DEV_BIG_QUEUE=1` gives Kitchen a 1,200-item queue (the start of the 1,300-track playlist, stopped at item 641) for paging checks.
 - `CASAAMP_DEV_SLOW=1` sends every `music/*` reply 1.5 s late, to see loading states.
 - `CASAAMP_DEV_FLAKY=1` makes the items call of the second Home row ("Recently added albums") fail with error 1, to see a row drop out. The real server answers a failed row with an empty list instead; the dev library has both kinds of row (an error with this switch, and "Recently favorited tracks", which is always empty).
@@ -35,7 +36,7 @@ All names are invented.
 | Lobby Web Player | `private` and `hide_in_ui`, so the app does not list it |
 | Study Web Player | `private` but not hidden, so the app lists it |
 
-The queues hold library tracks. Tracks are 25 to 40 s long, so track changes can be watched.
+The queues hold library tracks. Tracks are 25 to 40 s long, so track changes can be watched. The one exception is track 16, Bedroom's current item: it is 4 minutes long, with dense synced lyrics, for watching the lyrics scroll.
 
 ### The library
 
@@ -50,6 +51,22 @@ Generated from a fixed seed, so every start (and every screenshot) is the same. 
 - Apart from those, every item has artwork with its own `proxy_id`, served by `/imageproxy/`.
 - Home (`music/recommendations`) has 7 rows: Recently played (a mix of every kind, plus one podcast, a kind the app leaves out), Recently added albums, Random artists, Favorite playlists, Favorite radio stations, Most played tracks (`enabled_by_default` false, so the app shows it after the default rows) and Recently favorited tracks (its items call returns an empty list).
 - The search word "quill" finds something of every kind.
+
+### Lyrics
+
+All lyric text is invented. Living Room's queue holds tracks 1 to 14 (it plays track 4); Bedroom's holds 15 to 20 (paused on track 16).
+
+| Track | `music/tracks/get` `metadata` | `metadata/get_track_lyrics` |
+|---|---|---|
+| 1 | `lrc_lyrics` with `[ti:]`, `[ar:]`, `[al:]`, `[by:]`, `[length:]` tags, and `lyrics` | the same |
+| 2 | `lyrics` only (plain, with a blank line between verses) | the same |
+| 4 | `lrc_lyrics` only: `[offset:+250]`, one- and three-digit fractions, two timestamps on one line, blank timed lines (instrumental gaps), lines out of order | the same |
+| 5 | LRC text in the plain `lyrics` field, `lrc_lyrics` null | the same |
+| 6 | neither | `[plain, lrc]` (found only by the lookup) |
+| 7 | neither | `[plain, null]` |
+| 8 | `lrc_lyrics` with `[m:ss]` and `[mm:ss:xx]` timestamps | the same |
+| 16 | `lrc_lyrics`: a line every 3 to 5 s for 4 minutes, two of them blank | the same |
+| any other | neither | `[null, null]` |
 
 ## What it imitates
 
@@ -67,14 +84,16 @@ Generated from a fixed seed, so every start (and every screenshot) is the same. 
 - Grouping: the leader's `group_members` lists its own id first; a member's `synced_to` is the leader and its `active_source` is the leader's queue.
 - Transfer moves the items, position and playing state to the target queue and clears the source.
 - Position: a playing queue's `elapsed_time_last_updated` is when it started; it moves to the next item when the current one's duration has passed.
+- `metadata/get_track_lyrics` (`track` the whole track object, answered by its `item_id`) as a 2-element array `[plain, lrc]`; lyrics in `metadata.lyrics` and `metadata.lrc_lyrics` of full tracks.
 - `GET /info` (the hello JSON) and `GET /imageproxy/<64 hex>?size=` (a PNG gradient derived from the id; 400 for a bad id or a size outside 0, 80, 160, 256, 512, 1024; 404 for an id the world does not have).
 - `current_media.image_url` points at the stream server (`http://127.0.0.1:8097/imageproxy/...`), as on a real server, so the app's rewrite to the entered address is exercised.
 
 ## What it does not imitate
 
 - Audio. Nothing plays; time just passes.
-- Every command not listed above (they get error 12), including favourites, playlist editing, browse, lyrics, podcasts and audiobooks. Playing something does not change Recently played.
+- Every command not listed above (they get error 12), including favourites, playlist editing, browse, podcasts and audiobooks. Playing something does not change Recently played.
 - Group volume commands, sleep timers, player options, Sendspin.
+- The lyrics lookup's normalising (LRC text found in the plain field is not moved to `lrc`).
 - Token expiry. Any token the dev server issued is accepted after a restart (with the same token epoch) until it is revoked, and revocations are forgotten on restart.
 - Partial replies for anything but `playlist_tracks`, the outbound queue limit and the 25 s heartbeat timing beyond Ktor's own pings.
 - Server-side search ranking and caching, shuffle-aware `add`, and the per-type default when `option` is missing.

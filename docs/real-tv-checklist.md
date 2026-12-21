@@ -37,7 +37,7 @@ adb logcat -v threadtime > casaamp-session.log
 ```
 
 - Use Git Bash. In Windows PowerShell 5.1, `>` writes UTF-16, which is hard to search; there, use `adb logcat -v threadtime | Out-File -Encoding utf8 casaamp-session.log` instead.
-- If the TV restarts or `adb` disconnects, the capture stops: start it again with `>>` instead of `>` so the file is kept.
+- If the TV restarts or `adb` disconnects, the capture stops: start it again with `>>` instead of `>` so the file is kept In PowerShell, append with `adb logcat -v threadtime | Out-File -Append -Encoding utf8 casaamp-session.log`.
 - From now on, **write down the clock time** when you start each step. The log's times match the TV's clock.
 - The lines that matter carry the tags `CasaAmp.Speaker`, `CasaAmp.Presence`, `CasaAmp.Service`, `CasaAmp.Selection` (this app's playback decisions) and `Sendspin.*` (the audio module, for example `Sendspin.ConnectionSupervisor`, `Sendspin.AudioScheduler`, `Sendspin.PairingHandler`). See them with `grep -E "CasaAmp\.|Sendspin\." casaamp-session.log`.
 - The app's own lines never contain the token or the server's address, but the module's lines and the rest of the system's log can contain the server's address. **Keep every file from this session on your own machine; do not share it.**
@@ -111,8 +111,15 @@ Do this before any Home press, with the music playing.
 1. In Music Assistant's web UI, move the TV player's volume slider down and up, and mute and unmute it.
 2. Expected: the loudness follows smoothly, without clicks or pops; CasaAmp's speaker row shows the same level. The receiver's or the TV's own volume does not move.
 3. In CasaAmp's Speakers panel, open the "This TV" row and set its volume to a level you will recognise (for example 40).
-4. Expected: the loudness changes smoothly and Music Assistant's slider follows. Step 22 checks that the level survives a restart.
+4. Expected: the loudness changes smoothly and Music Assistant's slider follows. The force-stop in step 24 (part 7) checks that the level survives a restart.
 5. Failure: clicks on every change (the gain ramp is not applied), or the receiver's volume changes (the app touched the system volume, which it must never do).
+
+Grouped with another room:
+
+6. With music playing on this TV and "This TV" selected, open the Speakers panel, open another room's row and choose Group.
+7. Expected: the other room joins and plays the same music in time with the TV; the "This TV" row and the other room's row say they are grouped; this TV's sound carries on without a gap or noise.
+8. Choose Ungroup on the other room. Expected: it stops, and this TV plays on alone.
+9. Failure: noise or a gap on this TV when the group forms or splits, or the TV drops out of the group by itself. Note the time.
 
 ## 11. Audio focus
 
@@ -221,7 +228,7 @@ The server restarts while this TV plays in the background:
 Force-stop and relaunch:
 
 7. `adb shell am force-stop com.skullpluggery.casaamp`, then open CasaAmp from the launcher.
-8. Expected: the same player in Music Assistant comes back (same name, no second "This TV" player, no new pairing), and the "This TV" row shows the volume you set in step 10.
+8. Expected: the mini-player reads "Connecting…", then "This TV", never another room first. The same player in Music Assistant comes back (same name, no second "This TV" player, no new pairing), and the "This TV" row shows the volume you set in step 10.
 9. Failure: a duplicate player appears in Music Assistant (the TV's identity was not kept), or the volume is back at 100 (the level is not stored).
 
 Sign-out while playing:

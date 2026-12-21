@@ -58,7 +58,7 @@ private val artSize = 40.dp
 private val stateIconSize = 24.dp
 private val speakerIconSize = 22.dp
 private val stateDotSize = 8.dp
-private val speakerTextMaxWidth = 140.dp
+internal val speakerTextMaxWidth = 140.dp
 
 internal val MessageTone.color: Color
     @Composable get() = when (this) {
@@ -108,6 +108,7 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, onOpen: () -> Unit, modifi
 fun SpeakerButton(speaker: Player?, playing: Boolean, @StringRes noSpeaker: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = CasaTheme.shapes.pill
     val name = speaker?.name ?: stringResource(noSpeaker)
+    val label = stringResource(barSpeakerLabel(noSpeaker))
     Surface(
         onClick = onClick,
         modifier = modifier.height(BarItemHeight).semantics { contentDescription = name },
@@ -117,13 +118,8 @@ fun SpeakerButton(speaker: Player?, playing: Boolean, @StringRes noSpeaker: Int,
         scale = CasaFocus.scale,
     ) {
         if (speaker == null) {
-            Row(
-                modifier = Modifier.height(BarItemHeight).padding(horizontal = CasaSpace.medium),
-                horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(imageVector = Icons.Rounded.Speaker, contentDescription = null, modifier = Modifier.size(speakerIconSize))
-                Text(text = name, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = speakerTextMaxWidth))
+            Box(modifier = Modifier.height(BarItemHeight).padding(horizontal = CasaSpace.medium), contentAlignment = Alignment.Center) {
+                Text(text = label, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = speakerTextMaxWidth))
             }
         } else {
             Box(modifier = Modifier.size(BarItemHeight), contentAlignment = Alignment.Center) {
@@ -144,6 +140,12 @@ fun SpeakerButton(speaker: Player?, playing: Boolean, @StringRes noSpeaker: Int,
         }
     }
 }
+
+/* The bar has room for a short label only, without the speaker glyph: why no speaker can play is in the button's
+   description, the Speakers panel and now playing. */
+@StringRes
+internal fun barSpeakerLabel(@StringRes message: Int): Int =
+    if (message == R.string.speakers_connecting) message else R.string.bar_no_speaker
 
 /* A short message about the last thing asked of the speaker; it goes by itself. */
 @Composable

@@ -97,6 +97,7 @@
     <string name="mini_nothing_playing">Nothing playing</string>
     <string name="mini_no_speakers">No speakers found</string>
     <string name="mini_no_speaker_available">No speaker available</string>
+    <string name="bar_no_speaker">No speaker</string>
     <string name="speakers_connecting">Connecting…</string>
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>

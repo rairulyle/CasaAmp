@@ -4,21 +4,31 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.library.AlbumSort
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.ReleaseSection
+import com.skullpluggery.casaamp.core.library.releaseSections
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.ProviderMapping
+import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private typealias Children = suspend (itemId: String, provider: String) -> List<MediaItem>
+
+private typealias Releases = suspend (itemId: String, provider: String, mappings: suspend () -> List<ProviderMapping>) -> List<MediaItem>
 
 private fun Destination.Item.toMediaItem() = MediaItem(
     itemId = itemId,
@@ -33,18 +43,22 @@ class ItemViewModel(
     private val destination: Destination.Item,
     private val loadItem: suspend (MediaType, String, String) -> MediaItem,
     private val albumTracks: Children,
-    private val artistAlbums: Children,
-    private val artistTracks: Children,
+    private val artistReleases: Releases,
+    private val artistTopTracks: Children,
     private val playlistTracks: Children,
+    val albumSort: StateFlow<AlbumSort>,
+    private val chooseAlbumSort: (AlbumSort) -> Unit,
     sessionState: StateFlow<SessionState>,
 ) : ViewModel() {
-    constructor(destination: Destination.Item, library: LibraryRepository, session: MaSession) : this(
+    constructor(destination: Destination.Item, library: LibraryRepository, preferences: Preferences, session: MaSession) : this(
         destination = destination,
         loadItem = library::item,
         albumTracks = library::albumTracks,
-        artistAlbums = library::artistAlbums,
-        artistTracks = library::artistTracks,
+        artistReleases = library::artistReleases,
+        artistTopTracks = library::artistTopTracks,
         playlistTracks = library::playlistTracks,
+        albumSort = preferences.albumSort,
+        chooseAlbumSort = preferences::setAlbumSort,
         sessionState = session.state,
     )
 
@@ -59,9 +73,18 @@ class ItemViewModel(
     private val _albums = MutableStateFlow<Loadable<List<MediaItem>>>(if (isArtist) Loadable.Loading else Loadable.Ready(emptyList()))
     val albums: StateFlow<Loadable<List<MediaItem>>> = _albums.asStateFlow()
 
+    /* Re-sorting never asks the server again. */
+    val releases: StateFlow<Loadable<List<ReleaseSection>>> = combine(_albums, albumSort) { albums, sort ->
+        when (albums) {
+            is Loadable.Ready -> Loadable.Ready(releaseSections(albums.value, sort))
+            Loadable.Loading -> Loadable.Loading
+            Loadable.Failed -> Loadable.Failed
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, if (isArtist) Loadable.Loading else Loadable.Ready(emptyList()))
+
     private val loadTracks: Children? = when (destination.mediaType) {
         MediaType.ALBUM -> albumTracks
-        MediaType.ARTIST -> artistTracks
+        MediaType.ARTIST -> artistTopTracks
         MediaType.PLAYLIST -> playlistTracks
         else -> null
     }
@@ -75,6 +98,8 @@ class ItemViewModel(
         if (isArtist) loadAlbums()
         viewModelScope.launch { sessionState.newConnections().collect { retry() } }
     }
+
+    fun setAlbumSort(sort: AlbumSort) = chooseAlbumSort(sort)
 
     fun retry() {
         if (!headerLoaded && headerJob?.isActive != true) loadHeader()
@@ -91,7 +116,13 @@ class ItemViewModel(
         }
     }
 
-    private fun loadAlbums() = loadInto(_albums, artistAlbums)
+    /* The provider listings need the artist's mappings, which come with the header; without it only the library's. */
+    private fun loadAlbums() = loadInto(_albums) { itemId, provider ->
+        artistReleases(itemId, provider) {
+            headerJob?.join()
+            _header.value.providerMappings
+        }
+    }
 
     private fun loadInto(target: MutableStateFlow<Loadable<List<MediaItem>>>, children: Children) {
         target.value = Loadable.Loading

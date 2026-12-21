@@ -79,6 +79,7 @@ import com.skullpluggery.casaamp.ui.common.pathSheetOf
 import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.focusRing
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val ringSize = 96.dp
 private val ringStroke = 8.dp
@@ -91,7 +92,7 @@ private const val FULL_SCORE = 100f
 fun AudioPathPanel(visible: Boolean, path: AudioPath?, onClose: () -> Unit) {
     SidePanel(visible = visible, title = stringResource(R.string.audio_path_title), onClose = onClose) {
         val first = remember { FocusRequester() }
-        LaunchedEffect(Unit) { first.requestFocus() }
+        LaunchedEffect(path == null) { first.tryRequestFocus() }
         if (path == null) {
             PanelMessage(text = stringResource(R.string.audio_path_nothing), focus = first)
         } else {

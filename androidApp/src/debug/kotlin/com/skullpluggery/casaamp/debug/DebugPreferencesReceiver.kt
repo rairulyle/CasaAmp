@@ -5,8 +5,12 @@ import android.content.Context
 import android.content.Intent
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.prefs.Preferences
+import com.skullpluggery.casaamp.core.server.ServerSource
+import com.skullpluggery.casaamp.discovery.ServerDiscovery
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.module
 
 // adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme vinyl (docs/dev-server.md)
 class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
@@ -22,6 +26,10 @@ class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
         if (intent.hasExtra("now_playing_when_idle")) preferences.setShowNowPlayingWhenIdle(intent.getBooleanExtra("now_playing_when_idle", true))
         /* The dev server has no Sendspin, so this device is never one of its speakers: naming one of its speakers
            as this device shows this device's audio path stages with the emulator's own output. */
+        if (intent.hasExtra("dev_servers")) {
+            val announce = intent.getBooleanExtra("dev_servers", false)
+            loadKoinModules(module { single<ServerSource> { if (announce) DevServersSource() else ServerDiscovery(context.applicationContext) } })
+        }
         if (intent.hasExtra("own_player")) speaker.setOwnPlayerId(intent.getStringExtra("own_player")?.takeIf { it.isNotEmpty() })
     }
 }

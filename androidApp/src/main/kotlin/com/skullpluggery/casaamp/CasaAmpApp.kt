@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp
 
 import android.app.Application
+import android.util.Xml
 import co.touchlab.kermit.Logger
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -19,6 +20,7 @@ import com.skullpluggery.casaamp.playback.playbackLog
 import com.skullpluggery.casaamp.ui.common.ProviderIconFetcher
 import com.skullpluggery.casaamp.ui.common.ProviderIconKeyer
 import com.skullpluggery.casaamp.ui.common.forgetProviderIcons
+import com.skullpluggery.casaamp.ui.common.isAcceptableSvgIcon
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -55,7 +57,7 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         .components {
             add(OkHttpNetworkFetcherFactory())
             add(ProviderIconKeyer())
-            add(ProviderIconFetcher.Factory { get<ProvidersRepository>() })
+            add(ProviderIconFetcher.Factory({ get<ProvidersRepository>() }) { isAcceptableSvgIcon(it, Xml.newPullParser()) })
         }
         .build()
 }

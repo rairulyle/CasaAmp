@@ -95,6 +95,7 @@ dependencies {
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.settings.test)
+    testImplementation(libs.kxml2)
 }
 
 /* The Licences page is written at build time from NOTICE and from the variant's resolved runtime classpath,

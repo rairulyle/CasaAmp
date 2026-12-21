@@ -4,8 +4,9 @@
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArt.kt (the arm's proportions and parts,
  * drawTonearm, cylinder, box, drawArmBase and their metal finishes) and
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArm.kt (the stylus reach and
- * tubeDegreesFor, which turns the arm to put the stylus a given distance from the record's centre), licensed under
- * the GNU General Public License, version 3. Changed for CasaAmp: laid out beside a platter on a landscape TV
+ * tubeDegreesFor, which turns the arm to put the stylus a given distance from the record's centre) and
+ * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt (the turntable's record size, which sets
+ * the arm's size against the record), licensed under the GNU General Public License, version 3. Changed for CasaAmp: laid out beside a platter on a landscape TV
  * screen, with a rest beside the platter and a cartridge under the headshell; no touch, drag or time arc; the arm
  * follows the track only in visible steps; the arm and its shadow are baked into images that only turn.
  */

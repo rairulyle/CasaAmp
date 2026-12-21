@@ -131,7 +131,7 @@ fun LibraryScreen(
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
 ) {
-    // Focus coming back to the screen (from the rail, the mini-player or an item page) returns to the area it left.
+    // Focus coming back to the screen (from the top bar or an item page) returns to the area it left.
     var lastArea by rememberSaveable { mutableStateOf(LibraryArea.Tabs) }
     val tabsFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }

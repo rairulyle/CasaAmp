@@ -140,7 +140,7 @@ private fun PlayGlyph(modifier: Modifier) {
 }
 
 /* Scrolls a row or list a whole item at a time. On a shelf the first card always lines up with the
-   shelf's title and the card before it is fully out of view: a sliver of it next to the rail reads as a
+   shelf's title and the card before it is fully out of view: a sliver of it at the screen edge reads as a
    glitch. The room left after the last whole slot shows part of the next item, so the row reads as going on. */
 @OptIn(ExperimentalFoundationApi::class)
 internal class SlotSpec(private val room: Float, private val pitch: Float) : BringIntoViewSpec {

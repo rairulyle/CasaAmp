@@ -55,6 +55,13 @@ private fun MediaItem.isSameAlbumAs(other: MediaItem): Boolean =
 private val retailSuffix = Regex("""(\s+[-\u2013\u2014]\s*(ep|single)\s*|\s*[(\[](ep|single)[)\]]\s*)$""", RegexOption.IGNORE_CASE)
 
 /* As the server's `compare_album_name`: a retail suffix ("Foo - EP") is not part of the name, and case,
-   accents, punctuation and spacing do not count. */
-internal fun albumNameKey(name: String): String =
-    foldAccents(name.replace(retailSuffix, "").lowercase()).filter { it.isLetterOrDigit() }
+   accents, punctuation and spacing do not count, except a maths symbol at either edge ("Title +"). A name
+   made only of symbols is decided on its raw spelling without whitespace. */
+internal fun albumNameKey(name: String): String {
+    val title = name.replace(retailSuffix, "").trim().lowercase()
+    val core = foldAccents(title).filter { it.isLetterOrDigit() }
+    if (core.isEmpty()) return title.filterNot { it.isWhitespace() }
+    return title.takeWhile { it.isEdgeSymbol() } + core + title.takeLastWhile { it.isEdgeSymbol() }
+}
+
+private fun Char.isEdgeSymbol() = category == CharCategory.MATH_SYMBOL && !isLetterOrDigit()

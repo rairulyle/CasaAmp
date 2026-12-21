@@ -44,8 +44,8 @@ private const val PREVIEW_ICON_PX = 64
 
 /* The three things a server can have for a provider: a flat shape to tint, colours only, nothing. */
 internal val previewSources = listOf(
-    ProviderSource("Shelf Files", ProviderIconRef("preview_files", ProviderIconVariant.MONOCHROME)),
-    ProviderSource("Lantern Stream", ProviderIconRef("preview_stream", ProviderIconVariant.DEFAULT)),
+    ProviderSource("Shelf Files", ProviderIconRef("", "preview_files", ProviderIconVariant.MONOCHROME)),
+    ProviderSource("Lantern Stream", ProviderIconRef("", "preview_stream", ProviderIconVariant.DEFAULT)),
     ProviderSource("Static Radio", null),
 )
 

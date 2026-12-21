@@ -509,13 +509,13 @@ class DevServerTest {
         val names = providers.names.awaitFirst { it.nameOf(FILES) != null }
 
         val files = assertNotNull(names.sourceOf(FILES)?.icon)
-        assertEquals(ProviderIconRef("filesystem_local", ProviderIconVariant.MONOCHROME), files)
+        assertEquals(ProviderIconRef(DEV_SERVER_ID, "filesystem_local", ProviderIconVariant.MONOCHROME), files)
         val shape = assertNotNull(providers.icon(files))
         assertEquals("image/svg+xml", shape.mimeType)
         assertTrue(shape.bytes.decodeToString().startsWith("<svg"))
 
         val spotify = assertNotNull(names.sourceOf(SPOTIFY)?.icon)
-        assertEquals(ProviderIconRef("spotify", ProviderIconVariant.DEFAULT), spotify)
+        assertEquals(ProviderIconRef(DEV_SERVER_ID, "spotify", ProviderIconVariant.DEFAULT), spotify)
         val coloured = assertNotNull(providers.icon(spotify))
         assertEquals("image/png", coloured.mimeType)
         assertNotNull(ImageIO.read(ByteArrayInputStream(coloured.bytes)))
@@ -523,8 +523,8 @@ class DevServerTest {
         assertEquals(ProviderIconVariant.DARK, names.sourceOf(SOUNDCLOUD)?.icon?.variant)
         assertEquals("RadioBrowser", names.sourceOf(RADIO)?.name)
         assertNull(names.sourceOf(RADIO)?.icon)
-        assertNull(providers.icon(ProviderIconRef("radiobrowser", ProviderIconVariant.DEFAULT)))
-        assertNull(providers.icon(ProviderIconRef("spotify", ProviderIconVariant.MONOCHROME)))
+        assertNull(providers.icon(ProviderIconRef(DEV_SERVER_ID, "radiobrowser", ProviderIconVariant.DEFAULT)))
+        assertNull(providers.icon(ProviderIconRef(DEV_SERVER_ID, "spotify", ProviderIconVariant.MONOCHROME)))
     }
 
     @Test

@@ -4,7 +4,6 @@ import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -305,8 +304,11 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(url = artUrl, modifier = Modifier.size(artSize), shape = CasaTheme.shapes.card)
-        RowText(line = quality, shown = focused, modifier = Modifier.weight(1f)) {
-            Column {
+        RowText(
+            line = quality,
+            focused = focused,
+            modifier = Modifier.weight(1f),
+            title = {
                 Text(
                     text = item.title,
                     style = CasaType.body,
@@ -318,17 +320,19 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (item.subtitle.isNotEmpty()) {
+            },
+            details = item.subtitle.takeIf { it.isNotEmpty() }?.let { subtitle ->
+                {
                     Text(
-                        text = item.subtitle,
+                        text = subtitle,
                         style = CasaType.caption,
                         color = if (placement == Placement.Played) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-        }
+            },
+        )
         if (placement == Placement.Current) {
             Icon(
                 imageVector = Icons.Rounded.GraphicEq,

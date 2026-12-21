@@ -58,9 +58,41 @@ fun formatText(parts: FormatParts, s: Strings, codec: Boolean = true): String = 
     parts.bitRate?.let { s.get(R.string.audio_kbps, it) },
 ).joinToString(SEPARATOR)
 
-/* `short`, for a list's focused row, leaves out the codec, as the badge already says what kind of format it is. */
+/* SHORT leaves out the codec, as the badge already says what kind of format it is; NONE leaves the format out. */
+enum class FormatLevel { FULL, SHORT, NONE }
+
+data class QualityForm(val format: FormatLevel, val withSource: Boolean)
+
+/*
+ * A quality mark's forms, fullest first, for where it has little room. The format shortens and goes first, then the
+ * source name; the badge stays longest, and so does a lossy stream's bit rate, which stands in for a badge.
+ */
+fun qualityForms(line: QualityLine, from: FormatLevel): List<QualityForm> {
+    val levels = FormatLevel.entries.filter { it >= from && (it != FormatLevel.NONE || line.tier != null) }
+    if (line.sourceName == null) return levels.map { QualityForm(it, withSource = false) }
+    return levels.map { QualityForm(it, withSource = true) } + QualityForm(levels.last(), withSource = false)
+}
+
+fun qualityFormText(line: QualityLine, form: QualityForm, s: Strings): String {
+    val format = when (form.format) {
+        FormatLevel.FULL -> formatText(line.format, s, codec = true)
+        FormatLevel.SHORT -> formatText(line.format, s, codec = false)
+        FormatLevel.NONE -> ""
+    }
+    return listOfNotNull(format.ifEmpty { null }, line.sourceName?.takeIf { form.withSource }).joinToString(SEPARATOR)
+}
+
 fun qualityLineText(line: QualityLine, s: Strings, short: Boolean = false): String =
-    listOfNotNull(formatText(line.format, s, codec = !short).ifEmpty { null }, line.sourceName).joinToString(SEPARATOR)
+    qualityFormText(line, QualityForm(if (short) FormatLevel.SHORT else FormatLevel.FULL, withSource = true), s)
+
+/*
+ * The fullest form that fits beside the text without covering it; else the shortest that still names the source, as
+ * long as it fits the whole room; else the shortest that fits at all.
+ */
+fun chooseForm(widths: List<Int>, withSource: List<Boolean>, free: Int, room: Int): Int? =
+    widths.indexOfFirst { it <= free }.takeIf { it >= 0 }
+        ?: widths.indices.lastOrNull { withSource[it] && widths[it] <= room }
+        ?: widths.indices.lastOrNull { widths[it] <= room }
 
 /* What the focused album or track carries, at its source; the other kinds have no format of their own. */
 fun heroQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? =

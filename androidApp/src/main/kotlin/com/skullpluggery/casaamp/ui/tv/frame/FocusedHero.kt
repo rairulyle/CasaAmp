@@ -39,7 +39,8 @@ import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.Hero
 import com.skullpluggery.casaamp.ui.common.HeroDetails
 import com.skullpluggery.casaamp.ui.common.drawnWithAlpha
-import com.skullpluggery.casaamp.ui.common.QualityMark
+import com.skullpluggery.casaamp.ui.common.FittedQualityMark
+import com.skullpluggery.casaamp.ui.common.FormatLevel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 
 /* The hero on screen, for the screens that show its name. */
@@ -107,7 +108,7 @@ fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier, nameLines: 
             )
         }
         Box(modifier = Modifier.padding(top = CasaSpace.small).height(QualityBadgeHeight), contentAlignment = Alignment.CenterStart) {
-            hero.quality?.let { QualityMark(it, style = CasaType.body, short = true) }
+            hero.quality?.let { FittedQualityMark(it, style = CasaType.body, from = FormatLevel.SHORT) }
         }
     }
 }

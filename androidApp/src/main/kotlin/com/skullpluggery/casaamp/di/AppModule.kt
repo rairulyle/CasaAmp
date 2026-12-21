@@ -183,7 +183,10 @@ val appModule = module {
             fetch = get<LyricsRepository>()::lyrics,
         )
     }
-    viewModelOf(::SettingsViewModel)
+    viewModel {
+        val speaker = get<LocalSpeaker>()
+        SettingsViewModel(session = get(), preferences = get(), speakerName = speaker.name, renameSpeaker = speaker::rename)
+    }
     viewModel { HomeViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
     viewModel { LibraryViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
     viewModel { SearchViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }

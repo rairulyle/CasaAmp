@@ -15,7 +15,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class SettingsViewModel(private val session: MaSession, private val preferences: Preferences) : ViewModel() {
+class SettingsViewModel(
+    private val session: MaSession,
+    private val preferences: Preferences,
+    val speakerName: StateFlow<String>,
+    private val renameSpeaker: (String) -> Boolean,
+) : ViewModel() {
     val state: StateFlow<SessionState> = session.state
 
     private val _signingOut = MutableStateFlow(false)
@@ -40,6 +45,16 @@ class SettingsViewModel(private val session: MaSession, private val preferences:
     val showNowPlayingWhenIdle: StateFlow<Boolean> = preferences.showNowPlayingWhenIdle
 
     fun setShowNowPlayingWhenIdle(on: Boolean) = preferences.setShowNowPlayingWhenIdle(on)
+
+    val showLyrics: StateFlow<Boolean> = preferences.showLyrics
+
+    fun setShowLyrics(on: Boolean) = preferences.setShowLyrics(on)
+
+    val reduceEffects: StateFlow<Boolean> = preferences.reduceEffects
+
+    fun setReduceEffects(on: Boolean) = preferences.setReduceEffects(on)
+
+    fun rename(name: String): Boolean = renameSpeaker(name)
 
     fun signOut() {
         if (_signingOut.value) return

@@ -1,30 +1,25 @@
 package com.skullpluggery.casaamp.ui.tv.settings
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.ServerInfo
@@ -42,48 +37,58 @@ import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
-private val detailsMaxWidth = 640.dp
-private val detailLabelWidth = 160.dp
+private val rowsMaxWidth = 640.dp
 
 /* A focused 640 dp row grows by about 6 dp on each side (CasaFocus.FOCUSED_SCALE_WIDE) and draws its
    3 dp ring outside that; the list clips at its edges, so it keeps this much room on both sides. */
 private val focusRoom = CasaSpace.medium
 
-private class Detail(@StringRes val label: Int, val value: String)
+@Immutable
+data class SettingsValues(
+    val session: SessionState,
+    val signingOut: Boolean,
+    val speakerName: String,
+    val themes: List<ThemeSpec>,
+    val theme: String,
+    val openNowPlayingOnPlay: Boolean,
+    val showNowPlayingWhenIdle: Boolean,
+    val showLyrics: Boolean,
+    val reduceEffects: Boolean,
+    val matchOutput: Boolean,
+    val appVersion: String,
+)
 
-private fun detailsOf(state: SessionState): List<Detail> {
-    val (server, baseUrl, username) = when (state) {
-        is SessionState.Ready -> Triple(state.server, state.baseUrl, state.username)
-        is SessionState.Connecting -> Triple(state.server, state.baseUrl, state.username)
-        is SessionState.SignedOut -> return emptyList()
+class SettingsActions(
+    val signOut: () -> Unit,
+    val rename: (String) -> Boolean,
+    val chooseTheme: (String) -> Unit,
+    val setOpenNowPlayingOnPlay: (Boolean) -> Unit,
+    val setShowNowPlayingWhenIdle: (Boolean) -> Unit,
+    val setShowLyrics: (Boolean) -> Unit,
+    val setReduceEffects: (Boolean) -> Unit,
+    val setMatchOutput: (Boolean) -> Unit,
+)
+
+private val SessionState.server: ServerInfo?
+    get() = when (this) {
+        is SessionState.Ready -> server
+        is SessionState.Connecting -> server
+        is SessionState.SignedOut -> null
     }
-    return listOfNotNull(
-        server?.name?.let { Detail(R.string.settings_server, it) },
-        server?.let { Detail(R.string.settings_version, it.serverVersion) },
-        Detail(R.string.settings_address, baseUrl),
-        Detail(R.string.settings_signed_in_as, username),
-    )
-}
+
+private val SessionState.username: String
+    get() = when (this) {
+        is SessionState.Ready -> username
+        is SessionState.Connecting -> username
+        is SessionState.SignedOut -> ""
+    }
 
 @Composable
-fun SettingsScreen(
-    state: SessionState,
-    signingOut: Boolean,
-    onSignOut: () -> Unit,
-    themes: List<ThemeSpec>,
-    theme: String,
-    onChooseTheme: (String) -> Unit,
-    matchOutput: Boolean,
-    onMatchOutputChange: (Boolean) -> Unit,
-    openNowPlayingOnPlay: Boolean,
-    onOpenNowPlayingOnPlayChange: (Boolean) -> Unit,
-    showNowPlayingWhenIdle: Boolean,
-    onShowNowPlayingWhenIdleChange: (Boolean) -> Unit,
-) {
+fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
     var themesOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val row = Modifier.widthIn(max = rowsMaxWidth).fillMaxWidth()
     ReportScroll(listState)
     AlignedScrolling(listState) { endRoom ->
         LazyColumn(
@@ -95,91 +100,96 @@ fun SettingsScreen(
             item(key = "title") {
                 Text(text = stringResource(R.string.settings_title), style = CasaType.screenTitle, color = CasaTheme.colors.text)
             }
-            item(key = "details") { Details(detailsOf(state)) }
-            item(key = "signOut") { SignOutButton(signingOut, onSignOut) }
+            item(key = "server") {
+                val server = values.session.server
+                SettingRow(
+                    label = stringResource(R.string.settings_server),
+                    value = server?.let { listOfNotNull(it.name, it.serverVersion).joinToString(" · ") }
+                        ?: stringResource(R.string.speakers_connecting),
+                    onClick = {},
+                    modifier = row,
+                )
+            }
+            item(key = "signOut") {
+                SettingRow(
+                    label = stringResource(R.string.settings_signed_in_as),
+                    value = values.session.username,
+                    action = stringResource(if (values.signingOut) R.string.settings_signing_out else R.string.settings_sign_out),
+                    onClick = actions.signOut,
+                    modifier = row,
+                )
+            }
+            item(key = "speakerName") {
+                SettingEditRow(
+                    label = stringResource(R.string.settings_speaker_name),
+                    value = values.speakerName,
+                    note = RowNote(stringResource(R.string.settings_speaker_name_help)),
+                    refused = stringResource(R.string.settings_speaker_name_empty),
+                    onConfirm = actions.rename,
+                    modifier = row,
+                )
+            }
             item(key = "theme") {
                 ThemeSetting(
-                    themes = themes,
-                    current = theme,
-                    onChoose = onChooseTheme,
+                    themes = values.themes,
+                    current = values.theme,
+                    onChoose = actions.chooseTheme,
                     open = themesOpen,
                     onOpenChange = { themesOpen = it },
-                    modifier = Modifier.widthIn(max = detailsMaxWidth).fillMaxWidth(),
+                    modifier = row,
                 )
             }
             item(key = "openOnPlay") {
                 SettingToggle(
                     label = stringResource(R.string.settings_open_now_playing_on_play),
-                    on = openNowPlayingOnPlay,
-                    onToggle = onOpenNowPlayingOnPlayChange,
-                    modifier = Modifier.widthIn(max = detailsMaxWidth).fillMaxWidth(),
+                    on = values.openNowPlayingOnPlay,
+                    onToggle = actions.setOpenNowPlayingOnPlay,
+                    modifier = row,
                 )
             }
             item(key = "whenIdle") {
                 SettingToggle(
                     label = stringResource(R.string.settings_now_playing_when_idle),
-                    on = showNowPlayingWhenIdle,
-                    onToggle = onShowNowPlayingWhenIdleChange,
-                    modifier = Modifier.widthIn(max = detailsMaxWidth).fillMaxWidth(),
+                    on = values.showNowPlayingWhenIdle,
+                    onToggle = actions.setShowNowPlayingWhenIdle,
+                    modifier = row,
+                )
+            }
+            item(key = "showLyrics") {
+                SettingToggle(
+                    label = stringResource(R.string.settings_show_lyrics),
+                    on = values.showLyrics,
+                    onToggle = actions.setShowLyrics,
+                    modifier = row,
+                )
+            }
+            item(key = "reduceEffects") {
+                SettingToggle(
+                    label = stringResource(R.string.settings_reduce_effects),
+                    help = stringResource(R.string.settings_reduce_effects_help),
+                    on = values.reduceEffects,
+                    onToggle = actions.setReduceEffects,
+                    modifier = row,
                 )
             }
             item(key = "matchOutput") {
                 SettingToggle(
                     label = stringResource(R.string.settings_match_output),
                     help = stringResource(R.string.settings_match_output_help),
-                    on = matchOutput,
-                    onToggle = onMatchOutputChange,
-                    modifier = Modifier.widthIn(max = detailsMaxWidth).fillMaxWidth(),
+                    on = values.matchOutput,
+                    onToggle = actions.setMatchOutput,
+                    modifier = row,
+                )
+            }
+            item(key = "about") {
+                SettingRow(
+                    label = stringResource(R.string.settings_about),
+                    value = stringResource(R.string.settings_about_version, values.appVersion),
+                    onClick = {},
+                    modifier = row,
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun Details(details: List<Detail>) {
-    Column(
-        modifier = Modifier
-            .widthIn(max = detailsMaxWidth)
-            .fillMaxWidth()
-            .background(CasaTheme.colors.fill, CasaTheme.shapes.card)
-            .padding(horizontal = CasaSpace.large, vertical = CasaSpace.medium),
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-    ) {
-        details.forEach { detail ->
-            Row {
-                Text(
-                    text = stringResource(detail.label),
-                    style = CasaType.body,
-                    color = CasaTheme.colors.textSecondary,
-                    modifier = Modifier.width(detailLabelWidth),
-                )
-                Text(
-                    text = detail.value,
-                    style = CasaType.body,
-                    color = CasaTheme.colors.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SignOutButton(signingOut: Boolean, onSignOut: () -> Unit) {
-    Surface(
-        onClick = onSignOut,
-        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
-        colors = CasaFocus.colors(),
-        border = CasaFocus.border(CasaTheme.shapes.pill),
-        scale = CasaFocus.scale,
-    ) {
-        Text(
-            text = stringResource(if (signingOut) R.string.settings_signing_out else R.string.settings_sign_out),
-            style = CasaType.body,
-            modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
-        )
     }
 }
 
@@ -189,25 +199,37 @@ private val previewServer =
 private val previewReady =
     SessionState.Ready(previewServer, username = "listener", seq = 1, baseUrl = "https://music.example.com")
 
+private val previewValues = SettingsValues(
+    session = previewReady,
+    signingOut = false,
+    speakerName = "Den",
+    themes = Themes.all,
+    theme = Themes.dynamic.id,
+    openNowPlayingOnPlay = true,
+    showNowPlayingWhenIdle = false,
+    showLyrics = true,
+    reduceEffects = false,
+    matchOutput = true,
+    appVersion = "0.1.0",
+)
+
+private val previewActions = SettingsActions(
+    signOut = {},
+    rename = { true },
+    chooseTheme = {},
+    setOpenNowPlayingOnPlay = {},
+    setShowNowPlayingWhenIdle = {},
+    setShowLyrics = {},
+    setReduceEffects = {},
+    setMatchOutput = {},
+)
+
 @Composable
-private fun SettingsPreview(state: SessionState, signingOut: Boolean = false) {
-    CasaThemePreview(Themes.dynamic) {
+private fun SettingsPreview(values: SettingsValues, spec: ThemeSpec = Themes.dynamic) {
+    CasaThemePreview(spec) {
         CasaAmpTheme {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-                SettingsScreen(
-                    state = state,
-                    signingOut = signingOut,
-                    onSignOut = {},
-                    themes = Themes.all,
-                    theme = Themes.dynamic.id,
-                    onChooseTheme = {},
-                    matchOutput = true,
-                    onMatchOutputChange = {},
-                    openNowPlayingOnPlay = true,
-                    onOpenNowPlayingOnPlayChange = {},
-                    showNowPlayingWhenIdle = false,
-                    onShowNowPlayingWhenIdleChange = {},
-                )
+                SettingsScreen(values, previewActions)
             }
         }
     }
@@ -215,13 +237,17 @@ private fun SettingsPreview(state: SessionState, signingOut: Boolean = false) {
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SettingsReadyPreview() = SettingsPreview(previewReady)
+private fun SettingsReadyPreview() = SettingsPreview(previewValues)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun SettingsVinylPreview() = SettingsPreview(previewValues, Themes.vinyl)
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SettingsReconnectingPreview() =
-    SettingsPreview(SessionState.Connecting("https://music.example.com", "listener", previewServer))
+    SettingsPreview(previewValues.copy(session = SessionState.Connecting("https://music.example.com", "listener", previewServer)))
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SettingsSigningOutPreview() = SettingsPreview(previewReady, signingOut = true)
+private fun SettingsSigningOutPreview() = SettingsPreview(previewValues.copy(signingOut = true))

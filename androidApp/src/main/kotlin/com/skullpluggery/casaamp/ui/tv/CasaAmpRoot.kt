@@ -45,6 +45,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
+import com.skullpluggery.casaamp.BuildConfig
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -69,6 +70,8 @@ import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
+import com.skullpluggery.casaamp.ui.tv.settings.SettingsActions
+import com.skullpluggery.casaamp.ui.tv.settings.SettingsValues
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.shownMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -484,23 +487,40 @@ private fun SettingsRoute() {
     val viewModel = koinViewModel<SettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
+    val speakerName by viewModel.speakerName.collectAsStateWithLifecycle()
     val theme by viewModel.theme.collectAsStateWithLifecycle()
-    val matchOutput by viewModel.matchOutput.collectAsStateWithLifecycle()
     val openOnPlay by viewModel.openNowPlayingOnPlay.collectAsStateWithLifecycle()
     val whenIdle by viewModel.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
+    val showLyrics by viewModel.showLyrics.collectAsStateWithLifecycle()
+    val reduceEffects by viewModel.reduceEffects.collectAsStateWithLifecycle()
+    val matchOutput by viewModel.matchOutput.collectAsStateWithLifecycle()
+    val actions = remember(viewModel) {
+        SettingsActions(
+            signOut = viewModel::signOut,
+            rename = viewModel::rename,
+            chooseTheme = viewModel::chooseTheme,
+            setOpenNowPlayingOnPlay = viewModel::setOpenNowPlayingOnPlay,
+            setShowNowPlayingWhenIdle = viewModel::setShowNowPlayingWhenIdle,
+            setShowLyrics = viewModel::setShowLyrics,
+            setReduceEffects = viewModel::setReduceEffects,
+            setMatchOutput = viewModel::setMatchOutput,
+        )
+    }
     SettingsScreen(
-        state = state,
-        signingOut = signingOut,
-        onSignOut = viewModel::signOut,
-        themes = viewModel.themes,
-        theme = theme,
-        onChooseTheme = viewModel::chooseTheme,
-        matchOutput = matchOutput,
-        onMatchOutputChange = viewModel::setMatchOutput,
-        openNowPlayingOnPlay = openOnPlay,
-        onOpenNowPlayingOnPlayChange = viewModel::setOpenNowPlayingOnPlay,
-        showNowPlayingWhenIdle = whenIdle,
-        onShowNowPlayingWhenIdleChange = viewModel::setShowNowPlayingWhenIdle,
+        values = SettingsValues(
+            session = state,
+            signingOut = signingOut,
+            speakerName = speakerName,
+            themes = viewModel.themes,
+            theme = theme,
+            openNowPlayingOnPlay = openOnPlay,
+            showNowPlayingWhenIdle = whenIdle,
+            showLyrics = showLyrics,
+            reduceEffects = reduceEffects,
+            matchOutput = matchOutput,
+            appVersion = BuildConfig.VERSION_NAME,
+        ),
+        actions = actions,
     )
 }
 

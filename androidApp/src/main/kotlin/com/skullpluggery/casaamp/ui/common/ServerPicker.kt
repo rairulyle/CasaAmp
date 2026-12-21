@@ -8,13 +8,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
@@ -25,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
@@ -56,6 +60,14 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val refreshButtonSize = 52.dp
 private val refreshIconSize = 24.dp
+
+/* One row and a glimpse of the next: on Connect the form around the list just fits the screen with that,
+   however many servers answer. */
+private val foundListMaxHeight = 104.dp
+
+/* A focused row grows about 6 dp on each side and draws its 3 dp ring outside that; the list clips at its edges. */
+private val rowFocusRoomX = CasaSpace.medium
+private val rowFocusRoomY = CasaSpace.small
 
 /* The address field with the servers announced on this network under it. A scan starts when the picker
    appears. Picking a row only fills the field: what is typed always wins, and nothing connects by itself. */
@@ -111,18 +123,20 @@ fun ServerPicker(
             minLines = 1,
             modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics { liveRegion = LiveRegionMode.Polite },
         )
-        shown.forEach { server ->
-            key(server.serverId) {
-                FoundServerRow(
-                    server = server,
-                    onClick = {
-                        state.setTextAndPlaceCursorAtEnd(server.baseUrl)
-                        onPicked()
-                    },
-                    modifier = Modifier.onFocusChanged {
-                        if (it.isFocused) focusedId = server.serverId else if (focusedId == server.serverId) focusedId = null
-                    },
-                )
+        if (shown.isNotEmpty()) FoundServers {
+            shown.forEach { server ->
+                key(server.serverId) {
+                    FoundServerRow(
+                        server = server,
+                        onClick = {
+                            state.setTextAndPlaceCursorAtEnd(server.baseUrl)
+                            onPicked()
+                        },
+                        modifier = Modifier.onFocusChanged {
+                            if (it.isFocused) focusedId = server.serverId else if (focusedId == server.serverId) focusedId = null
+                        },
+                    )
+                }
             }
         }
     }
@@ -137,6 +151,23 @@ private fun Modifier.spinning(): Modifier {
         label = "scanAngle",
     )
     return rotate(angle)
+}
+
+@Composable
+private fun FoundServers(rows: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val room = rowFocusRoomX.roundToPx()
+                val wider = constraints.copy(minWidth = constraints.minWidth + 2 * room, maxWidth = constraints.maxWidth + 2 * room)
+                val placeable = measurable.measure(wider)
+                layout(constraints.maxWidth, placeable.height) { placeable.place(-room, 0) }
+            }
+            .heightIn(max = foundListMaxHeight)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = rowFocusRoomX, vertical = rowFocusRoomY),
+        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+    ) { rows() }
 }
 
 internal fun focusedRowLeaves(focusedId: String?, servers: List<DiscoveredServer>) =
@@ -225,4 +256,4 @@ private fun ServerPickerNoneFoundPreview() = ServerPickerPreview(ServerPickerSta
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun ServerPickerLongNamePreview() =
-    ServerPickerPreview(ServerPickerState.Ui(servers = previewServers + previewLongName, searched = true))
+    ServerPickerPreview(ServerPickerState.Ui(servers = listOf(previewLongName) + previewServers, searched = true))

@@ -134,8 +134,8 @@ Debug builds and the perf build (not release builds) have a receiver that sets t
 adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme vinyl --ez reduce_effects false
 ```
 
-- `theme`: the id of the theme to use (`glass`, `vinyl` or `dynamic`, see `core/.../core/theme/Themes.kt` and `docs/theming.md`). An unknown id is stored as given and draws the default theme.
-- `reduce_effects`: no motion: the lyrics and the title do not ease.
+- `theme`: the id of the theme to use (`dynamic` or `vinyl`, see `core/.../core/theme/Themes.kt` and `docs/theming.md`). An unknown id is stored as given and draws the default theme, Dynamic. That includes `glass`: Glass is defined but withdrawn, so `--es theme glass` draws Dynamic.
+- `reduce_effects`: no motion: the lyrics and the title do not ease, the backdrop, the hero and the cover switch without a crossfade, and the tonearm moves at once.
 - `show_lyrics`: the lyrics on now playing, as the lyrics button sets them.
 - `open_now_playing_on_play` and `now_playing_when_idle` (both default true): the "Open now playing when music starts" and "Show now playing after a minute" rows in Settings.
 - `own_player`: the id of a speaker to treat as this device (`--es own_player dev-kitchen`; an empty value clears it). The dev server has no Sendspin, so this is the only way to see this device's own audio path stages (decoder, volume, output, with the emulator's real output) against it. For the dev server only: against a real server this device names itself when its speaker connects.

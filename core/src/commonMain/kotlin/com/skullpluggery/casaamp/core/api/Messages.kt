@@ -2,8 +2,8 @@
 
 package com.skullpluggery.casaamp.core.api
 
-import kotlinx.serialization.SerialName
 import com.skullpluggery.casaamp.core.model.WholeNumber
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.json.Json

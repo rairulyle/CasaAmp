@@ -17,44 +17,44 @@ class DiscoveredServerTest {
 
     @Test fun buildsAnAddressFromHostAndPort() {
         assertEquals(
-            DiscoveredServer(serverId = "abc123", name = "Living Room Server", baseUrl = "http://192.168.1.20:8095", version = "2.10.16"),
-            discoveredServerOf("192.168.1.20", 8095, announced),
+            DiscoveredServer(serverId = "abc123", name = "Living Room Server", baseUrl = "http://192.0.2.20:8095", version = "2.10.16"),
+            discoveredServerOf("192.0.2.20", 8095, announced),
         )
     }
 
     @Test fun nameFallsBackToTheHost() {
-        assertEquals("192.168.1.20", discoveredServerOf("192.168.1.20", 8095, announced - "name")?.name)
-        assertEquals("192.168.1.20", discoveredServerOf("192.168.1.20", 8095, announced + ("name" to " \u0007 "))?.name)
+        assertEquals("192.0.2.20", discoveredServerOf("192.0.2.20", 8095, announced - "name")?.name)
+        assertEquals("192.0.2.20", discoveredServerOf("192.0.2.20", 8095, announced + ("name" to " \u0007 "))?.name)
     }
 
     @Test fun ignoresTheAnnouncedBaseUrl() {
-        val server = discoveredServerOf("192.168.1.20", 8095, announced + ("base_url" to "https://music.example.com"))
-        assertEquals("http://192.168.1.20:8095", server?.baseUrl)
+        val server = discoveredServerOf("192.0.2.20", 8095, announced + ("base_url" to "https://music.example.com"))
+        assertEquals("http://192.0.2.20:8095", server?.baseUrl)
     }
 
     @Test fun rejectsABlankHostABadPortAndIpv6() {
         assertNull(discoveredServerOf("", 8095, announced))
         assertNull(discoveredServerOf("  ", 8095, announced))
-        assertNull(discoveredServerOf("192.168.1.20", 0, announced))
-        assertNull(discoveredServerOf("192.168.1.20", 65536, announced))
+        assertNull(discoveredServerOf("192.0.2.20", 0, announced))
+        assertNull(discoveredServerOf("192.0.2.20", 65536, announced))
         assertNull(discoveredServerOf("fe80::1", 8095, announced))
         assertNull(discoveredServerOf("[fe80::1]", 8095, announced))
-        assertNull(discoveredServerOf("192.168.1.20/evil", 8095, announced))
+        assertNull(discoveredServerOf("192.0.2.20/evil", 8095, announced))
     }
 
     @Test fun rejectsAnAnnouncementWithoutAServerId() {
-        assertNull(discoveredServerOf("192.168.1.20", 8095, announced - "server_id"))
-        assertNull(discoveredServerOf("192.168.1.20", 8095, announced + ("server_id" to " ")))
+        assertNull(discoveredServerOf("192.0.2.20", 8095, announced - "server_id"))
+        assertNull(discoveredServerOf("192.0.2.20", 8095, announced + ("server_id" to " ")))
     }
 
     @Test fun rejectsAnOverlongServerIdRatherThanCuttingIt() {
-        assertNull(discoveredServerOf("192.168.1.20", 8095, announced + ("server_id" to "a".repeat(65))))
-        assertEquals("a".repeat(64), discoveredServerOf("192.168.1.20", 8095, announced + ("server_id" to "a".repeat(64)))?.serverId)
+        assertNull(discoveredServerOf("192.0.2.20", 8095, announced + ("server_id" to "a".repeat(65))))
+        assertEquals("a".repeat(64), discoveredServerOf("192.0.2.20", 8095, announced + ("server_id" to "a".repeat(64)))?.serverId)
     }
 
     @Test fun announcedTextIsCleanedAndShortened() {
         val server = discoveredServerOf(
-            "192.168.1.20",
+            "192.0.2.20",
             8095,
             announced + ("name" to "  Den\n\u202Eevil\u0000  " + "x".repeat(200)) + ("server_version" to "2.10.16\t" + "9".repeat(100)),
         )!!
@@ -66,22 +66,22 @@ class DiscoveredServerTest {
     }
 
     @Test fun lineAndParagraphSeparatorsBecomeSpaces() {
-        val server = discoveredServerOf("192.168.1.20", 8095, announced + ("name" to "Den\u2028Attic\u2029Hall"))!!
+        val server = discoveredServerOf("192.0.2.20", 8095, announced + ("name" to "Den\u2028Attic\u2029Hall"))!!
         assertEquals("Den Attic Hall", server.name)
     }
 
     @Test fun stackedCombiningMarksAreCapped() {
-        val server = discoveredServerOf("192.168.1.20", 8095, announced + ("name" to "Cafe\u0301 Z" + "\u0336".repeat(30) + "oe"))!!
+        val server = discoveredServerOf("192.0.2.20", 8095, announced + ("name" to "Cafe\u0301 Z" + "\u0336".repeat(30) + "oe"))!!
         assertEquals("Cafe\u0301 Z\u0336\u0336oe", server.name)
     }
 
     @Test fun aBlankVersionIsNoVersion() {
-        assertNull(discoveredServerOf("192.168.1.20", 8095, announced - "server_version")?.version)
-        assertNull(discoveredServerOf("192.168.1.20", 8095, announced + ("server_version" to ""))?.version)
+        assertNull(discoveredServerOf("192.0.2.20", 8095, announced - "server_version")?.version)
+        assertNull(discoveredServerOf("192.0.2.20", 8095, announced + ("server_version" to ""))?.version)
     }
 
     @Test fun infoConfirmsOnlyTheAnnouncedServer() {
-        val server = discoveredServerOf("192.168.1.20", 8095, announced)!!
+        val server = discoveredServerOf("192.0.2.20", 8095, announced)!!
         val info = """{"server_id":"abc123","server_version":"2.10.16","schema_version":65,"name":"Living Room Server"}"""
         assertTrue(infoConfirms(info, server))
         assertFalse(infoConfirms(info.replace("abc123", "other"), server))

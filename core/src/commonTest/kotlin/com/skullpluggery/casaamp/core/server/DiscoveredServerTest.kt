@@ -60,6 +60,16 @@ class DiscoveredServerTest {
         assertTrue(server.version!!.none { it.isISOControl() })
     }
 
+    @Test fun lineAndParagraphSeparatorsBecomeSpaces() {
+        val server = discoveredServerOf("192.168.1.20", 8095, announced + ("name" to "Den\u2028Attic\u2029Hall"))!!
+        assertEquals("Den Attic Hall", server.name)
+    }
+
+    @Test fun stackedCombiningMarksAreCapped() {
+        val server = discoveredServerOf("192.168.1.20", 8095, announced + ("name" to "Cafe\u0301 Z" + "\u0336".repeat(30) + "oe"))!!
+        assertEquals("Cafe\u0301 Z\u0336\u0336oe", server.name)
+    }
+
     @Test fun aBlankVersionIsNoVersion() {
         assertNull(discoveredServerOf("192.168.1.20", 8095, announced - "server_version")?.version)
         assertNull(discoveredServerOf("192.168.1.20", 8095, announced + ("server_version" to ""))?.version)

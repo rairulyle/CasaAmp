@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -35,6 +36,11 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+
+private const val FOCUS_TRIES = 5
+
+/* Left and Right move only between the choices: the hidden pill under them must never take focus. */
+private val choices = AlbumSort.entries
 
 @StringRes
 internal fun labelOf(sort: AlbumSort): Int = when (sort) {
@@ -58,12 +64,20 @@ fun ReleaseSort(
 ) {
     var hadFocus by remember { mutableStateOf(false) }
     val pillFocus = remember { FocusRequester() }
-    val choiceFocus = remember { AlbumSort.entries.associateWith { FocusRequester() } }
+    val choiceFocus = remember { choices.associateWith { FocusRequester() } }
     val close = {
         pillFocus.tryRequestFocus()
         onOpenChange(false)
     }
-    LaunchedEffect(open) { if (open) choiceFocus.getValue(current).tryRequestFocus() }
+    /* Just after the choices are composed a request can fail while the page is still scrolling the row into view. */
+    LaunchedEffect(open) {
+        if (open) {
+            repeat(FOCUS_TRIES) {
+                if (choiceFocus.getValue(current).tryRequestFocus()) return@LaunchedEffect
+                withFrameNanos { }
+            }
+        }
+    }
     BackHandler(enabled = open, onBack = close)
     Box(
         modifier = modifier
@@ -85,7 +99,7 @@ fun ReleaseSort(
                 horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AlbumSort.entries.forEachIndexed { index, sort ->
+                choices.forEachIndexed { index, sort ->
                     val chosen = sort == current
                     val focus = choiceFocus.getValue(sort)
                     CasaPill(
@@ -98,7 +112,10 @@ fun ReleaseSort(
                         selected = chosen,
                         modifier = Modifier
                             .focusRequester(focus)
-                            .then(if (index == 0) Modifier.focusProperties { left = FocusRequester.Cancel } else Modifier),
+                            .focusProperties {
+                                left = choices.getOrNull(index - 1)?.let(choiceFocus::getValue) ?: FocusRequester.Cancel
+                                right = choices.getOrNull(index + 1)?.let(choiceFocus::getValue) ?: FocusRequester.Cancel
+                            },
                     )
                 }
             }

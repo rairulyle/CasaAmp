@@ -9,7 +9,6 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.Player
-import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
@@ -94,8 +93,6 @@ class PlaybackViewModel(
             SpeakersView(speakersBeside(rows, thisTv), thisTv)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SpeakersView(speaker.speakerRows.value, null))
     val speakersLoaded: StateFlow<Boolean> = speaker.speakersLoaded
-    val quality: StateFlow<StreamQualityInfo?> = combine(localSpeaker.quality, speaker.isOwnSelected) { quality, own -> quality.takeIf { own } }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val queueList: StateFlow<QueueList?> = speaker.queueList
 
     val noSpeakerMessage: StateFlow<Int> =

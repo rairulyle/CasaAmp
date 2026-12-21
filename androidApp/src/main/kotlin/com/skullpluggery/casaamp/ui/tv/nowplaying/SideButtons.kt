@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,9 +52,12 @@ fun SideButtons(
     modes: PlaybackModes?,
     lyricsOn: Boolean?,
     showQueue: Boolean,
+    showAudioPath: Boolean,
     speakerFocus: FocusRequester,
     queueFocus: FocusRequester,
+    pathFocus: FocusRequester,
     onOpenSpeakers: () -> Unit,
+    onOpenAudioPath: () -> Unit,
     onToggleLyrics: () -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
@@ -89,6 +93,14 @@ fun SideButtons(
                 label = stringResource(modes.repeat.label()),
                 active = modes.repeat == RepeatMode.ALL || modes.repeat == RepeatMode.ONE,
                 onClick = onCycleRepeat,
+            )
+        }
+        if (showAudioPath) {
+            SideButton(
+                icon = Icons.Rounded.Timeline,
+                label = stringResource(R.string.audio_path_title),
+                onClick = onOpenAudioPath,
+                modifier = Modifier.focusRequester(pathFocus),
             )
         }
         if (showQueue) {

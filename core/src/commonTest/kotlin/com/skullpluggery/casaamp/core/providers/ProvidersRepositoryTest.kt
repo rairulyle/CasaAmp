@@ -33,7 +33,7 @@ private fun provider(
 private val PROVIDERS = listOf(
     provider("qobuz--a1", "qobuz", "Qobuz", features = listOf("search", "artist_albums")),
     provider("filesystem_local--x", "filesystem_local", "My Music"),
-    provider("tidal--1", "tidal", "Tidal [Lyle]"),
+    provider("tidal--1", "tidal", "Tidal [Primary]"),
     provider("tidal--2", "tidal", "Tidal [Guest]"),
     provider("sendspin", "sendspin", "Sendspin", type = "player", streaming = null),
     provider("plex--p", "plex", "Plex", streaming = false),

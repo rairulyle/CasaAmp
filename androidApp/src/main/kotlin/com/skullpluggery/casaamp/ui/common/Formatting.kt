@@ -2,8 +2,9 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.library.ReleaseKind
+import com.skullpluggery.casaamp.core.library.releaseKindOf
 import com.skullpluggery.casaamp.core.model.MediaItem
-import com.skullpluggery.casaamp.core.providers.ProviderNames
 
 private const val SECONDS_PER_HOUR = 3600
 private const val SECONDS_PER_MINUTE = 60
@@ -42,7 +43,7 @@ fun discStarts(tracks: List<MediaItem>): Map<Int, Int> =
 
 /* The types the artist page folds into its Albums section, named on their cards so they stay told apart. */
 @StringRes
-fun foldedTypeOf(albumType: String?): Int? = when (albumType) {
+fun foldedTypeOf(albumType: String?): Int? = if (releaseKindOf(albumType) != ReleaseKind.ALBUM) null else when (albumType) {
     "live" -> R.string.album_type_live
     "compilation" -> R.string.album_type_compilation
     "soundtrack" -> R.string.album_type_soundtrack
@@ -50,17 +51,11 @@ fun foldedTypeOf(albumType: String?): Int? = when (albumType) {
 }
 
 @StringRes
-fun albumKindOf(albumType: String?): Int = when (albumType) {
-    "single" -> R.string.item_kind_single
-    "ep" -> R.string.item_kind_ep
-    else -> foldedTypeOf(albumType) ?: R.string.item_kind_album
+fun albumKindOf(albumType: String?): Int = when (releaseKindOf(albumType)) {
+    ReleaseKind.SINGLE -> R.string.item_kind_single
+    ReleaseKind.EP -> R.string.item_kind_ep
+    ReleaseKind.ALBUM -> foldedTypeOf(albumType) ?: R.string.item_kind_album
 }
 
 fun releaseCardLine(release: MediaItem, source: String? = null, name: (Int) -> String): String =
     listOfNotNull(foldedTypeOf(release.albumType)?.let(name), release.year?.toString(), source).joinToString(META_SEPARATOR)
-
-private const val LIBRARY_PROVIDER = "library"
-
-/* A release a provider lists that is not in the library is told apart by its source's name. */
-fun releaseSourceOf(release: MediaItem, providers: ProviderNames): String? =
-    release.provider.takeIf { it != LIBRARY_PROVIDER }?.let(providers::nameOf)

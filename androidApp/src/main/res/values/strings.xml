@@ -161,8 +161,8 @@
     <string name="badge_lossless">LOSSLESS</string>
     <string name="audio_bits">%1$d-bit</string>
     <string name="audio_bits_float">%1$d-bit float</string>
-    <string name="audio_khz">%1$s kHz</string>
-    <string name="audio_kbps">%1$d kbps</string>
+    <string name="audio_khz">%1$s kHz</string>
+    <string name="audio_kbps">%1$d kbps</string>
     <string name="audio_percent">%1$d%%</string>
     <string name="audio_speed">%1$s×</string>
     <string name="audio_on">On</string>
@@ -193,7 +193,7 @@
     <string name="audio_normalisation_fixed">Fixed gain</string>
     <string name="audio_normalisation_source">Levelled by the source</string>
     <string name="audio_crossfade_smart">Smart crossfade</string>
-    <string name="audio_crossfade_standard">Crossfade</string>
+    <string name="audio_crossfade_standard">Standard</string>
     <string name="audio_crossfade_source">By the source</string>
     <string name="audio_dsp_off_in_group">Off in this group</string>
     <string name="audio_dsp_no_effect">On, no effect</string>
@@ -250,7 +250,7 @@
     <string name="audio_fact_volume">In-app volume</string>
     <string name="audio_fact_output">Output</string>
     <string name="audio_output_not_detected">Not detected</string>
-    <string name="audio_output_depth_unreported">%1$s kHz, bit depth not reported</string>
-    <string name="audio_output_format">%1$s kHz · %2$d-bit</string>
+    <string name="audio_output_depth_unreported">%1$s kHz, bit depth not reported</string>
+    <string name="audio_output_format">%1$s kHz · %2$d-bit</string>
     <string name="audio_output_matched">Music Assistant made the one conversion to this output.</string>
 </resources>

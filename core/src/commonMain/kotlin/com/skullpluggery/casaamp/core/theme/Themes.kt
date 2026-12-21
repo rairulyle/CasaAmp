@@ -39,7 +39,9 @@ object Themes {
         shapes = ThemeShapes(cardDp = 16, artDp = 28, panelDp = 28),
     )
 
-    val all: List<ThemeSpec> = listOf(glass, vinyl, dynamic)
+    /* The themes offered. Glass stays defined, and Vinyl is built from it, but it is not offered for now: a stored
+       choice of it falls back to the default. */
+    val all: List<ThemeSpec> = listOf(dynamic, vinyl)
 
     val default: ThemeSpec = dynamic
 

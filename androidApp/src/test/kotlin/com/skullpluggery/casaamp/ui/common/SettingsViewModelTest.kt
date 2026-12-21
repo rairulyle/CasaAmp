@@ -60,8 +60,14 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun listsEveryThemeInOrder() = runTest(dispatcher) {
-        assertEquals(Themes.all, viewModel().themes)
+    fun listsOnlyDynamicAndVinyl() = runTest(dispatcher) {
+        assertEquals(listOf("dynamic", "vinyl"), viewModel().themes.map { it.id })
+    }
+
+    @Test
+    fun aStoredGlassShowsDynamic() = runTest(dispatcher) {
+        preferences.setTheme("glass")
+        assertEquals("dynamic", viewModel().theme.value)
     }
 
     @Test

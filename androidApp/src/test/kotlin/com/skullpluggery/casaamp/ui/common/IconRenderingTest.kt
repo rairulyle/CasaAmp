@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private val ref = ProviderIconRef("srv", "invented", ProviderIconVariant.MONOCHROME)
@@ -33,30 +34,54 @@ class IconRenderingTest {
         }
     }
 
+    @Test fun theDeadlineTripsOnTheFirstOperationPastIt() {
+        var now = 0L
+        val budget = RenderBudget(ICON_RENDER_BUDGET, deadlineNanos = 2_000_000_000L) { now }
+        now = 2_000_000_000L
+        budget.spend()
+        budget.checkDeadline()
+        now += 1
+        assertFailsWith<RenderDeadlineExceededException> { budget.spend() }
+        assertFailsWith<RenderDeadlineExceededException> { budget.checkDeadline() }
+    }
+
+    @Test fun anIconPastItsDeadlineIsRememberedAsFailed() {
+        var now = 0L
+        val failures = IconFailures()
+        assertFailsWith<NoProviderIconException> {
+            renderOnce(ref, failures, { true }) {
+                val budget = RenderBudget(ICON_RENDER_BUDGET, deadlineNanos = 10) { now }
+                now = 11
+                budget.checkDeadline()
+            }
+        }
+        assertTrue(ref in failures)
+    }
+
     @Test fun aRefusedOrFailedIconIsRememberedAndNotTriedAgain() {
         listOf<() -> Throwable>(
             { RenderBudgetExceededException(ICON_RENDER_BUDGET) },
-            { OutOfMemoryError() },
+            { RenderDeadlineExceededException() },
             { StackOverflowError() },
             { IllegalArgumentException() },
         ).forEach { failure ->
-            val failed = mutableSetOf<ProviderIconRef>()
-            assertFailsWith<NoProviderIconException> { renderOnce(ref, failed, { true }) { throw failure() } }
-            assertTrue(ref in failed)
+            val failures = IconFailures()
+            assertFailsWith<NoProviderIconException> { renderOnce(ref, failures, { true }) { throw failure() } }
+            assertTrue(ref in failures)
             var tried = false
-            assertFailsWith<NoProviderIconException> { renderOnce(ref, failed, { tried = true; true }) { tried = true } }
+            assertFailsWith<NoProviderIconException> { renderOnce(ref, failures, { tried = true; true }) { tried = true } }
             assertEquals(false, tried)
         }
-        val refused = mutableSetOf<ProviderIconRef>()
+        val refused = IconFailures()
         assertFailsWith<NoProviderIconException> { renderOnce(ref, refused, { false }) { "drawn" } }
         assertTrue(ref in refused)
     }
 
     @Test fun aDrawnIconOrACancelledOneIsNotRemembered() {
-        val failed = mutableSetOf<ProviderIconRef>()
-        assertEquals("drawn", renderOnce(ref, failed, { true }) { "drawn" })
-        assertFailsWith<CancellationException> { renderOnce(ref, failed, { true }) { throw CancellationException() } }
-        assertTrue(failed.isEmpty())
+        val failures = IconFailures()
+        assertEquals("drawn", renderOnce(ref, failures, { true }) { "drawn" })
+        assertFailsWith<CancellationException> { renderOnce(ref, failures, { true }) { throw CancellationException() } }
+        assertFalse(ref in failures)
     }
 
     @Test fun iconsAreDrawnAtTheShownSizeNeverLarger() {

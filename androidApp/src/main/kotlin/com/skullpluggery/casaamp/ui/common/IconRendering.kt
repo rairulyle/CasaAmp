@@ -14,24 +14,39 @@ import java.io.ByteArrayInputStream
 import java.util.concurrent.ConcurrentHashMap
 
 /*
- * What drawing one icon may cost, in canvas operations. AndroidSVG saves the canvas for every element it renders,
- * every mask and every pattern tile, and draws or clips each, so a document that repeats work through references
- * spends this however its loops run. The largest server icon has 190 elements, about 4 counted operations each
- * (save, concat, clip or draw, a layer for a mask): under 1,000. 100,000 is a hundredfold margin and still a
- * fraction of a second on a TV box.
+ * What drawing one icon may cost, in canvas operations and in time. AndroidSVG saves the canvas for every element it
+ * renders, every mask and every pattern tile, and draws or clips each, so a document that repeats work through
+ * references spends the operation budget however its loops run. The largest server icon has 190 elements, about 4
+ * counted operations each (save, concat, clip or draw, a layer for a mask), so under 1,000 by that count (not
+ * measured on a device); 100,000 is a hundredfold margin. What one operation costs is not counted, nor is the work
+ * AndroidSVG does between them, so parsing and drawing together also have a deadline of 2 seconds.
  */
 internal const val ICON_RENDER_BUDGET = 100_000
+internal const val ICON_RENDER_DEADLINE_NANOS = 2_000_000_000L
 internal const val MAX_ICON_RENDER_PX = 256
 private const val DEFAULT_ICON_RENDER_PX = 64
 
 class RenderBudgetExceededException(limit: Int) : IllegalStateException("An icon took more than $limit canvas operations")
 
-internal class RenderBudget(private val limit: Int) {
+class RenderDeadlineExceededException : IllegalStateException("An icon took longer than its deadline to draw")
+
+internal class RenderBudget(
+    private val limit: Int,
+    private val deadlineNanos: Long = ICON_RENDER_DEADLINE_NANOS,
+    private val clock: () -> Long = System::nanoTime,
+) {
+    private val started = clock()
+
     var spent = 0
         private set
 
     fun spend() {
         if (++spent > limit) throw RenderBudgetExceededException(limit)
+        checkDeadline()
+    }
+
+    fun checkDeadline() {
+        if (clock() - started > deadlineNanos) throw RenderDeadlineExceededException()
     }
 }
 
@@ -94,16 +109,18 @@ private class CountingCanvas(bitmap: Bitmap, private val budget: RenderBudget) :
 }
 
 /* The icon drawn square at the size it is shown, never larger, under the operation budget. */
-internal fun renderSvgIcon(bytes: ByteArray, px: Int): Bitmap {
+internal fun renderSvgIcon(bytes: ByteArray, px: Int, budget: RenderBudget = RenderBudget(ICON_RENDER_BUDGET)): Bitmap {
     val side = px.coerceIn(1, MAX_ICON_RENDER_PX)
     val svg = SVG.getFromInputStream(ByteArrayInputStream(bytes))
+    budget.checkDeadline()
     if (svg.documentViewBox == null && svg.documentWidth > 0 && svg.documentHeight > 0) {
         svg.setDocumentViewBox(0f, 0f, svg.documentWidth, svg.documentHeight)
     }
     svg.setDocumentWidth("100%")
     svg.setDocumentHeight("100%")
     val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
-    svg.renderToCanvas(CountingCanvas(bitmap, RenderBudget(ICON_RENDER_BUDGET)), RenderOptions().viewPort(0f, 0f, side.toFloat(), side.toFloat()))
+    svg.renderToCanvas(CountingCanvas(bitmap, budget), RenderOptions().viewPort(0f, 0f, side.toFloat(), side.toFloat()))
+    budget.checkDeadline()
     return bitmap
 }
 
@@ -112,20 +129,31 @@ internal fun iconRenderPx(width: Int?, height: Int?): Int =
 
 /* Icons that were refused or failed to draw, for the session: each new request for one shows the generic icon at
    once instead of starting another costly attempt. Forgotten on sign-out with the decoded icons. */
-internal object FailedProviderIcons {
-    val refs: MutableSet<ProviderIconRef> = ConcurrentHashMap.newKeySet()
+internal class IconFailures {
+    private val failed: MutableSet<ProviderIconRef> = ConcurrentHashMap.newKeySet()
+
+    operator fun contains(ref: ProviderIconRef) = ref in failed
+
+    @Suppress("UNUSED_PARAMETER")
+    fun record(ref: ProviderIconRef, failure: Throwable) {
+        failed += ref
+    }
+
+    fun clear() = failed.clear()
 }
 
-/* Checks and draws an icon once: any failure, running out of memory or the stack included, is remembered. */
-internal fun <T> renderOnce(ref: ProviderIconRef, failed: MutableSet<ProviderIconRef>, acceptable: () -> Boolean, render: () -> T): T {
-    if (ref in failed) throw NoProviderIconException(ref)
+internal val FailedProviderIcons = IconFailures()
+
+/* Checks and draws an icon once: any failure, a deadline or the stack included, is remembered. */
+internal fun <T> renderOnce(ref: ProviderIconRef, failures: IconFailures, acceptable: () -> Boolean, render: () -> T): T {
+    if (ref in failures) throw NoProviderIconException(ref)
     return try {
         if (!acceptable()) throw NoProviderIconException(ref)
         render()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Throwable) {
-        failed += ref
+        failures.record(ref, e)
         throw NoProviderIconException(ref)
     }
 }

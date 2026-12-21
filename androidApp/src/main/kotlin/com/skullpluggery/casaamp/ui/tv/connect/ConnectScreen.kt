@@ -83,7 +83,7 @@ fun ConnectScreen(
     Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background), contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier.widthIn(max = formMaxWidth).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(CasaSpace.large),
+            verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         ) {
             Text(text = stringResource(R.string.connect_title), style = CasaType.screenTitle, color = CasaTheme.colors.text)
             ServerPicker(

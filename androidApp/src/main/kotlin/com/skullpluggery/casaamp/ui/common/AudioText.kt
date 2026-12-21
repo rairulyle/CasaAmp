@@ -52,15 +52,16 @@ internal fun signedDecibels(db: Double): String {
 
 internal fun points(points: Int) = "$MINUS$points"
 
-fun formatText(parts: FormatParts, s: Strings): String = listOfNotNull(
-    parts.codec,
+fun formatText(parts: FormatParts, s: Strings, codec: Boolean = true): String = listOfNotNull(
+    parts.codec.takeIf { codec },
     parts.bitDepth?.let { s.get(if (parts.isFloat) R.string.audio_bits_float else R.string.audio_bits, it) },
     parts.sampleRate?.let { s.get(R.string.audio_khz, kiloHertz(it)) },
     parts.bitRate?.let { s.get(R.string.audio_kbps, it) },
 ).joinToString(SEPARATOR)
 
-fun qualityLineText(line: QualityLine, s: Strings): String =
-    listOfNotNull(formatText(line.format, s), line.sourceName).joinToString(SEPARATOR)
+/* `short`, for a list's focused row, leaves out the codec, as the badge already says what kind of format it is. */
+fun qualityLineText(line: QualityLine, s: Strings, short: Boolean = false): String =
+    listOfNotNull(formatText(line.format, s, codec = !short).ifEmpty { null }, line.sourceName).joinToString(SEPARATOR)
 
 /* What the focused album or track carries, at its source; the other kinds have no format of their own. */
 fun heroQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? =

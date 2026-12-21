@@ -55,9 +55,9 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.DetailsLine
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
-import com.skullpluggery.casaamp.ui.common.QualityMark
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.formatTime
@@ -317,17 +317,12 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (item.subtitle.isNotEmpty()) {
-                Text(
-                    text = item.subtitle,
-                    style = CasaType.caption,
-                    color = if (placement == Placement.Played) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            DetailsLine(
+                text = item.subtitle,
+                quality = quality,
+                color = if (placement == Placement.Played) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
+            )
         }
-        quality?.let { QualityMark(it) }
         if (placement == Placement.Current) {
             Icon(
                 imageVector = Icons.Rounded.GraphicEq,

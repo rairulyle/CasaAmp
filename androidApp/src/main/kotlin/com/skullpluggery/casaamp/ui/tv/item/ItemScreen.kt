@@ -69,6 +69,7 @@ import com.skullpluggery.casaamp.ui.common.albumMetaLine
 import com.skullpluggery.casaamp.ui.common.releaseCardLine
 import com.skullpluggery.casaamp.ui.common.releaseSourceOf
 import com.skullpluggery.casaamp.ui.common.artistMetaLine
+import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.discStarts
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
@@ -85,6 +86,9 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.launch
 
 private val headerArtSize = 256.dp
+
+/* The list runs on to the screen's right edge so a shelf's last card does; everything else stays in the frame. */
+private val inFrame = Modifier.padding(end = CasaSpace.edgeHorizontal)
 private const val HEADER_KEY = "header"
 private const val RELEASES_STATE_KEY = "releases-state"
 private const val TRACKS_TITLE_KEY = "tracks-title"
@@ -171,6 +175,7 @@ fun ItemScreen(
         LazyColumn(
             state = state,
             modifier = Modifier
+                .bleedToEnd(CasaSpace.edgeHorizontal)
                 .fillMaxSize()
                 .scrollEdges(CasaSpace.small, state::bottomCut)
                 .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }, fallback = playFocus),
@@ -184,7 +189,7 @@ fun ItemScreen(
                     artUrl = remember(baseUrl, header.art) { artworkUrl(baseUrl, header.art, ArtSize.S512) },
                     actions = actions,
                     playFocus = playFocus,
-                    modifier = remembered(HEADER_KEY),
+                    modifier = remembered(HEADER_KEY).then(inFrame),
                 )
             }
             artistTracksTitleOf(tracksKind, tracks)?.takeIf { isArtist }?.let { title ->
@@ -287,14 +292,14 @@ private fun LazyListScope.tracksSection(
 ) {
     when (tracks) {
         Loadable.Loading -> item(key = TRACKS_STATE_KEY, contentType = "skeleton") {
-            SkeletonTrackRows(modifier = Modifier.padding(horizontal = CasaSpace.control))
+            SkeletonTrackRows(modifier = inFrame.padding(horizontal = CasaSpace.control))
         }
         Loadable.Failed -> item(key = TRACKS_STATE_KEY, contentType = "failed") {
-            SectionMessage(stringResource(R.string.item_failed), onRetry = onRetry, modifier = rowModifier(TRACKS_STATE_KEY))
+            SectionMessage(stringResource(R.string.item_failed), onRetry = onRetry, modifier = rowModifier(TRACKS_STATE_KEY).then(inFrame))
         }
         is Loadable.Ready -> {
             if (tracks.value.isEmpty() && header.mediaType != MediaType.ARTIST) {
-                item(key = TRACKS_STATE_KEY, contentType = "empty") { SectionMessage(stringResource(R.string.item_no_tracks)) }
+                item(key = TRACKS_STATE_KEY, contentType = "empty") { SectionMessage(stringResource(R.string.item_no_tracks), modifier = inFrame) }
             }
             val numbered = header.mediaType == MediaType.ALBUM
             val discs = if (numbered) discStarts(tracks.value) else emptyMap()
@@ -309,7 +314,7 @@ private fun LazyListScope.tracksSection(
                         number = if (numbered) track.trackNumber.takeIf { it > 0 } ?: (index + 1) else null,
                         onClick = { onTrack(index, track) },
                         actions = actions.track,
-                        modifier = rowModifier(trackKey(index)).padding(horizontal = CasaSpace.control),
+                        modifier = rowModifier(trackKey(index)).then(inFrame).padding(horizontal = CasaSpace.control),
                         secondLine = if (header.mediaType == MediaType.ARTIST) track.album?.name.orEmpty() else track.artistNames,
                     )
                 }
@@ -375,7 +380,7 @@ private fun SectionTitle(text: String) {
         text = text,
         style = CasaType.rowTitle,
         color = CasaTheme.colors.text,
-        modifier = Modifier.padding(start = CasaSpace.control, end = CasaSpace.control, top = CasaSpace.medium),
+        modifier = inFrame.padding(start = CasaSpace.control, end = CasaSpace.control, top = CasaSpace.medium),
     )
 }
 
@@ -385,7 +390,7 @@ private fun DiscTitle(disc: Int) {
         text = stringResource(R.string.item_disc, disc),
         style = CasaType.caption,
         color = CasaTheme.colors.textSecondary,
-        modifier = Modifier.padding(start = CasaSpace.control + CasaSpace.small, top = CasaSpace.medium),
+        modifier = inFrame.padding(start = CasaSpace.control + CasaSpace.small, top = CasaSpace.medium),
     )
 }
 

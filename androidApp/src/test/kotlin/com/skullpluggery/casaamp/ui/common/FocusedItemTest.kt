@@ -282,4 +282,21 @@ class FocusedItemTest {
         runCurrent()
         assertEquals("A", hero.shown.value?.name)
     }
+
+    @Test fun afterSigningOutNothingLoadedInTheLastSessionCounts() = runTest {
+        val hero = holder()
+        hero.playing(playingHero)
+        val album = item(MediaType.ALBUM, "A")
+        hero.focused(album)
+        settle()
+        assertEquals("A", hero.shownAfterReady()?.name)
+        hero.forget()
+        hero.focused(album)
+        settle()
+        hero.coloursReady("A@80")
+        assertNull(hero.shown.value)
+        hero.unfocused(album)
+        settle()
+        assertNull(hero.target.value)
+    }
 }

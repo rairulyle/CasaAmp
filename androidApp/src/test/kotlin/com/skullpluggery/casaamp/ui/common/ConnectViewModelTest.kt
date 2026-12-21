@@ -1,0 +1,202 @@
+package com.skullpluggery.casaamp.ui.common
+
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
+import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.MaSocket
+import com.skullpluggery.casaamp.core.api.MaSocketFactory
+import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.SettingsSessionStore
+import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.signin.DeviceSignIn
+import com.skullpluggery.casaamp.signin.FakePortal
+import com.skullpluggery.casaamp.signin.SignInPortal
+import com.skullpluggery.casaamp.signin.testTexts
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+private const val GOOD_TOKEN = "good-token"
+private const val HELLO = """{"server_id":"srv","server_version":"2.10.16","schema_version":65,"name":"Home"}"""
+
+/* A Music Assistant server that accepts GOOD_TOKEN and the password "pw", answering only when the test lets it. */
+private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
+    var authGate = CompletableDeferred(Unit)
+    var loginGate = CompletableDeferred(Unit)
+
+    override suspend fun open(url: String): MaSocket {
+        val frames = Channel<String>(Channel.UNLIMITED)
+        frames.trySend(HELLO)
+        return object : MaSocket {
+            override val incoming: Flow<String> = frames.receiveAsFlow()
+
+            override suspend fun send(text: String) {
+                val frame = Json.parseToJsonElement(text).jsonObject
+                val id = frame.getValue("message_id").jsonPrimitive.content
+                val args = frame["args"] as? JsonObject
+                val (gate, reply) = when (frame.getValue("command").jsonPrimitive.content) {
+                    "auth" -> authGate to if (args?.get("token")?.jsonPrimitive?.content in setOf(GOOD_TOKEN, "tok-typed")) {
+                        """{"message_id":"$id","result":{"authenticated":true,"user":{"username":"listener"}}}"""
+                    } else {
+                        """{"message_id":"$id","error_code":23,"details":"Invalid token"}"""
+                    }
+                    "auth/login" -> loginGate to """{"message_id":"$id","result":{"success":true,"access_token":"tok-typed"}}"""
+                    else -> CompletableDeferred(Unit) to """{"message_id":"$id","error_code":12,"details":"unknown"}"""
+                }
+                scope.launch {
+                    gate.await()
+                    frames.send(reply)
+                }
+            }
+
+            override suspend fun close() {
+                frames.close()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ConnectViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val portal = FakePortal()
+
+    @BeforeTest
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
+    private class Setup(val viewModel: ConnectViewModel, val session: MaSession, val server: FakeServer)
+
+    private fun TestScope.waitingOnConnect(): Setup {
+        val server = FakeServer(backgroundScope)
+        val session = MaSession(MaClient(server, backgroundScope), SettingsSessionStore(MapSettings()), "CasaAmp test", backgroundScope)
+        session.start()
+        val viewModel = ConnectViewModel(
+            session = session,
+            serverSource = { emptyFlow() },
+            confirmServer = { false },
+            serverInfo = { ServerInfo("srv", "2.10.16", 65, "Home") },
+            newDeviceSignIn = { scope -> DeviceSignIn(portal, { "192.168.1.20" }, { testTexts }, scope, dispatcher) },
+            deviceName = "CasaAmp on Test",
+        )
+        Snapshot.withMutableSnapshot { viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com") }
+        viewModel.setShown(true)
+        advanceTimeBy(1_000); runCurrent()
+        assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value.state)
+        return Setup(viewModel, session, server)
+    }
+
+    private fun TestScope.handOver(token: String) {
+        portal.end(SignInPortal.Outcome.Token(token)); runCurrent()
+    }
+
+    @Test fun aGoodHandOverSignsInAndThePageStaysClosed() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        handOver(GOOD_TOKEN)
+        advanceTimeBy(1_000); runCurrent()
+        assertIs<SessionState.Ready>(setup.session.state.value)
+        assertEquals(false, portal.open)
+        assertEquals(1, portal.hosts.size)
+    }
+
+    @Test fun aHandOverThatFailsInTheBackgroundIsNotRestartedUntilTheAppIsBack() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        setup.server.authGate = CompletableDeferred()
+        handOver("rejected-token")
+        assertEquals(true, setup.viewModel.ui.value.signingIn)
+        assertEquals(false, portal.open)
+        setup.viewModel.setShown(false); runCurrent()
+        setup.server.authGate.complete(Unit)
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(SignInError.FAILED, setup.viewModel.ui.value.error)
+        assertEquals(false, portal.open)
+        assertEquals(1, portal.hosts.size)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(1, portal.hosts.size)
+
+        setup.viewModel.setShown(true); runCurrent()
+        assertEquals("CODE0002", assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value.state).code)
+        assertEquals(true, portal.open)
+    }
+
+    @Test fun aTypedSignInUnderWayWhenAHandOverArrivesWinsAndThePageNeverReopens() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        setup.server.loginGate = CompletableDeferred()
+        Snapshot.withMutableSnapshot {
+            setup.viewModel.username.setTextAndPlaceCursorAtEnd("listener")
+            setup.viewModel.password.setTextAndPlaceCursorAtEnd("pw")
+        }
+        setup.viewModel.signIn()
+        handOver(GOOD_TOKEN)
+        assertEquals(false, portal.open)
+        setup.server.loginGate.complete(Unit)
+        advanceTimeBy(1_000); runCurrent()
+        assertIs<SessionState.Ready>(setup.session.state.value)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(false, portal.open)
+        assertEquals(1, portal.hosts.size)
+    }
+
+    @Test fun leavingTheStepDuringAHandOverLeavesThePageClosed() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        setup.server.authGate = CompletableDeferred()
+        handOver("rejected-token")
+        Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("") }
+        runCurrent()
+        setup.server.authGate.complete(Unit)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(false, portal.open)
+        assertEquals(1, portal.hosts.size)
+        assertEquals(false, setup.viewModel.otherDevice.value.visible)
+    }
+
+    @Test fun aRejectedHandOverOnTheStepShowsTheErrorAndANewCode() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        handOver("rejected-token")
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(SignInError.FAILED, setup.viewModel.ui.value.error)
+        assertEquals("CODE0002", assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value.state).code)
+        assertEquals(true, setup.viewModel.otherDevice.value.visible)
+    }
+
+    @Test fun aNewCodeIsShownOnlyWhereThePageMayRun() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        portal.end(SignInPortal.Outcome.Expired); runCurrent()
+        assertEquals(DeviceSignIn.State.Expired, setup.viewModel.otherDevice.value.state)
+        setup.viewModel.setShown(false); runCurrent()
+        setup.viewModel.newCode(); runCurrent()
+        assertEquals(false, portal.open)
+        setup.viewModel.setShown(true); runCurrent()
+        assertEquals(true, portal.open)
+        portal.end(SignInPortal.Outcome.Expired); runCurrent()
+        setup.viewModel.newCode(); runCurrent()
+        assertEquals("CODE0003", assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value.state).code)
+    }
+}

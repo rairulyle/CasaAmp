@@ -77,13 +77,16 @@ class ConnectViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, OtherDeviceUi())
 
-    /** Whether Connect is on screen with the app in front: the sign-in page runs only then. */
+    private val renewals = MutableStateFlow(0)
+
+    /** Whether Connect is on screen with the app in front. */
     fun setShown(isShown: Boolean) {
         shown.value = isShown
     }
 
+    /** Asks for a new code; it is shown only where the page may run at all. */
     fun newCode() {
-        checked.value?.let { deviceSignIn.start(it.baseUrl, it.name, deviceName) }
+        renewals.update { it + 1 }
     }
 
     /* The texts as the app itself last set them, by clearing the password or filling in the prefill:
@@ -100,10 +103,14 @@ class ConnectViewModel(
                 .filter { it }
                 .collect { applyPrefill() }
         }
+        /* The one place that decides whether the sign-in page may run: a checked server on Connect, the app in
+           front, signed out and no sign-in under way. Every start, a retry after a failed hand-over included,
+           comes from here, and the page stops the moment the answer turns to no. */
         viewModelScope.launch {
-            combine(checked, shown, session.state.map { it is SessionState.SignedOut }) { server, isShown, signedOut ->
-                server.takeIf { isShown && signedOut }
-            }.distinctUntilChanged().collect { server ->
+            combine(checked, shown, session.state.map { it is SessionState.SignedOut }, _ui.map { it.signingIn }, renewals) {
+                    server, isShown, signedOut, signingIn, renewal ->
+                server.takeIf { isShown && signedOut && !signingIn } to renewal
+            }.distinctUntilChanged().collect { (server, _) ->
                 if (server == null) deviceSignIn.stop() else deviceSignIn.start(server.baseUrl, server.name, deviceName)
             }
         }
@@ -140,9 +147,9 @@ class ConnectViewModel(
     }
 
     private suspend fun signInWith(handover: Handover) {
+        if (_ui.value.signingIn) return
         _ui.value = UiState(signingIn = true)
         val result = session.signInWithToken(handover.serverBaseUrl, handover.token)
         _ui.value = UiState(error = (result as? SignInResult.Failed)?.error?.takeUnless { it == SignInError.BUSY })
-        if (result is SignInResult.Failed) newCode()
     }
 }

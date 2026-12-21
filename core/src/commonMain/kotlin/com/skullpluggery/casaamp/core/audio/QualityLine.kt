@@ -16,6 +16,9 @@ private val fileDomains = setOf("filesystem_local", "filesystem_smb", "filesyste
 
 data class QualityLine(val tier: QualityTier?, val format: FormatParts, val sourceName: String?)
 
+/* The line says what reaches the speaker: a lossless source as it is sent (its rate and the depth the delivery
+   carries), a lossy delivery as itself, and on this device what reaches its output: the output's rate, and the depth
+   both the delivery and the output keep; a depth nothing reports is left out. */
 fun qualityLineOf(
     stream: StreamDetails?,
     speakerId: String,
@@ -27,15 +30,20 @@ fun qualityLineOf(
     val parts = linePartsOf(format) ?: return null
     val output = outputFor(stream.audioProcessing, speakerId, leaderId)
     val rating = output?.fidelity?.quality ?: AudioQuality.UNKNOWN
+    val delivered = output?.outputFormat
     return QualityLine(
-        tier = tierOf(capForThisDevice(rating, local, format, output?.outputFormat)),
-        format = local?.let { reachingOutput(parts, it, format, output?.outputFormat) } ?: parts,
+        tier = tierOf(capForThisDevice(rating, local, format, delivered)),
+        format = when {
+            delivered != null && parts.lossless && delivered.family == CodecFamily.LOSSY -> linePartsOf(delivered) ?: parts
+            local != null -> reachingOutput(parts, local, format, delivered)
+            delivered != null && parts.lossless && delivered.family == CodecFamily.LOSSLESS ->
+                parts.copy(bitDepth = carriedDepth(format, delivered), sampleRate = delivered.sampleRate.takeIf { it > 0 } ?: parts.sampleRate)
+            else -> parts
+        },
         sourceName = providers.nameOf(stream.provider),
     )
 }
 
-/* On this device the line says what reaches its output: the output's rate, and the depth both the delivery and
-   the output keep; a depth nothing reports is left out. */
 private fun reachingOutput(parts: FormatParts, local: LocalStage, source: AudioFormat, delivered: AudioFormat?): FormatParts {
     if (!parts.lossless) return parts
     val output = local.output

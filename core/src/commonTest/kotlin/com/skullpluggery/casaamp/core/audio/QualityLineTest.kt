@@ -52,7 +52,7 @@ class QualityLineTest {
         val mp3Delivery = stream(FLAC_24_96, delivered = AudioFormat("mp3", 44100, 16, bitRate = 320), inputQuality = AudioQuality.HI_RES, outputQuality = AudioQuality.STANDARD)
         val line = qualityLineOf(mp3Delivery, "living", "living", null, PROVIDERS)!!
         assertNull(line.tier)
-        assertEquals("FLAC", line.format.codec)
+        assertEquals("MP3", line.format.codec)
         assertEquals(QualityTier.HI_RES, qualityLineOf(stream(FLAC_24_96, inputQuality = AudioQuality.HI_RES), "living", "living", null, PROVIDERS)!!.tier)
         assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_24_96, outputQuality = AudioQuality.LOSSLESS), "living", "living", null, PROVIDERS)!!.tier)
     }
@@ -106,12 +106,25 @@ class QualityLineTest {
         assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 44100), qualityLineOf(hiRes, "living", "living", null, PROVIDERS)!!.format)
     }
 
+    @Test fun anotherSpeakerShowsTheFormatItIsSent() {
+        fun format(stream: com.skullpluggery.casaamp.core.model.StreamDetails) = qualityLineOf(stream, "living", "living", null, PROVIDERS)!!.format
+        assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 48000), format(stream(FLAC_24_96, delivered = FLAC_24_48, inputQuality = AudioQuality.HI_RES)))
+        assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 48000), format(stream(FLAC_24_96, delivered = AudioFormat("s16le", 48000, 16))))
+        assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), format(stream(FLAC_16_44, delivered = AudioFormat("f32le", 44100, 32))))
+        assertEquals(FormatParts("MP3", lossless = false, bitRate = 320), format(stream(FLAC_16_44, delivered = AudioFormat("mp3", 44100, 16, bitRate = 320))))
+        assertEquals(FormatParts("MP3", lossless = false, bitRate = 128), format(stream(AudioFormat("mp3", 44100, 16, bitRate = 128), delivered = FLAC_16_44)))
+        assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000), format(stream(FLAC_24_96, withChain = false)))
+    }
+
+    @Test fun onThisDeviceALossyDeliveryIsWhatIsShown() {
+        val line = qualityLineOf(stream(FLAC_16_44, delivered = AudioFormat("mp3", 44100, 16, bitRate = 320)), "living", "living", thisDevice(OutputFormat(48000, 16, true)), PROVIDERS)!!
+        assertEquals(FormatParts("MP3", lossless = false, bitRate = 320), line.format)
+    }
+
     @Test fun onThisDeviceTheDepthShownIsWhatTheDeliveryCarries() {
         val cdAsFloat = stream(FLAC_16_44, delivered = AudioFormat("f32le", 44100, 32))
         val line = qualityLineOf(cdAsFloat, "living", "living", thisDevice(OutputFormat(44100, 24, fromDevice = true)), PROVIDERS)!!
         assertEquals(16, line.format.bitDepth)
-        val lossyDelivery = stream(FLAC_16_44, delivered = AudioFormat("mp3", 44100, 16, bitRate = 320))
-        assertNull(qualityLineOf(lossyDelivery, "living", "living", thisDevice(OutputFormat(44100, 24, fromDevice = true)), PROVIDERS)!!.format.bitDepth)
     }
 
     @Test fun theSourceNameIsTheServersOrNothing() {

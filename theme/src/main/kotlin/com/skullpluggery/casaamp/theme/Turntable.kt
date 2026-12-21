@@ -170,7 +170,6 @@ private fun DrawScope.drawPlinth(look: TurntableLook) {
     )
 }
 
-/* A faint brushed finish: rows a little lighter or darker than the body, fixed by their index. */
 private fun DrawScope.drawGrain(body: Rect, corner: Float) {
     val row = max(2f, size.height * GRAIN_ROW_HEIGHT)
     val outline = Path().apply { addRoundRect(RoundRect(body, CornerRadius(corner))) }

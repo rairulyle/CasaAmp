@@ -53,7 +53,7 @@ import com.skullpluggery.casaamp.ui.common.tierLabel
 /* What the emulator frame route (scripts/tv-frames.sh) looks for before it presses OK. */
 const val MINI_PLAYER_TAG = "mini-player"
 val BarItemHeight = 56.dp
-private val playerWidth = 240.dp
+internal val MiniPlayerWidth = 240.dp
 private val artSize = 40.dp
 private val stateIconSize = 24.dp
 private val speakerIconSize = 22.dp
@@ -72,7 +72,7 @@ internal val MessageTone.color: Color
 fun MiniPlayer(track: NowPlaying, tier: QualityTier?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onOpen,
-        modifier = modifier.width(playerWidth).height(BarItemHeight).testTag(MINI_PLAYER_TAG),
+        modifier = modifier.width(MiniPlayerWidth).height(BarItemHeight).testTag(MINI_PLAYER_TAG),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.overArt(),
         border = CasaFocus.border(CasaTheme.shapes.card, resting = CasaFocus.edge(CasaTheme.shapes.card)),

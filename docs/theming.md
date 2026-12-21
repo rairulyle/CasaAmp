@@ -4,6 +4,8 @@ This guide is for someone who wants to add a theme to CasaAmp without reading th
 
 ## What a theme is
 
+Glass is defined but not offered for now: `Themes.all` lists Dynamic and Vinyl, and a stored choice of Glass shows Dynamic.
+
 A theme is data. It is one `ThemeSpec` value in `core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/theme/Themes.kt`, listed in `Themes.all`. It names the theme and picks from what the app already knows how to draw: a palette, a surface style, a backdrop style, a now-playing style and corner sizes.
 
 The `theme` module (`theme/src/main/kotlin/com/skullpluggery/casaamp/theme/`) turns a spec into what Compose draws. Screens never ask which theme is active. They ask the theme for a colour, a shape, a surface, the backdrop or the artwork on now playing, and they branch on a spec's fields, never on its id.

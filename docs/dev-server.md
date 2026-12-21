@@ -144,6 +144,19 @@ adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesRecei
 
 Any extra may be left out. The change applies at once and is saved like a setting.
 
+### Sign in from another device
+
+The Connect screen's code opens a page the app serves on the emulator's own network address (`10.0.2.15`, on a port the system picks), which this computer cannot reach directly, and which `adb forward` cannot reach either (it connects to the emulator's loopback, where the page does not listen). Forward it through the emulator instead, with a free port of this computer:
+
+```sh
+adb -s emulator-5554 reverse tcp:8095 tcp:8095           # the app reaches the dev server at http://127.0.0.1:8095
+adb -s emulator-5554 emu redir add tcp:18731:<page port>  # this computer reaches the page at http://127.0.0.1:18731/<code>
+adb -s emulator-5554 emu redir del tcp:18731
+adb -s emulator-5554 reverse --remove tcp:8095
+```
+
+Enter `http://127.0.0.1:8095` on Connect (with `--ez dev_servers true` so the real network is not scanned), read the page's port and code under the QR code, and open `http://127.0.0.1:18731/<code>` in a browser on this computer: it signs in to the dev server at the same `127.0.0.1:8095` the app uses. Both forwards listen on this computer's loopback only. Each new code has a new port, so the `redir` is set again for it.
+
 ### Graphics floor
 
 A third receiver, under the same protection, opens a screen that measures what the graphics chip costs for almost nothing. It draws a frame at every vsync, each with a one-pixel mark moved, over one opaque colour (`color`) or over the baked artwork backdrop alone, with no artwork (`backdrop`), and closes itself after the given seconds. It sends nothing to any server and plays nothing:

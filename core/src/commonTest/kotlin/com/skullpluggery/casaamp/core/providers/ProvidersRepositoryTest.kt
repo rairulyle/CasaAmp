@@ -113,6 +113,24 @@ class ProvidersRepositoryTest {
         assertEquals("Qobuz", repository.names.value.nameOf("qobuz--a1"))
     }
 
+    @Test fun aFailedReadIsTriedAgainWithBackoffUntilItSucceeds() = runTest {
+        val good = reply
+        reply = Reply.Fail(999, "busy")
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        assertEquals(1, calls())
+        advanceTimeBy(1_001); runCurrent()
+        assertEquals(2, calls())
+        assertEquals(ProviderNames.NONE, repository.names.value)
+        reply = good
+        advanceTimeBy(2_001); runCurrent()
+        assertEquals(3, calls())
+        assertEquals("Qobuz", repository.names.value.nameOf("qobuz--a1"))
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(3, calls())
+    }
+
     @Test fun signingOutForgetsTheNames() = runTest {
         val signedIn = signedIn(server)
         val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))

@@ -166,6 +166,7 @@
     <string name="settings_licences">Licences</string>
     <string name="settings_about">About</string>
     <string name="licences_title">Licences</string>
+    <string name="licences_gpl_title">GNU General Public License, version 3</string>
     <string name="settings_about_version">CasaAmp %1$s</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>

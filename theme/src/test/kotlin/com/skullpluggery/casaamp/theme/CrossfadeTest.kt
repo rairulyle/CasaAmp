@@ -183,25 +183,37 @@ class CrossfadeTest {
         assertEquals(listOf("c" to 1f), fade.shown())
     }
 
-    /* Changes to "c" when the fade from "a" to "b" has reached `at`, and returns the largest change of any value's
-       strength from one frame to the next (a value not shown is at 0), from just before the change to the end. */
-    private fun TestScope.largestStepWhenChangedAt(at: Float): Float {
+    /* From a fade "a" to "b", changes again each time the fade in flight reaches the next of `at`, and returns the
+       largest change of any value's strength from one frame to the next (a value not shown is at 0), from just
+       before the first change to the end. */
+    private fun TestScope.largestStepWhenChangedAt(vararg at: Float): Float {
         val fade = Crossfade<String>(fadeOut = true)
         fade.begin("a", crossfade = false)
         fade.begin("b", crossfade = true)
         launch(frames()) { fade.run("b") }
-        fadeTo(fade, at)
-        var previous = fade.shown().toMap()
-        fade.begin("c", crossfade = true)
-        launch(frames()) { fade.run("c") }
         var largest = 0f
-        repeat(50) {
+        var previous = emptyMap<String, Float>()
+        fun step() {
             val now = fade.shown().toMap()
             (previous.keys + now.keys).forEach { value -> largest = maxOf(largest, kotlin.math.abs((now[value] ?: 0f) - (previous[value] ?: 0f))) }
             previous = now
-            advanceTimeBy(16)
         }
-        assertEquals(listOf("c" to 1f), fade.shown())
+        at.forEachIndexed { index, point ->
+            while (fade.fade < point) {
+                advanceTimeBy(16)
+                if (index > 0) step()
+            }
+            if (index == 0) previous = fade.shown().toMap()
+            val next = "v$index"
+            fade.begin(next, crossfade = true)
+            step()
+            launch(frames()) { fade.run(next) }
+        }
+        repeat(50) {
+            advanceTimeBy(16)
+            step()
+        }
+        assertEquals(listOf("v${at.lastIndex}" to 1f), fade.shown())
         return largest
     }
 
@@ -210,6 +222,14 @@ class CrossfadeTest {
         listOf(0.3f, 0.7f).forEach { at ->
             val step = largestStepWhenChangedAt(at)
             assertTrue(step < 0.1f, "a change at $at moved a value by $step in one frame")
+        }
+    }
+
+    @Test
+    fun aThirdChangeMidFadeMovesNoValueByMoreThanAFramesStep() = runTest {
+        listOf(floatArrayOf(0.3f, 0.3f), floatArrayOf(0.7f, 0.3f), floatArrayOf(0.3f, 0.7f), floatArrayOf(0.2f, 0.2f), floatArrayOf(0.5f, 0.5f)).forEach { at ->
+            val step = largestStepWhenChangedAt(*at)
+            assertTrue(step < 0.1f, "changes at ${at.toList()} moved a value by $step in one frame")
         }
     }
 

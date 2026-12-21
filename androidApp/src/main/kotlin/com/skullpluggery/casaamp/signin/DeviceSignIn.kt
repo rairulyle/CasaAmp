@@ -56,7 +56,7 @@ class DeviceSignIn(
 
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private var request: Request? = null
-    private var run = 0
+    private var generation = 0
     private var timer: Job? = null
 
     init {
@@ -82,7 +82,7 @@ class DeviceSignIn(
         when (command) {
             is Command.Start -> if (command.request != request || _state.value !is State.Waiting) open(command.request, scope)
             Command.Stop -> close(State.Off)
-            is Command.Ended -> if (command.run == run) {
+            is Command.Ended -> if (command.run == generation) {
                 timer?.cancel()
                 request = null
                 when (val outcome = command.outcome) {
@@ -93,14 +93,14 @@ class DeviceSignIn(
                     SignInPortal.Outcome.Expired -> _state.value = State.Expired
                 }
             }
-            is Command.TimedOut -> if (command.run == run) close(State.Expired)
+            is Command.TimedOut -> if (command.run == generation) close(State.Expired)
         }
     }
 
     private suspend fun open(next: Request, scope: CoroutineScope) {
         close(State.Off)
         val host = lanAddress() ?: return run { _state.value = State.Unavailable }
-        val current = ++run
+        val current = ++generation
         val opened = withContext(io) {
             portal.open(host, { code -> deviceSignInPage(next.serverName, next.serverBaseUrl, next.deviceName, code, texts(next.serverBaseUrl)) }) { outcome ->
                 commands.trySend(Command.Ended(current, next.serverBaseUrl, outcome))
@@ -118,7 +118,7 @@ class DeviceSignIn(
         timer?.cancel()
         timer = null
         request = null
-        run++
+        generation++
         withContext(io) { portal.close() }
         _state.value = next
     }

@@ -67,7 +67,7 @@ fun ConnectScreen(
     password: TextFieldState,
     ui: ConnectViewModel.UiState,
     servers: ServerPickerState.Ui,
-    otherDevice: DeviceSignIn.State,
+    otherDevice: ConnectViewModel.OtherDeviceUi,
     onFindServers: () -> Unit,
     onSignIn: () -> Unit,
     onNewCode: () -> Unit,
@@ -89,7 +89,6 @@ fun ConnectScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background), contentAlignment = Alignment.Center) {
-        /* The other device's block keeps its place even while hidden, so the fields never move under focus when it appears. */
         Row(horizontalArrangement = Arrangement.spacedBy(otherDeviceGap), verticalAlignment = Alignment.CenterVertically) {
             Column(
                 modifier = Modifier.width(formMaxWidth),
@@ -137,8 +136,10 @@ fun ConnectScreen(
                     }
                 }
             }
-            Box(modifier = Modifier.width(otherDeviceWidth)) {
-                OtherDeviceSignIn(state = otherDevice, onNewCode = onNewCode)
+            if (otherDevice.visible) {
+                Box(modifier = Modifier.width(otherDeviceWidth)) {
+                    OtherDeviceSignIn(state = otherDevice.state, signingIn = ui.signingIn, onNewCode = onNewCode)
+                }
             }
         }
     }
@@ -166,7 +167,7 @@ private fun ConnectPreview(
                 password = TextFieldState(password),
                 ui = ui,
                 servers = servers,
-                otherDevice = otherDevice,
+                otherDevice = ConnectViewModel.OtherDeviceUi(visible = otherDevice != DeviceSignIn.State.Off && otherDevice != DeviceSignIn.State.Unavailable, state = otherDevice),
                 onFindServers = {},
                 onSignIn = {},
                 onNewCode = {},

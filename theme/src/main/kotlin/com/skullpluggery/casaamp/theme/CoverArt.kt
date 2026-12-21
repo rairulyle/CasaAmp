@@ -37,9 +37,7 @@ import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import coil3.SingletonImageLoader
@@ -67,13 +65,6 @@ private const val HERO_SOLID_FROM_LEFT = 0.4f
 private const val HERO_GONE_TO_LEFT = 0f
 private const val HERO_SOLID_TO_BOTTOM = 0.57f
 private const val HERO_GONE_TO_BOTTOM = 1f
-
-/* Under the top bar's band on the screen a bright hero is darkened a little, baked like its fade: the bar's
-   items carry their own dark backing, so the shade only takes the glare off, and the cover still reads as
-   itself under the bar. It eases off over half a band more. */
-private const val HERO_SHADE_EASE = 1.5f
-internal const val HERO_SHADE_MAX = 0.25f
-private val heroShadeText = Color.White.copy(alpha = 0.7f)
 
 /* An image is never drawn larger than this many times its pixels: a small artist photo would turn soft. */
 internal const val HERO_MAX_SCALE = 1.2f
@@ -105,19 +96,18 @@ internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: B
    at its own size (see heroScale). `targetUrl` is loaded ahead and reported through `onLoaded`; only
    `shownUrl` is drawn, and its crossfade begins in the very frame it becomes shown, so the image changes
    with whatever else changes with it. The first image fades in; with reduce effects every change is at once.
-   `barBand` is how far down the screen the top bar reaches, for the shade baked under it. */
+   The bar's items carry their own backing, so the hero is not shaded under them. */
 @Composable
-fun HeroArt(targetUrl: String?, shownUrl: String?, barBand: Dp, onLoaded: (url: String) -> Unit, modifier: Modifier = Modifier) {
+fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val motion = LocalEffects.current.motion
-    val band = with(LocalDensity.current) { barBand.toPx() }
     val images = remember { Crossfade<HeroImage>(fadeOut = true) }
     val loaded = remember { mutableStateMapOf<String, ImageBitmap>() }
     var box by remember { mutableStateOf(IntSize.Zero) }
     val reportLoaded by rememberUpdatedState(onLoaded)
     LaunchedEffect(targetUrl, box) {
         if (targetUrl == null || box == IntSize.Zero) return@LaunchedEffect
-        if (targetUrl !in loaded) loaded[targetUrl] = loadHero(context, targetUrl, HeroFade(box.width, box.height, band.roundToInt())) ?: return@LaunchedEffect
+        if (targetUrl !in loaded) loaded[targetUrl] = loadHero(context, targetUrl, HeroFade(box.width, box.height)) ?: return@LaunchedEffect
         reportLoaded(targetUrl)
     }
     SideEffect {
@@ -150,24 +140,19 @@ private suspend fun loadHero(context: Context, url: String, fade: HeroFade): Ima
     (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
 }
 
-/* The hero's fade and the bar's shade, baked for a box of this size on screen and a bar reaching `barBand`
-   pixels down it: the image keeps its shape, and the shade covers the rows the bar lies over once drawn. */
-internal data class HeroFade(val boxWidth: Int, val boxHeight: Int, val barBand: Int) : Transformation() {
-    override val cacheKey = "HeroFade($boxWidth,$boxHeight,$barBand)"
+/* The hero's fade, baked for a box of this size on screen: the image keeps its shape. */
+internal data class HeroFade(val boxWidth: Int, val boxHeight: Int) : Transformation() {
+    override val cacheKey = "HeroFade($boxWidth,$boxHeight)"
 
     override suspend fun transform(input: Bitmap, size: coil3.size.Size): Bitmap {
         val width = input.width
         val height = input.height
         val argb = IntArray(width * height)
         input.getPixels(argb, 0, width, 0, 0, width, height)
-        val scale = heroScale(width.toFloat(), height.toFloat(), boxWidth.toFloat(), boxHeight.toFloat())
-        val faded = fadeCover(Pixels(argb, width, height), FadeShape.HERO, heroBarRows(barBand.toFloat(), scale))
+        val faded = fadeCover(Pixels(argb, width, height), FadeShape.HERO)
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { setPixels(faded.argb, 0, width, 0, 0, width, height) }
     }
 }
-
-/* How many of the image's rows the bar lies over once the image is drawn at `scale`. */
-internal fun heroBarRows(barBandPx: Float, scale: Float): Float = barBandPx / scale
 
 /* How much of the hero shows at a point of a screen of this size, for an image of this size. */
 internal fun heroAlphaOnScreen(x: Float, y: Float, screenWidth: Float, screenHeight: Float, imageWidth: Float, imageHeight: Float): Float {
@@ -252,37 +237,18 @@ internal fun coverCrop(width: Int, height: Int, boxAspect: Float, shape: FadeSha
     }
 
 /* The cover's own alpha times the fade at each pixel's centre. */
-internal fun fadeCover(image: Pixels, shape: FadeShape, barRows: Float = 0f): Pixels {
+internal fun fadeCover(image: Pixels, shape: FadeShape): Pixels {
     val across = acrossStops(shape).let { stops -> FloatArray(image.width) { alphaAt(stops, (it + 0.5f) / image.width) } }
     val down = downStops(shape).let { stops -> FloatArray(image.height) { alphaAt(stops, (it + 0.5f) / image.height) } }
-    val keep = if (shape == FadeShape.HERO) barShade(image, barRows) else FloatArray(image.height) { 1f }
     return Pixels(
         IntArray(image.argb.size) { i ->
             val argb = image.argb[i]
-            val row = i / image.width
-            val alpha = ((argb ushr 24) * across[i % image.width] * down[row]).roundToInt()
-            (alpha shl 24) or darkened(argb, keep[row])
+            val alpha = ((argb ushr 24) * across[i % image.width] * down[i / image.width]).roundToInt()
+            (alpha shl 24) or (argb and 0xFFFFFF)
         },
         image.width,
         image.height,
     )
-}
-
-/* Per row, how much of the hero's colour stays: under the bar's `barRows`, as much shade as dim text would want
-   over the brightest pixel there, but never more than HERO_SHADE_MAX; easing off below. */
-private fun barShade(image: Pixels, barRows: Float): FloatArray {
-    if (barRows <= 0f) return FloatArray(image.height) { 1f }
-    val band = (barRows / image.height).coerceAtMost(1f)
-    val brightest = brightestLuminance(image.argb, image.width, image.height, TextRegion(left = 0f, top = 0f, right = 1f, bottom = band))
-    val strength = textShadeFor(brightest, heroShadeText, Color.Black).coerceAtMost(HERO_SHADE_MAX)
-    val falloff = easedStops(band, (band * HERO_SHADE_EASE).coerceAtMost(1f))
-    return FloatArray(image.height) { 1 - strength * alphaAt(falloff, (it + 0.5f) / image.height) }
-}
-
-private fun darkened(argb: Int, keep: Float): Int {
-    if (keep >= 1f) return argb and 0xFFFFFF
-    val channel = { shift: Int -> ((argb shr shift and 0xFF) * keep).toInt() shl shift }
-    return channel(16) or channel(8) or channel(0)
 }
 
 /* How much of the cover shows at `x`, `y` (fractions of its box), as the gradients interpolate their stops. */
@@ -372,6 +338,6 @@ private fun CoverArtNoArtPreview() = CoverArtPreview(null)
 private fun HeroArtPreview() = CasaThemePreview(Themes.glass) {
     Box(modifier = Modifier.fillMaxSize()) {
         ThemedBackdrop(browsing = true)
-        HeroArt(targetUrl = "preview", shownUrl = "preview", barBand = Dp(0f), onLoaded = {}, modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT))
+        HeroArt(targetUrl = "preview", shownUrl = "preview", onLoaded = {}, modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT))
     }
 }

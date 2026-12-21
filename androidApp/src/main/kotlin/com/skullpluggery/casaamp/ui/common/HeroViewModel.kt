@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.theme.forgetArtwork
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -24,6 +25,11 @@ class HeroViewModel(library: LibraryRepository, session: MaSession, speaker: Sel
 
     init {
         viewModelScope.launch { speaker.nowPlaying.map { it?.hero() }.distinctUntilChanged().collect(focused::playing) }
-        viewModelScope.launch { session.state.map { it is SessionState.SignedOut }.distinctUntilChanged().filter { it }.collect { focused.forget() } }
+        viewModelScope.launch {
+            session.state.map { it is SessionState.SignedOut }.distinctUntilChanged().filter { it }.collect {
+                focused.forget()
+                forgetArtwork()
+            }
+        }
     }
 }

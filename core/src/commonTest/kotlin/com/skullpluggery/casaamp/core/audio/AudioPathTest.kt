@@ -386,4 +386,43 @@ class AudioPathTest {
         val cdAsFloatIntoUnreportedDepth = path(stream(FLAC_16_44, delivered = AudioFormat("f32le", 44100, 32)), local(output = OutputFormat(44100, null, fromDevice = false)))
         assertTrue(cdAsFloatIntoUnreportedDepth.bitPerfect)
     }
+
+    @Test fun thisDeviceSaysWhyItIsNotBitPerfect() {
+        assertEquals(emptyList(), path(stream(), local()).bitPerfectBreaks)
+        assertEquals(listOf(BitPerfectBreak.OUTPUT_NOT_DETECTED, BitPerfectBreak.VOLUME_BELOW_FULL), path(stream(), local(output = null, volume = 80)).bitPerfectBreaks)
+        assertEquals(listOf(BitPerfectBreak.OUTPUT_RESAMPLES), path(stream(), local(output = OutputFormat(48000, 16, fromDevice = true))).bitPerfectBreaks)
+        assertEquals(
+            listOf(BitPerfectBreak.OUTPUT_REDUCES_DEPTH),
+            path(stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(48000, 16, fromDevice = true))).bitPerfectBreaks,
+        )
+        assertEquals(
+            listOf(BitPerfectBreak.OUTPUT_DEPTH_UNREPORTED),
+            path(stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(48000, null, fromDevice = false))).bitPerfectBreaks,
+        )
+        assertEquals(listOf(BitPerfectBreak.MUTED), path(stream(), local(muted = true)).bitPerfectBreaks)
+        assertEquals(emptyList(), path(stream(), null).bitPerfectBreaks)
+    }
+
+    @Test fun withNoDeliveredFormatADeepDecodeIntoAnUnreportedDepthIsAReason() {
+        val path = path(
+            stream(FLAC_24_48, delivered = null, inputQuality = AudioQuality.HI_RES),
+            local(output = OutputFormat(48000, null, fromDevice = false), decoded = StreamQualityInfo("FLAC", 48000, 24)),
+        )
+        assertFalse(path.bitPerfect)
+        assertTrue(path.outputStage().deliveredBitPerfect)
+        assertEquals(listOf(BitPerfectBreak.OUTPUT_DEPTH_UNREPORTED), path.bitPerfectBreaks)
+    }
+
+    @Test fun theStagesSayWhatEachChangeWasFrom() {
+        val resampled = path(stream(FLAC_24_96, delivered = AudioFormat("flac", 48000, 16), inputQuality = AudioQuality.HI_RES))
+        val delivery = resampled.stages.filterIsInstance<PathStage.Delivery>().single()
+        assertEquals(96000, delivery.resampledFrom)
+        assertEquals(24, delivery.depthReducedFrom)
+        val untouched = path(stream()).stages.filterIsInstance<PathStage.Delivery>().single()
+        assertNull(untouched.resampledFrom)
+        assertNull(untouched.depthReducedFrom)
+        val output = path(stream(FLAC_24_44, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(48000, 16, fromDevice = true))).outputStage()
+        assertEquals(44100, output.reachingRate)
+        assertEquals(24, output.carriedDepth)
+    }
 }

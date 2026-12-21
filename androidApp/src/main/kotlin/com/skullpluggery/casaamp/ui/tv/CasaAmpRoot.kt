@@ -417,7 +417,8 @@ private fun ItemRoute(destination: Destination.Item, playback: PlaybackViewModel
     val viewModel = koinViewModel<ItemViewModel> { parametersOf(destination) }
     val header by viewModel.header.collectAsStateWithLifecycle()
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-    val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val releases by viewModel.releases.collectAsStateWithLifecycle()
+    val albumSort by viewModel.albumSort.collectAsStateWithLifecycle()
     val trackActions = rememberTrackActions(playback)
     val uri = destination.uri
     val actions = remember(playback, viewModel, trackActions) {
@@ -433,11 +434,12 @@ private fun ItemRoute(destination: Destination.Item, playback: PlaybackViewModel
                 }
             },
             openAlbum = { album -> openOrPlay(album, playback, onNavigate) },
+            sortReleases = viewModel::setAlbumSort,
             retry = viewModel::retry,
             track = trackActions,
         )
     }
-    ItemScreen(header = header, tracks = tracks, albums = albums, baseUrl = rememberBaseUrl(), actions = actions)
+    ItemScreen(header = header, tracks = tracks, releases = releases, albumSort = albumSort, baseUrl = rememberBaseUrl(), actions = actions)
 }
 
 @Composable

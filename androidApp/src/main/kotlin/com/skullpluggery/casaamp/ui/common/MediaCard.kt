@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -87,7 +88,7 @@ private fun secondLineOf(item: MediaItem): String = when (item.mediaType) {
 
 // The caller sets the width: shelves use MediaCardWidth, a grid fills its cell.
 @Composable
-fun MediaCard(item: MediaItem, artUrl: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun MediaCard(item: MediaItem, artUrl: String?, onClick: () -> Unit, modifier: Modifier = Modifier, secondLine: String? = null) {
     val shape = shapeOf(item)
     val centred = item.mediaType == MediaType.ARTIST
     val reporter = LocalFocusReporter.current
@@ -108,7 +109,7 @@ fun MediaCard(item: MediaItem, artUrl: String?, onClick: () -> Unit, modifier: M
         }
         Spacer(modifier = Modifier.height(CasaSpace.control))
         CardText(item.name, CasaType.body, CasaTheme.colors.text, centred)
-        CardText(secondLineOf(item), CasaType.caption, CasaTheme.colors.textSecondary, centred)
+        CardText(secondLine ?: secondLineOf(item), CasaType.caption, CasaTheme.colors.textSecondary, centred)
     }
 }
 
@@ -162,17 +163,31 @@ fun MediaShelf(
     onItem: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
     cardWidth: Dp = MediaCardWidth,
+    secondLine: ((MediaItem) -> String)? = null,
+    titleAction: (@Composable () -> Unit)? = null,
 ) {
     val memory = rememberFocusMemory()
     val restoreKey = memory.savedKey { key -> items.any { it.uri == key } } ?: items.firstOrNull()?.uri
     val density = LocalDensity.current
     val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }
     val spec = remember(density, pitch) { SlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
+    val state = rememberLazyListState()
+    /* A new order (the artist page's sort) starts again at the first card: a lazy row keeps the card it showed
+       first in view wherever it moved. */
+    val first = items.firstOrNull()?.uri
+    LaunchedEffect(first) { if (state.firstVisibleItemIndex > 0) state.scrollToItem(0) }
     Column(modifier = modifier) {
-        ShelfTitle(title)
+        if (titleAction == null) {
+            ShelfTitle(title)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
+                ShelfTitle(title)
+                titleAction()
+            }
+        }
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
             LazyRow(
-                state = rememberLazyListState(),
+                state = state,
                 modifier = Modifier
                     .fillMaxWidth()
                     .remembersFocus(memory, restoreKey),
@@ -196,6 +211,7 @@ fun MediaShelf(
                             onItem(item)
                         },
                         modifier = Modifier.width(cardWidth).then(memory.child(item.uri, restoreKey)),
+                        secondLine = secondLine?.invoke(item),
                     )
                 }
             }

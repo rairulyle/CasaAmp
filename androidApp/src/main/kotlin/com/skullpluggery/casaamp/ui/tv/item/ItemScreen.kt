@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.item
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,8 +24,12 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -37,6 +43,9 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.library.AlbumSort
+import com.skullpluggery.casaamp.core.library.ReleaseKind
+import com.skullpluggery.casaamp.core.library.ReleaseSection
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -73,11 +82,20 @@ import kotlinx.coroutines.launch
 
 private val headerArtSize = 256.dp
 private const val HEADER_KEY = "header"
-private const val ALBUMS_KEY = "albums"
-private const val TRACKS_TITLE_KEY = "tracks-title"
+private const val RELEASES_STATE_KEY = "releases-state"
+private const val POPULAR_TITLE_KEY = "popular-title"
 private const val TRACKS_STATE_KEY = "tracks-state"
 
 private fun trackKey(index: Int) = "track:$index"
+
+private fun releasesKey(kind: ReleaseKind) = "releases:$kind"
+
+@StringRes
+private fun titleOf(kind: ReleaseKind): Int = when (kind) {
+    ReleaseKind.ALBUM -> R.string.item_albums
+    ReleaseKind.EP -> R.string.item_eps
+    ReleaseKind.SINGLE -> R.string.item_singles
+}
 
 class ItemActions(
     val play: () -> Unit,
@@ -85,20 +103,21 @@ class ItemActions(
     val addToQueue: () -> Unit,
     val playTrack: (MediaItem) -> Unit,
     val openAlbum: (MediaItem) -> Unit,
+    val sortReleases: (AlbumSort) -> Unit,
     val retry: () -> Unit,
     val track: TrackActions,
 )
 
 @Composable
-private fun metaLineOf(header: MediaItem, tracks: Loadable<List<MediaItem>>, albums: Loadable<List<MediaItem>>): String {
+private fun metaLineOf(header: MediaItem, tracks: Loadable<List<MediaItem>>, releases: Loadable<List<ReleaseSection>>): String {
     val resources = LocalResources.current
     val trackCount = { n: Int -> resources.getQuantityString(R.plurals.item_track_count, n, n) }
     val readyTracks = (tracks as? Loadable.Ready)?.value
     return when (header.mediaType) {
         MediaType.ALBUM -> albumMetaLine(header, readyTracks, trackCount)
         MediaType.PLAYLIST -> playlistMetaLine(readyTracks, trackCount)
-        MediaType.ARTIST -> artistMetaLine((albums as? Loadable.Ready)?.value) { n ->
-            resources.getQuantityString(R.plurals.item_album_count, n, n)
+        MediaType.ARTIST -> artistMetaLine((releases as? Loadable.Ready)?.value?.flatMap { it.items }) { n ->
+            resources.getQuantityString(R.plurals.item_release_count, n, n)
         }
         else -> ""
     }
@@ -109,7 +128,8 @@ private fun metaLineOf(header: MediaItem, tracks: Loadable<List<MediaItem>>, alb
 fun ItemScreen(
     header: MediaItem,
     tracks: Loadable<List<MediaItem>>,
-    albums: Loadable<List<MediaItem>>,
+    releases: Loadable<List<ReleaseSection>>,
+    albumSort: AlbumSort,
     baseUrl: String,
     actions: ItemActions,
 ) {
@@ -119,6 +139,7 @@ fun ItemScreen(
     val restoreKey = memory.savedKey { it != HEADER_KEY }
     val remembered = { key: String -> memory.child(key, restoreKey) }
     val isArtist = header.mediaType == MediaType.ARTIST
+    var sortOpen by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val retry = {
         if (!playFocus.tryRequestFocus()) {
@@ -144,29 +165,15 @@ fun ItemScreen(
             item(key = HEADER_KEY, contentType = HEADER_KEY) {
                 Header(
                     header = header,
-                    metaLine = metaLineOf(header, tracks, albums),
+                    metaLine = metaLineOf(header, tracks, releases),
                     artUrl = remember(baseUrl, header.art) { artworkUrl(baseUrl, header.art, ArtSize.S512) },
                     actions = actions,
                     playFocus = playFocus,
                     modifier = remembered(HEADER_KEY),
                 )
             }
-            if (isArtist) {
-                item(key = ALBUMS_KEY, contentType = ALBUMS_KEY) {
-                    AlbumsSection(
-                        albums = albums,
-                        baseUrl = baseUrl,
-                        onAlbum = {
-                            memory.opened(ALBUMS_KEY)
-                            actions.openAlbum(it)
-                        },
-                        onRetry = retry,
-                        modifier = remembered(ALBUMS_KEY),
-                    )
-                }
-                if (tracks != Loadable.Ready(emptyList<MediaItem>())) {
-                    item(key = TRACKS_TITLE_KEY, contentType = TRACKS_TITLE_KEY) { SectionTitle(stringResource(R.string.item_tracks)) }
-                }
+            if (isArtist && tracks != Loadable.Ready(emptyList<MediaItem>())) {
+                item(key = POPULAR_TITLE_KEY, contentType = POPULAR_TITLE_KEY) { SectionTitle(stringResource(R.string.item_popular)) }
             }
             tracksSection(
                 header = header,
@@ -180,6 +187,69 @@ fun ItemScreen(
                 onRetry = retry,
                 rowModifier = remembered,
             )
+            if (isArtist) {
+                releasesSections(
+                    releases = releases,
+                    baseUrl = baseUrl,
+                    onAlbum = { kind, album ->
+                        memory.opened(releasesKey(kind))
+                        actions.openAlbum(album)
+                    },
+                    sort = { modifier ->
+                        ReleaseSort(
+                            current = albumSort,
+                            onChoose = actions.sortReleases,
+                            open = sortOpen,
+                            onOpenChange = { sortOpen = it },
+                            modifier = modifier,
+                        )
+                    },
+                    onRetry = retry,
+                    sectionModifier = remembered,
+                )
+            }
+        }
+    }
+}
+
+/* One order for every release section, so its control sits on the first one shown. */
+private fun LazyListScope.releasesSections(
+    releases: Loadable<List<ReleaseSection>>,
+    baseUrl: String,
+    onAlbum: (ReleaseKind, MediaItem) -> Unit,
+    sort: @Composable (Modifier) -> Unit,
+    onRetry: () -> Unit,
+    sectionModifier: (String) -> Modifier,
+) {
+    when (releases) {
+        Loadable.Loading -> item(key = RELEASES_STATE_KEY, contentType = "skeleton-shelf") {
+            SkeletonShelf(title = stringResource(R.string.item_albums), modifier = Modifier.padding(top = CasaSpace.medium))
+        }
+        Loadable.Failed -> item(key = RELEASES_STATE_KEY, contentType = "failed") {
+            Column(modifier = sectionModifier(RELEASES_STATE_KEY)) {
+                SectionTitle(stringResource(R.string.item_albums))
+                SectionMessage(stringResource(R.string.item_albums_failed), onRetry = onRetry)
+            }
+        }
+        is Loadable.Ready -> releases.value.forEachIndexed { index, section ->
+            val key = releasesKey(section.kind)
+            item(key = key, contentType = "shelf") {
+                MediaShelf(
+                    title = stringResource(titleOf(section.kind)),
+                    items = section.items,
+                    baseUrl = baseUrl,
+                    onItem = { onAlbum(section.kind, it) },
+                    secondLine = { it.year?.toString().orEmpty() },
+                    /* Its focus group spans the rest of the title row: focus search weighs a candidate's distance from
+                       the middle, and a narrow pill lost to the full-width cards below it on Down from a track row. */
+                    titleAction = if (index == 0) {
+                        { sort(Modifier.fillMaxWidth()) }
+                    } else {
+                        null
+                    },
+                    modifier = sectionModifier(key).padding(top = CasaSpace.medium),
+                )
+            }
         }
     }
 }
@@ -277,27 +347,6 @@ private fun Header(
 }
 
 @Composable
-private fun AlbumsSection(
-    albums: Loadable<List<MediaItem>>,
-    baseUrl: String,
-    onAlbum: (MediaItem) -> Unit,
-    onRetry: () -> Unit,
-    modifier: Modifier,
-) {
-    val title = stringResource(R.string.item_albums)
-    when (albums) {
-        Loadable.Loading -> SkeletonShelf(title = title, modifier = modifier)
-        Loadable.Failed -> Column(modifier = modifier) {
-            SectionTitle(title)
-            SectionMessage(stringResource(R.string.item_albums_failed), onRetry = onRetry)
-        }
-        is Loadable.Ready -> if (albums.value.isNotEmpty()) {
-            MediaShelf(title = title, items = albums.value, baseUrl = baseUrl, onItem = onAlbum, modifier = modifier.padding(top = CasaSpace.medium))
-        }
-    }
-}
-
-@Composable
 private fun SectionTitle(text: String) {
     Text(
         text = text,
@@ -328,15 +377,19 @@ private fun SectionMessage(text: String, modifier: Modifier = Modifier, onRetry:
     }
 }
 
-private val previewActions = ItemActions({}, {}, {}, {}, {}, {}, previewTrackActions)
+private val previewActions = ItemActions({}, {}, {}, {}, {}, {}, {}, previewTrackActions)
 
 private val previewAlbum = previewItem(MediaType.ALBUM, "Quiet Hours", "The Example Band", year = 1983)
 
 @Composable
-private fun ItemPreview(header: MediaItem, tracks: Loadable<List<MediaItem>>, albums: Loadable<List<MediaItem>> = Loadable.Ready(emptyList())) {
+private fun ItemPreview(
+    header: MediaItem,
+    tracks: Loadable<List<MediaItem>>,
+    releases: Loadable<List<ReleaseSection>> = Loadable.Ready(emptyList()),
+) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            ItemScreen(header = header, tracks = tracks, albums = albums, baseUrl = "", actions = previewActions)
+            ItemScreen(header = header, tracks = tracks, releases = releases, albumSort = AlbumSort.default, baseUrl = "", actions = previewActions)
         }
     }
 }
@@ -355,7 +408,13 @@ private fun ItemPlaylistPreview() =
 private fun ItemArtistPreview() = ItemPreview(
     previewItem(MediaType.ARTIST, "The Example Band"),
     Loadable.Ready(previewTracks),
-    Loadable.Ready(previewShelfItems.filter { it.mediaType == MediaType.ALBUM }),
+    Loadable.Ready(
+        listOf(
+            ReleaseSection(ReleaseKind.ALBUM, previewShelfItems.filter { it.mediaType == MediaType.ALBUM }),
+            ReleaseSection(ReleaseKind.EP, listOf(previewItem(MediaType.ALBUM, "Short Weather", "The Example Band", year = 1985))),
+            ReleaseSection(ReleaseKind.SINGLE, listOf(previewItem(MediaType.ALBUM, "One Bright Thing", "The Example Band", year = 1986))),
+        ),
+    ),
 )
 
 @Preview(device = "id:tv_1080p")

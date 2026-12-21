@@ -49,7 +49,13 @@
     <string name="item_kind_playlist">Playlist</string>
     <string name="item_kind_track">Track</string>
     <string name="item_albums">Albums</string>
-    <string name="item_tracks">Tracks</string>
+    <string name="item_eps">EPs</string>
+    <string name="item_singles">Singles</string>
+    <string name="item_popular">Popular</string>
+    <string name="album_sort_newest_first">Newest first</string>
+    <string name="album_sort_oldest_first">Oldest first</string>
+    <string name="album_sort_name_a_to_z">Name A to Z</string>
+    <string name="album_sort_name_z_to_a">Name Z to A</string>
     <string name="item_disc">Disc %1$d</string>
     <string name="item_failed">Couldn\'t load these tracks.</string>
     <string name="item_albums_failed">Couldn\'t load the albums.</string>
@@ -58,9 +64,9 @@
         <item quantity="one">%d track</item>
         <item quantity="other">%d tracks</item>
     </plurals>
-    <plurals name="item_album_count">
-        <item quantity="one">%d album</item>
-        <item quantity="other">%d albums</item>
+    <plurals name="item_release_count">
+        <item quantity="one">%d release</item>
+        <item quantity="other">%d releases</item>
     </plurals>
     <string name="card_playlist">Playlist</string>
     <string name="card_radio">Radio</string>

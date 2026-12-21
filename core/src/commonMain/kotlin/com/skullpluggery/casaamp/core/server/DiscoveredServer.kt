@@ -37,7 +37,7 @@ private fun cleanText(raw: String?, maxLength: Int): String? {
 fun discoveredServerOf(host: String, port: Int, properties: Map<String, String>): DiscoveredServer? {
     if (!hostPattern.matches(host) || port !in 1..65535) return null
     val baseUrl = ServerAddress.parse("http://$host:$port")?.baseUrl?.takeIf { it == "http://${host.lowercase()}:$port" } ?: return null
-    val serverId = cleanText(properties["server_id"], MAX_SERVER_ID_LENGTH) ?: return null
+    val serverId = properties["server_id"]?.takeIf { it.length <= MAX_SERVER_ID_LENGTH }?.let { cleanText(it, MAX_SERVER_ID_LENGTH) } ?: return null
     return DiscoveredServer(
         serverId = serverId,
         name = cleanText(properties["name"], MAX_SERVER_NAME_LENGTH) ?: host,

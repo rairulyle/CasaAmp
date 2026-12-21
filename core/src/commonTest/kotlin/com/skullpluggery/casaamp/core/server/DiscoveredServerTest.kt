@@ -47,6 +47,11 @@ class DiscoveredServerTest {
         assertNull(discoveredServerOf("192.168.1.20", 8095, announced + ("server_id" to " ")))
     }
 
+    @Test fun rejectsAnOverlongServerIdRatherThanCuttingIt() {
+        assertNull(discoveredServerOf("192.168.1.20", 8095, announced + ("server_id" to "a".repeat(65))))
+        assertEquals("a".repeat(64), discoveredServerOf("192.168.1.20", 8095, announced + ("server_id" to "a".repeat(64)))?.serverId)
+    }
+
     @Test fun announcedTextIsCleanedAndShortened() {
         val server = discoveredServerOf(
             "192.168.1.20",

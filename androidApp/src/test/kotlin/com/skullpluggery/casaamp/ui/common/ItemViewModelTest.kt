@@ -179,6 +179,21 @@ class ItemViewModelTest {
     }
 
     @Test
+    fun aHeaderThatLoadsOnRetryBringsTheProviderAlbums() = runTest(dispatcher) {
+        library.itemReply = { _, _ -> throw NotConnectedException() }
+        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
+        advanceUntilIdle()
+        assertEquals(listOf(emptyList<ProviderMapping>()), library.mappingsSeen)
+
+        library.itemReply = { type, id -> mediaItem(type, id, "Full $id").copy(providerMappings = artistMappings) }
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(listOf(emptyList(), artistMappings), library.mappingsSeen)
+        assertEquals(listOf(true, true), library.listsSeen)
+        assertEquals(2, library.calls.count { it.startsWith("artistReleases") })
+    }
+
+    @Test
     fun releasesAreGroupedAndFollowTheSortWithoutAskingAgain() = runTest(dispatcher) {
         val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
         advanceUntilIdle()

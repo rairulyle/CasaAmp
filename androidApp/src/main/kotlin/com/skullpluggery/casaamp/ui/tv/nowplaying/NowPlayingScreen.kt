@@ -359,6 +359,7 @@ private fun TrackView.VinylLayout() {
             NowPlayingArt(
                 artUrl = track.artUrl(ArtSize.S1024),
                 playing = track.isPlaying,
+                progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
                 modifier = Modifier.padding(start = CasaSpace.edgeHorizontal).fillMaxHeight(TURNTABLE_HEIGHT_FRACTION),
             )
             Column(

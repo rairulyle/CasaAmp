@@ -90,18 +90,19 @@ internal class TurntableLook(colors: CasaColors) {
 }
 
 @Composable
-internal fun Turntable(artUrl: String?, playing: Boolean, modifier: Modifier = Modifier) {
+internal fun Turntable(artUrl: String?, playing: Boolean, progress: () -> Float, modifier: Modifier = Modifier) {
     val colors = CasaTheme.colors
     val look = remember(colors) { TurntableLook(colors) }
     Box(modifier = modifier.aspectRatio(TURNTABLE_ASPECT, matchHeightConstraintsFirst = true)) {
         Box(modifier = Modifier.fillMaxSize().baked { drawTurntableBase(look) })
         VinylRecord(artUrl = artUrl, spinning = playing, modifier = Modifier.atCircle(platterCentre, RECORD_RADIUS))
         Box(modifier = Modifier.atCircle(platterCentre, SPINDLE_RADIUS).drawBehind { drawSpindle() })
+        Tonearm(playing = playing, progress = progress, look = look)
     }
 }
 
 /* Draws once into an image of `region` (the whole size unless given), redrawn only when the size or the drawing
-   changes, so a frame draws one image however much went into it. */
+   changes, so a frame draws one image however much went into it. The drawing sees the whole size, as unbaked. */
 internal fun Modifier.baked(alpha: Float = 1f, region: (Size) -> Rect = { Rect(Offset.Zero, it) }, draw: DrawScope.() -> Unit) =
     drawWithCache {
         val area = region(size)
@@ -109,7 +110,7 @@ internal fun Modifier.baked(alpha: Float = 1f, region: (Size) -> Rect = { Rect(O
         val height = area.height.roundToInt()
         if (width <= 0 || height <= 0) return@drawWithCache onDrawBehind {}
         val image = ImageBitmap(width, height)
-        CanvasDrawScope().draw(this, layoutDirection, Canvas(image), Size(width.toFloat(), height.toFloat())) {
+        CanvasDrawScope().draw(this, layoutDirection, Canvas(image), size) {
             translate(-area.left, -area.top) { draw() }
         }
         onDrawBehind { drawImage(image, topLeft = area.topLeft, alpha = alpha) }
@@ -131,6 +132,7 @@ private fun DrawScope.drawTurntableBase(look: TurntableLook) {
     drawPlinth(look)
     drawPlatter(look)
     drawControls(look)
+    drawArmMount(look)
 }
 
 private fun DrawScope.drawPlinth(look: TurntableLook) {
@@ -234,26 +236,26 @@ private fun DrawScope.drawSpindle() {
 @Composable
 private fun VinylTurntablePlayingPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.vinyl, cover) {
     ThemedBackdrop(browsing = false)
-    Turntable(artUrl = cover.previewUrl, playing = true, modifier = Modifier.height(840.dp))
+    Turntable(artUrl = cover.previewUrl, playing = true, progress = { 0.3f }, modifier = Modifier.height(840.dp))
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun VinylTurntablePausedPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.vinyl, cover) {
     ThemedBackdrop(browsing = false)
-    Turntable(artUrl = cover.previewUrl, playing = false, modifier = Modifier.height(840.dp))
+    Turntable(artUrl = cover.previewUrl, playing = false, progress = { 0.3f }, modifier = Modifier.height(840.dp))
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun DynamicTurntablePlayingPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.dynamic, cover) {
     ThemedBackdrop(browsing = false)
-    Turntable(artUrl = cover.previewUrl, playing = true, modifier = Modifier.height(840.dp))
+    Turntable(artUrl = cover.previewUrl, playing = true, progress = { 0.3f }, modifier = Modifier.height(840.dp))
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun DynamicTurntablePausedPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.dynamic, cover) {
     ThemedBackdrop(browsing = false)
-    Turntable(artUrl = cover.previewUrl, playing = false, modifier = Modifier.height(840.dp))
+    Turntable(artUrl = cover.previewUrl, playing = false, progress = { 0.3f }, modifier = Modifier.height(840.dp))
 }

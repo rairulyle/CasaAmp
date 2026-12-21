@@ -96,7 +96,6 @@ internal fun armDegreesFor(progress: Float): Float {
 internal fun stylusAt(degrees: Float): Offset =
     armPivot + unit(degrees) * (ARM_LENGTH * ARM_UNIT) + unit(degrees + HEAD_BEND) * (STYLUS_ALONG * ARM_UNIT)
 
-/* The angle to show: the target once it is a visible step from what is shown, else what is shown. */
 internal fun armAngleShown(shown: Float, target: Float): Float = if (abs(target - shown) >= ARM_STEP_DEGREES) target else shown
 
 /* The parts as rectangles in arm units: along the tube from the pivot, and across it. */
@@ -309,8 +308,7 @@ private fun DrawScope.drawTonearm(look: TurntableLook, silhouette: Boolean) {
     }
 }
 
-/* The cartridge under the headshell, standing out past its front: a black body with a band in the theme's accent,
-   and the stylus guard at its tip, over the point where the stylus meets the record. */
+/* It stands out past the headshell's front so it reads as a cartridge at TV distance. */
 private fun DrawScope.drawCartridge(look: TurntableLook, u: Float, silhouette: Boolean, hair: Float) {
     box(cartridge, u, corner = 0.006f, depth = if (silhouette) 0f else 0.007f * u, cartridgeFinish, silhouette, hair)
     if (silhouette) return
@@ -330,7 +328,6 @@ private fun DrawScope.drawScrew(centre: Offset, radius: Float) {
     drawLine(Color.Black.copy(alpha = 0.6f), centre - Offset(radius * 0.7f, 0f), centre + Offset(radius * 0.7f, 0f), strokeWidth = max(1f, radius * 0.3f))
 }
 
-/* A turned part along the arm, shaded across by `stops`. */
 private fun DrawScope.cylinder(part: Part, u: Float, stops: Array<Pair<Float, Color>>, silhouette: Boolean, round: Float = 0f) {
     drawRoundRect(
         brush = if (silhouette) SolidColor(Color.Black) else Brush.verticalGradient(*stops, startY = part.top * u, endY = part.bottom * u),

@@ -109,6 +109,21 @@ class ArtistReleasesTest {
         assertEquals(listOf(ep), mergeArtistAlbums(emptyList(), listOf(listOf(ep), listOf(suffixed))))
     }
 
+    @Test fun namesMadeOnlyOfSymbolsMatchOnTheirRawSpelling() {
+        val bang = release("!!!", "album", 2020, provider = "spotify--x", itemId = "sp1")
+        val spacedBang = release("! ! !", "album", 2020, provider = "tidal--x", itemId = "td1")
+        val question = release("???", "album", 2020, provider = "tidal--x", itemId = "td2")
+        assertEquals(listOf(bang, question), mergeArtistAlbums(emptyList(), listOf(listOf(bang), listOf(spacedBang, question))))
+    }
+
+    @Test fun aMathsSymbolAtATitlesEdgeIsPartOfTheName() {
+        val plain = release("Title", "album", 2021, provider = "spotify--x", itemId = "sp1")
+        val plus = release("Title +", "album", 2021, provider = "spotify--x", itemId = "sp2")
+        val tightPlus = release("title+", "album", 2021, provider = "tidal--x", itemId = "td1")
+        val divide = release("÷ Title", "album", 2021, provider = "tidal--x", itemId = "td2")
+        assertEquals(listOf(plain, plus, divide), mergeArtistAlbums(emptyList(), listOf(listOf(plain, plus), listOf(tightPlus, divide))))
+    }
+
     private fun track(name: String, albumYear: Int?) = MediaItem(
         itemId = name,
         name = name,

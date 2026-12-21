@@ -1,0 +1,194 @@
+package com.skullpluggery.casaamp.ui.common
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.server.DiscoveredServer
+import com.skullpluggery.casaamp.core.theme.ThemeSpec
+import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaThemePreview
+import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+
+private val refreshButtonSize = 52.dp
+private val refreshIconSize = 24.dp
+
+/* The address field with the servers announced on this network under it. A scan starts when the picker
+   appears. Picking a row only fills the field: what is typed always wins, and nothing connects by itself. */
+@Composable
+fun ServerPicker(
+    state: TextFieldState,
+    focusRequester: FocusRequester,
+    ui: ServerPickerState.Ui,
+    onRefresh: () -> Unit,
+    onPicked: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    onImeAction: (() -> Unit)? = null,
+) {
+    LaunchedEffect(Unit) { onRefresh() }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+        if (label != null) Text(text = label, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
+        Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.CenterVertically) {
+            CasaTextField(
+                state = state,
+                focusRequester = focusRequester,
+                placeholder = placeholder,
+                keyboardType = KeyboardType.Uri,
+                onImeAction = onImeAction,
+                modifier = Modifier.weight(1f),
+            )
+            CasaIconButton(
+                icon = Icons.Rounded.Refresh,
+                contentDescription = stringResource(if (ui.scanning) R.string.server_picker_scanning else R.string.server_picker_refresh),
+                onClick = onRefresh,
+                size = refreshButtonSize,
+                iconSize = refreshIconSize,
+                iconModifier = if (ui.scanning && LocalEffects.current.motion) Modifier.spinning() else Modifier,
+            )
+        }
+        val status = when {
+            ui.scanning -> stringResource(R.string.server_picker_scanning)
+            ui.searched && ui.servers.isEmpty() -> stringResource(R.string.server_picker_none_found)
+            else -> null
+        }
+        Text(
+            text = status.orEmpty(),
+            style = CasaType.caption,
+            color = CasaTheme.colors.textSecondary,
+            modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        ui.servers.forEach { server ->
+            key(server.serverId) {
+                FoundServerRow(
+                    server = server,
+                    onClick = {
+                        state.setTextAndPlaceCursorAtEnd(server.baseUrl)
+                        onPicked()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Modifier.spinning(): Modifier {
+    val angle by rememberInfiniteTransition(label = "scan").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1_200, easing = LinearEasing)),
+        label = "scanAngle",
+    )
+    return rotate(angle)
+}
+
+@Composable
+private fun FoundServerRow(server: DiscoveredServer, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
+        colors = CasaFocus.colors(),
+        border = CasaFocus.border(CasaTheme.shapes.card),
+        scale = CasaFocus.wideScale,
+    ) {
+        Column(modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control)) {
+            Text(
+                text = stringResource(R.string.server_picker_row, server.name, server.baseUrl),
+                style = CasaType.body,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            server.version?.let {
+                Text(
+                    text = stringResource(R.string.server_picker_version, it),
+                    style = CasaType.caption,
+                    color = CasaTheme.colors.textSecondary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+private val previewServers = listOf(
+    DiscoveredServer(serverId = "a", name = "Attic Server", baseUrl = "http://192.168.1.20:8095", version = "2.10.16"),
+    DiscoveredServer(serverId = "b", name = "Living Room Server", baseUrl = "http://192.168.1.21:8095", version = "2.10.16"),
+)
+
+@Composable
+private fun ServerPickerPreview(ui: ServerPickerState.Ui, spec: ThemeSpec = Themes.dynamic) {
+    CasaThemePreview(spec) {
+        CasaAmpTheme {
+            Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
+                ServerPicker(
+                    state = TextFieldState(),
+                    focusRequester = FocusRequester(),
+                    ui = ui,
+                    onRefresh = {},
+                    onPicked = {},
+                    label = stringResource(R.string.connect_address),
+                    placeholder = stringResource(R.string.connect_address_hint),
+                    modifier = Modifier.width(560.dp),
+                )
+            }
+        }
+    }
+}
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ServerPickerScanningPreview() = ServerPickerPreview(ServerPickerState.Ui(scanning = true))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ServerPickerFoundPreview() = ServerPickerPreview(ServerPickerState.Ui(servers = previewServers, searched = true))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ServerPickerFoundVinylPreview() =
+    ServerPickerPreview(ServerPickerState.Ui(servers = previewServers, searched = true), Themes.vinyl)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ServerPickerNoneFoundPreview() = ServerPickerPreview(ServerPickerState.Ui(searched = true))

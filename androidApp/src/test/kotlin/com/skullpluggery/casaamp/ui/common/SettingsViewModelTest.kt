@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.theme.Themes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -37,7 +38,14 @@ class SettingsViewModelTest {
     private fun TestScope.viewModel(): SettingsViewModel {
         val client = MaClient(sockets = { error("Settings tests open no connection") }, scope = backgroundScope)
         val session = MaSession(client, SettingsSessionStore(MapSettings()), "CasaAmp test", backgroundScope)
-        return SettingsViewModel(session, preferences, speakerName, renameSpeaker = { name -> (name.isNotBlank()).also { if (it) speakerName.value = name } })
+        return SettingsViewModel(
+            session,
+            preferences,
+            speakerName,
+            renameSpeaker = { name -> (name.isNotBlank()).also { if (it) speakerName.value = name } },
+            serverSource = { emptyFlow() },
+            confirmServer = { false },
+        )
             .also { runCurrent() }
     }
 

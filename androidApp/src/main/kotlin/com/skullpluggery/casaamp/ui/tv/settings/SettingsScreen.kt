@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
@@ -41,10 +40,13 @@ import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
+import com.skullpluggery.casaamp.ui.common.ServerPicker
+import com.skullpluggery.casaamp.ui.common.ServerPickerState
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val rowsMaxWidth = 640.dp
 
@@ -57,6 +59,7 @@ data class SettingsValues(
     val session: SessionState,
     val signingOut: Boolean,
     val addressCheck: AddressCheck,
+    val servers: ServerPickerState.Ui,
     val speakerName: String,
     val themes: List<ThemeSpec>,
     val theme: String,
@@ -71,6 +74,7 @@ data class SettingsValues(
 class SettingsActions(
     val signOut: () -> Unit,
     val changeAddress: (String) -> Unit,
+    val findServers: () -> Unit,
     val rename: (String) -> Boolean,
     val chooseTheme: (String) -> Unit,
     val setOpenNowPlayingOnPlay: (Boolean) -> Unit,
@@ -145,7 +149,16 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
                     onConfirm = { input ->
                         (ServerAddress.parse(input)?.baseUrl == values.session.baseUrl).also { same -> if (!same) actions.changeAddress(input) }
                     },
-                    keyboardType = KeyboardType.Uri,
+                    field = { text, focus, confirm ->
+                        ServerPicker(
+                            state = text,
+                            focusRequester = focus,
+                            ui = values.servers,
+                            onRefresh = actions.findServers,
+                            onPicked = { focus.tryRequestFocus() },
+                            onImeAction = confirm,
+                        )
+                    },
                     modifier = row,
                 )
             }
@@ -263,6 +276,7 @@ private val previewValues = SettingsValues(
     session = previewReady,
     signingOut = false,
     addressCheck = AddressCheck.Idle,
+    servers = ServerPickerState.Ui(),
     speakerName = "Den",
     themes = Themes.all,
     theme = Themes.dynamic.id,
@@ -277,6 +291,7 @@ private val previewValues = SettingsValues(
 private val previewActions = SettingsActions(
     signOut = {},
     changeAddress = {},
+    findServers = {},
     rename = { true },
     chooseTheme = {},
     setOpenNowPlayingOnPlay = {},

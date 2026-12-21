@@ -28,15 +28,19 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
+import com.skullpluggery.casaamp.ui.common.ServerPicker
+import com.skullpluggery.casaamp.ui.common.ServerPickerState
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val formMaxWidth = 560.dp
 
@@ -56,6 +60,8 @@ fun ConnectScreen(
     username: TextFieldState,
     password: TextFieldState,
     ui: ConnectViewModel.UiState,
+    servers: ServerPickerState.Ui,
+    onFindServers: () -> Unit,
     onSignIn: () -> Unit,
 ) {
     val addressFocus = remember { FocusRequester() }
@@ -80,12 +86,14 @@ fun ConnectScreen(
             verticalArrangement = Arrangement.spacedBy(CasaSpace.large),
         ) {
             Text(text = stringResource(R.string.connect_title), style = CasaType.screenTitle, color = CasaTheme.colors.text)
-            CasaTextField(
+            ServerPicker(
                 state = address,
                 focusRequester = addressFocus,
+                ui = servers,
+                onRefresh = onFindServers,
+                onPicked = { usernameFocus.tryRequestFocus() },
                 label = stringResource(R.string.connect_address),
                 placeholder = stringResource(R.string.connect_address_hint),
-                keyboardType = KeyboardType.Uri,
             )
             CasaTextField(state = username, focusRequester = usernameFocus, label = stringResource(R.string.connect_username))
             Column {
@@ -128,6 +136,7 @@ fun ConnectScreen(
 @Composable
 private fun ConnectPreview(
     ui: ConnectViewModel.UiState,
+    servers: ServerPickerState.Ui = ServerPickerState.Ui(),
     address: String = "",
     username: String = "",
     password: String = "",
@@ -138,6 +147,8 @@ private fun ConnectPreview(
             username = TextFieldState(username),
             password = TextFieldState(password),
             ui = ui,
+            servers = servers,
+            onFindServers = {},
             onSignIn = {},
         )
     }
@@ -146,6 +157,27 @@ private fun ConnectPreview(
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun ConnectEmptyPreview() = ConnectPreview(ConnectViewModel.UiState())
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectScanningPreview() = ConnectPreview(ConnectViewModel.UiState(), ServerPickerState.Ui(scanning = true))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectServersFoundPreview() = ConnectPreview(
+    ConnectViewModel.UiState(),
+    ServerPickerState.Ui(
+        servers = listOf(
+            DiscoveredServer(serverId = "a", name = "Attic Server", baseUrl = "http://192.168.1.20:8095", version = "2.10.16"),
+            DiscoveredServer(serverId = "b", name = "Living Room Server", baseUrl = "http://192.168.1.21:8095", version = "2.10.16"),
+        ),
+        searched = true,
+    ),
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectNoneFoundPreview() = ConnectPreview(ConnectViewModel.UiState(), ServerPickerState.Ui(searched = true))
 
 @Preview(device = "id:tv_1080p")
 @Composable

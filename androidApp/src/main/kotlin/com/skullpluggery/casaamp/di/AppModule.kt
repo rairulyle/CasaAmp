@@ -18,11 +18,13 @@ import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
+import com.skullpluggery.casaamp.core.server.confirmServer
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.discovery.ServerDiscovery
 import com.skullpluggery.casaamp.playback.GainVolumeControl
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.OutputDetector
@@ -44,6 +46,7 @@ import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
+import com.skullpluggery.casaamp.ui.common.ServerSource
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import io.ktor.client.HttpClient
@@ -171,7 +174,11 @@ val appModule = module {
             },
         )
     }
-    viewModelOf(::ConnectViewModel)
+    single<ServerSource> { ServerDiscovery(androidContext()) }
+    viewModel {
+        val http = get<HttpClient>()
+        ConnectViewModel(session = get(), serverSource = get(), confirmServer = { http.confirmServer(it) })
+    }
     viewModelOf(::PlaybackViewModel)
     viewModelOf(::HeroViewModel)
     viewModel { AudioPathViewModel(get<SelectedSpeaker>(), get<LocalSpeaker>(), get<ProvidersRepository>()) }
@@ -185,7 +192,15 @@ val appModule = module {
     }
     viewModel {
         val speaker = get<LocalSpeaker>()
-        SettingsViewModel(session = get(), preferences = get(), speakerName = speaker.name, renameSpeaker = speaker::rename)
+        val http = get<HttpClient>()
+        SettingsViewModel(
+            session = get(),
+            preferences = get(),
+            speakerName = speaker.name,
+            renameSpeaker = speaker::rename,
+            serverSource = get(),
+            confirmServer = { http.confirmServer(it) },
+        )
     }
     viewModel { HomeViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
     viewModel { LibraryViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }

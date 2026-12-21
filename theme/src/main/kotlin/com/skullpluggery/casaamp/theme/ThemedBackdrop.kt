@@ -145,6 +145,7 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
         private set
     var fade by mutableFloatStateOf(1f)
         private set
+    private var belowStrength by mutableFloatStateOf(1f)
 
     /* Returns whether `run` has a fade to do. The first value shows at once, unless `fromNothing`. */
     fun begin(next: T, crossfade: Boolean, fromNothing: Boolean = false): Boolean {
@@ -153,9 +154,15 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
             below = null
             above = next
             fade = 1f
+            belowStrength = 1f
             return false
         }
-        if (fade >= 0.5f) below = above
+        if (fade >= 0.5f) {
+            belowStrength = aboveStrength()
+            below = above
+        } else {
+            belowStrength = belowAlpha()
+        }
         above = next
         fade = 0f
         return true
@@ -172,6 +179,7 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
                 below?.takeIf { fade < 0.5f }?.let { above = it }
                 below = null
                 fade = 1f
+                belowStrength = 1f
             }
         }
     }
@@ -192,12 +200,18 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
         below = null
         above = null
         fade = 1f
+        belowStrength = 1f
     }
 
+    /* With `fadeOut` the value under fades from the strength it had when the next one began, so a change mid-fade
+       does not make it jump back to full. */
+    private fun belowAlpha() = if (fadeOut) belowStrength * (1 - fade) else 1f
+
+    private fun aboveStrength() = if (below != null || fade < 1f) fade else 1f
+
     inline fun forEachShown(draw: (T, Float) -> Unit) {
-        val under = below
-        under?.let { draw(it, if (fadeOut) 1 - fade else 1f) }
-        above?.let { draw(it, if (under != null || fade < 1f) fade else 1f) }
+        below?.let { draw(it, belowAlpha()) }
+        above?.let { draw(it, aboveStrength()) }
     }
 }
 

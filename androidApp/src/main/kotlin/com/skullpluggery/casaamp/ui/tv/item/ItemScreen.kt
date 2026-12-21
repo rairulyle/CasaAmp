@@ -43,6 +43,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.library.AlbumSort
+import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.ReleaseSection
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -84,7 +85,7 @@ import kotlinx.coroutines.launch
 private val headerArtSize = 256.dp
 private const val HEADER_KEY = "header"
 private const val RELEASES_STATE_KEY = "releases-state"
-private const val POPULAR_TITLE_KEY = "popular-title"
+private const val TRACKS_TITLE_KEY = "tracks-title"
 private const val TRACKS_STATE_KEY = "tracks-state"
 
 private fun trackKey(index: Int) = "track:$index"
@@ -96,6 +97,16 @@ private fun titleOf(kind: ReleaseKind): Int = when (kind) {
     ReleaseKind.ALBUM -> R.string.item_albums
     ReleaseKind.EP -> R.string.item_eps
     ReleaseKind.SINGLE -> R.string.item_singles
+}
+
+@StringRes
+internal fun artistTracksTitleOf(kind: ArtistTracksKind?, tracks: Loadable<List<MediaItem>>): Int? {
+    if (tracks !is Loadable.Ready || tracks.value.isEmpty()) return null
+    return when (kind) {
+        ArtistTracksKind.POPULAR -> R.string.item_popular
+        ArtistTracksKind.ARTIST -> R.string.item_tracks
+        null -> null
+    }
 }
 
 class ItemActions(
@@ -133,7 +144,7 @@ fun ItemScreen(
     albumSort: AlbumSort,
     baseUrl: String,
     actions: ItemActions,
-    tracksArePopular: Boolean = true,
+    tracksKind: ArtistTracksKind? = null,
 ) {
     val memory = rememberFocusMemory()
     val playFocus = remember { FocusRequester() }
@@ -174,10 +185,8 @@ fun ItemScreen(
                     modifier = remembered(HEADER_KEY),
                 )
             }
-            if (isArtist && tracks != Loadable.Ready(emptyList<MediaItem>())) {
-                item(key = POPULAR_TITLE_KEY, contentType = POPULAR_TITLE_KEY) {
-                    SectionTitle(stringResource(if (tracksArePopular) R.string.item_popular else R.string.item_tracks))
-                }
+            artistTracksTitleOf(tracksKind, tracks)?.takeIf { isArtist }?.let { title ->
+                item(key = TRACKS_TITLE_KEY, contentType = TRACKS_TITLE_KEY) { SectionTitle(stringResource(title)) }
             }
             tracksSection(
                 header = header,

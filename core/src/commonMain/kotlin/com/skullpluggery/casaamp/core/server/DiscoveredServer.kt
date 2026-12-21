@@ -19,7 +19,7 @@ private val blanked = setOf(CharCategory.FORMAT, CharCategory.LINE_SEPARATOR, Ch
 private val marks = setOf(CharCategory.NON_SPACING_MARK, CharCategory.ENCLOSING_MARK, CharCategory.COMBINING_SPACING_MARK)
 private const val MAX_STACKED_MARKS = 2
 
-private fun cleanText(raw: String?, maxLength: Int): String? {
+internal fun cleanText(raw: String?, maxLength: Int): String? {
     val visible = raw.orEmpty()
         .map { if (it.isISOControl() || it.category in blanked) ' ' else it }
         .fold(StringBuilder()) { kept, char ->
@@ -46,6 +46,6 @@ fun discoveredServerOf(host: String, port: Int, properties: Map<String, String>)
     )
 }
 
-fun infoConfirms(infoBody: String, server: DiscoveredServer): Boolean = runCatching {
-    maJson.decodeFromString(ServerInfo.serializer(), infoBody).serverId == server.serverId
-}.getOrDefault(false)
+fun infoConfirms(infoBody: String, server: DiscoveredServer): Boolean = infoOf(infoBody)?.serverId == server.serverId
+
+fun infoOf(infoBody: String): ServerInfo? = runCatching { maJson.decodeFromString(ServerInfo.serializer(), infoBody) }.getOrNull()

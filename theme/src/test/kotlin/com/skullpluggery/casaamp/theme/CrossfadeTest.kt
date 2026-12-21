@@ -171,15 +171,46 @@ class CrossfadeTest {
         fade.begin("b", crossfade = true)
         launch(frames()) { fade.run("b") }
         fadeTo(fade, 0.7f)
-        val strength = fade.shown().last().second
+        val (outgoing, kept) = fade.shown()
         fade.begin("c", crossfade = true)
-        assertEquals(listOf("b" to strength, "c" to 0f), fade.shown())
+        val strength = kept.second
+        assertEquals(listOf(outgoing, "b" to strength, "c" to 0f), fade.shown())
         launch(frames()) { fade.run("c") }
         fadeTo(fade, 0.5f)
-        val (kept, incoming) = fade.shown()
-        assertEquals(strength * (1 - incoming.second), kept.second, 1e-6f)
+        val (_, held, incoming) = fade.shown()
+        assertEquals(strength * (1 - incoming.second), held.second, 1e-6f)
         advanceTimeBy(1_000)
         assertEquals(listOf("c" to 1f), fade.shown())
+    }
+
+    /* Changes to "c" when the fade from "a" to "b" has reached `at`, and returns the largest change of any value's
+       strength from one frame to the next (a value not shown is at 0), from just before the change to the end. */
+    private fun TestScope.largestStepWhenChangedAt(at: Float): Float {
+        val fade = Crossfade<String>(fadeOut = true)
+        fade.begin("a", crossfade = false)
+        fade.begin("b", crossfade = true)
+        launch(frames()) { fade.run("b") }
+        fadeTo(fade, at)
+        var previous = fade.shown().toMap()
+        fade.begin("c", crossfade = true)
+        launch(frames()) { fade.run("c") }
+        var largest = 0f
+        repeat(50) {
+            val now = fade.shown().toMap()
+            (previous.keys + now.keys).forEach { value -> largest = maxOf(largest, kotlin.math.abs((now[value] ?: 0f) - (previous[value] ?: 0f))) }
+            previous = now
+            advanceTimeBy(16)
+        }
+        assertEquals(listOf("c" to 1f), fade.shown())
+        return largest
+    }
+
+    @Test
+    fun aChangeMidFadeMovesNoValueByMoreThanAFramesStep() = runTest {
+        listOf(0.3f, 0.7f).forEach { at ->
+            val step = largestStepWhenChangedAt(at)
+            assertTrue(step < 0.1f, "a change at $at moved a value by $step in one frame")
+        }
     }
 
     @Test

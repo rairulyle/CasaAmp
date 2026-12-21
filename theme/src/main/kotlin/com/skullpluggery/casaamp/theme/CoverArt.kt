@@ -63,8 +63,8 @@ private const val SOLID_TO_BOTTOM = 0.52f
 private const val GONE_TO_BOTTOM = 0.92f
 private const val HERO_SOLID_FROM_LEFT = 0.4f
 private const val HERO_GONE_TO_LEFT = 0f
-private const val HERO_SOLID_TO_BOTTOM = 0.57f
-private const val HERO_GONE_TO_BOTTOM = 1f
+/* As fractions of the screen's height, for every image: solid down to here, gone by HERO_CONTENT_TOP. */
+private const val HERO_SOLID_TO = 0.36f
 
 /* An image is never drawn larger than this many times its pixels: a small artist photo would turn soft. */
 internal const val HERO_MAX_SCALE = 1.2f
@@ -74,7 +74,11 @@ private const val FADE_STOPS = 8
 /* The hero's box on a browse screen, as fractions of the screen: at its top right. The artwork stands at the
    box's right edge at its full height, whole and square for a cover; the backdrop fills the rest. */
 const val HERO_WIDTH = 0.6f
-const val HERO_HEIGHT = 0.78f
+const val HERO_HEIGHT = 0.62f
+
+/* Where Home's first shelf and Library's tabs begin, as a fraction of the screen's height. The hero has faded
+   out by there, whatever the image's shape, so no artwork shows behind a title, a tab or between cards. */
+const val HERO_CONTENT_TOP = 0.5f
 
 /* How a cover melts into the background: beside the lyrics it fades toward the right, centred toward both
    sides; each also fades toward the bottom. */
@@ -153,7 +157,7 @@ internal data class HeroFade(val boxWidth: Int, val boxHeight: Int) : Transforma
         val argb = IntArray(width * height)
         input.getPixels(argb, 0, width, 0, 0, width, height)
         val placed = heroPlacement(width.toFloat(), height.toFloat(), boxWidth.toFloat(), boxHeight.toFloat())
-        val faded = fadeHero(Pixels(argb, width, height), placed)
+        val faded = fadeHero(Pixels(argb, width, height), placed, boxHeight.toFloat())
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { setPixels(faded.argb, 0, width, 0, 0, width, height) }
     }
 }
@@ -167,18 +171,19 @@ internal fun heroPlacement(imageWidth: Float, imageHeight: Float, boxWidth: Floa
     return HeroPlacement(left = boxWidth - imageWidth * scale, width = imageWidth * scale, height = imageHeight * scale)
 }
 
-/* How much of the hero shows at `x` across its box, and at `y` down it: nothing outside the image. */
+/* How much of the hero shows at `x` across its box, and at `y` down a box `boxHeight` tall: nothing outside the
+   image. The box starts at the screen's top, so down it the fade is set on the screen. */
 internal fun heroAlphaAcross(x: Float, placed: HeroPlacement): Float =
     if (x < placed.left || x > placed.left + placed.width) 0f else alphaAt(heroAcrossStops, (x - placed.left) / placed.width)
 
-internal fun heroAlphaDown(y: Float, placed: HeroPlacement): Float =
-    if (y < 0f || y > placed.height) 0f else alphaAt(heroDownStops, y / placed.height)
+internal fun heroAlphaDown(y: Float, placed: HeroPlacement, boxHeight: Float): Float =
+    if (y < 0f || y > placed.height) 0f else alphaAt(heroDownStops, y / boxHeight * HERO_HEIGHT)
 
 /* The image's own alpha times the hero's fade at each pixel's centre, where the image is placed. */
-internal fun fadeHero(image: Pixels, placed: HeroPlacement): Pixels {
+internal fun fadeHero(image: Pixels, placed: HeroPlacement, boxHeight: Float): Pixels {
     val scale = placed.width / image.width
     val across = FloatArray(image.width) { heroAlphaAcross(placed.left + (it + 0.5f) * scale, placed) }
-    val down = FloatArray(image.height) { heroAlphaDown((it + 0.5f) * scale, placed) }
+    val down = FloatArray(image.height) { heroAlphaDown((it + 0.5f) * scale, placed, boxHeight) }
     return Pixels(
         IntArray(image.argb.size) { i ->
             val argb = image.argb[i]
@@ -291,7 +296,7 @@ private fun acrossStops(shape: FadeShape) = when (shape) {
 private val downStops = easedStops(SOLID_TO_BOTTOM, GONE_TO_BOTTOM)
 
 private val heroAcrossStops = easedStops(HERO_SOLID_FROM_LEFT, HERO_GONE_TO_LEFT).reversed()
-private val heroDownStops = easedStops(HERO_SOLID_TO_BOTTOM, HERO_GONE_TO_BOTTOM)
+private val heroDownStops = easedStops(HERO_SOLID_TO, HERO_CONTENT_TOP)
 
 private fun alphaAt(stops: List<Pair<Float, Float>>, at: Float): Float {
     val next = stops.indexOfFirst { it.first > at }

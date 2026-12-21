@@ -28,7 +28,7 @@ Use a **debug** build: release builds keep every log line out of logcat.
 
 ## 2. Start the session log
 
-Run these once, in their own terminal, and leave the last one running until step 29.
+Run these once, in their own terminal, and leave the last one running until step 30.
 
 ```sh
 adb logcat -G 16M
@@ -289,7 +289,21 @@ Notes:
 - On 2026-12-15 a scripted D-pad route sent to the owner's TV pressed OK on an artist page and started his music.
 - Since then the route mode runs only on the emulator (it checks the screen before every OK and Back), and on a TV the script only watches.
 
-## 29. Wrap up
+## 29. Quality and the audio path
+
+Use the perf or debug build with this TV as the speaker, Dynamic and then Vinyl.
+
+1. Play a lossless album at 44.1 kHz on this TV and open now playing. Expected at rest, under the title: a silver `LOSSLESS` badge and "FLAC · 48 kHz · <source>" (the rate this TV's output runs at; a bit depth only if the output reports one), never a gold `HI-RES` while Android's mixer plays it. The compact player in the top bar shows the same badge. Nothing on the screen moves while the music is paused.
+2. Show the controls and press Up until the quality line is focused, then OK. Expected: the audio path panel opens. The score and its rating; the stages Source, Music Assistant, Delivery, Decoder, Volume and Output; the Output stage says "48 kHz" and either a bit depth or "bit depth not reported"; "Why not 100" lists the deductions, and they add up to 100 minus the score. Under the rating: "Bit-perfect up to this speaker" only if nothing after Music Assistant changes the samples, otherwise "Music Assistant delivers it bit-perfect to this device, then …" with the reason (or no line at all when Music Assistant itself changed them). Press Down to the end and Up to the top, then Back: focus returns to the quality line.
+3. With "Match this device's audio output" On (step 27): the Delivery stage shows PCM 48 kHz 16-bit and the Output stage says Music Assistant made the one conversion; the score loses 15 for the resample (and 10 if the source was 24-bit). Switch it Off: the Delivery stage shows FLAC at the album's rate and the Output stage "Resampled: 44.1 kHz → 48 kHz" (−15, "This device's output resamples").
+4. Lower this TV's volume from Music Assistant with the panel open. Expected: the Volume stage follows, and the score loses 5 ("This device's volume below 100%") while it is under 100%.
+5. In Music Assistant switch volume normalisation on for this player's queue and play the next track. Expected: the Music Assistant stage names the normalisation (and its gain when the server gives one) and the score loses 5.
+6. Pick another speaker that plays the same album. Expected: three stages only (Source, Music Assistant, Delivery), the closing line about the inside of the speaker, and no "this device" wording.
+7. Play a hi-res album (24-bit or 96 kHz) to another speaker that takes it as is. Expected: a gold `HI-RES` badge. On this TV the same album shows `LOSSLESS` unless the Output stage reports more than 16 bits or more than 48 kHz.
+8. Open an album, a playlist, an artist page, search results and the queue, and move through the tracks. Expected: only the focused row shows its badge (or none for lossy), its format in short (for example "24-bit · 96 kHz" or "320 kbps") and its source; the row does not grow or move when it appears. A Spotify track may show "320 kbps · Spotify" in a list and then play as FLAC on now playing: lists show what the server lists, now playing what really plays.
+9. On Home and Library, rest on an album from "Recently added albums" or the Albums grid. Expected: under the hero's details, the album's badge, short format and source.
+
+## 30. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`

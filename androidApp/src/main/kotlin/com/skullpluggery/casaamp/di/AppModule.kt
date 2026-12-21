@@ -32,6 +32,7 @@ import com.skullpluggery.casaamp.playback.PlaybackService
 import com.skullpluggery.casaamp.playback.PresenceDriver
 import com.skullpluggery.casaamp.playback.QualityProbe
 import com.skullpluggery.casaamp.playback.playbackLog
+import com.skullpluggery.casaamp.playback.saveSpeakerName
 import com.skullpluggery.casaamp.playback.sendspinPlayerFactory
 import com.skullpluggery.casaamp.playback.speakerName
 import com.skullpluggery.casaamp.ui.common.AudioPathViewModel
@@ -135,6 +136,7 @@ val appModule = module {
                 .stateIn(get(), SharingStarted.Eagerly, null),
             now = SystemClock::elapsedRealtime,
             name = { speakerName(context, get(speakerSettings)) },
+            saveName = { saveSpeakerName(get(speakerSettings), it) },
             sdkInt = Build.VERSION.SDK_INT,
             scope = get(),
             playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), volume, probe) {

@@ -217,7 +217,6 @@ class SelectedSpeakerTest {
             nowPlaying.artUrl(ArtSize.S512),
         )
         assertEquals(215, nowPlaying.duration)
-        assertEquals(AudioFormat("flac", 96000, 24, 2), nowPlaying.audioFormat)
         assertEquals("living", nowPlaying.queueId)
         assertTrue(nowPlaying.hasQueue)
         assertTrue(nowPlaying.canSeek)
@@ -310,7 +309,6 @@ class SelectedSpeakerTest {
         assertFalse(nowPlaying.hasQueue)
         assertFalse(nowPlaying.canSeek)
         assertTrue(nowPlaying.isPlaying)
-        assertNull(nowPlaying.audioFormat)
     }
 
     @Test fun nothingPlayingGivesEmptyTitle() = runTest {

@@ -19,6 +19,7 @@ import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.server.confirmServer
+import com.skullpluggery.casaamp.core.server.discoveryHttpClient
 import com.skullpluggery.casaamp.core.server.ServerSource
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -70,6 +71,7 @@ import org.koin.dsl.module
 import java.util.concurrent.TimeUnit
 
 private val sendspinHttp = named("sendspin")
+private val discoveryHttp = named("discovery")
 val speakerSettings = named("speaker")
 val serviceInForeground = named("serviceInForeground")
 
@@ -175,8 +177,9 @@ val appModule = module {
         )
     }
     single<ServerSource> { ServerDiscovery(androidContext()) }
+    single(discoveryHttp) { discoveryHttpClient(OkHttp) }
     viewModel {
-        val http = get<HttpClient>()
+        val http = get<HttpClient>(discoveryHttp)
         ConnectViewModel(session = get(), serverSource = get(), confirmServer = { http.confirmServer(it) })
     }
     viewModelOf(::PlaybackViewModel)
@@ -192,7 +195,7 @@ val appModule = module {
     }
     viewModel {
         val speaker = get<LocalSpeaker>()
-        val http = get<HttpClient>()
+        val http = get<HttpClient>(discoveryHttp)
         SettingsViewModel(
             session = get(),
             preferences = get(),

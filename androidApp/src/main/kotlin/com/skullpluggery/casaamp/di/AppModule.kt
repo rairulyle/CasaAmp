@@ -19,6 +19,7 @@ import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.server.confirmServer
+import com.skullpluggery.casaamp.core.server.ServerSource
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SessionStore
@@ -46,7 +47,6 @@ import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
-import com.skullpluggery.casaamp.ui.common.ServerSource
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import io.ktor.client.HttpClient

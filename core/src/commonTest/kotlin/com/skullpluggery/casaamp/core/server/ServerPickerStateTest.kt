@@ -1,6 +1,5 @@
-package com.skullpluggery.casaamp.ui.common
+package com.skullpluggery.casaamp.core.server
 
-import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -81,6 +80,8 @@ class ServerPickerStateTest {
         advanceTimeBy(1_500)
         assertEquals(listOf("a"), picker.ui.value.servers.map { it.serverId })
         picker.refresh()
+        advanceTimeBy(1_700)
+        assertEquals(listOf("d"), picker.ui.value.servers.map { it.serverId })
         finishScans()
         assertEquals(listOf("d"), picker.ui.value.servers.map { it.serverId })
     }
@@ -120,7 +121,9 @@ class ServerPickerStateTest {
         picker.refresh()
         runCurrent()
         assertTrue(picker.ui.value.scanning)
-        advanceTimeBy(5_001)
+        advanceTimeBy(2_000)
+        assertTrue(picker.ui.value.scanning)
+        advanceTimeBy(3_001)
         assertFalse(picker.ui.value.scanning)
     }
 

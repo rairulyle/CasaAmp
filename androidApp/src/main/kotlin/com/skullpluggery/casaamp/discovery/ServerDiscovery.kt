@@ -6,8 +6,8 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.discoveredServerOf
-import com.skullpluggery.casaamp.ui.common.MAX_FOUND_SERVERS
-import com.skullpluggery.casaamp.ui.common.ServerSource
+import com.skullpluggery.casaamp.core.server.MAX_FOUND_SERVERS
+import com.skullpluggery.casaamp.core.server.ServerSource
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow

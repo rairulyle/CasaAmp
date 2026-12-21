@@ -56,9 +56,12 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
+import com.skullpluggery.casaamp.ui.common.LocalProviderNames
+import com.skullpluggery.casaamp.ui.common.QualityMark
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.formatTime
+import com.skullpluggery.casaamp.ui.common.rowQualityOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -287,13 +290,15 @@ private fun QueueRow(
                 rowFocus = rowFocus,
             )
         },
-    ) {
-        QueueRowContent(item = item, artUrl = artUrl, placement = placement)
+    ) { focused ->
+        QueueRowContent(item = item, artUrl = artUrl, placement = placement, focused = focused)
     }
 }
 
 @Composable
-private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placement) {
+private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placement, focused: Boolean) {
+    val providers = LocalProviderNames.current
+    val quality = remember(item, focused, providers) { item.mediaItem?.let { rowQualityOf(it, focused, providers) } }
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
@@ -322,6 +327,7 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
                 )
             }
         }
+        quality?.let { QualityMark(it) }
         if (placement == Placement.Current) {
             Icon(
                 imageVector = Icons.Rounded.GraphicEq,

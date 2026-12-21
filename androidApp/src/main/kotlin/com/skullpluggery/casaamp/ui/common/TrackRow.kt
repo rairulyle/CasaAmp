@@ -76,13 +76,15 @@ fun TrackRow(
                 rowFocus = rowFocus,
             )
         },
-    ) {
-        TrackRowContent(track = track, artUrl = artUrl, number = number, secondLine = secondLine)
+    ) { focused ->
+        TrackRowContent(track = track, artUrl = artUrl, number = number, secondLine = secondLine, focused = focused)
     }
 }
 
 @Composable
-private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, secondLine: String) {
+private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, secondLine: String, focused: Boolean) {
+    val providers = LocalProviderNames.current
+    val quality = remember(track, focused, providers) { rowQualityOf(track, focused, providers) }
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
@@ -107,6 +109,7 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
                 )
             }
         }
+        quality?.let { QualityMark(it) }
         if (track.duration > 0) {
             Text(text = formatTime(track.duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textTertiary)
         }

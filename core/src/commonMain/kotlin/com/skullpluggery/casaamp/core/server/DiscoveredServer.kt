@@ -12,12 +12,21 @@ private const val MAX_SERVER_ID_LENGTH = 64
 private val hostPattern = Regex("[A-Za-z0-9.-]+")
 private val whitespace = Regex("\\s+")
 
-/* Anyone on the network can announce anything: the text is shown to the user, so control and
-   formatting characters (such as right-to-left overrides) go and the length is capped. */
+/* Anyone on the network can announce anything: the text is shown to the user, so control, formatting
+   and line-breaking characters (such as right-to-left overrides) go, piled-up combining marks that
+   would draw over other rows are cut, and the length is capped. */
+private val blanked = setOf(CharCategory.FORMAT, CharCategory.LINE_SEPARATOR, CharCategory.PARAGRAPH_SEPARATOR)
+private val marks = setOf(CharCategory.NON_SPACING_MARK, CharCategory.ENCLOSING_MARK, CharCategory.COMBINING_SPACING_MARK)
+private const val MAX_STACKED_MARKS = 2
+
 private fun cleanText(raw: String?, maxLength: Int): String? {
     val visible = raw.orEmpty()
-        .map { if (it.isISOControl() || it.category == CharCategory.FORMAT) ' ' else it }
-        .joinToString("")
+        .map { if (it.isISOControl() || it.category in blanked) ' ' else it }
+        .fold(StringBuilder()) { kept, char ->
+            val stacked = kept.takeLastWhile { it.category in marks }.length
+            if (char.category !in marks || stacked < MAX_STACKED_MARKS) kept.append(char) else kept
+        }
+        .toString()
         .replace(whitespace, " ")
         .trim()
     val capped = visible.take(maxLength).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }

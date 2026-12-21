@@ -3,7 +3,6 @@ package com.skullpluggery.casaamp.core.playback
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.image.serverImageUrl
-import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlaybackState
@@ -31,7 +30,6 @@ data class NowPlaying(
     val isPlaying: Boolean,
     val canSeek: Boolean,
     val hasQueue: Boolean,
-    val audioFormat: AudioFormat?,
     val trackRef: Pair<String, String>?,
 ) {
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
@@ -79,7 +77,6 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
         isPlaying = player.available && state == PlaybackState.PLAYING,
         canSeek = item != null && (source.duration ?: 0) > 0,
         hasQueue = item != null,
-        audioFormat = item?.streamDetails?.audioFormat,
         trackRef = item?.mediaItem?.takeIf { it.mediaType == MediaType.TRACK }?.let { it.itemId to it.provider },
     )
 }

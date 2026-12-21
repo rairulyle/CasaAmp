@@ -76,7 +76,6 @@ import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
-import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.theme.NowPlayingStyle
@@ -608,7 +607,6 @@ private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {})
 private val previewTrack = previewNowPlaying.copy(
     shuffle = true,
     repeat = RepeatMode.ALL,
-    audioFormat = AudioFormat(contentType = "flac", sampleRate = 48000, bitDepth = 24),
     imageUrl = "https://music.example.com/cover.png",
 )
 
@@ -667,7 +665,7 @@ private fun NowPlayingNothingPreview() =
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun NowPlayingExternalPreview() = NowPlayingPreview(
-    previewTrack.copy(hasQueue = false, canSeek = false, queueId = null, audioFormat = null),
+    previewTrack.copy(hasQueue = false, canSeek = false, queueId = null),
     controlsVisible = true,
 )
 

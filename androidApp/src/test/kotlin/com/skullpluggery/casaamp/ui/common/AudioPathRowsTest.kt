@@ -57,7 +57,7 @@ class AudioPathRowsTest {
         assertEquals(listOf("Source", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
         assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to "Lossless"), sheet.facts(StageKind.SOURCE))
         assertEquals(
-            mapOf("Processing" to "PCM · 16-bit · 44.1\u00A0kHz", "Normalisation" to "Off", "Crossfade" to "Off", "DSP" to "Off"),
+            mapOf("Processing" to "PCM · 16-bit · 44.1\u00A0kHz", "Normalisation" to "Off", "Crossfade" to "Off", "Speed" to "1×", "DSP" to "Off"),
             sheet.facts(StageKind.SERVER),
         )
         assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "Quality" to "Lossless", "Bit-perfect" to "Yes"), sheet.facts(StageKind.DELIVERY))
@@ -86,6 +86,7 @@ class AudioPathRowsTest {
                 "Processing" to "PCM · 32-bit float · 96\u00A0kHz",
                 "Normalisation" to "Measured loudness, \u22126.2 dB",
                 "Crossfade" to "Standard",
+                "Speed" to "1×",
                 "DSP" to "Parametric EQ, output gain \u22122.0 dB",
             ),
             sheet.facts(StageKind.SERVER),
@@ -143,5 +144,19 @@ class AudioPathRowsTest {
         assertEquals(listOf(PathFactRow("Lossy source below 256 kbps", "\u221250")), lossy.deductions)
         assertEquals("50", lossy.score)
         assertEquals("Low quality", lossy.rating)
+    }
+
+    @Test fun withNoDeliveredFormatTheVerdictStillSaysWhy() {
+        val sheet = sheet(
+            stream(AudioFormat("flac", 48000, 24), delivered = null, quality = AudioQuality.HI_RES),
+            LocalStage(StreamQualityInfo("FLAC", 48000, 24), OutputFormat(48000, null, fromDevice = false), 100, muted = false),
+        )
+        assertEquals("Music Assistant delivers it bit-perfect to this device, then its output doesn't report its bit depth", sheet.verdict)
+    }
+
+    @Test fun noScoreMeansNoBitPerfectClaim() {
+        val sheet = sheet(StreamDetails("qobuz--a", FLAC_16_44, AudioProcessing(AudioFidelity(AudioQuality.LOSSLESS, null), null, listOf(OutputDetails(listOf("living"), null, FLAC_16_44, AudioFidelity(AudioQuality.LOSSLESS, true))))))
+        assertEquals("\u2014", sheet.score)
+        assertNull(sheet.verdict)
     }
 }

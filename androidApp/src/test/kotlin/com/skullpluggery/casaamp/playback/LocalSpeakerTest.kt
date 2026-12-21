@@ -8,6 +8,7 @@ import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -102,6 +103,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
     var onPause: () -> Unit = { own.value = own.value?.copy(playing = false) }
     var nowMs = 0L
     lateinit var player: FakePlayer
+    val volume = GainVolumeControl(MapSettings())
     val speaker = LocalSpeaker(
         session = session,
         token = { token },
@@ -118,7 +120,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
             if (failResume) throw NotConnectedException()
             own.value = own.value?.copy(playing = true)
         },
-        volume = GainVolumeControl(MapSettings()),
+        volume = volume,
         probe = probe,
         output = output,
         matchOutput = matchOutput,
@@ -638,6 +640,19 @@ class LocalSpeakerTest {
         assertEquals(StreamQualityInfo("PCM", 48000, 16, output), h.speaker.quality.value)
         h.output.value = null
         assertEquals(StreamQualityInfo("PCM", 48000, 16, null), h.speaker.quality.value)
+    }
+
+    @Test
+    fun theStageCarriesWhatThisDeviceDecodesItsOutputAndItsVolume() = test { h ->
+        val output = OutputFormat(48_000, 16, fromDevice = true)
+        h.output.value = output
+        h.probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 44100, 16), null)
+        assertEquals(LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, 100, muted = false), h.speaker.stage.value)
+        h.volume.setVolume(70)
+        h.volume.setMuted(true)
+        assertEquals(LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, 70, muted = true), h.speaker.stage.value)
+        h.output.value = null
+        assertEquals(null, h.speaker.stage.value?.output)
     }
 
     @Test

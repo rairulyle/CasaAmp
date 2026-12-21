@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.playback
 
 import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.requestFor
@@ -170,6 +171,11 @@ class LocalSpeaker(
 
     val quality: StateFlow<StreamQualityInfo?> = combine(probe.quality, output) { stream, out -> stream?.copy(output = out) }
         .stateIn(scope, SharingStarted.Eagerly, probe.quality.value?.copy(output = output.value))
+
+    /* What this device adds to the audio path: null until the volume is first read. */
+    val stage: StateFlow<LocalStage?> = combine(probe.quality, output, volume.levels()) { decoded, out, level ->
+        LocalStage(decoded, out, level.volume, level.muted)
+    }.stateIn(scope, SharingStarted.Eagerly, null)
 
     private val request: Flow<SpeakerRequest> = combine(output, matchOutput) { out, match ->
         requestFor(out, canPlay24Bit = sdkInt >= HI_RES_MIN_SDK, matchOutput = match)

@@ -133,6 +133,10 @@ fun ConnectScreen(
     }
 }
 
+private val previewServers = (1..16).map {
+    DiscoveredServer(serverId = "s$it", name = "Server $it", baseUrl = "http://192.0.2.$it:8095", version = "2.10.16")
+}
+
 @Composable
 private fun ConnectPreview(
     ui: ConnectViewModel.UiState,
@@ -164,16 +168,11 @@ private fun ConnectScanningPreview() = ConnectPreview(ConnectViewModel.UiState()
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ConnectServersFoundPreview() = ConnectPreview(
-    ConnectViewModel.UiState(),
-    ServerPickerState.Ui(
-        servers = listOf(
-            DiscoveredServer(serverId = "a", name = "Attic Server", baseUrl = "http://192.168.1.20:8095", version = "2.10.16"),
-            DiscoveredServer(serverId = "b", name = "Living Room Server", baseUrl = "http://192.168.1.21:8095", version = "2.10.16"),
-        ),
-        searched = true,
-    ),
-)
+private fun ConnectServersFoundPreview() = ConnectPreview(ConnectViewModel.UiState(), ServerPickerState.Ui(servers = previewServers.take(2), searched = true))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectManyServersPreview() = ConnectPreview(ConnectViewModel.UiState(), ServerPickerState.Ui(scanning = true, servers = previewServers))
 
 @Preview(device = "id:tv_1080p")
 @Composable

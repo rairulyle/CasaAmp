@@ -45,7 +45,7 @@ sealed interface PathStage {
     data class Server(
         val pcm: FormatParts?,
         val normalization: Normalization?,
-        val playbackSpeed: Double,
+        val playbackSpeed: Double?,
         val crossfade: CrossfadeMode,
         val overlay: Boolean,
         val dsp: DspDetails?,
@@ -212,7 +212,7 @@ private fun deductionsOf(
         DeductionReason.RESAMPLED.takeIf { delivered.sampleRate != source.sampleRate },
         DeductionReason.REDUCED_DEPTH.takeIf { sourceLossless && deliveredLossless && delivered.bitDepth < source.bitDepth },
         DeductionReason.DSP.takeIf { output.dsp?.isActive == true },
-        DeductionReason.PLAYBACK_SPEED.takeIf { queue.playbackSpeed != NORMAL_SPEED },
+        DeductionReason.PLAYBACK_SPEED.takeIf { (queue.playbackSpeed ?: NORMAL_SPEED) != NORMAL_SPEED },
         DeductionReason.NORMALISATION.takeIf { queue.normalization?.isApplied == true },
         DeductionReason.CROSSFADE.takeIf { queue.crossfadeMode in activeCrossfades },
         DeductionReason.IN_APP_VOLUME.takeIf { local != null && local.volumeLevel < FULL_VOLUME },

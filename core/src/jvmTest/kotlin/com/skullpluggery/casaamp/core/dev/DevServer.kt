@@ -75,6 +75,7 @@ class DevServer(
     private val musicDelayMillis: Long = 0,
     private val flaky: Boolean = false,
     tokenEpoch: String = "",
+    private val serverId: String = DEV_SERVER_ID,
 ) {
     private val tokenPrefix = TOKEN_PREFIX + tokenEpoch.let { if (it.isEmpty()) it else "$it-" }
 
@@ -193,7 +194,7 @@ class DevServer(
 
     private fun hello() = buildJsonObject {
         val url = "http://127.0.0.1:$boundPort"
-        put("server_id", "casaamp-dev-0000000000000001")
+        put("server_id", serverId)
         put("server_version", "2.10.16")
         put("schema_version", 65)
         put("min_supported_schema_version", 28)
@@ -402,6 +403,8 @@ private fun action(block: (JsonObject) -> Unit): (JsonObject) -> JsonElement? = 
 private fun JsonObject.number(name: String, default: Int? = null): Int =
     (this[name] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull ?: default ?: throw missing(name)
 
+const val DEV_SERVER_ID = "casaamp-dev-0000000000000001"
+
 fun main() {
     val server = DevServer(
         port = System.getenv("CASAAMP_DEV_PORT")?.toIntOrNull() ?: 8095,
@@ -410,6 +413,7 @@ fun main() {
         musicDelayMillis = if (System.getenv("CASAAMP_DEV_SLOW") == "1") SLOW_MUSIC_MILLIS else 0,
         flaky = System.getenv("CASAAMP_DEV_FLAKY") == "1",
         tokenEpoch = System.getenv("CASAAMP_DEV_TOKEN_EPOCH").orEmpty(),
+        serverId = System.getenv("CASAAMP_DEV_SERVER_ID") ?: DEV_SERVER_ID,
     )
     server.start()
     Runtime.getRuntime().addShutdownHook(Thread(server::stop))

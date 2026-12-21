@@ -329,13 +329,14 @@ You need a phone, tablet or computer with a camera or a browser, on the same Wi-
 
 1. Sign out (Settings, "Signed in as", OK twice). On the Connect screen, pick your server from the list or type its address. Expected: within about a second, beside the fields, "Or sign in from another device", a QR code, its address in text ("http://<the TV's address>:<port>/<eight characters>") and "Waiting for the other device…". Nothing on the screen moves while you wait.
 2. Scan the code with the other device's camera (or type the address into its browser). Expected: a page "Sign in to CasaAmp" with your server's name and address, a username and a password field. A password manager offers to fill them.
-3. Sign in on that page with your Music Assistant account. Expected: the page says "Signed in. Go back to CasaAmp."; the TV shows "Signing in…" and then Home, signed in as your user. The code on the TV is gone.
-4. In Music Assistant's own web interface, open your user's list of sessions (tokens). Expected: a new one named "CasaAmp on <this TV's model>".
-5. Sign out again and show a code. On the other device, open the page and enter a wrong password. Expected: "Wrong username or password." on the page; the TV keeps waiting with the same code.
-6. Leave the code alone for ten minutes. Expected: "This code has expired." and a "Show a new code" button on the TV; the old page, if you submit it, says "This code has expired. Show a new one in CasaAmp." Press "Show a new code": a new code appears and the old address no longer opens anything.
-7. With a code showing, press Home on the remote, then come back to CasaAmp. Expected: the old address no longer opens; a new code is shown.
-8. Turn Wi-Fi off on the phone (mobile data only) and open the address. Expected: the browser cannot open the page at all. If the page was already open, signing in says "This device can't reach <your server's address>. It has to be on the same network as CasaAmp."
-9. If the TV uses a VPN, or is on a network that is neither Wi-Fi nor Ethernet: expected, no code is shown at all, and typed sign-in still works.
+3. Reload the page three times. Expected: it opens each time and the TV keeps showing the same code (not "This code has expired.").
+4. Sign in on that page with your Music Assistant account. Expected: the page says "Signed in. Go back to CasaAmp."; the TV shows "Signing in…" and then Home, signed in as your user. The code on the TV is gone.
+5. In Music Assistant's own web interface, open your user's list of sessions (tokens). Expected: a new one named "CasaAmp on <this TV's model>".
+6. Sign out again and show a code. On the other device, open the page and enter a wrong password. Expected: "Wrong username or password." on the page; the TV keeps waiting with the same code.
+7. Leave the code alone for ten minutes. Expected: "This code has expired." and a "Show a new code" button on the TV; the old page, if you submit it, says "This code has expired. Show a new one in CasaAmp." Press "Show a new code": a new code appears and the old address no longer opens anything.
+8. With a code showing, press Home on the remote, then come back to CasaAmp. Expected: the old address no longer opens; a new code is shown.
+9. Turn Wi-Fi off on the phone (mobile data only) and open the address. Expected: the browser cannot open the page at all. If the page was already open, signing in says "This device can't reach <your server's address>. It has to be on the same network as CasaAmp."
+10. If the TV uses a VPN, or is on a network that is neither Wi-Fi nor Ethernet: expected, no code is shown at all, and typed sign-in still works.
 
 ## 32. Wrap up
 

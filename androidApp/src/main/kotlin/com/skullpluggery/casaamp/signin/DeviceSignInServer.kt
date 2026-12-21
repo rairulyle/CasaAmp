@@ -17,6 +17,7 @@ import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.applicationEnvironment
 import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.application.serverConfig
 import io.ktor.server.request.contentType
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
@@ -26,6 +27,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -110,9 +112,14 @@ class DeviceSignInServer(
         close()
         val code = newCode()
         val started = Run(code, now(), page(code), onOutcome)
+        /* A failed bind surfaces in the engine's own coroutines; uncaught there, it would crash the app. */
+        val config = serverConfig(applicationEnvironment { log = NOPLogger.NOP_LOGGER }) {
+            parentCoroutineContext = CoroutineExceptionHandler { _, _ -> }
+            module { module() }
+        }
         val server = embeddedServer(
             CIO,
-            environment = applicationEnvironment { log = NOPLogger.NOP_LOGGER },
+            config,
             configure = {
                 connector {
                     this.host = host
@@ -122,7 +129,7 @@ class DeviceSignInServer(
                 shutdownGracePeriod = 0
                 shutdownTimeout = 500
             },
-        ) { module() }
+        )
         return try {
             server.startSuspend(wait = false)
             val port = server.engine.resolvedConnectors().first().port

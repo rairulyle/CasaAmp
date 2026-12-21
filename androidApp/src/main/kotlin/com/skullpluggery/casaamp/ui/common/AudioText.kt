@@ -25,7 +25,6 @@ private const val SEPARATOR = " · "
 private const val HZ_PER_KHZ = 1000.0
 private const val MINUS = '\u2212'
 
-/* The app's strings, so the words for typed values can be built and tested without Compose. */
 fun interface Strings {
     fun get(@StringRes id: Int, vararg args: Any): String
 }

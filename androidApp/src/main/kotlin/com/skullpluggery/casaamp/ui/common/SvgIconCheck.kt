@@ -10,18 +10,25 @@ private const val FEATURE_DOCDECL = "http://xmlpull.org/v1/doc/features.html#pro
 private const val FEATURE_NAMESPACES = "http://xmlpull.org/v1/doc/features.html#process-namespaces"
 
 /*
- * Bounds for a provider's svg icon. The server's 245 svg icons have at most 190 elements, are at most 7 elements
- * deep, and embed at most 262,144 png pixels (one 512 x 512 image); these leave room for a custom provider while
- * keeping the work and memory of one icon small. AndroidSVG decodes an embedded png at full size, so 1024 a side and
- * a million pixels in all keep that at about 4 MB.
+ * Bounds for a provider's svg icon, from the server's own 245 svg icons: at most 190 elements, 7 deep, 262,144
+ * embedded png pixels (one 512 x 512 image), and a <style> of at most 396 characters holding at most 8 rules, each
+ * a single class selector. AndroidSVG decodes an embedded png at full size, so 1024 a side and a million pixels in
+ * all keep that at about 4 MB. Render work is bounded separately, by the canvas budget the icon is drawn under.
  */
 internal const val MAX_SVG_ELEMENTS = 2_000
-internal const val MAX_SVG_DEPTH = 32
+internal const val MAX_SVG_DEPTH = 10
+internal const val MAX_STYLE_CHARS = 4_096
+internal const val MAX_STYLE_RULES = 64
 internal const val MAX_EMBEDDED_PNG_SIDE = 1_024
 internal const val MAX_EMBEDDED_PIXELS = 1_024 * 1_024
 
 private val predefinedEntities = setOf("amp", "lt", "gt", "quot", "apos")
-private val refusedElements = setOf("script", "foreignobject", "use", "set")
+private val refusedElements = setOf("script", "foreignobject", "use", "set", "pattern", "marker")
+private val referenceContainers = setOf("mask", "clippath")
+private val referringAttributes = setOf("mask", "clip-path")
+private val styleRule = Regex("""\s*([^{}]+)\{([^{}]*)\}""")
+private val simpleSelector = Regex("""(?:[A-Za-z][\w-]*|\*)?(?:[.#][A-Za-z_][\w-]*){0,3}""")
+private val referringProperty = Regex("""(?:^|[;\s{])(?:mask|clip-path)\s*:""", RegexOption.IGNORE_CASE)
 private val bareSvg11Doctype =
     Regex("""\s*svg\s+PUBLIC\s+"-//W3C//DTD SVG 1\.1//EN"\s+"http://www\.w3\.org/Graphics/SVG/1\.1/DTD/svg11\.dtd"\s*""")
 private val outsideUrl = Regex("""url\(\s*['"]?\s*[^#'"\s)]""", RegexOption.IGNORE_CASE)
@@ -57,6 +64,8 @@ private class SvgWalk(private val parser: XmlPullParser) {
     private var elements = 0
     private var pixels = 0L
     private var styleDepth = -1
+    private val styleText = StringBuilder()
+    private val containerDepths = ArrayDeque<Int>()
 
     fun run() {
         var token = parser.nextToken()
@@ -64,11 +73,12 @@ private class SvgWalk(private val parser: XmlPullParser) {
             parser.inputEncoding?.let { if (!it.equals("UTF-8", ignoreCase = true)) refuse() }
             when (token) {
                 XmlPullParser.DOCDECL -> if (!bareSvg11Doctype.matches(parser.text.orEmpty())) refuse()
-                XmlPullParser.ENTITY_REF -> parser.name.let { if (it !in predefinedEntities && !it.startsWith("#")) refuse() }
-                XmlPullParser.PROCESSING_INSTRUCTION -> if (!isXmlDeclaration(parser.text.orEmpty())) refuse()
+                XmlPullParser.ENTITY_REF -> parser.name.let { if (styleDepth >= 0 || it !in predefinedEntities && !it.startsWith("#")) refuse() }
+                XmlPullParser.PROCESSING_INSTRUCTION -> if (styleDepth >= 0 || !isXmlDeclaration(parser.text.orEmpty())) refuse()
+                XmlPullParser.COMMENT -> if (styleDepth >= 0) refuse()
                 XmlPullParser.START_TAG -> startTag()
-                XmlPullParser.END_TAG -> if (parser.depth == styleDepth) styleDepth = -1
-                XmlPullParser.TEXT, XmlPullParser.CDSECT -> if (styleDepth >= 0) checkStyleSheet(parser.text.orEmpty())
+                XmlPullParser.END_TAG -> endTag()
+                XmlPullParser.TEXT, XmlPullParser.CDSECT -> if (styleDepth >= 0) styleText.append(parser.text.orEmpty())
             }
             token = parser.nextToken()
         }
@@ -82,7 +92,12 @@ private class SvgWalk(private val parser: XmlPullParser) {
         val inSvg = parser.namespace.isNullOrEmpty() || parser.namespace == SVG_NAMESPACE
         val name = parser.name.lowercase()
         if (inSvg && (name in refusedElements || name.startsWith("animate"))) refuse()
+        if (styleDepth >= 0) refuse()
         if (inSvg && name == "style") styleDepth = parser.depth
+        val isContainer = inSvg && name in referenceContainers
+        if (isContainer && containerDepths.isNotEmpty()) refuse()
+        val insideContainer = isContainer || containerDepths.isNotEmpty()
+        if (isContainer) containerDepths.addLast(parser.depth)
         val isImage = inSvg && name == "image"
         (0 until parser.attributeCount).forEach { index ->
             val local = parser.getAttributeName(index)
@@ -90,6 +105,7 @@ private class SvgWalk(private val parser: XmlPullParser) {
             if (local.startsWith("on", ignoreCase = true)) refuse()
             if (outsideUrl.containsMatchIn(value)) refuse()
             if (local == "style" && value.contains('\\')) refuse()
+            if (insideContainer && (local in referringAttributes || local == "style" && referringProperty.containsMatchIn(value))) refuse()
             if (local == "href") {
                 if (isImage) pixels += embeddedPngPixels(value) else if (!value.trim().startsWith("#")) refuse()
                 if (pixels > MAX_EMBEDDED_PIXELS) refuse()
@@ -97,8 +113,26 @@ private class SvgWalk(private val parser: XmlPullParser) {
         }
     }
 
+    private fun endTag() {
+        if (parser.depth == styleDepth) {
+            checkStyleSheet(styleText.toString())
+            styleText.clear()
+            styleDepth = -1
+        }
+        if (containerDepths.lastOrNull() == parser.depth) containerDepths.removeLast()
+    }
+
+    /* The whole sheet as AndroidSVG joins it. Only rules of single compound selectors, as in every server icon, so
+       matching a rule never backtracks over ancestors; no at-rules, comments, escapes or outside urls, and no masks
+       or clip paths set from it, so it cannot chain them. */
     private fun checkStyleSheet(css: String) {
-        if (css.contains("@import", ignoreCase = true) || css.contains('\\') || outsideUrl.containsMatchIn(css)) refuse()
+        if (css.length > MAX_STYLE_CHARS) refuse()
+        if (css.contains('@') || css.contains('\\') || css.contains("/*") || outsideUrl.containsMatchIn(css)) refuse()
+        if (referringProperty.containsMatchIn(css)) refuse()
+        val rules = styleRule.findAll(css).toList()
+        if (rules.size > MAX_STYLE_RULES || styleRule.replace(css, "").isNotBlank()) refuse()
+        val selectors = rules.flatMap { it.groupValues[1].split(',') }.map(String::trim)
+        if (selectors.any { it.isEmpty() || !simpleSelector.matches(it) }) refuse()
     }
 
     private fun embeddedPngPixels(href: String): Long {

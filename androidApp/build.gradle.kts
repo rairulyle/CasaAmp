@@ -104,6 +104,10 @@ abstract class LicencesTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val notice: RegularFileProperty
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val licence: RegularFileProperty
+
     @get:Input
     abstract val libraries: ListProperty<String>
 
@@ -117,6 +121,7 @@ abstract class LicencesTask : DefaultTask() {
         val notice = notice.get().asFile.readText().trimEnd()
         val list = libraries.get().joinToString("\n\n")
         file.writeText("$notice\n\n\nLibraries CasaAmp includes, with their licences\n\n$list\n")
+        licence.get().asFile.copyTo(outputDir.file("raw/gpl.txt").get().asFile, overwrite = true)
     }
 }
 
@@ -188,6 +193,7 @@ androidComponents {
         val name = variant.name.replaceFirstChar { it.uppercase() }
         val task = tasks.register<LicencesTask>("generate${name}Licences") {
             notice.set(rootProject.layout.projectDirectory.file("NOTICE"))
+            licence.set(rootProject.layout.projectDirectory.file("LICENSE"))
             libraries.set(
                 provider {
                     val modules = runtimeModules(variant.runtimeConfiguration)

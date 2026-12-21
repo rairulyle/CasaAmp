@@ -70,6 +70,7 @@ import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
+import com.skullpluggery.casaamp.ui.tv.settings.GplRoute
 import com.skullpluggery.casaamp.ui.tv.settings.LicencesRoute
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsActions
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsValues
@@ -170,7 +171,7 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination): Boolean {
     val target = when (destination) {
         Destination.Home -> listOf(Destination.Home)
         Destination.Search, Destination.Library, Destination.Settings -> listOf(Destination.Home, destination)
-        Destination.NowPlaying, Destination.Licences, is Destination.Item -> this + destination
+        Destination.NowPlaying, Destination.Licences, Destination.Gpl, is Destination.Item -> this + destination
     }
     if (target == this) return false
     clear()
@@ -362,7 +363,8 @@ private fun SignedInNavigation(
             entry<Destination.Library> { framed(Destination.Library) { withHero { LibraryRoute(playback, navigate) } } }
             entry<Destination.Item> { framed(it) { ItemRoute(it, playback, navigate) } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(navigate) } }
-            entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute() } }
+            entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
+            entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
             entry<Destination.NowPlaying> {
                 NowPlayingRoute(
                     playback = playback,

@@ -275,7 +275,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onT
             val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
             FocusedHeroImage(target = heroTarget, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready)
             SignedInNavigation(backStack, playback, lyrics, heroes, audio, panelOpen = panel != null, openPanel = openPanel)
-            if (top is Destination && top != Destination.NowPlaying) BarArea(backStack.sectionOf(top), playback, frame, onPress)
+            if (top is Destination && top != Destination.NowPlaying) BarArea(backStack.sectionOf(top), playback, audio, frame, onPress)
             QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
             SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
             AudioPathPanelRoute(visible = panel == Panel.AudioPath, audio = audio, onClose = closePanel)
@@ -286,7 +286,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onT
 internal fun backdropBrowsing(top: NavKey?): Boolean = top != Destination.NowPlaying
 
 @Composable
-private fun BarArea(section: Destination, playback: PlaybackViewModel, frame: FrameState, onPress: (BarItem) -> Unit) {
+private fun BarArea(section: Destination, playback: PlaybackViewModel, audio: AudioPathViewModel, frame: FrameState, onPress: (BarItem) -> Unit) {
+    val line by audio.line.collectAsStateWithLifecycle()
     val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val speaker by playback.selected.collectAsStateWithLifecycle()
@@ -304,6 +305,7 @@ private fun BarArea(section: Destination, playback: PlaybackViewModel, frame: Fr
             TopBar(
                 section = section,
                 track = nowPlaying?.takeIf { it.title.isNotEmpty() },
+                tier = line?.tier,
                 speaker = speaker,
                 noSpeaker = noSpeaker,
                 profileInitial = profileInitial(username),

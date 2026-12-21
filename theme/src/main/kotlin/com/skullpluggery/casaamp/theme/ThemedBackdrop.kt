@@ -159,6 +159,7 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
     }
 
     suspend fun run(next: T) {
+        if (fade >= 1f) return
         try {
             animate(fade, 1f, animationSpec = tween(CROSSFADE_MILLIS)) { value, _ -> if (above === next) fade = value }
         } finally {

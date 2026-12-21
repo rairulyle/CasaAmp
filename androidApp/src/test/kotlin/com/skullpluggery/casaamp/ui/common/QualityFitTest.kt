@@ -47,6 +47,13 @@ class QualityFitTest {
         assertNull(chooseForm(widths, withSource, free = 50, room = 100))
     }
 
+    @Test fun whereNotEvenTheBareBadgeFitsAFittedMarkChoosesNothing() {
+        val widths = listOf(400, 300, 180, 120)
+        val withSource = listOf(true, true, true, false)
+        assertEquals(3, chooseForm(widths, withSource, free = 150, room = 150))
+        assertNull(chooseForm(widths, withSource, free = 100, room = 100))
+    }
+
     @Test fun theDetailsLineFadesUnderTheMarkOnlyWhereItReachesIt() {
         assertEquals(RowFade(details = 284), rowFade(titleWidth = 500, detailsWidth = 400, markStart = 300, markWidth = 120, gap = 16))
         assertEquals(RowFade(), rowFade(titleWidth = 500, detailsWidth = 200, markStart = 300, markWidth = 120, gap = 16))

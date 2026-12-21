@@ -314,7 +314,7 @@ Use the perf or debug build with this TV as the speaker, Dynamic and then Vinyl.
 
 Use the debug or perf build, Dynamic and then Vinyl. The emulator sees announcements only from some networks, so this is checked here.
 
-1. Sign out (Settings, "Signed in as", OK twice). Expected on the Connect screen: the refresh button at the right of the address field and "Looking for servers…" under it, and within a few seconds your server in a list under the field as "<its name> — http://<its address>:<port>", with its Music Assistant version under it. The scan ends after about five seconds; the refresh icon then stops turning and nothing on the screen moves while focus rests on the refresh button.
+1. Sign out (Settings, "Signed in as", OK twice). Expected on the Connect screen: the refresh button at the right of the address field and "Looking for servers…" under it, and within a few seconds your server in a list under the field: its name on the first line, and on the second its address in full ("http://<its address>:<port>") with its Music Assistant version beside it. The scan ends after about five seconds; the refresh icon then stops turning and nothing on the screen moves while focus rests on the refresh button.
 2. Press Right from the address field. Expected: focus moves to the refresh button; Left brings it back to the field.
 3. Press Down from the address field to your server's row, then OK. Expected: the field holds that address and focus moves to Username. Nothing connects by itself.
 4. Sign in with that address. Expected: it works as with a typed address.

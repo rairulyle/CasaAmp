@@ -96,6 +96,7 @@ fun ServerPicker(
             text = status.orEmpty(),
             style = CasaType.caption,
             color = CasaTheme.colors.textSecondary,
+            minLines = 1,
             modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics { liveRegion = LiveRegionMode.Polite },
         )
         ui.servers.forEach { server ->
@@ -134,27 +135,36 @@ private fun FoundServerRow(server: DiscoveredServer, onClick: () -> Unit) {
         scale = CasaFocus.wideScale,
     ) {
         Column(modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control)) {
-            Text(
-                text = stringResource(R.string.server_picker_row, server.name, server.baseUrl),
-                style = CasaType.body,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            server.version?.let {
-                Text(
-                    text = stringResource(R.string.server_picker_version, it),
-                    style = CasaType.caption,
-                    color = CasaTheme.colors.textSecondary,
-                    maxLines = 1,
-                )
+            Text(text = server.name, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            /* The name is the announcer's to choose; the address is what was really seen, so it is
+               measured first and never cut, and only the version gives way. */
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.Bottom) {
+                Text(text = server.baseUrl, style = CasaType.body, maxLines = 1, softWrap = false)
+                server.version?.let {
+                    Text(
+                        text = stringResource(R.string.server_picker_version, it),
+                        style = CasaType.caption,
+                        color = CasaTheme.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
             }
         }
     }
 }
 
 private val previewServers = listOf(
-    DiscoveredServer(serverId = "a", name = "Attic Server", baseUrl = "http://192.168.1.20:8095", version = "2.10.16"),
-    DiscoveredServer(serverId = "b", name = "Living Room Server", baseUrl = "http://192.168.1.21:8095", version = "2.10.16"),
+    DiscoveredServer(serverId = "a", name = "Attic Server", baseUrl = "http://192.0.2.20:8095", version = "2.10.16"),
+    DiscoveredServer(serverId = "b", name = "Living Room Server", baseUrl = "http://192.0.2.21:8095", version = "2.10.16"),
+)
+
+private val previewLongName = DiscoveredServer(
+    serverId = "c",
+    name = "Home \u2014 http://198.51.100.7:8095 and much more text",
+    baseUrl = "http://192.0.2.22:8095",
+    version = "2.10.16",
 )
 
 @Composable
@@ -193,3 +203,8 @@ private fun ServerPickerFoundVinylPreview() =
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun ServerPickerNoneFoundPreview() = ServerPickerPreview(ServerPickerState.Ui(searched = true))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ServerPickerLongNamePreview() =
+    ServerPickerPreview(ServerPickerState.Ui(servers = previewServers + previewLongName, searched = true))

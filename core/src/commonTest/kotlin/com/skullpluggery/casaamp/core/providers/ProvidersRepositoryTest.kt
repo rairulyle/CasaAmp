@@ -9,9 +9,12 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 private fun provider(
@@ -34,16 +37,84 @@ private val PROVIDERS = listOf(
     provider("plex--p", "plex", "Plex", streaming = false),
 ).joinToString(",", "[", "]")
 
+private fun manifest(domain: String, vararg variants: String) =
+    """{"type":"music","domain":"$domain","name":"$domain","description":"","codeowners":[],"icon":"mdi-music",""" +
+        """"icon_images":${variants.joinToString(",", "[", "]") { "\"$it\"" }}}"""
+
+private val MANIFESTS = listOf(
+    manifest("qobuz", "default"),
+    manifest("filesystem_local", "default", "monochrome"),
+    manifest("plex", "default", "dark"),
+    manifest("tidal"),
+).joinToString(",", "[", "]")
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProvidersRepositoryTest {
     private val server = FakeMaServer()
     private var reply: Reply = Reply.Ok(maJson.parseToJsonElement(PROVIDERS))
+    private var manifests: Reply = Reply.Ok(maJson.parseToJsonElement(MANIFESTS))
+    private var icon: Reply = Reply.Ok(JsonPrimitive("data:image/svg+xml;base64,PHN2Zy8+"))
 
     init {
         server.on("providers") { reply }
+        server.on("providers/manifests") { manifests }
+        server.on("providers/icon") { icon }
     }
 
-    private fun calls() = server.received.count { it["command"]?.jsonPrimitive?.content == "providers" }
+    private fun calls(command: String = "providers") = server.received.count { it["command"]?.jsonPrimitive?.content == command }
+
+    @Test fun namesEachSourceWithTheIconTheServerHasForIt() = runTest {
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        val names = repository.names.value
+        assertEquals(ProviderSource("My Music", ProviderIconRef("filesystem_local", ProviderIconVariant.MONOCHROME)), names.sourceOf("filesystem_local--x"))
+        assertEquals(ProviderSource("Qobuz", ProviderIconRef("qobuz", ProviderIconVariant.DEFAULT)), names.sourceOf("qobuz"))
+        assertEquals(ProviderIconVariant.DARK, names.sourceOf("plex--p")?.icon?.variant)
+        assertEquals(ProviderSource("Tidal [Guest]", null), names.sourceOf("tidal--2"))
+        assertNull(names.sourceOf("spotify--z"))
+        assertNull(ProviderNames.NONE.sourceOf("qobuz--a1"))
+    }
+
+    @Test fun withoutTheManifestsEverySourceHasNoIconButKeepsItsName() = runTest {
+        manifests = Reply.Fail(22, "Insufficient permissions")
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        assertEquals(ProviderSource("My Music", null), repository.names.value.sourceOf("filesystem_local--x"))
+    }
+
+    @Test fun fetchesAnIconOncePerConnection() = runTest {
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        val ref = ProviderIconRef("filesystem_local", ProviderIconVariant.MONOCHROME)
+        val image = assertNotNull(repository.icon(ref))
+        assertEquals("image/svg+xml", image.mimeType)
+        assertEquals("<svg/>", image.bytes.decodeToString())
+        repository.icon(ref)
+        assertEquals(1, calls("providers/icon"))
+        val args = server.received.last { it["command"]?.jsonPrimitive?.content == "providers/icon" }["args"].toString()
+        assertEquals("""{"provider":"filesystem_local","variant":"monochrome"}""", args)
+        server.drop(); advanceTimeBy(1_001); runCurrent()
+        repository.icon(ref)
+        assertEquals(2, calls("providers/icon"))
+    }
+
+    @Test fun noImageOrAFailedFetchIsNoIcon() = runTest {
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        val ref = ProviderIconRef("tidal", ProviderIconVariant.DEFAULT)
+        icon = Reply.Ok(JsonNull)
+        assertNull(repository.icon(ref))
+        icon = Reply.Fail(999, "busy")
+        assertNull(repository.icon(ref.copy(variant = ProviderIconVariant.DARK)))
+        icon = Reply.Ok(JsonPrimitive("data:image/svg+xml;base64,PHN2Zy8+"))
+        assertNotNull(repository.icon(ref.copy(variant = ProviderIconVariant.DARK)))
+        assertNull(repository.icon(ref))
+        assertEquals(3, calls("providers/icon"))
+    }
 
     @Test fun namesKnownInstancesAndDomains() = runTest {
         val signedIn = signedIn(server)

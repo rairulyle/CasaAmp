@@ -18,9 +18,15 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 
 @Serializable
 private data class ProviderInstance(
@@ -32,14 +38,28 @@ private data class ProviderInstance(
     @SerialName("supported_features") val supportedFeatures: List<String> = emptyList(),
 )
 
+@Serializable
+private data class ProviderManifest(
+    val domain: String,
+    @SerialName("icon_images") val iconImages: List<String> = emptyList(),
+)
+
 /* A domain names a provider only while one instance of it is loaded; two Tidal accounts have two names. */
 data class ProviderNames(
     private val byInstance: Map<String, String>,
     private val byDomain: Map<String, String>,
     private val nonStreaming: Set<String> = emptySet(),
     private val artistAlbums: Set<String>? = null,
+    private val domains: Map<String, String> = emptyMap(),
+    private val iconVariants: Map<String, Set<ProviderIconVariant>> = emptyMap(),
 ) {
     fun nameOf(instanceOrDomain: String): String? = byInstance[instanceOrDomain] ?: byDomain[instanceOrDomain]
+
+    fun sourceOf(instanceOrDomain: String): ProviderSource? {
+        val name = nameOf(instanceOrDomain) ?: return null
+        val domain = domains[instanceOrDomain] ?: instanceOrDomain
+        return ProviderSource(name, preferredIcon(domain, iconVariants[domain].orEmpty()))
+    }
 
     internal fun isNonStreaming(instanceId: String): Boolean = instanceId in nonStreaming
 
@@ -55,13 +75,15 @@ private const val MUSIC = "music"
 private const val ARTIST_ALBUMS = "artist_albums"
 
 /* nonStreaming is the server's own "non_streaming_providers" (mass.py), which ranks their mappings one point higher. */
-private fun namesOf(providers: List<ProviderInstance>): ProviderNames {
+private fun namesOf(providers: List<ProviderInstance>, manifests: List<ProviderManifest>): ProviderNames {
     val named = providers.filter { it.name.isNotBlank() }
     return ProviderNames(
         byInstance = named.associate { it.instanceId to it.name },
         byDomain = named.groupBy { it.domain }.filterValues { it.size == 1 }.mapValues { (_, only) -> only.single().name },
         nonStreaming = providers.filterNot { it.type == MUSIC && it.isStreamingProvider == true }.map { it.instanceId }.toSet(),
         artistAlbums = providers.filter { ARTIST_ALBUMS in it.supportedFeatures }.map { it.instanceId }.toSet(),
+        domains = providers.filter { it.domain.isNotBlank() }.associate { it.instanceId to it.domain },
+        iconVariants = manifests.associate { manifest -> manifest.domain to manifest.iconImages.mapNotNull(ProviderIconVariant::fromWire).toSet() },
     )
 }
 
@@ -79,6 +101,9 @@ class ProvidersRepository(
     private val _names = MutableStateFlow(ProviderNames.NONE)
     val names: StateFlow<ProviderNames> = _names.asStateFlow()
 
+    private val iconsLock = Mutex()
+    private val icons = mutableMapOf<ProviderIconRef, ProviderIconImage?>()
+
     init {
         scope.launch {
             session.state
@@ -91,6 +116,7 @@ class ProvidersRepository(
                 }
                 .distinctUntilChanged()
                 .collectLatest { wanted ->
+                    iconsLock.withLock { icons.clear() }
                     when (wanted) {
                         is Wanted.Load -> load()
                         Wanted.Forget -> _names.value = ProviderNames.NONE
@@ -105,12 +131,38 @@ class ProvidersRepository(
         while (true) {
             try {
                 val reply = client.call("providers")
-                _names.value = withContext(decoding) { namesOf(decodeList(reply)) }
+                val manifests = try {
+                    client.call("providers/manifests")
+                } catch (_: MaException) {
+                    null
+                }
+                _names.value = withContext(decoding) { namesOf(decodeList(reply), decodeList(manifests)) }
                 return
             } catch (_: MaException) {
             } catch (_: NotConnectedException) {
             }
             delay(reconnectDelay(attempt++))
         }
+    }
+
+    /* An image the server has no file for is remembered as none; a failed call is asked again next time. */
+    suspend fun icon(ref: ProviderIconRef): ProviderIconImage? {
+        iconsLock.withLock { if (ref in icons) return icons[ref] }
+        val reply = try {
+            client.call(
+                "providers/icon",
+                buildJsonObject {
+                    put("provider", ref.domain)
+                    put("variant", ref.variant.wire)
+                },
+            )
+        } catch (_: MaException) {
+            return null
+        } catch (_: NotConnectedException) {
+            return null
+        }
+        val image = (reply as? JsonPrimitive)?.contentOrNull?.let { withContext(decoding) { parseIconDataUri(it) } }
+        iconsLock.withLock { icons[ref] = image }
+        return image
     }
 }

@@ -176,6 +176,16 @@ class CrossfadeTest {
     }
 
     @Test
+    fun withNothingToFadeRunEndsAtOnce() = runTest {
+        val fade = Crossfade<String>()
+        fade.begin("a", crossfade = false)
+        val running = launch(frames()) { fade.run("a") }
+        runCurrent()
+        assertTrue(running.isCompleted)
+        assertEquals(0L, currentTime)
+    }
+
+    @Test
     fun theFirstValueCanFadeInFromNothing() = runTest {
         val fade = Crossfade<String>()
         assertTrue(fade.begin("a", crossfade = true, fromNothing = true))

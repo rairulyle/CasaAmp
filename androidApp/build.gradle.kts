@@ -122,6 +122,13 @@ abstract class LicencesTask : DefaultTask() {
 
 private class Pom(val licences: List<String>, val parent: String?)
 
+/* Concentus's POM names its licence only "LICENSE". The file it links
+   (https://raw.githubusercontent.com/lostromb/concentus/master/LICENSE, read 2026-12-21) is the Opus codec's
+   BSD 3-Clause licence. */
+private val licenceOverrides = mapOf(
+    "io.github.jaredmdobson:concentus" to listOf("BSD 3-Clause License (the Opus codec's), https://raw.githubusercontent.com/lostromb/concentus/master/LICENSE"),
+)
+
 private fun org.w3c.dom.Element.children(tag: String): List<org.w3c.dom.Element> =
     (0 until childNodes.length).map { childNodes.item(it) }.filterIsInstance<org.w3c.dom.Element>().filter { it.tagName == tag }
 
@@ -146,8 +153,8 @@ private fun Project.poms(coordinates: Collection<String>): Map<String, Pom> {
 }
 
 private fun Project.licencesOf(modules: List<String>): Map<String, List<String>> {
-    val found = mutableMapOf<String, List<String>>()
-    var pending = modules.associateWith { it }
+    val found = modules.mapNotNull { module -> licenceOverrides[module.substringBeforeLast(':')]?.let { module to it } }.toMap().toMutableMap()
+    var pending = (modules - found.keys).associateWith { it }
     repeat(5) {
         val poms = poms(pending.values.toSet())
         pending = pending.mapNotNull { (module, pomId) ->

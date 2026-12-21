@@ -21,6 +21,7 @@ data class DeviceSignInTexts(
     val expired: String,
     val setup: String,
     val failed: String,
+    val orphaned: String,
 )
 
 class DeviceSignInPage(val html: String, val contentSecurityPolicy: String)
@@ -45,7 +46,8 @@ private val style = """
 
 /* Only the token ever goes to CasaAmp: the username and password are posted to the Music Assistant
    server alone, by this browser, and the form's fields have no names, so even a submission the policy
-   failed to block would carry nothing. */
+   failed to block would carry nothing. The page first checks that its code is still live, so a sign-in
+   CasaAmp can no longer receive is not created on the server; it cannot revoke one afterwards. */
 private val script = """
     (function () {
       var c = JSON.parse(document.getElementById('casaamp').textContent);
@@ -65,21 +67,25 @@ private val script = """
         if (button.disabled) return;
         busy(true);
         say('');
-        post(c.server + '/auth/login', { provider_id: 'builtin', credentials: { username: user.value, password: pass.value }, device_name: c.deviceName })
-          .then(function (reply) {
-            return reply.json().catch(function () { return {}; }).then(function (answer) {
-              if (reply.ok && answer.success === true && typeof answer.token === 'string') return answer.token;
-              throw new Error(reply.status === 401 ? 'credentials' : reply.status === 403 ? 'setup' : 'failed');
-            });
-          }, function () { throw new Error('unreachable'); })
+        fetch(location.pathname, { method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' })
+          .then(function (reply) { if (reply.status !== 200) throw new Error('expired'); }, function () { throw new Error('expired'); })
+          .then(function () {
+            return post(c.server + '/auth/login', { provider_id: 'builtin', credentials: { username: user.value, password: pass.value }, device_name: c.deviceName })
+              .then(function (reply) {
+                return reply.json().catch(function () { return {}; }).then(function (answer) {
+                  if (reply.ok && answer.success === true && typeof answer.token === 'string') return answer.token;
+                  throw new Error(reply.status === 401 ? 'credentials' : reply.status === 403 ? 'setup' : 'failed');
+                });
+              }, function () { throw new Error('unreachable'); });
+          })
           .then(function (token) {
             pass.value = '';
             return post(c.tokenPath, { token: token }).then(function (reply) {
               token = null;
-              if (reply.status !== 204) throw new Error(reply.status === 404 ? 'expired' : 'failed');
+              if (reply.status !== 204) throw new Error('orphaned');
               form.hidden = true;
               say(c.texts.done);
-            }, function () { token = null; throw new Error('expired'); });
+            }, function () { token = null; throw new Error('orphaned'); });
           })
           .catch(function (error) { say(c.texts[error.message] || c.texts.failed); busy(false); });
       });
@@ -123,6 +129,7 @@ fun deviceSignInPage(serverName: String, serverBaseUrl: String, deviceName: Stri
             put("expired", texts.expired)
             put("setup", texts.setup)
             put("failed", texts.failed)
+            put("orphaned", texts.orphaned)
         }
     }.toString().escapeForScriptElement()
     val language = texts.language.takeIf { languageTag.matches(it) } ?: "en"

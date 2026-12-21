@@ -23,6 +23,8 @@ import com.skullpluggery.casaamp.theme.QualityBadgeHeight
 /* The server's provider names, read once per connection, for the quality shown in lists and the hero. */
 val LocalProviderNames = compositionLocalOf { ProviderNames.NONE }
 
+private const val SEPARATOR = "·"
+
 /* A quality line: the badge for its tier, then its format and where it comes from. */
 @Composable
 fun QualityMark(
@@ -55,6 +57,9 @@ fun DetailsLine(text: String, quality: QualityLine?, color: Color = CasaTheme.co
         if (text.isNotEmpty()) {
             Text(text = text, style = CasaType.caption, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         }
-        quality?.let { QualityMark(it, short = true) }
+        quality?.let {
+            if (text.isNotEmpty() && it.tier == null) Text(text = SEPARATOR, style = CasaType.caption, color = color)
+            QualityMark(it, short = true)
+        }
     }
 }

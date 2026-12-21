@@ -30,18 +30,18 @@ private fun item(type: MediaType, format: AudioFormat?, instance: String = "qobu
 
 class AudioTextTest {
     @Test fun formatsLosslessLossyAndFloat() {
-        assertEquals("FLAC · 24-bit · 96 kHz", formatText(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000), s))
-        assertEquals("FLAC · 16-bit · 44.1 kHz", formatText(FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), s))
-        assertEquals("FLAC · 88.2 kHz", formatText(FormatParts("FLAC", lossless = true, sampleRate = 88200), s))
-        assertEquals("AAC · 256 kbps", formatText(FormatParts("AAC", lossless = false, bitRate = 256), s))
-        assertEquals("PCM · 32-bit float · 48 kHz", formatText(FormatParts("PCM", lossless = true, bitDepth = 32, sampleRate = 48000, isFloat = true), s))
+        assertEquals("FLAC · 24-bit · 96\u00A0kHz", formatText(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000), s))
+        assertEquals("FLAC · 16-bit · 44.1\u00A0kHz", formatText(FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), s))
+        assertEquals("FLAC · 88.2\u00A0kHz", formatText(FormatParts("FLAC", lossless = true, sampleRate = 88200), s))
+        assertEquals("AAC · 256\u00A0kbps", formatText(FormatParts("AAC", lossless = false, bitRate = 256), s))
+        assertEquals("PCM · 32-bit float · 48\u00A0kHz", formatText(FormatParts("PCM", lossless = true, bitDepth = 32, sampleRate = 48000, isFloat = true), s))
         assertEquals("MP3", formatText(FormatParts("MP3", lossless = false), s))
     }
 
     @Test fun theLineEndsWithTheSourceOnlyWhenItsNameIsKnown() {
         val format = FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100)
-        assertEquals("FLAC · 16-bit · 44.1 kHz · Qobuz", qualityLineText(QualityLine(QualityTier.LOSSLESS, format, "Qobuz"), s))
-        assertEquals("FLAC · 16-bit · 44.1 kHz", qualityLineText(QualityLine(QualityTier.LOSSLESS, format, null), s))
+        assertEquals("FLAC · 16-bit · 44.1\u00A0kHz · Qobuz", qualityLineText(QualityLine(QualityTier.LOSSLESS, format, "Qobuz"), s))
+        assertEquals("FLAC · 16-bit · 44.1\u00A0kHz", qualityLineText(QualityLine(QualityTier.LOSSLESS, format, null), s))
     }
 
     @Test fun numbersReadAsPeopleWriteThem() {

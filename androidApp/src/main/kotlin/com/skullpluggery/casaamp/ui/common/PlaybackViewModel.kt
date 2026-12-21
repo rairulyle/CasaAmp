@@ -58,6 +58,20 @@ internal fun noSpeakerMessage(loaded: Boolean, noneListed: Boolean, waitingForOw
     else -> R.string.mini_no_speaker_available
 }
 
+/* `played` hears of a play only once the speaker took it: not when there was no speaker to start, nor when the
+   command threw. Resume and the media keys never come through here. */
+internal suspend fun startPlay(
+    option: PlayOption,
+    @StringRes done: Int?,
+    play: suspend () -> Boolean,
+    show: (PlaybackMessage) -> Unit,
+    played: (PlayOption) -> Unit,
+) {
+    val started = play()
+    playMediaMessage(started, done)?.let(show)
+    if (started) played(option)
+}
+
 data class ThisTvRow(val name: String, @StringRes val status: Int)
 
 /* This TV's own row stands in for its listed row whenever that one cannot be used and the local
@@ -137,9 +151,7 @@ class PlaybackViewModel(
     }
 
     fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, @StringRes done: Int? = null) = act {
-        val started = this.playMedia(uris, option, startItem)
-        playMediaMessage(started, done)?.let(::show)
-        if (started) _played.tryEmit(option)
+        startPlay(option, done, play = { this.playMedia(uris, option, startItem) }, show = ::show, played = { _played.tryEmit(it) })
     }
 
     private fun show(message: PlaybackMessage) {

@@ -238,7 +238,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onT
     LaunchedEffect(playback) {
         playback.played.collect { option ->
             val open = backStack.lastOrNull() == Destination.NowPlaying
-            if (opensNowPlaying(option, succeeded = true, enabled = preferences.openNowPlayingOnPlay.value, nowPlayingOpen = open)) openNowPlaying()
+            if (opensNowPlaying(option, enabled = preferences.openNowPlayingOnPlay.value, nowPlayingOpen = open)) openNowPlaying()
         }
     }
     LaunchedEffect(idle) {

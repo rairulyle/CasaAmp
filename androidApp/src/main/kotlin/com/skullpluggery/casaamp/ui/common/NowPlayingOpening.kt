@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.update
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/* `option` is how the user started playback from this app; null for anything else (resume, the media keys).
-   Play next and Add to queue start nothing. */
-fun opensNowPlaying(option: PlayOption?, succeeded: Boolean, enabled: Boolean, nowPlayingOpen: Boolean): Boolean =
-    (option == PlayOption.PLAY || option == PlayOption.REPLACE) && succeeded && enabled && !nowPlayingOpen
+/* `option` is how a play the user asked for in this app was started, once the speaker accepted it (see
+   `startPlay`). Play next and Add to queue start nothing. */
+fun opensNowPlaying(option: PlayOption, enabled: Boolean, nowPlayingOpen: Boolean): Boolean =
+    (option == PlayOption.PLAY || option == PlayOption.REPLACE) && enabled && !nowPlayingOpen
 
 /* `resumed`: the app is in front. Out of it nothing counts, so coming back starts a whole minute again. */
 data class IdleConditions(

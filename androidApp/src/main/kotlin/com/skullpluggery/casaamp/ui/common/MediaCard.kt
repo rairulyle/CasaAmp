@@ -176,10 +176,11 @@ fun MediaShelf(
     val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }
     val spec = remember(density, pitch) { SlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
     val state = rememberLazyListState()
-    /* A new `order` (the artist page's sort) starts again at the first card: a lazy row keeps the card it showed
-       first in view wherever it moved. */
+    /* A new `order` (the artist page's sort) starts again at the first card, and Down enters that card: a lazy
+       row keeps the card it showed first in view wherever it moved. */
     var lastOrder by rememberSaveable { mutableStateOf(order) }
     LaunchedEffect(order) {
+        if (isNewOrder(order, lastOrder)) memory.forget()
         if (startsAgain(state.firstVisibleItemIndex, order, lastOrder)) state.scrollToItem(0)
         lastOrder = order
     }
@@ -228,8 +229,10 @@ fun MediaShelf(
 
 /* Only a new order starts a shelf again; one composed again with the order it had (Back, scrolled back into
    view, a refresh) keeps its place. */
+internal fun isNewOrder(order: String?, lastOrder: String?): Boolean = order != null && order != lastOrder
+
 internal fun startsAgain(firstVisible: Int, order: String?, lastOrder: String?): Boolean =
-    order != null && order != lastOrder && firstVisible > 0
+    isNewOrder(order, lastOrder) && firstVisible > 0
 
 /* The frame keeps content clear of the screen's right edge; shelves run on to it, so a row reads as continuing. */
 fun Modifier.bleedToEnd(bleed: Dp) = layout { measurable, constraints ->

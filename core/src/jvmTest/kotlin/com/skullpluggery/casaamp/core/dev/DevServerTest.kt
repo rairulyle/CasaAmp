@@ -582,6 +582,32 @@ class DevServerTest {
     }
 
     @Test
+    fun wholeNumbersSentAsFloatsKeepEveryItemAndItsQuality() = devTest {
+        signIn()
+        val args = buildJsonObject {
+            put("limit", 500)
+            put("offset", 0)
+        }
+        val rawAlbums = client.call("music/albums/library_items", args)!!.jsonArray.map { it.jsonObject }
+        val rawTracks = client.call("music/tracks/library_items", args)!!.jsonArray.map { it.jsonObject }
+        fun isFloat(value: kotlinx.serialization.json.JsonElement?) = (value as? JsonPrimitive)?.content?.contains('.') == true
+        assertTrue(rawAlbums.any { isFloat(it["year"]) })
+        assertTrue(rawTracks.any { isFloat(it["disc_number"]) })
+        val rates = rawTracks.flatMap { it.getValue("provider_mappings").jsonArray }.map { it.jsonObject.getValue("audio_format").jsonObject["sample_rate"] }
+        assertTrue(rates.any(::isFloat))
+
+        val albums = decodeList<MediaItem>(JsonArray(rawAlbums))
+        val tracks = decodeList<MediaItem>(JsonArray(rawTracks))
+        assertEquals(rawAlbums.size, albums.size)
+        assertEquals(rawTracks.size, tracks.size)
+        assertTrue(albums.filter { it.year != null }.size == rawAlbums.count { it["year"] !is JsonNull && it["year"] != null })
+        assertTrue(tracks.all { it.discNumber >= 1 })
+        val names = ProviderNames(mapOf(FILES to "Dev Files", SPOTIFY to "Spotify", SOUNDCLOUD to "SoundCloud"), emptyMap())
+        val cd = tracks.first { item -> item.providerMappings.any { it.audioFormat?.sampleRate == 44_100 && it.audioFormat?.contentType == "flac" } }
+        assertTrue(listedQualityOf(cd, names)?.tier != null)
+    }
+
+    @Test
     fun recentlyAddedAlbumsAreFullAlbumsLikeTheRealServer() = devTest {
         signIn()
         val row = library.homeRows().first { it.itemId == "recently_added_albums" }

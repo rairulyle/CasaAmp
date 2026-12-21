@@ -200,10 +200,20 @@ private fun streamDetailsJson(media: Playable, playerIds: List<String>?) = build
     put("stream_title", JsonNull)
 }
 
+/* Qobuz listings send their rate as `44.1 * 1000` (providers/qobuz/__init__.py), so 44.1 kHz goes out as 44100.0. */
+private fun wireRate(rate: Int): JsonPrimitive = if (rate == 44_100) JsonPrimitive(rate.toDouble()) else JsonPrimitive(rate)
+
+/* Whole numbers a provider passed on as floats: every other year and disc number goes out as 2021.0 or 1.0. */
+private fun wireWhole(value: Int?, fractional: Boolean): JsonPrimitive = when {
+    value == null -> JsonNull
+    fractional -> JsonPrimitive(value.toDouble())
+    else -> JsonPrimitive(value)
+}
+
 internal fun audioFormatJson(format: Format?) = buildJsonObject {
     put("content_type", format?.contentType ?: "?")
     put("codec_type", format?.codecType ?: "?")
-    put("sample_rate", format?.sampleRate ?: 44_100)
+    put("sample_rate", wireRate(format?.sampleRate ?: 44_100))
     put("bit_depth", format?.bitDepth ?: 16)
     put("channels", 2)
     put("output_format_str", format?.contentType ?: "?")
@@ -265,7 +275,7 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
     when (item) {
         is Artist -> put("artist_type", "singer")
         is Album -> {
-            put("year", item.year)
+            put("year", wireWhole(item.year, item.year?.rem(2) == 1))
             putJsonArray("artists") { add(related(item.artist)) }
             put("album_type", item.albumType)
         }
@@ -274,7 +284,7 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
             putJsonArray("artists") { add(related(item.artist)) }
             put("last_played", 0)
             put("album", related(item.album))
-            put("disc_number", item.discNumber)
+            put("disc_number", wireWhole(item.discNumber, item.trackNumber % 2 == 0))
             put("track_number", item.trackNumber)
         }
         is Playlist -> {

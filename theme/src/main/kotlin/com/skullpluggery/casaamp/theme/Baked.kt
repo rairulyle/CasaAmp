@@ -15,13 +15,11 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import kotlin.math.roundToInt
 
-/* Keeps one baked value per size and key; `bakes` counts how often it was made. */
+/* Keeps one baked value per size and key. */
 internal class BakeCache<T : Any> {
     private var size: Size? = null
     private var key: Any? = null
     private var value: T? = null
-    var bakes = 0
-        private set
 
     fun get(size: Size, key: Any?, bake: () -> T): T {
         val kept = value
@@ -30,7 +28,6 @@ internal class BakeCache<T : Any> {
             value = it
             this.size = size
             this.key = key
-            bakes++
         }
     }
 }

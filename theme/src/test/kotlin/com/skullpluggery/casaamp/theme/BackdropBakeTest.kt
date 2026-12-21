@@ -10,6 +10,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/* The part of the image under a painter of `size`, in image pixels. */
+private fun Placement.shownRegion(size: Size) = Rect(-left / scaleX, -top / scaleY, (size.width - left) / scaleX, (size.height - top) / scaleY)
+
 class BackdropBakeTest {
     private val shade = Color(0xFF06060C)
     private val white = 0xFFFFFFFF.toInt()

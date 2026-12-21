@@ -105,7 +105,7 @@ private const val COVER_WIDTH_FRACTION = 0.52f
 private const val DETAILS_WIDTH_FRACTION = 0.46f
 private const val LYRICS_START_FRACTION = 0.54f
 private const val LYRICS_WIDTH_FRACTION = 0.37f
-private const val RECORD_HEIGHT_FRACTION = 0.78f
+private const val TURNTABLE_HEIGHT_FRACTION = 0.78f
 private const val TITLE_MAX_LINES = 2
 private const val TITLE_BLOCK_MAX_LINES = 3
 private val messageMaxWidth = 480.dp
@@ -348,10 +348,10 @@ private fun TrackView.Lyrics(lyrics: Lyrics, arrangement: LyricsArrangement, mod
 /* The right column is title, then the middle (the lyrics, and the side buttons at its bottom right while
    the controls show), then the progress bar and transport. Without lyrics, the title moves down to the
    middle of the space above the progress bar while the controls are hidden; it moves by its layer, so
-   the column is not laid out again. The message sits under the record, where nothing else can be. */
+   the column is not laid out again. The message sits under the turntable, where nothing else can be. */
 @Composable
 private fun TrackView.VinylLayout() {
-    val inset = recordInset()
+    val inset = turntableInset()
     val middleHeight = remember { mutableIntStateOf(0) }
     val lowered = rememberLowered(pane == null && !controlsVisible)
     Box(modifier = Modifier.fillMaxSize()) {
@@ -359,7 +359,7 @@ private fun TrackView.VinylLayout() {
             NowPlayingArt(
                 artUrl = track.artUrl(ArtSize.S1024),
                 playing = track.isPlaying,
-                modifier = Modifier.padding(start = CasaSpace.edgeHorizontal).fillMaxHeight(RECORD_HEIGHT_FRACTION),
+                modifier = Modifier.padding(start = CasaSpace.edgeHorizontal).fillMaxHeight(TURNTABLE_HEIGHT_FRACTION),
             )
             Column(
                 modifier = Modifier
@@ -397,11 +397,11 @@ private fun rememberLowered(lowered: Boolean): State<Float> {
     return shift.asState()
 }
 
-/* The title starts level with the top of the record. */
+/* The title starts level with the top of the turntable. */
 @Composable
-private fun recordInset(): Dp {
+private fun turntableInset(): Dp {
     val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    return screenHeight * (1 - RECORD_HEIGHT_FRACTION) / 2
+    return screenHeight * (1 - TURNTABLE_HEIGHT_FRACTION) / 2
 }
 
 /* Title and subtitle share three lines. Both subtitle lengths are composed, and the one that fits next to

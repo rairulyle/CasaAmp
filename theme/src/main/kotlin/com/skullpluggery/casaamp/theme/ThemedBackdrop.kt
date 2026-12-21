@@ -16,6 +16,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -89,14 +90,15 @@ fun ThemedBackdrop(browsing: Boolean, modifier: Modifier = Modifier) {
     val window = LocalWindowInfo.current.containerSize
     val aspect = if (window.height > 0) window.width.toFloat() / window.height else SCREEN_ASPECT
     val tones = tonalTones(colors)
+    val motion by rememberUpdatedState(LocalEffects.current.motion)
     /* Only the backdrop the theme draws is kept, and the other is dropped: a switch back to it must show the
        current track, never the one that played when it was last drawn. */
     LaunchedEffect(style, artwork.backdrop, colors.backdropShade, colors.neutralTop, colors.background, aspect) {
         if (style != BackdropStyle.ARTWORK) return@LaunchedEffect state.art.clear()
         val baked = withContext(Dispatchers.Default) { bake(artwork.backdrop, aspect, colors) }
-        state.art.showInTurn(baked) { shown -> isNewArtwork(baked.source, shown?.source) }
+        state.art.showInTurn(baked) { shown -> motion && isNewArtwork(baked.source, shown?.source) }
     }
-    LaunchedEffect(style, tones) { if (style == BackdropStyle.TONAL) state.tonal.show(tones, crossfade = true) else state.tonal.clear() }
+    LaunchedEffect(style, tones) { if (style == BackdropStyle.TONAL) state.tonal.show(tones, crossfade = motion) else state.tonal.clear() }
     LaunchedEffect(browsing) { state.dimFor(browsing) }
     Box(
         modifier = modifier

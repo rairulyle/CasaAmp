@@ -70,7 +70,7 @@ The fills of buttons, chips, the text field, skeleton placeholders and the top b
 
 ### Backdrop style
 
-- **`ARTWORK`**: the artwork in view, softened on the CPU once per track and scaled up, under a left-to-right shade. It is darker while browsing than on now playing. It does not move: on the TV box every frame of a drifting backdrop took longer than a frame lasts. It crossfades over 600 ms when the artwork in view changes. With no artwork it is a neutral gradient of the palette.
+- **`ARTWORK`**: the artwork in view, softened on the CPU once per track and scaled up, under a left-to-right shade. It is darker while browsing than on now playing. It does not move: on the TV box every frame of a drifting backdrop took longer than a frame lasts. It crossfades over 600 ms when the artwork in view changes (with "reduce effects" it switches at once). With no artwork it is a neutral gradient of the palette.
 - **`TONAL`**: a vertical gradient from a dark tone in the accent's hue at the top (tone 16, chroma at most 24) to `background` at the bottom, so the music's colour reaches the whole screen. It never moves. It fades to the new gradient over 600 ms when the palette changes.
 
 ### Now-playing style
@@ -203,7 +203,7 @@ These are app code, not theme choices, so that every theme stays usable from a s
 - **Type sizes and spacing** (`CasaType`, `CasaSpace`). They are sized for reading at TV distance.
 - **D-pad behaviour**: what is focusable, where focus goes, what each key does, how far a focused item grows (5%, 2% for wide rows) and the focus ring's width (3 dp).
 - **New artwork presentations, surface styles or backdrops.** Adding a value to `SurfaceStyle`, `BackdropStyle` or `NowPlayingStyle` is code in the theme module, done once, which every theme can then use.
-- **"Reduce effects".** It belongs to the viewer, not the theme: a person on a slow box turns it on, and it applies on top of any theme. It means no motion: the lyrics and the title do not ease. Nothing is blurred live in any case.
+- **"Reduce effects".** It belongs to the viewer, not the theme: a person on a slow box turns it on, and it applies on top of any theme. It means no motion: the lyrics and the title do not ease, and the backdrop and the hero switch without a crossfade. Nothing is blurred live in any case.
 
 ## Contrast
 

@@ -1,5 +1,7 @@
 package com.skullpluggery.casaamp.ui.common
 
+import androidx.annotation.StringRes
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 
@@ -49,3 +51,22 @@ fun discStarts(tracks: List<MediaItem>): Map<Int, Int> =
     tracks.zipWithNext().withIndex()
         .filter { (_, pair) -> pair.first.discNumber != pair.second.discNumber }
         .associate { (index, pair) -> index + 1 to pair.second.discNumber }
+
+/* The types the artist page folds into its Albums section, named on their cards so they stay told apart. */
+@StringRes
+fun foldedTypeOf(albumType: String?): Int? = when (albumType) {
+    "live" -> R.string.album_type_live
+    "compilation" -> R.string.album_type_compilation
+    "soundtrack" -> R.string.album_type_soundtrack
+    else -> null
+}
+
+@StringRes
+fun albumKindOf(albumType: String?): Int = when (albumType) {
+    "single" -> R.string.item_kind_single
+    "ep" -> R.string.item_kind_ep
+    else -> foldedTypeOf(albumType) ?: R.string.item_kind_album
+}
+
+fun releaseCardLine(release: MediaItem, name: (Int) -> String): String =
+    listOfNotNull(foldedTypeOf(release.albumType)?.let(name), release.year?.toString()).joinToString(META_SEPARATOR)

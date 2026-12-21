@@ -47,6 +47,7 @@ fun TrackRow(
     onClick: () -> Unit,
     actions: TrackActions,
     modifier: Modifier = Modifier,
+    secondLine: String = track.artistNames,
 ) {
     val rowFocus = remember { FocusRequester() }
     val firstActionFocus = remember { FocusRequester() }
@@ -76,12 +77,12 @@ fun TrackRow(
             )
         },
     ) {
-        TrackRowContent(track = track, artUrl = artUrl, number = number)
+        TrackRowContent(track = track, artUrl = artUrl, number = number, secondLine = secondLine)
     }
 }
 
 @Composable
-private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?) {
+private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, secondLine: String) {
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
@@ -96,9 +97,9 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?) {
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(text = track.name, style = CasaType.body, color = CasaTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (track.artistNames.isNotEmpty()) {
+            if (secondLine.isNotEmpty()) {
                 Text(
-                    text = track.artistNames,
+                    text = secondLine,
                     style = CasaType.caption,
                     color = CasaTheme.colors.textSecondary,
                     maxLines = 1,

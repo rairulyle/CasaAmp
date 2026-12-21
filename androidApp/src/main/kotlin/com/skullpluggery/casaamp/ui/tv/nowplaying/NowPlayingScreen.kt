@@ -90,12 +90,13 @@ import com.skullpluggery.casaamp.theme.NowPlayingArt
 import com.skullpluggery.casaamp.theme.TextShade
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.Artwork
-import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.FittedQualityMark
+import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
@@ -177,12 +178,13 @@ fun NowPlayingScreen(
     BackHandler { if (controls.visible) controls.hide() else onBack() }
     InitialFocusEffect { screenFocus.requestFocus() }
     LaunchedEffect(panelOpen) { controls.hold(panelOpen) }
-    // A theme change while the controls show replaces the focused control with the other arrangement's.
-    LaunchedEffect(controls.visible, vinyl) {
+    /* A theme change while the controls show replaces the focused control with the other arrangement's, and the queue
+       ending removes the transport, so both place focus again. */
+    LaunchedEffect(controls.visible, vinyl, track != null) {
         when (controlsFocus(controls.visible, hasTrack = track != null, panelOpen)) {
-            ControlsFocus.Screen -> screenFocus.requestFocus()
-            ControlsFocus.Speaker -> speakerFocus.requestFocus()
-            ControlsFocus.FirstControl -> firstControlFocus.requestFocus()
+            ControlsFocus.Screen -> screenFocus.tryRequestFocus()
+            ControlsFocus.Speaker -> speakerFocus.tryRequestFocus()
+            ControlsFocus.FirstControl -> firstControlFocus.tryRequestFocus()
             null -> Unit
         }
     }
@@ -464,7 +466,7 @@ private fun TrackView.Quality(centred: Boolean = false) {
             .then(if (centred) Modifier else Modifier.offset(x = -CasaSpace.small))
             .height(qualityLineHeight)
             .focusRequester(quality.focus)
-            .focusProperties { canFocus = controlsVisible && line != null },
+            .focusProperties { canFocus = controlsVisible && (line != null || track.hasQueue) },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
         colors = CasaFocus.colors(container = Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.pill),

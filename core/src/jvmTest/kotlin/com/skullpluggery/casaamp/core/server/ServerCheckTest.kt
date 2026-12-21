@@ -8,6 +8,7 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.response.respondBytesWriter
+import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
@@ -16,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -80,6 +82,24 @@ class ServerCheckTest {
                 repeat(100) { writeStringUtf8(" ".repeat(10_000)) }
             }
         }
+        assertFalse(http.confirmServer(found(DEV_ID, port)))
+    }
+
+    @Test
+    fun aRedirectIsNeverFollowed() = runBlocking {
+        var hits = 0
+        val target = responder {
+            hits++
+            respondText(info, ContentType.Application.Json)
+        }
+        val port = responder { respondRedirect("http://127.0.0.1:$target/info") }
+        discoveryHttpClient(OkHttp).use { discovery -> assertFalse(discovery.confirmServer(found(DEV_ID, port))) }
+        assertEquals(0, hits)
+    }
+
+    @Test
+    fun aRedirectFollowedByAnotherClientStillDoesNotConfirm() = runBlocking {
+        val port = responder { respondRedirect("http://127.0.0.1:${dev.boundPort}/info") }
         assertFalse(http.confirmServer(found(DEV_ID, port)))
     }
 

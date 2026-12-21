@@ -35,7 +35,7 @@ private fun item(type: MediaType, name: String, art: String? = name, artists: St
 
 private val artUrl = { image: MediaImage, size: ArtSize -> "${image.path}@${size.px}" }
 
-private val playingHero = Hero(key = "playing", name = "Now", details = HeroDetails(null, listOf("Band")), largeArt = "now@1024", smallArt = "now@80")
+private val playingHero = Hero(name = "Now", details = HeroDetails(null, listOf("Band")), largeArt = "now@1024", smallArt = "now@80")
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FocusedItemTest {

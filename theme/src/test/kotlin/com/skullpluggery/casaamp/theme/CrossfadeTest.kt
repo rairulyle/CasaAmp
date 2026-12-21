@@ -142,6 +142,39 @@ class CrossfadeTest {
         assertEquals(0f, fade.fade)
     }
 
+    private fun Crossfade<String>.shown() = mutableListOf<Pair<String, Float>>().also { list -> forEachShown { value, alpha -> list += value to alpha } }
+
+    /* Steps the fade frame by frame until it has reached `at`. */
+    private fun TestScope.fadeTo(fade: Crossfade<String>, at: Float) {
+        while (fade.fade < at) advanceTimeBy(16)
+    }
+
+    @Test
+    fun valuesThatDoNotCoverEachOtherFadeOutAsTheNextFadesIn() = runTest {
+        val fade = Crossfade<String>(fadeOut = true)
+        fade.begin("a", crossfade = false)
+        fade.begin("b", crossfade = true)
+        assertEquals(listOf("a" to 1f, "b" to 0f), fade.shown())
+        launch(frames()) { fade.run("b") }
+        fadeTo(fade, 0.5f)
+        val (outgoing, incoming) = fade.shown()
+        assertEquals(0.5f, incoming.second, 0.1f)
+        assertEquals(1f, outgoing.second + incoming.second, 1e-6f)
+        advanceTimeBy(1_000)
+        assertEquals(listOf("b" to 1f), fade.shown())
+    }
+
+    @Test
+    fun anOpaqueValueStaysWholeUnderTheOneFadingIn() = runTest {
+        val fade = Crossfade<String>()
+        fade.begin("a", crossfade = false)
+        fade.begin("b", crossfade = true)
+        launch(frames()) { fade.run("b") }
+        fadeTo(fade, 0.5f)
+        assertEquals("a" to 1f, fade.shown().first())
+        advanceTimeBy(1_000)
+    }
+
     @Test
     fun theFirstValueCanFadeInFromNothing() = runTest {
         val fade = Crossfade<String>()

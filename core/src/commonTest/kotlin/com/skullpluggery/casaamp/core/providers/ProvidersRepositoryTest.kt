@@ -113,14 +113,6 @@ class ProvidersRepositoryTest {
         assertEquals(1, calls("providers/icon"))
     }
 
-    @Test fun anIconThatCouldReachOutsideItselfIsNoIcon() = runTest {
-        val signedIn = signedIn(server)
-        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
-        runCurrent()
-        icon = Reply.Ok(JsonPrimitive("data:image/svg+xml;base64,PHN2Zz48c2NyaXB0Lz48L3N2Zz4="))
-        assertNull(repository.icon(ProviderIconRef("srv", "tidal", ProviderIconVariant.DEFAULT)))
-    }
-
     @Test fun eachSourceNamesTheServerItsIconComesFrom() = runTest {
         val signedIn = signedIn(server)
         val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))

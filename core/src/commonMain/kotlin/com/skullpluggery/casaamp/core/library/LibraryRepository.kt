@@ -5,9 +5,13 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.decodeList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -138,6 +142,29 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
 
     suspend fun artistAlbums(itemId: String, provider: String): List<MediaItem> =
         children("music/artists/artist_albums", itemId, provider).distinctUris()
+
+    suspend fun artistTopTracks(itemId: String, provider: String): List<MediaItem> =
+        children("music/artists/top_tracks", itemId, provider).take(POPULAR_TRACK_LIMIT)
+
+    /* The artist's albums as Music Assistant's own pages list them: the library's (`artist_albums` of the item), then
+       each provider the artist is mapped to (`artist_albums` of that mapping), which includes albums not in the
+       library. The library call does not wait for `mappings`. A provider that fails is left out, as the server
+       leaves out a provider that fails its top tracks. */
+    suspend fun artistReleases(itemId: String, provider: String, mappings: suspend () -> List<ProviderMapping>): List<MediaItem> =
+        coroutineScope {
+            val library = async { artistAlbums(itemId, provider) }
+            val providers = mappings()
+                .filter { it.providerInstance != provider }
+                .distinctBy { it.providerInstance }
+                .map { mapping -> async { providerAlbums(mapping) } }
+            mergeArtistAlbums(library.await(), providers.awaitAll())
+        }
+
+    private suspend fun providerAlbums(mapping: ProviderMapping): List<MediaItem> = try {
+        artistAlbums(mapping.itemId, mapping.providerInstance)
+    } catch (_: MaException) {
+        emptyList()
+    }
 
     suspend fun artistTracks(itemId: String, provider: String): List<MediaItem> =
         children("music/artists/artist_tracks", itemId, provider)

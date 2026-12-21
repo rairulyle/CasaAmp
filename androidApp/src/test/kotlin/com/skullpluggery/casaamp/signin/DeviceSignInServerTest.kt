@@ -196,23 +196,121 @@ class DeviceSignInServerTest {
         assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
     }
 
-    @Test fun moreCallsAtOnceThanAllowedAreTurnedAway() {
+    /* Sends [text] as written and returns everything the server answered before closing. */
+    private fun raw(port: Int, text: String): String = Socket().use { socket ->
+        socket.connect(InetSocketAddress("127.0.0.1", port), 2_000)
+        socket.soTimeout = 10_000
+        socket.getOutputStream().apply { write(text.toByteArray()); flush() }
+        ByteArrayOutputStream().also { socket.getInputStream().copyTo(it) }.toString(Charsets.UTF_8)
+    }
+
+    private fun connectIdle(port: Int) = Socket().apply {
+        connect(InetSocketAddress("127.0.0.1", port), 2_000)
+        soTimeout = 10_000
+    }
+
+    @Test fun aNinthConnectionIsClosedWhileEightAreHeldAndTheServerAnswersOnceOneCloses() {
         val opened = open()
-        val sockets = (1..4).map {
-            Socket().apply {
-                connect(InetSocketAddress("127.0.0.1", opened.port), 2_000)
-                getOutputStream().apply {
-                    write("POST /${opened.code}/token HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n".toByteArray())
-                    flush()
-                }
-            }
-        }
+        val held = (1..MAX_CONNECTIONS).map { connectIdle(opened.port) }
         try {
-            Thread.sleep(500)
-            assertEquals(503, get(opened.port, "/${opened.code}").status)
+            Thread.sleep(300)
+            val ninth = connectIdle(opened.port)
+            assertEquals(-1, ninth.getInputStream().read())
+            ninth.close()
+            held.first().close()
+            Thread.sleep(300)
+            assertEquals(200, get(opened.port, "/${opened.code}").status)
         } finally {
-            sockets.forEach { it.close() }
+            held.forEach { it.close() }
         }
+    }
+
+    private fun drip(port: Int, prefix: String, drip: String): Pair<String, Long> {
+        val started = System.nanoTime()
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress("127.0.0.1", port), 2_000)
+            socket.soTimeout = 15_000
+            val output = socket.getOutputStream()
+            output.write(prefix.toByteArray()); output.flush()
+            val writer = Thread {
+                runCatching { drip.forEach { output.write(it.code); output.flush(); Thread.sleep(1_000) } }
+            }.apply { isDaemon = true; start() }
+            val answer = socket.getInputStream().readNBytes(12).toString(Charsets.UTF_8)
+            writer.interrupt()
+            return answer to (System.nanoTime() - started) / 1_000_000
+        }
+    }
+
+    @Test fun aSlowDrippedHeadTimesOutAsAWrongGuess() {
+        val opened = open()
+        val (answer, millis) = drip(opened.port, "GET /${opened.code} HTTP/1.1\r\nX-Slow: ", "a".repeat(20))
+        assertEquals("HTTP/1.1 404", answer)
+        assertTrue(millis in REQUEST_TIMEOUT_MILLIS - 500L..REQUEST_TIMEOUT_MILLIS + 2_000L, "took $millis ms")
+        repeat(MAX_WRONG_REQUESTS - 1) { get(opened.port, "/x") }
+        assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
+    }
+
+    @Test fun aSlowDrippedBodyTimesOut() {
+        val opened = open()
+        val head = "POST /${opened.code}/token HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 40\r\n\r\n"
+        val (answer, millis) = drip(opened.port, head, "{\"token\":\"abcdefghijklmnopqrstuvwxyz0\"}")
+        assertEquals("HTTP/1.1 404", answer)
+        assertTrue(millis < REQUEST_TIMEOUT_MILLIS + 2_000L, "took $millis ms")
+        assertEquals(emptyList(), outcomes)
+    }
+
+    @Test fun aHeadWithTooManyHeaderLinesIsAWrongGuess() {
+        val opened = open()
+        val many = (1..MAX_HEADERS + 1).map { "X-$it: 1" }
+        assertEmpty404(request(opened.port, "GET", "/${opened.code}", many))
+    }
+
+    @Test fun aPostNeedsOneSmallNumericContentLengthAndNoChunkedBody() {
+        val opened = open()
+        val code = opened.code
+        val token = """{"token":"$TOKEN"}"""
+        listOf(
+            "POST /$code/token HTTP/1.1\r\nContent-Type: application/json\r\n\r\n$token",
+            "POST /$code/token HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: ${MAX_TOKEN_BODY_BYTES + 1}\r\n\r\n$token",
+            "POST /$code/token HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: ten\r\n\r\n$token",
+            "POST /$code/token HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: -1\r\n\r\n$token",
+            "POST /$code/token HTTP/1.1\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n${token.length.toString(16)}\r\n$token\r\n0\r\n\r\n",
+            "POST /$code/token HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: ${token.length}\r\nContent-Length: ${token.length}\r\n\r\n$token",
+        ).forEach { text ->
+            val answer = raw(opened.port, text)
+            assertTrue(answer.startsWith("HTTP/1.1 404") && answer.endsWith("\r\n\r\n"), answer)
+        }
+        assertEquals(emptyList(), outcomes)
+        assertEquals(204, postToken(opened.port, code, token).status)
+    }
+
+    @Test fun aPipelinedSecondRequestIsIgnored() {
+        val opened = open()
+        val token = """{"token":"$TOKEN"}"""
+        val answer = raw(
+            opened.port,
+            "GET /${opened.code} HTTP/1.1\r\nHost: x\r\n\r\n" +
+                "POST /${opened.code}/token HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: ${token.length}\r\n\r\n$token",
+        )
+        assertTrue(answer.startsWith("HTTP/1.1 200"))
+        assertEquals(1, Regex("HTTP/1.1 ").findAll(answer).count())
+        assertTrue("Connection: close" in answer)
+        assertEquals(emptyList(), outcomes)
+    }
+
+    @Test fun connectionsThatSendNothingCountTowardTheWrongGuessLimit() {
+        val opened = open()
+        repeat(MAX_WRONG_REQUESTS - 1) { connectIdle(opened.port).close() }
+        val idle = connectIdle(opened.port)
+        assertEquals("HTTP/1.1 404", idle.getInputStream().readNBytes(12).toString(Charsets.UTF_8))
+        idle.close()
+        assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
+        assertClosed(opened.port)
+    }
+
+    @Test fun everyAnswerClosesTheConnection() {
+        val opened = open()
+        listOf(get(opened.port, "/${opened.code}"), get(opened.port, "/x")).forEach { assertEquals("close", it.headers["connection"]) }
     }
 
     @Test fun closeStopsListening() {

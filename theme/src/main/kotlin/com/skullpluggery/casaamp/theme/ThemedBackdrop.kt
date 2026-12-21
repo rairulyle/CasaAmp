@@ -22,7 +22,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlendMode
@@ -318,8 +317,9 @@ internal class BackdropShader(image: ImageBitmap) {
     private val height = image.height.toFloat()
 
     fun placedFor(screen: Size, origin: Offset): ShaderBrush {
-        matrix.setScale(placedScale(screen.width, width), placedScale(screen.height, height))
-        matrix.postTranslate(placedLeft(screen.width, origin.x), placedTop(screen.height, origin.y))
+        val placed = backdropPlacement(Size(width, height), screen, origin)
+        matrix.setScale(placed.scaleX, placed.scaleY)
+        matrix.postTranslate(placed.left, placed.top)
         shader.setLocalMatrix(matrix)
         return brush
     }
@@ -327,10 +327,7 @@ internal class BackdropShader(image: ImageBitmap) {
 
 /* Where an image of `image` pixels lies, in the coordinates of a painter at `origin` on a backdrop of
    `screen`: stretched over the backdrop, then enlarged about its middle and shifted. */
-internal class Placement(val scaleX: Float, val scaleY: Float, val left: Float, val top: Float) {
-    /* The part of the image under a painter of `size`, in image pixels. */
-    fun shownRegion(size: Size) = Rect(-left / scaleX, -top / scaleY, (size.width - left) / scaleX, (size.height - top) / scaleY)
-}
+internal class Placement(val scaleX: Float, val scaleY: Float, val left: Float, val top: Float)
 
 internal fun backdropPlacement(image: Size, screen: Size, origin: Offset): Placement = Placement(
     scaleX = placedScale(screen.width, image.width),

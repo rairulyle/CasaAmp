@@ -14,7 +14,7 @@ private const val ALPHA_STEP = 0.01f
 private const val MIN_CONTRAST = 4.5f
 
 /* The lyrics take the right half of now playing. */
-internal const val LYRICS_LEFT = 0.5f
+private const val LYRICS_LEFT = 0.5f
 
 /* How opaque `text` is drawn for the lyric lines next to the current one: the design's 55% wherever that
    still reads at 4.5:1 over the backdrop behind the lyrics, more where it would not, as over a bright

@@ -1,0 +1,168 @@
+package com.skullpluggery.casaamp.signin
+
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import java.security.MessageDigest
+import java.util.Base64
+
+/** The page's words, from the app's string resources; `unreachable` already names the server's address. */
+data class DeviceSignInTexts(
+    val language: String,
+    val title: String,
+    val intro: String,
+    val username: String,
+    val password: String,
+    val signIn: String,
+    val signingIn: String,
+    val done: String,
+    val credentials: String,
+    val unreachable: String,
+    val expired: String,
+    val setup: String,
+    val failed: String,
+)
+
+class DeviceSignInPage(val html: String, val contentSecurityPolicy: String)
+
+private val languageTag = Regex("[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*")
+
+/* The script and the style never change, so the policy names them by hash and allows no other inline code. */
+private val style = """
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; padding: 24px; display: flex; justify-content: center; }
+    main { width: 100%; max-width: 420px; }
+    h1 { font-size: 1.5rem; margin: 0 0 8px; }
+    p { line-height: 1.4; }
+    .server { margin: 16px 0; padding: 12px 16px; border-radius: 12px; background: rgba(127, 127, 127, 0.15); }
+    .server span { display: block; opacity: 0.75; font-size: 0.9rem; word-break: break-all; }
+    label { display: block; margin: 16px 0 6px; font-weight: 600; }
+    input { box-sizing: border-box; width: 100%; padding: 12px; font-size: 1rem; border-radius: 8px; border: 1px solid rgba(127, 127, 127, 0.6); }
+    button { margin-top: 24px; width: 100%; padding: 14px; font-size: 1rem; font-weight: 600; border: 0; border-radius: 999px; background: #3a6df0; color: #fff; }
+    button:disabled { opacity: 0.6; }
+    #m { min-height: 1.4em; font-weight: 600; }
+""".trimIndent()
+
+/* Only the token ever goes to CasaAmp: the username and password are posted to the Music Assistant
+   server alone, by this browser, and the form's fields have no names, so even a submission the policy
+   failed to block would carry nothing. */
+private val script = """
+    (function () {
+      var c = JSON.parse(document.getElementById('casaamp').textContent);
+      var form = document.getElementById('f');
+      var user = document.getElementById('u');
+      var pass = document.getElementById('p');
+      var button = document.getElementById('b');
+      var message = document.getElementById('m');
+      function say(text) { message.textContent = text; }
+      function busy(on) { button.disabled = on; button.textContent = on ? c.texts.signingIn : c.texts.signIn; }
+      function post(url, body) {
+        return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+          credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' });
+      }
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (button.disabled) return;
+        busy(true);
+        say('');
+        post(c.server + '/auth/login', { provider_id: 'builtin', credentials: { username: user.value, password: pass.value }, device_name: c.deviceName })
+          .then(function (reply) {
+            return reply.json().catch(function () { return {}; }).then(function (answer) {
+              if (reply.ok && answer.success === true && typeof answer.token === 'string') return answer.token;
+              throw new Error(reply.status === 401 ? 'credentials' : reply.status === 403 ? 'setup' : 'failed');
+            });
+          }, function () { throw new Error('unreachable'); })
+          .then(function (token) {
+            pass.value = '';
+            return post(c.tokenPath, { token: token }).then(function (reply) {
+              token = null;
+              if (reply.status !== 204) throw new Error(reply.status === 404 ? 'expired' : 'failed');
+              form.hidden = true;
+              say(c.texts.done);
+            }, function () { token = null; throw new Error('expired'); });
+          })
+          .catch(function (error) { say(c.texts[error.message] || c.texts.failed); busy(false); });
+      });
+    })();
+""".trimIndent()
+
+private fun sha256(text: String) = "'sha256-" + Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(text.toByteArray())) + "'"
+
+private fun String.escapeHtml() = buildString {
+    this@escapeHtml.forEach { char ->
+        when (char) {
+            '&' -> append("&amp;")
+            '<' -> append("&lt;")
+            '>' -> append("&gt;")
+            '"' -> append("&quot;")
+            '\'' -> append("&#39;")
+            else -> append(char)
+        }
+    }
+}
+
+/* JSON inside a script element ends at the first "</script", so the characters that could start a tag are escaped too. */
+private fun String.escapeForScriptElement() = replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+/**
+ * The page another device opens to sign in for CasaAmp: one self-contained document with no external
+ * resource. [serverBaseUrl] is an address `ServerAddress` produced (scheme, host and port only), so it is
+ * also the origin the policy lets the page connect to.
+ */
+fun deviceSignInPage(serverName: String, serverBaseUrl: String, deviceName: String, code: String, texts: DeviceSignInTexts): DeviceSignInPage {
+    val config = buildJsonObject {
+        put("server", serverBaseUrl)
+        put("tokenPath", "/$code/token")
+        put("deviceName", deviceName)
+        putJsonObject("texts") {
+            put("signIn", texts.signIn)
+            put("signingIn", texts.signingIn)
+            put("done", texts.done)
+            put("credentials", texts.credentials)
+            put("unreachable", texts.unreachable)
+            put("expired", texts.expired)
+            put("setup", texts.setup)
+            put("failed", texts.failed)
+        }
+    }.toString().escapeForScriptElement()
+    val language = texts.language.takeIf { languageTag.matches(it) } ?: "en"
+    val html = listOf(
+        "<!DOCTYPE html>",
+        "<html lang=\"$language\">",
+        "<head>",
+        "<meta charset=\"utf-8\">",
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<meta name=\"referrer\" content=\"no-referrer\">",
+        "<title>${texts.title.escapeHtml()}</title>",
+        "<style>$style</style>",
+        "</head>",
+        "<body>",
+        "<main>",
+        "<h1>${texts.title.escapeHtml()}</h1>",
+        "<p>${texts.intro.escapeHtml()}</p>",
+        "<p class=\"server\">${serverName.escapeHtml()}<span>${serverBaseUrl.escapeHtml()}</span></p>",
+        "<form id=\"f\" novalidate>",
+        "<label for=\"u\">${texts.username.escapeHtml()}</label>",
+        "<input id=\"u\" autocomplete=\"username\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\" required>",
+        "<label for=\"p\">${texts.password.escapeHtml()}</label>",
+        "<input id=\"p\" type=\"password\" autocomplete=\"current-password\" required>",
+        "<button id=\"b\" type=\"submit\">${texts.signIn.escapeHtml()}</button>",
+        "</form>",
+        "<p id=\"m\" role=\"status\" aria-live=\"polite\"></p>",
+        "</main>",
+        "<script type=\"application/json\" id=\"casaamp\">$config</script>",
+        "<script>$script</script>",
+        "</body>",
+        "</html>",
+    ).joinToString("\n")
+    val policy = listOf(
+        "default-src 'none'",
+        "script-src ${sha256(script)}",
+        "style-src ${sha256(style)}",
+        "connect-src 'self' $serverBaseUrl",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+        "base-uri 'none'",
+    ).joinToString("; ")
+    return DeviceSignInPage(html, policy)
+}

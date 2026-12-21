@@ -17,6 +17,16 @@
     <string name="error_server_too_old">This server is too old for CasaAmp. Update Music Assistant to 2.10.7 or newer.</string>
     <string name="error_wrong_credentials">Wrong username or password.</string>
     <string name="error_sign_in_failed">Couldn\'t sign in. Try again.</string>
+    <string name="other_device_title">Or sign in from another device</string>
+    <string name="other_device_waiting">Waiting for the other device…</string>
+    <string name="other_device_expired">This code has expired.</string>
+    <string name="other_device_new_code">Show a new code</string>
+    <string name="other_device_page_title">Sign in to CasaAmp</string>
+    <string name="other_device_page_intro">Sign in with your Music Assistant account. Your password goes only to the server; CasaAmp receives a sign-in for this device.</string>
+    <string name="other_device_page_done">Signed in. Go back to CasaAmp.</string>
+    <string name="other_device_page_unreachable">This device can\'t reach %1$s. It has to be on the same network as CasaAmp.</string>
+    <string name="other_device_page_expired">This code has expired. Show a new one in CasaAmp.</string>
+    <string name="other_device_page_setup">This Music Assistant server isn\'t set up yet. Finish its setup, then try again.</string>
     <string name="frame_reconnecting">Reconnecting…</string>
     <string name="nav_home">Home</string>
     <string name="nav_search">Search</string>

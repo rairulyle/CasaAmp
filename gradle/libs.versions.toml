@@ -25,6 +25,7 @@ concentus = "1.0.2"
 media3 = "1.11.1"
 profileinstaller = "1.4.1"
 materialkolor = "5.0.1"
+zxing = "3.5.4"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
@@ -69,6 +70,7 @@ media3-session = { module = "androidx.media3:media3-session", version.ref = "med
 media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }
 profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 materialkolor-utilities = { module = "com.materialkolor:material-color-utilities", version.ref = "materialkolor" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 concentus = { module = "io.github.jaredmdobson:concentus", version.ref = "concentus" }
 
 [plugins]

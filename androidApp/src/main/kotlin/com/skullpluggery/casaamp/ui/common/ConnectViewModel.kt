@@ -7,20 +7,28 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.server.ServerSource
+import com.skullpluggery.casaamp.core.server.checkedServers
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.core.session.SignInResult
+import com.skullpluggery.casaamp.signin.DeviceSignIn
+import com.skullpluggery.casaamp.signin.Handover
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -28,7 +36,12 @@ class ConnectViewModel(
     private val session: MaSession,
     serverSource: ServerSource,
     confirmServer: suspend (DiscoveredServer) -> Boolean,
+    serverInfo: suspend (baseUrl: String) -> ServerInfo?,
+    newDeviceSignIn: (CoroutineScope) -> DeviceSignIn,
+    private val deviceName: String,
 ) : ViewModel() {
+    private val deviceSignIn = newDeviceSignIn(viewModelScope)
+
     data class UiState(val signingIn: Boolean = false, val error: SignInError? = null)
 
     val address = TextFieldState()
@@ -42,6 +55,23 @@ class ConnectViewModel(
     val servers: StateFlow<ServerPickerState.Ui> = picker.ui
 
     fun findServers() = picker.refresh()
+
+    val otherDevice: StateFlow<DeviceSignIn.State> = deviceSignIn.state
+
+    private val shown = MutableStateFlow(false)
+
+    private val checked = snapshotFlow { address.text.toString() }
+        .checkedServers(serverInfo)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Whether Connect is on screen with the app in front: the sign-in page runs only then. */
+    fun setShown(isShown: Boolean) {
+        shown.value = isShown
+    }
+
+    fun newCode() {
+        checked.value?.let { deviceSignIn.start(it.baseUrl, it.name, deviceName) }
+    }
 
     /* The texts as the app itself last set them, by clearing the password or filling in the prefill:
        those are not edits by the user and must not hide the error a sign-in may already have reported. */
@@ -57,6 +87,14 @@ class ConnectViewModel(
                 .filter { it }
                 .collect { applyPrefill() }
         }
+        viewModelScope.launch {
+            combine(checked, shown, session.state.map { it is SessionState.SignedOut }) { server, isShown, signedOut ->
+                server.takeIf { isShown && signedOut }
+            }.distinctUntilChanged().collect { server ->
+                if (server == null) deviceSignIn.stop() else deviceSignIn.start(server.baseUrl, server.name, deviceName)
+            }
+        }
+        viewModelScope.launch { deviceSignIn.tokens.collect(::signInWith) }
         viewModelScope.launch {
             snapshotFlow { listOf(address, username, password).map { it.text.toString() } }
                 .drop(1)
@@ -86,5 +124,12 @@ class ConnectViewModel(
             val result = session.signIn(addressInput, usernameInput, passwordInput)
             _ui.value = UiState(error = (result as? SignInResult.Failed)?.error?.takeUnless { it == SignInError.BUSY })
         }
+    }
+
+    private suspend fun signInWith(handover: Handover) {
+        _ui.value = UiState(signingIn = true)
+        val result = session.signInWithToken(handover.serverBaseUrl, handover.token)
+        _ui.value = UiState(error = (result as? SignInResult.Failed)?.error?.takeUnless { it == SignInError.BUSY })
+        if (result is SignInResult.Failed) newCode()
     }
 }

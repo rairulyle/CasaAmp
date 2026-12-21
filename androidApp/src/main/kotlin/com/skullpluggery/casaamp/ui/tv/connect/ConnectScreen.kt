@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,8 +32,12 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.core.theme.ThemeSpec
+import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
@@ -44,6 +48,7 @@ import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val formMaxWidth = 560.dp
+private val otherDeviceGap = 48.dp
 
 @StringRes
 private fun SignInError.message(): Int? = when (this) {
@@ -62,8 +67,10 @@ fun ConnectScreen(
     password: TextFieldState,
     ui: ConnectViewModel.UiState,
     servers: ServerPickerState.Ui,
+    otherDevice: DeviceSignIn.State,
     onFindServers: () -> Unit,
     onSignIn: () -> Unit,
+    onNewCode: () -> Unit,
 ) {
     val addressFocus = remember { FocusRequester() }
     val usernameFocus = remember { FocusRequester() }
@@ -82,50 +89,56 @@ fun ConnectScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background), contentAlignment = Alignment.Center) {
-        Column(
-            modifier = Modifier.widthIn(max = formMaxWidth).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
-        ) {
-            Text(text = stringResource(R.string.connect_title), style = CasaType.screenTitle, color = CasaTheme.colors.text)
-            ServerPicker(
-                state = address,
-                focusRequester = addressFocus,
-                ui = servers,
-                onRefresh = onFindServers,
-                onPicked = { usernameFocus.tryRequestFocus() },
-                label = stringResource(R.string.connect_address),
-                placeholder = stringResource(R.string.connect_address_hint),
-            )
-            CasaTextField(state = username, focusRequester = usernameFocus, label = stringResource(R.string.connect_username))
-            CasaTextField(
-                state = password,
-                focusRequester = passwordFocus,
-                label = stringResource(R.string.connect_password),
-                keyboardType = KeyboardType.Password,
-                onImeAction = onSignIn,
-            )
-            /* The error sits beside Sign in rather than under the password: with found servers listed the
-               form has no height to spare, and a two-line error there pushed it past the safe area. */
-            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.large), verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    onClick = onSignIn,
-                    modifier = Modifier.focusRequester(button),
-                    shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
-                    colors = CasaFocus.colors(),
-                    border = CasaFocus.border(CasaTheme.shapes.pill),
-                    scale = CasaFocus.scale,
-                ) {
-                    Text(
-                        text = stringResource(if (ui.signingIn) R.string.connect_signing_in else R.string.connect_sign_in),
-                        style = CasaType.body,
-                        modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
-                    )
-                }
-                Box(modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
-                    ui.error?.message()?.let {
-                        Text(text = stringResource(it), style = CasaType.caption, color = CasaTheme.colors.error)
+        /* The other device's block keeps its place even while hidden, so the fields never move under focus when it appears. */
+        Row(horizontalArrangement = Arrangement.spacedBy(otherDeviceGap), verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                modifier = Modifier.width(formMaxWidth),
+                verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+            ) {
+                Text(text = stringResource(R.string.connect_title), style = CasaType.screenTitle, color = CasaTheme.colors.text)
+                ServerPicker(
+                    state = address,
+                    focusRequester = addressFocus,
+                    ui = servers,
+                    onRefresh = onFindServers,
+                    onPicked = { usernameFocus.tryRequestFocus() },
+                    label = stringResource(R.string.connect_address),
+                    placeholder = stringResource(R.string.connect_address_hint),
+                )
+                CasaTextField(state = username, focusRequester = usernameFocus, label = stringResource(R.string.connect_username))
+                CasaTextField(
+                    state = password,
+                    focusRequester = passwordFocus,
+                    label = stringResource(R.string.connect_password),
+                    keyboardType = KeyboardType.Password,
+                    onImeAction = onSignIn,
+                )
+                /* The error sits beside Sign in rather than under the password: with found servers listed the
+                   form has no height to spare, and a two-line error there pushed it past the safe area. */
+                Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.large), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        onClick = onSignIn,
+                        modifier = Modifier.focusRequester(button),
+                        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
+                        colors = CasaFocus.colors(),
+                        border = CasaFocus.border(CasaTheme.shapes.pill),
+                        scale = CasaFocus.scale,
+                    ) {
+                        Text(
+                            text = stringResource(if (ui.signingIn) R.string.connect_signing_in else R.string.connect_sign_in),
+                            style = CasaType.body,
+                            modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
+                        ui.error?.message()?.let {
+                            Text(text = stringResource(it), style = CasaType.caption, color = CasaTheme.colors.error)
+                        }
                     }
                 }
+            }
+            Box(modifier = Modifier.width(otherDeviceWidth)) {
+                OtherDeviceSignIn(state = otherDevice, onNewCode = onNewCode)
             }
         }
     }
@@ -142,19 +155,71 @@ private fun ConnectPreview(
     address: String = "",
     username: String = "",
     password: String = "",
+    otherDevice: DeviceSignIn.State = DeviceSignIn.State.Off,
+    spec: ThemeSpec = Themes.dynamic,
 ) {
-    CasaAmpTheme {
-        ConnectScreen(
-            address = TextFieldState(address),
-            username = TextFieldState(username),
-            password = TextFieldState(password),
-            ui = ui,
-            servers = servers,
-            onFindServers = {},
-            onSignIn = {},
-        )
+    CasaThemePreview(spec) {
+        CasaAmpTheme {
+            ConnectScreen(
+                address = TextFieldState(address),
+                username = TextFieldState(username),
+                password = TextFieldState(password),
+                ui = ui,
+                servers = servers,
+                otherDevice = otherDevice,
+                onFindServers = {},
+                onSignIn = {},
+                onNewCode = {},
+            )
+        }
     }
 }
+
+private val previewWaiting = DeviceSignIn.State.Waiting("http://192.168.1.20:41234/ABCDEFGH", "ABCDEFGH")
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectOtherDeviceWaitingPreview() = ConnectPreview(
+    ConnectViewModel.UiState(),
+    ServerPickerState.Ui(servers = previewServers.take(3), searched = true),
+    address = "https://music.example.com",
+    otherDevice = previewWaiting,
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectOtherDeviceWaitingVinylPreview() = ConnectPreview(
+    ConnectViewModel.UiState(error = SignInError.UNREACHABLE),
+    ServerPickerState.Ui(scanning = true, servers = previewServers.take(3)),
+    address = "https://music.example.com",
+    otherDevice = previewWaiting,
+    spec = Themes.vinyl,
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectOtherDeviceExpiredPreview() = ConnectPreview(
+    ConnectViewModel.UiState(),
+    address = "https://music.example.com",
+    otherDevice = DeviceSignIn.State.Expired,
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectOtherDeviceExpiredVinylPreview() = ConnectPreview(
+    ConnectViewModel.UiState(),
+    address = "https://music.example.com",
+    otherDevice = DeviceSignIn.State.Expired,
+    spec = Themes.vinyl,
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectOtherDeviceUnavailablePreview() = ConnectPreview(
+    ConnectViewModel.UiState(),
+    address = "https://music.example.com",
+    otherDevice = DeviceSignIn.State.Unavailable,
+)
 
 @Preview(device = "id:tv_1080p")
 @Composable

@@ -20,13 +20,19 @@ import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.server.confirmServer
 import com.skullpluggery.casaamp.core.server.discoveryHttpClient
+import com.skullpluggery.casaamp.core.server.serverInfo
 import com.skullpluggery.casaamp.core.server.ServerSource
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
+import com.skullpluggery.casaamp.signin.DeviceSignIn
+import com.skullpluggery.casaamp.signin.DeviceSignInServer
+import com.skullpluggery.casaamp.signin.DeviceSignInTexts
+import com.skullpluggery.casaamp.signin.lanAddress
 import com.skullpluggery.casaamp.playback.GainVolumeControl
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.OutputDetector
@@ -77,6 +83,25 @@ val serviceInForeground = named("serviceInForeground")
 
 private val presenceLog = playbackLog("Presence")
 
+/* The name Music Assistant lists this device's sign-in under, typed here or on another device. */
+private val SESSION_DEVICE_NAME = "CasaAmp on ${Build.MODEL}"
+
+private fun deviceSignInTexts(context: Context, serverBaseUrl: String) = DeviceSignInTexts(
+    language = context.resources.configuration.locales[0].toLanguageTag(),
+    title = context.getString(R.string.other_device_page_title),
+    intro = context.getString(R.string.other_device_page_intro),
+    username = context.getString(R.string.connect_username),
+    password = context.getString(R.string.connect_password),
+    signIn = context.getString(R.string.connect_sign_in),
+    signingIn = context.getString(R.string.connect_signing_in),
+    done = context.getString(R.string.other_device_page_done),
+    credentials = context.getString(R.string.error_wrong_credentials),
+    unreachable = context.getString(R.string.other_device_page_unreachable, serverBaseUrl),
+    expired = context.getString(R.string.other_device_page_expired),
+    setup = context.getString(R.string.other_device_page_setup),
+    failed = context.getString(R.string.error_sign_in_failed),
+)
+
 val appModule = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single {
@@ -91,7 +116,7 @@ val appModule = module {
     single<SessionStore> {
         SettingsSessionStore(SharedPreferencesSettings(androidContext().getSharedPreferences("session", Context.MODE_PRIVATE)))
     }
-    single { MaSession(get(), get(), deviceName = "CasaAmp on ${Build.MODEL}", scope = get()) }
+    single { MaSession(get(), get(), deviceName = SESSION_DEVICE_NAME, scope = get()) }
     single { ServerClock(get(), get(), get()) { SystemClock.elapsedRealtime() / 1000.0 } }
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
@@ -180,7 +205,17 @@ val appModule = module {
     single(discoveryHttp) { discoveryHttpClient(OkHttp) }
     viewModel {
         val http = get<HttpClient>(discoveryHttp)
-        ConnectViewModel(session = get(), serverSource = get(), confirmServer = { http.confirmServer(it) })
+        val context = androidContext()
+        ConnectViewModel(
+            session = get(),
+            serverSource = get(),
+            confirmServer = { http.confirmServer(it) },
+            serverInfo = { http.serverInfo(it) },
+            newDeviceSignIn = { scope ->
+                DeviceSignIn(DeviceSignInServer(), lanAddress = { lanAddress(context) }, texts = { deviceSignInTexts(context, it) }, scope = scope)
+            },
+            deviceName = SESSION_DEVICE_NAME,
+        )
     }
     viewModelOf(::PlaybackViewModel)
     viewModelOf(::HeroViewModel)

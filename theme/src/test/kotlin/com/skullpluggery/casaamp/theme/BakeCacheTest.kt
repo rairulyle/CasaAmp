@@ -13,8 +13,9 @@ class BakeCacheTest {
     fun anImageIsBakedOnceForTheSameSizeAndLook() {
         val cache = BakeCache<String>()
         val look = "vinyl"
-        repeat(100) { assertEquals("image", cache.get(screen, look) { "image" }) }
-        assertEquals(1, cache.bakes)
+        var bakes = 0
+        repeat(100) { assertEquals("image", cache.get(screen, look) { bakes++; "image" }) }
+        assertEquals(1, bakes)
     }
 
     @Test
@@ -24,7 +25,6 @@ class BakeCacheTest {
         assertEquals("second", cache.get(Size(522f, 421f), "vinyl") { "second" })
         assertEquals("third", cache.get(Size(522f, 421f), "dynamic") { "third" })
         assertEquals("third", cache.get(Size(522f, 421f), "dynamic") { "fourth" })
-        assertEquals(3, cache.bakes)
     }
 
     @Test

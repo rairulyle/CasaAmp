@@ -63,7 +63,9 @@ import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
+import com.skullpluggery.casaamp.ui.common.albumKindOf
 import com.skullpluggery.casaamp.ui.common.albumMetaLine
+import com.skullpluggery.casaamp.ui.common.releaseCardLine
 import com.skullpluggery.casaamp.ui.common.artistMetaLine
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.discStarts
@@ -239,12 +241,13 @@ private fun LazyListScope.releasesSections(
         is Loadable.Ready -> releases.value.forEachIndexed { index, section ->
             val key = releasesKey(section.kind)
             item(key = key, contentType = "shelf") {
+                val resources = LocalResources.current
                 MediaShelf(
                     title = stringResource(titleOf(section.kind)),
                     items = section.items,
                     baseUrl = baseUrl,
                     onItem = { onAlbum(section.kind, it) },
-                    secondLine = { it.year?.toString().orEmpty() },
+                    secondLine = { release -> releaseCardLine(release, resources::getString) },
                     order = albumSort.key,
                     /* Its focus group spans the rest of the title row: focus search weighs a candidate's distance from
                        the middle, and a narrow pill lost to the full-width cards below it on Down from a track row. */
@@ -294,6 +297,7 @@ private fun LazyListScope.tracksSection(
                         onClick = { onTrack(index, track) },
                         actions = actions.track,
                         modifier = rowModifier(trackKey(index)).padding(horizontal = CasaSpace.control),
+                        secondLine = if (header.mediaType == MediaType.ARTIST) track.album?.name.orEmpty() else track.artistNames,
                     )
                 }
             }
@@ -313,7 +317,7 @@ private fun Header(
     val kind = when (header.mediaType) {
         MediaType.ARTIST -> R.string.item_kind_artist
         MediaType.PLAYLIST -> R.string.item_kind_playlist
-        else -> R.string.item_kind_album
+        else -> albumKindOf(header.albumType)
     }
     Row(
         modifier = modifier.padding(horizontal = CasaSpace.control).focusGroup(),

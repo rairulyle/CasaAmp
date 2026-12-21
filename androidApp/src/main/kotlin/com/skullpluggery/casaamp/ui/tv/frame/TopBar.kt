@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
@@ -35,6 +36,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -145,9 +147,10 @@ fun TopBar(
                 right = target(barMove(items, item, BarKey.Right), frame)
             }
     }
-    /* The destinations stand in the middle of the screen whatever is beside them, so they never move when
-       the compact player comes or goes; the groups at the sides are sized to stay clear of them. */
-    Box(
+    /* The compact player's place is kept while it is away, so the destinations do not move when it comes or
+       goes. They stand in the middle when there is room; a speaker label too long for the room beside them
+       pushes them left, and is cut only when they can go no further. */
+    Layout(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = CasaSpace.edgeHorizontal, end = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical)
@@ -157,38 +160,56 @@ fun TopBar(
                 }
             }
             .focusGroup(),
-    ) {
-        if (track != null) {
-            MiniPlayer(track = track, tier = tier, onOpen = { onPress(BarItem.Player) }, modifier = Modifier.align(Alignment.CenterStart).then(wiring(BarItem.Player)))
-        }
-        Row(modifier = Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-            places.forEach { place ->
-                CasaPill(
-                    text = stringResource(place.label),
-                    icon = place.icon,
-                    selected = place.destination == section,
-                    colors = CasaFocus.overArt(current = place.destination == section),
-                    onClick = { onPress(place.item) },
-                    modifier = wiring(place.item),
-                )
+        content = {
+            Box(modifier = Modifier.width(MiniPlayerWidth)) {
+                if (track != null) {
+                    MiniPlayer(track = track, tier = tier, onOpen = { onPress(BarItem.Player) }, modifier = wiring(BarItem.Player))
+                }
             }
-        }
-        Row(
-            modifier = Modifier.align(Alignment.CenterEnd),
-            horizontalArrangement = Arrangement.spacedBy(barGap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SpeakerButton(
-                speaker = speaker,
-                playing = track?.isPlaying == true,
-                noSpeaker = noSpeaker,
-                onClick = { onPress(BarItem.Speakers) },
-                modifier = wiring(BarItem.Speakers),
-            )
-            Profile(initial = profileInitial, current = section == Destination.Settings, onClick = { onPress(BarItem.Profile) }, modifier = wiring(BarItem.Profile))
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+                places.forEach { place ->
+                    CasaPill(
+                        text = stringResource(place.label),
+                        icon = place.icon,
+                        selected = place.destination == section,
+                        colors = CasaFocus.overArt(current = place.destination == section),
+                        onClick = { onPress(place.item) },
+                        modifier = wiring(place.item),
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(barGap), verticalAlignment = Alignment.CenterVertically) {
+                SpeakerButton(
+                    speaker = speaker,
+                    playing = track?.isPlaying == true,
+                    noSpeaker = noSpeaker,
+                    onClick = { onPress(BarItem.Speakers) },
+                    modifier = Modifier.weight(1f, fill = false).then(wiring(BarItem.Speakers)),
+                )
+                Profile(initial = profileInitial, current = section == Destination.Settings, onClick = { onPress(BarItem.Profile) }, modifier = wiring(BarItem.Profile))
+            }
+        },
+    ) { measurables, constraints ->
+        val (leftGroup, centreGroup, rightGroup) = measurables
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val gap = barGap.roundToPx()
+        val left = leftGroup.measure(loose)
+        val centre = centreGroup.measure(loose)
+        val right = rightGroup.measure(loose.copy(maxWidth = rightRoom(width, left.width, centre.width, gap)))
+        val height = maxOf(left.height, centre.height, right.height)
+        layout(width, height) {
+            left.place(0, (height - left.height) / 2)
+            centre.place(centreStart(width, left.width, centre.width, right.width, gap), (height - centre.height) / 2)
+            right.place(width - right.width, (height - right.height) / 2)
         }
     }
 }
+
+internal fun rightRoom(width: Int, left: Int, centre: Int, gap: Int): Int = (width - left - centre - 2 * gap).coerceAtLeast(0)
+
+internal fun centreStart(width: Int, left: Int, centre: Int, right: Int, gap: Int): Int =
+    ((width - centre) / 2).coerceAtMost(width - right - gap - centre).coerceAtLeast(left + gap)
 
 private fun target(move: BarMove, frame: FrameState): FocusRequester = when (move) {
     is BarMove.To -> frame.requesters.getValue(move.item)
@@ -237,7 +258,14 @@ fun ReconnectBanner(visible: Boolean) {
 }
 
 @Composable
-private fun TopBarPreview(spec: ThemeSpec, section: Destination, track: NowPlaying?, speaker: Player? = previewSpeaker, reconnecting: Boolean = false) {
+private fun TopBarPreview(
+    spec: ThemeSpec,
+    section: Destination,
+    track: NowPlaying?,
+    speaker: Player? = previewSpeaker,
+    reconnecting: Boolean = false,
+    @StringRes noSpeaker: Int = R.string.mini_no_speakers,
+) {
     CasaThemePreview(spec) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxWidth().height(previewHeight)) {
@@ -249,7 +277,7 @@ private fun TopBarPreview(spec: ThemeSpec, section: Destination, track: NowPlayi
                         track = track,
                         tier = QualityTier.LOSSLESS.takeIf { track != null },
                         speaker = speaker,
-                        noSpeaker = R.string.mini_no_speakers,
+                        noSpeaker = noSpeaker,
                         profileInitial = profileInitial("listener"),
                         frame = FrameState(),
                         onPress = {},
@@ -281,3 +309,23 @@ private fun TopBarSettingsNoSpeakerDynamicPreview() = TopBarPreview(Themes.dynam
 @Preview(widthDp = 960)
 @Composable
 private fun TopBarReconnectingGlassPreview() = TopBarPreview(Themes.glass, Destination.Home, previewNowPlaying, reconnecting = true)
+
+private val longSpeaker = Player(playerId = "loft", name = "Upstairs Loft Bookshelf Speakers With A Very Long Name")
+
+@Preview(widthDp = 960)
+@Composable
+private fun TopBarLongSpeakerDynamicPreview() = TopBarPreview(Themes.dynamic, Destination.Library, previewNowPlaying, speaker = longSpeaker)
+
+@Preview(widthDp = 960)
+@Composable
+private fun TopBarLongSpeakerVinylPreview() = TopBarPreview(Themes.vinyl, Destination.Library, previewNowPlaying, speaker = longSpeaker)
+
+@Preview(widthDp = 960)
+@Composable
+private fun TopBarNoSpeakerAvailableDynamicPreview() =
+    TopBarPreview(Themes.dynamic, Destination.Library, previewNowPlaying, speaker = null, noSpeaker = R.string.mini_no_speaker_available)
+
+@Preview(widthDp = 960)
+@Composable
+private fun TopBarNoSpeakerAvailableVinylPreview() =
+    TopBarPreview(Themes.vinyl, Destination.Library, previewNowPlaying, speaker = null, noSpeaker = R.string.mini_no_speaker_available)

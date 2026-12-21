@@ -12,8 +12,8 @@ import coil3.key.Keyer
 import coil3.request.Options
 import coil3.svg.SvgDecoder
 import com.skullpluggery.casaamp.core.providers.ProviderIconRef
-import com.skullpluggery.casaamp.core.providers.SVG_MIME
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
+import com.skullpluggery.casaamp.core.providers.SVG_MIME
 import okio.Buffer
 
 class NoProviderIconException(ref: ProviderIconRef) : IllegalStateException("No ${ref.variant.wire} icon for ${ref.domain}")
@@ -24,9 +24,10 @@ class ProviderIconFetcher(
     private val ref: ProviderIconRef,
     private val options: Options,
     private val providers: () -> ProvidersRepository,
+    private val svgAcceptable: (ByteArray) -> Boolean,
 ) : Fetcher {
     override suspend fun fetch(): FetchResult {
-        val image = providers().icon(ref) ?: throw NoProviderIconException(ref)
+        val image = providers().icon(ref)?.takeIf { it.mimeType != SVG_MIME || svgAcceptable(it.bytes) } ?: throw NoProviderIconException(ref)
         return SourceFetchResult(
             source = ImageSource(Buffer().write(image.bytes), options.fileSystem),
             mimeType = image.mimeType,
@@ -34,9 +35,12 @@ class ProviderIconFetcher(
         )
     }
 
-    class Factory(private val providers: () -> ProvidersRepository) : Fetcher.Factory<ProviderIconRef> {
+    class Factory(
+        private val providers: () -> ProvidersRepository,
+        private val svgAcceptable: (ByteArray) -> Boolean,
+    ) : Fetcher.Factory<ProviderIconRef> {
         override fun create(data: ProviderIconRef, options: Options, imageLoader: ImageLoader): Fetcher =
-            ProviderIconFetcher(data, options, providers)
+            ProviderIconFetcher(data, options, providers, svgAcceptable)
     }
 }
 

@@ -191,7 +191,7 @@ private val previewReady =
 
 @Composable
 private fun SettingsPreview(state: SessionState, signingOut: Boolean = false) {
-    CasaThemePreview(Themes.glass) {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
                 SettingsScreen(
@@ -199,7 +199,7 @@ private fun SettingsPreview(state: SessionState, signingOut: Boolean = false) {
                     signingOut = signingOut,
                     onSignOut = {},
                     themes = Themes.all,
-                    theme = Themes.glass.id,
+                    theme = Themes.dynamic.id,
                     onChooseTheme = {},
                     matchOutput = true,
                     onMatchOutputChange = {},

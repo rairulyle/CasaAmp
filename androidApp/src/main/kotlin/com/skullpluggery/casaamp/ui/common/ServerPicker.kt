@@ -63,7 +63,7 @@ private val refreshIconSize = 24.dp
 
 /* One row and a glimpse of the next: on Connect the form around the list just fits the screen with that,
    however many servers answer. */
-private val foundListMaxHeight = 104.dp
+private val foundListMaxHeight = 88.dp
 
 /* A focused row grows about 6 dp on each side and draws its 3 dp ring outside that; the list clips at its edges. */
 private val rowFocusRoomX = CasaSpace.medium
@@ -183,7 +183,7 @@ private fun FoundServerRow(server: DiscoveredServer, onClick: () -> Unit, modifi
         border = CasaFocus.border(CasaTheme.shapes.card),
         scale = CasaFocus.wideScale,
     ) {
-        Column(modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control)) {
+        Column(modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.small)) {
             Text(text = server.name, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             /* The name is the announcer's to choose; the address is what was really seen, so it is
                measured first and never cut, and only the version gives way. */

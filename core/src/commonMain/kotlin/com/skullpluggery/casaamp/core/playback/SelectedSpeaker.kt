@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.playback
 
 import com.russhwolf.settings.Settings
+import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
@@ -22,10 +23,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
 
@@ -41,6 +44,11 @@ private fun isListed(player: Player, ownId: String?) =
 /* On a cold start this TV's own player takes a few seconds to connect and be listed; until then, or
    until the local speaker gives up, the default is not another room. */
 private val ownPlayerWait = 8.seconds
+
+private val queueWait = 5.seconds
+
+/* Music Assistant's QueueEmpty. */
+private const val QUEUE_EMPTY = 8
 
 private data class PickInputs(val listed: List<Player>, val chosenId: String?, val ownId: String?, val waitForOwn: Boolean)
 
@@ -261,9 +269,13 @@ class SelectedSpeaker(
         }
     }
 
+    /* Just after signing in or reconnecting the queues can still be on their way: the move waits for the one
+       that plays rather than being dropped, and fails as a refused transfer would if it never comes. */
     suspend fun moveQueueTo(playerId: String) {
-        val source = activeQueueId() ?: return
         if (speakers.value.none { it.playerId == playerId && it.available }) return
+        val source = withTimeoutOrNull(queueWait) {
+            combine(selected, players.players, queues.queues) { _, _, _ -> activeQueueId() }.filterNotNull().first()
+        } ?: throw MaException(errorCode = QUEUE_EMPTY, details = "no queue to move")
         if (source != playerId) queues.transfer(source, playerId)
         select(playerId)
     }

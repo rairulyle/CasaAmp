@@ -85,15 +85,16 @@ fun RowText(
     details: (@Composable () -> Unit)? = null,
 ) {
     val shown = rowQualityShown(line, focused)
-    val cut = remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val titleCut = remember { mutableIntStateOf(NO_CUT) }
+    val detailsCut = remember { mutableIntStateOf(NO_CUT) }
     val fade = with(LocalDensity.current) { CasaSpace.large.toPx() }
     val gap = with(LocalDensity.current) { CasaSpace.medium.roundToPx() }
     val forms = if (shown && line != null) qualityForms(line, FormatLevel.SHORT) else emptyList()
     Layout(
         modifier = modifier,
         content = {
-            Box { title() }
-            Box(modifier = Modifier.fadedAt(cut, fade, shown)) { details?.invoke() }
+            Box(modifier = Modifier.fadedAt(titleCut, fade, shown && details == null)) { title() }
+            Box(modifier = Modifier.fadedAt(detailsCut, fade, shown && details != null)) { details?.invoke() }
             if (line != null) forms.forEach { QualityMark(line, form = it) }
         },
     ) { measurables, constraints ->
@@ -102,7 +103,7 @@ fun RowText(
         val detailsLine = measurables[1].measure(loose)
         val marks = measurables.drop(2).map { it.measure(Constraints()) }
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else maxOf(titleLine.width, detailsLine.width)
-        val beside = if (detailsLine.height > 0) detailsLine else titleLine
+        val beside = if (details == null) titleLine else detailsLine
         val mark = chooseForm(marks.map { it.width }, forms.map { it.withSource }, width - beside.width - gap, width)?.let(marks::get)
         val height = maxOf(titleLine.height + detailsLine.height, constraints.minHeight)
         layout(width, height) {
@@ -110,11 +111,27 @@ fun RowText(
             titleLine.place(0, top)
             detailsLine.place(0, top + titleLine.height)
             val start = mark?.let { width - it.width }
-            cut.intValue = start?.let { (it - gap).coerceAtLeast(0) }?.takeIf { detailsLine.width > it } ?: Int.MAX_VALUE
+            val cuts = rowFade(titleLine.width, detailsLine.width.takeIf { details != null }, start, mark?.width ?: 0, gap)
+            titleCut.intValue = cuts.title
+            detailsCut.intValue = cuts.details
             /* The badge is taller than the details line: it hangs from that line's top, clear of a long title. */
             val markTop = if (beside === detailsLine) top + titleLine.height else top + (titleLine.height - (mark?.height ?: 0)) / 2
             mark?.place(start ?: width, markTop)
         }
+    }
+}
+
+const val NO_CUT = Int.MAX_VALUE
+
+/* Where a row's lines fade out under its mark. Without a details line the mark sits beside the title, so the title fades. */
+data class RowFade(val title: Int = NO_CUT, val details: Int = NO_CUT)
+
+fun rowFade(titleWidth: Int, detailsWidth: Int?, markStart: Int?, markWidth: Int, gap: Int): RowFade {
+    val cut = markStart?.let { (it - gap).coerceAtLeast(0) } ?: return RowFade()
+    return if (detailsWidth == null) {
+        RowFade(title = cut.takeIf { titleWidth > it } ?: NO_CUT)
+    } else {
+        RowFade(details = cut.takeIf { detailsWidth > it } ?: NO_CUT)
     }
 }
 

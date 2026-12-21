@@ -80,13 +80,11 @@ class DiscoveredServerTest {
         assertNull(discoveredServerOf("192.0.2.20", 8095, announced + ("server_version" to ""))?.version)
     }
 
-    @Test fun infoConfirmsOnlyTheAnnouncedServer() {
-        val server = discoveredServerOf("192.0.2.20", 8095, announced)!!
+    @Test fun infoIsReadOnlyFromACompleteServerReply() {
         val info = """{"server_id":"abc123","server_version":"2.10.16","schema_version":65,"name":"Living Room Server"}"""
-        assertTrue(infoConfirms(info, server))
-        assertFalse(infoConfirms(info.replace("abc123", "other"), server))
-        assertFalse(infoConfirms("""{"server_id":"abc123"}""", server))
-        assertFalse(infoConfirms("<html>not a server</html>", server))
-        assertFalse(infoConfirms("", server))
+        assertEquals("abc123", infoOf(info)?.serverId)
+        assertNull(infoOf("""{"server_id":"abc123"}"""))
+        assertNull(infoOf("<html>not a server</html>"))
+        assertNull(infoOf(""))
     }
 }

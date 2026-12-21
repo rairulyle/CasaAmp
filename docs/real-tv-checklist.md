@@ -28,7 +28,7 @@ Use a **debug** build: release builds keep every log line out of logcat.
 
 ## 2. Start the session log
 
-Run these once, in their own terminal, and leave the last one running until step 31.
+Run these once, in their own terminal, and leave the last one running until step 32.
 
 ```sh
 adb logcat -G 16M
@@ -323,7 +323,21 @@ Use the debug or perf build, Dynamic and then Vinyl. The emulator sees announcem
 7. Signed in, open Settings, "Server address", OK. Expected: the field opens with the current address, a scan starts, and only the server you are signed in to can be listed (a found server with another id is left out, because the stored sign-in works only there). Picking it puts its address in the field and returns focus to the field; confirming with the keyboard's Done checks and switches as before.
 8. Connect this TV to another network (or a guest network that hides other devices) and open the Connect screen. Expected: after the scan, "No servers found on this network. Type the address instead.", and typing an address still works.
 
-## 31. Wrap up
+## 31. Sign in from another device
+
+You need a phone, tablet or computer with a camera or a browser, on the same Wi-Fi as the TV.
+
+1. Sign out (Settings, "Signed in as", OK twice). On the Connect screen, pick your server from the list or type its address. Expected: within about a second, beside the fields, "Or sign in from another device", a QR code, its address in text ("http://<the TV's address>:<port>/<eight characters>") and "Waiting for the other device…". Nothing on the screen moves while you wait.
+2. Scan the code with the other device's camera (or type the address into its browser). Expected: a page "Sign in to CasaAmp" with your server's name and address, a username and a password field. A password manager offers to fill them.
+3. Sign in on that page with your Music Assistant account. Expected: the page says "Signed in. Go back to CasaAmp."; the TV shows "Signing in…" and then Home, signed in as your user. The code on the TV is gone.
+4. In Music Assistant's own web interface, open your user's list of sessions (tokens). Expected: a new one named "CasaAmp on <this TV's model>".
+5. Sign out again and show a code. On the other device, open the page and enter a wrong password. Expected: "Wrong username or password." on the page; the TV keeps waiting with the same code.
+6. Leave the code alone for ten minutes. Expected: "This code has expired." and a "Show a new code" button on the TV; the old page, if you submit it, says "This code has expired. Show a new one in CasaAmp." Press "Show a new code": a new code appears and the old address no longer opens anything.
+7. With a code showing, press Home on the remote, then come back to CasaAmp. Expected: the old address no longer opens; a new code is shown.
+8. Turn Wi-Fi off on the phone (mobile data only) and open the address. Expected: the browser cannot open the page at all. If the page was already open, signing in says "This device can't reach <your server's address>. It has to be on the same network as CasaAmp."
+9. If the TV uses a VPN, or is on a network that is neither Wi-Fi nor Ethernet: expected, no code is shown at all, and typed sign-in still works.
+
+## 32. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`

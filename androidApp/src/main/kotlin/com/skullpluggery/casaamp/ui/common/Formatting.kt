@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
+import com.skullpluggery.casaamp.core.providers.ProviderNames
 
 private const val SECONDS_PER_HOUR = 3600
 private const val SECONDS_PER_MINUTE = 60
@@ -68,5 +69,11 @@ fun albumKindOf(albumType: String?): Int = when (albumType) {
     else -> foldedTypeOf(albumType) ?: R.string.item_kind_album
 }
 
-fun releaseCardLine(release: MediaItem, name: (Int) -> String): String =
-    listOfNotNull(foldedTypeOf(release.albumType)?.let(name), release.year?.toString()).joinToString(META_SEPARATOR)
+fun releaseCardLine(release: MediaItem, source: String? = null, name: (Int) -> String): String =
+    listOfNotNull(foldedTypeOf(release.albumType)?.let(name), release.year?.toString(), source).joinToString(META_SEPARATOR)
+
+private const val LIBRARY_PROVIDER = "library"
+
+/* A release a provider lists that is not in the library is told apart by its source's name. */
+fun releaseSourceOf(release: MediaItem, providers: ProviderNames): String? =
+    release.provider.takeIf { it != LIBRARY_PROVIDER }?.let(providers::nameOf)

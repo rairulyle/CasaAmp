@@ -56,6 +56,7 @@ import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.Loadable
+import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
@@ -66,6 +67,7 @@ import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.albumKindOf
 import com.skullpluggery.casaamp.ui.common.albumMetaLine
 import com.skullpluggery.casaamp.ui.common.releaseCardLine
+import com.skullpluggery.casaamp.ui.common.releaseSourceOf
 import com.skullpluggery.casaamp.ui.common.artistMetaLine
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.discStarts
@@ -250,12 +252,13 @@ private fun LazyListScope.releasesSections(
             val key = releasesKey(section.kind)
             item(key = key, contentType = "shelf") {
                 val resources = LocalResources.current
+                val providers = LocalProviderNames.current
                 MediaShelf(
                     title = stringResource(titleOf(section.kind)),
                     items = section.items,
                     baseUrl = baseUrl,
                     onItem = { onAlbum(section.kind, it) },
-                    secondLine = { release -> releaseCardLine(release, resources::getString) },
+                    secondLine = { release -> releaseCardLine(release, releaseSourceOf(release, providers), resources::getString) },
                     order = albumSort.key,
                     /* Its focus group spans the rest of the title row: focus search weighs a candidate's distance from
                        the middle, and a narrow pill lost to the full-width cards below it on Down from a track row. */

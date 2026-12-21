@@ -122,7 +122,6 @@ fun heroTextHeight(top: Dp): Dp {
 }
 
 private val previewHero = Hero(
-    key = "album",
     name = "Quiet Hours",
     details = HeroDetails(MediaType.ALBUM, listOf("The Example Band", "1984")),
     largeArt = "preview",

@@ -29,7 +29,6 @@ val COLOURS_WAIT: Duration = 600.milliseconds
 data class HeroDetails(val kind: MediaType?, val parts: List<String>)
 
 data class Hero(
-    val key: String,
     val name: String,
     val details: HeroDetails,
     val largeArt: String,
@@ -55,7 +54,7 @@ fun NowPlaying.hero(): Hero? {
     if (title.isEmpty()) return null
     val large = artUrl(ArtSize.S1024) ?: return null
     val small = artUrl(ArtSize.S80) ?: return null
-    return Hero(key = "playing:$large", name = title, details = HeroDetails(null, listOfNotNull(subtitle.takeIf { it.isNotEmpty() })), largeArt = large, smallArt = small)
+    return Hero(name = title, details = HeroDetails(null, listOfNotNull(subtitle.takeIf { it.isNotEmpty() })), largeArt = large, smallArt = small)
 }
 
 /* The artwork the screen's colours come from: the hero's on Home and Library, the playing track's elsewhere. */
@@ -160,7 +159,7 @@ class FocusedItem(
         art ?: return null
         val large = artUrl(art, ArtSize.S1024) ?: return null
         val small = artUrl(art, ArtSize.S80) ?: return null
-        return Hero(key = item.uri, name = item.name, details = heroDetails(item), largeArt = large, smallArt = small, quality = quality(item))
+        return Hero(name = item.name, details = heroDetails(item), largeArt = large, smallArt = small, quality = quality(item))
     }
 
     private suspend fun playlistFallback(playlist: MediaItem): MediaImage? {

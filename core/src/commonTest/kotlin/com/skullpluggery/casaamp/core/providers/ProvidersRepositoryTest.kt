@@ -5,6 +5,8 @@ import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -99,6 +101,16 @@ class ProvidersRepositoryTest {
         server.drop(); advanceTimeBy(1_001); runCurrent()
         repository.icon(ref)
         assertEquals(2, calls("providers/icon"))
+    }
+
+    @Test fun requestsForOneIconAtOnceAskTheServerOnce() = runTest {
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        val ref = ProviderIconRef("filesystem_local", ProviderIconVariant.MONOCHROME)
+        val requests = List(3) { async { repository.icon(ref) } }
+        assertEquals(3, requests.awaitAll().count { it != null })
+        assertEquals(1, calls("providers/icon"))
     }
 
     @Test fun noImageOrAFailedFetchIsNoIcon() = runTest {

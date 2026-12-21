@@ -6,9 +6,10 @@
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArm.kt (the stylus reach and
  * tubeDegreesFor, which turns the arm to put the stylus a given distance from the record's centre) and
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt (the turntable's record size, which sets
- * the arm's size against the record), licensed under the GNU General Public License, version 3. Changed for CasaAmp: laid out beside a platter on a landscape TV
- * screen, with a rest beside the platter and a cartridge under the headshell; no touch, drag or time arc; the arm
- * follows the track only in visible steps; the arm and its shadow are baked into images that only turn.
+ * the arm's size against the record), licensed under the GNU General Public License, version 3. Changed for
+ * CasaAmp: laid out beside a platter on a landscape TV screen, with a rest beside the platter and a cartridge
+ * under the headshell; no touch, drag or time arc; the arm follows the track only in visible steps; the arm and its
+ * shadow are baked into images that only turn.
  */
 package com.skullpluggery.casaamp.theme
 
@@ -98,7 +99,6 @@ internal fun stylusAt(degrees: Float): Offset =
 
 internal fun armAngleShown(shown: Float, target: Float): Float = if (abs(target - shown) >= ARM_STEP_DEGREES) target else shown
 
-/* The parts as rectangles in arm units: along the tube from the pivot, and across it. */
 private class Part(val left: Float, val top: Float, val right: Float, val bottom: Float, val onHead: Boolean = false)
 
 private val counterweight = Part(-0.1f, -0.026f, -0.04f, 0.058f)
@@ -184,7 +184,6 @@ private suspend fun Animatable<Float, AnimationVector1D>.moveTo(target: Float, m
     if (motion) animateTo(target, tween(ARM_SWING_MILLIS, easing = FastOutSlowInEasing)) else snapTo(target)
 }
 
-/* Shade side first, lit side last. */
 private val aluminium = arrayOf(
     0.00f to Color(0xFF55585C), 0.10f to Color(0xFF6F7277), 0.30f to Color(0xFF8B8E93),
     0.52f to Color(0xFFA3A6AA), 0.66f to Color(0xFFBDC0C3), 0.76f to Color(0xFFD6D8DB),
@@ -337,7 +336,6 @@ private fun DrawScope.cylinder(part: Part, u: Float, stops: Array<Pair<Float, Co
     )
 }
 
-/* A block seen from above: its top face lit from the light's side, a sliver of its side showing on the far sides. */
 private fun DrawScope.box(part: Part, u: Float, corner: Float, depth: Float, finish: Finish, silhouette: Boolean, hair: Float) {
     val left = part.left * u
     val top = part.top * u

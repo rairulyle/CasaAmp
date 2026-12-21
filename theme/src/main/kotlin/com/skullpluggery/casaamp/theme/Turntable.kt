@@ -66,12 +66,10 @@ internal const val PILOT_RADIUS = 0.009f
 
 private const val GRAIN_ROW_HEIGHT = 0.003f
 
-/* Metal of the spindle and the knob: it is metal in every theme. */
 internal val metalLit = Color(0xFFD6D8DB)
 internal val metalMid = Color(0xFF8B8E93)
 internal val metalShade = Color(0xFF55585C)
 
-/* The turntable's colours, from the theme's surfaces, so it belongs to every theme. */
 @Immutable
 internal class TurntableLook(colors: CasaColors) {
     private val light = colors.text.copy(alpha = 1f)

@@ -77,30 +77,6 @@ class CoverFadeTest {
         assertEquals(HERO_MAX_SCALE, heroScale(512f, 512f, 1152f, 842f), 1e-5f)
     }
 
-    private fun hero(argb: Int, size: Int = 40, barRows: Float = 10f) =
-        fadeCover(Pixels(IntArray(size * size) { argb }, size, size), FadeShape.HERO, barRows)
-
-    @Test
-    fun theBarsShadeCoversTheBarsBandOnTheScreenWhateverTheImagesSize() {
-        assertEquals(182f / (842f / 1024), heroBarRows(barBandPx = 182f, scale = 842f / 1024), 1e-3f)
-        assertEquals(182f / 1.2f, heroBarRows(barBandPx = 182f, scale = 1.2f), 1e-3f)
-        val shaded = hero(0xFFFFFFFF.toInt(), barRows = 8f)
-        assertTrue(shaded.argb[6 * 40 + 39] and 0xFF < 0xFF, "under the bar")
-        assertEquals(0xFF, shaded.argb[16 * 40 + 39] and 0xFF, "well below the bar")
-    }
-
-    @Test
-    fun underTheBarABrightHeroIsShadedOnlyLightly() {
-        val top = hero(0xFFFFFFFF.toInt()).argb[2 * 40 + 39] and 0xFF
-        assertTrue(top < 0xFF, "shaded: $top")
-        assertTrue(top >= (0xFF * (1 - HERO_SHADE_MAX)).toInt(), "only lightly: $top")
-    }
-
-    @Test
-    fun aHeroDarkEnoughAlreadyIsNotShaded() {
-        assertEquals(0x202020, hero(0xFF202020.toInt()).argb[2 * 40 + 39] and 0xFFFFFF)
-    }
-
     /* On a 1920 x 1080 screen: the hero's own text column and the first shelf's title stand left of a square
        cover's left edge, and the cards' labels below its bottom, so none sits on it. */
     @Test

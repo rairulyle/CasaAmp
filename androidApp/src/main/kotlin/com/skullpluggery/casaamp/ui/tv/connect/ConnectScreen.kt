@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -96,38 +97,35 @@ fun ConnectScreen(
                 placeholder = stringResource(R.string.connect_address_hint),
             )
             CasaTextField(state = username, focusRequester = usernameFocus, label = stringResource(R.string.connect_username))
-            Column {
-                CasaTextField(
-                    state = password,
-                    focusRequester = passwordFocus,
-                    label = stringResource(R.string.connect_password),
-                    keyboardType = KeyboardType.Password,
-                    onImeAction = onSignIn,
-                )
-                Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            CasaTextField(
+                state = password,
+                focusRequester = passwordFocus,
+                label = stringResource(R.string.connect_password),
+                keyboardType = KeyboardType.Password,
+                onImeAction = onSignIn,
+            )
+            /* The error sits beside Sign in rather than under the password: with found servers listed the
+               form has no height to spare, and a two-line error there pushed it past the safe area. */
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.large), verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    onClick = onSignIn,
+                    modifier = Modifier.focusRequester(button),
+                    shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
+                    colors = CasaFocus.colors(),
+                    border = CasaFocus.border(CasaTheme.shapes.pill),
+                    scale = CasaFocus.scale,
+                ) {
+                    Text(
+                        text = stringResource(if (ui.signingIn) R.string.connect_signing_in else R.string.connect_sign_in),
+                        style = CasaType.body,
+                        modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
+                    )
+                }
+                Box(modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
                     ui.error?.message()?.let {
-                        Text(
-                            text = stringResource(it),
-                            style = CasaType.body,
-                            color = CasaTheme.colors.error,
-                            modifier = Modifier.padding(top = CasaSpace.large),
-                        )
+                        Text(text = stringResource(it), style = CasaType.caption, color = CasaTheme.colors.error)
                     }
                 }
-            }
-            Surface(
-                onClick = onSignIn,
-                modifier = Modifier.focusRequester(button),
-                shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
-                colors = CasaFocus.colors(),
-                border = CasaFocus.border(CasaTheme.shapes.pill),
-                scale = CasaFocus.scale,
-            ) {
-                Text(
-                    text = stringResource(if (ui.signingIn) R.string.connect_signing_in else R.string.connect_sign_in),
-                    style = CasaType.body,
-                    modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
-                )
             }
         }
     }
@@ -191,5 +189,14 @@ private fun ConnectSigningInPreview() = ConnectPreview(
 private fun ConnectErrorPreview() = ConnectPreview(
     ConnectViewModel.UiState(error = SignInError.WRONG_CREDENTIALS),
     address = "https://music.example.com",
+    username = "listener",
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectServersAndTwoLineErrorPreview() = ConnectPreview(
+    ConnectViewModel.UiState(error = SignInError.UNREACHABLE),
+    ServerPickerState.Ui(scanning = true, servers = previewServers.take(3)),
+    address = "http://192.0.2.1:8095",
     username = "listener",
 )

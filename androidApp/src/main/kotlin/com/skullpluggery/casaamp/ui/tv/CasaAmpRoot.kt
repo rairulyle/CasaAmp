@@ -60,6 +60,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.preloadArtwork
+import com.skullpluggery.casaamp.ui.common.AudioPathViewModel
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
@@ -102,6 +103,7 @@ import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
+import com.skullpluggery.casaamp.ui.tv.panels.AudioPathPanel
 import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
 import com.skullpluggery.casaamp.ui.tv.panels.QueuePanel
 import com.skullpluggery.casaamp.ui.tv.panels.SpeakerActions
@@ -172,7 +174,7 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination): Boolean {
     return true
 }
 
-private enum class Panel { Queue, Speakers }
+private enum class Panel { Queue, Speakers, AudioPath }
 
 /* An entry leaving with the pop transition is no longer on the back stack, so the section is remembered from when it opened. */
 private fun NavBackStack<NavKey>.sectionOf(destination: Destination): Destination {
@@ -189,6 +191,7 @@ private val directionKeys = setOf(Key.DirectionUp, Key.DirectionDown, Key.Direct
 @Composable
 private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onTop: (NavKey?) -> Unit) {
     val lyrics = koinViewModel<LyricsViewModel>()
+    val audio = koinViewModel<AudioPathViewModel>()
     val preferences = koinInject<Preferences>()
     val frame = remember { FrameState() }
     val idle = remember { IdleWatch() }
@@ -271,10 +274,11 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onT
             }
             val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
             FocusedHeroImage(target = heroTarget, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready)
-            SignedInNavigation(backStack, playback, lyrics, heroes, panelOpen = panel != null, openPanel = openPanel)
+            SignedInNavigation(backStack, playback, lyrics, heroes, audio, panelOpen = panel != null, openPanel = openPanel)
             if (top is Destination && top != Destination.NowPlaying) BarArea(backStack.sectionOf(top), playback, frame, onPress)
             QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
             SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
+            AudioPathPanelRoute(visible = panel == Panel.AudioPath, audio = audio, onClose = closePanel)
         }
     }
 }
@@ -320,6 +324,7 @@ private fun SignedInNavigation(
     playback: PlaybackViewModel,
     lyrics: LyricsViewModel,
     heroes: HeroViewModel,
+    audio: AudioPathViewModel,
     panelOpen: Boolean,
     openPanel: (Panel, List<FocusRequester>) -> Unit,
 ) {
@@ -355,9 +360,11 @@ private fun SignedInNavigation(
                 NowPlayingRoute(
                     playback = playback,
                     lyricsModel = lyrics,
+                    audio = audio,
                     panelOpen = panelOpen,
                     onOpenQueue = { openPanel(Panel.Queue, it) },
                     onOpenSpeakers = { openPanel(Panel.Speakers, it) },
+                    onOpenAudioPath = { openPanel(Panel.AudioPath, it) },
                     onBack = { backStack.removeLastOrNull() },
                 )
             }
@@ -499,16 +506,18 @@ private fun SettingsRoute() {
 private fun NowPlayingRoute(
     playback: PlaybackViewModel,
     lyricsModel: LyricsViewModel,
+    audio: AudioPathViewModel,
     panelOpen: Boolean,
     onOpenQueue: (List<FocusRequester>) -> Unit,
     onOpenSpeakers: (List<FocusRequester>) -> Unit,
+    onOpenAudioPath: (List<FocusRequester>) -> Unit,
     onBack: () -> Unit,
 ) {
     val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
-    val quality by playback.quality.collectAsStateWithLifecycle()
+    val quality by audio.line.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
     val lyrics by lyricsModel.lyrics.collectAsStateWithLifecycle()
     val hasLyrics by lyricsModel.hasLyrics.collectAsStateWithLifecycle()
@@ -538,8 +547,15 @@ private fun NowPlayingRoute(
         panelOpen = panelOpen,
         onOpenQueue = onOpenQueue,
         onOpenSpeakers = onOpenSpeakers,
+        onOpenAudioPath = onOpenAudioPath,
         onBack = onBack,
     )
+}
+
+@Composable
+private fun AudioPathPanelRoute(visible: Boolean, audio: AudioPathViewModel, onClose: () -> Unit) {
+    val path by audio.path.collectAsStateWithLifecycle()
+    AudioPathPanel(visible = visible, path = path, onClose = onClose)
 }
 
 @Composable

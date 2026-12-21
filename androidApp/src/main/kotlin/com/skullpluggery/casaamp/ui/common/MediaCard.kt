@@ -59,6 +59,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -174,7 +175,7 @@ fun MediaShelf(
     val memory = rememberFocusMemory()
     var focusedItem by remember { mutableStateOf<MediaItem?>(null) }
     val providers = LocalProviderNames.current
-    val quality = remember(focusedItem, providers) { focusedItem?.let { rowQualityOf(it, focused = true, providers) } }
+    val quality = remember(focusedItem, providers) { focusedItem?.let { listedQualityOf(it, providers) } }
     val restoreKey = memory.savedKey { key -> items.any { it.uri == key } } ?: items.firstOrNull()?.uri
     val density = LocalDensity.current
     val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }

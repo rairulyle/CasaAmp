@@ -27,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -84,7 +85,7 @@ fun TrackRow(
 @Composable
 private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, secondLine: String, focused: Boolean) {
     val providers = LocalProviderNames.current
-    val quality = remember(track, focused, providers) { rowQualityOf(track, focused, providers) }
+    val quality = remember(track, providers) { listedQualityOf(track, providers) }
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
@@ -97,9 +98,19 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
         } else {
             Artwork(url = artUrl, modifier = Modifier.size(leadSize), shape = CasaTheme.shapes.card)
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = track.name, style = CasaType.body, color = CasaTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            DetailsLine(text = secondLine, quality = quality)
+        RowText(line = quality, shown = focused, modifier = Modifier.weight(1f)) {
+            Column {
+                Text(text = track.name, style = CasaType.body, color = CasaTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (secondLine.isNotEmpty()) {
+                    Text(
+                        text = secondLine,
+                        style = CasaType.caption,
+                        color = CasaTheme.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
         if (track.duration > 0) {
             Text(text = formatTime(track.duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textTertiary)

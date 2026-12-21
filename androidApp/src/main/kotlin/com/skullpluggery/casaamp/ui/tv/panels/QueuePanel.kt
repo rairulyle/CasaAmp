@@ -47,6 +47,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.playback.QueueList
@@ -55,13 +56,12 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
-import com.skullpluggery.casaamp.ui.common.DetailsLine
+import com.skullpluggery.casaamp.ui.common.RowText
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.formatTime
-import com.skullpluggery.casaamp.ui.common.rowQualityOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -298,30 +298,36 @@ private fun QueueRow(
 @Composable
 private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placement, focused: Boolean) {
     val providers = LocalProviderNames.current
-    val quality = remember(item, focused, providers) { item.mediaItem?.let { rowQualityOf(it, focused, providers) } }
+    val quality = remember(item, providers) { item.mediaItem?.let { listedQualityOf(it, providers) } }
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(url = artUrl, modifier = Modifier.size(artSize), shape = CasaTheme.shapes.card)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = item.title,
-                style = CasaType.body,
-                color = when (placement) {
-                    Placement.Current -> CasaTheme.colors.accent
-                    Placement.Played -> CasaTheme.colors.textSecondary
-                    Placement.Upcoming -> CasaTheme.colors.text
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            DetailsLine(
-                text = item.subtitle,
-                quality = quality,
-                color = if (placement == Placement.Played) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
-            )
+        RowText(line = quality, shown = focused, modifier = Modifier.weight(1f)) {
+            Column {
+                Text(
+                    text = item.title,
+                    style = CasaType.body,
+                    color = when (placement) {
+                        Placement.Current -> CasaTheme.colors.accent
+                        Placement.Played -> CasaTheme.colors.textSecondary
+                        Placement.Upcoming -> CasaTheme.colors.text
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (item.subtitle.isNotEmpty()) {
+                    Text(
+                        text = item.subtitle,
+                        style = CasaType.caption,
+                        color = if (placement == Placement.Played) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
         if (placement == Placement.Current) {
             Icon(

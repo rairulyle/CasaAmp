@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.prefs.Preferences
+import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.theme.Themes
@@ -113,5 +114,15 @@ class SettingsViewModelTest {
         assertEquals("Study", viewModel.speakerName.value)
         assertEquals(false, viewModel.rename(" "))
         assertEquals("Study", viewModel.speakerName.value)
+    }
+
+    @Test
+    fun anAddressChangeShowsCheckingThenWhyItFailed() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        assertEquals(SettingsViewModel.AddressCheck.Idle, viewModel.addressCheck.value)
+        viewModel.changeAddress("music.example.com")
+        assertEquals(SettingsViewModel.AddressCheck.Checking, viewModel.addressCheck.value)
+        runCurrent()
+        assertEquals(SettingsViewModel.AddressCheck.Failed(ChangeAddressError.NOT_SIGNED_IN), viewModel.addressCheck.value)
     }
 }

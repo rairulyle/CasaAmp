@@ -2,9 +2,10 @@
  * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
  * 7d1e6b389e4b89066a95dec6e2b887aba79a8320, file
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArt.kt (drawArmBase: the soft shadow
- * of widening, fading copies, the diagonal body gradient and the edge that catches the light), licensed under
- * the GNU General Public License, version 3. Changed for CasaAmp: used for the plinth, drawn in the theme's
- * colours, laid out for a landscape TV screen and baked into one image.
+ * of widening, fading copies, the diagonal body gradient and the edge that catches the light; and hash, the noise
+ * function here named grain), licensed under the GNU General Public License, version 3. Changed for CasaAmp: used
+ * for the plinth and its brushed grain, drawn in the theme's colours, laid out for a landscape TV screen and baked
+ * into one image.
  */
 package com.skullpluggery.casaamp.theme
 

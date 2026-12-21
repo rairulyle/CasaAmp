@@ -5,9 +5,11 @@ import co.touchlab.kermit.Logger
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
-import coil3.svg.SvgDecoder
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.serviceLoaderEnabled
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
+import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.di.appModule
 import com.skullpluggery.casaamp.playback.LocalSpeaker
@@ -16,7 +18,10 @@ import com.skullpluggery.casaamp.playback.PresenceDriver
 import com.skullpluggery.casaamp.playback.playbackLog
 import com.skullpluggery.casaamp.ui.common.ProviderIconFetcher
 import com.skullpluggery.casaamp.ui.common.ProviderIconKeyer
+import com.skullpluggery.casaamp.ui.common.forgetProviderIcons
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -39,12 +44,16 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         val selected = get<SelectedSpeaker>()
         get<PresenceDriver>().presence.onEach { speaker.setWanted(it.wanted) }.launchIn(scope)
         speaker.status.map { it is LocalSpeakerStatus.Unavailable }.onEach(selected::setOwnSpeakerGaveUp).launchIn(scope)
+        get<MaSession>().state.map { it is SessionState.SignedOut }.distinctUntilChanged().filter { it }
+            .onEach { forgetProviderIcons(SingletonImageLoader.get(this)) }.launchIn(scope)
         selected.waitingForOwn.onEach { playbackLog("Selection").i { "default speaker waits for this TV: $it" } }.launchIn(scope)
     }
 
+    /* No service loader: coil-svg would register its decoder for every image. Icons set their own decoder. */
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+        .serviceLoaderEnabled(false)
         .components {
-            add(SvgDecoder.Factory())
+            add(OkHttpNetworkFetcherFactory())
             add(ProviderIconKeyer())
             add(ProviderIconFetcher.Factory { get<ProvidersRepository>() })
         }

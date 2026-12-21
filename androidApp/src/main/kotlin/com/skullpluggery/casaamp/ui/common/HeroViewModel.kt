@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
@@ -13,11 +14,12 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-class HeroViewModel(library: LibraryRepository, session: MaSession, speaker: SelectedSpeaker) : ViewModel() {
+class HeroViewModel(library: LibraryRepository, session: MaSession, speaker: SelectedSpeaker, providers: ProvidersRepository) : ViewModel() {
     val focused = FocusedItem(
         scope = viewModelScope,
         artUrl = { image, size -> artworkUrl(session.state.value.baseUrl, image, size) },
         firstTrackArt = { playlist -> playlistArtOf(library.firstPlaylistTracks(playlist.itemId, playlist.provider)) },
+        quality = { item -> heroQualityOf(item, providers.names.value) },
     )
 
     init {

@@ -17,11 +17,17 @@ internal const val SOUNDCLOUD = "soundcloud--dev"
 internal const val PLAYLISTS = "builtin--dev"
 internal const val RADIO = "radiobrowser--dev"
 
-private class DevProvider(val instanceId: String, val domain: String, val name: String, val type: String = "music")
+private class DevProvider(
+    val instanceId: String,
+    val domain: String,
+    val name: String,
+    val type: String = "music",
+    val features: List<String> = emptyList(),
+)
 
 private val providers = listOf(
     DevProvider(FILES, "filesystem_local", "Dev Files"),
-    DevProvider(SPOTIFY, "spotify", "Spotify"),
+    DevProvider(SPOTIFY, "spotify", "Spotify", features = listOf("artist_albums", "artist_toptracks")),
     DevProvider(SOUNDCLOUD, "soundcloud", "SoundCloud"),
     DevProvider(PLAYLISTS, "builtin", "Music Assistant"),
     DevProvider(RADIO, "radiobrowser", "RadioBrowser"),
@@ -36,7 +42,7 @@ internal fun providersJson(): JsonArray = JsonArray(
             put("domain", provider.domain)
             put("name", provider.name)
             put("instance_id", provider.instanceId)
-            putJsonArray("supported_features") { add("browse") }
+            putJsonArray("supported_features") { (listOf("browse") + provider.features).forEach(::add) }
             put("available", true)
             put("is_streaming_provider", provider.type == "music" && provider.instanceId != FILES)
             put("lookup_key", provider.instanceId)

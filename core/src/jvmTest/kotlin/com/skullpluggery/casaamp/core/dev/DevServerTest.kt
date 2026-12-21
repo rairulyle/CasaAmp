@@ -491,7 +491,9 @@ class DevServerTest {
         assertEquals(8, items.getValue("Favorite playlists").size)
         assertEquals(5, items.getValue("Favorite radio stations").size)
         val shown = items.values.flatten()
-        assertTrue(shown.all { it.uri == "library://${it.mediaType.name.lowercase()}/${it.itemId}" })
+        val (fromLibrary, fromSpotify) = shown.partition { it.provider == "library" }
+        assertTrue(fromLibrary.all { it.uri == "library://${it.mediaType.name.lowercase()}/${it.itemId}" })
+        assertEquals(listOf("spotify--dev://artist/sp-artist-2"), fromSpotify.map { it.uri })
         assertTrue(shown.any { it.art == null }, "some row items show the placeholder")
         val proxyIds = shown.mapNotNull { it.art?.proxyId }
         assertEquals(HttpStatusCode.OK, http.get("$baseUrl/imageproxy/${proxyIds.first()}?size=256").status)
@@ -564,7 +566,7 @@ class DevServerTest {
             assertFalse(paged.state.value.failed)
         }
         val tracks = paged.state.value.items
-        assertTrue(tracks.size in 500..600, "about 550 tracks, got ${tracks.size}")
+        assertTrue(tracks.size in 550..700, "about 630 tracks, got ${tracks.size}")
         assertEquals((0..tracks.size / 100).map { it * 100 }, offsets)
         assertEquals(tracks.size, tracks.map { it.itemId }.distinct().size)
         assertTrue(tracks.all { it.mediaType == MediaType.TRACK && it.album != null && it.artists.isNotEmpty() })
@@ -582,7 +584,7 @@ class DevServerTest {
             all
         }
         assertEquals(24, counts.getValue(LibraryKind.ARTISTS).size)
-        assertEquals(67, counts.getValue(LibraryKind.ALBUMS).size)
+        assertEquals(74, counts.getValue(LibraryKind.ALBUMS).size)
         assertEquals(8, counts.getValue(LibraryKind.PLAYLISTS).size)
         assertEquals(5, counts.getValue(LibraryKind.RADIO).size)
         assertEquals(1, counts.getValue(LibraryKind.ARTISTS).count { it.art == null })
@@ -691,12 +693,14 @@ class DevServerTest {
         val summary = library.library(LibraryKind.ARTISTS, 0, 100).items.single { it.name == "Hollin Vey" }
         val artist = library.item(MediaType.ARTIST, summary.itemId, summary.provider)
         val releases = library.artistReleases(artist.itemId, artist.provider, { artist })
-        assertEquals(releases.size, releases.map { it.name }.distinct().size)
+        assertEquals(releases.size, releases.map { it.name to it.albumType }.distinct().size)
         val sections = releaseSections(releases, AlbumSort.NEWEST_FIRST).associate { it.kind to it.items }
         assertEquals(setOf(ReleaseKind.ALBUM, ReleaseKind.EP, ReleaseKind.SINGLE), sections.keys)
         val spotifyOnly = releases.filter { it.provider == "spotify--dev" }.map { it.name }
-        assertEquals(setOf("Lantern Weather", "Quiet Harbour", "Folded Maps"), spotifyOnly.toSet())
-        assertTrue(releases.single { it.name == "Weather for Two" }.provider == "library")
+        assertEquals(setOf("Lantern Weather", "Quiet Harbour", "Folded Maps", "Weather for Two"), spotifyOnly.toSet())
+        assertTrue(sections.getValue(ReleaseKind.ALBUM).size >= 10)
+        assertTrue(sections.getValue(ReleaseKind.SINGLE).any { it.name == "Weather for Two" })
+        assertEquals("library", releases.single { it.name == "Weather for Two" && it.albumType == "album" }.provider)
         assertEquals("Compass Without a Needle", sections.getValue(ReleaseKind.ALBUM).last().name)
         val notOwned = releases.single { it.name == "Lantern Weather" }
         assertEquals(notOwned.name, library.item(MediaType.ALBUM, notOwned.itemId, notOwned.provider).name)
@@ -708,6 +712,21 @@ class DevServerTest {
         assertTrue(popular.all { track -> track.artists.any { it.name == "Hollin Vey" } })
         val other = library.library(LibraryKind.ARTISTS, 0, 100).items.first { it.name != "Hollin Vey" }
         assertEquals(ArtistTracksKind.ARTIST, library.artistTopTracks(other.itemId, other.provider).kind)
+    }
+
+    @Test
+    fun theArtistOpenedFromItsSpotifyItemIsTheLibrarysWithItsLibraryOnlyAlbums() = devTest {
+        signIn()
+        val artist = library.item(MediaType.ARTIST, "sp-artist-2", "spotify--dev")
+        assertEquals("library", artist.provider)
+        val releases = library.artistReleases("sp-artist-2", "spotify--dev", { artist })
+        assertTrue(releases.any { it.name == "Tram Lines" && it.provider == "library" })
+        assertTrue(releases.any { it.name == "Lantern Weather" })
+        assertEquals(releases.size, releases.map { it.name to it.albumType }.distinct().size)
+        val other = library.library(LibraryKind.ARTISTS, 0, 100).items.first { it.name != "Hollin Vey" }
+        val own = library.artistTopTracks(other.itemId, other.provider)
+        assertEquals(ArtistTracksKind.ARTIST, own.kind)
+        assertTrue(own.tracks.isNotEmpty())
     }
 
     @Test

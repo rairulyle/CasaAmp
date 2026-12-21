@@ -127,7 +127,7 @@ const val NO_CUT = Int.MAX_VALUE
 data class RowFade(val title: Int = NO_CUT, val details: Int = NO_CUT)
 
 fun rowFade(titleWidth: Int, detailsWidth: Int?, markStart: Int?, markWidth: Int, gap: Int): RowFade {
-    val cut = markStart?.let { (it - gap).coerceAtLeast(0) } ?: return RowFade()
+    val cut = markStart?.takeIf { markWidth > 0 }?.let { (it - gap).coerceAtLeast(0) } ?: return RowFade()
     return if (detailsWidth == null) {
         RowFade(title = cut.takeIf { titleWidth > it } ?: NO_CUT)
     } else {

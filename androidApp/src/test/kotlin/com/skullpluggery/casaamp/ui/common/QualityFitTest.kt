@@ -58,6 +58,11 @@ class QualityFitTest {
         assertEquals(RowFade(), rowFade(titleWidth = 200, detailsWidth = null, markStart = 300, markWidth = 120, gap = 16))
     }
 
+    @Test fun aMarkWithNothingToShowFadesNothing() {
+        assertEquals(RowFade(), rowFade(titleWidth = 500, detailsWidth = 400, markStart = 500, markWidth = 0, gap = 16))
+        assertEquals(RowFade(), rowFade(titleWidth = 500, detailsWidth = null, markStart = 500, markWidth = 0, gap = 16))
+    }
+
     @Test fun onlyTheFocusedRowShowsItsQuality() {
         assertEquals(true, rowQualityShown(hiRes, focused = true))
         assertEquals(false, rowQualityShown(hiRes, focused = false))

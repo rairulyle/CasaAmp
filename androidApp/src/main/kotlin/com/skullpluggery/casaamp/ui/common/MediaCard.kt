@@ -168,6 +168,7 @@ fun MediaShelf(
     secondLine: ((MediaItem) -> String)? = null,
     titleAction: (@Composable () -> Unit)? = null,
     order: String? = null,
+    rowModifier: Modifier = Modifier,
 ) {
     val memory = rememberFocusMemory()
     val restoreKey = memory.savedKey { key -> items.any { it.uri == key } } ?: items.firstOrNull()?.uri
@@ -194,7 +195,7 @@ fun MediaShelf(
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
             LazyRow(
                 state = state,
-                modifier = Modifier
+                modifier = rowModifier
                     .fillMaxWidth()
                     .remembersFocus(memory, restoreKey),
                 /* Room for the focus ring and scale, which a lazy row would otherwise clip. The extra card

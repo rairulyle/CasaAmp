@@ -256,7 +256,9 @@ private fun LazyListScope.releasesSections(
                     } else {
                         null
                     },
-                    modifier = sectionModifier(key).padding(top = CasaSpace.medium),
+                    modifier = Modifier.padding(top = CasaSpace.medium),
+                    /* The page's memory restores into the cards, never the sort control above them. */
+                    rowModifier = sectionModifier(key),
                 )
             }
         }

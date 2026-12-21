@@ -1,0 +1,83 @@
+package com.skullpluggery.casaamp.discovery
+
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.os.Build
+import com.skullpluggery.casaamp.core.server.DiscoveredServer
+import com.skullpluggery.casaamp.core.server.discoveredServerOf
+import com.skullpluggery.casaamp.ui.common.MAX_FOUND_SERVERS
+import com.skullpluggery.casaamp.ui.common.ServerSource
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import java.net.Inet4Address
+import kotlin.coroutines.resume
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+private const val SERVICE_TYPE = "_mass._tcp"
+private val scanTime = 5.seconds
+
+/* Music Assistant announces itself as _mass._tcp with its server info as the TXT properties
+   (controllers/discovery/controller.py in the server). NsdManager runs in the system's mDNS
+   service, so the app needs no multicast lock or extra permission for it. */
+class ServerDiscovery(context: Context, private val duration: Duration = scanTime) : ServerSource {
+    private val nsd = context.getSystemService(NsdManager::class.java)
+
+    override fun scan(): Flow<DiscoveredServer> = channelFlow {
+        val seen = Channel<NsdServiceInfo>(capacity = MAX_FOUND_SERVERS, onBufferOverflow = BufferOverflow.DROP_LATEST)
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onServiceFound(info: NsdServiceInfo) {
+                seen.trySend(info)
+            }
+
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                seen.close()
+            }
+
+            override fun onDiscoveryStarted(serviceType: String) = Unit
+            override fun onDiscoveryStopped(serviceType: String) = Unit
+            override fun onServiceLost(info: NsdServiceInfo) = Unit
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+        }
+        nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+        try {
+            withTimeoutOrNull(duration) {
+                for (info in seen) resolve(info)?.let { send(it) }
+            }
+        } finally {
+            runCatching { nsd.stopServiceDiscovery(listener) }
+            seen.close()
+        }
+    }
+
+    /* One at a time: before Android 14 a second resolve while one runs fails with FAILURE_ALREADY_ACTIVE. */
+    @Suppress("DEPRECATION")
+    private suspend fun resolve(info: NsdServiceInfo): DiscoveredServer? = suspendCancellableCoroutine { done ->
+        val listener = object : NsdManager.ResolveListener {
+            override fun onServiceResolved(resolved: NsdServiceInfo) {
+                done.resume(serverOf(resolved))
+            }
+
+            override fun onResolveFailed(failed: NsdServiceInfo, errorCode: Int) {
+                done.resume(null)
+            }
+        }
+        nsd.resolveService(info, listener)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            done.invokeOnCancellation { runCatching { nsd.stopServiceResolution(listener) } }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun serverOf(info: NsdServiceInfo): DiscoveredServer? {
+        val addresses = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) info.hostAddresses else listOfNotNull(info.host)
+        val host = addresses.filterIsInstance<Inet4Address>().firstOrNull()?.hostAddress ?: return null
+        val properties = info.attributes.mapValues { (_, value) -> value?.toString(Charsets.UTF_8).orEmpty() }
+        return discoveredServerOf(host, info.port, properties)
+    }
+}

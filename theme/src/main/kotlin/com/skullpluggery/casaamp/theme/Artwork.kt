@@ -90,6 +90,9 @@ private val looks = object : LinkedHashMap<String, ArtworkLook>(LOOKS_KEPT, 0.75
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ArtworkLook>) = size > LOOKS_KEPT
 }
 
+/* Each url names its server, so a sign-out leaves none of them behind. */
+fun forgetArtwork() = synchronized(looks) { looks.clear() }
+
 private fun readLook(url: String): ArtworkLook? = synchronized(looks) { looks[url] }
 
 private suspend fun lookFor(context: Context, url: String): ArtworkLook? =

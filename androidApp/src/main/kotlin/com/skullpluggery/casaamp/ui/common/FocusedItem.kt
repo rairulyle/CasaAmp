@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.navigation3.runtime.NavKey
+import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -27,7 +28,14 @@ val COLOURS_WAIT: Duration = 600.milliseconds
 /* `kind` leads the line as a word; `parts` follow it, each only when the item carries it. */
 data class HeroDetails(val kind: MediaType?, val parts: List<String>)
 
-data class Hero(val key: String, val name: String, val details: HeroDetails, val largeArt: String, val smallArt: String)
+data class Hero(
+    val key: String,
+    val name: String,
+    val details: HeroDetails,
+    val largeArt: String,
+    val smallArt: String,
+    val quality: QualityLine? = null,
+)
 
 internal fun heroDetails(item: MediaItem): HeroDetails {
     val artists = item.artistNames.takeIf { it.isNotEmpty() }
@@ -63,6 +71,7 @@ class FocusedItem(
     private val scope: CoroutineScope,
     private val artUrl: (MediaImage, ArtSize) -> String?,
     private val firstTrackArt: suspend (playlist: MediaItem) -> MediaImage?,
+    private val quality: (MediaItem) -> QualityLine? = { null },
 ) : FocusReporter {
     private val _target = MutableStateFlow<Hero?>(null)
     val target: StateFlow<Hero?> = _target.asStateFlow()
@@ -151,7 +160,7 @@ class FocusedItem(
         art ?: return null
         val large = artUrl(art, ArtSize.S1024) ?: return null
         val small = artUrl(art, ArtSize.S80) ?: return null
-        return Hero(key = item.uri, name = item.name, details = heroDetails(item), largeArt = large, smallArt = small)
+        return Hero(key = item.uri, name = item.name, details = heroDetails(item), largeArt = large, smallArt = small, quality = quality(item))
     }
 
     private suspend fun playlistFallback(playlist: MediaItem): MediaImage? {

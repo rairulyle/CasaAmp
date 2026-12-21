@@ -1,6 +1,9 @@
 package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.audio.FormatParts
+import com.skullpluggery.casaamp.core.audio.QualityLine
+import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -66,6 +69,17 @@ class FocusedItemTest {
         assertEquals("Quiet Hours@1024", hero.target.value?.largeArt)
         assertEquals("Quiet Hours@80", hero.target.value?.smallArt)
         assertEquals("Quiet Hours", hero.shownAfterReady()?.name)
+    }
+
+    @Test fun theHeroCarriesTheFocusedItemsListedQuality() = runTest {
+        val line = QualityLine(QualityTier.LOSSLESS, FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), "Dev Files")
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { if (it.mediaType == MediaType.ALBUM) line else null })
+        hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
+        settle()
+        assertEquals(line, hero.target.value?.quality)
+        hero.focused(item(MediaType.ARTIST, "The Example Band"))
+        settle()
+        assertNull(hero.target.value?.quality)
     }
 
     @Test fun fastMovementLoadsNothing() = runTest {

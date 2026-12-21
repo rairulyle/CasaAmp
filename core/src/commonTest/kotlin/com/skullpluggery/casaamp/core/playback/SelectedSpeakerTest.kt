@@ -806,6 +806,21 @@ class SelectedSpeakerTest {
         assertEquals("kitchen", speaker.selectedId())
     }
 
+    @Test fun theLatestMoveChosenWhileWaitingIsTheOnlyOneMade() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, Fixtures.KITCHEN, DEN)
+        queuesJson = "[]"
+        val speaker = speaker()
+        val first = launch { speaker.moveQueueTo("kitchen") }
+        runCurrent()
+        val second = launch { speaker.moveQueueTo("den") }
+        runCurrent()
+        event("queue_added", "living", Fixtures.PLAYING_QUEUE)
+        first.join(); second.join()
+        val transfer = sentArgs("player_queues/transfer").single()
+        assertEquals("living" to "den", transfer.string("source_queue_id") to transfer.string("target_queue_id"))
+        assertEquals("den", speaker.selectedId())
+    }
+
     @Test fun aMoveWhoseQueueNeverArrivesFailsAfterFiveSeconds() = runTest {
         queuesJson = "[]"
         val speaker = speaker()

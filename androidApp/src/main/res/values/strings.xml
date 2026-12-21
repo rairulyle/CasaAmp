@@ -216,7 +216,6 @@
     <string name="audio_path_out_of">/ 100</string>
     <string name="audio_path_why">Why not 100</string>
     <string name="audio_path_bit_perfect">Bit-perfect up to this speaker</string>
-    <string name="audio_path_delivered_bit_perfect">Music Assistant delivers it bit-perfect to this device</string>
     <string name="audio_path_delivered_bit_perfect_then">Music Assistant delivers it bit-perfect to this device, then %1$s</string>
     <string name="audio_path_after_not_detected">its output isn\'t detected</string>
     <string name="audio_path_after_resampled">its output resamples</string>

@@ -51,6 +51,8 @@ val CODE_LIFETIME: Duration = 10.minutes
 
 private const val BACKLOG = 8
 private const val DRAIN_BYTES = 16 * 1024
+const val DRAIN_MILLIS = 500
+private const val SWEEP_MILLIS = 250
 private val ipv4Literal = Regex("""\d{1,3}(\.\d{1,3}){3}""")
 private val headerName = Regex("""[!#$%&'*+.^_`|~0-9A-Za-z-]+""")
 private val digits = Regex("""\d{1,9}""")
@@ -61,6 +63,8 @@ private class Connection(val socket: Socket, val acceptedAt: Long) {
     val deadline = acceptedAt + CONNECTION_LIFETIME_MILLIS
 
     @Volatile var spoke = false
+
+    @Volatile var answered = false
 }
 
 private class Run(
@@ -83,9 +87,14 @@ private enum class Route { PAGE, TOKEN }
 
 /*
  * A deliberately small HTTP/1.1 listener, so nothing one device on the network does can hold it:
- * - at most MAX_CONNECTIONS sockets; when all are taken, a newcomer replaces a connection that has not sent a
- *   byte (a browser's spare connection, or a silent hold), and is closed at once if every one has spoken;
- * - every connection lives at most CONNECTION_LIFETIME_MILLIS from accept to close, whatever it sends;
+ * - at most MAX_CONNECTIONS sockets; when all are taken, a newcomer replaces the oldest connection that has
+ *   already been answered, else the oldest that has not sent a byte (a browser's spare connection, or a silent
+ *   hold); a connection still sending its request is never replaced, and the newcomer is closed at once if
+ *   every slot holds one. So a slot can be held without cost only while no one else wants it;
+ * - every connection lives at most CONNECTION_LIFETIME_MILLIS from accept to close, whatever it sends or
+ *   leaves unread: reads time out at the deadline, and the accept loop closes any socket past it, which also
+ *   ends a write the client never reads;
+ * - after its answer a connection waits at most DRAIN_MILLIS for the client to close;
  * - one request per connection, GET or POST only, a head of at most 8 KB and MAX_HEADERS lines, a POST body
  *   only with a Content-Length of at most 8 KB;
  * - when a run ends for any reason, every socket it accepted is closed.
@@ -140,14 +149,19 @@ class DeviceSignInServer(
     }
 
     private fun accept(current: Run) {
+        runCatching { current.listener.soTimeout = SWEEP_MILLIS }
         while (true) {
             val socket = try {
                 current.listener.accept()
+            } catch (_: SocketTimeoutException) {
+                sweep(current)
+                continue
             } catch (_: IOException) {
                 if (run === current) end(current, SignInPortal.Outcome.Expired, keep = null)
                 return
             }
             try {
+                sweep(current)
                 admit(current, socket)
             } catch (_: Throwable) {
                 runCatching { socket.close() }
@@ -155,12 +169,20 @@ class DeviceSignInServer(
         }
     }
 
+    private fun sweep(current: Run) {
+        val time = elapsed()
+        current.connections.filter { time > it.deadline }.forEach { runCatching { it.socket.close() } }
+    }
+
     private fun admit(current: Run, socket: Socket) {
         if (run !== current) return socket.close()
         if (current.connections.size >= MAX_CONNECTIONS) {
-            val silent = current.connections.filterNot { it.spoke }.minByOrNull { it.acceptedAt } ?: return socket.close()
-            current.connections -= silent
-            runCatching { silent.socket.close() }
+            val held = current.connections.toList()
+            val replaced = held.filter { it.answered }.minByOrNull { it.acceptedAt }
+                ?: held.filterNot { it.spoke }.minByOrNull { it.acceptedAt }
+                ?: return socket.close()
+            current.connections -= replaced
+            runCatching { replaced.socket.close() }
         }
         val connection = Connection(socket, elapsed())
         current.connections += connection
@@ -305,10 +327,10 @@ class DeviceSignInServer(
     }
 
     /*
-     * Settles what the answer decides (a spent code, a delivered token) before writing it, then waits, until the
-     * connection's own deadline at the latest, for the client to close: closing on bytes the client sent after its
-     * request would reset the connection and could lose the answer. A client that is still sending when the
-     * deadline comes has held its slot for nothing and pays one guess for it, when [current] is given.
+     * Settles what the answer decides (a spent code, a delivered token) before writing it, then waits, at most
+     * DRAIN_MILLIS and never past the deadline, for the client to close: closing on bytes the client sent after its
+     * request would reset the connection and could lose the answer. A client that is still sending when that
+     * wait ends has held its slot for nothing and pays one guess for it, when [current] is given.
      */
     private fun respond(
         connection: Connection,
@@ -326,6 +348,7 @@ class DeviceSignInServer(
                 write(body)
                 flush()
             }
+            connection.answered = true
             socket.shutdownOutput()
         } catch (_: IOException) {
             return
@@ -341,8 +364,9 @@ class DeviceSignInServer(
         return try {
             val input = socket.getInputStream()
             val buffer = ByteArray(1024)
+            val until = minOf(connection.deadline, elapsed() + DRAIN_MILLIS)
             while (drained <= DRAIN_BYTES) {
-                val left = connection.deadline - elapsed()
+                val left = until - elapsed()
                 if (left <= 0) return drained
                 socket.soTimeout = left.toInt()
                 val read = input.read(buffer)

@@ -196,7 +196,7 @@ fun MediaShelf(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
                 ShelfTitle(title)
                 titleAction?.invoke()
-                quality?.let { QualityMark(it) }
+                quality?.let { FittedQualityMark(it, style = CasaType.caption) }
             }
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {

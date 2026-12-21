@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -30,8 +31,6 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.QualityBadge
 
-private const val ROW_SHARE = 0.6f
-
 /* The server's provider names, read once per connection, for the quality shown in lists and the hero. */
 val LocalProviderNames = compositionLocalOf { ProviderNames.NONE }
 
@@ -41,8 +40,7 @@ fun QualityMark(
     modifier: Modifier = Modifier,
     style: TextStyle = CasaType.caption,
     color: Color = CasaTheme.colors.textSecondary,
-    short: Boolean = false,
-    withFormat: Boolean = true,
+    form: QualityForm = QualityForm(FormatLevel.FULL, withSource = true),
 ) {
     val strings = rememberStrings()
     Row(
@@ -51,91 +49,85 @@ fun QualityMark(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         line.tier?.let { QualityBadge(tier = it, label = stringResource(tierLabel(it))) }
-        if (withFormat) {
-            val text = qualityLineText(line, strings, short)
-            if (text.isNotEmpty()) Text(text = text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        val text = qualityFormText(line, form, strings)
+        if (text.isNotEmpty()) Text(text = text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-data class RowForm(val line: QualityLine, val withFormat: Boolean)
+/* A row shows its quality only under focus, so a list stays calm. */
+fun rowQualityShown(line: QualityLine?, focused: Boolean): Boolean = line != null && focused
 
-/* From the fullest to the shortest: the source name goes first, then the format, leaving the badge. */
-fun rowForms(line: QualityLine): List<RowForm> = listOfNotNull(
-    RowForm(line, withFormat = true),
-    RowForm(line.copy(sourceName = null), withFormat = true).takeIf { line.sourceName != null },
-    RowForm(line.copy(sourceName = null), withFormat = false).takeIf { line.tier != null },
-)
-
-fun fittingForm(widths: List<Int>, room: Int): Int? = widths.indexOfFirst { it <= room }.takeIf { it >= 0 }
-
-/* The first of `forms` that fits the room it is given, uncut; with none, the last cut to the room, or nothing. */
+/* The fullest form of the mark that fits the width it is given; with none, the shortest cut to that width. */
 @Composable
-private fun Fitted(forms: List<@Composable () -> Unit>, share: Float, cutLast: Boolean, modifier: Modifier = Modifier) {
-    Layout(content = { forms.forEach { it() } }, modifier = modifier) { measurables, constraints ->
+fun FittedQualityMark(line: QualityLine, style: TextStyle, from: FormatLevel = FormatLevel.FULL) {
+    val forms = qualityForms(line, from)
+    Layout(content = { forms.forEach { QualityMark(line, style = style, form = it) } }) { measurables, constraints ->
         val natural = measurables.map { it.measure(Constraints(maxHeight = constraints.maxHeight)) }
-        val room = if (constraints.hasBoundedWidth) (constraints.maxWidth * share).toInt() else Int.MAX_VALUE
-        val chosen = fittingForm(natural.map { it.width }, room)?.let(natural::get)
-            ?: measurables.last().takeIf { cutLast }?.measure(constraints.copy(minWidth = 0, maxWidth = room))
-        layout(chosen?.width ?: 0, chosen?.height ?: 0) { chosen?.place(0, 0) }
+        val room = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
+        val chosen = chooseForm(natural.map { it.width }, forms.map { it.withSource }, free = room, room = room)?.let(natural::get)
+            ?: measurables.last().measure(constraints.copy(minWidth = 0))
+        layout(chosen.width, chosen.height) { chosen.place(0, 0) }
     }
 }
 
 /*
- * A list row's text with, under focus, the row's quality at its right before the duration. The text is laid out the
- * same with focus and without, so it never moves or reflows: the quality is drawn over the end of the text's room, and
- * where the text reaches it, the text fades out under it. The quality takes at most 60% of the room, giving up its
- * source name, then its format, before any word is cut.
+ * A list row's title and details with, under focus, the row's quality at the right of the details line, before the
+ * duration. The text is laid out the same with focus and without, so neither the text nor the row moves: the title is
+ * never covered, and the details line fades out under the quality only where it reaches it. The quality takes the
+ * fullest form that fits beside the details; where none does, the shortest that still names the source.
  */
 @Composable
-fun RowText(line: QualityLine?, shown: Boolean, modifier: Modifier = Modifier, text: @Composable () -> Unit) {
+fun RowText(
+    line: QualityLine?,
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+    title: @Composable () -> Unit,
+    details: (@Composable () -> Unit)? = null,
+) {
+    val shown = rowQualityShown(line, focused)
     val cut = remember { mutableIntStateOf(Int.MAX_VALUE) }
     val fade = with(LocalDensity.current) { CasaSpace.large.toPx() }
     val gap = with(LocalDensity.current) { CasaSpace.medium.roundToPx() }
+    val forms = if (shown && line != null) qualityForms(line, FormatLevel.SHORT) else emptyList()
     Layout(
         modifier = modifier,
         content = {
-            Box(
-                modifier = Modifier
-                    .graphicsLayer { compositingStrategy = if (shown) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-                    .drawWithContent {
-                        drawContent()
-                        val end = cut.intValue.toFloat()
-                        if (end < size.width) {
-                            drawRect(
-                                brush = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = end - fade, endX = end),
-                                blendMode = BlendMode.DstOut,
-                            )
-                            drawRect(Color.Black, topLeft = Offset(end, 0f), blendMode = BlendMode.DstOut)
-                        }
-                    },
-            ) { text() }
-            if (line != null && shown) {
-                Fitted(
-                    forms = rowForms(line).map { form -> { QualityMark(form.line, short = true, withFormat = form.withFormat) } },
-                    share = ROW_SHARE,
-                    cutLast = false,
-                )
-            }
+            Box { title() }
+            Box(modifier = Modifier.fadedAt(cut, fade, shown)) { details?.invoke() }
+            if (line != null) forms.forEach { QualityMark(line, form = it) }
         },
     ) { measurables, constraints ->
-        val loose = constraints.copy(minWidth = 0)
-        val textPlaceable = measurables[0].measure(loose)
-        val quality = measurables.getOrNull(1)?.measure(loose.copy(minHeight = 0))
-        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else textPlaceable.width
-        val height = maxOf(textPlaceable.height, quality?.height ?: 0)
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val titleLine = measurables[0].measure(loose)
+        val detailsLine = measurables[1].measure(loose)
+        val marks = measurables.drop(2).map { it.measure(Constraints()) }
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else maxOf(titleLine.width, detailsLine.width)
+        val beside = if (detailsLine.height > 0) detailsLine else titleLine
+        val mark = chooseForm(marks.map { it.width }, forms.map { it.withSource }, width - beside.width - gap, width)?.let(marks::get)
+        val height = maxOf(titleLine.height + detailsLine.height, constraints.minHeight)
         layout(width, height) {
-            textPlaceable.place(0, (height - textPlaceable.height) / 2)
-            val start = quality?.takeIf { it.width > 0 }?.let { width - it.width }
-            cut.intValue = start?.let { (it - gap).coerceAtLeast(0) }?.takeIf { it < textPlaceable.width } ?: Int.MAX_VALUE
-            quality?.place(start ?: width, (height - quality.height) / 2)
+            val top = (height - titleLine.height - detailsLine.height) / 2
+            titleLine.place(0, top)
+            detailsLine.place(0, top + titleLine.height)
+            val start = mark?.let { width - it.width }
+            cut.intValue = start?.let { (it - gap).coerceAtLeast(0) }?.takeIf { detailsLine.width > it } ?: Int.MAX_VALUE
+            /* The badge is taller than the details line: it hangs from that line's top, clear of a long title. */
+            val markTop = if (beside === detailsLine) top + titleLine.height else top + (titleLine.height - (mark?.height ?: 0)) / 2
+            mark?.place(start ?: width, markTop)
         }
     }
 }
 
-/* Now playing's quality, which leaves out the source name where the whole line does not fit. */
-@Composable
-fun FittedQualityMark(line: QualityLine, style: TextStyle) {
-    val forms = listOfNotNull(line, line.copy(sourceName = null).takeIf { line.sourceName != null })
-    Fitted(forms = forms.map { form -> { QualityMark(form, style = style) } }, share = 1f, cutLast = true)
-}
+private fun Modifier.fadedAt(cut: MutableIntState, fade: Float, shown: Boolean): Modifier = this
+    .graphicsLayer { compositingStrategy = if (shown) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+    .drawWithContent {
+        drawContent()
+        val end = cut.intValue.toFloat()
+        if (end < size.width) {
+            drawRect(
+                brush = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = end - fade, endX = end),
+                blendMode = BlendMode.DstOut,
+            )
+            drawRect(Color.Black, topLeft = Offset(end, 0f), blendMode = BlendMode.DstOut)
+        }
+    }

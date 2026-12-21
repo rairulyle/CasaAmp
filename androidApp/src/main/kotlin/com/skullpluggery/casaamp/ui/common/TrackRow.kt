@@ -99,17 +99,8 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(text = track.name, style = CasaType.body, color = CasaTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (secondLine.isNotEmpty()) {
-                Text(
-                    text = secondLine,
-                    style = CasaType.caption,
-                    color = CasaTheme.colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            DetailsLine(text = secondLine, quality = quality)
         }
-        quality?.let { QualityMark(it) }
         if (track.duration > 0) {
             Text(text = formatTime(track.duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textTertiary)
         }

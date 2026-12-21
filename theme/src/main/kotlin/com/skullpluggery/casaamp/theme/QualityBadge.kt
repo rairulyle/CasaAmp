@@ -32,7 +32,7 @@ internal object QualityBadgeColors {
     val silverText = Color(0xFFE4E8EE)
 }
 
-private val badgeHeight = 24.dp
+val QualityBadgeHeight = 24.dp
 private val badgeShape = RoundedCornerShape(6.dp)
 private val glyphSize = 12.dp
 private val edgeWidth = 1.5.dp
@@ -47,7 +47,7 @@ fun QualityBadge(tier: QualityTier, label: String, modifier: Modifier = Modifier
     val ink = if (gold) QualityBadgeColors.goldText else QualityBadgeColors.silverText
     Row(
         modifier = modifier
-            .height(badgeHeight)
+            .height(QualityBadgeHeight)
             .then(if (gold) Modifier.background(QualityBadgeColors.goldFill, badgeShape) else Modifier)
             .border(edgeWidth, if (gold) QualityBadgeColors.goldEdge else QualityBadgeColors.silverEdge, badgeShape)
             .padding(horizontal = CasaSpace.small),

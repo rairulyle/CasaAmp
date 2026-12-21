@@ -11,14 +11,19 @@ private const val FEATURE_NAMESPACES = "http://xmlpull.org/v1/doc/features.html#
 
 /*
  * Bounds for a provider's svg icon, from the server's own 245 svg icons: at most 190 elements, 7 deep, 262,144
- * embedded png pixels (one 512 x 512 image), and a <style> of at most 396 characters holding at most 8 rules, each
- * a single class selector. AndroidSVG decodes an embedded png at full size, so 1024 a side and a million pixels in
- * all keep that at about 4 MB. Render work is bounded separately, by the canvas budget the icon is drawn under.
+ * embedded png pixels (one 512 x 512 image), and style sheets of at most 396 characters holding at most 8 rules,
+ * each a single class selector. A mask holds at most 7 elements and a clip path 2, a document refers to masks and
+ * clip paths at most twice, and the only dash pattern used is none. AndroidSVG redoes a mask's or clip path's work
+ * for every element that refers to it, and strokes a dash pattern into as many segments as it asks for, so these
+ * caps keep that multiplication small. AndroidSVG decodes an embedded png at full size, so 1024 a side and a
+ * million pixels in all keep that at about 4 MB.
  */
 internal const val MAX_SVG_ELEMENTS = 2_000
 internal const val MAX_SVG_DEPTH = 10
 internal const val MAX_STYLE_CHARS = 4_096
 internal const val MAX_STYLE_RULES = 64
+internal const val MAX_CONTAINER_DESCENDANTS = 16
+internal const val MAX_MASK_AND_CLIP_REFERENCES = 16
 internal const val MAX_EMBEDDED_PNG_SIDE = 1_024
 internal const val MAX_EMBEDDED_PIXELS = 1_024 * 1_024
 
@@ -28,6 +33,8 @@ private val referenceContainers = setOf("mask", "clippath")
 private val referringAttributes = setOf("mask", "clip-path")
 private val styleRule = Regex("""\s*([^{}]+)\{([^{}]*)\}""")
 private val simpleSelector = Regex("""(?:[A-Za-z][\w-]*|\*)?(?:[.#][A-Za-z_][\w-]*){0,3}""")
+private val dashProperty = Regex("""stroke-dasharray\s*:\s*([^;}]*)""", RegexOption.IGNORE_CASE)
+private val referenceProperty = Regex("""(?:^|[;\s{])(?:mask|clip-path)\s*:\s*([^;}]*)""", RegexOption.IGNORE_CASE)
 private val referringProperty = Regex("""(?:^|[;\s{])(?:mask|clip-path)\s*:""", RegexOption.IGNORE_CASE)
 private val bareSvg11Doctype =
     Regex("""\s*svg\s+PUBLIC\s+"-//W3C//DTD SVG 1\.1//EN"\s+"http://www\.w3\.org/Graphics/SVG/1\.1/DTD/svg11\.dtd"\s*""")
@@ -66,6 +73,10 @@ private class SvgWalk(private val parser: XmlPullParser) {
     private var styleDepth = -1
     private val styleText = StringBuilder()
     private val containerDepths = ArrayDeque<Int>()
+    private var containerDescendants = 0
+    private var references = 0
+    private var styleChars = 0
+    private var styleRules = 0
 
     fun run() {
         var token = parser.nextToken()
@@ -96,8 +107,12 @@ private class SvgWalk(private val parser: XmlPullParser) {
         if (inSvg && name == "style") styleDepth = parser.depth
         val isContainer = inSvg && name in referenceContainers
         if (isContainer && containerDepths.isNotEmpty()) refuse()
+        if (containerDepths.isNotEmpty() && ++containerDescendants > MAX_CONTAINER_DESCENDANTS) refuse()
         val insideContainer = isContainer || containerDepths.isNotEmpty()
-        if (isContainer) containerDepths.addLast(parser.depth)
+        if (isContainer) {
+            containerDepths.addLast(parser.depth)
+            containerDescendants = 0
+        }
         val isImage = inSvg && name == "image"
         (0 until parser.attributeCount).forEach { index ->
             val local = parser.getAttributeName(index)
@@ -106,11 +121,24 @@ private class SvgWalk(private val parser: XmlPullParser) {
             if (outsideUrl.containsMatchIn(value)) refuse()
             if (local == "style" && value.contains('\\')) refuse()
             if (insideContainer && (local in referringAttributes || local == "style" && referringProperty.containsMatchIn(value))) refuse()
+            if (local == "stroke-dasharray" && !isNone(value)) refuse()
+            if (local in referringAttributes && !isNone(value)) countReferences(1)
+            if (local == "style") {
+                if (dashProperty.findAll(value).any { !isNone(it.groupValues[1]) }) refuse()
+                countReferences(referenceProperty.findAll(value).count { !isNone(it.groupValues[1]) })
+            }
             if (local == "href") {
                 if (isImage) pixels += embeddedPngPixels(value) else if (!value.trim().startsWith("#")) refuse()
                 if (pixels > MAX_EMBEDDED_PIXELS) refuse()
             }
         }
+    }
+
+    private fun isNone(value: String) = value.trim().equals("none", ignoreCase = true)
+
+    private fun countReferences(count: Int) {
+        references += count
+        if (references > MAX_MASK_AND_CLIP_REFERENCES) refuse()
     }
 
     private fun endTag() {
@@ -122,15 +150,19 @@ private class SvgWalk(private val parser: XmlPullParser) {
         if (containerDepths.lastOrNull() == parser.depth) containerDepths.removeLast()
     }
 
-    /* The whole sheet as AndroidSVG joins it. Only rules of single compound selectors, as in every server icon, so
-       matching a rule never backtracks over ancestors; no at-rules, comments, escapes or outside urls, and no masks
-       or clip paths set from it, so it cannot chain them. */
+    /* The whole sheet as AndroidSVG joins it, its length and rules counted with every other sheet in the document.
+       Only rules of single compound selectors, as in every server icon, so matching a rule never backtracks over
+       ancestors; no at-rules, comments, escapes, outside urls or dash patterns, and no masks or clip paths set from
+       it, so it cannot chain them. */
     private fun checkStyleSheet(css: String) {
-        if (css.length > MAX_STYLE_CHARS) refuse()
+        styleChars += css.length
+        if (styleChars > MAX_STYLE_CHARS) refuse()
+        if (dashProperty.findAll(css).any { !isNone(it.groupValues[1]) }) refuse()
         if (css.contains('@') || css.contains('\\') || css.contains("/*") || outsideUrl.containsMatchIn(css)) refuse()
         if (referringProperty.containsMatchIn(css)) refuse()
         val rules = styleRule.findAll(css).toList()
-        if (rules.size > MAX_STYLE_RULES || styleRule.replace(css, "").isNotBlank()) refuse()
+        styleRules += rules.size
+        if (styleRules > MAX_STYLE_RULES || styleRule.replace(css, "").isNotBlank()) refuse()
         val selectors = rules.flatMap { it.groupValues[1].split(',') }.map(String::trim)
         if (selectors.any { it.isEmpty() || !simpleSelector.matches(it) }) refuse()
     }

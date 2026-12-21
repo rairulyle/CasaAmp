@@ -39,6 +39,7 @@ fun CasaIconButton(
     enabled: Boolean = true,
     tint: Color? = null,
     repeatIntervalMillis: Long? = null,
+    iconModifier: Modifier = Modifier,
 ) {
     val repeats = repeatIntervalMillis?.let { Modifier.repeatingClick(rememberKeyThrottle(it), onClick) } ?: Modifier
     Surface(
@@ -54,7 +55,7 @@ fun CasaIconButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = tint ?: LocalContentColor.current,
-            modifier = Modifier.size(iconSize).align(Alignment.Center),
+            modifier = iconModifier.size(iconSize).align(Alignment.Center),
         )
     }
 }

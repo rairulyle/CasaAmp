@@ -7,6 +7,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SignInError
@@ -21,7 +22,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class ConnectViewModel(private val session: MaSession) : ViewModel() {
+class ConnectViewModel(
+    private val session: MaSession,
+    serverSource: ServerSource,
+    confirmServer: suspend (DiscoveredServer) -> Boolean,
+) : ViewModel() {
     data class UiState(val signingIn: Boolean = false, val error: SignInError? = null)
 
     val address = TextFieldState()
@@ -30,6 +35,11 @@ class ConnectViewModel(private val session: MaSession) : ViewModel() {
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
+
+    private val picker = ServerPickerState(serverSource, confirmServer, viewModelScope)
+    val servers: StateFlow<ServerPickerState.Ui> = picker.ui
+
+    fun findServers() = picker.refresh()
 
     /* The texts as the app itself last set them, by clearing the password or filling in the prefill:
        those are not edits by the user and must not hide the error a sign-in may already have reported. */

@@ -27,3 +27,22 @@ Adapted code
     composeApp/src/commonMain/kotlin/io/music_assistant/client/data/model/server/EncryptedSendspinSupport.kt
     (same repository and commit as above, Apache License 2.0): the version
     thresholds 2.10.7, 2.10.14, 2.11.0b4 and 2.11.0b12 and the cases they select.
+
+This product includes code adapted from Mochy Music, by realidkroo:
+
+Mochy Music
+  Source: https://github.com/realidkroo/Mochy-Music
+  Commit: 7d1e6b389e4b89066a95dec6e2b887aba79a8320
+  Licence: GNU General Public License, version 3
+  Adapted, and changed for CasaAmp, for the turntable of vinyl mode. Each file
+  names what it took in its header. Nothing else from Mochy Music is used.
+  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Tonearm.kt
+    the tonearm's proportions and parts (counterweight, pivot block, sleeve,
+    tube, collar, headshell, finger lift), their metal finishes and shading, the
+    slab it stands on, and the stylus reach and angle that put the stylus on a
+    groove, from app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/
+    TurntableArt.kt, TurntableArm.kt and DiscCover.kt (the arm's size against
+    the record).
+  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Turntable.kt
+    the plinth's finish (a soft shadow of widening copies, a diagonal gradient
+    and an edge that catches the light), from drawArmBase in TurntableArt.kt.

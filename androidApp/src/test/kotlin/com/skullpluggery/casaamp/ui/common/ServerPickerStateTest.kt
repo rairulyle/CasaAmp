@@ -125,6 +125,16 @@ class ServerPickerStateTest {
     }
 
     @Test
+    fun searchedIsSetOnceAScanEnds() = runTest {
+        val picker = picker(FakeSource(emptyList()))
+        picker.refresh()
+        advanceTimeBy(4_000)
+        assertFalse(picker.ui.value.searched)
+        finishScans()
+        assertTrue(picker.ui.value.searched)
+    }
+
+    @Test
     fun aFailingSourceEndsTheScan() = runTest {
         val picker = picker(ServerSource { flow { delay(1_000); error("discovery failed") } })
         picker.refresh()

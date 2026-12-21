@@ -156,11 +156,14 @@ fun CasaAmpRoot() {
 private fun ConnectRoute() {
     val viewModel = koinViewModel<ConnectViewModel>()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val servers by viewModel.servers.collectAsStateWithLifecycle()
     ConnectScreen(
         address = viewModel.address,
         username = viewModel.username,
         password = viewModel.password,
         ui = ui,
+        servers = servers,
+        onFindServers = viewModel::findServers,
         onSignIn = viewModel::signIn,
     )
 }
@@ -492,6 +495,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
     val addressCheck by viewModel.addressCheck.collectAsStateWithLifecycle()
+    val servers by viewModel.servers.collectAsStateWithLifecycle()
     val speakerName by viewModel.speakerName.collectAsStateWithLifecycle()
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val openOnPlay by viewModel.openNowPlayingOnPlay.collectAsStateWithLifecycle()
@@ -503,6 +507,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
         SettingsActions(
             signOut = viewModel::signOut,
             changeAddress = viewModel::changeAddress,
+            findServers = viewModel::findServers,
             rename = viewModel::rename,
             chooseTheme = viewModel::chooseTheme,
             setOpenNowPlayingOnPlay = viewModel::setOpenNowPlayingOnPlay,
@@ -518,6 +523,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
             session = state,
             signingOut = signingOut,
             addressCheck = addressCheck,
+            servers = servers,
             speakerName = speakerName,
             themes = viewModel.themes,
             theme = theme,

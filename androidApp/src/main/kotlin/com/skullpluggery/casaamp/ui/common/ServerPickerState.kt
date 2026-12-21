@@ -29,7 +29,8 @@ class ServerPickerState(
     private val confirm: suspend (DiscoveredServer) -> Boolean,
     private val scope: CoroutineScope,
 ) {
-    data class Ui(val scanning: Boolean = false, val servers: List<DiscoveredServer> = emptyList()) {
+    /** `searched` once a scan has ended, so "none found" is never said before anyone looked. */
+    data class Ui(val scanning: Boolean = false, val servers: List<DiscoveredServer> = emptyList(), val searched: Boolean = false) {
         fun onlyServer(serverId: String?): Ui = copy(servers = servers.filter { it.serverId == serverId })
     }
 
@@ -62,7 +63,7 @@ class ServerPickerState(
                 throw e
             } catch (_: Exception) {
             }
-            lock.withLock { _ui.value = Ui(scanning = false, servers = found.sortedBy { it.name.lowercase() }) }
+            lock.withLock { _ui.value = Ui(scanning = false, servers = found.sortedBy { it.name.lowercase() }, searched = true) }
         }
     }
 }

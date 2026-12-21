@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.prefs.Preferences
+import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.ChangeAddressResult
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -22,6 +24,8 @@ class SettingsViewModel(
     private val preferences: Preferences,
     val speakerName: StateFlow<String>,
     private val renameSpeaker: (String) -> Boolean,
+    serverSource: ServerSource,
+    confirmServer: suspend (DiscoveredServer) -> Boolean,
 ) : ViewModel() {
     sealed interface AddressCheck {
         data object Idle : AddressCheck
@@ -36,6 +40,14 @@ class SettingsViewModel(
 
     private val _addressCheck = MutableStateFlow<AddressCheck>(AddressCheck.Idle)
     val addressCheck: StateFlow<AddressCheck> = _addressCheck.asStateFlow()
+
+    private val picker = ServerPickerState(serverSource, confirmServer, viewModelScope)
+
+    /* The stored token only works on the server that issued it, so another server is no choice here. */
+    val servers: StateFlow<ServerPickerState.Ui> = combine(picker.ui, session.state) { ui, state -> ui.onlyServer(state.serverId) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ServerPickerState.Ui())
+
+    fun findServers() = picker.refresh()
 
     val themes: List<ThemeSpec> = Themes.all
 
@@ -77,6 +89,13 @@ class SettingsViewModel(
             }
         }
     }
+
+    private val SessionState.serverId: String?
+        get() = when (this) {
+            is SessionState.Ready -> server.serverId
+            is SessionState.Connecting -> server?.serverId
+            is SessionState.SignedOut -> null
+        }
 
     fun signOut() {
         if (_signingOut.value) return

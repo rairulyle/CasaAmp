@@ -76,7 +76,7 @@ The fills of buttons, chips, the text field, skeleton placeholders and the top b
 ### Now-playing style
 
 - **`COVER`**: the large artwork fills the left of the screen at full height and fades into the backdrop to the right and the bottom. The title, details, progress bar and buttons sit over its lower part, and the lyrics take the right half. When there are no lyrics, or they are switched off, the artwork stands in the middle, fading away on both sides, with the details centred under it. A shade behind the title, as strong as the part of the artwork under it needs, keeps the secondary text at 4.5:1. Over an artwork backdrop the shade is black; over a tonal backdrop it has the backdrop's own colour at each height, so it melts into the gradient, and its strength is worked out against the lightest point of the gradient under the text.
-- **`VINYL`**: the artwork covers a record drawn in code, which turns at 33⅓ rpm while music plays, with a tonearm. The title, details, progress bar and buttons sit in the right column, with the lyrics between the title and the progress bar, smaller than in `COVER` and hidden while the buttons show. Without lyrics the title moves to the middle of the column while the buttons are hidden.
+- **`VINYL`**: the artwork covers a record drawn in code, which turns once every five seconds while music plays (slower than a real record, which looked too fast on a TV), with a tonearm. The title, details, progress bar and buttons sit in the right column, with the lyrics between the title and the progress bar, smaller than in `COVER` and hidden while the buttons show. Without lyrics the title moves to the middle of the column while the buttons are hidden.
 
 ### Shapes
 

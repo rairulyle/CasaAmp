@@ -46,7 +46,7 @@ private val stylus = Offset(0.84f, 0.72f)
 private const val ARM_OFF_DEGREES = -22f
 private const val ARM_SWING_MILLIS = 700
 private const val SPIN_EASE_MILLIS = 600
-private const val DEGREES_PER_SECOND = 200f
+private const val SECONDS_PER_TURN = 5f
 private const val NANOS_PER_SECOND = 1_000_000_000f
 private const val GROOVES = 72
 private const val GROOVE_SEED = 33
@@ -73,7 +73,7 @@ private val metalShadow = Color(0xFF7C7C84)
 private val metalDark = Color(0xFF26262B)
 
 internal fun advanceRecordAngle(angle: Float, elapsedNanos: Long, speed: Float): Float =
-    (angle + elapsedNanos / NANOS_PER_SECOND * DEGREES_PER_SECOND * speed) % 360f
+    (angle + elapsedNanos / NANOS_PER_SECOND / SECONDS_PER_TURN * 360f * speed) % 360f
 
 @Composable
 internal fun VinylRecord(artUrl: String?, spinning: Boolean, modifier: Modifier = Modifier) {

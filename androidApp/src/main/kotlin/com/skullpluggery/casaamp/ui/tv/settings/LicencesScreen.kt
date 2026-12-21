@@ -37,6 +37,7 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.scrollEdges
@@ -70,6 +71,7 @@ fun LicencesScreen(paragraphs: List<String>) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val motion = LocalEffects.current.motion
+    ReportScroll(listState)
     LazyColumn(
         state = listState,
         modifier = Modifier

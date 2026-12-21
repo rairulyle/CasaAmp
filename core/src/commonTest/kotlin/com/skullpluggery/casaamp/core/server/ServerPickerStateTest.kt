@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ServerPickerStateTest {
-    private fun server(id: String, name: String = id, host: String = "192.168.1.20") =
+    private fun server(id: String, name: String = id, host: String = "192.0.2.20") =
         DiscoveredServer(serverId = id, name = name, baseUrl = "http://$host:8095", version = "2.10.16")
 
     /* Each scan announces its servers one second apart, then ends after five seconds, as NsdManager's does. */
@@ -66,11 +66,11 @@ class ServerPickerStateTest {
 
     @Test
     fun duplicatesByServerIdAreMerged() = runTest {
-        val picker = picker(FakeSource(listOf(server("a", host = "192.168.1.20"), server("a", host = "192.168.1.21"), server("b"))))
+        val picker = picker(FakeSource(listOf(server("a", host = "192.0.2.20"), server("a", host = "192.0.2.21"), server("b"))))
         picker.refresh()
         finishScans()
         assertEquals(listOf("a", "b"), picker.ui.value.servers.map { it.serverId })
-        assertEquals("http://192.168.1.20:8095", picker.ui.value.servers.first().baseUrl)
+        assertEquals("http://192.0.2.20:8095", picker.ui.value.servers.first().baseUrl)
     }
 
     @Test

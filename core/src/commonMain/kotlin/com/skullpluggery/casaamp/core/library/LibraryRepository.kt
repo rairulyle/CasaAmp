@@ -60,6 +60,7 @@ private data class RecommendationFolder(
 )
 
 private const val INVALID_DATA = 3
+private const val LIBRARY = "library"
 
 private val handledTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO)
 
@@ -149,22 +150,34 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         return artistTracksOf(top, if (top.isEmpty()) artistTracks(itemId, provider) else emptyList())
     }
 
-    /* The artist's albums as Music Assistant's own pages list them: the library's (`artist_albums` of the item), then
-       each provider the artist is mapped to (`artist_albums` of that mapping), which includes albums not in the
-       library. The library call does not wait for `mappings`. A provider that fails is left out, as the server
-       leaves out a provider that fails its top tracks. */
-    suspend fun artistReleases(itemId: String, provider: String, mappings: suspend () -> List<ProviderMapping>): List<MediaItem> =
-        coroutineScope {
-            val library = async { artistAlbums(itemId, provider) }
-            val providers = mappings()
-                .filter { it.providerInstance != provider }
-                .distinctBy { it.providerInstance }
-                .map { mapping -> async { providerAlbums(mapping) } }
-            mergeArtistAlbums(library.await(), providers.awaitAll())
-        }
+    /* The artist's albums as Music Assistant's own pages list them: the library's (`artist_albums` of the library
+       item), then each provider the artist is mapped to that can list them (`artist_albums` of that mapping),
+       which includes albums not in the library. `artist` gives the full artist, whose mappings name the providers;
+       the item's own listing does not wait for it. An artist opened from a provider item comes back as its library
+       item when it is in the library: its library listing is read too. A provider that fails is left out, as the
+       server leaves out a provider that fails its top tracks. */
+    suspend fun artistReleases(
+        itemId: String,
+        provider: String,
+        artist: suspend () -> MediaItem?,
+        listsArtistAlbums: (String) -> Boolean = { true },
+    ): List<MediaItem> = coroutineScope {
+        val own = async { artistAlbums(itemId, provider) }
+        val full = artist()
+        val libraryId = full?.takeIf { provider != LIBRARY && it.provider == LIBRARY }?.itemId
+        val library = libraryId?.let { id -> async { optional { artistAlbums(id, LIBRARY) } } }
+        val providers = full?.providerMappings.orEmpty()
+            .filter { it.providerInstance != provider && it.providerDomain != provider && listsArtistAlbums(it.providerInstance) }
+            .distinctBy { it.providerInstance }
+            .map { mapping -> async { optional { artistAlbums(mapping.itemId, mapping.providerInstance) } } }
+        val ownAlbums = own.await()
+        val libraryAlbums = if (provider == LIBRARY) ownAlbums else library?.await().orEmpty()
+        val ownListing = if (provider == LIBRARY) emptyList() else listOf(ownAlbums)
+        mergeArtistAlbums(libraryAlbums, ownListing + providers.awaitAll())
+    }
 
-    private suspend fun providerAlbums(mapping: ProviderMapping): List<MediaItem> = try {
-        artistAlbums(mapping.itemId, mapping.providerInstance)
+    private suspend fun optional(listing: suspend () -> List<MediaItem>): List<MediaItem> = try {
+        listing()
     } catch (_: MaException) {
         emptyList()
     }

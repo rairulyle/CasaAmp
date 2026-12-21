@@ -14,12 +14,19 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private fun provider(instanceId: String, domain: String, name: String, type: String = "music", streaming: Boolean? = true) =
-    """{"type":"$type","domain":"$domain","name":"$name","instance_id":"$instanceId",""" +
-        """"supported_features":["search"],"available":true,"is_streaming_provider":$streaming,"lookup_key":"$instanceId"}"""
+private fun provider(
+    instanceId: String,
+    domain: String,
+    name: String,
+    type: String = "music",
+    streaming: Boolean? = true,
+    features: List<String> = listOf("search"),
+) = """{"type":"$type","domain":"$domain","name":"$name","instance_id":"$instanceId",""" +
+    """"supported_features":${features.joinToString(",", "[", "]") { "\"$it\"" }},"available":true,"is_streaming_provider":$streaming,""" +
+    """"lookup_key":"$instanceId"}"""
 
 private val PROVIDERS = listOf(
-    provider("qobuz--a1", "qobuz", "Qobuz"),
+    provider("qobuz--a1", "qobuz", "Qobuz", features = listOf("search", "artist_albums")),
     provider("filesystem_local--x", "filesystem_local", "My Music"),
     provider("tidal--1", "tidal", "Tidal [Lyle]"),
     provider("tidal--2", "tidal", "Tidal [Guest]"),
@@ -59,6 +66,17 @@ class ProvidersRepositoryTest {
         assertEquals(true, names.isNonStreaming("sendspin"))
         assertEquals(false, names.isNonStreaming("qobuz--a1"))
         assertEquals(false, names.isNonStreaming("unknown--x"))
+    }
+
+    @Test fun knowsWhichProvidersListAnArtistsAlbums() = runTest {
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        val names = repository.names.value
+        assertEquals(true, names.listsArtistAlbums("qobuz--a1"))
+        assertEquals(false, names.listsArtistAlbums("filesystem_local--x"))
+        assertEquals(false, names.listsArtistAlbums("unknown--x"))
+        assertEquals(true, ProviderNames.NONE.listsArtistAlbums("filesystem_local--x"))
     }
 
     @Test fun unknownOrAmbiguousGivesNull() = runTest {

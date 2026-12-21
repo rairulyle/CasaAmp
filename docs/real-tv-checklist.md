@@ -98,7 +98,7 @@ Do this before any Home press, with the music playing.
 3. Seek forward and back with the progress bar or the media keys. Expected: the badge stays and keeps the same values.
 4. In Music Assistant's web UI, open this TV player's now-playing details. Expected: a FLAC stream at 44.1 or 48 kHz, never a higher rate. Failure: another codec, which means the server did not take the TV's lossless-first format list.
 5. Failure, badge: no badge while sound plays (the decoder was not reported), or the badge vanishes after a seek.
-6. **If 24-bit audio is wrong** (noise or distortion on 24-bit albums only, while 16-bit albums play fine): force 16-bit for the rest of the session. In `androidApp/src/main/kotlin/com/skullpluggery/casaamp/playback/SpeakerConfig.kt`, change `HI_RES_MIN_SDK` from `31` to `99`, then run `./gradlew :androidApp:installDebug` (an update install: the app's data and the TV's identity are kept). Reopen the app and play again. Write down that you did. Plan 5 adds a setting for this.
+6. **If 24-bit audio is wrong** (noise or distortion on 24-bit albums only, while 16-bit albums play fine): force 16-bit for the rest of the session. In `androidApp/src/main/kotlin/com/skullpluggery/casaamp/playback/SpeakerConfig.kt`, change `HI_RES_MIN_SDK` from `31` to `99`, then run `./gradlew :androidApp:installDebug` (an update install: the app's data and the TV's identity are kept). Reopen the app and play again. Write down that you did. There is no setting for this: with "Match this device's audio output" on in Settings, a 16-bit output already gets 16-bit music.
 
 ## 9. A 44.1 kHz album then a 48 kHz one in one queue
 

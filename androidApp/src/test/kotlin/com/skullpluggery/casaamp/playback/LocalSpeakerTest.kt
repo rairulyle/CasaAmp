@@ -353,6 +353,20 @@ class LocalSpeakerTest {
     }
 
     @Test
+    fun checkingAConnectedSpeakerThatIsNotListedDoesNotRestartIt() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        val config = assertNotNull(h.config)
+        h.player.connect()
+        advanceTimeBy(9_000)
+        assertEquals(LocalSpeakerStatus.Unavailable(R.string.speaker_not_listed), h.speaker.status.value)
+        h.speaker.checkConnection()
+        advanceUntilIdle()
+        assertEquals(listOf(null, config), h.player.history)
+        assertEquals(1, h.player.checks)
+    }
+
+    @Test
     fun aRestartInterruptedByANewSessionStillRestarts() = test { h ->
         h.player.disableDelayMs = 500
         h.speaker.setWanted(true)

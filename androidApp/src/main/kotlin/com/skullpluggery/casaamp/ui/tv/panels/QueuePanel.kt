@@ -4,13 +4,16 @@ import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -47,9 +50,13 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.playback.QueueList
+import com.skullpluggery.casaamp.core.theme.ThemeSpec
+import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -60,7 +67,9 @@ import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.RowText
+import com.skullpluggery.casaamp.ui.common.SourcePreviewFrame
 import com.skullpluggery.casaamp.ui.common.formatTime
+import com.skullpluggery.casaamp.ui.common.previewSourceInstances
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -392,3 +401,34 @@ private fun QueuePanelLoadingPreview() = QueuePanelPreview(queue = null)
 @Composable
 private fun QueuePanelFailedPreview() =
     QueuePanelPreview(QueueList(queueId = "living", items = emptyList(), total = 14, currentItemId = null, failed = true))
+
+@Composable
+private fun QueueRowSourcesPreview(spec: ThemeSpec) {
+    SourcePreviewFrame(spec) {
+        Column(modifier = Modifier.width(panelPreviewWidth), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+            previewSourceInstances.forEachIndexed { index, instance ->
+                val item = previewItems[index].let { queued ->
+                    queued.copy(
+                        mediaItem = queued.mediaItem?.copy(
+                            providerMappings = listOf(ProviderMapping("p$index", instance.substringBefore("--"), instance, true, null, AudioFormat("flac", 96_000, 24))),
+                        ),
+                    )
+                }
+                Box(modifier = Modifier.height(rowPreviewHeight).background(CasaTheme.colors.fillFocused, CasaTheme.shapes.card)) {
+                    QueueRowContent(item = item, artUrl = null, placement = Placement.Upcoming, focused = true)
+                }
+            }
+        }
+    }
+}
+
+private val panelPreviewWidth = 560.dp
+private val rowPreviewHeight = 72.dp
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun QueueRowSourcesDynamicPreview() = QueueRowSourcesPreview(Themes.dynamic)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun QueueRowSourcesVinylPreview() = QueueRowSourcesPreview(Themes.vinyl)

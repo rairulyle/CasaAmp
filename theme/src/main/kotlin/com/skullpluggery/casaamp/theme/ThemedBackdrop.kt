@@ -132,10 +132,13 @@ internal class BackdropState {
     }
 }
 
+private const val MAX_SET_ASIDE = 3
+private const val FAINTEST_SET_ASIDE = 0.02f
+
 internal val LocalBackdrop = staticCompositionLocalOf { BackdropState() }
 
-/* At most two values are alive: the one fading in and the one under it, and with `fadeOut` a third, the one a
-   change mid-fade set aside, fading out from where it was. A change during a fade keeps whichever of the two
+/* At most two values are alive: the one fading in and the one under it, and with `fadeOut` those that changes
+   mid-fade set aside, each fading out from where it was. A change during a fade keeps whichever of the two
    shows more. `begin` puts the next value on top at once, still invisible, so a caller can
    time it with other changes of the same frame; `run` then fades it in. An opaque value stays whole under the
    one fading in; with `fadeOut` (values with transparent parts, of different shapes) it fades out meanwhile, or
@@ -149,8 +152,7 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
     var fade by mutableFloatStateOf(1f)
         private set
     private var belowStrength by mutableFloatStateOf(1f)
-    private var setAside by mutableStateOf<T?>(null)
-    private var setAsideStrength by mutableFloatStateOf(0f)
+    private var setAside by mutableStateOf<List<Pair<T, Float>>>(emptyList())
 
     /* Returns whether `run` has a fade to do. The first value shows at once, unless `fromNothing`. */
     fun begin(next: T, crossfade: Boolean, fromNothing: Boolean = false): Boolean {
@@ -160,7 +162,7 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
             above = next
             fade = 1f
             belowStrength = 1f
-            setAside = null
+            setAside = emptyList()
             return false
         }
         if (fade >= 0.5f) {
@@ -188,15 +190,19 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
                 below = null
                 fade = 1f
                 belowStrength = 1f
-                setAside = null
+                setAside = emptyList()
             }
         }
     }
 
-    /* A third change mid-fade drops the value set aside by the second, by then mostly faded. */
+    /* Each value set aside before goes on from the strength it shows now. One too faint to see is let go; past
+       the cap (changes faster than a fade, which the callers do not make) the faintest is. */
     private fun putAside(value: T?, strength: Float) {
-        setAside = value?.takeIf { fadeOut && strength > 0f }
-        setAsideStrength = strength
+        if (!fadeOut) return
+        val carried = setAside.map { (old, oldStrength) -> old to oldStrength * (1 - fade) }
+        val kept = (carried + listOfNotNull(value?.let { it to strength })).filter { it.second >= FAINTEST_SET_ASIDE }
+        val faintest = kept.sortedBy { it.second }.take((kept.size - MAX_SET_ASIDE).coerceAtLeast(0))
+        setAside = kept - faintest.toSet()
     }
 
     suspend fun show(next: T, crossfade: Boolean) {
@@ -216,7 +222,7 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
         above = null
         fade = 1f
         belowStrength = 1f
-        setAside = null
+        setAside = emptyList()
     }
 
     /* With `fadeOut` the value under fades from the strength it had when the next one began, so a change mid-fade
@@ -226,7 +232,7 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
     private fun aboveStrength() = if (below != null || fade < 1f) fade else 1f
 
     inline fun forEachShown(draw: (T, Float) -> Unit) {
-        setAside?.let { draw(it, setAsideStrength * (1 - fade)) }
+        setAside.forEach { (value, strength) -> draw(value, strength * (1 - fade)) }
         below?.let { draw(it, belowAlpha()) }
         above?.let { draw(it, aboveStrength()) }
     }

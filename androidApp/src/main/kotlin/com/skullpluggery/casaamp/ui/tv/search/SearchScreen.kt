@@ -174,6 +174,7 @@ fun SearchScreen(
                             onItem(item)
                         },
                         cardWidth = searchCardWidth,
+                        showsFocusedQuality = true,
                         modifier = memory.child(shelf.key, restoreKey)
                             .onFocusChanged { if (it.hasFocus) lastArea = SearchArea.Results }
                             .graphicsLayer { this.alpha = alpha }

@@ -45,8 +45,8 @@ fun QualityMark(
     }
 }
 
-/* A row's second line. Under focus it ends with the row's quality; it is as tall as a badge either way, so the
-   row does not move when the quality appears. */
+/* A row's second line. Under focus it ends with the row's quality, which keeps its room in a narrow row; the line
+   is as tall as a badge either way, so the row does not move when the quality appears. */
 @Composable
 fun DetailsLine(text: String, quality: QualityLine?, color: Color = CasaTheme.colors.textSecondary) {
     Row(

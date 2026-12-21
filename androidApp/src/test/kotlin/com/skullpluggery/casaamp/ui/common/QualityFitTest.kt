@@ -3,12 +3,13 @@ package com.skullpluggery.casaamp.ui.common
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
+import com.skullpluggery.casaamp.core.providers.ProviderSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private val hiRes = QualityLine(QualityTier.HI_RES, FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000), "Qobuz")
-private val lossy = QualityLine(null, FormatParts("OGG", lossless = false, bitRate = 320), "Spotify")
+private val hiRes = QualityLine(QualityTier.HI_RES, FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000), ProviderSource("Qobuz", null))
+private val lossy = QualityLine(null, FormatParts("OGG", lossless = false, bitRate = 320), ProviderSource("Spotify", null))
 
 private fun texts(line: QualityLine, from: FormatLevel) = qualityForms(line, from).map { qualityFormText(line, it, EnglishStrings) }
 
@@ -33,7 +34,7 @@ class QualityFitTest {
     }
 
     @Test fun withoutASourceNameOnlyTheFormatShortens() {
-        val unnamed = hiRes.copy(sourceName = null)
+        val unnamed = hiRes.copy(source = null)
         assertEquals(listOf("FLAC · 24-bit · 96\u00A0kHz", "24-bit · 96\u00A0kHz", ""), texts(unnamed, FormatLevel.FULL))
     }
 

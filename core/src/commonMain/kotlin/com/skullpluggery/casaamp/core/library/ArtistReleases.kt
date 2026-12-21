@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.library
 
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.providers.ProviderNames
+import com.skullpluggery.casaamp.core.providers.ProviderSource
 
 const val POPULAR_TRACK_LIMIT = 10
 
@@ -34,9 +35,9 @@ fun releaseSections(albums: List<MediaItem>, sort: AlbumSort): List<ReleaseSecti
     return ReleaseKind.entries.mapNotNull { kind -> byKind[kind]?.let { ReleaseSection(kind, it.sortedFor(sort)) } }
 }
 
-/* A release a provider lists that is not in the library is told apart by its source's name. */
-fun releaseSourceOf(release: MediaItem, providers: ProviderNames): String? =
-    release.provider.takeIf { it != LIBRARY }?.let(providers::nameOf)
+/* A release a provider lists that is not in the library is told apart by its source. */
+fun releaseSourceOf(release: MediaItem, providers: ProviderNames): ProviderSource? =
+    release.provider.takeIf { it != LIBRARY }?.let(providers::sourceOf)
 
 /* The library's albums, then each provider's that are not already shown. A provider album is the library's when
    a library album maps to it (how the server resolves a provider item to its library item); across providers two

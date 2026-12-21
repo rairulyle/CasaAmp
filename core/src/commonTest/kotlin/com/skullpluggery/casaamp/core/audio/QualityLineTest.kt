@@ -7,7 +7,10 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.OutputDetails
 import com.skullpluggery.casaamp.core.model.ProviderMapping
+import com.skullpluggery.casaamp.core.providers.ProviderIconRef
+import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
 import com.skullpluggery.casaamp.core.providers.ProviderNames
+import com.skullpluggery.casaamp.core.providers.ProviderSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -16,6 +19,8 @@ private val PROVIDERS = ProviderNames(
     mapOf("qobuz--a1" to "Qobuz", "spotify--s" to "Spotify", "filesystem_local--x" to "My Music", "plex--p" to "Plex"),
     mapOf("qobuz" to "Qobuz", "spotify" to "Spotify", "tidal" to "Tidal"),
     nonStreaming = setOf("plex--p", "filesystem_local--x"),
+    domains = mapOf("qobuz--a1" to "qobuz", "spotify--s" to "spotify", "filesystem_local--x" to "filesystem_local", "plex--p" to "plex"),
+    iconVariants = mapOf("qobuz" to setOf(ProviderIconVariant.MONOCHROME, ProviderIconVariant.DEFAULT), "spotify" to setOf(ProviderIconVariant.DEFAULT)),
 )
 private val OGG_320 = AudioFormat("ogg", 44100, 16, bitRate = 320)
 
@@ -45,7 +50,7 @@ class QualityLineTest {
         val line = qualityLineOf(playing, "living", "living", null, PROVIDERS)!!
         assertEquals(QualityTier.LOSSLESS, line.tier)
         assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), line.format)
-        assertEquals("Spotify", line.sourceName)
+        assertEquals("Spotify", line.source?.name)
     }
 
     @Test fun theTierIsTheServersRatingOfThisSpeakersPath() {
@@ -140,8 +145,17 @@ class QualityLineTest {
     }
 
     @Test fun theSourceNameIsTheServersOrNothing() {
-        assertEquals("Qobuz", qualityLineOf(stream(), "living", "living", null, PROVIDERS)!!.sourceName)
-        assertNull(qualityLineOf(stream().copy(provider = "deezer--d"), "living", "living", null, PROVIDERS)!!.sourceName)
+        assertEquals("Qobuz", qualityLineOf(stream(), "living", "living", null, PROVIDERS)!!.source?.name)
+        assertNull(qualityLineOf(stream().copy(provider = "deezer--d"), "living", "living", null, PROVIDERS)!!.source?.name)
+    }
+
+    @Test fun theSourceCarriesTheIconToFetchForItsProvider() {
+        val qobuz = ProviderSource("Qobuz", ProviderIconRef("qobuz", ProviderIconVariant.MONOCHROME))
+        assertEquals(qobuz, qualityLineOf(stream(), "living", "living", null, PROVIDERS)!!.source)
+        assertEquals(qobuz, listed(FLAC_16_44)!!.source)
+        val spotify = listedQualityOf(track(mapping(OGG_320, instance = "spotify--s")), PROVIDERS)!!.source
+        assertEquals(ProviderSource("Spotify", ProviderIconRef("spotify", ProviderIconVariant.DEFAULT)), spotify)
+        assertEquals(ProviderSource("Plex", null), listedQualityOf(track(mapping(FLAC_16_44, instance = "plex--p")), PROVIDERS)!!.source)
     }
 
     @Test fun nothingToSayGivesNoLine() {
@@ -183,22 +197,22 @@ class QualityLineTest {
         val both = track(mapping(OGG_320, instance = "spotify--s"), mapping(FLAC_24_96))
         val best = listedQualityOf(both, PROVIDERS)!!
         assertEquals(QualityTier.HI_RES, best.tier)
-        assertEquals("Qobuz", best.sourceName)
+        assertEquals("Qobuz", best.source?.name)
 
         val local = mapping(FLAC_16_44, instance = "filesystem_local--x", domain = "filesystem_local")
-        assertEquals("My Music", listedQualityOf(track(mapping(FLAC_16_44), local), PROVIDERS)!!.sourceName)
+        assertEquals("My Music", listedQualityOf(track(mapping(FLAC_16_44), local), PROVIDERS)!!.source?.name)
         val inLibrary = mapping(FLAC_16_44, instance = "tidal--t", inLibrary = true)
-        assertEquals("Tidal", listedQualityOf(track(mapping(FLAC_16_44), inLibrary), PROVIDERS)!!.sourceName)
-        assertEquals("Qobuz", listedQualityOf(track(mapping(FLAC_16_44), mapping(FLAC_16_44, instance = "tidal--t")), PROVIDERS)!!.sourceName)
+        assertEquals("Tidal", listedQualityOf(track(mapping(FLAC_16_44), inLibrary), PROVIDERS)!!.source?.name)
+        assertEquals("Qobuz", listedQualityOf(track(mapping(FLAC_16_44), mapping(FLAC_16_44, instance = "tidal--t")), PROVIDERS)!!.source?.name)
 
         val plex = mapping(FLAC_16_44, instance = "plex--p")
-        assertEquals("Plex", listedQualityOf(track(mapping(FLAC_16_44), plex), PROVIDERS)!!.sourceName)
+        assertEquals("Plex", listedQualityOf(track(mapping(FLAC_16_44), plex), PROVIDERS)!!.source?.name)
         val localFiles = mapping(FLAC_16_44, instance = "filesystem_local--x", domain = "filesystem_local")
         val plexInLibrary = mapping(FLAC_16_44, instance = "plex--p", inLibrary = true)
-        assertEquals("Plex", listedQualityOf(track(plexInLibrary, localFiles), PROVIDERS)!!.sourceName)
+        assertEquals("Plex", listedQualityOf(track(plexInLibrary, localFiles), PROVIDERS)!!.source?.name)
 
         val unavailable = track(mapping(FLAC_24_96, available = false), mapping(OGG_320, instance = "spotify--s"))
-        assertEquals("Spotify", listedQualityOf(unavailable, PROVIDERS)!!.sourceName)
+        assertEquals("Spotify", listedQualityOf(unavailable, PROVIDERS)!!.source?.name)
     }
 
     @Test fun itemsWithoutUsableDataGiveNothing() {
@@ -211,6 +225,6 @@ class QualityLineTest {
     @Test fun aListedSourceWithoutAKnownNameStillRates() {
         val quality = listedQualityOf(track(mapping(FLAC_16_44, instance = "deezer--d")), PROVIDERS)!!
         assertEquals(QualityTier.LOSSLESS, quality.tier)
-        assertNull(quality.sourceName)
+        assertNull(quality.source?.name)
     }
 }

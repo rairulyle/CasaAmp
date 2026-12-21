@@ -98,20 +98,15 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
         } else {
             Artwork(url = artUrl, modifier = Modifier.size(leadSize), shape = CasaTheme.shapes.card)
         }
-        RowText(line = quality, shown = focused, modifier = Modifier.weight(1f)) {
-            Column {
-                Text(text = track.name, style = CasaType.body, color = CasaTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (secondLine.isNotEmpty()) {
-                    Text(
-                        text = secondLine,
-                        style = CasaType.caption,
-                        color = CasaTheme.colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+        RowText(
+            line = quality,
+            focused = focused,
+            modifier = Modifier.weight(1f),
+            title = { Text(text = track.name, style = CasaType.body, color = CasaTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            details = secondLine.takeIf { it.isNotEmpty() }?.let { line ->
+                { Text(text = line, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            },
+        )
         if (track.duration > 0) {
             Text(text = formatTime(track.duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textTertiary)
         }

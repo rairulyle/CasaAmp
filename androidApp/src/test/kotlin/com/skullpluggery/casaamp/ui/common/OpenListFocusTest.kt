@@ -1,10 +1,10 @@
-package com.skullpluggery.casaamp.ui.tv.settings
+package com.skullpluggery.casaamp.ui.common
 
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class ThemeListFocusTest {
+class OpenListFocusTest {
     @Test
     fun closesOnlyAfterFocusWasInsideAndLeft() {
         assertFalse(closesOnFocusChange(hadFocus = false, hasFocus = false))

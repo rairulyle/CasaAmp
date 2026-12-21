@@ -30,9 +30,9 @@ import com.skullpluggery.casaamp.core.library.AlbumSort
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
-import com.skullpluggery.casaamp.ui.tv.settings.closesOnFocusChange
 
 @StringRes
 internal fun labelOf(sort: AlbumSort): Int = when (sort) {

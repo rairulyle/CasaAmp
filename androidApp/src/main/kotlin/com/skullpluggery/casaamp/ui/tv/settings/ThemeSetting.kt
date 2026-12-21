@@ -47,6 +47,7 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
@@ -60,9 +61,6 @@ private val themeDescriptions = mapOf(
 
 @StringRes
 internal fun themeDescription(id: String): Int? = themeDescriptions[id]
-
-/* The group's first focus callback, on attach, reports no focus: only a loss after focus was inside closes the list. */
-internal fun closesOnFocusChange(hadFocus: Boolean, hasFocus: Boolean): Boolean = hadFocus && !hasFocus
 
 @Composable
 fun ThemeSetting(

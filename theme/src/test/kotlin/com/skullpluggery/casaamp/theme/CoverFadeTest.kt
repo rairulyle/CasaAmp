@@ -56,8 +56,9 @@ class CoverFadeTest {
        placement and fade. */
     private fun heroOnScreen(x: Float, y: Float, imageWidth: Float, imageHeight: Float, width: Float = 1920f, height: Float = 1080f): Float {
         val boxWidth = width * HERO_WIDTH
-        val placed = heroPlacement(imageWidth, imageHeight, boxWidth, height * HERO_HEIGHT)
-        return heroAlphaAcross(x - (width - boxWidth), placed) * heroAlphaDown(y, placed)
+        val boxHeight = height * HERO_HEIGHT
+        val placed = heroPlacement(imageWidth, imageHeight, boxWidth, boxHeight)
+        return heroAlphaAcross(x - (width - boxWidth), placed) * heroAlphaDown(y, placed, boxHeight)
     }
 
     @Test
@@ -76,18 +77,18 @@ class CoverFadeTest {
         assertEquals(0.5f, heroAlphaAcross(placed.left + 0.2f * placed.width, placed), 1e-5f)
         assertEquals(1f, heroAlphaAcross(placed.left + placed.width, placed))
         assertEquals(0f, heroAlphaAcross(placed.left - 1f, placed))
-        assertEquals(1f, heroAlphaDown(0f, placed))
-        assertEquals(0f, heroAlphaDown(placed.height + 1f, placed))
+        assertEquals(1f, heroAlphaDown(0f, placed, 842f))
+        assertEquals(0f, heroAlphaDown(placed.height + 1f, placed, 842f))
     }
 
     @Test
     fun theHerosFadeIsBakedAtEachPixelsCentreWhereTheImageIsPlaced() {
         val placed = heroPlacement(40f, 20f, 60f, 50f)
         val scale = placed.width / 40
-        val faded = fadeHero(Pixels(IntArray(40 * 20) { 0xFFFFFFFF.toInt() }, 40, 20), placed)
+        val faded = fadeHero(Pixels(IntArray(40 * 20) { 0xFFFFFFFF.toInt() }, 40, 20), placed, 50f)
         (0 until 20).forEach { y ->
             (0 until 40).forEach { x ->
-                val expected = 255 * heroAlphaAcross(placed.left + (x + 0.5f) * scale, placed) * heroAlphaDown((y + 0.5f) * scale, placed)
+                val expected = 255 * heroAlphaAcross(placed.left + (x + 0.5f) * scale, placed) * heroAlphaDown((y + 0.5f) * scale, placed, 50f)
                 assertEquals(expected.roundToInt(), faded.argb[y * 40 + x] ushr 24, "alpha at $x, $y")
             }
         }
@@ -104,6 +105,42 @@ class CoverFadeTest {
         assertEquals(1152f / 1024, heroScale(1024f, 576f, 1152f, 842f), 1e-5f)
         assertEquals(842f / 1400, heroScale(1000f, 1400f, 1152f, 842f), 1e-5f)
         assertEquals(HERO_MAX_SCALE, heroScale(512f, 512f, 1152f, 842f), 1e-5f)
+    }
+
+    private val shapes = listOf("square cover" to (1024f to 1024f), "wide photo" to (1024f to 576f), "tall image" to (683f to 1024f))
+
+    /* Home's first shelf title and Library's tabs start at HERO_CONTENT_TOP, the cards below them: no image
+       shows there, whatever its shape. */
+    @Test
+    fun noHeroShowsFromTheFirstShelfOrTheTabsDown() {
+        val top = HERO_CONTENT_TOP * 1080
+        shapes.forEach { (name, size) ->
+            (0..96).map { it * 20f }.forEach { x ->
+                listOf(top, top + 30, top + 112, top + 200, 0.9f * 1080).forEach { y ->
+                    assertEquals(0f, heroOnScreen(x, y, size.first, size.second), "$name at $x, $y")
+                }
+            }
+        }
+    }
+
+    /* On Library: the tab labels, from the first tab's left to the last one's right, at the tabs' text line. */
+    @Test
+    fun noHeroShowsBehindLibrarysTabs() {
+        val tabsMiddle = HERO_CONTENT_TOP * 1080 + 56
+        shapes.forEach { (name, size) ->
+            listOf(150f, 400f, 700f, 975f, 1200f).forEach { x -> assertEquals(0f, heroOnScreen(x, tabsMiddle, size.first, size.second), "$name at $x") }
+        }
+    }
+
+    /* Above the shelf a square cover reads whole and bright: solid over its top half, more than half there down
+       to two thirds of it, and its right side whole. */
+    @Test
+    fun aSquareCoverReadsWholeAboveTheShelf() {
+        val placed = heroPlacement(1024f, 1024f, 1920 * HERO_WIDTH, 1080 * HERO_HEIGHT)
+        val right = 1920f - placed.width * 0.3f
+        assertEquals(1f, heroOnScreen(right, placed.height * 0.5f, 1024f, 1024f))
+        assertTrue(heroOnScreen(right, placed.height * 0.66f, 1024f, 1024f) >= 0.5f)
+        assertTrue(placed.height >= 0.5f * 1080, "taller than the space above the shelf: ${placed.height}")
     }
 
     /* On a 1920 x 1080 screen: the hero's own text column and the first shelf's title stand left of a square

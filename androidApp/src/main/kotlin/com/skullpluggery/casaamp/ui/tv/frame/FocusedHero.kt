@@ -32,6 +32,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.HERO_CONTENT_TOP
 import com.skullpluggery.casaamp.theme.HERO_HEIGHT
 import com.skullpluggery.casaamp.theme.HERO_WIDTH
 import com.skullpluggery.casaamp.theme.HeroArt
@@ -40,9 +41,6 @@ import com.skullpluggery.casaamp.ui.common.Hero
 import com.skullpluggery.casaamp.ui.common.HeroDetails
 import com.skullpluggery.casaamp.ui.common.drawnWithAlpha
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-
-/* Home and Library start their first row this far down the screen, so the hero shows above it. */
-const val HERO_TEXT_BOTTOM = 0.5f
 
 /* The hero on screen, for the screens that show its name. */
 val LocalHero = staticCompositionLocalOf<() -> Hero?> { { null } }
@@ -110,11 +108,12 @@ fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier, nameLines: 
     }
 }
 
-/* How tall the hero's text block is on a screen whose content starts `top` below the screen's top. */
+/* How tall the hero's text block is on a screen whose content starts `top` below the screen's top: it ends where
+   Home's first shelf and Library's tabs begin, where the hero has faded out. */
 @Composable
 fun heroTextHeight(top: Dp): Dp {
     val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    return (screenHeight * HERO_TEXT_BOTTOM - top).coerceAtLeast(CasaSpace.large)
+    return (screenHeight * HERO_CONTENT_TOP - top).coerceAtLeast(CasaSpace.large)
 }
 
 private val previewHero = Hero(

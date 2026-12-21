@@ -138,7 +138,7 @@ fun LibraryScreen(
     val tabStates = rememberSaveableStateHolder()
     val hero = LocalHero.current
     val scroll = LocalContentScroll.current
-    val heroHeight = heroTextHeight(LocalFrame.current.barHeight) - tabsHeight
+    val heroHeight = heroTextHeight(LocalFrame.current.barHeight)
     Column(
         modifier = Modifier
             .fillMaxSize()

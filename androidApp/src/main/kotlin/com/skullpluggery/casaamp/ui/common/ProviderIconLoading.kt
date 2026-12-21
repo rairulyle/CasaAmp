@@ -1,14 +1,18 @@
 package com.skullpluggery.casaamp.ui.common
 
 import coil3.ImageLoader
+import coil3.decode.BitmapFactoryDecoder
 import coil3.decode.DataSource
+import coil3.decode.Decoder
 import coil3.decode.ImageSource
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
 import coil3.key.Keyer
 import coil3.request.Options
+import coil3.svg.SvgDecoder
 import com.skullpluggery.casaamp.core.providers.ProviderIconRef
+import com.skullpluggery.casaamp.core.providers.SVG_MIME
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import okio.Buffer
 
@@ -36,6 +40,24 @@ class ProviderIconFetcher(
     }
 }
 
+const val PROVIDER_ICON_KEY_PREFIX = "provider-icon:"
+
 class ProviderIconKeyer : Keyer<ProviderIconRef> {
-    override fun key(data: ProviderIconRef, options: Options): String = "provider-icon:${data.domain}:${data.variant.wire}"
+    override fun key(data: ProviderIconRef, options: Options): String =
+        "$PROVIDER_ICON_KEY_PREFIX${data.serverId}:${data.domain}:${data.variant.wire}"
+}
+
+/* Set on icon requests only: the image loader has no svg decoder, so artwork from any host is never parsed as svg.
+   Core has already refused anything but a bounded svg or png. */
+class ProviderIconDecoderFactory : Decoder.Factory {
+    private val svg = SvgDecoder.Factory()
+    private val bitmap = BitmapFactoryDecoder.Factory()
+
+    override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder? =
+        if (result.mimeType == SVG_MIME) svg.create(result, options, imageLoader) else bitmap.create(result, options, imageLoader)
+}
+
+fun forgetProviderIcons(imageLoader: ImageLoader) {
+    val cache = imageLoader.memoryCache ?: return
+    cache.keys.filter { it.key.startsWith(PROVIDER_ICON_KEY_PREFIX) }.forEach(cache::remove)
 }

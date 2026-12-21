@@ -131,9 +131,11 @@ internal val LocalBackdrop = staticCompositionLocalOf { BackdropState() }
 
 /* At most two values are alive: the one fading in and the one under it. A change during a fade keeps
    whichever of the two shows more. `begin` puts the next value on top at once, still invisible, so a caller can
-   time it with other changes of the same frame; `run` then fades it in. */
+   time it with other changes of the same frame; `run` then fades it in. An opaque value stays whole under the
+   one fading in; with `fadeOut` (values with transparent parts, of different shapes) it fades out meanwhile, or
+   wherever the next one does not cover it, it would stay whole and then vanish in one frame. */
 @Stable
-internal class Crossfade<T : Any> {
+internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
     var below by mutableStateOf<T?>(null)
         private set
     var above by mutableStateOf<T?>(null)
@@ -182,7 +184,7 @@ internal class Crossfade<T : Any> {
 
     inline fun forEachShown(draw: (T, Float) -> Unit) {
         val under = below
-        under?.let { draw(it, 1f) }
+        under?.let { draw(it, if (fadeOut) 1 - fade else 1f) }
         above?.let { draw(it, if (under != null || fade < 1f) fade else 1f) }
     }
 }

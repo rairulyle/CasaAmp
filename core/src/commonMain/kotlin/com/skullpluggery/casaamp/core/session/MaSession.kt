@@ -305,9 +305,9 @@ class MaSession(
     }
 
     private suspend fun acceptToken(connected: ConnectionState.Connected, token: String): Grant {
-        val reply = signInCall { client.call("auth", authArgs(token), baseUrl = connected.baseUrl) as? JsonObject }
+        val reply = signInCall { client.call("auth", authArgs(token), on = connected) as? JsonObject }
         val username = (reply?.get("user") as? JsonObject)?.username()
-            ?: signInCall { (client.call("auth/me", baseUrl = connected.baseUrl) as? JsonObject)?.username() }
+            ?: signInCall { (client.call("auth/me", on = connected) as? JsonObject)?.username() }
             ?: throw SignInFailure(SignInError.FAILED)
         return Grant(token, username, connected, authenticated = true)
     }
@@ -369,7 +369,7 @@ class MaSession(
         if (!isServerSupported(connected.server)) throw ChangeAddressFailure(ChangeAddressError.SERVER_TOO_OLD)
         if (!isServer(serverId, connected.server)) throw ChangeAddressFailure(ChangeAddressError.DIFFERENT_SERVER)
         try {
-            client.call("auth", authArgs(token), baseUrl = address.baseUrl)
+            client.call("auth", authArgs(token), on = connected)
         } catch (_: MaException) {
             throw ChangeAddressFailure(ChangeAddressError.NOT_ACCEPTED)
         } catch (_: NotConnectedException) {
@@ -414,7 +414,7 @@ class MaSession(
         var attempt = 0
         while (true) {
             try {
-                client.call("auth", authArgs(session.token), baseUrl = session.baseUrl)
+                client.call("auth", authArgs(session.token), on = connection)
                 publish(session) { SessionState.Ready(connection.server, session.username, connection.seq, session.baseUrl) }
                 if (session.serverId == null) learnServer(session, connection.server.serverId)
                 return

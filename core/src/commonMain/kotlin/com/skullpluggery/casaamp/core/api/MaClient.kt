@@ -79,6 +79,7 @@ class MaClient(
     private val lock = Mutex()
     private var open: MaSocket? = null
     private var openBaseUrl: String? = null
+    private var openSeq: Int? = null
     private val pending = mutableMapOf<String, PendingCall>()
 
     init {
@@ -97,10 +98,15 @@ class MaClient(
         desired.value = null
     }
 
-    /* With `baseUrl`, the call is sent only on a connection opened for that address; this is what
-       keeps a token from reaching a server the user did not ask for while the address changes. */
-    suspend fun call(command: String, args: JsonObject? = null, baseUrl: String? = null): JsonElement? =
-        (exchange(command, args, callTimeout, baseUrl) {} ?: throw NotConnectedException()).result
+    /* With `baseUrl`, the call is sent only on a connection opened for that address; with `on`, only on that very
+       connection. This keeps a token from reaching a server the user did not ask for, or one whose identity was
+       checked on an earlier connection to the same address. */
+    suspend fun call(
+        command: String,
+        args: JsonObject? = null,
+        baseUrl: String? = null,
+        on: ConnectionState.Connected? = null,
+    ): JsonElement? = (exchange(command, args, callTimeout, baseUrl, on = on) {} ?: throw NotConnectedException()).result
 
     /* For a reply the server sends in chunks: the first chunk, or the whole reply when it fits in one. The
        server has no way to stop a reply, so the chunks after the first are dropped as they arrive. */
@@ -124,12 +130,13 @@ class MaClient(
         timeout: Duration,
         baseUrl: String?,
         firstChunkOnly: Boolean = false,
+        on: ConnectionState.Connected? = null,
         onSilence: suspend (MaSocket) -> Unit,
     ): Answer? {
         val messageId = Uuid.random().toString()
         val reply = CompletableDeferred<JsonElement?>()
         val socket = lock.withLock {
-            open?.takeIf { baseUrl == null || baseUrl == openBaseUrl }?.also { pending[messageId] = PendingCall(reply, firstChunkOnly) }
+            open?.takeIf { isFor(baseUrl, on) }?.also { pending[messageId] = PendingCall(reply, firstChunkOnly) }
         } ?: throw NotConnectedException()
         try {
             val answer = withTimeoutOrNull(timeout) {
@@ -142,6 +149,9 @@ class MaClient(
             withContext(NonCancellable) { lock.withLock { pending.remove(messageId) } }
         }
     }
+
+    private fun isFor(baseUrl: String?, on: ConnectionState.Connected?) =
+        (baseUrl == null || baseUrl == openBaseUrl) && (on == null || (on.seq == openSeq && on.baseUrl == openBaseUrl))
 
     private suspend fun sendOrFail(socket: MaSocket, text: String) {
         try {
@@ -179,12 +189,13 @@ class MaClient(
                     frames.cancel()
                     return@coroutineScope
                 }
-                lock.withLock {
+                val opened = lock.withLock {
                     open = socket
                     openBaseUrl = address.baseUrl
+                    (++seq).also { openSeq = it }
                 }
                 connected = true
-                _state.value = ConnectionState.Connected(hello.server, ++seq, address.baseUrl)
+                _state.value = ConnectionState.Connected(hello.server, opened, address.baseUrl)
                 frames.receiveAsFlow().collect(::dispatch)
             }
         } catch (e: Exception) {
@@ -194,6 +205,7 @@ class MaClient(
                 lock.withLock {
                     open = null
                     openBaseUrl = null
+                    openSeq = null
                     pending.values.forEach { it.reply.completeExceptionally(NotConnectedException()) }
                     pending.clear()
                 }

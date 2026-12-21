@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
@@ -79,6 +80,7 @@ class SelectedSpeaker(
     private val ownSpeakerGaveUp = MutableStateFlow(false)
     private val transport = Transport(players, queues, clock)
     private val mutes = InFlight<Boolean>()
+    private val moves = MutableStateFlow(0)
     @Volatile private var lastPosition = 0.0
     @Volatile private var lastOwnPosition = 0.0
 
@@ -273,12 +275,17 @@ class SelectedSpeaker(
        that plays rather than being dropped, and fails as a refused transfer would if it never comes. */
     suspend fun moveQueueTo(playerId: String) {
         if (speakers.value.none { it.playerId == playerId && it.available }) return
-        val source = withTimeoutOrNull(queueWait) {
-            combine(selected, players.players, queues.queues) { _, _, _ -> activeQueueId() }.filterNotNull().first()
+        val move = moves.updateAndGet { it + 1 }
+        val wait = withTimeoutOrNull(queueWait) {
+            combine(selected, players.players, queues.queues, moves) { _, _, _, latest -> QueueWait(latest != move, activeQueueId()) }
+                .first { it.superseded || it.queueId != null }
         } ?: throw MaException(errorCode = QUEUE_EMPTY, details = "no queue to move")
+        val source = wait.queueId?.takeUnless { wait.superseded } ?: return
         if (source != playerId) queues.transfer(source, playerId)
         select(playerId)
     }
+
+    private data class QueueWait(val superseded: Boolean, val queueId: String?)
 
     private fun player(playerId: String) = players.players.value.firstOrNull { it.playerId == playerId }
 

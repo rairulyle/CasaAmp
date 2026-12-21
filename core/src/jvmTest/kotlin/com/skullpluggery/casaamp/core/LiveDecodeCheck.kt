@@ -126,6 +126,12 @@ class LiveDecodeCheck {
             compare<MediaItem>("music/$type/library_items", read("music/$type/library_items", limit(5)))
         }
 
+        stage = "children"
+        childrenOf("albums", "music/albums/album_tracks")
+        childrenOf("artists", "music/artists/top_tracks")
+        childrenOf("artists", "music/artists/artist_albums")
+        childrenOf("playlists", "music/playlists/playlist_tracks")
+
         stage = "search"
         val search = read(
             "music/search",
@@ -151,6 +157,17 @@ class LiveDecodeCheck {
     }
 
     private fun limit(n: Int) = buildJsonObject { put("limit", n) }
+
+    private suspend fun childrenOf(type: String, command: String) {
+        val parents = decodeList<MediaItem>(read("music/$type/library_items", limit(5)))
+        parents.forEachIndexed { index, parent ->
+            val args = buildJsonObject {
+                put("item_id", parent.itemId)
+                put("provider_instance_id_or_domain", parent.provider)
+            }
+            compare<MediaItem>("$command[$type $index]", read(command, args))
+        }
+    }
 
     private inline fun <reified T> compare(label: String, element: JsonElement?) {
         val array = element as? JsonArray

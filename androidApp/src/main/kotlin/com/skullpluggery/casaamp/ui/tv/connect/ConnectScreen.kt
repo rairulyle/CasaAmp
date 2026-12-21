@@ -176,7 +176,7 @@ private fun ConnectPreview(
     }
 }
 
-private val previewWaiting = DeviceSignIn.State.Waiting("http://192.168.1.20:41234/ABCDEFGH", "ABCDEFGH")
+private val previewWaiting = DeviceSignIn.State.Waiting("http://192.0.2.20:41234/ABCDEFGH", "ABCDEFGH")
 
 @Preview(device = "id:tv_1080p")
 @Composable

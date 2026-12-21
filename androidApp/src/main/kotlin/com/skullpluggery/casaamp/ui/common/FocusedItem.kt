@@ -132,8 +132,12 @@ class FocusedItem(
     /* After signing out nothing of the last session is shown or remembered. */
     fun forget() {
         settling?.cancel()
+        waitingForColours?.cancel()
         focusedItem = null
+        playingHero = null
         followsPlaying = true
+        imageLoaded = null
+        coloursLoaded = null
         playlistArt.clear()
         show(null)
     }

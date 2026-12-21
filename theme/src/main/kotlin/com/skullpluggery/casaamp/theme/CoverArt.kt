@@ -77,8 +77,8 @@ const val HERO_WIDTH = 0.6f
 const val HERO_HEIGHT = 0.78f
 
 /* How a cover melts into the background: beside the lyrics it fades toward the right, centred toward both
-   sides, as a browse screen's hero toward the left; each also fades toward the bottom. */
-internal enum class FadeShape { SIDE, CENTRED, HERO }
+   sides; each also fades toward the bottom. */
+internal enum class FadeShape { SIDE, CENTRED }
 
 /* The artwork with no edges: it fades out toward the right (both sides when `centred`) and the bottom into
    the background. The fade is baked into the image once per track, off the main thread, so a frame draws
@@ -124,10 +124,13 @@ fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Un
             .onSizeChanged { box = it }
             .drawBehind {
                 images.forEachShown { hero, alpha ->
-                    val scale = heroScale(hero.image.width.toFloat(), hero.image.height.toFloat(), size.width, size.height)
-                    val width = (hero.image.width * scale).roundToInt()
-                    val height = (hero.image.height * scale).roundToInt()
-                    drawImage(hero.image, dstOffset = IntOffset(size.width.roundToInt() - width, 0), dstSize = IntSize(width, height), alpha = alpha)
+                    val placed = heroPlacement(hero.image.width.toFloat(), hero.image.height.toFloat(), size.width, size.height)
+                    drawImage(
+                        hero.image,
+                        dstOffset = IntOffset(placed.left.roundToInt(), 0),
+                        dstSize = IntSize(placed.width.roundToInt(), placed.height.roundToInt()),
+                        alpha = alpha,
+                    )
                 }
             },
     )
@@ -149,19 +152,42 @@ internal data class HeroFade(val boxWidth: Int, val boxHeight: Int) : Transforma
         val height = input.height
         val argb = IntArray(width * height)
         input.getPixels(argb, 0, width, 0, 0, width, height)
-        val faded = fadeCover(Pixels(argb, width, height), FadeShape.HERO)
+        val placed = heroPlacement(width.toFloat(), height.toFloat(), boxWidth.toFloat(), boxHeight.toFloat())
+        val faded = fadeHero(Pixels(argb, width, height), placed)
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { setPixels(faded.argb, 0, width, 0, 0, width, height) }
     }
 }
 
-/* How much of the hero shows at a point of a screen of this size, for an image of this size. */
-internal fun heroAlphaOnScreen(x: Float, y: Float, screenWidth: Float, screenHeight: Float, imageWidth: Float, imageHeight: Float): Float {
-    val scale = heroScale(imageWidth, imageHeight, screenWidth * HERO_WIDTH, screenHeight * HERO_HEIGHT)
-    val width = imageWidth * scale
-    val height = imageHeight * scale
-    val left = screenWidth - width
-    if (x < left || y > height) return 0f
-    return coverFadeAlpha((x - left) / width, y / height, FadeShape.HERO)
+/* Where an image stands in the hero's box, in the box's pixels: at its top right, at heroScale. The draw and
+   the bake both place it so. */
+internal class HeroPlacement(val left: Float, val width: Float, val height: Float)
+
+internal fun heroPlacement(imageWidth: Float, imageHeight: Float, boxWidth: Float, boxHeight: Float): HeroPlacement {
+    val scale = heroScale(imageWidth, imageHeight, boxWidth, boxHeight)
+    return HeroPlacement(left = boxWidth - imageWidth * scale, width = imageWidth * scale, height = imageHeight * scale)
+}
+
+/* How much of the hero shows at `x` across its box, and at `y` down it: nothing outside the image. */
+internal fun heroAlphaAcross(x: Float, placed: HeroPlacement): Float =
+    if (x < placed.left || x > placed.left + placed.width) 0f else alphaAt(heroAcrossStops, (x - placed.left) / placed.width)
+
+internal fun heroAlphaDown(y: Float, placed: HeroPlacement): Float =
+    if (y < 0f || y > placed.height) 0f else alphaAt(heroDownStops, y / placed.height)
+
+/* The image's own alpha times the hero's fade at each pixel's centre, where the image is placed. */
+internal fun fadeHero(image: Pixels, placed: HeroPlacement): Pixels {
+    val scale = placed.width / image.width
+    val across = FloatArray(image.width) { heroAlphaAcross(placed.left + (it + 0.5f) * scale, placed) }
+    val down = FloatArray(image.height) { heroAlphaDown((it + 0.5f) * scale, placed) }
+    return Pixels(
+        IntArray(image.argb.size) { i ->
+            val argb = image.argb[i]
+            val alpha = ((argb ushr 24) * across[i % image.width] * down[i / image.width]).roundToInt()
+            (alpha shl 24) or (argb and 0xFFFFFF)
+        },
+        image.width,
+        image.height,
+    )
 }
 
 /* By the box's height, so a cover is drawn whole; a very wide image by the box's width; never past
@@ -214,14 +240,14 @@ internal fun <K> heldPlaceholder(held: Map<CoverFade?, Held<K>>, url: String, fa
     return mine.key.takeIf { mine.url == url || fade == lastFade }
 }
 
-/* The cover's fade, baked into the image: cropped to the shape it is shown in, as ContentScale.Crop would
-   (a hero keeps the whole image), then faded, so the image lines up with the fade wherever it is drawn. */
+/* The cover's fade, baked into the image: cropped to the shape it is shown in, as ContentScale.Crop would,
+   then faded, so the image lines up with the fade wherever it is drawn. */
 internal data class CoverFade(val shape: FadeShape) : Transformation() {
     override val cacheKey = "CoverFade($shape)"
 
     override suspend fun transform(input: Bitmap, size: coil3.size.Size): Bitmap {
         val aspect = size.width.pxOrElse { input.width }.toFloat() / size.height.pxOrElse { input.height }
-        val (width, height) = coverCrop(input.width, input.height, aspect, shape)
+        val (width, height) = coverCrop(input.width, input.height, aspect)
         val argb = IntArray(width * height)
         input.getPixels(argb, 0, width, (input.width - width) / 2, (input.height - height) / 2, width, height)
         val faded = fadeCover(Pixels(argb, width, height), shape)
@@ -229,17 +255,13 @@ internal data class CoverFade(val shape: FadeShape) : Transformation() {
     }
 }
 
-internal fun coverCrop(width: Int, height: Int, boxAspect: Float, shape: FadeShape): Pair<Int, Int> =
-    if (shape == FadeShape.HERO) {
-        width to height
-    } else {
-        min(width, (height * boxAspect).roundToInt()).coerceAtLeast(1) to min(height, (width / boxAspect).roundToInt()).coerceAtLeast(1)
-    }
+internal fun coverCrop(width: Int, height: Int, boxAspect: Float): Pair<Int, Int> =
+    min(width, (height * boxAspect).roundToInt()).coerceAtLeast(1) to min(height, (width / boxAspect).roundToInt()).coerceAtLeast(1)
 
 /* The cover's own alpha times the fade at each pixel's centre. */
 internal fun fadeCover(image: Pixels, shape: FadeShape): Pixels {
     val across = acrossStops(shape).let { stops -> FloatArray(image.width) { alphaAt(stops, (it + 0.5f) / image.width) } }
-    val down = downStops(shape).let { stops -> FloatArray(image.height) { alphaAt(stops, (it + 0.5f) / image.height) } }
+    val down = downStops.let { stops -> FloatArray(image.height) { alphaAt(stops, (it + 0.5f) / image.height) } }
     return Pixels(
         IntArray(image.argb.size) { i ->
             val argb = image.argb[i]
@@ -252,7 +274,7 @@ internal fun fadeCover(image: Pixels, shape: FadeShape): Pixels {
 }
 
 /* How much of the cover shows at `x`, `y` (fractions of its box), as the gradients interpolate their stops. */
-internal fun coverFadeAlpha(x: Float, y: Float, shape: FadeShape): Float = alphaAt(acrossStops(shape), x) * alphaAt(downStops(shape), y)
+internal fun coverFadeAlpha(x: Float, y: Float, shape: FadeShape): Float = alphaAt(acrossStops(shape), x) * alphaAt(downStops, y)
 
 /* Stops as (position, alpha), positions rising. A linear fade ends in a visible line where it meets the
    background; an eased one does not. */
@@ -264,11 +286,12 @@ private fun easedStops(solid: Float, gone: Float): List<Pair<Float, Float>> = Li
 private fun acrossStops(shape: FadeShape) = when (shape) {
     FadeShape.SIDE -> easedStops(SOLID_TO_RIGHT, GONE_TO_RIGHT)
     FadeShape.CENTRED -> easedStops(SOLID_FROM_LEFT_CENTRED, GONE_TO_LEFT).reversed() + easedStops(SOLID_TO_RIGHT_CENTRED, GONE_TO_RIGHT)
-    FadeShape.HERO -> easedStops(HERO_SOLID_FROM_LEFT, HERO_GONE_TO_LEFT).reversed()
 }
 
-private fun downStops(shape: FadeShape) =
-    if (shape == FadeShape.HERO) easedStops(HERO_SOLID_TO_BOTTOM, HERO_GONE_TO_BOTTOM) else easedStops(SOLID_TO_BOTTOM, GONE_TO_BOTTOM)
+private val downStops = easedStops(SOLID_TO_BOTTOM, GONE_TO_BOTTOM)
+
+private val heroAcrossStops = easedStops(HERO_SOLID_FROM_LEFT, HERO_GONE_TO_LEFT).reversed()
+private val heroDownStops = easedStops(HERO_SOLID_TO_BOTTOM, HERO_GONE_TO_BOTTOM)
 
 private fun alphaAt(stops: List<Pair<Float, Float>>, at: Float): Float {
     val next = stops.indexOfFirst { it.first > at }
@@ -292,7 +315,7 @@ private fun FadedPlaceholder(shape: FadeShape) {
     val colors = CasaTheme.colors
     Box(
         modifier = Modifier.fillMaxSize().drawWithCache {
-            val down = fadeShader(downStops(shape), Color.Black, Offset.Zero, Offset(0f, size.height))
+            val down = fadeShader(downStops, Color.Black, Offset.Zero, Offset(0f, size.height))
             val brush = { color: Color ->
                 ShaderBrush(ComposeShader(fadeShader(acrossStops(shape), color, Offset.Zero, Offset(size.width, 0f)), down, PorterDuff.Mode.DST_IN))
             }

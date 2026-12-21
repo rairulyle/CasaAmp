@@ -145,9 +145,10 @@ class ProvidersRepository(
         }
     }
 
-    /* An image the server has no file for is remembered as none; a failed call is asked again next time. */
-    suspend fun icon(ref: ProviderIconRef): ProviderIconImage? {
-        iconsLock.withLock { if (ref in icons) return icons[ref] }
+    /* An image the server has no file for is remembered as none; a failed call is asked again next time. One call
+       at a time, so the several requests a list makes for one icon at once ask the server once. */
+    suspend fun icon(ref: ProviderIconRef): ProviderIconImage? = iconsLock.withLock {
+        if (ref in icons) return icons[ref]
         val reply = try {
             client.call(
                 "providers/icon",
@@ -162,7 +163,7 @@ class ProvidersRepository(
             return null
         }
         val image = (reply as? JsonPrimitive)?.contentOrNull?.let { withContext(decoding) { parseIconDataUri(it) } }
-        iconsLock.withLock { icons[ref] = image }
-        return image
+        icons[ref] = image
+        image
     }
 }

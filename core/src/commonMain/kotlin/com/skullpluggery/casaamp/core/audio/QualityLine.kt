@@ -17,8 +17,9 @@ private val fileDomains = setOf("filesystem_local", "filesystem_smb", "filesyste
 data class QualityLine(val tier: QualityTier?, val format: FormatParts, val sourceName: String?)
 
 /* The line says what reaches the speaker: a lossless source as it is sent (its rate and the depth the delivery
-   carries), a lossy delivery as itself, and on this device what reaches its output: the output's rate, and the depth
-   both the delivery and the output keep; a depth nothing reports is left out. */
+   carries), a lossy delivery as itself, and on this device what reaches its output: the output's rate (the delivered
+   one while the output is not seen), and the depth both the delivery and the output keep; a depth nothing reports
+   is left out. */
 fun qualityLineOf(
     stream: StreamDetails?,
     speakerId: String,
@@ -37,7 +38,7 @@ fun qualityLineOf(
             delivered != null && parts.lossless && delivered.family == CodecFamily.LOSSY -> linePartsOf(delivered) ?: parts
             local != null -> reachingOutput(parts, local, format, delivered)
             delivered != null && parts.lossless && delivered.family == CodecFamily.LOSSLESS ->
-                parts.copy(bitDepth = carriedDepth(format, delivered), sampleRate = delivered.sampleRate.takeIf { it > 0 } ?: parts.sampleRate)
+                parts.copy(bitDepth = carriedDepth(format, delivered)?.takeIf { it > 0 }, sampleRate = delivered.sampleRate.takeIf { it > 0 } ?: parts.sampleRate)
             else -> parts
         },
         sourceName = providers.nameOf(stream.provider),
@@ -48,8 +49,9 @@ private fun reachingOutput(parts: FormatParts, local: LocalStage, source: AudioF
     if (!parts.lossless) return parts
     val output = local.output
     val carried = delivered?.let { carriedDepth(source, it) } ?: parts.bitDepth.takeIf { delivered == null }
-    val depth = output?.bitDepth?.let { kept -> carried?.let { minOf(it, kept) } }
-    return parts.copy(bitDepth = depth, sampleRate = output?.sampleRate ?: parts.sampleRate)
+    val depth = output?.bitDepth?.let { kept -> carried?.let { minOf(it, kept) } }?.takeIf { it > 0 }
+    val rate = output?.sampleRate ?: delivered?.sampleRate?.takeIf { it > 0 } ?: parts.sampleRate
+    return parts.copy(bitDepth = depth, sampleRate = rate)
 }
 
 fun listedQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? {

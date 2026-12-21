@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.settings
 
 import androidx.annotation.StringRes
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -141,13 +143,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
                 )
             }
             item(key = "signOut") {
-                SettingRow(
-                    label = stringResource(R.string.settings_signed_in_as),
-                    value = values.session.username,
-                    action = stringResource(if (values.signingOut) R.string.settings_signing_out else R.string.settings_sign_out),
-                    onClick = actions.signOut,
-                    modifier = row,
-                )
+                SignOutRow(username = values.session.username, signingOut = values.signingOut, onSignOut = actions.signOut, modifier = row)
             }
             item(key = "speakerName") {
                 SettingEditRow(
@@ -224,6 +220,30 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
             }
         }
     }
+}
+
+/* Signing out is one press away from a row that reads like information, so the first OK only asks. */
+@Composable
+private fun SignOutRow(username: String, signingOut: Boolean, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
+    var confirming by remember { mutableStateOf(false) }
+    BackHandler(enabled = confirming) { confirming = false }
+    SettingRow(
+        label = stringResource(R.string.settings_signed_in_as),
+        value = username,
+        action = stringResource(
+            when {
+                signingOut -> R.string.settings_signing_out
+                confirming -> R.string.settings_sign_out_confirm
+                else -> R.string.settings_sign_out
+            },
+        ),
+        note = if (confirming && !signingOut) RowNote(stringResource(R.string.settings_sign_out_confirm_help)) else null,
+        onClick = {
+            if (confirming) onSignOut()
+            confirming = !confirming
+        },
+        modifier = modifier.onFocusChanged { if (!it.hasFocus) confirming = false },
+    )
 }
 
 private val previewServer =

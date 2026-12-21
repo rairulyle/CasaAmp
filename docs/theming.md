@@ -1,6 +1,6 @@
 # Theming CasaAmp
 
-This guide is for someone who wants to add a theme to CasaAmp without reading the app's code first. It describes what a theme is, every choice a theme makes, the three themes that ship, and the rules a theme must keep.
+This guide is for someone who wants to add a theme to CasaAmp without reading the app's code first. It describes what a theme is, every choice a theme makes, the themes it defines (Dynamic and Vinyl offered, Glass defined but not offered for now), and the rules a theme must keep.
 
 ## What a theme is
 
@@ -125,9 +125,11 @@ Lyrics are drawn in `text`: the current line opaque, the lines next to it at 55%
 
 The top of a tonal backdrop is the accent's hue at tone 16, its chroma capped at 24. Glass panels are the backdrop's image tinted with `scrim` made opaque at 40%. The artwork backdrop's shade is `background` mixed 30% toward opaque `scrim`, and its neutral gradient (no artwork) starts from `surface` mixed 2.5% toward `text`.
 
-## The themes that ship
+## The themes
 
-### Glass
+### Glass (defined, not offered for now)
+
+Vinyl is built from it, so it stays defined and tested.
 
 ```kotlin
 private val dark = ThemeColors(

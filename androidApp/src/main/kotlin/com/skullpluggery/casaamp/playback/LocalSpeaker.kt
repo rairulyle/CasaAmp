@@ -212,9 +212,10 @@ class LocalSpeaker(
     }
 
     /* A player that failed, or keeps failing to connect, is restarted, so it starts again from its
-       first attempt; a working one is only asked to check its link. */
+       first attempt; a connected one, listed or not yet, is only asked to check its link. */
     fun checkConnection() {
-        if (player.state.value is PlayerState.Failed || status.value is LocalSpeakerStatus.Unavailable) {
+        val state = player.state.value
+        if (state is PlayerState.Failed || (status.value is LocalSpeakerStatus.Unavailable && state !is PlayerState.Connected)) {
             log.i { "restart requested" }
             restartRequested = true
             retries.update { it + 1 }

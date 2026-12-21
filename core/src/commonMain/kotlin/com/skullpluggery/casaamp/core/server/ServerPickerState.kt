@@ -1,6 +1,5 @@
-package com.skullpluggery.casaamp.ui.common
+package com.skullpluggery.casaamp.core.server
 
-import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

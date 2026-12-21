@@ -3,12 +3,10 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
-import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 
 private const val SECONDS_PER_HOUR = 3600
 private const val SECONDS_PER_MINUTE = 60
-private const val HZ_PER_KHZ = 1000
 
 fun formatTime(seconds: Double): String {
     val total = seconds.coerceAtLeast(0.0).toLong()
@@ -16,17 +14,6 @@ fun formatTime(seconds: Double): String {
     val minutes = total % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
     val secs = (total % SECONDS_PER_MINUTE).toString().padStart(2, '0')
     return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$secs" else "$minutes:$secs"
-}
-
-fun qualityLabel(quality: StreamQualityInfo?): String? {
-    val codec = quality?.codec?.takeUnless { it.isBlank() } ?: return null
-    if (quality.sampleRate <= 0 || quality.bitDepth <= 0) return null
-    val kiloHertz = if (quality.sampleRate % HZ_PER_KHZ == 0) {
-        (quality.sampleRate / HZ_PER_KHZ).toString()
-    } else {
-        (quality.sampleRate.toDouble() / HZ_PER_KHZ).toString()
-    }
-    return "${codec.uppercase()} ${quality.bitDepth}/$kiloHertz"
 }
 
 private const val META_SEPARATOR = " · "

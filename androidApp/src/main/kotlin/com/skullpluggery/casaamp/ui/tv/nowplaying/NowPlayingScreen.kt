@@ -2,21 +2,17 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,7 +41,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -67,14 +66,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.FormatParts
+import com.skullpluggery.casaamp.core.audio.QualityLine
+import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.RepeatMode
-import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.theme.NowPlayingStyle
 import com.skullpluggery.casaamp.core.theme.Themes
@@ -88,9 +91,10 @@ import com.skullpluggery.casaamp.theme.TextShade
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.QualityMark
 import com.skullpluggery.casaamp.ui.common.formatTime
-import com.skullpluggery.casaamp.ui.common.qualityLabel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.frame.color
@@ -106,8 +110,7 @@ private const val TITLE_MAX_LINES = 2
 private const val TITLE_BLOCK_MAX_LINES = 3
 private val messageMaxWidth = 480.dp
 private val placeholderArtSize = 200.dp
-private val badgeBorderWidth = 1.dp
-private val badgePaddingVertical = 2.dp
+private val qualityLineHeight = 36.dp
 
 private val revealOnlyKeys = setOf(
     Key.DirectionUp,
@@ -142,7 +145,7 @@ internal fun controlsFocus(controlsVisible: Boolean, hasTrack: Boolean, panelOpe
 @Composable
 fun NowPlayingScreen(
     state: NowPlaying?,
-    quality: StreamQualityInfo?,
+    quality: QualityLine?,
     @StringRes noSpeaker: Int,
     message: PlaybackMessage?,
     reconnecting: Boolean,
@@ -152,6 +155,7 @@ fun NowPlayingScreen(
     panelOpen: Boolean,
     onOpenQueue: (returnFocus: List<FocusRequester>) -> Unit,
     onOpenSpeakers: (returnFocus: List<FocusRequester>) -> Unit,
+    onOpenAudioPath: (returnFocus: List<FocusRequester>) -> Unit,
     onBack: () -> Unit,
     controls: ControlsVisibility = rememberControlsVisibility(),
 ) {
@@ -160,6 +164,8 @@ fun NowPlayingScreen(
     val firstControlFocus = remember { FocusRequester() }
     val speakerFocus = remember { FocusRequester() }
     val queueFocus = remember { FocusRequester() }
+    val pathFocus = remember { FocusRequester() }
+    val qualityFocus = remember { FocusRequester() }
     val swallowed = remember { mutableSetOf<Key>() }
     val vinyl = CasaTheme.spec.nowPlaying == NowPlayingStyle.VINYL
     val controlsTop = remember { mutableStateOf<Float?>(null) }
@@ -222,9 +228,12 @@ fun NowPlayingScreen(
                     modes = track?.takeIf { it.hasQueue }?.let { PlaybackModes(it.shuffle, it.repeat) },
                     lyricsOn = track?.let { lyrics.on },
                     showQueue = track == null || track.hasQueue,
+                    showAudioPath = track?.hasQueue == true,
                     speakerFocus = speakerFocus,
                     queueFocus = queueFocus,
+                    pathFocus = pathFocus,
                     onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },
+                    onOpenAudioPath = { onOpenAudioPath(listOf(pathFocus, speakerFocus, screenFocus)) },
                     onToggleLyrics = lyrics.toggle,
                     onToggleShuffle = actions.toggleShuffle,
                     onCycleRepeat = actions.cycleRepeat,
@@ -235,7 +244,8 @@ fun NowPlayingScreen(
         if (track != null) {
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
             val pane = lyrics.lyrics.takeIf { lyrics.on && lyrics.present }
-            val view = TrackView(track, quality, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons, pane, lyricsControls)
+            val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus, firstControlFocus, screenFocus)) }
+            val view = TrackView(track, qualityLine, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons, pane, lyricsControls)
             if (vinyl) view.VinylLayout() else view.CoverLayout()
         }
         if (track == null || !vinyl) {
@@ -259,7 +269,7 @@ class LyricsShown(val lyrics: Lyrics, val present: Boolean, val on: Boolean, val
    the composition with lyrics and without, so a focused control keeps focus when the lyrics come or go. */
 private class TrackView(
     val track: NowPlaying,
-    val quality: StreamQualityInfo?,
+    val quality: QualityLineShown,
     val position: () -> Double,
     val actions: NowPlayingActions,
     val controlsVisible: Boolean,
@@ -299,6 +309,7 @@ private fun TrackView.CoverLayout() {
             },
         ) {
             Title(centred)
+            Quality(centred)
             Spacer(modifier = Modifier.height(CasaSpace.medium))
             Playback()
         }
@@ -356,7 +367,10 @@ private fun TrackView.VinylLayout() {
                     .fillMaxHeight()
                     .padding(start = CasaSpace.large, end = CasaSpace.edgeHorizontal, top = inset, bottom = CasaSpace.edgeVertical),
             ) {
-                Box(modifier = Modifier.graphicsLayer { translationY = lowered.value * middleHeight.intValue / 2 }) { Title() }
+                Column(modifier = Modifier.graphicsLayer { translationY = lowered.value * middleHeight.intValue / 2 }) {
+                    Title()
+                    Quality()
+                }
                 Box(modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { middleHeight.intValue = it.height }) {
                     if (pane != null) Lyrics(pane, LyricsArrangement.UnderControls, Modifier.fillMaxSize())
                     sideButtons(Modifier.align(Alignment.BottomEnd).padding(bottom = CasaSpace.medium))
@@ -431,6 +445,35 @@ private fun TrackView.Title(centred: Boolean = false) {
     }
 }
 
+/* The quality line and what OK on it does. */
+@Immutable
+class QualityLineShown(val line: QualityLine?, val focus: FocusRequester, val open: () -> Unit)
+
+/* What really plays, under the title, shown at rest and never moving. With the controls shown it takes focus and OK
+   opens the audio path. For a queue its room is kept while the next stream is not known yet, so the title stays put. */
+@Composable
+private fun TrackView.Quality(centred: Boolean = false) {
+    val line = quality.line
+    if (line == null && !track.hasQueue) return
+    Surface(
+        onClick = quality.open,
+        modifier = Modifier
+            .padding(top = CasaSpace.small)
+            .then(if (centred) Modifier else Modifier.offset(x = -CasaSpace.small))
+            .height(qualityLineHeight)
+            .focusRequester(quality.focus)
+            .focusProperties { canFocus = controlsVisible && line != null },
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
+        colors = CasaFocus.colors(container = Color.Transparent),
+        border = CasaFocus.border(CasaTheme.shapes.pill),
+        scale = CasaFocus.scale,
+    ) {
+        Box(modifier = Modifier.fillMaxHeight().padding(horizontal = CasaSpace.small), contentAlignment = Alignment.CenterStart) {
+            line?.let { QualityMark(it, style = CasaType.body) }
+        }
+    }
+}
+
 @Composable
 private fun TrackView.Message(modifier: Modifier = Modifier) {
     Box(modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.CenterStart) {
@@ -464,7 +507,6 @@ private fun TrackView.Playback() {
     }
     TimeRow(
         track = track,
-        quality = quality,
         elapsed = elapsed,
         duration = duration,
         controlsVisible = controlsVisible,
@@ -478,7 +520,6 @@ private fun TrackView.Playback() {
 @Composable
 private fun TimeRow(
     track: NowPlaying,
-    quality: StreamQualityInfo?,
     elapsed: State<Double>,
     duration: Int?,
     controlsVisible: Boolean,
@@ -498,29 +539,23 @@ private fun TimeRow(
                 modifier = Modifier.align(Alignment.TopEnd),
             )
         }
-        AnimatedContent(
-            targetState = controlsVisible,
-            transitionSpec = { EnterTransition.None togetherWith ExitTransition.None using SizeTransform(clip = false) },
-            contentAlignment = Alignment.TopCenter,
-            label = "timeRowCentre",
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = EnterTransition.None,
+            exit = ExitTransition.None,
             modifier = Modifier.align(Alignment.TopCenter),
-        ) { visible ->
-            val fade = fadeWithoutLayer()
-            if (visible) {
-                Transport(
-                    modifier = fade,
-                    isPlaying = track.isPlaying,
-                    hasQueue = track.hasQueue,
-                    playPauseFocus = playPauseFocus,
-                    up = up,
-                    right = right,
-                    onPrevious = actions.previous,
-                    onPlayPause = actions.playPause,
-                    onNext = actions.next,
-                )
-            } else {
-                qualityLabel(quality)?.let { QualityBadge(it, fade) }
-            }
+        ) {
+            Transport(
+                modifier = fadeWithoutLayer(),
+                isPlaying = track.isPlaying,
+                hasQueue = track.hasQueue,
+                playPauseFocus = playPauseFocus,
+                up = up,
+                right = right,
+                onPrevious = actions.previous,
+                onPlayPause = actions.playPause,
+                onNext = actions.next,
+            )
         }
     }
 }
@@ -538,18 +573,6 @@ private fun AnimatedVisibilityScope.fadeWithoutLayer(): Modifier {
         this.alpha = alpha
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }
-}
-
-@Composable
-private fun QualityBadge(label: String, modifier: Modifier = Modifier) {
-    Text(
-        text = label,
-        style = CasaType.badge,
-        color = CasaTheme.colors.textSecondary,
-        modifier = modifier
-            .border(badgeBorderWidth, CasaTheme.colors.track, CasaTheme.shapes.pill)
-            .padding(horizontal = CasaSpace.small, vertical = badgePaddingVertical),
-    )
 }
 
 @Composable
@@ -585,6 +608,8 @@ private val previewTrack = previewNowPlaying.copy(
     imageUrl = "https://music.example.com/cover.png",
 )
 
+private val previewQuality = QualityLine(QualityTier.HI_RES, FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 48000), "Qobuz")
+
 private val previewLyrics = Lyrics.Synced(
     listOf("Streetlights hum a quiet tune", "Paper moons above the wires", "We drift along the avenue", "Counting down the city's fires", "Hold the night a little longer")
         .mapIndexed { i, text -> LyricLine(timeMs = 47_000L + i * 4_000L, text = text) },
@@ -597,13 +622,13 @@ private fun NowPlayingPreview(
     nowPlaying: NowPlayingStyle = NowPlayingStyle.COVER,
     lyrics: Lyrics = previewLyrics,
 ) {
-    CasaThemePreview(Themes.glass.copy(nowPlaying = nowPlaying)) {
+    CasaThemePreview(Themes.dynamic.copy(nowPlaying = nowPlaying)) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
                 ThemedBackdrop(browsing = false)
                 NowPlayingScreen(
                     state = state,
-                    quality = StreamQualityInfo("FLAC", 48000, 24),
+                    quality = previewQuality,
                     noSpeaker = R.string.mini_no_speaker_available,
                     message = null,
                     reconnecting = false,
@@ -613,6 +638,7 @@ private fun NowPlayingPreview(
                     panelOpen = false,
                     onOpenQueue = {},
                     onOpenSpeakers = {},
+                    onOpenAudioPath = {},
                     onBack = {},
                     controls = rememberControlsVisibility(initiallyVisible = controlsVisible),
                 )

@@ -17,6 +17,7 @@ import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -790,6 +791,31 @@ class SelectedSpeakerTest {
         assertEquals("living" to "kitchen", transfer.string("source_queue_id") to transfer.string("target_queue_id"))
         assertEquals("kitchen", speaker.selectedId())
         assertEquals("kitchen", settings.getStringOrNull("selected_player"))
+    }
+
+    @Test fun aMoveChosenBeforeTheQueuesArriveWaitsForThem() = runTest {
+        queuesJson = "[]"
+        val speaker = speaker()
+        val move = launch { speaker.moveQueueTo("kitchen") }
+        runCurrent()
+        assertTrue(sentArgs("player_queues/transfer").isEmpty())
+        event("queue_added", "living", Fixtures.PLAYING_QUEUE)
+        move.join()
+        val transfer = sentArgs("player_queues/transfer").single()
+        assertEquals("living" to "kitchen", transfer.string("source_queue_id") to transfer.string("target_queue_id"))
+        assertEquals("kitchen", speaker.selectedId())
+    }
+
+    @Test fun aMoveWhoseQueueNeverArrivesFailsAfterFiveSeconds() = runTest {
+        queuesJson = "[]"
+        val speaker = speaker()
+        val failure = backgroundScope.async { runCatching { speaker.moveQueueTo("kitchen") }.exceptionOrNull() }
+        advanceTimeBy(4_900); runCurrent()
+        assertFalse(failure.isCompleted)
+        advanceTimeBy(200); runCurrent()
+        assertTrue(failure.await() is MaException)
+        assertTrue(sentArgs("player_queues/transfer").isEmpty())
+        assertEquals("living", speaker.selectedId())
     }
 
     @Test fun playMediaTargetsTheLeadersQueueWithOption() = runTest {

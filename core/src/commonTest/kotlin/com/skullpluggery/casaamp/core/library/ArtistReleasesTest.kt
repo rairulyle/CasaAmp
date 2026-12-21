@@ -108,4 +108,26 @@ class ArtistReleasesTest {
         val suffixed = release("Folded Maps - EP", "ep", 2020, provider = "apple--x", itemId = "ap1")
         assertEquals(listOf(ep), mergeArtistAlbums(emptyList(), listOf(listOf(ep), listOf(suffixed))))
     }
+
+    private fun track(name: String, albumYear: Int?) = MediaItem(
+        itemId = name,
+        name = name,
+        mediaType = MediaType.TRACK,
+        album = MediaItem(itemId = "a-$name", name = "Album of $name", mediaType = MediaType.ALBUM, year = albumYear),
+    )
+
+    @Test fun topTracksAreShownAsPopularUpToTen() {
+        val top = (1..12).map { track("Top $it", 2000) }
+        val tracks = artistTracksOf(top, listOf(track("Own", 2020)))
+        assertEquals(ArtistTracksKind.POPULAR, tracks.kind)
+        assertEquals(top.take(10), tracks.tracks)
+    }
+
+    @Test fun withoutTopTracksTheArtistsOwnTracksShowNewestFirstUpToTen() {
+        val own = listOf(track("Old", 1990), track("Undated", null)) + (1..10).map { track("New $it", 2010 + it) }
+        val tracks = artistTracksOf(emptyList(), own)
+        assertEquals(ArtistTracksKind.ARTIST, tracks.kind)
+        assertEquals((10 downTo 1).map { "New $it" }, tracks.tracks.map { it.name })
+        assertEquals(listOf("Old", "Undated"), artistTracksOf(emptyList(), own.take(2)).tracks.map { it.name })
+    }
 }

@@ -6,6 +6,19 @@ const val POPULAR_TRACK_LIMIT = 10
 
 enum class ReleaseKind { ALBUM, EP, SINGLE }
 
+enum class ArtistTracksKind { POPULAR, ARTIST }
+
+data class ArtistTracks(val kind: ArtistTracksKind, val tracks: List<MediaItem>)
+
+/* An artist the server has no top tracks for (only in local files, say) still shows tracks: its own, newest album
+   first, as Music Assistant's mobile app does. */
+fun artistTracksOf(top: List<MediaItem>, own: List<MediaItem>): ArtistTracks =
+    if (top.isNotEmpty()) {
+        ArtistTracks(ArtistTracksKind.POPULAR, top.take(POPULAR_TRACK_LIMIT))
+    } else {
+        ArtistTracks(ArtistTracksKind.ARTIST, own.sortedByDescending { it.album?.year ?: Int.MIN_VALUE }.take(POPULAR_TRACK_LIMIT))
+    }
+
 data class ReleaseSection(val kind: ReleaseKind, val items: List<MediaItem>)
 
 /* Compilations, live albums, soundtracks and any type a newer server adds stay with the albums, so nothing disappears. */

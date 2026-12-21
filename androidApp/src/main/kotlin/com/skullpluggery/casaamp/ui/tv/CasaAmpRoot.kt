@@ -419,6 +419,7 @@ private fun ItemRoute(destination: Destination.Item, playback: PlaybackViewModel
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
     val albumSort by viewModel.albumSort.collectAsStateWithLifecycle()
+    val tracksArePopular by viewModel.tracksArePopular.collectAsStateWithLifecycle()
     val trackActions = rememberTrackActions(playback)
     val uri = destination.uri
     val actions = remember(playback, viewModel, trackActions) {
@@ -439,7 +440,15 @@ private fun ItemRoute(destination: Destination.Item, playback: PlaybackViewModel
             track = trackActions,
         )
     }
-    ItemScreen(header = header, tracks = tracks, releases = releases, albumSort = albumSort, baseUrl = rememberBaseUrl(), actions = actions)
+    ItemScreen(
+        header = header,
+        tracks = tracks,
+        releases = releases,
+        albumSort = albumSort,
+        baseUrl = rememberBaseUrl(),
+        actions = actions,
+        tracksArePopular = tracksArePopular,
+    )
 }
 
 @Composable

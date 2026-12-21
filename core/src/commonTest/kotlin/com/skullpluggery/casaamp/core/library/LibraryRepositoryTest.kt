@@ -337,8 +337,24 @@ class LibraryRepositoryTest {
     @Test fun popularShowsAtMostTen() = runTest {
         reply("music/artists/top_tracks", (1..12).joinToString(",", "[", "]") { Fixtures.playlistTrack(it) })
         val tracks = repository().artistTopTracks("2", "library")
-        assertEquals((1..10).map { "Track $it" }, tracks.map { it.name })
+        assertEquals(ArtistTracksKind.POPULAR, tracks.kind)
+        assertEquals((1..10).map { "Track $it" }, tracks.tracks.map { it.name })
         assertEquals(listOf("music/artists/top_tracks" to args { put("item_id", "2"); put("provider_instance_id_or_domain", "library") }), sent.toList())
+    }
+
+    @Test fun withoutTopTracksTheArtistsOwnTracksShowNewestFirst() = runTest {
+        reply("music/artists/top_tracks", "[]")
+        reply(
+            "music/artists/artist_tracks",
+            (1..12).joinToString(",", "[", "]") { n ->
+                """{"item_id":"$n","provider":"library","name":"Track $n","uri":"library://track/$n","media_type":"track",""" +
+                    """"album":{"item_id":"a$n","provider":"library","name":"Album $n","media_type":"album","year":${2000 + n}}}"""
+            },
+        )
+        val tracks = repository().artistTopTracks("2", "library")
+        assertEquals(ArtistTracksKind.ARTIST, tracks.kind)
+        assertEquals((12 downTo 3).map { "Track $it" }, tracks.tracks.map { it.name })
+        assertEquals(listOf("music/artists/top_tracks", "music/artists/artist_tracks"), sent.map { it.first })
     }
 
     private fun albumJson(provider: String, itemId: String, name: String, mappings: String = "[]") =

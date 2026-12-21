@@ -18,6 +18,7 @@ import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.audio.qualityLineOf
 import com.skullpluggery.casaamp.core.library.AlbumSort
+import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.POPULAR_TRACK_LIMIT
@@ -701,12 +702,12 @@ class DevServerTest {
         assertEquals(notOwned.name, library.item(MediaType.ALBUM, notOwned.itemId, notOwned.provider).name)
         assertTrue(library.albumTracks(notOwned.itemId, notOwned.provider).all { it.provider == "spotify--dev" && it.uri.startsWith("spotify--dev://track/") })
 
-        val popular = library.artistTopTracks(artist.itemId, artist.provider)
+        val popular = library.artistTopTracks(artist.itemId, artist.provider).tracks
         assertEquals(POPULAR_TRACK_LIMIT, popular.size)
         assertEquals("spotify--dev", popular[2].provider)
         assertTrue(popular.all { track -> track.artists.any { it.name == "Hollin Vey" } })
         val other = library.library(LibraryKind.ARTISTS, 0, 100).items.first { it.name != "Hollin Vey" }
-        assertTrue(library.artistTopTracks(other.itemId, other.provider).isEmpty())
+        assertEquals(ArtistTracksKind.ARTIST, library.artistTopTracks(other.itemId, other.provider).kind)
     }
 
     @Test

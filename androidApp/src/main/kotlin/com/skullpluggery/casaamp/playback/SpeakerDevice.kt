@@ -36,6 +36,8 @@ fun speakerName(context: Context, settings: Settings): String {
     return name
 }
 
+fun saveSpeakerName(settings: Settings, name: String) = settings.putString(NAME_KEY, name)
+
 fun sendspinPlayerFactory(
     context: Context,
     client: MaClient,

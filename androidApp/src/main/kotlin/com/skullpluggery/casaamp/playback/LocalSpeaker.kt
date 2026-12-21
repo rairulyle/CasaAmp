@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.requestFor
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
+import com.skullpluggery.casaamp.core.playback.speakerNameOf
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.isServerSupported
@@ -139,6 +140,7 @@ class LocalSpeaker(
     private val ownState: StateFlow<OwnPlayback?>,
     private val now: () -> Long,
     name: () -> String,
+    private val saveName: (String) -> Unit,
     private val sdkInt: Int,
     scope: CoroutineScope,
     playerFactory: (config: StateFlow<LocalPlayerConfig?>, scope: CoroutineScope) -> SendspinPlayer,
@@ -183,14 +185,15 @@ class LocalSpeaker(
 
     val isPlaying: StateFlow<Boolean> = player.state.map(::isPlaying).stateIn(scope, SharingStarted.Eagerly, false)
 
-    val name: StateFlow<String> = MutableStateFlow(name()).asStateFlow()
+    private val _name = MutableStateFlow(name())
+    val name: StateFlow<String> = _name.asStateFlow()
 
     private val _stopMessages = MutableSharedFlow<Int>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val stopMessages: SharedFlow<Int> = _stopMessages.asSharedFlow()
 
     init {
         scope.launch {
-            combine(session, wanted, request, retries) { state, isWanted, asked, _ -> Triple(state, isWanted, asked) }
+            combine(session, wanted, request, retries, _name) { state, isWanted, asked, _, _ -> Triple(state, isWanted, asked) }
                 .collectLatest { (state, isWanted, asked) -> apply(state, isWanted, asked) }
         }
         scope.launch {
@@ -205,6 +208,17 @@ class LocalSpeaker(
             }
         }
         scope.launch { status.collect { log.i { statusLine(it, config.value) } } }
+    }
+
+    /* The server learns a name only when the speaker connects, so a new name reconnects it and stops what
+       it plays. False when the name is not accepted. */
+    fun rename(input: String): Boolean {
+        val next = speakerNameOf(input) ?: return false
+        if (next != _name.value) {
+            saveName(next)
+            _name.value = next
+        }
+        return true
     }
 
     fun setWanted(wanted: Boolean) {

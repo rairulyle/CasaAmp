@@ -94,6 +94,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
     var token: String? = "token-1"
     val listed = MutableStateFlow<Set<String>>(emptySet())
     val calls = mutableListOf<String>()
+    val saved = mutableListOf<String>()
     var failPause = false
     val probe = QualityProbe(FakeDecoders())
     val output = MutableStateFlow<OutputFormat?>(null)
@@ -127,6 +128,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
         ownState = own,
         now = { nowMs },
         name = { "Living Room TV" },
+        saveName = { saved += it },
         sdkInt = sdkInt,
         scope = scope.backgroundScope,
         playerFactory = { config, playerScope -> FakePlayer(config, playerScope).also { player = it } },
@@ -727,5 +729,30 @@ class LocalSpeakerTest {
     @Test
     fun nameIsTheProvidedName() = test { h ->
         assertEquals("Living Room TV", h.speaker.name.value)
+    }
+
+    @Test
+    fun renamingSavesTheNameAndReconnectsWithIt() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        val before = assertNotNull(h.config)
+        assertTrue(h.speaker.rename("  Den Speaker "))
+        assertEquals("Den Speaker", h.speaker.name.value)
+        assertEquals(listOf("Den Speaker"), h.saved)
+        val after = assertNotNull(h.config)
+        assertEquals("Den Speaker", after.deviceName)
+        assertNotSame(before, after)
+    }
+
+    @Test
+    fun aBlankNameIsRefusedAndTheSameNameChangesNothing() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        val before = assertNotNull(h.config)
+        assertFalse(h.speaker.rename("   "))
+        assertTrue(h.speaker.rename("Living Room TV"))
+        assertEquals("Living Room TV", h.speaker.name.value)
+        assertEquals(emptyList(), h.saved)
+        assertSame(before, h.config)
     }
 }

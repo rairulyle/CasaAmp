@@ -84,7 +84,7 @@ sealed interface SignInResult {
     data class Failed(val error: SignInError) : SignInResult
 }
 
-enum class ChangeAddressError { INVALID_ADDRESS, UNREACHABLE, SERVER_TOO_OLD, NOT_ACCEPTED, NOT_SIGNED_IN, BUSY }
+enum class ChangeAddressError { INVALID_ADDRESS, UNREACHABLE, SERVER_TOO_OLD, DIFFERENT_SERVER, NOT_ACCEPTED, NOT_SIGNED_IN, BUSY }
 
 sealed interface ChangeAddressResult {
     data object Success : ChangeAddressResult
@@ -103,6 +103,9 @@ private class ChangeAddressFailure(val error: ChangeAddressError) : Exception()
 private fun failed(error: ChangeAddressError) = ChangeAddressResult.Failed(error)
 
 private val StoredSession.prefill get() = Prefill(baseUrl, username)
+
+/* A token can only be accepted by the server that issued it, which reports the same id at any address. */
+private fun isServer(serverId: String?, server: ServerInfo) = !serverId.isNullOrBlank() && server.serverId == serverId
 
 class MaSession(
     private val client: MaClient,
@@ -217,7 +220,7 @@ class MaSession(
     private suspend fun isSignedOut() = lock.withLock { current.value == null && _state.value is SessionState.SignedOut }
 
     private suspend fun signInTo(address: ServerAddress, username: String, password: String): SignInResult {
-        val token = try {
+        val (token, serverId) = try {
             obtainToken(address, username, password)
         } catch (e: SignInFailure) {
             abandon()
@@ -228,7 +231,7 @@ class MaSession(
         }
         withContext(NonCancellable) {
             lock.withLock {
-                val session = StoredSession(address.baseUrl, username, token)
+                val session = StoredSession(address.baseUrl, username, token, serverId)
                 store.save(session)
                 _state.value = SessionState.Connecting(session.baseUrl, session.username)
                 current.value = session
@@ -244,7 +247,7 @@ class MaSession(
         }
     }
 
-    private suspend fun obtainToken(address: ServerAddress, username: String, password: String): String {
+    private suspend fun obtainToken(address: ServerAddress, username: String, password: String): Pair<String, String> {
         client.disconnect()
         client.state.first { it == ConnectionState.Disconnected }
         client.connect(address)
@@ -268,9 +271,10 @@ class MaSession(
         }
         val success = (reply?.get("success") as? JsonPrimitive)?.booleanOrNull
         if (success == false) throw SignInFailure(SignInError.WRONG_CREDENTIALS)
-        return reply?.takeIf { success == true }
+        val token = reply?.takeIf { success == true }
             ?.let { (it["access_token"] as? JsonPrimitive)?.contentOrNull }
             ?: throw SignInFailure(SignInError.FAILED)
+        return token to connected.server.serverId
     }
 
     private suspend fun abandon() = withContext(NonCancellable) {
@@ -292,7 +296,7 @@ class MaSession(
         }
         if (!started) return failed(ChangeAddressError.NOT_SIGNED_IN)
         val connected = try {
-            withTimeoutOrNull(connectTimeout) { tryAddress(address, checkNotNull(session.token)) }
+            withTimeoutOrNull(connectTimeout) { tryAddress(address, checkNotNull(session.token), session.serverId) }
                 ?: throw ChangeAddressFailure(ChangeAddressError.UNREACHABLE)
         } catch (e: ChangeAddressFailure) {
             return revert(session, previous, e.error)
@@ -315,9 +319,10 @@ class MaSession(
         }
     }
 
-    private suspend fun tryAddress(address: ServerAddress, token: String): ConnectionState.Connected {
+    private suspend fun tryAddress(address: ServerAddress, token: String, serverId: String?): ConnectionState.Connected {
         val connected = client.state.filterIsInstance<ConnectionState.Connected>().first { it.baseUrl == address.baseUrl }
         if (!isServerSupported(connected.server)) throw ChangeAddressFailure(ChangeAddressError.SERVER_TOO_OLD)
+        if (!isServer(serverId, connected.server)) throw ChangeAddressFailure(ChangeAddressError.DIFFERENT_SERVER)
         try {
             client.call("auth", authArgs(token), baseUrl = address.baseUrl)
         } catch (_: MaException) {
@@ -357,11 +362,16 @@ class MaSession(
         (_state.value as? SessionState.Ready)?.let { it.seq == connection.seq && it.baseUrl == connection.baseUrl } == true
 
     private suspend fun authenticate(connection: ConnectionState.Connected, session: StoredSession) {
+        if (session.serverId != null && !isServer(session.serverId, connection.server)) {
+            lock.withLock { if (current.value === session) endSession(session) }
+            return
+        }
         var attempt = 0
         while (true) {
             try {
                 client.call("auth", authArgs(session.token), baseUrl = session.baseUrl)
                 publish(session) { SessionState.Ready(connection.server, session.username, connection.seq, session.baseUrl) }
+                if (session.serverId == null) learnServer(session, connection.server.serverId)
                 return
             } catch (e: MaException) {
                 if (e.errorCode in tokenRejectedCodes) {
@@ -371,6 +381,15 @@ class MaSession(
             } catch (_: NotConnectedException) {
             }
             delay(reconnectDelay(attempt++))
+        }
+    }
+
+    /* A session stored before server ids were kept learns its server's id from the first server that accepts its token. */
+    private suspend fun learnServer(session: StoredSession, serverId: String) = lock.withLock {
+        if (current.value === session && serverId.isNotBlank()) {
+            val learned = session.copy(serverId = serverId)
+            store.save(learned)
+            current.value = learned
         }
     }
 

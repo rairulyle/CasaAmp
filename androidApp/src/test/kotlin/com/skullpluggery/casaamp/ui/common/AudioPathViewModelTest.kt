@@ -74,9 +74,9 @@ class AudioPathViewModelTest {
 
     @Test fun theSourceNameArrivesWithTheProviders() = runTest {
         val model = viewModel()
-        assertNull(model.line.value?.sourceName)
+        assertNull(model.line.value?.source?.name)
         names.value = ProviderNames(mapOf("qobuz--a" to "Qobuz"), emptyMap())
-        assertEquals("Qobuz", model.line.value?.sourceName)
+        assertEquals("Qobuz", model.line.value?.source?.name)
     }
 
     @Test fun nothingPlayingGivesNothing() = runTest {

@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.providers.ProviderNames
+import com.skullpluggery.casaamp.core.providers.ProviderSource
 import kotlin.math.floor
 
 private const val DEFAULT_LOSSY_KBPS = 320
@@ -14,7 +15,7 @@ private const val HZ_PER_KHZ = 1000
 private val favouredLossyContainers = setOf("aac", "ogg")
 private val fileDomains = setOf("filesystem_local", "filesystem_smb", "filesystem_nfs")
 
-data class QualityLine(val tier: QualityTier?, val format: FormatParts, val sourceName: String?)
+data class QualityLine(val tier: QualityTier?, val format: FormatParts, val source: ProviderSource?)
 
 /* The line says what reaches the speaker: a lossless source as it is sent (its rate and the depth the delivery
    carries), a lossy delivery as itself, and on this device what reaches its output: the output's rate (the delivered
@@ -41,7 +42,7 @@ fun qualityLineOf(
                 parts.copy(bitDepth = carriedDepth(format, delivered)?.takeIf { it > 0 }, sampleRate = delivered.sampleRate.takeIf { it > 0 } ?: parts.sampleRate)
             else -> parts
         },
-        sourceName = providers.nameOf(stream.provider),
+        source = providers.sourceOf(stream.provider),
     )
 }
 
@@ -61,7 +62,7 @@ fun listedQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? {
     return QualityLine(
         tier = tierOf(ratingOf(format)),
         format = parts,
-        sourceName = providers.nameOf(mapping.providerInstance) ?: providers.nameOf(mapping.providerDomain),
+        source = providers.sourceOf(mapping.providerInstance) ?: providers.sourceOf(mapping.providerDomain),
     )
 }
 

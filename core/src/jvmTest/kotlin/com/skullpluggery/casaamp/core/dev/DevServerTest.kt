@@ -480,7 +480,7 @@ class DevServerTest {
             val listed = listedQualityOf(item, names)!!
             val stream = maJson.decodeFromJsonElement(QueueItem.serializer(), itemJson("q", Item("i", track), 0)).streamDetails
             val playing = qualityLineOf(stream, "p", "p", null, names)!!
-            assertEquals(listed.format to listed.sourceName, playing.format to playing.sourceName, "track ${track.itemId}")
+            assertEquals(listed.format to listed.source, playing.format to playing.source, "track ${track.itemId}")
         }
     }
 
@@ -495,11 +495,11 @@ class DevServerTest {
 
         val twoMappings = library.item(MediaType.TRACK, "8", "library")
         assertEquals(2, twoMappings.providerMappings.size)
-        assertEquals(QualityLine(QualityTier.HI_RES, FormatParts("FLAC", true, 24, 96_000), "Dev Files"), listed(8))
-        assertEquals(QualityLine(null, FormatParts("VORBIS", false, bitRate = 320), "Spotify"), listed(3))
-        assertEquals(QualityLine(null, FormatParts("MP3", false, bitRate = 128), "SoundCloud"), listed(2))
+        assertEquals(QualityLine(QualityTier.HI_RES, FormatParts("FLAC", true, 24, 96_000), names.sourceOf(FILES)), listed(8))
+        assertEquals(QualityLine(null, FormatParts("VORBIS", false, bitRate = 320), names.sourceOf(SPOTIFY)), listed(3))
+        assertEquals(QualityLine(null, FormatParts("MP3", false, bitRate = 128), names.sourceOf(SOUNDCLOUD)), listed(2))
         assertTrue(listed(4).tier != null)
-        assertEquals("Dev Files", listed(4).sourceName)
+        assertEquals("Dev Files", listed(4).source?.name)
     }
 
     @Test

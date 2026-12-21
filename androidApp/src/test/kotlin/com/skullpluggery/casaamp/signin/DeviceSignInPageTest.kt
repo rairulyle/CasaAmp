@@ -21,6 +21,7 @@ val testTexts = DeviceSignInTexts(
     expired = "This code has expired. Show a new one in CasaAmp.",
     setup = "This server isn't set up yet.",
     failed = "Couldn't sign in. Try again.",
+    orphaned = "The code expired before the sign-in reached CasaAmp.",
 )
 
 class DeviceSignInPageTest {
@@ -55,7 +56,7 @@ class DeviceSignInPageTest {
         val script = scriptOf(page.html)
         val calls = Regex("""(?<!function )post\(([^,]+),""").findAll(script).map { it.groupValues[1].trim() }.toList()
         assertEquals(listOf("c.server + '/auth/login'", "c.tokenPath"), calls)
-        assertEquals(1, Regex("""fetch\(""").findAll(script).count())
+        assertEquals(listOf("url", "location.pathname"), Regex("""fetch\(([^,]+),""").findAll(script).map { it.groupValues[1] }.toList())
         assertTrue("post(c.tokenPath, { token: token })" in script)
     }
 
@@ -86,6 +87,16 @@ class DeviceSignInPageTest {
             policy,
         )
         assertFalse("unsafe" in page.contentSecurityPolicy)
+    }
+
+    @Test fun checksThatTheCodeIsLiveBeforeSendingCredentialsAnywhere() {
+        val script = scriptOf(page.html)
+        val check = script.indexOf("fetch(location.pathname, { method: 'GET'")
+        val login = script.indexOf("post(c.server + '/auth/login'")
+        assertTrue(check in 0 until login)
+        assertTrue("if (reply.status !== 200) throw new Error('expired')" in script)
+        assertTrue("throw new Error('orphaned')" in script)
+        assertTrue("\"orphaned\":\"The code expired before the sign-in reached CasaAmp.\"" in configOf(page.html))
     }
 
     @Test fun theFieldsAreFilledByPasswordManagers() {

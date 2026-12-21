@@ -100,6 +100,7 @@ private fun deviceSignInTexts(context: Context, serverBaseUrl: String) = DeviceS
     expired = context.getString(R.string.other_device_page_expired),
     setup = context.getString(R.string.other_device_page_setup),
     failed = context.getString(R.string.error_sign_in_failed),
+    orphaned = context.getString(R.string.other_device_page_orphaned),
 )
 
 val appModule = module {

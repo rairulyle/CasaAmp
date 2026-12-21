@@ -94,3 +94,101 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.settings.test)
 }
+
+/* The Licences page is written at build time from NOTICE and from the variant's resolved runtime classpath,
+   so it cannot drift from either. Each library's licences are those its Maven POM declares, or the nearest
+   parent POM's (where two libraries name different versions of one parent, the newer one's); a library with
+   none fails the build. */
+abstract class LicencesTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val notice: RegularFileProperty
+
+    @get:Input
+    abstract val libraries: ListProperty<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val file = outputDir.file("raw/licences.txt").get().asFile
+        file.parentFile.mkdirs()
+        val notice = notice.get().asFile.readText().trimEnd()
+        val list = libraries.get().joinToString("\n\n")
+        file.writeText("$notice\n\n\nLibraries CasaAmp includes, with their licences\n\n$list\n")
+    }
+}
+
+private class Pom(val licences: List<String>, val parent: String?)
+
+private fun org.w3c.dom.Element.children(tag: String): List<org.w3c.dom.Element> =
+    (0 until childNodes.length).map { childNodes.item(it) }.filterIsInstance<org.w3c.dom.Element>().filter { it.tagName == tag }
+
+private fun org.w3c.dom.Element.text(tag: String): String? = children(tag).firstOrNull()?.textContent?.trim()?.ifEmpty { null }
+
+private fun readPom(file: File): Pom {
+    val root = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
+    val licences = root.children("licenses").flatMap { it.children("license") }
+        .map { licence -> listOfNotNull(licence.text("name"), licence.text("url")).joinToString(", ") }
+    val parent = root.children("parent").firstOrNull()?.let { "${it.text("groupId")}:${it.text("artifactId")}:${it.text("version")}" }
+    return Pom(licences, parent)
+}
+
+private fun Project.poms(coordinates: Collection<String>): Map<String, Pom> {
+    if (coordinates.isEmpty()) return emptyMap()
+    val configuration = configurations.detachedConfiguration(*coordinates.map { dependencies.create("$it@pom") }.toTypedArray())
+    configuration.isTransitive = false
+    return configuration.resolvedConfiguration.resolvedArtifacts.associate { artifact ->
+        val id = artifact.moduleVersion.id
+        "${id.group}:${id.name}:${id.version}" to readPom(artifact.file)
+    }
+}
+
+private fun Project.licencesOf(modules: List<String>): Map<String, List<String>> {
+    val found = mutableMapOf<String, List<String>>()
+    var pending = modules.associateWith { it }
+    repeat(5) {
+        val poms = poms(pending.values.toSet())
+        pending = pending.mapNotNull { (module, pomId) ->
+            val pom = poms[pomId] ?: poms.getValue(poms.keys.single { it.substringBeforeLast(':') == pomId.substringBeforeLast(':') })
+            when {
+                pom.licences.isNotEmpty() -> null.also { found[module] = pom.licences }
+                else -> pom.parent?.let { module to it }
+            }
+        }.toMap()
+    }
+    val missing = modules - found.keys
+    check(missing.isEmpty()) { "No licence found in the POMs of $missing" }
+    return found
+}
+
+private fun Project.runtimeModules(configuration: Configuration): List<String> =
+    configuration.incoming.resolutionResult.allComponents
+        .filter { component ->
+            component.id is org.gradle.api.artifacts.component.ModuleComponentIdentifier &&
+                component.variants.none { it.externalVariant.isPresent } &&
+                component.variants.none { variant ->
+                    variant.attributes.keySet().any { it.name == "org.gradle.category" && variant.attributes.getAttribute(it).toString() == "platform" }
+                }
+        }
+        .map { (it.id as org.gradle.api.artifacts.component.ModuleComponentIdentifier).run { "$group:$module:$version" } }
+        .distinct()
+        .sorted()
+
+androidComponents {
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val task = tasks.register<LicencesTask>("generate${name}Licences") {
+            notice.set(rootProject.layout.projectDirectory.file("NOTICE"))
+            libraries.set(
+                provider {
+                    val modules = runtimeModules(variant.runtimeConfiguration)
+                    val licences = licencesOf(modules)
+                    modules.map { module -> "$module\n  ${licences.getValue(module).joinToString("\n  ")}" }
+                },
+            )
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(task, LicencesTask::outputDir)
+    }
+}

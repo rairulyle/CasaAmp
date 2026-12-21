@@ -160,7 +160,9 @@
     <string name="settings_show_lyrics">Show lyrics</string>
     <string name="settings_reduce_effects">Reduce effects</string>
     <string name="settings_reduce_effects_help">Artwork, lyrics and the tonearm change without fading or easing. Use this if the screen looks choppy.</string>
+    <string name="settings_licences">Licences</string>
     <string name="settings_about">About</string>
+    <string name="licences_title">Licences</string>
     <string name="settings_about_version">CasaAmp %1$s</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>

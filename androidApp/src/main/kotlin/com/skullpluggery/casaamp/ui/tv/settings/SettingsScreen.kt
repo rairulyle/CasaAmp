@@ -75,6 +75,7 @@ class SettingsActions(
     val setShowLyrics: (Boolean) -> Unit,
     val setReduceEffects: (Boolean) -> Unit,
     val setMatchOutput: (Boolean) -> Unit,
+    val openLicences: () -> Unit,
 )
 
 private val SessionState.server: ServerInfo?
@@ -209,6 +210,9 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
                     modifier = row,
                 )
             }
+            item(key = "licences") {
+                SettingRow(label = stringResource(R.string.settings_licences), value = null, onClick = actions.openLicences, modifier = row)
+            }
             item(key = "about") {
                 SettingRow(
                     label = stringResource(R.string.settings_about),
@@ -252,6 +256,7 @@ private val previewActions = SettingsActions(
     setShowLyrics = {},
     setReduceEffects = {},
     setMatchOutput = {},
+    openLicences = {},
 )
 
 @Composable

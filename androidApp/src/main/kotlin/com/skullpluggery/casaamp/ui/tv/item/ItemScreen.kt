@@ -198,6 +198,7 @@ fun ItemScreen(
                         memory.opened(releasesKey(kind))
                         actions.openAlbum(album)
                     },
+                    albumSort = albumSort,
                     sort = { modifier ->
                         ReleaseSort(
                             current = albumSort,
@@ -220,6 +221,7 @@ private fun LazyListScope.releasesSections(
     releases: Loadable<List<ReleaseSection>>,
     baseUrl: String,
     onAlbum: (ReleaseKind, MediaItem) -> Unit,
+    albumSort: AlbumSort,
     sort: @Composable (Modifier) -> Unit,
     onRetry: () -> Unit,
     sectionModifier: (String) -> Modifier,
@@ -243,6 +245,7 @@ private fun LazyListScope.releasesSections(
                     baseUrl = baseUrl,
                     onItem = { onAlbum(section.kind, it) },
                     secondLine = { it.year?.toString().orEmpty() },
+                    order = albumSort.key,
                     /* Its focus group spans the rest of the title row: focus search weighs a candidate's distance from
                        the middle, and a narrow pill lost to the full-width cards below it on Down from a track row. */
                     titleAction = if (index == 0) {

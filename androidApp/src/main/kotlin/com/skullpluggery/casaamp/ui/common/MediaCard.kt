@@ -34,6 +34,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -165,6 +167,7 @@ fun MediaShelf(
     cardWidth: Dp = MediaCardWidth,
     secondLine: ((MediaItem) -> String)? = null,
     titleAction: (@Composable () -> Unit)? = null,
+    order: String? = null,
 ) {
     val memory = rememberFocusMemory()
     val restoreKey = memory.savedKey { key -> items.any { it.uri == key } } ?: items.firstOrNull()?.uri
@@ -172,10 +175,13 @@ fun MediaShelf(
     val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }
     val spec = remember(density, pitch) { SlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
     val state = rememberLazyListState()
-    /* A new order (the artist page's sort) starts again at the first card: a lazy row keeps the card it showed
+    /* A new `order` (the artist page's sort) starts again at the first card: a lazy row keeps the card it showed
        first in view wherever it moved. */
-    val first = items.firstOrNull()?.uri
-    LaunchedEffect(first) { if (state.firstVisibleItemIndex > 0) state.scrollToItem(0) }
+    var lastOrder by rememberSaveable { mutableStateOf(order) }
+    LaunchedEffect(order) {
+        if (startsAgain(state.firstVisibleItemIndex, order, lastOrder)) state.scrollToItem(0)
+        lastOrder = order
+    }
     Column(modifier = modifier) {
         if (titleAction == null) {
             ShelfTitle(title)
@@ -218,6 +224,11 @@ fun MediaShelf(
         }
     }
 }
+
+/* Only a new order starts a shelf again; one composed again with the order it had (Back, scrolled back into
+   view, a refresh) keeps its place. */
+internal fun startsAgain(firstVisible: Int, order: String?, lastOrder: String?): Boolean =
+    order != null && order != lastOrder && firstVisible > 0
 
 /* The frame keeps content clear of the screen's right edge; shelves run on to it, so a row reads as continuing. */
 fun Modifier.bleedToEnd(bleed: Dp) = layout { measurable, constraints ->

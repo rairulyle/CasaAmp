@@ -186,6 +186,46 @@ class SvgIconCheckTest {
         assertFalse(accepted(svg("<style>.a { fill: #fff;${" ".repeat(MAX_STYLE_CHARS)}}</style>")))
     }
 
+    @Test fun styleRulesAndTextAreCappedAcrossTheWholeDocument() {
+        val rule = ".a{fill:#fff}"
+        val half = "<style>${rule.repeat(MAX_STYLE_RULES / 2)}</style>"
+        assertTrue(accepted(svg(half + half)))
+        assertFalse(accepted(svg(half + half + "<style>$rule</style>")))
+        val text = "<style>.a { fill: #fff;${" ".repeat(MAX_STYLE_CHARS / 2 - 20)}}</style>"
+        assertTrue(accepted(svg(text + text)))
+        assertFalse(accepted(svg(text + text + "<style>$rule</style>")))
+    }
+
+    @Test fun aDashPatternOtherThanNoneIsRefusedWhereverItIsSet() {
+        assertTrue(accepted(svg("""<path d="M0 0h9" stroke-dasharray="none" style="stroke-dasharray: none"/><style>.a { stroke-dasharray: none }</style>""")))
+        assertFalse(accepted(svg("""<path d="M0 0h9" stroke-dasharray="0.0001"/>""")))
+        assertFalse(accepted(svg("""<path d="M0 0h9" style="stroke:#000;stroke-dasharray:1 1"/>""")))
+        assertFalse(accepted(svg("""<style>.a { stroke-dasharray: 0.001 }</style>""")))
+    }
+
+    @Test fun aMaskOrClipPathHoldsAtMostSixteenElements() {
+        fun mask(children: Int) = """<mask id="m">${"""<path d="M0 0h1v1z"/>""".repeat(children)}</mask>"""
+        fun clip(children: Int) = """<clipPath id="c"><g>${"""<path d="M0 0h1v1z"/>""".repeat(children - 1)}</g></clipPath>"""
+        assertTrue(accepted(svg(mask(MAX_CONTAINER_DESCENDANTS))))
+        assertFalse(accepted(svg(mask(MAX_CONTAINER_DESCENDANTS + 1))))
+        assertTrue(accepted(svg(clip(MAX_CONTAINER_DESCENDANTS))))
+        assertFalse(accepted(svg(clip(MAX_CONTAINER_DESCENDANTS + 1))))
+    }
+
+    @Test fun masksAndClipPathsAreReferredToAtMostSixteenTimes() {
+        fun users(count: Int) = (1..count).joinToString("") { i ->
+            when (i % 3) {
+                0 -> """<rect width="1" height="1" mask="url(#m)"/>"""
+                1 -> """<rect width="1" height="1" clip-path="url(#c)"/>"""
+                else -> """<rect width="1" height="1" style="fill:#fff;mask:url(#m)"/>"""
+            }
+        }
+        val defs = """<mask id="m"><rect width="1" height="1"/></mask><clipPath id="c"><rect width="1" height="1"/></clipPath>"""
+        assertTrue(accepted(svg(defs + users(MAX_MASK_AND_CLIP_REFERENCES) + """<rect mask="none" clip-path="none"/>""")))
+        assertFalse(accepted(svg(defs + users(MAX_MASK_AND_CLIP_REFERENCES + 1))))
+        assertFalse(accepted(svg("""<style>.u { clip-path: url(#c) }</style>""")))
+    }
+
     /* Opt-in, local: runs only where the reference clone exists, and reads the icons in place. */
     @Test fun theServersOwnIconsPass() {
         val providers = File("D:/git/reference/ma-server/music_assistant")

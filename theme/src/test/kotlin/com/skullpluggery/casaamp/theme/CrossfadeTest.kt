@@ -165,6 +165,24 @@ class CrossfadeTest {
     }
 
     @Test
+    fun aChangeMidFadeKeepsTheFadingOutValueAtTheStrengthItHad() = runTest {
+        val fade = Crossfade<String>(fadeOut = true)
+        fade.begin("a", crossfade = false)
+        fade.begin("b", crossfade = true)
+        launch(frames()) { fade.run("b") }
+        fadeTo(fade, 0.7f)
+        val strength = fade.shown().last().second
+        fade.begin("c", crossfade = true)
+        assertEquals(listOf("b" to strength, "c" to 0f), fade.shown())
+        launch(frames()) { fade.run("c") }
+        fadeTo(fade, 0.5f)
+        val (kept, incoming) = fade.shown()
+        assertEquals(strength * (1 - incoming.second), kept.second, 1e-6f)
+        advanceTimeBy(1_000)
+        assertEquals(listOf("c" to 1f), fade.shown())
+    }
+
+    @Test
     fun anOpaqueValueStaysWholeUnderTheOneFadingIn() = runTest {
         val fade = Crossfade<String>()
         fade.begin("a", crossfade = false)

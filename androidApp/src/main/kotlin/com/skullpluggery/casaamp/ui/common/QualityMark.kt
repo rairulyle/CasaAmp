@@ -57,7 +57,7 @@ fun QualityMark(
 /* A row shows its quality only under focus, so a list stays calm. */
 fun rowQualityShown(line: QualityLine?, focused: Boolean): Boolean = line != null && focused
 
-/* The fullest form of the mark that fits the width it is given; with none, the shortest cut to that width. */
+/* The fullest form of the mark that fits the width it is given; where not even the bare badge fits, nothing. */
 @Composable
 fun FittedQualityMark(line: QualityLine, style: TextStyle, from: FormatLevel = FormatLevel.FULL) {
     val forms = qualityForms(line, from)
@@ -65,8 +65,7 @@ fun FittedQualityMark(line: QualityLine, style: TextStyle, from: FormatLevel = F
         val natural = measurables.map { it.measure(Constraints(maxHeight = constraints.maxHeight)) }
         val room = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
         val chosen = chooseForm(natural.map { it.width }, forms.map { it.withSource }, free = room, room = room)?.let(natural::get)
-            ?: measurables.last().measure(constraints.copy(minWidth = 0))
-        layout(chosen.width, chosen.height) { chosen.place(0, 0) }
+        layout(chosen?.width ?: 0, chosen?.height ?: 0) { chosen?.place(0, 0) }
     }
 }
 

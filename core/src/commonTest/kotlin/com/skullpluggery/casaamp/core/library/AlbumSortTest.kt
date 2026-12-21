@@ -26,7 +26,7 @@ class AlbumSortTest {
     }
 
     @Test fun itemsWithoutAYearSortLast() {
-        val withUndated = albums + album("Undated", null)
+        val withUndated = listOf(album("Undated", null)) + albums
         assertEquals("Undated", withUndated.sortedFor(AlbumSort.NEWEST_FIRST).last().name)
         assertEquals("Undated", withUndated.sortedFor(AlbumSort.OLDEST_FIRST).last().name)
     }
@@ -59,5 +59,10 @@ class AlbumSortTest {
         AlbumSort.entries.forEach { assertEquals(it, AlbumSort.fromKey(it.key)) }
         assertEquals(AlbumSort.default, AlbumSort.fromKey("by_mood"))
         assertEquals(AlbumSort.default, AlbumSort.fromKey(null))
+    }
+
+    @Test fun anUnknownStoredChoiceReadsAsTheDefault() {
+        val settings = MapSettings().apply { putString("album_sort", "by_mood") }
+        assertEquals(AlbumSort.NEWEST_FIRST, Preferences(settings).albumSort.value)
     }
 }

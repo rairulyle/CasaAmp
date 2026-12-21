@@ -45,4 +45,5 @@ Mochy Music
     the record).
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Turntable.kt
     the plinth's finish (a soft shadow of widening copies, a diagonal gradient
-    and an edge that catches the light), from drawArmBase in TurntableArt.kt.
+    and an edge that catches the light), from drawArmBase in TurntableArt.kt,
+    and the noise function of its brushed grain, from hash in TurntableArt.kt.

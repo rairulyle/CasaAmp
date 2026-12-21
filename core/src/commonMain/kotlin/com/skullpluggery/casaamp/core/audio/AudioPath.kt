@@ -109,7 +109,8 @@ fun audioPathOf(
     val queue = chain?.queueProcessing
     val delivered = output.outputFormat
     val serverBitPerfect = output.fidelity.bitPerfect == true
-    val outputStage = local?.let { outputStageOf(it, stream.audioFormat, delivered ?: it.decoded?.asFormat(), serverBitPerfect) }
+    val reaching = delivered ?: local?.decoded?.asFormat()
+    val outputStage = local?.let { outputStageOf(it, stream.audioFormat, reaching, serverBitPerfect) }
     val stages = listOfNotNull(
         source,
         queue?.let { PathStage.Server(it.pcmFormat?.let(::partsOf), it.normalization, it.playbackSpeed, it.crossfadeMode, it.overlayActive, output.dsp) },
@@ -122,7 +123,7 @@ fun audioPathOf(
     return AudioPath(
         score = deductions?.let { found -> (FULL_SCORE - found.sumOf { it.points }).coerceAtLeast(0) },
         rating = capForThisDevice(output.fidelity.quality, local, stream.audioFormat, delivered),
-        bitPerfect = serverBitPerfect && (local == null || local.keepsSamples(outputStage)),
+        bitPerfect = serverBitPerfect && (local == null || local.keepsSamples(outputStage, reaching?.let { carriedDepth(stream.audioFormat, it) })),
         stages = stages,
         deductions = deductions.orEmpty(),
         onThisDevice = local != null,
@@ -131,8 +132,12 @@ fun audioPathOf(
 
 private fun StreamQualityInfo.asFormat() = AudioFormat(contentType = codec.lowercase(), sampleRate = sampleRate, bitDepth = bitDepth)
 
-private fun LocalStage.keepsSamples(stage: PathStage.Output?) =
-    volumeLevel >= FULL_VOLUME && !muted && stage?.resampled != true && stage?.depthReduced != true
+/* An output that is not seen, or whose depth is not reported under a deeper stream, is not known to keep the samples. */
+private fun LocalStage.keepsSamples(stage: PathStage.Output?, carried: Int?): Boolean {
+    val output = stage?.output ?: return false
+    val depthSeen = output.bitDepth != null || (carried ?: 0) <= CD_DEPTH
+    return volumeLevel >= FULL_VOLUME && !muted && !stage.resampled && !stage.depthReduced && depthSeen
+}
 
 private fun outputStageOf(local: LocalStage, source: AudioFormat?, delivered: AudioFormat?, deliveredBitPerfect: Boolean): PathStage.Output {
     val output = local.output

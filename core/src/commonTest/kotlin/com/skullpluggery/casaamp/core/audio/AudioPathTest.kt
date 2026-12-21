@@ -371,4 +371,19 @@ class AudioPathTest {
         assertEquals(100, depthNotReported.score)
         assertFalse(depthNotReported.outputStage().depthReduced)
     }
+
+    @Test fun bitPerfectOnThisDeviceNeedsAnOutputThatIsSeenToKeepTheSamples() {
+        val unknown = path(stream(), local(output = null))
+        assertFalse(unknown.bitPerfect)
+        assertTrue(unknown.outputStage().deliveredBitPerfect)
+
+        val deepIntoUnreportedDepth = path(stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(48000, null, fromDevice = false)))
+        assertFalse(deepIntoUnreportedDepth.bitPerfect)
+        assertTrue(deepIntoUnreportedDepth.outputStage().deliveredBitPerfect)
+
+        val cdIntoUnreportedDepth = path(stream(FLAC_16_44), local(output = OutputFormat(44100, null, fromDevice = false)))
+        assertTrue(cdIntoUnreportedDepth.bitPerfect)
+        val cdAsFloatIntoUnreportedDepth = path(stream(FLAC_16_44, delivered = AudioFormat("f32le", 44100, 32)), local(output = OutputFormat(44100, null, fromDevice = false)))
+        assertTrue(cdAsFloatIntoUnreportedDepth.bitPerfect)
+    }
 }

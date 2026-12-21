@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -24,6 +25,7 @@ class SettingsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val settings = MapSettings()
     private val preferences = Preferences(settings)
+    private val speakerName = MutableStateFlow("Den")
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -34,7 +36,8 @@ class SettingsViewModelTest {
     private fun TestScope.viewModel(): SettingsViewModel {
         val client = MaClient(sockets = { error("Settings tests open no connection") }, scope = backgroundScope)
         val session = MaSession(client, SettingsSessionStore(MapSettings()), "CasaAmp test", backgroundScope)
-        return SettingsViewModel(session, preferences).also { runCurrent() }
+        return SettingsViewModel(session, preferences, speakerName, renameSpeaker = { name -> (name.isNotBlank()).also { if (it) speakerName.value = name } })
+            .also { runCurrent() }
     }
 
     @Test
@@ -87,5 +90,28 @@ class SettingsViewModelTest {
         viewModel.setMatchOutput(true)
         runCurrent()
         assertEquals(true, viewModel.matchOutput.value)
+    }
+
+    @Test
+    fun togglingLyricsAndReduceEffectsStoresThem() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        assertEquals(true, viewModel.showLyrics.value)
+        assertEquals(false, viewModel.reduceEffects.value)
+        viewModel.setShowLyrics(false)
+        viewModel.setReduceEffects(true)
+        runCurrent()
+        assertEquals(false, viewModel.showLyrics.value)
+        assertEquals(true, viewModel.reduceEffects.value)
+        assertEquals(false, Preferences(settings).showLyrics.value)
+        assertEquals(true, Preferences(settings).reduceEffects.value)
+    }
+
+    @Test
+    fun renamingGoesToTheSpeakerAndReportsWhetherItWasTaken() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        assertEquals(true, viewModel.rename("Study"))
+        assertEquals("Study", viewModel.speakerName.value)
+        assertEquals(false, viewModel.rename(" "))
+        assertEquals("Study", viewModel.speakerName.value)
     }
 }

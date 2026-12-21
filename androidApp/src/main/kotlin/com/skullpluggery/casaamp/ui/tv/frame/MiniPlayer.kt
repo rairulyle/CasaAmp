@@ -34,6 +34,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.RepeatMode
@@ -41,11 +42,13 @@ import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.QualityBadge
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.common.tierLabel
 
 /* What the emulator frame route (scripts/tv-frames.sh) looks for before it presses OK. */
 const val MINI_PLAYER_TAG = "mini-player"
@@ -66,7 +69,7 @@ internal val MessageTone.color: Color
 /* The bar's compact player: what plays and whether it plays. OK opens now playing; the glyph only shows the
    state. On a browse screen the remote's play/pause key pauses and resumes, as everywhere in the app. */
 @Composable
-fun MiniPlayer(track: NowPlaying, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun MiniPlayer(track: NowPlaying, tier: QualityTier?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onOpen,
         modifier = modifier.width(playerWidth).height(BarItemHeight).testTag(MINI_PLAYER_TAG),
@@ -83,8 +86,11 @@ fun MiniPlayer(track: NowPlaying, onOpen: () -> Unit, modifier: Modifier = Modif
             Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize), shape = CasaTheme.shapes.card)
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = track.title, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (track.subtitle.isNotEmpty()) {
-                    Text(text = track.subtitle, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+                    tier?.let { QualityBadge(tier = it, label = stringResource(tierLabel(it))) }
+                    if (track.subtitle.isNotEmpty()) {
+                        Text(text = track.subtitle, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             Icon(
@@ -188,11 +194,11 @@ private fun PlayerPreview(content: @Composable () -> Unit) {
 
 @Preview
 @Composable
-private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewNowPlaying, onOpen = {}) }
+private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewNowPlaying, tier = QualityTier.HI_RES, onOpen = {}) }
 
 @Preview
 @Composable
-private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewNowPlaying.copy(isPlaying = false), onOpen = {}) }
+private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewNowPlaying.copy(isPlaying = false), tier = null, onOpen = {}) }
 
 @Preview
 @Composable

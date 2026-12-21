@@ -48,6 +48,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.theme.ThemeSpec
@@ -117,6 +118,7 @@ private val profileSize = BarItemHeight
 fun TopBar(
     section: Destination,
     track: NowPlaying?,
+    tier: QualityTier?,
     speaker: Player?,
     @StringRes noSpeaker: Int,
     profileInitial: String,
@@ -157,7 +159,7 @@ fun TopBar(
             .focusGroup(),
     ) {
         if (track != null) {
-            MiniPlayer(track = track, onOpen = { onPress(BarItem.Player) }, modifier = Modifier.align(Alignment.CenterStart).then(wiring(BarItem.Player)))
+            MiniPlayer(track = track, tier = tier, onOpen = { onPress(BarItem.Player) }, modifier = Modifier.align(Alignment.CenterStart).then(wiring(BarItem.Player)))
         }
         Row(modifier = Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
             places.forEach { place ->
@@ -245,6 +247,7 @@ private fun TopBarPreview(spec: ThemeSpec, section: Destination, track: NowPlayi
                     TopBar(
                         section = section,
                         track = track,
+                        tier = QualityTier.LOSSLESS.takeIf { track != null },
                         speaker = speaker,
                         noSpeaker = R.string.mini_no_speakers,
                         profileInitial = profileInitial("listener"),

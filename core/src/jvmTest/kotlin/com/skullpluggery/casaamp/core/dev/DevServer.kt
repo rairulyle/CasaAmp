@@ -9,10 +9,14 @@ import io.ktor.server.cio.CIO
 import io.ktor.server.cio.CIOApplicationEngine
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
+import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
+import io.ktor.server.routing.options
+import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.server.websocket.WebSockets
@@ -216,8 +220,41 @@ class DevServer(
                 call.respondText(hello().toString(), ContentType.Application.Json)
             }
             get("/imageproxy/{id...}") { serveImage(call) }
+            post("/auth/login") { httpLogin(call) }
+            options("/auth/login") {
+                call.cors("GET, POST, OPTIONS")
+                call.response.header("Access-Control-Max-Age", "86400")
+                call.respond(HttpStatusCode.OK, "")
+            }
             webSocket("/ws") { converse(this) }
         }
+    }
+
+    private fun ApplicationCall.cors(methods: String) {
+        response.header("Access-Control-Allow-Origin", "*")
+        response.header("Access-Control-Allow-Methods", methods)
+        response.header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+    }
+
+    /* The real server's HTTP login (webserver controller `_handle_auth_login`), which a browser on another device calls. */
+    private suspend fun httpLogin(call: ApplicationCall) {
+        call.cors("POST, OPTIONS")
+        val body = runCatching { Json.parseToJsonElement(call.receiveText()) as? JsonObject }.getOrNull()
+            ?: return call.respondText("Invalid request body", status = HttpStatusCode.BadRequest)
+        val credentials = body["credentials"] as? JsonObject ?: JsonObject(emptyMap())
+        val reply = login(credentials)
+        val accepted = (reply["success"] as? JsonPrimitive)?.booleanOrNull == true
+        println("http auth/login ${if (accepted) "accepted" else "refused"}")
+        val answer = if (accepted) {
+            buildJsonObject {
+                put("success", true)
+                put("token", reply.getValue("access_token"))
+                put("user", reply.getValue("user"))
+            }
+        } else {
+            reply
+        }
+        call.respondText(answer.toString(), ContentType.Application.Json, if (accepted) HttpStatusCode.OK else HttpStatusCode.Unauthorized)
     }
 
     private suspend fun serveImage(call: ApplicationCall) {

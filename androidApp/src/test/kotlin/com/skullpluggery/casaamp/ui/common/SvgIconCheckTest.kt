@@ -236,6 +236,11 @@ class SvgIconCheckTest {
         assertFalse(accepted(svg("""<clipPath id="c"><rect width="1" height="1" style="clip-/**/path:url(#d)"/></clipPath>""")))
     }
 
+    @Test fun eachSelectorInAListCountsAsOneRule() {
+        assertTrue(accepted(svg("<style>${List(MAX_STYLE_RULES) { ".a" }.joinToString(",")}{fill:#fff}</style>")))
+        assertFalse(accepted(svg("<style>${List(MAX_STYLE_RULES + 1) { ".a" }.joinToString(",")}{fill:#fff}</style>")))
+    }
+
     /* Opt-in, local: runs only where the reference clone exists, and reads the icons in place. */
     @Test fun theServersOwnIconsPass() {
         val providers = File("D:/git/reference/ma-server/music_assistant")

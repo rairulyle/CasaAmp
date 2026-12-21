@@ -13,6 +13,7 @@ import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -80,10 +81,11 @@ private class FakeItemLibrary {
     }
 
     var topTracksReply: ArtistTracks = ArtistTracks(ArtistTracksKind.POPULAR, sampleArtistTracks)
+    var topTracksAnswer: suspend () -> ArtistTracks = { topTracksReply }
 
     suspend fun artistTopTracks(id: String, provider: String): ArtistTracks {
         calls += "artistTopTracks $id $provider"
-        return topTracksReply
+        return topTracksAnswer()
     }
 
     suspend fun playlistTracks(id: String, provider: String): List<MediaItem> {
@@ -175,7 +177,27 @@ class ItemViewModelTest {
         val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
         advanceUntilIdle()
         assertEquals(Loadable.Ready(sampleArtistTracks), viewModel.tracks.value)
-        assertEquals(false, viewModel.tracksArePopular.value)
+        assertEquals(ArtistTracksKind.ARTIST, viewModel.tracksKind.value)
+    }
+
+    @Test
+    fun anArtistsTracksHaveNoKindUntilTheyLoadAndNoneWhenTheyFail() = runTest(dispatcher) {
+        val failing = CompletableDeferred<Unit>()
+        library.topTracksAnswer = {
+            failing.await()
+            throw MaException(1, "boom")
+        }
+        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
+        assertEquals(null, viewModel.tracksKind.value)
+        failing.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(Loadable.Failed, viewModel.tracks.value)
+        assertEquals(null, viewModel.tracksKind.value)
+
+        library.topTracksAnswer = { ArtistTracks(ArtistTracksKind.POPULAR, sampleArtistTracks) }
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(ArtistTracksKind.POPULAR, viewModel.tracksKind.value)
     }
 
     @Test

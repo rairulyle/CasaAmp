@@ -42,7 +42,6 @@ private fun nowPlaying(
     isPlaying = isPlaying,
     canSeek = canSeek,
     hasQueue = hasQueue,
-    audioFormat = null,
     trackRef = null,
 )
 

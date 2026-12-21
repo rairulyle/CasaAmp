@@ -181,7 +181,6 @@ internal val previewNowPlaying = NowPlaying(
     isPlaying = true,
     canSeek = true,
     hasQueue = true,
-    audioFormat = null,
     trackRef = null,
 )
 

@@ -111,7 +111,7 @@ fun HeroArt(targetUrl: String?, shownUrl: String?, barBand: Dp, onLoaded: (url: 
     val context = LocalContext.current
     val motion = LocalEffects.current.motion
     val band = with(LocalDensity.current) { barBand.toPx() }
-    val images = remember { Crossfade<HeroImage>() }
+    val images = remember { Crossfade<HeroImage>(fadeOut = true) }
     val loaded = remember { mutableStateMapOf<String, ImageBitmap>() }
     var box by remember { mutableStateOf(IntSize.Zero) }
     val reportLoaded by rememberUpdatedState(onLoaded)

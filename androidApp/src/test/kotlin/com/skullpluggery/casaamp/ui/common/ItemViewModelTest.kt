@@ -4,6 +4,8 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.library.AlbumSort
+import com.skullpluggery.casaamp.core.library.ArtistTracks
+import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -75,9 +77,11 @@ private class FakeItemLibrary {
         return releasesReply()
     }
 
-    suspend fun artistTopTracks(id: String, provider: String): List<MediaItem> {
+    var topTracksReply: ArtistTracks = ArtistTracks(ArtistTracksKind.POPULAR, sampleArtistTracks)
+
+    suspend fun artistTopTracks(id: String, provider: String): ArtistTracks {
         calls += "artistTopTracks $id $provider"
-        return sampleArtistTracks
+        return topTracksReply
     }
 
     suspend fun playlistTracks(id: String, provider: String): List<MediaItem> {
@@ -160,6 +164,15 @@ class ItemViewModelTest {
             setOf("item ARTIST ar1 library", "artistReleases ar1 library", "artistTopTracks ar1 library"),
             library.calls.toSet(),
         )
+    }
+
+    @Test
+    fun anArtistWithoutTopTracksShowsItsOwnTracksNotAsPopular() = runTest(dispatcher) {
+        library.topTracksReply = ArtistTracks(ArtistTracksKind.ARTIST, sampleArtistTracks)
+        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
+        advanceUntilIdle()
+        assertEquals(Loadable.Ready(sampleArtistTracks), viewModel.tracks.value)
+        assertEquals(false, viewModel.tracksArePopular.value)
     }
 
     @Test

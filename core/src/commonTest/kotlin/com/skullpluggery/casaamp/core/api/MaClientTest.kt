@@ -68,6 +68,20 @@ class MaClientTest {
         assertEquals(1, server.received.size)
     }
 
+    @Test fun callBoundToAConnectionIsNeverSentOnALaterOneToTheSameAddress() = runTest {
+        server.on("auth") { Reply.Ok(JsonNull) }
+        val client = connectedClient()
+        val checked = client.awaitConnected()
+        server.helloAt["wss://music.example.com/ws"] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}"""
+        server.drop(); advanceTimeBy(1_001)
+        val later = client.state.filterIsInstance<ConnectionState.Connected>().first { it.seq == 2 }
+        assertEquals(checked.baseUrl, later.baseUrl)
+        assertFailsWith<NotConnectedException> { client.call("auth", null, on = checked) }
+        assertTrue(server.received.isEmpty())
+        assertEquals(JsonNull, client.call("auth", null, on = later))
+        assertEquals(1, server.received.size)
+    }
+
     @Test fun callReturnsResult() = runTest {
         server.on("players/all") { Reply.Ok(buildJsonArray { add("p1") }) }
         val client = connectedClient()

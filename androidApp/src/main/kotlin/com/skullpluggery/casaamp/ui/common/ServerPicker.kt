@@ -21,10 +21,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -48,6 +52,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val refreshButtonSize = 52.dp
 private val refreshIconSize = 24.dp
@@ -67,6 +72,13 @@ fun ServerPicker(
     onImeAction: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) { onRefresh() }
+    var focusedId by remember { mutableStateOf<String?>(null) }
+    var shown by remember { mutableStateOf(ui.servers) }
+    /* Focus moves to the field before a focused row is removed: losing it would close Settings' editor and its text. */
+    LaunchedEffect(ui.servers) {
+        if (focusedRowLeaves(focusedId, ui.servers)) focusRequester.tryRequestFocus()
+        shown = ui.servers
+    }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         if (label != null) Text(text = label, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.CenterVertically) {
@@ -99,13 +111,16 @@ fun ServerPicker(
             minLines = 1,
             modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics { liveRegion = LiveRegionMode.Polite },
         )
-        ui.servers.forEach { server ->
+        shown.forEach { server ->
             key(server.serverId) {
                 FoundServerRow(
                     server = server,
                     onClick = {
                         state.setTextAndPlaceCursorAtEnd(server.baseUrl)
                         onPicked()
+                    },
+                    modifier = Modifier.onFocusChanged {
+                        if (it.isFocused) focusedId = server.serverId else if (focusedId == server.serverId) focusedId = null
                     },
                 )
             }
@@ -124,11 +139,14 @@ private fun Modifier.spinning(): Modifier {
     return rotate(angle)
 }
 
+internal fun focusedRowLeaves(focusedId: String?, servers: List<DiscoveredServer>) =
+    focusedId != null && servers.none { it.serverId == focusedId }
+
 @Composable
-private fun FoundServerRow(server: DiscoveredServer, onClick: () -> Unit) {
+private fun FoundServerRow(server: DiscoveredServer, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(),
         border = CasaFocus.border(CasaTheme.shapes.card),

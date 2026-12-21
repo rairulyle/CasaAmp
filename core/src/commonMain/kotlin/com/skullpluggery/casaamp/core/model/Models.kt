@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.core.model
 
-import com.skullpluggery.casaamp.core.audio.OutputFormat
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.builtins.ListSerializer
@@ -94,7 +93,7 @@ internal object WholeSeconds : KSerializer<Int> {
     override fun serialize(encoder: Encoder, value: Int) = encoder.encodeInt(value)
 }
 
-data class StreamQualityInfo(val codec: String, val sampleRate: Int, val bitDepth: Int, val output: OutputFormat? = null)
+data class StreamQualityInfo(val codec: String, val sampleRate: Int, val bitDepth: Int)
 
 @Serializable
 data class Metadata(

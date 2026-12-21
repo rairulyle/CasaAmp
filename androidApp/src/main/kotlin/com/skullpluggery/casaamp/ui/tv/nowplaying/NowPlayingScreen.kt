@@ -78,6 +78,7 @@ import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.theme.NowPlayingStyle
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -610,7 +611,7 @@ private val previewTrack = previewNowPlaying.copy(
     imageUrl = "https://music.example.com/cover.png",
 )
 
-private val previewQuality = QualityLine(QualityTier.HI_RES, FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 48000), "Qobuz")
+private val previewQuality = QualityLine(QualityTier.HI_RES, FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 48000), ProviderSource("Qobuz", null))
 
 private val previewLyrics = Lyrics.Synced(
     listOf("Streetlights hum a quiet tune", "Paper moons above the wires", "We drift along the avenue", "Counting down the city's fires", "Hold the night a little longer")

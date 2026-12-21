@@ -69,7 +69,7 @@ data class QualityForm(val format: FormatLevel, val withSource: Boolean)
  */
 fun qualityForms(line: QualityLine, from: FormatLevel): List<QualityForm> {
     val levels = FormatLevel.entries.filter { it >= from && (it != FormatLevel.NONE || line.tier != null) }
-    if (line.sourceName == null) return levels.map { QualityForm(it, withSource = false) }
+    if (line.source == null) return levels.map { QualityForm(it, withSource = false) }
     return levels.map { QualityForm(it, withSource = true) } + QualityForm(levels.last(), withSource = false)
 }
 
@@ -79,7 +79,7 @@ fun qualityFormText(line: QualityLine, form: QualityForm, s: Strings): String {
         FormatLevel.SHORT -> formatText(line.format, s, codec = false)
         FormatLevel.NONE -> ""
     }
-    return listOfNotNull(format.ifEmpty { null }, line.sourceName?.takeIf { form.withSource }).joinToString(SEPARATOR)
+    return listOfNotNull(format.ifEmpty { null }, line.source?.name?.takeIf { form.withSource }).joinToString(SEPARATOR)
 }
 
 fun qualityLineText(line: QualityLine, s: Strings, short: Boolean = false): String =

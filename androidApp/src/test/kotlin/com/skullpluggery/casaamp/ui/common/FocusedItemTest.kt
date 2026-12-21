@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -72,7 +73,7 @@ class FocusedItemTest {
     }
 
     @Test fun theHeroCarriesTheFocusedItemsListedQuality() = runTest {
-        val line = QualityLine(QualityTier.LOSSLESS, FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), "Dev Files")
+        val line = QualityLine(QualityTier.LOSSLESS, FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), ProviderSource("Dev Files", null))
         val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { if (it.mediaType == MediaType.ALBUM) line else null })
         hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
         settle()

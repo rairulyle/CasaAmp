@@ -263,7 +263,7 @@ private fun LazyListScope.releasesSections(
                     items = section.items,
                     baseUrl = baseUrl,
                     onItem = { onAlbum(section.kind, it) },
-                    secondLine = { release -> releaseCardLine(release, releaseSourceOf(release, providers), resources::getString) },
+                    secondLine = { release -> releaseCardLine(release, releaseSourceOf(release, providers)?.name, resources::getString) },
                     order = albumSort.key,
                     /* Its focus group spans the rest of the title row: focus search weighs a candidate's distance from
                        the middle, and a narrow pill lost to the full-width cards below it on Down from a track row. */

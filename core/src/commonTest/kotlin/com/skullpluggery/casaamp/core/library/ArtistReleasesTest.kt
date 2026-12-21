@@ -3,7 +3,10 @@ package com.skullpluggery.casaamp.core.library
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.ProviderMapping
+import com.skullpluggery.casaamp.core.providers.ProviderIconRef
+import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
 import com.skullpluggery.casaamp.core.providers.ProviderNames
+import com.skullpluggery.casaamp.core.providers.ProviderSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -149,8 +152,16 @@ class ArtistReleasesTest {
     }
 
     @Test fun onlyAReleaseFromAProviderNamesItsSource() {
-        val providers = ProviderNames(mapOf("spotify--x" to "Spotify"), emptyMap())
-        assertEquals("Spotify", releaseSourceOf(MediaItem(itemId = "r", provider = "spotify--x", mediaType = MediaType.ALBUM), providers))
+        val providers = ProviderNames(
+            mapOf("spotify--x" to "Spotify"),
+            emptyMap(),
+            domains = mapOf("spotify--x" to "spotify"),
+            iconVariants = mapOf("spotify" to setOf(ProviderIconVariant.DEFAULT)),
+        )
+        assertEquals(
+            ProviderSource("Spotify", ProviderIconRef("spotify", ProviderIconVariant.DEFAULT)),
+            releaseSourceOf(MediaItem(itemId = "r", provider = "spotify--x", mediaType = MediaType.ALBUM), providers),
+        )
         assertNull(releaseSourceOf(MediaItem(itemId = "r", provider = "library", mediaType = MediaType.ALBUM), providers))
     }
 }

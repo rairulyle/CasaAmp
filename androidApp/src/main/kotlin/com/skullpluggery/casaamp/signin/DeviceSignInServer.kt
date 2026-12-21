@@ -46,16 +46,22 @@ const val MAX_TOKEN_BODY_BYTES = 8 * 1024
 const val MAX_CONNECTIONS = 8
 const val MAX_HEAD_BYTES = 8 * 1024
 const val MAX_HEADERS = 32
-const val REQUEST_TIMEOUT_MILLIS = 5_000
+const val CONNECTION_LIFETIME_MILLIS = 5_000
 val CODE_LIFETIME: Duration = 10.minutes
 
-private const val FAVICON = "/favicon.ico"
 private const val BACKLOG = 8
-private const val DRAIN_MILLIS = 200
 private const val DRAIN_BYTES = 16 * 1024
 private val ipv4Literal = Regex("""\d{1,3}(\.\d{1,3}){3}""")
 private val headerName = Regex("""[!#$%&'*+.^_`|~0-9A-Za-z-]+""")
 private val digits = Regex("""\d{1,9}""")
+
+private fun elapsed() = System.nanoTime() / 1_000_000
+
+private class Connection(val socket: Socket, val acceptedAt: Long) {
+    val deadline = acceptedAt + CONNECTION_LIFETIME_MILLIS
+
+    @Volatile var spoke = false
+}
 
 private class Run(
     val listener: ServerSocket,
@@ -65,12 +71,9 @@ private class Run(
     val onOutcome: (SignInPortal.Outcome) -> Unit,
 ) {
     val wrong = AtomicInteger()
-    val connections = AtomicInteger()
     val ended = AtomicBoolean()
-    val sockets: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
+    val connections: MutableSet<Connection> = ConcurrentHashMap.newKeySet()
 }
-
-private fun elapsed() = System.nanoTime() / 1_000_000
 
 private class Request(val method: String, val path: String, val headers: Map<String, String>, val body: ByteArray)
 
@@ -79,12 +82,18 @@ private class Refused : Exception()
 private enum class Route { PAGE, TOKEN }
 
 /*
- * A deliberately small HTTP/1.1 listener, so every resource one device on the network can make it hold is
- * bounded: at most MAX_CONNECTIONS sockets (more are closed at once), one request per connection with a 5 s
- * deadline for its whole head and body, a head of at most 8 KB and MAX_HEADERS lines, and only GET or POST with
- * a Content-Length. Anything that is not exactly the page or the token post for the current code, including a
- * connection that sends nothing in time or cannot be parsed, counts as a wrong guess (a browser's automatic
- * favicon request excepted). Nothing about a request is ever logged: its path holds the code, its body the token.
+ * A deliberately small HTTP/1.1 listener, so nothing one device on the network does can hold it:
+ * - at most MAX_CONNECTIONS sockets; when all are taken, a newcomer replaces a connection that has not sent a
+ *   byte (a browser's spare connection, or a silent hold), and is closed at once if every one has spoken;
+ * - every connection lives at most CONNECTION_LIFETIME_MILLIS from accept to close, whatever it sends;
+ * - one request per connection, GET or POST only, a head of at most 8 KB and MAX_HEADERS lines, a POST body
+ *   only with a Content-Length of at most 8 KB;
+ * - when a run ends for any reason, every socket it accepted is closed.
+ * Only what can test a code costs one of its MAX_WRONG_REQUESTS guesses: a request whose path starts with
+ * something code-shaped but is not exactly the page or the token post for the current code, and anything
+ * that sent bytes it could not finish in time or that could not be parsed. A connection that never sends a
+ * byte, and a complete request for a path that is not code-shaped (a browser's /favicon.ico), cost nothing.
+ * Nothing about a request is ever logged: its path holds the code, its body the token.
  */
 class DeviceSignInServer(
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
@@ -111,21 +120,22 @@ class DeviceSignInServer(
 
     override fun close() {
         val stopping = synchronized(this) { run.also { run = null } } ?: return
-        shut(stopping)
+        shut(stopping, keep = null)
     }
 
-    private fun shut(stopping: Run) {
+    private fun shut(stopping: Run, keep: Socket?) {
         runCatching { stopping.listener.close() }
-        stopping.sockets.forEach { runCatching { it.close() } }
+        stopping.connections.filter { it.socket !== keep }.forEach { runCatching { it.socket.close() } }
     }
 
-    private fun end(ending: Run, outcome: SignInPortal.Outcome) {
-        if (ending.ended.compareAndSet(false, true)) finish(ending, outcome)
+    private fun end(ending: Run, outcome: SignInPortal.Outcome, keep: Socket?) {
+        if (ending.ended.compareAndSet(false, true)) finish(ending, outcome, keep)
     }
 
-    private fun finish(ending: Run, outcome: SignInPortal.Outcome) {
+    /* [keep] is the socket whose answer ended the run: it closes itself once that answer is out. */
+    private fun finish(ending: Run, outcome: SignInPortal.Outcome, keep: Socket?) {
         val current = synchronized(this) { (run === ending).also { if (it) run = null } }
-        runCatching { ending.listener.close() }
+        shut(ending, keep)
         if (current) ending.onOutcome(outcome)
     }
 
@@ -134,56 +144,66 @@ class DeviceSignInServer(
             val socket = try {
                 current.listener.accept()
             } catch (_: IOException) {
+                if (run === current) end(current, SignInPortal.Outcome.Expired, keep = null)
                 return
             }
-            if (current.connections.incrementAndGet() > MAX_CONNECTIONS || run !== current) {
-                current.connections.decrementAndGet()
+            try {
+                admit(current, socket)
+            } catch (_: Throwable) {
                 runCatching { socket.close() }
-                continue
-            }
-            current.sockets += socket
-            thread(isDaemon = true, name = "casaamp-sign-in-request") {
-                try {
-                    serve(socket, current)
-                } catch (_: Exception) {
-                } finally {
-                    current.sockets -= socket
-                    current.connections.decrementAndGet()
-                    runCatching { socket.close() }
-                }
             }
         }
     }
 
-    private fun serve(socket: Socket, current: Run) {
-        val deadline = elapsed() + REQUEST_TIMEOUT_MILLIS
+    private fun admit(current: Run, socket: Socket) {
+        if (run !== current) return socket.close()
+        if (current.connections.size >= MAX_CONNECTIONS) {
+            val silent = current.connections.filterNot { it.spoke }.minByOrNull { it.acceptedAt } ?: return socket.close()
+            current.connections -= silent
+            runCatching { silent.socket.close() }
+        }
+        val connection = Connection(socket, elapsed())
+        current.connections += connection
+        thread(isDaemon = true, name = "casaamp-sign-in-request") {
+            try {
+                serve(connection, current)
+            } catch (_: Exception) {
+            } finally {
+                current.connections -= connection
+                runCatching { socket.close() }
+            }
+        }
+    }
+
+    private fun serve(connection: Connection, current: Run) {
+        val socket = connection.socket
         val request = try {
-            read(socket, deadline)
+            read(connection)
         } catch (_: Refused) {
-            return wrong(socket, current)
-        } catch (_: SocketTimeoutException) {
-            return wrong(socket, current)
+            return wrong(connection, current)
         } catch (_: IOException) {
-            return wrong(socket, current, answer = false)
+            return if (connection.spoke) wrong(connection, current) else Unit
         }
-        if (run !== current) return respond(socket, 404)
+        if (run !== current) return respond(connection, 404)
         if (now() - current.startedAt >= CODE_LIFETIME.inWholeMilliseconds) {
-            return respond(socket, 404) { end(current, SignInPortal.Outcome.Expired) }
+            return respond(connection, 404) { end(current, SignInPortal.Outcome.Expired, socket) }
         }
-        if (request.method == "GET" && request.path == FAVICON && request.body.isEmpty()) return respond(socket, 404)
-        when (routeOf(request.path, current.code)) {
-            Route.PAGE -> if (request.method == "GET" && request.body.isEmpty()) page(socket, current.page) else wrong(socket, current)
-            Route.TOKEN -> if (request.method == "POST") receiveToken(socket, current, request) else wrong(socket, current)
-            null -> wrong(socket, current)
+        val route = routeOf(request.path, current.code)
+        when {
+            route == Route.PAGE && request.method == "GET" && request.body.isEmpty() -> page(connection, current)
+            route == Route.TOKEN && request.method == "POST" -> receiveToken(connection, current, request)
+            !codeShaped(request.path) -> respond(connection, 404, current = current)
+            else -> wrong(connection, current)
         }
     }
 
-    private fun read(socket: Socket, deadline: Long): Request {
-        val input = BufferedInputStream(socket.getInputStream(), 1024)
+    private fun read(connection: Connection): Request {
+        val input = BufferedInputStream(connection.socket.getInputStream(), 1024)
         val head = ByteArrayOutputStream()
         var tail = 0
         while (tail != 0x0d0a0d0a) {
-            val byte = readByte(socket, input, deadline)
+            val byte = readByte(connection, input)
+            connection.spoke = true
             head.write(byte)
             tail = (tail shl 8) or byte
             if (head.size() > MAX_HEAD_BYTES) throw Refused()
@@ -208,31 +228,30 @@ class DeviceSignInServer(
         if (method == "POST" && length == null) throw Refused()
         if ((length ?: 0) > MAX_TOKEN_BODY_BYTES) throw Refused()
         val body = ByteArray(length ?: 0)
-        body.indices.forEach { body[it] = readByte(socket, input, deadline).toByte() }
+        body.indices.forEach { body[it] = readByte(connection, input).toByte() }
         return Request(method, target.substringBefore('?'), headers, body)
     }
 
-    private fun readByte(socket: Socket, input: InputStream, deadline: Long): Int {
-        val left = deadline - elapsed()
+    private fun readByte(connection: Connection, input: InputStream): Int {
+        val left = connection.deadline - elapsed()
         if (left <= 0) throw SocketTimeoutException()
-        socket.soTimeout = left.toInt()
+        connection.socket.soTimeout = left.toInt()
         val byte = input.read()
         if (byte < 0) throw IOException("closed")
         return byte
     }
 
-    private fun wrong(socket: Socket, current: Run, answer: Boolean = true) {
+    private fun wrong(connection: Connection, current: Run) {
         val spent = current.wrong.incrementAndGet() >= MAX_WRONG_REQUESTS
-        val ending = { if (spent) end(current, SignInPortal.Outcome.Expired) }
-        if (answer) respond(socket, 404, afterAnswer = ending) else ending()
+        respond(connection, 404) { if (spent) end(current, SignInPortal.Outcome.Expired, connection.socket) }
     }
 
-    private fun receiveToken(socket: Socket, current: Run, request: Request) {
+    private fun receiveToken(connection: Connection, current: Run, request: Request) {
         val type = request.headers["content-type"]?.substringBefore(';')?.trim()?.lowercase()
         val token = if (type == "application/json") tokenOf(request.body) else null
-        if (token == null) return wrong(socket, current)
-        if (!current.ended.compareAndSet(false, true)) return respond(socket, 404)
-        respond(socket, 204) { finish(current, SignInPortal.Outcome.Token(token)) }
+        if (token == null) return wrong(connection, current)
+        if (!current.ended.compareAndSet(false, true)) return respond(connection, 404)
+        respond(connection, 204) { finish(current, SignInPortal.Outcome.Token(token), connection.socket) }
     }
 
     private fun tokenOf(body: ByteArray): String? {
@@ -250,63 +269,95 @@ class DeviceSignInServer(
         }
     }
 
+    /* Whether the path could be a try at a code at all: its first segment is CODE_LENGTH characters of the alphabet. */
+    private fun codeShaped(path: String): Boolean {
+        val first = path.removePrefix("/").substringBefore('/')
+        return first.length == CODE_LENGTH && first.all { it in CODE_ALPHABET }
+    }
+
     private fun sameCode(candidate: String, code: String) = MessageDigest.isEqual(candidate.toByteArray(), code.toByteArray())
 
-    private fun page(socket: Socket, page: DeviceSignInPage) = respond(
-        socket,
+    private fun page(connection: Connection, current: Run) = respond(
+        connection,
         200,
-        page.html.toByteArray(),
+        current.page.html.toByteArray(),
         listOf(
             "Content-Type: text/html; charset=utf-8",
-            "Content-Security-Policy: ${page.contentSecurityPolicy}",
+            "Content-Security-Policy: ${current.page.contentSecurityPolicy}",
             "Referrer-Policy: no-referrer",
             "X-Frame-Options: DENY",
         ),
+        current = current,
     )
 
-    /* Answers and closes; anything the client sent after its request is drained briefly first, so the close
-       does not reset the connection before the browser has read the answer. */
-    private fun respond(
-        socket: Socket,
-        status: Int,
-        body: ByteArray = ByteArray(0),
-        headers: List<String> = emptyList(),
-        afterAnswer: () -> Unit = {},
-    ) {
+    private fun head(status: Int, length: Int, headers: List<String>): ByteArray {
         val reason = when (status) {
             200 -> "OK"
             204 -> "No Content"
             else -> "Not Found"
         }
-        val head = buildString {
+        return buildString {
             append("HTTP/1.1 $status $reason\r\n")
-            (headers + listOf("Cache-Control: no-store", "X-Content-Type-Options: nosniff", "Content-Length: ${body.size}", "Connection: close"))
+            (headers + listOf("Cache-Control: no-store", "X-Content-Type-Options: nosniff", "Content-Length: $length", "Connection: close"))
                 .forEach { append(it).append("\r\n") }
             append("\r\n")
-        }
-        /* What the answer settles (a spent code, a token) is done before the client sees the end of the answer. */
+        }.toByteArray()
+    }
+
+    /*
+     * Settles what the answer decides (a spent code, a delivered token) before writing it, then waits, until the
+     * connection's own deadline at the latest, for the client to close: closing on bytes the client sent after its
+     * request would reset the connection and could lose the answer. A client that is still sending when the
+     * deadline comes has held its slot for nothing and pays one guess for it, when [current] is given.
+     */
+    private fun respond(
+        connection: Connection,
+        status: Int,
+        body: ByteArray = ByteArray(0),
+        headers: List<String> = emptyList(),
+        current: Run? = null,
+        settle: () -> Unit = {},
+    ) {
+        val socket = connection.socket
+        settle()
         try {
             socket.getOutputStream().apply {
-                write(head.toByteArray())
+                write(head(status, body.size, headers))
                 write(body)
                 flush()
             }
+            socket.shutdownOutput()
         } catch (_: IOException) {
-        } finally {
-            afterAnswer()
+            return
         }
-        runCatching { socket.shutdownOutput() }
-        try {
-            socket.soTimeout = DRAIN_MILLIS
+        val drained = drain(connection)
+        if (current != null && drained != 0) heldTooLong(current, connection.socket)
+    }
+
+    /* Reads what the client still sends until it closes; returns 0 if it closed in time, else what it sent. */
+    private fun drain(connection: Connection): Int {
+        val socket = connection.socket
+        var drained = 0
+        return try {
             val input = socket.getInputStream()
             val buffer = ByteArray(1024)
-            var drained = 0
-            while (drained < DRAIN_BYTES) {
+            while (drained <= DRAIN_BYTES) {
+                val left = connection.deadline - elapsed()
+                if (left <= 0) return drained
+                socket.soTimeout = left.toInt()
                 val read = input.read(buffer)
-                if (read < 0) break
+                if (read < 0) return 0
                 drained += read
             }
+            drained
+        } catch (_: SocketTimeoutException) {
+            drained
         } catch (_: IOException) {
+            0
         }
+    }
+
+    private fun heldTooLong(current: Run, socket: Socket) {
+        if (current.wrong.incrementAndGet() >= MAX_WRONG_REQUESTS) end(current, SignInPortal.Outcome.Expired, socket)
     }
 }

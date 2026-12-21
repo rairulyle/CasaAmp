@@ -24,12 +24,12 @@ class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
         if (intent.hasExtra("match_output")) preferences.setMatchOutput(intent.getBooleanExtra("match_output", true))
         if (intent.hasExtra("open_now_playing_on_play")) preferences.setOpenNowPlayingOnPlay(intent.getBooleanExtra("open_now_playing_on_play", true))
         if (intent.hasExtra("now_playing_when_idle")) preferences.setShowNowPlayingWhenIdle(intent.getBooleanExtra("now_playing_when_idle", true))
-        /* The dev server has no Sendspin, so this device is never one of its speakers: naming one of its speakers
-           as this device shows this device's audio path stages with the emulator's own output. */
         if (intent.hasExtra("dev_servers")) {
             val announce = intent.getBooleanExtra("dev_servers", false)
             loadKoinModules(module { single<ServerSource> { if (announce) DevServersSource() else ServerDiscovery(context.applicationContext) } })
         }
+        /* The dev server has no Sendspin, so this device is never one of its speakers: naming one of its speakers
+           as this device shows this device's audio path stages with the emulator's own output. */
         if (intent.hasExtra("own_player")) speaker.setOwnPlayerId(intent.getStringExtra("own_player")?.takeIf { it.isNotEmpty() })
     }
 }

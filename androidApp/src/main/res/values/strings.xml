@@ -150,6 +150,10 @@
     <string name="settings_now_playing_when_idle">Show now playing after a minute</string>
     <string name="settings_match_output">Match this device\'s audio output</string>
     <string name="settings_match_output_help">On: music arrives in the format this device can play. Turn off if the sound is wrong.</string>
+    <string name="settings_server_address">Server address</string>
+    <string name="settings_address_checking">Checking…</string>
+    <string name="settings_address_not_accepted">That server didn\'t accept this sign-in. Sign out and sign in there instead.</string>
+    <string name="settings_address_busy">Couldn\'t change the address right now. Try again.</string>
     <string name="settings_speaker_name">This device\'s speaker name</string>
     <string name="settings_speaker_name_help">Changing it reconnects this speaker, which stops music playing on it. A name set in Music Assistant still wins there.</string>
     <string name="settings_speaker_name_empty">Type a name.</string>

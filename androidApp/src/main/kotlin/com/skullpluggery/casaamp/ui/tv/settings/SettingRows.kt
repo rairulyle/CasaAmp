@@ -180,10 +180,10 @@ private fun SettingRowsPreview(spec: ThemeSpec) {
                 val width = Modifier.width(previewWidth)
                 SettingRow(label = stringResource(R.string.settings_server), value = "Living Room Server · 2.10.16", onClick = {}, modifier = width)
                 SettingEditRow(
-                    label = stringResource(R.string.settings_speaker_name),
-                    value = "Den",
+                    label = stringResource(R.string.settings_server_address),
+                    value = "https://music.example.com",
                     onConfirm = { true },
-                    note = RowNote(stringResource(R.string.settings_speaker_name_help)),
+                    note = RowNote(stringResource(R.string.error_unreachable), isError = true),
                     modifier = width,
                 )
                 SettingRow(

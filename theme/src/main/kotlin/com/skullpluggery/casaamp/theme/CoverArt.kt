@@ -47,6 +47,8 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.crossfade
 import coil3.request.transformations
+import coil3.size.Precision
+import coil3.size.Scale
 import coil3.size.pxOrElse
 import coil3.toBitmap
 import coil3.transform.Transformation
@@ -143,7 +145,13 @@ fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Un
 internal class HeroImage(val url: String, val image: ImageBitmap)
 
 private suspend fun loadHero(context: Context, url: String, fade: HeroFade): ImageBitmap? = orNoArtwork {
-    val request = ImageRequest.Builder(context).data(url).size(coil3.size.Size.ORIGINAL).transformations(fade).build()
+    val request = ImageRequest.Builder(context)
+        .data(url)
+        .size(fade.boxWidth, fade.boxHeight)
+        .scale(Scale.FIT)
+        .precision(Precision.INEXACT)
+        .transformations(fade)
+        .build()
     (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
 }
 

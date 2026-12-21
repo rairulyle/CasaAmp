@@ -46,6 +46,4 @@ fun discoveredServerOf(host: String, port: Int, properties: Map<String, String>)
     )
 }
 
-fun infoConfirms(infoBody: String, server: DiscoveredServer): Boolean = infoOf(infoBody)?.serverId == server.serverId
-
 fun infoOf(infoBody: String): ServerInfo? = runCatching { maJson.decodeFromString(ServerInfo.serializer(), infoBody) }.getOrNull()

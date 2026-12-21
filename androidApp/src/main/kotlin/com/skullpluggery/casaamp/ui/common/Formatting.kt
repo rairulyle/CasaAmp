@@ -57,5 +57,5 @@ fun albumKindOf(albumType: String?): Int = when (releaseKindOf(albumType)) {
     ReleaseKind.ALBUM -> foldedTypeOf(albumType) ?: R.string.item_kind_album
 }
 
-fun releaseCardLine(release: MediaItem, source: String? = null, name: (Int) -> String): String =
-    listOfNotNull(foldedTypeOf(release.albumType)?.let(name), release.year?.toString(), source).joinToString(META_SEPARATOR)
+fun releaseCardLine(release: MediaItem, name: (Int) -> String): String =
+    listOfNotNull(foldedTypeOf(release.albumType)?.let(name), release.year?.toString()).joinToString(META_SEPARATOR)

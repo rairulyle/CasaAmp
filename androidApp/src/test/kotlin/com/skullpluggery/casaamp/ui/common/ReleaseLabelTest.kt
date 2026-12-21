@@ -39,11 +39,4 @@ class ReleaseLabelTest {
         assertEquals("", releaseCardLine(release("album", null)) { names.getValue(it) })
         assertNull(foldedTypeOf("album"))
     }
-
-    @Test
-    fun aReleaseNotInTheLibraryEndsWithItsSource() {
-        assertEquals("2025 · Spotify", releaseCardLine(release("single", 2025), source = "Spotify") { names.getValue(it) })
-        assertEquals("Live · 2020 · Spotify", releaseCardLine(release("live", 2020), source = "Spotify") { names.getValue(it) })
-        assertEquals("2021", releaseCardLine(release("album", 2021), source = null) { names.getValue(it) })
-    }
 }

@@ -172,7 +172,7 @@ class ModelsTest {
         val empty = maJson.decodeFromString<AudioProcessing>("{}")
         assertEquals(AudioProcessing(AudioFidelity(AudioQuality.UNKNOWN, null), null, emptyList()), empty)
         val bare = maJson.decodeFromString<QueueProcessing>("{}")
-        assertEquals(QueueProcessing(null, null, 1.0, CrossfadeMode.UNKNOWN, false), bare)
+        assertEquals(QueueProcessing(null, null, null, CrossfadeMode.UNKNOWN, false), bare)
         assertEquals(OutputDetails(emptyList(), null, null, AudioFidelity(AudioQuality.UNKNOWN, null)), maJson.decodeFromString("{}"))
     }
 

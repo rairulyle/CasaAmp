@@ -186,6 +186,28 @@ class CrossfadeTest {
     }
 
     @Test
+    fun aValueShownInTurnWaitsForTheFadeInFlightEvenWhenThatCallerLeaves() = runTest {
+        val fade = Crossfade<String>()
+        fade.show("a", crossfade = false)
+        val first = launch(frames()) { fade.showInTurn("b") { true } }
+        advanceTimeBy(300)
+        first.cancel()
+        val second = launch(frames()) { fade.showInTurn("c") { true } }
+        runCurrent()
+        val midway = fade.fade
+        assertEquals("b", fade.above)
+        assertEquals("a", fade.below)
+        advanceTimeBy(100)
+        assertTrue(fade.fade > midway, "b keeps fading in: $midway then ${fade.fade}")
+        advanceTimeBy(250)
+        assertEquals("c", fade.above)
+        assertEquals("b", fade.below)
+        advanceTimeBy(1_000)
+        assertEquals(listOf("c" to 1f), fade.shown())
+        second.join()
+    }
+
+    @Test
     fun theFirstValueCanFadeInFromNothing() = runTest {
         val fade = Crossfade<String>()
         assertTrue(fade.begin("a", crossfade = true, fromNothing = true))

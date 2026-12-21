@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.toSize
 import com.skullpluggery.casaamp.core.theme.BackdropStyle
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -91,7 +94,7 @@ fun ThemedBackdrop(browsing: Boolean, modifier: Modifier = Modifier) {
     LaunchedEffect(style, artwork.backdrop, colors.backdropShade, colors.neutralTop, colors.background, aspect) {
         if (style != BackdropStyle.ARTWORK) return@LaunchedEffect state.art.clear()
         val baked = withContext(Dispatchers.Default) { bake(artwork.backdrop, aspect, colors) }
-        state.art.show(baked, crossfade = isNewArtwork(baked.source, state.art.above?.source))
+        state.art.showInTurn(baked) { shown -> isNewArtwork(baked.source, shown?.source) }
     }
     LaunchedEffect(style, tones) { if (style == BackdropStyle.TONAL) state.tonal.show(tones, crossfade = true) else state.tonal.clear() }
     LaunchedEffect(browsing) { state.dimFor(browsing) }
@@ -175,6 +178,14 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
 
     suspend fun show(next: T, crossfade: Boolean) {
         if (begin(next, crossfade)) run(next)
+    }
+
+    private val turns = Mutex()
+
+    /* Lets the fade in flight finish, even when its caller has gone (the next value is being made), then fades
+       the next value in: cut short, the fade would jump to one value while the next one is still being made. */
+    suspend fun showInTurn(next: T, crossfade: (shown: T?) -> Boolean) = turns.withLock {
+        withContext(NonCancellable) { show(next, crossfade(above)) }
     }
 
     fun clear() {

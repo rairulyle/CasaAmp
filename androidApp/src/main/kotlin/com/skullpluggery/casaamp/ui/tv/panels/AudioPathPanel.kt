@@ -28,11 +28,15 @@ import androidx.compose.material.icons.rounded.SettingsEthernet
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -92,23 +96,28 @@ private const val FULL_SCORE = 100f
 fun AudioPathPanel(visible: Boolean, path: AudioPath?, onClose: () -> Unit) {
     SidePanel(visible = visible, title = stringResource(R.string.audio_path_title), onClose = onClose) {
         val first = remember { FocusRequester() }
-        LaunchedEffect(path == null) { first.tryRequestFocus() }
+        LaunchedEffect(path == null, visible) { if (visible) first.tryRequestFocus() }
         if (path == null) {
             PanelMessage(text = stringResource(R.string.audio_path_nothing), focus = first)
         } else {
             val strings = rememberStrings()
             val sheet = remember(path, strings) { pathSheetOf(path, strings) }
-            PathContent(path.score, sheet, first)
+            PathContent(path.score, sheet, first, visible)
         }
     }
 }
 
 @Composable
-private fun ColumnScope.PathContent(score: Int?, sheet: PathSheet, first: FocusRequester) {
+private fun ColumnScope.PathContent(score: Int?, sheet: PathSheet, first: FocusRequester, visible: Boolean) {
     val scroll = rememberScrollState()
+    /* A new path can drop the block that held focus (the deductions, a stage); focus then goes back to the top. */
+    var focusInside by remember { mutableStateOf(false) }
+    val heldWhenChanged = remember(sheet) { focusInside }
+    LaunchedEffect(sheet) { if (visible && heldWhenChanged && !focusInside) first.tryRequestFocus() }
     Column(
         modifier = Modifier
             .weight(1f)
+            .onFocusChanged { focusInside = it.hasFocus }
             .fillMaxWidth()
             .fadingEdges(top = scroll.canScrollBackward, bottom = scroll.canScrollForward)
             .verticalScroll(scroll)

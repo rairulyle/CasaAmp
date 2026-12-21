@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -56,13 +57,25 @@ class ConnectViewModel(
 
     fun findServers() = picker.refresh()
 
-    val otherDevice: StateFlow<DeviceSignIn.State> = deviceSignIn.state
-
     private val shown = MutableStateFlow(false)
 
     private val checked = snapshotFlow { address.text.toString() }
         .checkedServers(serverInfo)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** `visible` keeps the block's place through the moments the page is off between two codes or during a sign-in. */
+    data class OtherDeviceUi(val visible: Boolean = false, val state: DeviceSignIn.State = DeviceSignIn.State.Off)
+
+    val otherDevice: StateFlow<OtherDeviceUi> = combine(checked, deviceSignIn.state, ::Pair)
+        .scan(OtherDeviceUi()) { previous, (server, state) ->
+            val visible = when (state) {
+                is DeviceSignIn.State.Waiting, DeviceSignIn.State.Expired, DeviceSignIn.State.Received -> server != null
+                DeviceSignIn.State.Unavailable -> false
+                DeviceSignIn.State.Off -> server != null && previous.visible
+            }
+            OtherDeviceUi(visible, state)
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, OtherDeviceUi())
 
     /** Whether Connect is on screen with the app in front: the sign-in page runs only then. */
     fun setShown(isShown: Boolean) {

@@ -26,15 +26,14 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 val otherDeviceWidth = 240.dp
 private val qrSize = 200.dp
 
-/** The block beside the sign-in fields; nothing at all while the page is not running. */
+/** The block beside the sign-in fields. Between two codes it holds its place with only the title. */
 @Composable
-fun OtherDeviceSignIn(state: DeviceSignIn.State, onNewCode: () -> Unit, modifier: Modifier = Modifier) {
-    if (state == DeviceSignIn.State.Off || state == DeviceSignIn.State.Unavailable) return
+fun OtherDeviceSignIn(state: DeviceSignIn.State, signingIn: Boolean, onNewCode: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier.width(otherDeviceWidth), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         Text(text = stringResource(R.string.other_device_title), style = CasaType.body, color = CasaTheme.colors.text)
         when (state) {
             is DeviceSignIn.State.Waiting -> Code(state.url)
-            DeviceSignIn.State.Received -> Text(
+            DeviceSignIn.State.Received, DeviceSignIn.State.Off -> if (state == DeviceSignIn.State.Received || signingIn) Text(
                 text = stringResource(R.string.connect_signing_in),
                 style = CasaType.caption,
                 color = CasaTheme.colors.textSecondary,
@@ -56,7 +55,7 @@ fun OtherDeviceSignIn(state: DeviceSignIn.State, onNewCode: () -> Unit, modifier
                     )
                 }
             }
-            DeviceSignIn.State.Off, DeviceSignIn.State.Unavailable -> Unit
+            DeviceSignIn.State.Unavailable -> Unit
         }
     }
 }

@@ -1,0 +1,85 @@
+package com.skullpluggery.casaamp.theme
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.skullpluggery.casaamp.core.audio.QualityTier
+
+/* Fixed, whatever the palette: QualityBadgeTest checks them against every theme's fills. */
+internal object QualityBadgeColors {
+    val goldFill = Color(0xFFE2B444)
+    val goldEdge = Color(0xFF8C6A1C)
+    val goldText = Color(0xFF2B1E00)
+    val silverEdge = Color(0xFFC3C9D2)
+    val silverText = Color(0xFFE4E8EE)
+}
+
+private val badgeHeight = 24.dp
+private val badgeShape = RoundedCornerShape(6.dp)
+private val glyphSize = 12.dp
+private val edgeWidth = 1.5.dp
+private val badgeText = CasaType.badge.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+private val barHeights = listOf(0.45f, 1f, 0.7f, 0.3f)
+
+/* CasaAmp's own mark for a stream's tier, drawn in code: gold for hi-res, silver for lossless. `label` is the
+   word on it, from the app's strings. */
+@Composable
+fun QualityBadge(tier: QualityTier, label: String, modifier: Modifier = Modifier) {
+    val gold = tier == QualityTier.HI_RES
+    val ink = if (gold) QualityBadgeColors.goldText else QualityBadgeColors.silverText
+    Row(
+        modifier = modifier
+            .height(badgeHeight)
+            .then(if (gold) Modifier.background(QualityBadgeColors.goldFill, badgeShape) else Modifier)
+            .border(edgeWidth, if (gold) QualityBadgeColors.goldEdge else QualityBadgeColors.silverEdge, badgeShape)
+            .padding(horizontal = CasaSpace.small),
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small / 2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Waveform(ink)
+        BasicText(text = label, style = badgeText.copy(color = ink), maxLines = 1)
+    }
+}
+
+@Composable
+private fun Waveform(color: Color) {
+    Canvas(modifier = Modifier.size(glyphSize)) {
+        val gap = size.width / (barHeights.size * 2 - 1)
+        barHeights.forEachIndexed { index, fraction ->
+            val barHeight = size.height * fraction
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(index * 2 * gap, (size.height - barHeight) / 2),
+                size = Size(gap, barHeight),
+                cornerRadius = CornerRadius(gap / 2),
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun QualityBadgePreview() {
+    Row(modifier = Modifier.background(Color(0xFF17171D)).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        QualityBadge(QualityTier.HI_RES, "HI-RES")
+        QualityBadge(QualityTier.LOSSLESS, "LOSSLESS")
+    }
+}

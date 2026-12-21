@@ -119,7 +119,7 @@ private class SvgWalk(private val parser: XmlPullParser) {
             val value = parser.getAttributeValue(index).orEmpty()
             if (local.startsWith("on", ignoreCase = true)) refuse()
             if (outsideUrl.containsMatchIn(value)) refuse()
-            if (local == "style" && value.contains('\\')) refuse()
+            if (local == "style" && (value.contains('\\') || value.contains("/*"))) refuse()
             if (insideContainer && (local in referringAttributes || local == "style" && referringProperty.containsMatchIn(value))) refuse()
             if (local == "stroke-dasharray" && !isNone(value)) refuse()
             if (local in referringAttributes && !isNone(value)) countReferences(1)

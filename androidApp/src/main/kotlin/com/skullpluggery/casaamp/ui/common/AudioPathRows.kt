@@ -74,7 +74,10 @@ private fun stageRows(stage: PathStage, s: Strings): PathStageRows = when (stage
             PathFactRow(s.get(R.string.audio_fact_processing), stage.pcm?.let { formatText(it, s) } ?: DASH),
             PathFactRow(s.get(R.string.audio_fact_normalisation), normalisation(stage.normalization, s)),
             PathFactRow(s.get(R.string.audio_fact_crossfade), crossfadeText(stage.crossfade)?.let { s.get(it) } ?: DASH),
-            PathFactRow(s.get(R.string.audio_fact_speed), s.get(R.string.audio_speed, String.format(Locale.ROOT, "%.2f", stage.playbackSpeed).trimEnd('0').trimEnd('.'))),
+            PathFactRow(
+                s.get(R.string.audio_fact_speed),
+                stage.playbackSpeed?.let { s.get(R.string.audio_speed, String.format(Locale.ROOT, "%.2f", it).trimEnd('0').trimEnd('.')) } ?: DASH,
+            ),
             PathFactRow(s.get(R.string.audio_fact_overlay), s.get(R.string.audio_overlay_on)).takeIf { stage.overlay },
             PathFactRow(s.get(R.string.audio_fact_dsp), dsp(stage.dsp, s)),
         ),

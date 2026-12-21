@@ -57,7 +57,7 @@ class AudioPathRowsTest {
         assertEquals(listOf("Source", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
         assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to "Lossless"), sheet.facts(StageKind.SOURCE))
         assertEquals(
-            mapOf("Processing" to "PCM · 16-bit · 44.1\u00A0kHz", "Normalisation" to "\u2014", "Crossfade" to "Off", "Speed" to "1×", "DSP" to "Off"),
+            mapOf("Processing" to "PCM · 16-bit · 44.1\u00A0kHz", "Normalisation" to "\u2014", "Crossfade" to "Off", "Speed" to "\u2014", "DSP" to "Off"),
             sheet.facts(StageKind.SERVER),
         )
         assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "Quality" to "Lossless", "Bit-perfect" to "Yes"), sheet.facts(StageKind.DELIVERY))
@@ -78,6 +78,7 @@ class AudioPathRowsTest {
             pcmFormat = AudioFormat("f32le", 96000, 32),
             normalization = Normalization(NormalizationMode.MEASUREMENT_ONLY, appliedGainDb = -6.2),
             crossfadeMode = CrossfadeMode.STANDARD_CROSSFADE,
+            playbackSpeed = 1.0,
         )
         val dsp = DspDetails(DspState.ENABLED, outputGain = -2.0, filters = listOf(DspFilter(DspFilterType.PARAMETRIC_EQ)))
         val sheet = sheet(stream(FLAC_24_96, delivered = AudioFormat("flac", 48000, 24), quality = AudioQuality.HI_RES, bitPerfect = false, queue = queue, dsp = dsp))

@@ -94,7 +94,7 @@ data class Normalization(
 data class QueueProcessing(
     @SerialName("pcm_format") val pcmFormat: AudioFormat? = null,
     val normalization: Normalization? = null,
-    @SerialName("playback_speed") val playbackSpeed: Double = 1.0,
+    @SerialName("playback_speed") val playbackSpeed: Double? = null,
     @SerialName("crossfade_mode") val crossfadeMode: CrossfadeMode = CrossfadeMode.UNKNOWN,
     @SerialName("overlay_active") val overlayActive: Boolean = false,
 )

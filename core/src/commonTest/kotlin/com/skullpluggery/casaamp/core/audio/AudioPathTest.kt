@@ -168,6 +168,12 @@ class AudioPathTest {
         assertEquals(100, path(stream(dsp = null)).score)
     }
 
+    @Test fun aSpeedNobodySentCostsNothingAndIsNotStated() {
+        val path = path(stream(queue = UNTOUCHED.copy(playbackSpeed = null)))
+        assertEquals(emptyList(), path.reasons())
+        assertNull(path.stages.filterIsInstance<PathStage.Server>().single().playbackSpeed)
+    }
+
     @Test fun playbackSpeedOtherThanOneCostsTen() {
         assertEquals(listOf(PLAYBACK_SPEED), path(stream(queue = UNTOUCHED.copy(playbackSpeed = 1.25))).reasons())
     }

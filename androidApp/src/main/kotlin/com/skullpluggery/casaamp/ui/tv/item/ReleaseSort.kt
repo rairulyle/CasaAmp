@@ -42,8 +42,9 @@ internal fun labelOf(sort: AlbumSort): Int = when (sort) {
     AlbumSort.NAME_Z_TO_A -> R.string.album_sort_name_z_to_a
 }
 
-/* The releases' order: a pill naming the current one, which opens the choices beside it. Choosing one or Back closes
-   them and puts focus back on the pill; focus leaving the control closes them too. */
+/* The releases' order: a pill naming the current one, which opens the choices in its place, with focus on the
+   current one. Choosing one or Back closes them and puts focus back on the pill; focus leaving them closes them
+   too. */
 @Composable
 fun ReleaseSort(
     current: AlbumSort,
@@ -69,22 +70,14 @@ fun ReleaseSort(
         }
     }
     BackHandler(enabled = open, onBack = close)
-    Row(
+    Box(
         modifier = modifier
             .onFocusChanged {
                 if (open && closesOnFocusChange(hadFocus, it.hasFocus)) onOpenChange(false)
                 hadFocus = it.hasFocus
             }
             .focusGroup(),
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        CasaPill(
-            text = stringResource(labelOf(current)),
-            onClick = { if (open) close() else onOpenChange(true) },
-            icon = Icons.AutoMirrored.Rounded.Sort,
-            modifier = Modifier.focusRequester(pillFocus),
-        )
         if (open) {
             Row(
                 modifier = Modifier.background(CasaTheme.colors.fill, CasaTheme.shapes.pill).padding(horizontal = CasaSpace.small),
@@ -105,6 +98,17 @@ fun ReleaseSort(
                     )
                 }
             }
+        } else {
+            CasaPill(
+                text = stringResource(labelOf(current)),
+                onClick = {
+                    /* The pill leaves with focus on it; that loss is not focus leaving the choices. */
+                    hadFocus = false
+                    onOpenChange(true)
+                },
+                icon = Icons.AutoMirrored.Rounded.Sort,
+                modifier = Modifier.focusRequester(pillFocus),
+            )
         }
     }
 }

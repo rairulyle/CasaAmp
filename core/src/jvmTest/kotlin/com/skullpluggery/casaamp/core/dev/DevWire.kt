@@ -109,11 +109,21 @@ private fun currentMediaJson(queue: Queue, item: Item) = buildJsonObject {
     put("album", track?.album?.name)
     put("album_artist", track?.album?.artist?.name)
     put("image_url", media.art?.let { "$STREAM_SERVER/imageproxy/${it.proxyId}?size=512&fmt=jpeg" })
-    put("duration", media.duration)
+    put("duration", wireSeconds(media))
     put("source_id", queue.queueId)
     put("queue_item_id", item.queueItemId)
     put("elapsed_time", queue.elapsed.toInt())
     put("elapsed_time_last_updated", queue.lastUpdated)
+}
+
+/* Real servers send whatever number a provider gave, so some tracks go out as 30.4 or 30.0, never only 30. */
+private fun wireSeconds(media: Playable): JsonPrimitive {
+    val seconds = media.duration ?: return JsonNull
+    return when ((media as? Track)?.trackNumber?.rem(3)) {
+        1 -> JsonPrimitive(seconds + 0.4)
+        2 -> JsonPrimitive(seconds.toDouble())
+        else -> JsonPrimitive(seconds)
+    }
 }
 
 internal fun queueJson(queue: Queue, owner: Speaker): JsonObject {
@@ -162,7 +172,7 @@ internal fun itemJson(queueId: String, item: Item, index: Int, playerIds: List<S
     put("queue_id", queueId)
     put("queue_item_id", item.queueItemId)
     put("name", if (media is Track) "${media.artist.name} - ${media.name}" else media.name)
-    put("duration", media.duration)
+    put("duration", wireSeconds(media))
     put("sort_index", index)
     put("streamdetails", streamDetailsJson(media, playerIds))
     put("media_item", fullJson(media))
@@ -179,7 +189,7 @@ private fun streamDetailsJson(media: Playable, playerIds: List<String>?) = build
     put("audio_format", audioFormatJson(stream.source))
     put("media_type", media.mediaType)
     put("stream_type", if (media is Radio) "icy" else "custom")
-    put("duration", media.duration)
+    put("duration", wireSeconds(media))
     put("size", JsonNull)
     put("stream_metadata", JsonNull)
     put("loudness", JsonNull)
@@ -260,7 +270,7 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
             put("album_type", item.albumType)
         }
         is Track -> {
-            put("duration", item.duration)
+            put("duration", wireSeconds(item))
             putJsonArray("artists") { add(related(item.artist)) }
             put("last_played", 0)
             put("album", related(item.album))

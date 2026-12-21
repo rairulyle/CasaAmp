@@ -48,3 +48,7 @@ fun Modifier.remembersFocus(memory: FocusMemory, restoreKey: String?, fallback: 
     .onFocusChanged { if (!it.hasFocus) memory.left() }
     .focusRestorer(memory.restorer(restoreKey, fallback))
     .focusGroup()
+
+/* A list that opens in place closes when focus leaves it. The group's first focus callback, on attach, reports no
+   focus: only a loss after focus was inside closes it. */
+fun closesOnFocusChange(hadFocus: Boolean, hasFocus: Boolean): Boolean = hadFocus && !hasFocus

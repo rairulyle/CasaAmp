@@ -226,6 +226,16 @@ class SvgIconCheckTest {
         assertFalse(accepted(svg("""<style>.u { clip-path: url(#c) }</style>""")))
     }
 
+    @Test fun aCommentHidingADashPatternInAStyleAttributeIsRefused() {
+        assertFalse(accepted(svg("""<path d="M0 0h9" style="stroke:#000;stroke-/**/dasharray:0.01"/>""")))
+    }
+
+    @Test fun aCommentHidingAClipPathReferenceInAStyleAttributeIsRefused() {
+        val users = (1..MAX_MASK_AND_CLIP_REFERENCES + 1).joinToString("") { """<rect width="1" height="1" style="clip-/**/path:url(#c)"/>""" }
+        assertFalse(accepted(svg("""<clipPath id="c"><rect width="1" height="1"/></clipPath>$users""")))
+        assertFalse(accepted(svg("""<clipPath id="c"><rect width="1" height="1" style="clip-/**/path:url(#d)"/></clipPath>""")))
+    }
+
     /* Opt-in, local: runs only where the reference clone exists, and reads the icons in place. */
     @Test fun theServersOwnIconsPass() {
         val providers = File("D:/git/reference/ma-server/music_assistant")

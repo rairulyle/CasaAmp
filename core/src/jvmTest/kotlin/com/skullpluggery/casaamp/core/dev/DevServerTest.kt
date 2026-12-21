@@ -690,7 +690,7 @@ class DevServerTest {
         signIn()
         val summary = library.library(LibraryKind.ARTISTS, 0, 100).items.single { it.name == "Hollin Vey" }
         val artist = library.item(MediaType.ARTIST, summary.itemId, summary.provider)
-        val releases = library.artistReleases(artist.itemId, artist.provider) { artist.providerMappings }
+        val releases = library.artistReleases(artist.itemId, artist.provider, { artist })
         assertEquals(releases.size, releases.map { it.name }.distinct().size)
         val sections = releaseSections(releases, AlbumSort.NEWEST_FIRST).associate { it.kind to it.items }
         assertEquals(setOf(ReleaseKind.ALBUM, ReleaseKind.EP, ReleaseKind.SINGLE), sections.keys)

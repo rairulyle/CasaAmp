@@ -27,6 +27,7 @@ private data class ProviderInstance(
     val domain: String = "",
     val name: String = "",
     @SerialName("is_streaming_provider") val isStreamingProvider: Boolean? = null,
+    @SerialName("supported_features") val supportedFeatures: List<String> = emptyList(),
 )
 
 /* A domain names a provider only while one instance of it is loaded; two Tidal accounts have two names. */
@@ -34,10 +35,14 @@ data class ProviderNames(
     private val byInstance: Map<String, String>,
     private val byDomain: Map<String, String>,
     private val nonStreaming: Set<String> = emptySet(),
+    private val artistAlbums: Set<String>? = null,
 ) {
     fun nameOf(instanceOrDomain: String): String? = byInstance[instanceOrDomain] ?: byDomain[instanceOrDomain]
 
     internal fun isNonStreaming(instanceId: String): Boolean = instanceId in nonStreaming
+
+    /* Before the list is read, every provider may be asked; the server answers an empty list for one that cannot. */
+    fun listsArtistAlbums(instanceId: String): Boolean = artistAlbums?.contains(instanceId) ?: true
 
     companion object {
         val NONE = ProviderNames(emptyMap(), emptyMap())
@@ -45,6 +50,7 @@ data class ProviderNames(
 }
 
 private const val MUSIC = "music"
+private const val ARTIST_ALBUMS = "artist_albums"
 
 /* nonStreaming is the server's own "non_streaming_providers" (mass.py), which ranks their mappings one point higher. */
 private fun namesOf(providers: List<ProviderInstance>): ProviderNames {
@@ -53,6 +59,7 @@ private fun namesOf(providers: List<ProviderInstance>): ProviderNames {
         byInstance = named.associate { it.instanceId to it.name },
         byDomain = named.groupBy { it.domain }.filterValues { it.size == 1 }.mapValues { (_, only) -> only.single().name },
         nonStreaming = providers.filterNot { it.type == MUSIC && it.isStreamingProvider == true }.map { it.instanceId }.toSet(),
+        artistAlbums = providers.filter { ARTIST_ALBUMS in it.supportedFeatures }.map { it.instanceId }.toSet(),
     )
 }
 

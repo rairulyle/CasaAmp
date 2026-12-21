@@ -13,8 +13,8 @@ import com.skullpluggery.casaamp.core.library.releaseSections
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
-import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.prefs.Preferences
+import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.newConnections
@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 
 private typealias Children = suspend (itemId: String, provider: String) -> List<MediaItem>
 
-private typealias Releases = suspend (itemId: String, provider: String, mappings: suspend () -> List<ProviderMapping>) -> List<MediaItem>
+private typealias Releases = suspend (itemId: String, provider: String, artist: suspend () -> MediaItem?, listsArtistAlbums: (String) -> Boolean) -> List<MediaItem>
 
 private fun Destination.Item.toMediaItem() = MediaItem(
     itemId = itemId,
@@ -48,17 +48,25 @@ class ItemViewModel(
     private val artistReleases: Releases,
     private val artistTopTracks: suspend (itemId: String, provider: String) -> ArtistTracks,
     private val playlistTracks: Children,
+    private val listsArtistAlbums: (String) -> Boolean,
     val albumSort: StateFlow<AlbumSort>,
     private val chooseAlbumSort: (AlbumSort) -> Unit,
     sessionState: StateFlow<SessionState>,
 ) : ViewModel() {
-    constructor(destination: Destination.Item, library: LibraryRepository, preferences: Preferences, session: MaSession) : this(
+    constructor(
+        destination: Destination.Item,
+        library: LibraryRepository,
+        providers: ProvidersRepository,
+        preferences: Preferences,
+        session: MaSession,
+    ) : this(
         destination = destination,
         loadItem = library::item,
         albumTracks = library::albumTracks,
         artistReleases = library::artistReleases,
         artistTopTracks = library::artistTopTracks,
         playlistTracks = library::playlistTracks,
+        listsArtistAlbums = { providers.names.value.listsArtistAlbums(it) },
         albumSort = preferences.albumSort,
         chooseAlbumSort = preferences::setAlbumSort,
         sessionState = session.state,
@@ -124,12 +132,17 @@ class ItemViewModel(
         }
     }
 
-    /* The provider listings need the artist's mappings, which come with the header; without it only the library's. */
+    /* The provider listings need the full artist, which is the header; without it only the item's own listing. */
     private fun loadAlbums() = loadInto(_albums) { itemId, provider ->
-        artistReleases(itemId, provider) {
-            headerJob?.join()
-            _header.value.providerMappings
-        }
+        artistReleases(
+            itemId,
+            provider,
+            {
+                headerJob?.join()
+                _header.value.takeIf { headerLoaded }
+            },
+            listsArtistAlbums,
+        )
     }
 
     private fun loadInto(target: MutableStateFlow<Loadable<List<MediaItem>>>, children: Children) {

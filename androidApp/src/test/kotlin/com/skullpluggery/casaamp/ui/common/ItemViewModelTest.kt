@@ -60,6 +60,7 @@ private class FakeItemLibrary {
     var albumTracksReply: suspend () -> List<MediaItem> = { sampleAlbumTracks }
     var releasesReply: suspend () -> List<MediaItem> = { sampleArtistAlbums }
     val mappingsSeen = mutableListOf<List<ProviderMapping>>()
+    val listsSeen = mutableListOf<Boolean>()
 
     suspend fun item(type: MediaType, id: String, provider: String): MediaItem {
         calls += "item $type $id $provider"
@@ -71,9 +72,10 @@ private class FakeItemLibrary {
         return albumTracksReply()
     }
 
-    suspend fun artistReleases(id: String, provider: String, mappings: suspend () -> List<ProviderMapping>): List<MediaItem> {
+    suspend fun artistReleases(id: String, provider: String, artist: suspend () -> MediaItem?, lists: (String) -> Boolean): List<MediaItem> {
         calls += "artistReleases $id $provider"
-        mappingsSeen += mappings()
+        mappingsSeen += artist()?.providerMappings.orEmpty()
+        listsSeen += lists("spotify--x")
         return releasesReply()
     }
 
@@ -110,6 +112,7 @@ class ItemViewModelTest {
         artistReleases = library::artistReleases,
         artistTopTracks = library::artistTopTracks,
         playlistTracks = library::playlistTracks,
+        listsArtistAlbums = { it == "spotify--x" },
         albumSort = albumSort,
         chooseAlbumSort = { albumSort.value = it },
         sessionState = session,

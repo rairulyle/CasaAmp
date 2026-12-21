@@ -148,8 +148,9 @@ class DevServer(
             val mediaTypes = args["media_types"]?.let { args.texts("media_types") }
             library.search(args.text("search_query"), mediaTypes, args.number("limit", 25))
         },
-        "music/albums/album_tracks" to { args -> library.albumTracks(args.text("item_id")) },
-        "music/artists/artist_albums" to { args -> library.artistAlbums(args.text("item_id")) },
+        "music/albums/album_tracks" to { args -> library.albumTracks(args.text("item_id"), args.provider()) },
+        "music/artists/artist_albums" to { args -> library.artistAlbums(args.text("item_id"), args.provider()) },
+        "music/artists/top_tracks" to { args -> library.topTracks(args.text("item_id"), args.provider()) },
         "music/artists/artist_tracks" to { args -> library.artistTracks(args.text("item_id")) },
         "music/playlists/playlist_tracks" to { args -> library.playlistTracks(args.text("item_id")) },
         "metadata/get_track_lyrics" to { args -> library.trackLyrics(args["track"] as? JsonObject ?: throw missing("track")) },
@@ -164,7 +165,7 @@ class DevServer(
                     albumArtistsOnly = args.bool("album_artists_only") ?: false,
                 )
             },
-            "music/$kind/get" to { args: JsonObject -> library.get(kind, args.text("item_id")) },
+            "music/$kind/get" to { args: JsonObject -> library.get(kind, args.text("item_id"), args.provider()) },
         )
     }
 
@@ -378,6 +379,13 @@ private fun JsonObject.primitive(name: String): JsonPrimitive = this[name] as? J
 private fun JsonObject.text(name: String): String = primitive(name).takeIf { it.isString }?.content ?: throw missing(name)
 
 private fun JsonObject.optionalText(name: String): String? = (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+/* A provider is named by its instance id or its domain; the library is the default. */
+private fun JsonObject.provider(): String = when (val named = optionalText("provider_instance_id_or_domain")) {
+    null, LIBRARY -> LIBRARY
+    "spotify" -> SPOTIFY
+    else -> named
+}
 
 private fun JsonObject.texts(name: String): List<String> =
     (this[name] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }

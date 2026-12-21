@@ -210,7 +210,7 @@ internal fun artJson(art: Art) = buildJsonObject {
 
 private fun JsonObjectBuilder.putIdentity(item: LibraryItem) {
     put("item_id", item.itemId)
-    put("provider", LIBRARY)
+    put("provider", item.provider)
     put("name", item.name)
     put("version", "")
     put("sort_name", item.sortName)
@@ -284,18 +284,23 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
 private fun mappingsJson(item: LibraryItem): List<JsonObject> {
     val mappings = when (item) {
         is Track -> mappingsOf(item)
-        is Album -> listOf(Mapping(FILES, item.format))
+        is Album -> if (item.inLibrary) {
+            listOfNotNull(Mapping(FILES, item.format), item.spotifyId?.let { Mapping(SPOTIFY, SPOTIFY_LISTED, it) })
+        } else {
+            listOf(Mapping(SPOTIFY, SPOTIFY_LISTED))
+        }
         is Radio -> listOf(Mapping(RADIO, item.format))
         is Playlist -> listOf(Mapping(PLAYLISTS, Format("?", 44_100, 16)))
-        is Artist, is Podcast -> listOf(Mapping(FILES, Format("?", 44_100, 16)))
+        is Artist -> listOfNotNull(Mapping(FILES, UNKNOWN_FORMAT), item.spotifyId?.let { Mapping(SPOTIFY, UNKNOWN_FORMAT, it) })
+        is Podcast -> listOf(Mapping(FILES, UNKNOWN_FORMAT))
     }
     return mappings.map { mapping ->
         buildJsonObject {
-            put("item_id", item.itemId)
+            put("item_id", mapping.itemId ?: item.itemId)
             put("provider_domain", mapping.domain)
             put("provider_instance", mapping.instance)
             put("available", true)
-            put("in_library", true)
+            put("in_library", item.inLibrary)
             put("is_unique", JsonNull)
             put("audio_format", audioFormatJson(mapping.format))
             put("url", JsonNull)
@@ -303,6 +308,8 @@ private fun mappingsJson(item: LibraryItem): List<JsonObject> {
         }
     }
 }
+
+private val UNKNOWN_FORMAT = Format("?", 44_100, 16)
 
 private val emptyMetadataKeys = listOf(
     "artist_entity_type", "chapters", "collections", "copyright", "description", "description_language", "explicit",
@@ -321,7 +328,7 @@ private fun metadataJson(item: LibraryItem) = buildJsonObject {
 }
 
 private fun dateAdded(item: LibraryItem): String {
-    val day = LocalDate.of(2025, 1, 1).plusDays(item.itemId.toLong() * 3 % 700)
+    val day = LocalDate.of(2025, 1, 1).plusDays((item.itemId.toLongOrNull() ?: item.itemId.hashCode().toLong()) * 3 % 700)
     return "${day}T09:30:00+00:00"
 }
 

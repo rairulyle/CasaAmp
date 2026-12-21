@@ -9,6 +9,7 @@ A fake Music Assistant 2.10.16 server for checks on the emulator, so browsing, p
 ```
 
 - Serves `http://127.0.0.1:8095`, bound to loopback only. The emulator reaches it as `http://10.0.2.2:8095`; enter that address on the sign-in screen.
+- To sign in from another device on the emulator (the code on Connect), the browser on this computer and the app must use the same server address, so the emulator reaches the dev server at the computer's loopback address instead: `adb -s emulator-5554 reverse tcp:8095 tcp:8095`, then enter `http://127.0.0.1:8095` on Connect. Remove it afterwards with `adb -s emulator-5554 reverse --remove tcp:8095`.
 - Sign in with username `demo`, password `demo`. These are fixed test values, not secrets.
 - `CASAAMP_DEV_PORT=9000` picks another port.
 - A second copy can run at the same time on another port, for checking an address change: start `CASAAMP_DEV_PORT=8096 ./gradlew :core:devServer` in a second terminal while the first runs, then change the address in Settings from `http://10.0.2.2:8095` to `http://10.0.2.2:8096`. Both copies accept every token either one issued (with the same token epoch), so the change succeeds without signing in again; stopping the second copy before the check gives the "unreachable" case.
@@ -111,6 +112,7 @@ Radio stations stream MP3 at 128 kbps from RadioBrowser (−50). Albums list the
 - Transfer moves the items, position and playing state to the target queue and clears the source.
 - Position: a playing queue's `elapsed_time_last_updated` is when it started; it moves to the next item when the current one's duration has passed.
 - `metadata/get_track_lyrics` (`track` the whole track object, answered by its `item_id`) as a 2-element array `[plain, lrc]`; lyrics in `metadata.lyrics` and `metadata.lrc_lyrics` of full tracks.
+- `POST /auth/login` over HTTP, as a browser on another device calls it to sign in for CasaAmp: JSON `{"provider_id": "builtin", "credentials": {"username", "password"}, "device_name"}`, answered `{"success": true, "token", "user"}` or `{"success": false, "error"}` with 401 (a body that is not a JSON object gets 400). Every answer and the `OPTIONS` preflight carry the real server's CORS headers (`Access-Control-Allow-Origin: *`). The dev server does not imitate the 403 "Setup required" answer.
 - `GET /info` (the hello JSON) and `GET /imageproxy/<64 hex>?size=` (a PNG gradient derived from the id; 400 for a bad id or a size outside 0, 80, 160, 256, 512, 1024; 404 for an id the world does not have).
 - `current_media.image_url` points at the stream server (`http://127.0.0.1:8097/imageproxy/...`), as on a real server, so the app's rewrite to the entered address is exercised.
 

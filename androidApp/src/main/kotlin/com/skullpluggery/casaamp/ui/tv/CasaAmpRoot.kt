@@ -419,7 +419,7 @@ private fun ItemRoute(destination: Destination.Item, playback: PlaybackViewModel
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
     val albumSort by viewModel.albumSort.collectAsStateWithLifecycle()
-    val tracksArePopular by viewModel.tracksArePopular.collectAsStateWithLifecycle()
+    val tracksKind by viewModel.tracksKind.collectAsStateWithLifecycle()
     val trackActions = rememberTrackActions(playback)
     val uri = destination.uri
     val actions = remember(playback, viewModel, trackActions) {
@@ -447,7 +447,7 @@ private fun ItemRoute(destination: Destination.Item, playback: PlaybackViewModel
         albumSort = albumSort,
         baseUrl = rememberBaseUrl(),
         actions = actions,
-        tracksArePopular = tracksArePopular,
+        tracksKind = tracksKind,
     )
 }
 

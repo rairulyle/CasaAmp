@@ -80,9 +80,9 @@ class ItemViewModel(
     private val _tracks = MutableStateFlow<Loadable<List<MediaItem>>>(Loadable.Loading)
     val tracks: StateFlow<Loadable<List<MediaItem>>> = _tracks.asStateFlow()
 
-    /* An artist's tracks are its top tracks, or its own when the server has none. */
-    private val _tracksArePopular = MutableStateFlow(true)
-    val tracksArePopular: StateFlow<Boolean> = _tracksArePopular.asStateFlow()
+    /* An artist's tracks are its top tracks, or its own when the server has none; null until a load says which. */
+    private val _tracksKind = MutableStateFlow<ArtistTracksKind?>(null)
+    val tracksKind: StateFlow<ArtistTracksKind?> = _tracksKind.asStateFlow()
 
     private val _albums = MutableStateFlow<Loadable<List<MediaItem>>>(if (isArtist) Loadable.Loading else Loadable.Ready(emptyList()))
     val albums: StateFlow<Loadable<List<MediaItem>>> = _albums.asStateFlow()
@@ -99,7 +99,7 @@ class ItemViewModel(
     private val loadTracks: Children? = when (destination.mediaType) {
         MediaType.ALBUM -> albumTracks
         MediaType.ARTIST -> { itemId, provider ->
-            artistTopTracks(itemId, provider).also { _tracksArePopular.value = it.kind == ArtistTracksKind.POPULAR }.tracks
+            artistTopTracks(itemId, provider).also { _tracksKind.value = it.kind }.tracks
         }
         MediaType.PLAYLIST -> playlistTracks
         else -> null

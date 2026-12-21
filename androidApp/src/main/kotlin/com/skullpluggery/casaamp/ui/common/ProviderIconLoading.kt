@@ -32,11 +32,11 @@ class ProviderIconFetcher(
     private val svgAcceptable: (ByteArray) -> Boolean,
 ) : Fetcher {
     override suspend fun fetch(): FetchResult {
-        if (ref in FailedProviderIcons.refs) throw NoProviderIconException(ref)
+        if (ref in FailedProviderIcons) throw NoProviderIconException(ref)
         val image = providers().icon(ref) ?: throw NoProviderIconException(ref)
         if (image.mimeType == SVG_MIME) {
             val px = iconRenderPx(options.size.width.pxOrElse { 0 }, options.size.height.pxOrElse { 0 })
-            val bitmap = renderOnce(ref, FailedProviderIcons.refs, { svgAcceptable(image.bytes) }) { renderSvgIcon(image.bytes, px) }
+            val bitmap = renderOnce(ref, FailedProviderIcons, { svgAcceptable(image.bytes) }) { renderSvgIcon(image.bytes, px) }
             return ImageFetchResult(bitmap.asImage(), isSampled = true, dataSource = DataSource.NETWORK)
         }
         return SourceFetchResult(
@@ -87,7 +87,7 @@ private class GuardedDecoder(private val decoder: Decoder) : Decoder {
 }
 
 fun forgetProviderIcons(imageLoader: ImageLoader) {
-    FailedProviderIcons.refs.clear()
+    FailedProviderIcons.clear()
     val cache = imageLoader.memoryCache ?: return
     cache.keys.filter { it.key.startsWith(PROVIDER_ICON_KEY_PREFIX) }.forEach(cache::remove)
 }

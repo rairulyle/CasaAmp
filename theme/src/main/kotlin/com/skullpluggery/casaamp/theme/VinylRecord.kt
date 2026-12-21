@@ -1,6 +1,6 @@
 package com.skullpluggery.casaamp.theme
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
@@ -21,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 private const val SPIN_EASE_MILLIS = 600
@@ -77,20 +77,20 @@ internal fun VinylRecord(artUrl: String?, spinning: Boolean, modifier: Modifier 
     }
 }
 
-/* The angle lives in a state read only by the record's layer, so turning it redraws one layer and
-   recomposes nothing. Pausing eases the speed to zero and keeps the angle for the next start. */
+/* The angle lives in a state read only by the record's layer, and the speed is read only in the effect, so turning
+   and easing redraw one layer and recompose nothing. Pausing eases the speed to zero and keeps the angle. */
 @Composable
 private fun rememberRecordAngle(spinning: Boolean): FloatState {
     val angle = remember { mutableFloatStateOf(0f) }
-    val speed by animateFloatAsState(if (spinning) 1f else 0f, tween(SPIN_EASE_MILLIS), label = "recordSpeed")
-    if (spinning || speed > 0f) {
-        LaunchedEffect(Unit) {
-            var last = withFrameNanos { it }
-            while (true) {
-                withFrameNanos { now ->
-                    angle.floatValue = advanceRecordAngle(angle.floatValue, now - last, speed)
-                    last = now
-                }
+    val speed = remember { Animatable(if (spinning) 1f else 0f) }
+    LaunchedEffect(spinning) {
+        if (!spinning && speed.value == 0f) return@LaunchedEffect
+        launch { speed.animateTo(if (spinning) 1f else 0f, tween(SPIN_EASE_MILLIS)) }
+        var last = withFrameNanos { it }
+        while (spinning || speed.isRunning || speed.value > 0f) {
+            withFrameNanos { now ->
+                angle.floatValue = advanceRecordAngle(angle.floatValue, now - last, speed.value)
+                last = now
             }
         }
     }

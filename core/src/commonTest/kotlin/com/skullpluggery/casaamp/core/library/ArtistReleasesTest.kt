@@ -82,4 +82,30 @@ class ArtistReleasesTest {
         val undated = release("Lantern Weather", "album", null, provider = "tidal--x", itemId = "td12")
         assertEquals(listOf(original, live, reissue), mergeArtistAlbums(emptyList(), listOf(listOf(original, live), listOf(reissue, undated))))
     }
+
+    @Test fun aSingleSharingItsAlbumsTitleAndYearIsShownBesideIt() {
+        val album = release("Weather for Two", "album", 2021)
+        val single = release("Weather for Two", "single", 2021, provider = "spotify--x", itemId = "sp1")
+        val merged = mergeArtistAlbums(listOf(album), listOf(listOf(single)))
+        assertEquals(listOf(album, single), merged)
+        assertEquals(
+            listOf(ReleaseKind.ALBUM to listOf("library"), ReleaseKind.SINGLE to listOf("spotify--x")),
+            releaseSections(merged, AlbumSort.NEWEST_FIRST).map { s -> s.kind to s.items.map { it.provider } },
+        )
+    }
+
+    @Test fun namesMatchIgnoringCasePunctuationAndAccentsAsTheServerDoes() {
+        val plain = release("Album", "album", 2021, provider = "spotify--x", itemId = "sp1")
+        val excited = release("album!", "album", 2021, provider = "tidal--x", itemId = "td1")
+        val cafe = release("Café Nights", "album", 2021, provider = "spotify--x", itemId = "sp2")
+        val plainCafe = release("Cafe Nights", "album", 2021, provider = "tidal--x", itemId = "td2")
+        val suffixed = release("Cafe Nights - EP", "ep", 2021, provider = "tidal--x", itemId = "td3")
+        assertEquals(listOf(plain, cafe, suffixed), mergeArtistAlbums(emptyList(), listOf(listOf(plain, cafe), listOf(excited, plainCafe, suffixed))))
+    }
+
+    @Test fun aRetailSuffixDoesNotSeparateTheSameRelease() {
+        val ep = release("Folded Maps", "ep", 2020, provider = "spotify--x", itemId = "sp1")
+        val suffixed = release("Folded Maps - EP", "ep", 2020, provider = "apple--x", itemId = "ap1")
+        assertEquals(listOf(ep), mergeArtistAlbums(emptyList(), listOf(listOf(ep), listOf(suffixed))))
+    }
 }

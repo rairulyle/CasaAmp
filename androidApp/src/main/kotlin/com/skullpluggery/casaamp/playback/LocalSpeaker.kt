@@ -6,7 +6,6 @@ import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.requestFor
-import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.playback.speakerNameOf
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -170,9 +169,6 @@ class LocalSpeaker(
             else -> statusOf(state)
         }
     }.stateIn(scope, SharingStarted.Eagerly, LocalSpeakerStatus.Off)
-
-    val quality: StateFlow<StreamQualityInfo?> = combine(probe.quality, output) { stream, out -> stream?.copy(output = out) }
-        .stateIn(scope, SharingStarted.Eagerly, probe.quality.value?.copy(output = output.value))
 
     /* What this device adds to the audio path: null until the volume is first read. */
     val stage: StateFlow<LocalStage?> = combine(probe.quality, output, volume.levels()) { decoded, out, level ->

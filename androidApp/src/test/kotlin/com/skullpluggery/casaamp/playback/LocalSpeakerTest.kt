@@ -587,7 +587,7 @@ class LocalSpeakerTest {
         h.ready()
         h.probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
         h.player.emit(PlayerEvent.PlaybackStopped(StopCause.Cleared))
-        assertEquals(StreamQualityInfo("FLAC", 48000, 24), h.speaker.quality.value)
+        assertEquals(StreamQualityInfo("FLAC", 48000, 24), h.speaker.stage.value?.decoded)
     }
 
     @Test
@@ -596,9 +596,9 @@ class LocalSpeakerTest {
         h.ready()
         (StopCause.entries - StopCause.Cleared).forEach { cause ->
             h.probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
-            assertEquals(StreamQualityInfo("FLAC", 48000, 24), h.speaker.quality.value)
+            assertEquals(StreamQualityInfo("FLAC", 48000, 24), h.speaker.stage.value?.decoded)
             h.player.emit(PlayerEvent.PlaybackStopped(cause))
-            assertNull(h.speaker.quality.value, cause.name)
+            assertNull(h.speaker.stage.value?.decoded, cause.name)
         }
     }
 
@@ -608,9 +608,9 @@ class LocalSpeakerTest {
         h.ready()
         h.probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 48000, 24), null)
         h.player.emit(PlayerEvent.Warning(WarningCode.ClockUnstable))
-        assertEquals(StreamQualityInfo("FLAC", 48000, 24), h.speaker.quality.value)
+        assertEquals(StreamQualityInfo("FLAC", 48000, 24), h.speaker.stage.value?.decoded)
         h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
-        assertNull(h.speaker.quality.value)
+        assertNull(h.speaker.stage.value?.decoded)
     }
 
     @Test
@@ -646,16 +646,6 @@ class LocalSpeakerTest {
         h.output.value = OutputFormat(48_000, 24, fromDevice = true)
         h.output.value = OutputFormat(44_100, null, fromDevice = false)
         assertEquals(before, h.player.history.size)
-    }
-
-    @Test
-    fun qualityCarriesTheDetectedOutput() = test { h ->
-        val output = OutputFormat(48_000, 16, fromDevice = true)
-        h.output.value = output
-        h.probe.create(AudioCodec.PCM).configure(AudioFormatSpec(AudioCodec.PCM, 2, 48000, 16), null)
-        assertEquals(StreamQualityInfo("PCM", 48000, 16, output), h.speaker.quality.value)
-        h.output.value = null
-        assertEquals(StreamQualityInfo("PCM", 48000, 16, null), h.speaker.quality.value)
     }
 
     @Test

@@ -1,18 +1,16 @@
+@file:UseSerializers(WholeNumber::class)
+
 package com.skullpluggery.casaamp.core.model
 
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.descriptors.PrimitiveKind
-import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
-import kotlinx.serialization.json.double
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.Serializable
-import kotlin.math.roundToInt
+import kotlinx.serialization.UseSerializers
 
 @Serializable
 enum class PlaybackState {
@@ -83,16 +81,6 @@ internal object LenientProviderMappings : KSerializer<List<ProviderMapping>> {
     override fun serialize(encoder: Encoder, value: List<ProviderMapping>) = encoder.encodeSerializableValue(strict, value)
 }
 
-/* The server types durations as int but passes on whatever a provider gave it, so 215.4 and 215.0 reach the wire. */
-internal object WholeSeconds : KSerializer<Int> {
-    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("WholeSeconds", PrimitiveKind.INT)
-
-    override fun deserialize(decoder: Decoder): Int =
-        (decoder as JsonDecoder).decodeJsonElement().jsonPrimitive.double.roundToInt()
-
-    override fun serialize(encoder: Encoder, value: Int) = encoder.encodeInt(value)
-}
-
 data class StreamQualityInfo(val codec: String, val sampleRate: Int, val bitDepth: Int)
 
 @Serializable
@@ -118,7 +106,7 @@ data class MediaItem(
     val metadata: Metadata? = null,
     val artists: List<MediaItem> = emptyList(),
     val album: MediaItem? = null,
-    @Serializable(with = WholeSeconds::class) val duration: Int = 0,
+    val duration: Int = 0,
     val year: Int? = null,
     @SerialName("album_type") val albumType: String? = null,
     val owner: String = "",
@@ -152,7 +140,7 @@ data class QueueItem(
     @SerialName("queue_item_id") val queueItemId: String,
     @SerialName("queue_id") val queueId: String,
     val name: String = "",
-    @Serializable(with = WholeSeconds::class) val duration: Int? = null,
+    val duration: Int? = null,
     val image: MediaImage? = null,
     @SerialName("media_item") val mediaItem: MediaItem? = null,
     @SerialName("streamdetails") val streamDetails: StreamDetails? = null,
@@ -200,7 +188,7 @@ data class PlayerMedia(
     val artist: String? = null,
     val album: String? = null,
     @SerialName("image_url") val imageUrl: String? = null,
-    @Serializable(with = WholeSeconds::class) val duration: Int? = null,
+    val duration: Int? = null,
     @SerialName("queue_item_id") val queueItemId: String? = null,
 )
 

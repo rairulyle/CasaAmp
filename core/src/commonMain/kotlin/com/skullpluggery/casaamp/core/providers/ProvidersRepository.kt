@@ -96,7 +96,7 @@ private sealed interface Wanted {
 
 class ProvidersRepository(
     private val client: MaClient,
-    session: MaSession,
+    private val session: MaSession,
     scope: CoroutineScope,
     private val decoding: CoroutineDispatcher = Dispatchers.Default,
 ) {
@@ -148,8 +148,10 @@ class ProvidersRepository(
     }
 
     /* An image the server has no file for is remembered as none; a failed call is asked again next time. One call
-       at a time, so the several requests a list makes for one icon at once ask the server once. */
+       at a time, so the several requests a list makes for one icon at once ask the server once. A ref named for
+       another server (the list read before an address change) is never asked of this one. */
     suspend fun icon(ref: ProviderIconRef): ProviderIconImage? = iconsLock.withLock {
+        if ((session.state.value as? SessionState.Ready)?.server?.serverId != ref.serverId) return null
         if (ref in icons) return icons[ref]
         val reply = try {
             client.call(

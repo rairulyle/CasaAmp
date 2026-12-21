@@ -42,6 +42,9 @@ class AudioTextTest {
         val format = FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100)
         assertEquals("FLAC · 16-bit · 44.1\u00A0kHz · Qobuz", qualityLineText(QualityLine(QualityTier.LOSSLESS, format, "Qobuz"), s))
         assertEquals("FLAC · 16-bit · 44.1\u00A0kHz", qualityLineText(QualityLine(QualityTier.LOSSLESS, format, null), s))
+        assertEquals("16-bit · 44.1\u00A0kHz · Qobuz", qualityLineText(QualityLine(QualityTier.LOSSLESS, format, "Qobuz"), s, short = true))
+        assertEquals("320\u00A0kbps · Spotify", qualityLineText(QualityLine(null, FormatParts("OGG", lossless = false, bitRate = 320), "Spotify"), s, short = true))
+        assertEquals("Spotify", qualityLineText(QualityLine(null, FormatParts("OGG", lossless = false), "Spotify"), s, short = true))
     }
 
     @Test fun numbersReadAsPeopleWriteThem() {

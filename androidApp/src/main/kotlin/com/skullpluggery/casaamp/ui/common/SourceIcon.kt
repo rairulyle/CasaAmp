@@ -55,7 +55,7 @@ fun SourceIcon(source: ProviderSource, size: Dp, color: Color, modifier: Modifie
     val px = with(LocalDensity.current) { drawn.roundToPx() }
     val context = LocalContext.current
     AsyncImage(
-        model = remember(ref, px) { ImageRequest.Builder(context).data(ref).size(px).build() },
+        model = remember(ref, px) { ImageRequest.Builder(context).data(ref).size(px).decoderFactory(ProviderIconDecoderFactory()).build() },
         contentDescription = source.name,
         contentScale = ContentScale.Fit,
         colorFilter = if (ref.tinted) remember(color) { ColorFilter.tint(color) } else null,

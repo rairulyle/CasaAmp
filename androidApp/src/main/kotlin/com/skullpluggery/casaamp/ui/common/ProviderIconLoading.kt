@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import coil3.ImageLoader
 import coil3.decode.BitmapFactoryDecoder
 import coil3.decode.DataSource
+import coil3.decode.DecodeResult
 import coil3.decode.Decoder
 import coil3.decode.ImageSource
 import coil3.fetch.FetchResult
@@ -14,6 +15,7 @@ import coil3.svg.SvgDecoder
 import com.skullpluggery.casaamp.core.providers.ProviderIconRef
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.providers.SVG_MIME
+import kotlinx.coroutines.CancellationException
 import okio.Buffer
 
 class NoProviderIconException(ref: ProviderIconRef) : IllegalStateException("No ${ref.variant.wire} icon for ${ref.domain}")
@@ -52,13 +54,29 @@ class ProviderIconKeyer : Keyer<ProviderIconRef> {
 }
 
 /* Set on icon requests only: the image loader has no svg decoder, so artwork from any host is never parsed as svg.
-   Core has already refused anything but a bounded svg or png. */
+   Whatever goes wrong while decoding, running out of memory included, is a failed icon, drawn as the generic one. */
 class ProviderIconDecoderFactory : Decoder.Factory {
     private val svg = SvgDecoder.Factory()
     private val bitmap = BitmapFactoryDecoder.Factory()
 
-    override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder? =
-        if (result.mimeType == SVG_MIME) svg.create(result, options, imageLoader) else bitmap.create(result, options, imageLoader)
+    override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder? {
+        val decoder = if (result.mimeType == SVG_MIME) svg.create(result, options, imageLoader) else bitmap.create(result, options, imageLoader)
+        return decoder?.let(::GuardedDecoder)
+    }
+}
+
+class IconDecodeFailedException(cause: Throwable) : IllegalStateException("The icon could not be decoded", cause)
+
+private class GuardedDecoder(private val decoder: Decoder) : Decoder {
+    override suspend fun decode(): DecodeResult? = try {
+        decoder.decode()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: OutOfMemoryError) {
+        throw IconDecodeFailedException(e)
+    } catch (e: Exception) {
+        throw IconDecodeFailedException(e)
+    }
 }
 
 fun forgetProviderIcons(imageLoader: ImageLoader) {

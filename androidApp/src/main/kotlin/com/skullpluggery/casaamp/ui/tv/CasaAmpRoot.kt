@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -157,14 +158,21 @@ private fun ConnectRoute() {
     val viewModel = koinViewModel<ConnectViewModel>()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val servers by viewModel.servers.collectAsStateWithLifecycle()
+    val otherDevice by viewModel.otherDevice.collectAsStateWithLifecycle()
+    LifecycleStartEffect(viewModel) {
+        viewModel.setShown(true)
+        onStopOrDispose { viewModel.setShown(false) }
+    }
     ConnectScreen(
         address = viewModel.address,
         username = viewModel.username,
         password = viewModel.password,
         ui = ui,
         servers = servers,
+        otherDevice = otherDevice,
         onFindServers = viewModel::findServers,
         onSignIn = viewModel::signIn,
+        onNewCode = viewModel::newCode,
     )
 }
 

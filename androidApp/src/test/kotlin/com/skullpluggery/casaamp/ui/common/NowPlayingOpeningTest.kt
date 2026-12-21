@@ -1,5 +1,7 @@
 package com.skullpluggery.casaamp.ui.common
 
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.model.PlayOption
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,6 +12,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -17,25 +20,43 @@ private val counting = IdleConditions(playing = true, browsing = true, typing = 
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NowPlayingOpeningTest {
-    @Test fun opensAfterAUserPlaySucceeds() {
-        assertTrue(opensNowPlaying(PlayOption.PLAY, succeeded = true, enabled = true, nowPlayingOpen = false))
-        assertTrue(opensNowPlaying(PlayOption.REPLACE, succeeded = true, enabled = true, nowPlayingOpen = false))
+    @Test fun opensAfterAUserPlay() {
+        assertTrue(opensNowPlaying(PlayOption.PLAY, enabled = true, nowPlayingOpen = false))
+        assertTrue(opensNowPlaying(PlayOption.REPLACE, enabled = true, nowPlayingOpen = false))
     }
 
     @Test fun doesNotOpenWhenThePreferenceIsOff() =
-        assertFalse(opensNowPlaying(PlayOption.PLAY, succeeded = true, enabled = false, nowPlayingOpen = false))
+        assertFalse(opensNowPlaying(PlayOption.PLAY, enabled = false, nowPlayingOpen = false))
 
-    @Test fun doesNotOpenWhenTheCommandFails() =
-        assertFalse(opensNowPlaying(PlayOption.REPLACE, succeeded = false, enabled = true, nowPlayingOpen = false))
-
-    @Test fun doesNotOpenForResumeOrMediaKeys() {
-        assertFalse(opensNowPlaying(null, succeeded = true, enabled = true, nowPlayingOpen = false))
-        assertFalse(opensNowPlaying(PlayOption.NEXT, succeeded = true, enabled = true, nowPlayingOpen = false))
-        assertFalse(opensNowPlaying(PlayOption.ADD, succeeded = true, enabled = true, nowPlayingOpen = false))
+    @Test fun doesNotOpenForPlayNextOrAddToQueue() {
+        assertFalse(opensNowPlaying(PlayOption.NEXT, enabled = true, nowPlayingOpen = false))
+        assertFalse(opensNowPlaying(PlayOption.ADD, enabled = true, nowPlayingOpen = false))
     }
 
     @Test fun doesNotOpenTwice() =
-        assertFalse(opensNowPlaying(PlayOption.PLAY, succeeded = true, enabled = true, nowPlayingOpen = true))
+        assertFalse(opensNowPlaying(PlayOption.PLAY, enabled = true, nowPlayingOpen = true))
+
+    @Test fun aPlayTheSpeakerTookIsReportedOnce() = runTest {
+        val played = mutableListOf<PlayOption>()
+        startPlay(PlayOption.PLAY, done = null, play = { true }, show = {}, played = { played += it })
+        assertEquals(listOf(PlayOption.PLAY), played)
+    }
+
+    @Test fun aPlayWithNoSpeakerToStartIsNotReported() = runTest {
+        val played = mutableListOf<PlayOption>()
+        val shown = mutableListOf<PlaybackMessage>()
+        startPlay(PlayOption.PLAY, done = null, play = { false }, show = { shown += it }, played = { played += it })
+        assertTrue(played.isEmpty())
+        assertEquals(R.string.playback_pick_speaker, shown.single().text)
+    }
+
+    @Test fun aPlayWhoseCommandFailedIsNotReported() = runTest {
+        val played = mutableListOf<PlayOption>()
+        assertFailsWith<MaException> {
+            startPlay(PlayOption.PLAY, done = null, play = { throw MaException(999, "failed") }, show = {}, played = { played += it })
+        }
+        assertTrue(played.isEmpty())
+    }
 
     private class Watched(scope: TestScope, initial: IdleConditions) {
         val conditions = MutableStateFlow(initial)

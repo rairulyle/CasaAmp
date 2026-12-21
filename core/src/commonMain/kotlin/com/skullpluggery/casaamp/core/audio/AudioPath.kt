@@ -51,20 +51,33 @@ sealed interface PathStage {
         val dsp: DspDetails?,
     ) : PathStage
 
-    data class Delivery(val format: FormatParts?, val quality: AudioQuality, val bitPerfect: Boolean?) : PathStage
+    /* `resampledFrom` and `depthReducedFrom` are the source's rate and depth where Music Assistant changed them. */
+    data class Delivery(
+        val format: FormatParts?,
+        val quality: AudioQuality,
+        val bitPerfect: Boolean?,
+        val resampledFrom: Int? = null,
+        val depthReducedFrom: Int? = null,
+    ) : PathStage
 
     data class Decoder(val decoded: FormatParts?) : PathStage
 
     data class Volume(val level: Int, val muted: Boolean) : PathStage
 
+    /* `reachingRate` and `carriedDepth` are what arrives at the output, which it may change. */
     data class Output(
         val output: OutputFormat?,
         val resampled: Boolean,
         val depthReduced: Boolean,
         val matchedByServer: Boolean,
         val deliveredBitPerfect: Boolean,
+        val reachingRate: Int? = null,
+        val carriedDepth: Int? = null,
     ) : PathStage
 }
+
+/* Why the samples are not known to reach this device's output untouched. */
+enum class BitPerfectBreak { OUTPUT_NOT_DETECTED, OUTPUT_RESAMPLES, OUTPUT_REDUCES_DEPTH, OUTPUT_DEPTH_UNREPORTED, VOLUME_BELOW_FULL, MUTED }
 
 data class AudioPath(
     val score: Int?,
@@ -73,6 +86,7 @@ data class AudioPath(
     val stages: List<PathStage>,
     val deductions: List<Deduction>,
     val onThisDevice: Boolean,
+    val bitPerfectBreaks: List<BitPerfectBreak> = emptyList(),
 )
 
 internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: String): OutputDetails? {
@@ -114,42 +128,64 @@ fun audioPathOf(
     val stages = listOfNotNull(
         source,
         queue?.let { PathStage.Server(it.pcmFormat?.let(::partsOf), it.normalization, it.playbackSpeed, it.crossfadeMode, it.overlayActive, output.dsp) },
-        PathStage.Delivery(delivered?.let(::partsOf), output.fidelity.quality, output.fidelity.bitPerfect),
+        deliveryStageOf(stream.audioFormat, delivered, output),
         local?.let { PathStage.Decoder(it.decoded?.asFormat()?.let(::partsOf)) },
         local?.let { PathStage.Volume(it.volumeLevel, it.muted) },
         outputStage,
     )
     val deductions = deductionsOf(stream.audioFormat, sourceQuality, queue, output, local, outputStage)
+    val breaks = local?.breaksOf(outputStage).orEmpty()
     return AudioPath(
         score = deductions?.let { found -> (FULL_SCORE - found.sumOf { it.points }).coerceAtLeast(0) },
         rating = capForThisDevice(output.fidelity.quality, local, stream.audioFormat, delivered),
-        bitPerfect = serverBitPerfect && (local == null || local.keepsSamples(outputStage, reaching?.let { carriedDepth(stream.audioFormat, it) })),
+        bitPerfect = serverBitPerfect && breaks.isEmpty(),
         stages = stages,
         deductions = deductions.orEmpty(),
         onThisDevice = local != null,
+        bitPerfectBreaks = breaks,
     )
 }
 
 private fun StreamQualityInfo.asFormat() = AudioFormat(contentType = codec.lowercase(), sampleRate = sampleRate, bitDepth = bitDepth)
 
+private fun deliveryStageOf(source: AudioFormat?, delivered: AudioFormat?, output: OutputDetails): PathStage.Delivery {
+    val resampled = source != null && delivered != null && delivered.sampleRate != source.sampleRate
+    val reduced = source != null && delivered != null && source.family == CodecFamily.LOSSLESS &&
+        delivered.family == CodecFamily.LOSSLESS && delivered.bitDepth < source.bitDepth
+    return PathStage.Delivery(
+        format = delivered?.let(::partsOf),
+        quality = output.fidelity.quality,
+        bitPerfect = output.fidelity.bitPerfect,
+        resampledFrom = source?.sampleRate?.takeIf { resampled && it > 0 },
+        depthReducedFrom = source?.bitDepth?.takeIf { reduced && it > 0 },
+    )
+}
+
 /* An output that is not seen, or whose depth is not reported under a deeper stream, is not known to keep the samples. */
-private fun LocalStage.keepsSamples(stage: PathStage.Output?, carried: Int?): Boolean {
-    val output = stage?.output ?: return false
-    val depthSeen = output.bitDepth != null || (carried ?: 0) <= CD_DEPTH
-    return volumeLevel >= FULL_VOLUME && !muted && !stage.resampled && !stage.depthReduced && depthSeen
+private fun LocalStage.breaksOf(stage: PathStage.Output?): List<BitPerfectBreak> {
+    val output = stage?.output
+    return listOfNotNull(
+        BitPerfectBreak.OUTPUT_NOT_DETECTED.takeIf { output == null },
+        BitPerfectBreak.OUTPUT_RESAMPLES.takeIf { stage?.resampled == true },
+        BitPerfectBreak.OUTPUT_REDUCES_DEPTH.takeIf { stage?.depthReduced == true },
+        BitPerfectBreak.OUTPUT_DEPTH_UNREPORTED.takeIf { output != null && output.bitDepth == null && (stage.carriedDepth ?: 0) > CD_DEPTH },
+        BitPerfectBreak.VOLUME_BELOW_FULL.takeIf { volumeLevel < FULL_VOLUME },
+        BitPerfectBreak.MUTED.takeIf { muted },
+    )
 }
 
 private fun outputStageOf(local: LocalStage, source: AudioFormat?, delivered: AudioFormat?, deliveredBitPerfect: Boolean): PathStage.Output {
     val output = local.output
+    val reachingRate = delivered?.sampleRate?.takeIf { it > 0 }
+    val carried = delivered?.let { carriedDepth(source, it) }?.takeIf { it > 0 }
     if (output == null || delivered == null) {
-        return PathStage.Output(output, resampled = false, depthReduced = false, matchedByServer = false, deliveredBitPerfect)
+        return PathStage.Output(output, resampled = false, depthReduced = false, matchedByServer = false, deliveredBitPerfect, reachingRate, carried)
     }
     val resampled = output.sampleRate != delivered.sampleRate
     val outputDepth = output.bitDepth
-    val carried = carriedDepth(source, delivered)
     val depthReduced = carried != null && outputDepth != null && outputDepth < carried
     val matched = delivered.isPcm && !resampled && outputDepth == delivered.bitDepth
-    return PathStage.Output(output, resampled, depthReduced, matched, deliveredBitPerfect)
+    return PathStage.Output(output, resampled, depthReduced, matched, deliveredBitPerfect, reachingRate, carried)
 }
 
 private fun deductionsOf(

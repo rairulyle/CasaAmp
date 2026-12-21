@@ -82,15 +82,6 @@ class AudioTextTest {
             .forEach { assertTrue(s.get(it).isNotBlank()) }
     }
 
-    @Test fun onlyTheFocusedRowShowsItsListedQuality() {
-        val track = item(MediaType.TRACK, AudioFormat("flac", 96000, 24))
-        assertNull(rowQualityOf(track, focused = false, providers))
-        assertEquals(QualityLine(QualityTier.HI_RES, FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000), "Qobuz"), rowQualityOf(track, focused = true, providers))
-        val spotify = item(MediaType.TRACK, AudioFormat("ogg", 44100, 16, bitRate = 320), instance = "spotify--s")
-        assertEquals(QualityLine(null, FormatParts("OGG", lossless = false, bitRate = 320), "Spotify"), rowQualityOf(spotify, focused = true, providers))
-        assertNull(rowQualityOf(item(MediaType.TRACK, null), focused = true, providers))
-    }
-
     @Test fun theHeroShowsQualityForAlbumsAndTracksOnly() {
         val flac = AudioFormat("flac", 44100, 16)
         assertEquals(QualityTier.LOSSLESS, heroQualityOf(item(MediaType.ALBUM, flac), providers)?.tier)

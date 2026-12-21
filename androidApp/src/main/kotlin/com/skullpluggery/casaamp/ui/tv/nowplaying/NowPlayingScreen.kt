@@ -91,7 +91,7 @@ import com.skullpluggery.casaamp.theme.TextShade
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
-import com.skullpluggery.casaamp.ui.common.QualityMark
+import com.skullpluggery.casaamp.ui.common.FittedQualityMark
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -445,7 +445,6 @@ private fun TrackView.Title(centred: Boolean = false) {
     }
 }
 
-/* The quality line and what OK on it does. */
 @Immutable
 class QualityLineShown(val line: QualityLine?, val focus: FocusRequester, val open: () -> Unit)
 
@@ -469,7 +468,7 @@ private fun TrackView.Quality(centred: Boolean = false) {
         scale = CasaFocus.scale,
     ) {
         Box(modifier = Modifier.fillMaxHeight().padding(horizontal = CasaSpace.small), contentAlignment = Alignment.CenterStart) {
-            line?.let { QualityMark(it, style = CasaType.body) }
+            line?.let { FittedQualityMark(it, style = CasaType.body) }
         }
     }
 }

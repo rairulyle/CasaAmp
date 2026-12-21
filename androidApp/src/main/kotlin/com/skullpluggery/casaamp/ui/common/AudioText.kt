@@ -67,10 +67,6 @@ fun qualityLineText(line: QualityLine, s: Strings, short: Boolean = false): Stri
 fun heroQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? =
     if (item.mediaType == MediaType.ALBUM || item.mediaType == MediaType.TRACK) listedQualityOf(item, providers) else null
 
-/* Only the row under focus shows its quality, so a list stays calm. */
-fun rowQualityOf(item: MediaItem, focused: Boolean, providers: ProviderNames): QualityLine? =
-    if (focused) listedQualityOf(item, providers) else null
-
 @StringRes
 fun tierLabel(tier: QualityTier): Int = when (tier) {
     QualityTier.HI_RES -> R.string.badge_hi_res

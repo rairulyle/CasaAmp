@@ -141,13 +141,13 @@ internal fun Tonearm(playing: Boolean, progress: () -> Float, look: TurntableLoo
                 translationX = armShadowOffset.x * size.height
                 translationY = armShadowOffset.y * size.height
             }
-            .baked(alpha = ARM_SHADOW_ALPHA, region = ::restingArmArea) { drawTonearm(look, silhouette = true) },
+            .baked(key = look, alpha = ARM_SHADOW_ALPHA, region = ::restingArmArea) { drawTonearm(look, silhouette = true) },
     )
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer { turnAboutPivot(angle.value) }
-            .baked(region = ::restingArmArea) { drawTonearm(look, silhouette = false) },
+            .baked(key = look, region = ::restingArmArea) { drawTonearm(look, silhouette = false) },
     )
 }
 

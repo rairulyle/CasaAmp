@@ -17,23 +17,18 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -94,27 +89,12 @@ internal fun Turntable(artUrl: String?, playing: Boolean, progress: () -> Float,
     val colors = CasaTheme.colors
     val look = remember(colors) { TurntableLook(colors) }
     Box(modifier = modifier.aspectRatio(TURNTABLE_ASPECT, matchHeightConstraintsFirst = true)) {
-        Box(modifier = Modifier.fillMaxSize().baked { drawTurntableBase(look) })
+        Box(modifier = Modifier.fillMaxSize().baked(key = look) { drawTurntableBase(look) })
         VinylRecord(artUrl = artUrl, spinning = playing, modifier = Modifier.atCircle(platterCentre, RECORD_RADIUS))
         Box(modifier = Modifier.atCircle(platterCentre, SPINDLE_RADIUS).drawBehind { drawSpindle() })
         Tonearm(playing = playing, progress = progress, look = look)
     }
 }
-
-/* Draws once into an image of `region` (the whole size unless given), redrawn only when the size or the drawing
-   changes, so a frame draws one image however much went into it. The drawing sees the whole size, as unbaked. */
-internal fun Modifier.baked(alpha: Float = 1f, region: (Size) -> Rect = { Rect(Offset.Zero, it) }, draw: DrawScope.() -> Unit) =
-    drawWithCache {
-        val area = region(size)
-        val width = area.width.roundToInt()
-        val height = area.height.roundToInt()
-        if (width <= 0 || height <= 0) return@drawWithCache onDrawBehind {}
-        val image = ImageBitmap(width, height)
-        CanvasDrawScope().draw(this, layoutDirection, Canvas(image), size) {
-            translate(-area.left, -area.top) { draw() }
-        }
-        onDrawBehind { drawImage(image, topLeft = area.topLeft, alpha = alpha) }
-    }
 
 /* Sizes and places the content as the circle at `centre` with `radius`, in fractions of the turntable's height. */
 private fun Modifier.atCircle(centre: Offset, radius: Float) = layout { measurable, constraints ->

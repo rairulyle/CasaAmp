@@ -65,7 +65,7 @@ internal fun VinylRecord(artUrl: String?, spinning: Boolean, modifier: Modifier 
             if (artUrl != null) HeldArtwork(artUrl, Modifier.fillMaxSize()) else Box(modifier = Modifier.fillMaxSize().drawBehind { drawPlainLabel() })
         }
         Box(
-            modifier = Modifier.fillMaxSize().baked {
+            modifier = Modifier.fillMaxSize().baked(key = Unit) {
                 val rimShade = Brush.radialGradient(
                     0.86f to Color.Transparent,
                     0.965f to Color.Black.copy(alpha = 0.35f),

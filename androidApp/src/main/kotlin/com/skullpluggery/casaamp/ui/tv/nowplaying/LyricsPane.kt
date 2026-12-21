@@ -270,7 +270,7 @@ private val previewSynced = Lyrics.Synced(
 )
 
 @Composable
-private fun LyricsPanePreview(lyrics: Lyrics, seconds: Double) = CasaThemePreview(Themes.glass) {
+private fun LyricsPanePreview(lyrics: Lyrics, seconds: Double) = CasaThemePreview(Themes.vinyl) {
     val controls = remember { LyricsControls(mutableStateOf(false), mutableStateOf(null)) }
     Box(modifier = Modifier.fillMaxSize()) {
         ThemedBackdrop(browsing = false)

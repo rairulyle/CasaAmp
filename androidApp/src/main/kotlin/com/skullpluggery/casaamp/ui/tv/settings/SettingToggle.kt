@@ -99,11 +99,11 @@ private val previewWidth = 640.dp
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SettingToggleGlassOnPreview() = SettingTogglePreview(Themes.glass, on = true)
+private fun SettingToggleVinylOnPreview() = SettingTogglePreview(Themes.vinyl, on = true)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SettingToggleGlassOffPreview() = SettingTogglePreview(Themes.glass, on = false)
+private fun SettingToggleVinylOffPreview() = SettingTogglePreview(Themes.vinyl, on = false)
 
 @Preview(device = "id:tv_1080p")
 @Composable

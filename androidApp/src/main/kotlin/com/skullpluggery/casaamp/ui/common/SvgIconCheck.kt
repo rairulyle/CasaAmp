@@ -161,9 +161,9 @@ private class SvgWalk(private val parser: XmlPullParser) {
         if (css.contains('@') || css.contains('\\') || css.contains("/*") || outsideUrl.containsMatchIn(css)) refuse()
         if (referringProperty.containsMatchIn(css)) refuse()
         val rules = styleRule.findAll(css).toList()
-        styleRules += rules.size
-        if (styleRules > MAX_STYLE_RULES || styleRule.replace(css, "").isNotBlank()) refuse()
         val selectors = rules.flatMap { it.groupValues[1].split(',') }.map(String::trim)
+        styleRules += selectors.size
+        if (styleRules > MAX_STYLE_RULES || styleRule.replace(css, "").isNotBlank()) refuse()
         if (selectors.any { it.isEmpty() || !simpleSelector.matches(it) }) refuse()
     }
 

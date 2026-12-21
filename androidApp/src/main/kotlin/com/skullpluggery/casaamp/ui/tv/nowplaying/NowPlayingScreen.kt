@@ -112,6 +112,9 @@ private val messageMaxWidth = 480.dp
 private val placeholderArtSize = 200.dp
 private val qualityLineHeight = 36.dp
 
+/* A focused control grows past its bounds and draws its ring outside them, so neighbours keep this apart. */
+private val focusClearance = CasaSpace.focusRingWidth * 2
+
 private val revealOnlyKeys = setOf(
     Key.DirectionUp,
     Key.DirectionDown,
@@ -348,10 +351,10 @@ private fun TrackView.Lyrics(lyrics: Lyrics, arrangement: LyricsArrangement, mod
 /* The right column is title, then the middle (the lyrics, and the side buttons at its bottom right while
    the controls show), then the progress bar and transport. Without lyrics, the title moves down to the
    middle of the space above the progress bar while the controls are hidden; it moves by its layer, so
-   the column is not laid out again. The message sits under the turntable, where nothing else can be. */
+   the column is not laid out again. The column starts at the screen's top margin, above the turntable, so the
+   side buttons fit under the quality line at their smallest. The message sits under the turntable. */
 @Composable
 private fun TrackView.VinylLayout() {
-    val inset = turntableInset()
     val middleHeight = remember { mutableIntStateOf(0) }
     val lowered = rememberLowered(pane == null && !controlsVisible)
     Box(modifier = Modifier.fillMaxSize()) {
@@ -366,7 +369,7 @@ private fun TrackView.VinylLayout() {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(start = CasaSpace.large, end = CasaSpace.edgeHorizontal, top = inset, bottom = CasaSpace.edgeVertical),
+                    .padding(start = CasaSpace.large, end = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical, bottom = CasaSpace.edgeVertical),
             ) {
                 Column(modifier = Modifier.graphicsLayer { translationY = lowered.value * middleHeight.intValue / 2 }) {
                     Title()
@@ -374,7 +377,7 @@ private fun TrackView.VinylLayout() {
                 }
                 Box(modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { middleHeight.intValue = it.height }) {
                     if (pane != null) Lyrics(pane, LyricsArrangement.UnderControls, Modifier.fillMaxSize())
-                    sideButtons(Modifier.align(Alignment.BottomEnd).padding(bottom = CasaSpace.medium))
+                    sideButtons(Modifier.align(Alignment.BottomEnd).padding(vertical = focusClearance))
                 }
                 Playback()
             }
@@ -383,7 +386,7 @@ private fun TrackView.VinylLayout() {
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = CasaSpace.edgeHorizontal, bottom = CasaSpace.edgeVertical)
-                .height(inset - CasaSpace.edgeVertical),
+                .height(turntableInset() - CasaSpace.edgeVertical),
         )
     }
 }
@@ -398,7 +401,6 @@ private fun rememberLowered(lowered: Boolean): State<Float> {
     return shift.asState()
 }
 
-/* The title starts level with the top of the turntable. */
 @Composable
 private fun turntableInset(): Dp {
     val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }

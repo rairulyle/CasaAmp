@@ -58,6 +58,8 @@ import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.CrossfadeMode
 import com.skullpluggery.casaamp.core.model.DspDetails
 import com.skullpluggery.casaamp.core.model.DspState
+import com.skullpluggery.casaamp.core.model.Normalization
+import com.skullpluggery.casaamp.core.model.NormalizationMode
 import com.skullpluggery.casaamp.core.model.OutputDetails
 import com.skullpluggery.casaamp.core.model.QueueProcessing
 import com.skullpluggery.casaamp.core.model.StreamDetails
@@ -100,7 +102,6 @@ fun AudioPathPanel(visible: Boolean, path: AudioPath?, onClose: () -> Unit) {
     }
 }
 
-/* Each block takes focus in turn, so Up and Down scroll through the whole path and back to the top. */
 @Composable
 private fun ColumnScope.PathContent(score: Int?, sheet: PathSheet, first: FocusRequester) {
     val scroll = rememberScrollState()
@@ -224,15 +225,28 @@ private fun Deduction(row: PathFactRow) {
 
 private val previewNames = ProviderNames(mapOf("qobuz--a" to "Qobuz"), emptyMap())
 
-private fun previewStream(source: AudioFormat, delivered: AudioFormat, quality: AudioQuality, bitPerfect: Boolean) = StreamDetails(
+private fun previewStream(
+    source: AudioFormat,
+    delivered: AudioFormat = source,
+    quality: AudioQuality = AudioQuality.LOSSLESS,
+    bitPerfect: Boolean = true,
+    normalisedGain: Double? = null,
+    chain: Boolean = true,
+) = StreamDetails(
     provider = "qobuz--a",
     audioFormat = source,
     audioProcessing = AudioProcessing(
         AudioFidelity(quality, null),
-        QueueProcessing(pcmFormat = AudioFormat("s16le", source.sampleRate, 16), crossfadeMode = CrossfadeMode.DISABLED),
+        QueueProcessing(
+            pcmFormat = AudioFormat("s16le", source.sampleRate, 16),
+            normalization = normalisedGain?.let { Normalization(NormalizationMode.MEASUREMENT_ONLY, appliedGainDb = it) },
+            crossfadeMode = CrossfadeMode.DISABLED,
+        ),
         listOf(OutputDetails(listOf("living"), DspDetails(DspState.DISABLED), delivered, AudioFidelity(quality, bitPerfect))),
-    ),
+    ).takeIf { chain },
 )
+
+private val cd = AudioFormat("flac", 44100, 16)
 
 @Composable
 private fun AudioPathPreview(path: AudioPath?) {
@@ -248,21 +262,41 @@ private fun AudioPathPreview(path: AudioPath?) {
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun AudioPathThisDevicePreview() = AudioPathPreview(
+private fun AudioPathThisDeviceBitPerfectPreview() = AudioPathPreview(
     audioPathOf(
-        previewStream(AudioFormat("flac", 44100, 16), AudioFormat("flac", 44100, 16), AudioQuality.LOSSLESS, bitPerfect = true),
+        previewStream(cd),
         "living",
         "living",
-        LocalStage(StreamQualityInfo("FLAC", 44100, 16), OutputFormat(48000, 16, fromDevice = true), 100, muted = false),
+        LocalStage(StreamQualityInfo("FLAC", 44100, 16), OutputFormat(44100, 16, fromDevice = true), 100, muted = false),
         previewNames,
     ),
 )
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun AudioPathResampledPreview() = AudioPathPreview(
-    audioPathOf(previewStream(AudioFormat("flac", 96000, 24), AudioFormat("flac", 48000, 24), AudioQuality.HI_RES, bitPerfect = false), "living", "living", null, previewNames),
+private fun AudioPathResampledNormalisedPreview() = AudioPathPreview(
+    audioPathOf(
+        previewStream(AudioFormat("flac", 96000, 24), AudioFormat("flac", 48000, 24), AudioQuality.HI_RES, bitPerfect = false, normalisedGain = -6.2),
+        "living",
+        "living",
+        null,
+        previewNames,
+    ),
 )
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun AudioPathLossySourcePreview() = AudioPathPreview(
+    audioPathOf(previewStream(AudioFormat("mp3", 44100, 16, bitRate = 128), cd, AudioQuality.LOW, bitPerfect = false), "living", "living", null, previewNames),
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun AudioPathNoChainPreview() = AudioPathPreview(audioPathOf(previewStream(cd, chain = false), "living", "living", null, previewNames))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun AudioPathAnotherSpeakerPreview() = AudioPathPreview(audioPathOf(previewStream(cd), "living", "living", null, previewNames))
 
 @Preview(device = "id:tv_1080p")
 @Composable

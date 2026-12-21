@@ -1,0 +1,131 @@
+package com.skullpluggery.casaamp.ui.common
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import com.caverock.androidsvg.RenderOptions
+import com.caverock.androidsvg.SVG
+import com.skullpluggery.casaamp.core.providers.ProviderIconRef
+import kotlinx.coroutines.CancellationException
+import java.io.ByteArrayInputStream
+import java.util.concurrent.ConcurrentHashMap
+
+/*
+ * What drawing one icon may cost, in canvas operations. AndroidSVG saves the canvas for every element it renders,
+ * every mask and every pattern tile, and draws or clips each, so a document that repeats work through references
+ * spends this however its loops run. The largest server icon has 190 elements, about 4 counted operations each
+ * (save, concat, clip or draw, a layer for a mask): under 1,000. 100,000 is a hundredfold margin and still a
+ * fraction of a second on a TV box.
+ */
+internal const val ICON_RENDER_BUDGET = 100_000
+internal const val MAX_ICON_RENDER_PX = 256
+private const val DEFAULT_ICON_RENDER_PX = 64
+
+class RenderBudgetExceededException(limit: Int) : IllegalStateException("An icon took more than $limit canvas operations")
+
+internal class RenderBudget(private val limit: Int) {
+    var spent = 0
+        private set
+
+    fun spend() {
+        if (++spent > limit) throw RenderBudgetExceededException(limit)
+    }
+}
+
+@Suppress("DEPRECATION")
+private class CountingCanvas(bitmap: Bitmap, private val budget: RenderBudget) : Canvas(bitmap) {
+    override fun save(): Int {
+        budget.spend()
+        return super.save()
+    }
+
+    override fun saveLayer(bounds: RectF?, paint: Paint?, saveFlags: Int): Int {
+        budget.spend()
+        return super.saveLayer(bounds, paint, saveFlags)
+    }
+
+    override fun saveLayer(bounds: RectF?, paint: Paint?): Int {
+        budget.spend()
+        return super.saveLayer(bounds, paint)
+    }
+
+    override fun saveLayerAlpha(bounds: RectF?, alpha: Int, saveFlags: Int): Int {
+        budget.spend()
+        return super.saveLayerAlpha(bounds, alpha, saveFlags)
+    }
+
+    override fun saveLayerAlpha(bounds: RectF?, alpha: Int): Int {
+        budget.spend()
+        return super.saveLayerAlpha(bounds, alpha)
+    }
+
+    override fun concat(matrix: Matrix?) {
+        budget.spend()
+        super.concat(matrix)
+    }
+
+    override fun translate(dx: Float, dy: Float) {
+        budget.spend()
+        super.translate(dx, dy)
+    }
+
+    override fun clipPath(path: Path): Boolean {
+        budget.spend()
+        return super.clipPath(path)
+    }
+
+    override fun drawPath(path: Path, paint: Paint) {
+        budget.spend()
+        super.drawPath(path, paint)
+    }
+
+    override fun drawBitmap(bitmap: Bitmap, left: Float, top: Float, paint: Paint?) {
+        budget.spend()
+        super.drawBitmap(bitmap, left, top, paint)
+    }
+
+    override fun drawColor(color: Int) {
+        budget.spend()
+        super.drawColor(color)
+    }
+}
+
+/* The icon drawn square at the size it is shown, never larger, under the operation budget. */
+internal fun renderSvgIcon(bytes: ByteArray, px: Int): Bitmap {
+    val side = px.coerceIn(1, MAX_ICON_RENDER_PX)
+    val svg = SVG.getFromInputStream(ByteArrayInputStream(bytes))
+    if (svg.documentViewBox == null && svg.documentWidth > 0 && svg.documentHeight > 0) {
+        svg.setDocumentViewBox(0f, 0f, svg.documentWidth, svg.documentHeight)
+    }
+    svg.setDocumentWidth("100%")
+    svg.setDocumentHeight("100%")
+    val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+    svg.renderToCanvas(CountingCanvas(bitmap, RenderBudget(ICON_RENDER_BUDGET)), RenderOptions().viewPort(0f, 0f, side.toFloat(), side.toFloat()))
+    return bitmap
+}
+
+internal fun iconRenderPx(width: Int?, height: Int?): Int =
+    listOfNotNull(width, height).filter { it > 0 }.minOrNull()?.coerceAtMost(MAX_ICON_RENDER_PX) ?: DEFAULT_ICON_RENDER_PX
+
+/* Icons that were refused or failed to draw, for the session: each new request for one shows the generic icon at
+   once instead of starting another costly attempt. Forgotten on sign-out with the decoded icons. */
+internal object FailedProviderIcons {
+    val refs: MutableSet<ProviderIconRef> = ConcurrentHashMap.newKeySet()
+}
+
+/* Checks and draws an icon once: any failure, running out of memory or the stack included, is remembered. */
+internal fun <T> renderOnce(ref: ProviderIconRef, failed: MutableSet<ProviderIconRef>, acceptable: () -> Boolean, render: () -> T): T {
+    if (ref in failed) throw NoProviderIconException(ref)
+    return try {
+        if (!acceptable()) throw NoProviderIconException(ref)
+        render()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        failed += ref
+        throw NoProviderIconException(ref)
+    }
+}

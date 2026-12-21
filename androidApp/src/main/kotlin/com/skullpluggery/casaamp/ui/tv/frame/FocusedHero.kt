@@ -61,7 +61,6 @@ fun FocusedHeroImage(target: Hero?, shown: Hero?, visible: Boolean, onLoaded: (u
         HeroArt(
             targetUrl = target?.largeArt,
             shownUrl = shown?.largeArt,
-            barBand = frame.barHeight,
             onLoaded = onLoaded,
             modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT),
         )

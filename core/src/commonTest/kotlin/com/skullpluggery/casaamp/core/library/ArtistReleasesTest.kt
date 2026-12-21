@@ -3,8 +3,10 @@ package com.skullpluggery.casaamp.core.library
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.ProviderMapping
+import com.skullpluggery.casaamp.core.providers.ProviderNames
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 private fun release(
     name: String,
@@ -144,5 +146,11 @@ class ArtistReleasesTest {
         assertEquals(ArtistTracksKind.ARTIST, tracks.kind)
         assertEquals((10 downTo 1).map { "New $it" }, tracks.tracks.map { it.name })
         assertEquals(listOf("Old", "Undated"), artistTracksOf(emptyList(), own.take(2)).tracks.map { it.name })
+    }
+
+    @Test fun onlyAReleaseFromAProviderNamesItsSource() {
+        val providers = ProviderNames(mapOf("spotify--x" to "Spotify"), emptyMap())
+        assertEquals("Spotify", releaseSourceOf(MediaItem(itemId = "r", provider = "spotify--x", mediaType = MediaType.ALBUM), providers))
+        assertNull(releaseSourceOf(MediaItem(itemId = "r", provider = "library", mediaType = MediaType.ALBUM), providers))
     }
 }

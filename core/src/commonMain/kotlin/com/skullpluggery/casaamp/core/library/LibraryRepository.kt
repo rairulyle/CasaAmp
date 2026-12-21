@@ -60,7 +60,7 @@ private data class RecommendationFolder(
 )
 
 private const val INVALID_DATA = 3
-private const val LIBRARY = "library"
+internal const val LIBRARY = "library"
 
 private val handledTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO)
 

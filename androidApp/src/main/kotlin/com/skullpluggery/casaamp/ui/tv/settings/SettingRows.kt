@@ -193,7 +193,7 @@ private fun SettingRowsPreview(spec: ThemeSpec) {
                     onClick = {},
                     modifier = width,
                 )
-                SettingRow(label = stringResource(R.string.settings_about), value = "CasaAmp 0.1.0", onClick = {}, modifier = width)
+                SettingRow(label = stringResource(R.string.settings_licences), value = null, onClick = {}, modifier = width)
             }
         }
     }

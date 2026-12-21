@@ -11,6 +11,7 @@ sealed interface Destination : NavKey {
     @Serializable data object Library : Destination
     @Serializable data object Settings : Destination
     @Serializable data object NowPlaying : Destination
+    @Serializable data object Licences : Destination
 
     @Serializable
     data class Item(

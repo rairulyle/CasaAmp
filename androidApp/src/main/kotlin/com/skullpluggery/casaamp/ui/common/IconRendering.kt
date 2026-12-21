@@ -127,19 +127,29 @@ internal fun renderSvgIcon(bytes: ByteArray, px: Int, budget: RenderBudget = Ren
 internal fun iconRenderPx(width: Int?, height: Int?): Int =
     listOfNotNull(width, height).filter { it > 0 }.minOrNull()?.coerceAtMost(MAX_ICON_RENDER_PX) ?: DEFAULT_ICON_RENDER_PX
 
-/* Icons that were refused or failed to draw, for the session: each new request for one shows the generic icon at
-   once instead of starting another costly attempt. Forgotten on sign-out with the decoded icons. */
-internal class IconFailures {
+/*
+ * Icons that were refused or failed to draw, for the session: each new request for one shows the generic icon at once
+ * instead of starting another costly attempt. Running out of memory may be momentary, so an icon is given up on for
+ * that only after a few times. Forgotten on sign-out with the decoded icons.
+ */
+internal class IconFailures(private val memoryAttempts: Int = MEMORY_ATTEMPTS) {
     private val failed: MutableSet<ProviderIconRef> = ConcurrentHashMap.newKeySet()
+    private val outOfMemory = ConcurrentHashMap<ProviderIconRef, Int>()
 
     operator fun contains(ref: ProviderIconRef) = ref in failed
 
-    @Suppress("UNUSED_PARAMETER")
     fun record(ref: ProviderIconRef, failure: Throwable) {
-        failed += ref
+        if (failure !is OutOfMemoryError || outOfMemory.merge(ref, 1, Int::plus)!! >= memoryAttempts) failed += ref
     }
 
-    fun clear() = failed.clear()
+    fun clear() {
+        failed.clear()
+        outOfMemory.clear()
+    }
+
+    private companion object {
+        const val MEMORY_ATTEMPTS = 3
+    }
 }
 
 internal val FailedProviderIcons = IconFailures()

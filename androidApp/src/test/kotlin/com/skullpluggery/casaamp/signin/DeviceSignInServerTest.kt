@@ -255,7 +255,7 @@ class DeviceSignInServerTest {
         }
     }
 
-    @Test fun aDripAfterTheAnswerIsCutAtTheDeadlineAndCostsAGuess() {
+    @Test fun aDripAfterTheAnswerIsCutSoonAndCostsAGuess() {
         val opened = open()
         val started = System.nanoTime()
         Socket().use { socket ->
@@ -271,9 +271,83 @@ class DeviceSignInServerTest {
             }
         }
         val millis = (System.nanoTime() - started) / 1_000_000
-        assertTrue(millis in CONNECTION_LIFETIME_MILLIS - 500L..CONNECTION_LIFETIME_MILLIS + 1_500L, "took $millis ms")
+        assertTrue(millis < DRAIN_MILLIS + 1_500L, "took $millis ms")
         repeat(MAX_WRONG_REQUESTS - 1) { get(opened.port, "/${otherCode(opened.code)}") }
         assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
+    }
+
+    /* Asks for a path that cannot be a code, reads the answer, then stays open and silent. */
+    private fun answeredHolder(port: Int) = connectIdle(port).apply {
+        getOutputStream().apply { write("GET /favicon.ico HTTP/1.1\r\nHost: x\r\n\r\n".toByteArray()); flush() }
+        check(getInputStream().readNBytes(12).toString(Charsets.UTF_8) == "HTTP/1.1 404")
+    }
+
+    private fun timedGet(port: Int, path: String): Pair<Int, Long> {
+        val started = System.nanoTime()
+        val status = get(port, path).status
+        return status to (System.nanoTime() - started) / 1_000_000
+    }
+
+    @Test fun eightSilentFaviconHoldersDoNotKeepTheNextConnectionFromThePage() {
+        val opened = open()
+        val holders = (1..MAX_CONNECTIONS).map { answeredHolder(opened.port) }
+        try {
+            val (status, millis) = timedGet(opened.port, "/${opened.code}")
+            assertEquals(200, status)
+            assertTrue(millis < 1_000, "took $millis ms")
+            assertEquals(emptyList(), outcomes)
+        } finally {
+            holders.forEach { it.close() }
+        }
+    }
+
+    @Test fun answeredHoldersRefilledForTwelveSecondsNeverDelayThePage() {
+        val opened = open()
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val holders = java.util.concurrent.ConcurrentLinkedQueue<Socket>()
+        val refill = Thread {
+            /* A new answered-and-silent holder about every 60 ms, the newest eight kept open: far more than the 1.6
+               a second needed to keep eight slots filled as each one is freed. */
+            while (!stop.get()) {
+                runCatching { holders += answeredHolder(opened.port) }
+                while (holders.size > MAX_CONNECTIONS) holders.poll()?.close()
+                Thread.sleep(60)
+            }
+        }.apply { isDaemon = true; start() }
+        try {
+            val started = System.nanoTime()
+            var checks = 0
+            while ((System.nanoTime() - started) / 1_000_000 < 12_000) {
+                Thread.sleep(500)
+                val (status, millis) = timedGet(opened.port, "/${opened.code}")
+                assertEquals(200, status)
+                assertTrue(millis < 1_000, "a real request waited $millis ms")
+                checks++
+            }
+            assertTrue(checks >= 15)
+            assertEquals(emptyList(), outcomes)
+        } finally {
+            stop.set(true)
+            refill.join(2_000)
+            holders.forEach { it.close() }
+        }
+    }
+
+    @Test fun aConnectionStillSendingItsRequestIsNotReplacedByAFloodOfSilentOnes() {
+        val opened = open()
+        connectIdle(opened.port).use { sending ->
+            sending.getOutputStream().apply { write("GET /${opened.code} HTTP/1.1\r\nHost: x\r\n".toByteArray()); flush() }
+            Thread.sleep(200)
+            val flood = (1..MAX_CONNECTIONS * 4).map { connectIdle(opened.port) }
+            try {
+                Thread.sleep(300)
+                sending.getOutputStream().apply { write("\r\n".toByteArray()); flush() }
+                assertEquals("HTTP/1.1 200", sending.getInputStream().readNBytes(12).toString(Charsets.UTF_8))
+            } finally {
+                flood.forEach { it.close() }
+            }
+        }
+        assertEquals(emptyList(), outcomes)
     }
 
     @Test fun anIdleConnectionIsCutAtTheDeadlineAndCostsNothing() {

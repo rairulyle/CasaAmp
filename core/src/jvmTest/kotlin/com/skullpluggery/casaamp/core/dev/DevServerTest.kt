@@ -53,6 +53,10 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.options
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
@@ -253,6 +257,54 @@ class DevServerTest {
         val nowPlaying = speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.KITCHEN }!!
         assertTrue(nowPlaying.isPlaying)
         assertEquals(14, queueItems(DevWorld.KITCHEN).size)
+    }
+
+    @Test
+    fun httpLoginAnswersLikeTheServer() = devTest {
+        suspend fun login(password: String) = http.post("$baseUrl/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody(
+                buildJsonObject {
+                    put("provider_id", "builtin")
+                    put("credentials", buildJsonObject { put("username", DEV_USERNAME); put("password", password) })
+                    put("device_name", "CasaAmp on test")
+                }.toString()
+            )
+        }
+        fun io.ktor.client.statement.HttpResponse.assertCors(methods: String) {
+            assertEquals("*", headers["Access-Control-Allow-Origin"])
+            assertEquals(methods, headers["Access-Control-Allow-Methods"])
+            assertEquals("Content-Type, Authorization", headers["Access-Control-Allow-Headers"])
+        }
+
+        val accepted = login(DEV_PASSWORD)
+        assertEquals(HttpStatusCode.OK, accepted.status)
+        accepted.assertCors("POST, OPTIONS")
+        val body = maJson.parseToJsonElement(accepted.bodyAsText()).jsonObject
+        assertTrue(body.getValue("success").jsonPrimitive.boolean)
+        assertEquals(DEV_USERNAME, body.getValue("user").jsonObject.getValue("username").jsonPrimitive.content)
+        val token = body.getValue("token").jsonPrimitive.content
+
+        session.start()
+        assertEquals(SignInResult.Success, session.signInWithToken(baseUrl, token))
+        assertEquals(DEV_USERNAME, (session.state.value as SessionState.Ready).username)
+
+        val refused = login("nope")
+        assertEquals(HttpStatusCode.Unauthorized, refused.status)
+        refused.assertCors("POST, OPTIONS")
+        assertFalse(maJson.parseToJsonElement(refused.bodyAsText()).jsonObject.getValue("success").jsonPrimitive.boolean)
+
+        val notJson = http.post("$baseUrl/auth/login") { contentType(ContentType.Application.Json); setBody("[1]") }
+        assertEquals(HttpStatusCode.BadRequest, notJson.status)
+
+        val preflight = http.options("$baseUrl/auth/login") {
+            header("Origin", "http://192.0.2.10:41234")
+            header("Access-Control-Request-Method", "POST")
+            header("Access-Control-Request-Headers", "content-type")
+        }
+        assertEquals(HttpStatusCode.OK, preflight.status)
+        preflight.assertCors("GET, POST, OPTIONS")
+        assertEquals("86400", preflight.headers["Access-Control-Max-Age"])
     }
 
     @Test

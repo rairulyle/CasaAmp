@@ -38,6 +38,8 @@ import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.providers.ProviderIconRef
+import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
@@ -93,6 +95,8 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Duration.Companion.milliseconds
@@ -496,6 +500,31 @@ class DevServerTest {
         assertEquals(QualityLine(null, FormatParts("MP3", false, bitRate = 128), "SoundCloud"), listed(2))
         assertTrue(listed(4).tier != null)
         assertEquals("Dev Files", listed(4).sourceName)
+    }
+
+    @Test
+    fun providersServeAShapeToTintColoursOnlyOrNoIcon() = devTest {
+        signIn()
+        val providers = ProvidersRepository(client, session, scope)
+        val names = providers.names.awaitFirst { it.nameOf(FILES) != null }
+
+        val files = assertNotNull(names.sourceOf(FILES)?.icon)
+        assertEquals(ProviderIconRef("filesystem_local", ProviderIconVariant.MONOCHROME), files)
+        val shape = assertNotNull(providers.icon(files))
+        assertEquals("image/svg+xml", shape.mimeType)
+        assertTrue(shape.bytes.decodeToString().startsWith("<svg"))
+
+        val spotify = assertNotNull(names.sourceOf(SPOTIFY)?.icon)
+        assertEquals(ProviderIconRef("spotify", ProviderIconVariant.DEFAULT), spotify)
+        val coloured = assertNotNull(providers.icon(spotify))
+        assertEquals("image/png", coloured.mimeType)
+        assertNotNull(ImageIO.read(ByteArrayInputStream(coloured.bytes)))
+
+        assertEquals(ProviderIconVariant.DARK, names.sourceOf(SOUNDCLOUD)?.icon?.variant)
+        assertEquals("RadioBrowser", names.sourceOf(RADIO)?.name)
+        assertNull(names.sourceOf(RADIO)?.icon)
+        assertNull(providers.icon(ProviderIconRef("radiobrowser", ProviderIconVariant.DEFAULT)))
+        assertNull(providers.icon(ProviderIconRef("spotify", ProviderIconVariant.MONOCHROME)))
     }
 
     @Test

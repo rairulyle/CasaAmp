@@ -104,6 +104,8 @@ class DevServer(
     private val commands: Map<String, (JsonObject) -> JsonElement?> = mapOf(
         "players/all" to { args -> world.players(args.bool("return_unavailable") ?: true) },
         "providers" to { _ -> providersJson() },
+        "providers/manifests" to { _ -> manifestsJson() },
+        "providers/icon" to { args -> providerIconJson(args.text("provider"), args.optionalText("variant") ?: "default") },
         "players/cmd/play_pause" to action { args -> world.playerPlayPause(args.text("player_id")) },
         "players/cmd/volume_set" to action { args -> world.volumeSet(args.text("player_id"), args.number("volume_level")) },
         "players/cmd/volume_mute" to action { args -> world.volumeMute(args.text("player_id"), args.flag("muted")) },
@@ -176,7 +178,7 @@ class DevServer(
 
     private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "time")
     private val readCommands =
-        sessionCommands + setOf("players/all", "providers", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
+        sessionCommands + setOf("players/all", "providers", "providers/manifests", "providers/icon", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
 
     fun start() {
         val started = embeddedServer(CIO, port = port, host = "127.0.0.1") { module() }.start(wait = false)

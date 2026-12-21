@@ -136,6 +136,56 @@ class SvgIconCheckTest {
         assertFalse(accepted(""))
     }
 
+    @Test(timeout = 2_000)
+    fun attackATinyPatternTileIsRefused() {
+        val body = """<defs><pattern id="p" patternUnits="userSpaceOnUse" width="1e-7" height="1e-7"><rect width="1" height="1"/></pattern></defs>""" +
+            """<rect x="10" y="10" width="4" height="4" fill="url(#p)"/>"""
+        assertFalse(accepted(svg(body)))
+    }
+
+    @Test(timeout = 2_000)
+    fun attackMarkerChainsAreRefused() {
+        val markers = (1..40).joinToString("") { """<marker id="m$it"><path d="M0 0h1v1z" marker-start="url(#m${it + 1})"/></marker>""" }
+        assertFalse(accepted(svg("""<defs>$markers</defs><path d="M0 0h1" marker-start="url(#m1)"/>""")))
+    }
+
+    @Test(timeout = 2_000)
+    fun attackMaskChainsAreRefused() {
+        val chain = (1..40).joinToString("") { """<mask id="k$it"><rect width="1" height="1" mask="url(#k${it + 1})"/><rect width="1" height="1" mask="url(#k${it + 1})"/></mask>""" }
+        assertFalse(accepted(svg("""<defs>$chain</defs><rect width="24" height="24" mask="url(#k1)"/>""")))
+        assertFalse(accepted(svg("""<mask id="a"><mask id="b"/></mask>""")))
+        assertFalse(accepted(svg("""<mask id="a" mask="url(#b)"/><mask id="b"/>""")))
+        assertFalse(accepted(svg("""<mask id="a"><rect style="mask:url(#b)"/></mask>""")))
+        assertFalse(accepted(svg("""<clipPath id="a"><rect clip-path="url(#b)"/></clipPath>""")))
+        assertFalse(accepted(svg("""<style>.c { mask: url(#b) }</style><mask id="a"><rect class="c"/></mask>""")))
+        assertTrue(accepted(svg("""<mask id="a"><rect width="24" height="24" fill="#fff"/></mask><rect width="24" height="24" mask="url(#a)"/>""")))
+    }
+
+    @Test(timeout = 2_000)
+    fun attackDescendantSelectorsInAStyleSheetAreRefused() {
+        assertFalse(accepted(svg("""<style>.no ${"g ".repeat(15)}{ fill: #fff }</style>""")))
+        listOf(".a > .b", ".a + .b", ".a ~ .b", "g g", ".a:not(.b)", "[fill]").forEach { selector ->
+            assertFalse(accepted(svg("""<style>$selector { fill: #fff }</style>""")), selector)
+        }
+        assertTrue(accepted(svg("""<style>.a, path.b, #c { fill: #fff } .d { stroke: #000 }</style>""")))
+    }
+
+    @Test(timeout = 2_000)
+    fun attackAStyleSheetSplitByACommentOrAnEntityIsRefused() {
+        assertFalse(accepted(svg("""<style>@imp<!---->ort url(https://elsewhere.example.com/a.css);</style>""")))
+        assertFalse(accepted(svg("""<style>.a { fill: ur&#108;(https://elsewhere.example.com/p.svg#g) }</style>""")))
+        assertFalse(accepted(svg("""<style>.a { fill: #fff }<![CDATA[ @import url(https://elsewhere.example.com/a.css); ]]></style>""")))
+        assertFalse(accepted(svg("""<style>.a { fill: #fff } /* note */</style>""")))
+        assertFalse(accepted(svg("""<style>@media screen { .a { fill: #fff } }</style>""")))
+    }
+
+    @Test(timeout = 2_000)
+    fun aStyleSheetIsBoundedInLengthAndRules() {
+        assertFalse(accepted(svg("<style>${".a { fill: #fff } ".repeat(MAX_STYLE_RULES + 1)}</style>")))
+        assertTrue(accepted(svg("<style>${".a{fill:#fff}".repeat(MAX_STYLE_RULES)}</style>")))
+        assertFalse(accepted(svg("<style>.a { fill: #fff;${" ".repeat(MAX_STYLE_CHARS)}}</style>")))
+    }
+
     /* Opt-in, local: runs only where the reference clone exists, and reads the icons in place. */
     @Test fun theServersOwnIconsPass() {
         val providers = File("D:/git/reference/ma-server/music_assistant")

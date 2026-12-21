@@ -1,7 +1,9 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import com.skullpluggery.casaamp.R
+import org.junit.Assume.assumeTrue
 import java.awt.Font
+import java.awt.FontMetrics
 import java.awt.image.BufferedImage
 import java.io.File
 import kotlin.math.ceil
@@ -20,9 +22,17 @@ class TopBarSpeakerLabelTest {
         .findAll(File("src/main/res/values/strings.xml").readText())
         .associate { it.groupValues[1] to it.groupValues[2] }
 
-    private val metrics = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics().getFontMetrics(Font(Font.SANS_SERIF, Font.PLAIN, BODY_SP))
+    /* A machine with no fonts at all (a bare CI box) cannot measure text: the measuring tests skip there. */
+    private val metrics: FontMetrics? = runCatching {
+        BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics().getFontMetrics(Font(Font.SANS_SERIF, Font.PLAIN, BODY_SP))
+            .takeIf { it.stringWidth("No speaker") > 0 }
+    }.getOrNull()
 
-    private fun textWidth(name: String): Int = ceil(metrics.stringWidth(strings.getValue(name)) * SPARE).toInt()
+    private fun textWidth(name: String): Int {
+        val measured = metrics
+        assumeTrue("no font to measure with", measured != null)
+        return ceil(measured!!.stringWidth(strings.getValue(name)) * SPARE).toInt()
+    }
 
     private fun pill(text: Int, icon: Int? = null) = PADDING + (icon?.let { it + SPACING } ?: 0) + text + PADDING
 

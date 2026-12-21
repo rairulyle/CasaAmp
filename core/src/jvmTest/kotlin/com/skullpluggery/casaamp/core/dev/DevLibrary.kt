@@ -41,7 +41,8 @@ internal sealed class LibraryItem(
     val sortName: String get() = articles.fold(name.lowercase()) { key, article -> key.removePrefix(article) }
 }
 
-internal class Artist(itemId: String, name: String, art: Art?, val spotifyId: String? = null) : LibraryItem(itemId, name, "artist", art)
+internal class Artist(itemId: String, name: String, art: Art?, val spotifyId: String? = null, provider: String = LIBRARY) :
+    LibraryItem(itemId, name, "artist", art, provider)
 
 internal class Album(
     itemId: String,
@@ -167,11 +168,19 @@ private val libraryReleases = listOf(
     ExtraRelease("Tram Lines", "ep", 2019),
     ExtraRelease("Signal Fires", "single", 2024),
     ExtraRelease("Postcard from Saltgrave", "single", 2022),
+    ExtraRelease("Window Seasons", "album", 2015),
+    ExtraRelease("Paper Harbour", "album", 2012),
+    ExtraRelease("The Long Tram", "album", 2010),
+    ExtraRelease("Glass Orchard", "album", 2008),
+    ExtraRelease("Northern Attic", "album", 2005),
+    ExtraRelease("Live at the Copper Harbour", "live", 2020),
+    ExtraRelease("Small Studies, Collected", "compilation", 2019),
 )
 private val spotifyOnlyReleases = listOf(
     ExtraRelease("Lantern Weather", "album", 2025),
     ExtraRelease("Quiet Harbour", "single", 2025),
     ExtraRelease("Folded Maps", "ep", 2020),
+    ExtraRelease("Weather for Two", "single", 2021),
 )
 private const val TOP_TRACK_COUNT = 11
 private const val SPOTIFY_TOP_TRACK_AT = 2
@@ -205,6 +214,9 @@ class DevLibrary {
 
     internal val albums: List<Album> = generatedAlbums + extraAlbums
     internal val tracks: List<Track> = generatedTracks + generateTracks(extraAlbums, Random(SEED + 100), firstId = generatedTracks.size + 1)
+
+    /* Spotify's own item for the releases artist, as a provider row or search would show it. */
+    private val spotifyArtist = Artist(RELEASES_ARTIST_SPOTIFY_ID, artist(RELEASES_ARTIST).name, Art("spotify/artists/$RELEASES_ARTIST_SPOTIFY_ID.png"), provider = SPOTIFY)
 
     internal val spotifyAlbums: List<Album> = spotifyOnlyReleases.mapIndexed { i, release ->
         val id = "sp-album-${901 + i}"
@@ -241,7 +253,7 @@ class DevLibrary {
         ),
         Row(
             "random_artists", "Random artists", "mdi-account-music",
-            listOf("7", "18", "2", "13", "21", "4", "10", "24", "15", "9").map(::artist),
+            listOf("7", "18", "2", "13", "21", "4", "10", "24", "15", "9").map(::artist) + spotifyArtist,
         ),
         Row("favorite_playlists", "Favorite playlists", "mdi-playlist-music", playlists),
         Row("favorite_radio", "Favorite radio stations", "mdi-radio", radios),
@@ -255,7 +267,7 @@ class DevLibrary {
     val flakyRowId: String = rows.filter { it.enabledByDefault }[1].itemId
 
     private val proxyIds: Set<String> =
-        (artists + albums + tracks + spotifyAlbums + spotifyTracks + playlists + radios).mapNotNull { it.art?.proxyId }.toSet()
+        (artists + spotifyArtist + albums + tracks + spotifyAlbums + spotifyTracks + playlists + radios).mapNotNull { it.art?.proxyId }.toSet()
 
     fun hasImage(proxyId: String): Boolean = proxyId in proxyIds
 
@@ -293,7 +305,11 @@ class DevLibrary {
         return JsonArray(ordered.drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
     }
 
-    fun get(kind: String, itemId: String, provider: String = LIBRARY): JsonObject = fullJson(find(kind, itemId, provider), deep = true)
+    /* As the real server, a provider's id of an artist in the library gets the library item. */
+    fun get(kind: String, itemId: String, provider: String = LIBRARY): JsonObject {
+        val inLibrary = artists.firstOrNull { kind == "artists" && provider == SPOTIFY && it.spotifyId == itemId }
+        return fullJson(inLibrary ?: find(kind, itemId, provider), deep = true)
+    }
 
     fun albumTracks(itemId: String, provider: String = LIBRARY): JsonArray =
         JsonArray((find("albums", itemId, provider) as Album).tracks.map { fullJson(it) })
@@ -468,7 +484,7 @@ class DevLibrary {
                 val id = idOf(next++)
                 val title = if (number == 1 && fixedAlbums.values.any { it.title == album.name }) album.name else trackTitle()
                 val artist = when {
-                    album.albumType != "compilation" -> album.artist
+                    album.albumType != "compilation" || album.artist.itemId == RELEASES_ARTIST -> album.artist
                     number == GUEST_TRACK_NUMBER -> artists.last()
                     else -> artists[random.nextInt(artistNames.size)]
                 }

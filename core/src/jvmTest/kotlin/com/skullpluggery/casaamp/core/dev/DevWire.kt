@@ -291,7 +291,11 @@ private fun mappingsJson(item: LibraryItem): List<JsonObject> {
         }
         is Radio -> listOf(Mapping(RADIO, item.format))
         is Playlist -> listOf(Mapping(PLAYLISTS, Format("?", 44_100, 16)))
-        is Artist -> listOfNotNull(Mapping(FILES, UNKNOWN_FORMAT), item.spotifyId?.let { Mapping(SPOTIFY, UNKNOWN_FORMAT, it) })
+        is Artist -> if (item.inLibrary) {
+            listOfNotNull(Mapping(FILES, UNKNOWN_FORMAT), item.spotifyId?.let { Mapping(SPOTIFY, UNKNOWN_FORMAT, it) })
+        } else {
+            listOf(Mapping(SPOTIFY, UNKNOWN_FORMAT))
+        }
         is Podcast -> listOf(Mapping(FILES, UNKNOWN_FORMAT))
     }
     return mappings.map { mapping ->

@@ -28,7 +28,7 @@ Use a **debug** build: release builds keep every log line out of logcat.
 
 ## 2. Start the session log
 
-Run these once, in their own terminal, and leave the last one running until step 30.
+Run these once, in their own terminal, and leave the last one running until step 31.
 
 ```sh
 adb logcat -G 16M
@@ -310,7 +310,20 @@ Use the perf or debug build with this TV as the speaker, Dynamic and then Vinyl.
 8. Open an album, a playlist, an artist page, search results and the queue, and move through the tracks. Expected: only the focused row shows its badge (or none for lossy), its format in short (for example "24-bit · 96 kHz" or "320 kbps") and its source; the row does not grow or move when it appears. A Spotify track may show "320 kbps · Spotify" in a list and then play as FLAC on now playing: lists show what the server lists, now playing what really plays.
 9. On Home and Library, rest on an album from "Recently added albums" or the Albums grid. Expected: under the hero's details, the album's badge, short format and source.
 
-## 30. Wrap up
+## 30. Finding servers on the network
+
+Use the debug or perf build, Dynamic and then Vinyl. The emulator sees announcements only from some networks, so this is checked here.
+
+1. Sign out (Settings, "Signed in as", OK twice). Expected on the Connect screen: the refresh button at the right of the address field and "Looking for servers…" under it, and within a few seconds your server in a list under the field as "<its name> — http://<its address>:<port>", with its Music Assistant version under it. The scan ends after about five seconds; the refresh icon then stops turning and nothing on the screen moves while focus rests on the refresh button.
+2. Press Right from the address field. Expected: focus moves to the refresh button; Left brings it back to the field.
+3. Press Down from the address field to your server's row, then OK. Expected: the field holds that address and focus moves to Username. Nothing connects by itself.
+4. Sign in with that address. Expected: it works as with a typed address.
+5. Sign out again, go to the refresh button and press OK. Expected: "Looking for servers…" while the icon turns; your server stays listed during the scan.
+6. Type an address over the field (for example your server's public name). Expected: the typed text stays; a scan never replaces it, only picking a row does.
+7. Signed in, open Settings, "Server address", OK. Expected: the field opens with the current address, a scan starts, and only the server you are signed in to can be listed (a found server with another id is left out, because the stored sign-in works only there). Picking it puts its address in the field and returns focus to the field; confirming with the keyboard's Done checks and switches as before.
+8. Connect this TV to another network (or a guest network that hides other devices) and open the Connect screen. Expected: after the scan, "No servers found on this network. Type the address instead.", and typing an address still works.
+
+## 31. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`

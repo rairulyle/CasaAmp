@@ -3,6 +3,8 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.prefs.Preferences
+import com.skullpluggery.casaamp.core.session.ChangeAddressError
+import com.skullpluggery.casaamp.core.session.ChangeAddressResult
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.theme.ThemeSpec
@@ -21,10 +23,19 @@ class SettingsViewModel(
     val speakerName: StateFlow<String>,
     private val renameSpeaker: (String) -> Boolean,
 ) : ViewModel() {
+    sealed interface AddressCheck {
+        data object Idle : AddressCheck
+        data object Checking : AddressCheck
+        data class Failed(val error: ChangeAddressError) : AddressCheck
+    }
+
     val state: StateFlow<SessionState> = session.state
 
     private val _signingOut = MutableStateFlow(false)
     val signingOut: StateFlow<Boolean> = _signingOut.asStateFlow()
+
+    private val _addressCheck = MutableStateFlow<AddressCheck>(AddressCheck.Idle)
+    val addressCheck: StateFlow<AddressCheck> = _addressCheck.asStateFlow()
 
     val themes: List<ThemeSpec> = Themes.all
 
@@ -55,6 +66,17 @@ class SettingsViewModel(
     fun setReduceEffects(on: Boolean) = preferences.setReduceEffects(on)
 
     fun rename(name: String): Boolean = renameSpeaker(name)
+
+    fun changeAddress(input: String) {
+        if (_addressCheck.value == AddressCheck.Checking) return
+        _addressCheck.value = AddressCheck.Checking
+        viewModelScope.launch {
+            _addressCheck.value = when (val result = session.changeAddress(input)) {
+                ChangeAddressResult.Success -> AddressCheck.Idle
+                is ChangeAddressResult.Failed -> AddressCheck.Failed(result.error)
+            }
+        }
+    }
 
     fun signOut() {
         if (_signingOut.value) return

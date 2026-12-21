@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,12 +19,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -34,6 +38,7 @@ import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
+import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -48,6 +53,7 @@ private val focusRoom = CasaSpace.medium
 data class SettingsValues(
     val session: SessionState,
     val signingOut: Boolean,
+    val addressCheck: AddressCheck,
     val speakerName: String,
     val themes: List<ThemeSpec>,
     val theme: String,
@@ -61,6 +67,7 @@ data class SettingsValues(
 
 class SettingsActions(
     val signOut: () -> Unit,
+    val changeAddress: (String) -> Unit,
     val rename: (String) -> Boolean,
     val chooseTheme: (String) -> Unit,
     val setOpenNowPlayingOnPlay: (Boolean) -> Unit,
@@ -83,6 +90,16 @@ private val SessionState.username: String
         is SessionState.Connecting -> username
         is SessionState.SignedOut -> ""
     }
+
+@StringRes
+private fun reasonFor(error: ChangeAddressError): Int? = when (error) {
+    ChangeAddressError.INVALID_ADDRESS -> R.string.error_invalid_address
+    ChangeAddressError.UNREACHABLE -> R.string.error_unreachable
+    ChangeAddressError.SERVER_TOO_OLD -> R.string.error_server_too_old
+    ChangeAddressError.NOT_ACCEPTED -> R.string.settings_address_not_accepted
+    ChangeAddressError.BUSY -> R.string.settings_address_busy
+    ChangeAddressError.NOT_SIGNED_IN -> null
+}
 
 @Composable
 fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
@@ -107,6 +124,17 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
                     value = server?.let { listOfNotNull(it.name, it.serverVersion).joinToString(" · ") }
                         ?: stringResource(R.string.speakers_connecting),
                     onClick = {},
+                    modifier = row,
+                )
+            }
+            item(key = "address") {
+                val check = values.addressCheck
+                SettingEditRow(
+                    label = stringResource(R.string.settings_server_address),
+                    value = if (check == AddressCheck.Checking) stringResource(R.string.settings_address_checking) else values.session.baseUrl,
+                    note = (check as? AddressCheck.Failed)?.let { reasonFor(it.error) }?.let { RowNote(stringResource(it), isError = true) },
+                    onConfirm = { input -> true.also { actions.changeAddress(input) } },
+                    keyboardType = KeyboardType.Uri,
                     modifier = row,
                 )
             }
@@ -202,6 +230,7 @@ private val previewReady =
 private val previewValues = SettingsValues(
     session = previewReady,
     signingOut = false,
+    addressCheck = AddressCheck.Idle,
     speakerName = "Den",
     themes = Themes.all,
     theme = Themes.dynamic.id,
@@ -215,6 +244,7 @@ private val previewValues = SettingsValues(
 
 private val previewActions = SettingsActions(
     signOut = {},
+    changeAddress = {},
     rename = { true },
     chooseTheme = {},
     setOpenNowPlayingOnPlay = {},
@@ -247,6 +277,15 @@ private fun SettingsVinylPreview() = SettingsPreview(previewValues, Themes.vinyl
 @Composable
 private fun SettingsReconnectingPreview() =
     SettingsPreview(previewValues.copy(session = SessionState.Connecting("https://music.example.com", "listener", previewServer)))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun SettingsCheckingPreview() = SettingsPreview(previewValues.copy(addressCheck = AddressCheck.Checking))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun SettingsAddressRefusedPreview() =
+    SettingsPreview(previewValues.copy(addressCheck = AddressCheck.Failed(ChangeAddressError.NOT_ACCEPTED)))
 
 @Preview(device = "id:tv_1080p")
 @Composable

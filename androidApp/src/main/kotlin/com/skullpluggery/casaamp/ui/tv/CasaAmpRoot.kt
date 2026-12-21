@@ -487,6 +487,7 @@ private fun SettingsRoute() {
     val viewModel = koinViewModel<SettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
+    val addressCheck by viewModel.addressCheck.collectAsStateWithLifecycle()
     val speakerName by viewModel.speakerName.collectAsStateWithLifecycle()
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val openOnPlay by viewModel.openNowPlayingOnPlay.collectAsStateWithLifecycle()
@@ -497,6 +498,7 @@ private fun SettingsRoute() {
     val actions = remember(viewModel) {
         SettingsActions(
             signOut = viewModel::signOut,
+            changeAddress = viewModel::changeAddress,
             rename = viewModel::rename,
             chooseTheme = viewModel::chooseTheme,
             setOpenNowPlayingOnPlay = viewModel::setOpenNowPlayingOnPlay,
@@ -510,6 +512,7 @@ private fun SettingsRoute() {
         values = SettingsValues(
             session = state,
             signingOut = signingOut,
+            addressCheck = addressCheck,
             speakerName = speakerName,
             themes = viewModel.themes,
             theme = theme,

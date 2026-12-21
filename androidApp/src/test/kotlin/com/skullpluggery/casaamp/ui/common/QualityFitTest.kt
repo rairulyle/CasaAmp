@@ -13,46 +13,40 @@ private val lossy = QualityLine(null, FormatParts("OGG", lossless = false, bitRa
 
 private fun texts(line: QualityLine, from: FormatLevel) = qualityForms(line, from).map { qualityFormText(line, it, EnglishStrings) }
 
+/* A mark laid out as QualityMark's row lays it out, in px at 1080p: badge, format, source icon, 8 dp apart. */
+private const val GAP = 16
+private const val BADGE = 210
+private const val ICON = 35
+private fun markWidth(textWidth: Int, badge: Int = BADGE, icon: Int = ICON) =
+    listOf(badge, textWidth, icon).filter { it > 0 }.let { parts -> parts.sum() + GAP * (parts.size - 1) }
+
 class QualityFitTest {
-    @Test fun theFormatGoesFirstThenTheSourceAndTheBadgeStaysLongest() {
-        assertEquals(
-            listOf(
-                QualityForm(FormatLevel.FULL, withSource = true),
-                QualityForm(FormatLevel.SHORT, withSource = true),
-                QualityForm(FormatLevel.NONE, withSource = true),
-                QualityForm(FormatLevel.NONE, withSource = false),
-            ),
-            qualityForms(hiRes, FormatLevel.FULL),
-        )
-        assertEquals(listOf("FLAC · 24-bit · 96\u00A0kHz · Qobuz", "24-bit · 96\u00A0kHz · Qobuz", "Qobuz", ""), texts(hiRes, FormatLevel.FULL))
-        assertEquals(listOf("24-bit · 96\u00A0kHz · Qobuz", "Qobuz", ""), texts(hiRes, FormatLevel.SHORT))
+    @Test fun onlyTheFormatShortensTheBadgeAndTheSourceAlwaysStay() {
+        assertEquals(listOf(FormatLevel.FULL, FormatLevel.SHORT, FormatLevel.NONE), qualityForms(hiRes, FormatLevel.FULL))
+        assertEquals(listOf("FLAC · 24-bit · 96\u00A0kHz", "24-bit · 96\u00A0kHz", ""), texts(hiRes, FormatLevel.FULL))
+        assertEquals(listOf("24-bit · 96\u00A0kHz", ""), texts(hiRes, FormatLevel.SHORT))
+        assertEquals(texts(hiRes, FormatLevel.FULL), texts(hiRes.copy(source = null), FormatLevel.FULL))
     }
 
     @Test fun aLossyStreamKeepsItsBitRateAsItsBadge() {
-        assertEquals(listOf("OGG · 320\u00A0kbps · Spotify", "320\u00A0kbps · Spotify", "320\u00A0kbps"), texts(lossy, FormatLevel.FULL))
-        assertEquals(listOf("320\u00A0kbps · Spotify", "320\u00A0kbps"), texts(lossy, FormatLevel.SHORT))
+        assertEquals(listOf("OGG · 320\u00A0kbps", "320\u00A0kbps"), texts(lossy, FormatLevel.FULL))
+        assertEquals(listOf("320\u00A0kbps"), texts(lossy, FormatLevel.SHORT))
     }
 
-    @Test fun withoutASourceNameOnlyTheFormatShortens() {
-        val unnamed = hiRes.copy(source = null)
-        assertEquals(listOf("FLAC · 24-bit · 96\u00A0kHz", "24-bit · 96\u00A0kHz", ""), texts(unnamed, FormatLevel.FULL))
+    @Test fun theFullestFormBesideTheTextIsChosenElseTheShortest() {
+        val widths = listOf(markWidth(330), markWidth(210), markWidth(0))
+        assertEquals(listOf(607, 487, 261), widths)
+        assertEquals(0, chooseForm(widths, free = 650, room = 900))
+        assertEquals(1, chooseForm(widths, free = 500, room = 900))
+        assertEquals(2, chooseForm(widths, free = 100, room = 900))
+        assertEquals(2, chooseForm(widths, free = 100, room = 261))
     }
 
-    @Test fun theFullestFormBesideTheTextIsChosenElseTheShortestThatKeepsTheSource() {
-        val widths = listOf(400, 300, 180, 120)
-        val withSource = listOf(true, true, true, false)
-        assertEquals(0, chooseForm(widths, withSource, free = 450, room = 600))
-        assertEquals(1, chooseForm(widths, withSource, free = 320, room = 600))
-        assertEquals(2, chooseForm(widths, withSource, free = 50, room = 600))
-        assertEquals(3, chooseForm(widths, withSource, free = 50, room = 150))
-        assertNull(chooseForm(widths, withSource, free = 50, room = 100))
-    }
-
-    @Test fun whereNotEvenTheBareBadgeFitsAFittedMarkChoosesNothing() {
-        val widths = listOf(400, 300, 180, 120)
-        val withSource = listOf(true, true, true, false)
-        assertEquals(3, chooseForm(widths, withSource, free = 150, room = 150))
-        assertNull(chooseForm(widths, withSource, free = 100, room = 100))
+    @Test fun whereNotEvenTheShortestFitsAFittedMarkChoosesNothing() {
+        val widths = listOf(markWidth(330), markWidth(210), markWidth(0))
+        assertEquals(2, chooseForm(widths, free = 261, room = 261))
+        assertNull(chooseForm(widths, free = 260, room = 260))
+        assertNull(chooseForm(emptyList(), free = 900, room = 900))
     }
 
     @Test fun theDetailsLineFadesUnderTheMarkOnlyWhereItReachesIt() {

@@ -98,6 +98,14 @@ private val tokenRejectedCodes = setOf(20, 23)
 
 private class SignInFailure(val error: SignInError) : Exception()
 
+/* A token handed over by another device is untrusted until the server accepts it. Music Assistant's
+   tokens are JWTs, a few hundred visible ASCII characters; anything else is refused unsent. */
+const val MAX_TOKEN_LENGTH = 4096
+
+fun isPlausibleToken(token: String): Boolean = token.length in 1..MAX_TOKEN_LENGTH && token.all { it in '!'..'~' }
+
+private class Grant(val token: String, val username: String, val connection: ConnectionState.Connected, val authenticated: Boolean)
+
 private class ChangeAddressFailure(val error: ChangeAddressError) : Exception()
 
 private fun failed(error: ChangeAddressError) = ChangeAddressResult.Failed(error)
@@ -157,7 +165,21 @@ class MaSession(
         try {
             if (!isSignedOut()) return SignInResult.Failed(SignInError.BUSY)
             val address = ServerAddress.parse(addressInput) ?: return SignInResult.Failed(SignInError.INVALID_ADDRESS)
-            return signInTo(address, username, password)
+            return signInTo(address) { connected -> login(connected, username, password) }
+        } finally {
+            busy.unlock()
+        }
+    }
+
+    /* For a token another device obtained by signing in to this address: it is sent only on a connection
+       opened for that address, and the username is the server's, never the caller's. */
+    suspend fun signInWithToken(addressInput: String, token: String): SignInResult {
+        if (!busy.tryLock()) return SignInResult.Failed(SignInError.BUSY)
+        try {
+            if (!isSignedOut()) return SignInResult.Failed(SignInError.BUSY)
+            val address = ServerAddress.parse(addressInput) ?: return SignInResult.Failed(SignInError.INVALID_ADDRESS)
+            if (!isPlausibleToken(token)) return SignInResult.Failed(SignInError.FAILED)
+            return signInTo(address) { connected -> acceptToken(connected, token) }
         } finally {
             busy.unlock()
         }
@@ -219,9 +241,9 @@ class MaSession(
 
     private suspend fun isSignedOut() = lock.withLock { current.value == null && _state.value is SessionState.SignedOut }
 
-    private suspend fun signInTo(address: ServerAddress, username: String, password: String): SignInResult {
-        val (token, serverId) = try {
-            obtainToken(address, username, password)
+    private suspend fun signInTo(address: ServerAddress, grant: suspend (ConnectionState.Connected) -> Grant): SignInResult {
+        val granted = try {
+            grant(open(address))
         } catch (e: SignInFailure) {
             abandon()
             return SignInResult.Failed(e.error)
@@ -231,9 +253,14 @@ class MaSession(
         }
         withContext(NonCancellable) {
             lock.withLock {
-                val session = StoredSession(address.baseUrl, username, token, serverId)
+                val connection = granted.connection
+                val session = StoredSession(address.baseUrl, granted.username, granted.token, connection.server.serverId)
                 store.save(session)
-                _state.value = SessionState.Connecting(session.baseUrl, session.username)
+                _state.value = if (granted.authenticated && client.state.value == connection) {
+                    SessionState.Ready(connection.server, session.username, connection.seq, session.baseUrl)
+                } else {
+                    SessionState.Connecting(session.baseUrl, session.username)
+                }
                 current.value = session
             }
         }
@@ -247,7 +274,7 @@ class MaSession(
         }
     }
 
-    private suspend fun obtainToken(address: ServerAddress, username: String, password: String): Pair<String, String> {
+    private suspend fun open(address: ServerAddress): ConnectionState.Connected {
         client.disconnect()
         client.state.first { it == ConnectionState.Disconnected }
         client.connect(address)
@@ -255,7 +282,11 @@ class MaSession(
             client.state.filterIsInstance<ConnectionState.Connected>().first()
         } ?: throw SignInFailure(SignInError.UNREACHABLE)
         if (!isServerSupported(connected.server)) throw SignInFailure(SignInError.SERVER_TOO_OLD)
-        val reply = try {
+        return connected
+    }
+
+    private suspend fun login(connected: ConnectionState.Connected, username: String, password: String): Grant {
+        val reply = signInCall {
             client.call(
                 "auth/login",
                 buildJsonObject {
@@ -264,17 +295,31 @@ class MaSession(
                     put("device_name", deviceName)
                 },
             ) as? JsonObject
-        } catch (_: NotConnectedException) {
-            throw SignInFailure(SignInError.UNREACHABLE)
-        } catch (_: MaException) {
-            throw SignInFailure(SignInError.FAILED)
         }
         val success = (reply?.get("success") as? JsonPrimitive)?.booleanOrNull
         if (success == false) throw SignInFailure(SignInError.WRONG_CREDENTIALS)
         val token = reply?.takeIf { success == true }
             ?.let { (it["access_token"] as? JsonPrimitive)?.contentOrNull }
             ?: throw SignInFailure(SignInError.FAILED)
-        return token to connected.server.serverId
+        return Grant(token, username, connected, authenticated = false)
+    }
+
+    private suspend fun acceptToken(connected: ConnectionState.Connected, token: String): Grant {
+        val reply = signInCall { client.call("auth", authArgs(token), baseUrl = connected.baseUrl) as? JsonObject }
+        val username = (reply?.get("user") as? JsonObject)?.username()
+            ?: signInCall { (client.call("auth/me", baseUrl = connected.baseUrl) as? JsonObject)?.username() }
+            ?: throw SignInFailure(SignInError.FAILED)
+        return Grant(token, username, connected, authenticated = true)
+    }
+
+    private fun JsonObject.username() = (this["username"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+
+    private suspend fun <T> signInCall(call: suspend () -> T): T = try {
+        call()
+    } catch (_: NotConnectedException) {
+        throw SignInFailure(SignInError.UNREACHABLE)
+    } catch (_: MaException) {
+        throw SignInFailure(SignInError.FAILED)
     }
 
     private suspend fun abandon() = withContext(NonCancellable) {

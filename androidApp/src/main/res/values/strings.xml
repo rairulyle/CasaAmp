@@ -46,6 +46,11 @@
     <string name="action_add_to_queue">Add to queue</string>
     <string name="item_kind_artist">Artist</string>
     <string name="item_kind_album">Album</string>
+    <string name="item_kind_single">Single</string>
+    <string name="item_kind_ep">EP</string>
+    <string name="album_type_live">Live</string>
+    <string name="album_type_compilation">Compilation</string>
+    <string name="album_type_soundtrack">Soundtrack</string>
     <string name="item_kind_playlist">Playlist</string>
     <string name="item_kind_track">Track</string>
     <string name="item_albums">Albums</string>

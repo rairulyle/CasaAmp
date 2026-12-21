@@ -98,12 +98,14 @@ class DeviceSignInServerTest {
         assertEquals(emptyList(), outcomes)
     }
 
+    private fun otherCode(code: String) = if (code == "ABCDEFGH") "HGFEDCBA" else "ABCDEFGH"
+
     @Test fun stopsAfterTenWrongCodes() {
         val opened = open()
         val code = opened.code
         val shapes = listOf(
-            "GET" to "/x", "GET" to "//$code", "GET" to "/$code/", "GET" to "/$code/token/x", "GET" to "/${code.lowercase()}",
-            "HEAD" to "/$code", "PUT" to "/$code/token", "DELETE" to "/$code", "GET" to "/token/$code",
+            "GET" to "/${otherCode(code)}", "GET" to "/$code/", "GET" to "/$code/token/x", "GET" to "/$code//token",
+            "POST" to "/${otherCode(code)}/token", "HEAD" to "/$code", "PUT" to "/$code/token", "DELETE" to "/$code", "PUT" to "/x",
         )
         shapes.forEach { (method, path) -> assertEquals(404, request(opened.port, method, path).status, "$method $path") }
         assertEquals(200, get(opened.port, "/$code").status)
@@ -113,10 +115,13 @@ class DeviceSignInServerTest {
         assertClosed(opened.port)
     }
 
-    @Test fun aFaviconRequestIsNotAGuess() {
+    @Test fun aCompleteRequestForAPathThatIsNotCodeShapedCostsNothing() {
         val opened = open()
-        repeat(MAX_WRONG_REQUESTS + 2) { assertEmpty404(get(opened.port, "/favicon.ico")) }
-        assertEquals(200, get(opened.port, "/${opened.code}").status)
+        val code = opened.code
+        val paths = listOf("/", "/favicon.ico", "/apple-touch-icon.png", "/robots.txt", "//$code", "/${code.lowercase()}", "/token/$code", "/%41BCDEFGH", "/x")
+        repeat(2) { paths.forEach { assertEmpty404(get(opened.port, it)) } }
+        assertEquals(200, get(opened.port, "/$code").status)
+        assertEquals(emptyList(), outcomes)
     }
 
     @Test fun acceptsATokenOnceThenStops() {
@@ -157,7 +162,7 @@ class DeviceSignInServerTest {
         val opened = open()
         val padding = (1..3).map { "X-Pad-$it: ${"p".repeat(3_000)}" }
         assertEmpty404(request(opened.port, "GET", "/${opened.code}", padding))
-        repeat(MAX_WRONG_REQUESTS - 1) { get(opened.port, "/x") }
+        repeat(MAX_WRONG_REQUESTS - 1) { get(opened.port, "/${otherCode(opened.code)}") }
         assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
     }
 
@@ -192,7 +197,7 @@ class DeviceSignInServerTest {
             assertEquals("HTTP/1.1 404", answer)
         }
         assertTrue((System.nanoTime() - started) / 1_000_000 < 8_000)
-        repeat(MAX_WRONG_REQUESTS - 1) { get(opened.port, "/x") }
+        repeat(MAX_WRONG_REQUESTS - 1) { get(opened.port, "/${otherCode(opened.code)}") }
         assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
     }
 
@@ -201,6 +206,7 @@ class DeviceSignInServerTest {
         socket.connect(InetSocketAddress("127.0.0.1", port), 2_000)
         socket.soTimeout = 10_000
         socket.getOutputStream().apply { write(text.toByteArray()); flush() }
+        socket.shutdownOutput()
         ByteArrayOutputStream().also { socket.getInputStream().copyTo(it) }.toString(Charsets.UTF_8)
     }
 
@@ -209,9 +215,12 @@ class DeviceSignInServerTest {
         soTimeout = 10_000
     }
 
+    /* A connection that has sent part of a head: it cannot be told from a request on its way. */
+    private fun connectSpeaking(port: Int) = connectIdle(port).apply { getOutputStream().apply { write("G".toByteArray()); flush() } }
+
     @Test fun aNinthConnectionIsClosedWhileEightAreHeldAndTheServerAnswersOnceOneCloses() {
         val opened = open()
-        val held = (1..MAX_CONNECTIONS).map { connectIdle(opened.port) }
+        val held = (1..MAX_CONNECTIONS).map { connectSpeaking(opened.port) }
         try {
             Thread.sleep(300)
             val ninth = connectIdle(opened.port)
@@ -223,6 +232,100 @@ class DeviceSignInServerTest {
         } finally {
             held.forEach { it.close() }
         }
+    }
+
+    @Test fun aNewcomerReplacesAConnectionThatHasNotSentAByte() {
+        val opened = open()
+        val silent = (1..MAX_CONNECTIONS).map { connectIdle(opened.port) }
+        try {
+            Thread.sleep(300)
+            assertEquals(200, get(opened.port, "/${opened.code}").status)
+            assertEquals(-1, silent.first().getInputStream().read())
+            assertEquals(emptyList(), outcomes)
+        } finally {
+            silent.forEach { it.close() }
+        }
+    }
+
+    private fun assertClosedWithin(socket: Socket, millis: Long) {
+        socket.soTimeout = millis.toInt()
+        try {
+            while (socket.getInputStream().read() >= 0) Unit
+        } catch (_: java.net.SocketException) {
+        }
+    }
+
+    @Test fun aDripAfterTheAnswerIsCutAtTheDeadlineAndCostsAGuess() {
+        val opened = open()
+        val started = System.nanoTime()
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress("127.0.0.1", opened.port), 2_000)
+            val output = socket.getOutputStream()
+            output.write("GET /favicon.ico HTTP/1.1\r\nHost: x\r\n\r\n".toByteArray()); output.flush()
+            assertTrue(socket.getInputStream().readNBytes(12).toString(Charsets.UTF_8) == "HTTP/1.1 404")
+            /* The answer is followed by end-of-stream at once; only writing shows when the server really closes. */
+            try {
+                repeat(200) { output.write('a'.code); output.flush(); Thread.sleep(190) }
+                fail("the server never closed the connection")
+            } catch (_: java.io.IOException) {
+            }
+        }
+        val millis = (System.nanoTime() - started) / 1_000_000
+        assertTrue(millis in CONNECTION_LIFETIME_MILLIS - 500L..CONNECTION_LIFETIME_MILLIS + 1_500L, "took $millis ms")
+        repeat(MAX_WRONG_REQUESTS - 1) { get(opened.port, "/${otherCode(opened.code)}") }
+        assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
+    }
+
+    @Test fun anIdleConnectionIsCutAtTheDeadlineAndCostsNothing() {
+        val opened = open()
+        val started = System.nanoTime()
+        connectIdle(opened.port).use { assertClosedWithin(it, 15_000) }
+        val millis = (System.nanoTime() - started) / 1_000_000
+        assertTrue(millis in CONNECTION_LIFETIME_MILLIS - 500L..CONNECTION_LIFETIME_MILLIS + 1_500L, "took $millis ms")
+        assertEquals(200, get(opened.port, "/${opened.code}").status)
+        assertEquals(emptyList(), outcomes)
+    }
+
+    private fun assertEndClosesItsSocketsAndTheNextRunStartsFromZero(end: (SignInPortal.Opened, List<Socket>) -> Unit) {
+        val first = open()
+        val held = (1..3).map { connectIdle(first.port) }
+        try {
+            Thread.sleep(300)
+            end(first, held)
+            held.forEach { socket ->
+                val started = System.nanoTime()
+                assertClosedWithin(socket, 3_000)
+                assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500, "a socket of the ended run stayed open")
+            }
+        } finally {
+            held.forEach { it.close() }
+        }
+        val next = open()
+        val speaking = (1..MAX_CONNECTIONS).map { connectSpeaking(next.port) }
+        try {
+            Thread.sleep(300)
+            val ninth = connectIdle(next.port)
+            assertEquals(-1, ninth.getInputStream().read())
+            ninth.close()
+        } finally {
+            speaking.forEach { it.close() }
+        }
+    }
+
+    @Test fun anExpiredRunClosesItsSockets() = assertEndClosesItsSocketsAndTheNextRunStartsFromZero { opened, _ ->
+        clock += CODE_LIFETIME.inWholeMilliseconds
+        assertEmpty404(get(opened.port, "/${opened.code}"))
+        assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
+    }
+
+    @Test fun aRunSpentByWrongGuessesClosesItsSockets() = assertEndClosesItsSocketsAndTheNextRunStartsFromZero { opened, _ ->
+        repeat(MAX_WRONG_REQUESTS) { get(opened.port, "/${otherCode(opened.code)}") }
+        assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
+    }
+
+    @Test fun aRunEndedByAHandOverClosesItsSockets() = assertEndClosesItsSocketsAndTheNextRunStartsFromZero { opened, _ ->
+        assertEquals(204, postToken(opened.port, opened.code, """{"token":"$TOKEN"}""").status)
+        assertIs<SignInPortal.Outcome.Token>(outcomes.single())
     }
 
     private fun drip(port: Int, prefix: String, drip: String): Pair<String, Long> {
@@ -245,8 +348,8 @@ class DeviceSignInServerTest {
         val opened = open()
         val (answer, millis) = drip(opened.port, "GET /${opened.code} HTTP/1.1\r\nX-Slow: ", "a".repeat(20))
         assertEquals("HTTP/1.1 404", answer)
-        assertTrue(millis in REQUEST_TIMEOUT_MILLIS - 500L..REQUEST_TIMEOUT_MILLIS + 2_000L, "took $millis ms")
-        repeat(MAX_WRONG_REQUESTS - 1) { get(opened.port, "/x") }
+        assertTrue(millis in CONNECTION_LIFETIME_MILLIS - 500L..CONNECTION_LIFETIME_MILLIS + 2_000L, "took $millis ms")
+        repeat(MAX_WRONG_REQUESTS - 1) { get(opened.port, "/${otherCode(opened.code)}") }
         assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
     }
 
@@ -255,7 +358,7 @@ class DeviceSignInServerTest {
         val head = "POST /${opened.code}/token HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 40\r\n\r\n"
         val (answer, millis) = drip(opened.port, head, "{\"token\":\"abcdefghijklmnopqrstuvwxyz0\"}")
         assertEquals("HTTP/1.1 404", answer)
-        assertTrue(millis < REQUEST_TIMEOUT_MILLIS + 2_000L, "took $millis ms")
+        assertTrue(millis < CONNECTION_LIFETIME_MILLIS + 2_000L, "took $millis ms")
         assertEquals(emptyList(), outcomes)
     }
 
@@ -298,14 +401,12 @@ class DeviceSignInServerTest {
         assertEquals(emptyList(), outcomes)
     }
 
-    @Test fun connectionsThatSendNothingCountTowardTheWrongGuessLimit() {
+    @Test fun connectionsClosedWithoutAByteCostNothing() {
         val opened = open()
-        repeat(MAX_WRONG_REQUESTS - 1) { connectIdle(opened.port).close() }
-        val idle = connectIdle(opened.port)
-        assertEquals("HTTP/1.1 404", idle.getInputStream().readNBytes(12).toString(Charsets.UTF_8))
-        idle.close()
-        assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
-        assertClosed(opened.port)
+        repeat(MAX_WRONG_REQUESTS * 2) { connectIdle(opened.port).close() }
+        Thread.sleep(300)
+        assertEquals(200, get(opened.port, "/${opened.code}").status)
+        assertEquals(emptyList(), outcomes)
     }
 
     @Test fun everyAnswerClosesTheConnection() {

@@ -1,12 +1,14 @@
 package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.Settings
+import com.skullpluggery.casaamp.core.library.AlbumSort
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 private const val THEME_KEY = "theme"
+private const val ALBUM_SORT_KEY = "album_sort"
 
 class Preferences(private val settings: Settings) {
     private inner class Flag(private val key: String, default: Boolean) {
@@ -38,6 +40,16 @@ class Preferences(private val settings: Settings) {
     fun setTheme(id: String) {
         settings.putString(THEME_KEY, id)
         chosenTheme.value = id
+    }
+
+    private val chosenAlbumSort = MutableStateFlow(AlbumSort.fromKey(settings.getStringOrNull(ALBUM_SORT_KEY)))
+
+    /* One choice for every album-like section of every artist. */
+    val albumSort: StateFlow<AlbumSort> = chosenAlbumSort.asStateFlow()
+
+    fun setAlbumSort(sort: AlbumSort) {
+        settings.putString(ALBUM_SORT_KEY, sort.key)
+        chosenAlbumSort.value = sort
     }
 
     fun setShowLyrics(on: Boolean) = lyrics.set(on)

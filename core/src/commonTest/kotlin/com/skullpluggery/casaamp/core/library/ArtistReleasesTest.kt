@@ -159,7 +159,7 @@ class ArtistReleasesTest {
             iconVariants = mapOf("spotify" to setOf(ProviderIconVariant.DEFAULT)),
         )
         assertEquals(
-            ProviderSource("Spotify", ProviderIconRef("spotify", ProviderIconVariant.DEFAULT)),
+            ProviderSource("Spotify", ProviderIconRef("", "spotify", ProviderIconVariant.DEFAULT)),
             releaseSourceOf(MediaItem(itemId = "r", provider = "spotify--x", mediaType = MediaType.ALBUM), providers),
         )
         assertNull(releaseSourceOf(MediaItem(itemId = "r", provider = "library", mediaType = MediaType.ALBUM), providers))

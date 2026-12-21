@@ -150,11 +150,11 @@ class QualityLineTest {
     }
 
     @Test fun theSourceCarriesTheIconToFetchForItsProvider() {
-        val qobuz = ProviderSource("Qobuz", ProviderIconRef("qobuz", ProviderIconVariant.MONOCHROME))
+        val qobuz = ProviderSource("Qobuz", ProviderIconRef("", "qobuz", ProviderIconVariant.MONOCHROME))
         assertEquals(qobuz, qualityLineOf(stream(), "living", "living", null, PROVIDERS)!!.source)
         assertEquals(qobuz, listed(FLAC_16_44)!!.source)
         val spotify = listedQualityOf(track(mapping(OGG_320, instance = "spotify--s")), PROVIDERS)!!.source
-        assertEquals(ProviderSource("Spotify", ProviderIconRef("spotify", ProviderIconVariant.DEFAULT)), spotify)
+        assertEquals(ProviderSource("Spotify", ProviderIconRef("", "spotify", ProviderIconVariant.DEFAULT)), spotify)
         assertEquals(ProviderSource("Plex", null), listedQualityOf(track(mapping(FLAC_16_44, instance = "plex--p")), PROVIDERS)!!.source)
     }
 

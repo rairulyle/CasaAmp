@@ -1,0 +1,66 @@
+package com.skullpluggery.casaamp.core.server
+
+import com.skullpluggery.casaamp.core.api.ServerInfo
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CheckedServerTest {
+    private val asked = mutableListOf<String>()
+    private val answers = mutableMapOf<String, ServerInfo?>()
+    private val info: suspend (String) -> ServerInfo? = { asked += it; answers[it] }
+
+    @Test fun anAddressIsCheckedOnceTheTypingSettles() = runTest {
+        answers["https://music.example.com"] = ServerInfo("srv", "2.10.16", 65, "Home")
+        val text = MutableStateFlow("music.example")
+        val seen = mutableListOf<CheckedServer?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { text.checkedServers(info).collect { seen += it } }
+        advanceTimeBy(300); text.value = "music.example.co"
+        advanceTimeBy(300); text.value = "music.example.com"
+        advanceTimeBy(599); runCurrent()
+        assertEquals(emptyList(), asked)
+        advanceTimeBy(2); runCurrent()
+        assertEquals(listOf("https://music.example.com"), asked)
+        assertEquals(CheckedServer("https://music.example.com", "Home"), seen.last())
+    }
+
+    @Test fun changingTheAddressForgetsTheCheckedServerAtOnce() = runTest {
+        answers["https://music.example.com"] = ServerInfo("srv", "2.10.16", 65, "Home")
+        val text = MutableStateFlow("music.example.com")
+        val seen = mutableListOf<CheckedServer?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { text.checkedServers(info).collect { seen += it } }
+        advanceTimeBy(1_000)
+        text.value = "music.example.com:8095"
+        assertNull(seen.last())
+    }
+
+    @Test fun anAddressThatIsNotASupportedServerIsNotChecked() = runTest {
+        answers["https://old.example.com"] = ServerInfo("srv", "2.9.0", 44, "Old")
+        val text = MutableStateFlow("old.example.com")
+        val seen = mutableListOf<CheckedServer?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { text.checkedServers(info).collect { seen += it } }
+        advanceTimeBy(1_000)
+        text.value = "silent.example.com"; advanceTimeBy(1_000)
+        text.value = "not an address"; advanceTimeBy(1_000)
+        assertEquals(listOf("https://old.example.com", "https://silent.example.com"), asked)
+        assertEquals(listOf<CheckedServer?>(null), seen)
+    }
+
+    @Test fun aServerWithoutAUsableNameIsNamedByItsHost() = runTest {
+        answers["http://192.0.2.7:8095"] = ServerInfo("srv", "2.10.16", 65, " \u202E ")
+        val seen = mutableListOf<CheckedServer?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            MutableStateFlow("http://192.0.2.7:8095").checkedServers(info).collect { seen += it }
+        }
+        advanceTimeBy(1_000)
+        assertEquals(CheckedServer("http://192.0.2.7:8095", "192.0.2.7"), seen.last())
+    }
+}

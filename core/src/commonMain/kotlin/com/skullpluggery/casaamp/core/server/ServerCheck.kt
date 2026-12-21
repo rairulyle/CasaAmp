@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.server
 
+import com.skullpluggery.casaamp.core.api.ServerInfo
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.request.prepareGet
@@ -24,19 +25,23 @@ fun discoveryHttpClient(engine: HttpClientEngineFactory<*>): HttpClient = HttpCl
 
 /* Asks the found address itself whether it is the server that was announced. `/info` needs no
    sign-in, so nothing stored (above all no token) is ever sent to an address the network suggested. */
-suspend fun HttpClient.confirmServer(server: DiscoveredServer, timeout: Duration = confirmTimeout): Boolean = try {
+suspend fun HttpClient.confirmServer(server: DiscoveredServer, timeout: Duration = confirmTimeout): Boolean =
+    serverInfo(server.baseUrl, timeout)?.serverId == server.serverId
+
+/* What the server at this address says about itself, or null if nothing there answers like one. */
+suspend fun HttpClient.serverInfo(baseUrl: String, timeout: Duration = confirmTimeout): ServerInfo? = try {
     withTimeoutOrNull(timeout) {
-        prepareGet("${server.baseUrl}/info").execute { reply ->
+        prepareGet("$baseUrl/info").execute { reply ->
             val answered = reply.call.request.url
-            val asked = Url(server.baseUrl)
-            if (answered.host != asked.host || answered.port != asked.port) return@execute false
-            if (!reply.status.isSuccess() || (reply.contentLength() ?: 0) > MAX_INFO_BYTES) return@execute false
+            val asked = Url(baseUrl)
+            if (answered.host != asked.host || answered.port != asked.port) return@execute null
+            if (!reply.status.isSuccess() || (reply.contentLength() ?: 0) > MAX_INFO_BYTES) return@execute null
             val body = reply.bodyAsChannel().readRemaining(MAX_INFO_BYTES + 1).readByteArray()
-            body.size <= MAX_INFO_BYTES && infoConfirms(body.decodeToString(), server)
+            if (body.size <= MAX_INFO_BYTES) infoOf(body.decodeToString()) else null
         }
-    } ?: false
+    }
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {
-    false
+    null
 }

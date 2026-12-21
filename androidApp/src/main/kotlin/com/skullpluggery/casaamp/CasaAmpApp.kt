@@ -51,7 +51,7 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         selected.waitingForOwn.onEach { playbackLog("Selection").i { "default speaker waits for this TV: $it" } }.launchIn(scope)
     }
 
-    /* No service loader: coil-svg would register its decoder for every image. Icons set their own decoder. */
+    /* No service loader, so only the components added here load images: svg icons are drawn by their own fetcher. */
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .serviceLoaderEnabled(false)
         .components {

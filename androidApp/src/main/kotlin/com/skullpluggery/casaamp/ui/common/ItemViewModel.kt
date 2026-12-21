@@ -107,6 +107,7 @@ class ItemViewModel(
 
     private var headerJob: Job? = null
     private var headerLoaded = false
+    private var albumsWithoutHeader = false
 
     init {
         loadHeader()
@@ -128,17 +129,20 @@ class ItemViewModel(
             attempt { loadItem(destination.mediaType, destination.itemId, destination.provider) }?.let {
                 _header.value = it
                 headerLoaded = true
+                if (albumsWithoutHeader && _albums.value is Loadable.Ready) loadAlbums()
             }
         }
     }
 
-    /* The provider listings need the full artist, which is the header; without it only the item's own listing. */
+    /* The provider listings need the full artist, which is the header; without it only the item's own listing,
+       read again with the rest once the header arrives. */
     private fun loadAlbums() = loadInto(_albums) { itemId, provider ->
         artistReleases(
             itemId,
             provider,
             {
                 headerJob?.join()
+                albumsWithoutHeader = !headerLoaded
                 _header.value.takeIf { headerLoaded }
             },
             listsArtistAlbums,

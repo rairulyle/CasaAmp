@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 class ThemesTest {
     @Test
     fun idsAreUniqueAndLowerCase() {
-        val ids = Themes.all.map { it.id }
+        val ids = (Themes.all + Themes.glass).map { it.id }
         assertEquals(ids.distinct(), ids)
         ids.forEach { assertEquals(it.lowercase(), it) }
         assertTrue(ids.none { it.isBlank() })
@@ -42,7 +42,7 @@ class ThemesTest {
 
     @Test
     fun everyColorIsOpaqueOrDeliberatelyTranslucent() {
-        Themes.all.map { it.palette }.filterIsInstance<ThemePalette.Fixed>().map { it.colors }.forEach { colors ->
+        (Themes.all + Themes.glass).map { it.palette }.filterIsInstance<ThemePalette.Fixed>().map { it.colors }.forEach { colors ->
             listOf(colors.background, colors.surface, colors.surfaceFocused, colors.text, colors.focus, colors.accent, colors.error).forEach {
                 assertEquals(0xFF, it ushr 24, "0x${it.toUInt().toString(16)} is not opaque")
             }
@@ -60,9 +60,14 @@ class ThemesTest {
     }
 
     @Test
-    fun dynamicIsListedThird() {
-        assertEquals(listOf(Themes.glass, Themes.vinyl, Themes.dynamic), Themes.all)
+    fun onlyDynamicAndVinylAreOffered() {
+        assertEquals(listOf(Themes.dynamic, Themes.vinyl), Themes.all)
         assertEquals(Themes.dynamic, Themes.byId("dynamic"))
+    }
+
+    @Test
+    fun aStoredGlassFallsBackToDynamic() {
+        assertEquals(Themes.dynamic, Themes.byId("glass"))
     }
 
     @Test

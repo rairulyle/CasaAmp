@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -49,6 +50,28 @@ internal fun providersJson(): JsonArray = JsonArray(
         }
     },
 )
+
+/* `providers/manifests`: one manifest per domain, `icon_images` naming the files the provider has (mass.py). */
+internal fun manifestsJson(): JsonArray = JsonArray(
+    providers.distinctBy { it.domain }.map { provider ->
+        buildJsonObject {
+            put("type", provider.type)
+            put("domain", provider.domain)
+            put("name", provider.name)
+            put("description", "")
+            putJsonArray("codeowners") {}
+            put("stage", "stable")
+            put("icon", "mdi-music")
+            putJsonArray("icon_images") { devIcons[provider.domain].orEmpty().keys.forEach(::add) }
+        }
+    },
+)
+
+/* `providers/icon`: the variant as a data URI, or null when the provider has no file for it. */
+internal fun providerIconJson(provider: String, variant: String): JsonElement {
+    val domain = providers.firstOrNull { it.instanceId == provider }?.domain ?: provider
+    return devIcons[domain]?.get(variant)?.let { JsonPrimitive(it.dataUri) } ?: JsonNull
+}
 
 private val HI_RES = Format("flac", 96_000, 24)
 internal val SPOTIFY_LISTED = Format("ogg", 44_100, 16, bitRate = 320, codecType = "vorbis")

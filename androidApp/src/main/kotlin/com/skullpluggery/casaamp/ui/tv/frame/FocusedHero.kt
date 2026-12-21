@@ -146,7 +146,7 @@ private fun previewTextHeight(): Dp = heroTextHeight(Dp(0f))
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun HeroAlbumGlassPreview() = HeroPreview(Themes.glass, previewHero)
+private fun HeroAlbumVinylPreview() = HeroPreview(Themes.vinyl, previewHero)
 
 @Preview(device = "id:tv_1080p")
 @Composable
@@ -155,4 +155,4 @@ private fun HeroArtistDynamicPreview() =
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun HeroNoArtworkPreview() = HeroPreview(Themes.glass, null)
+private fun HeroNoArtworkPreview() = HeroPreview(Themes.vinyl, null)

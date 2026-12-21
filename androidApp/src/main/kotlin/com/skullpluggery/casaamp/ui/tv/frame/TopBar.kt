@@ -292,7 +292,7 @@ private val previewHeight: Dp = 120.dp
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarHomeGlassPreview() = TopBarPreview(Themes.glass, Destination.Home, previewNowPlaying)
+private fun TopBarHomeVinylPreview() = TopBarPreview(Themes.vinyl, Destination.Home, previewNowPlaying)
 
 @Preview(widthDp = 960)
 @Composable
@@ -300,7 +300,7 @@ private fun TopBarSearchDynamicPreview() = TopBarPreview(Themes.dynamic, Destina
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarLibraryNothingQueuedGlassPreview() = TopBarPreview(Themes.glass, Destination.Library, track = null)
+private fun TopBarLibraryNothingQueuedVinylPreview() = TopBarPreview(Themes.vinyl, Destination.Library, track = null)
 
 @Preview(widthDp = 960)
 @Composable
@@ -308,7 +308,7 @@ private fun TopBarSettingsNoSpeakerDynamicPreview() = TopBarPreview(Themes.dynam
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarReconnectingGlassPreview() = TopBarPreview(Themes.glass, Destination.Home, previewNowPlaying, reconnecting = true)
+private fun TopBarReconnectingVinylPreview() = TopBarPreview(Themes.vinyl, Destination.Home, previewNowPlaying, reconnecting = true)
 
 private val longSpeaker = Player(playerId = "loft", name = "Upstairs Loft Bookshelf Speakers With A Very Long Name")
 

@@ -113,6 +113,14 @@ class ProvidersRepositoryTest {
         assertEquals(1, calls("providers/icon"))
     }
 
+    @Test fun aRefNamedForAnotherServerIsNeverAskedOfThisOne() = runTest {
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        assertNull(repository.icon(ProviderIconRef("another-server", "filesystem_local", ProviderIconVariant.MONOCHROME)))
+        assertEquals(0, calls("providers/icon"))
+    }
+
     @Test fun eachSourceNamesTheServerItsIconComesFrom() = runTest {
         val signedIn = signedIn(server)
         val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))

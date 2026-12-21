@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +34,7 @@ import com.skullpluggery.casaamp.theme.HERO_CONTENT_TOP
 import com.skullpluggery.casaamp.theme.HERO_HEIGHT
 import com.skullpluggery.casaamp.theme.HERO_WIDTH
 import com.skullpluggery.casaamp.theme.HeroArt
+import com.skullpluggery.casaamp.theme.QualityBadgeHeight
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.Hero
 import com.skullpluggery.casaamp.ui.common.HeroDetails
@@ -81,7 +81,8 @@ private fun detailsLine(details: HeroDetails): String =
 
 /* The hero's name and details, at the top left where the hero's image has faded out completely, so the text
    sits on the backdrop alone and keeps the backdrop's contrast. `height` is the block's whole height; the text
-   sits at its bottom. The details line ends with the item's quality and source when it carries them. */
+   sits at its bottom. Under the details, the item's quality and source when it carries them; their row is kept
+   either way, so the name stays put from one hero to the next. */
 @Composable
 fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier, nameLines: Int = 2) {
     val screenWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
@@ -94,16 +95,19 @@ fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier, nameLines: 
     ) {
         if (hero == null) return@Column
         Text(text = hero.name, style = CasaType.hero, color = CasaTheme.colors.text, maxLines = nameLines, overflow = TextOverflow.Ellipsis)
-        Row(
-            modifier = Modifier.padding(top = CasaSpace.small),
-            horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val line = detailsLine(hero.details)
-            if (line.isNotEmpty()) {
-                Text(text = line, style = CasaType.body, color = CasaTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            }
-            hero.quality?.let { QualityMark(it, style = CasaType.body) }
+        val line = detailsLine(hero.details)
+        if (line.isNotEmpty()) {
+            Text(
+                text = line,
+                style = CasaType.body,
+                color = CasaTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = CasaSpace.small),
+            )
+        }
+        Box(modifier = Modifier.padding(top = CasaSpace.small).height(QualityBadgeHeight), contentAlignment = Alignment.CenterStart) {
+            hero.quality?.let { QualityMark(it, style = CasaType.body, short = true) }
         }
     }
 }

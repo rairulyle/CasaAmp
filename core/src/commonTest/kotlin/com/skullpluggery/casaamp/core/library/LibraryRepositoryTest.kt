@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.signedIn
@@ -362,10 +363,13 @@ class LibraryRepositoryTest {
             """"year":2021,"album_type":"album","provider_mappings":$mappings}"""
 
     private val artistMappings = listOf(
-        ProviderMapping(itemId = "2", providerInstance = "filesystem--x"),
-        ProviderMapping(itemId = "sp2", providerInstance = "spotify--x"),
-        ProviderMapping(itemId = "sp2b", providerInstance = "spotify--x"),
+        ProviderMapping(itemId = "2", providerDomain = "filesystem_local", providerInstance = "filesystem--x"),
+        ProviderMapping(itemId = "sp2", providerDomain = "spotify", providerInstance = "spotify--x"),
+        ProviderMapping(itemId = "sp2b", providerDomain = "spotify", providerInstance = "spotify--x"),
     )
+
+    private fun artistWith(mappings: List<ProviderMapping>, itemId: String = "2", provider: String = "library") =
+        MediaItem(itemId = itemId, provider = provider, name = "Artist", mediaType = MediaType.ARTIST, providerMappings = mappings)
 
     private fun answerArtistAlbums(spotify: () -> Reply) = server.on("music/artists/artist_albums") { args ->
         sent += "music/artists/artist_albums" to args
@@ -375,7 +379,7 @@ class LibraryRepositoryTest {
                     "[" + albumJson("library", "7", "Weather for Two", """[{"item_id":"sp7","provider_instance":"spotify--x"}]""") + "]",
                 ),
             )
-            "spotify--x" -> spotify()
+            "spotify--x", "spotify" -> spotify()
             else -> Reply.Ok(maJson.parseToJsonElement("[]"))
         }
     }
@@ -384,7 +388,7 @@ class LibraryRepositoryTest {
         answerArtistAlbums {
             Reply.Ok(maJson.parseToJsonElement("[" + albumJson("spotify--x", "sp7", "Weather for Two") + "," + albumJson("spotify--x", "sp9", "Lantern Weather") + "]"))
         }
-        val releases = repository().artistReleases("2", "library") { artistMappings }
+        val releases = repository().artistReleases("2", "library", { artistWith(artistMappings) })
         assertEquals(listOf("library://album/7", "spotify--x://album/sp9"), releases.map { it.uri })
         assertEquals(
             setOf("library" to "2", "filesystem--x" to "2", "spotify--x" to "sp2"),
@@ -395,14 +399,34 @@ class LibraryRepositoryTest {
 
     @Test fun aFailedProviderListingIsLeftOut() = runTest {
         answerArtistAlbums { Reply.Fail(999, "boom") }
-        val releases = repository().artistReleases("2", "library") { artistMappings }
+        val releases = repository().artistReleases("2", "library", { artistWith(artistMappings) })
         assertEquals(listOf("library://album/7"), releases.map { it.uri })
     }
 
     @Test fun aProviderArtistIsNotAskedTwice() = runTest {
         answerArtistAlbums { Reply.Ok(maJson.parseToJsonElement("[" + albumJson("spotify--x", "sp9", "Lantern Weather") + "]")) }
-        val releases = repository().artistReleases("sp2", "spotify--x") { listOf(ProviderMapping(itemId = "sp2", providerInstance = "spotify--x")) }
+        val releases = repository().artistReleases(
+            "sp2",
+            "spotify--x",
+            { artistWith(listOf(ProviderMapping(itemId = "sp2", providerInstance = "spotify--x")), itemId = "sp2", provider = "spotify--x") },
+        )
         assertEquals(listOf("spotify--x://album/sp9"), releases.map { it.uri })
         assertEquals(1, sent.size)
+    }
+
+    @Test fun aLibraryArtistOpenedFromAProviderItemAlsoListsTheLibrarysAlbums() = runTest {
+        answerArtistAlbums { Reply.Ok(maJson.parseToJsonElement("[" + albumJson("spotify--x", "sp9", "Lantern Weather") + "]")) }
+        val releases = repository().artistReleases("sp2", "spotify", { artistWith(artistMappings) })
+        assertEquals(listOf("library://album/7", "spotify--x://album/sp9"), releases.map { it.uri })
+        val asked = sent.map { (_, a) -> a!!.getValue("provider_instance_id_or_domain").jsonPrimitive.content to a.getValue("item_id").jsonPrimitive.content }
+        assertEquals(setOf("spotify" to "sp2", "library" to "2", "filesystem--x" to "2"), asked.toSet())
+        assertEquals(3, asked.size)
+    }
+
+    @Test fun aProviderThatCannotListArtistAlbumsIsNotAsked() = runTest {
+        answerArtistAlbums { Reply.Ok(maJson.parseToJsonElement("[]")) }
+        repository().artistReleases("2", "library", { artistWith(artistMappings) }, listsArtistAlbums = { it == "spotify--x" })
+        val asked = sent.map { (_, a) -> a!!.getValue("provider_instance_id_or_domain").jsonPrimitive.content }
+        assertEquals(listOf("library", "spotify--x"), asked.sorted())
     }
 }

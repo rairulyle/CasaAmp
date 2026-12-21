@@ -16,6 +16,7 @@ import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.prefs.Preferences
+import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -88,6 +89,7 @@ val appModule = module {
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
     single { LibraryRepository(get()) }
+    single { ProvidersRepository(get(), get(), get()) }
     single { LyricsRepository(get(), baseUrl = { get<MaSession>().state.value.baseUrl }) }
     single { Preferences(SharedPreferencesSettings(androidContext().getSharedPreferences("preferences", Context.MODE_PRIVATE))) }
     single {
@@ -182,6 +184,12 @@ val appModule = module {
     viewModel { LibraryViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
     viewModel { SearchViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
     viewModel { (destination: Destination.Item) ->
-        ItemViewModel(destination = destination, library = get<LibraryRepository>(), preferences = get<Preferences>(), session = get<MaSession>())
+        ItemViewModel(
+            destination = destination,
+            library = get<LibraryRepository>(),
+            providers = get<ProvidersRepository>(),
+            preferences = get<Preferences>(),
+            session = get<MaSession>(),
+        )
     }
 }

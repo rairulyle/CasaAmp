@@ -20,7 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
@@ -42,9 +44,10 @@ internal fun labelOf(sort: AlbumSort): Int = when (sort) {
     AlbumSort.NAME_Z_TO_A -> R.string.album_sort_name_z_to_a
 }
 
-/* The releases' order: a pill naming the current one, which opens the choices in its place, with focus on the
-   current one. Choosing one or Back closes them and puts focus back on the pill; focus leaving them closes them
-   too. */
+/* The releases' order: a pill naming the current one, which opens the choices over it, with focus on the current
+   one. Choosing one or Back closes them and puts focus back on the pill; focus leaving them closes them too. The
+   pill stays under the choices, so focus always has a node to move to and from, never left behind with a node
+   that went away. */
 @Composable
 fun ReleaseSort(
     current: AlbumSort,
@@ -53,22 +56,14 @@ fun ReleaseSort(
     onOpenChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var returnFocus by remember { mutableStateOf(false) }
     var hadFocus by remember { mutableStateOf(false) }
     val pillFocus = remember { FocusRequester() }
     val choiceFocus = remember { AlbumSort.entries.associateWith { FocusRequester() } }
     val close = {
-        returnFocus = true
+        pillFocus.tryRequestFocus()
         onOpenChange(false)
     }
-    LaunchedEffect(open) {
-        if (open) {
-            choiceFocus.getValue(current).tryRequestFocus()
-        } else if (returnFocus) {
-            returnFocus = false
-            pillFocus.tryRequestFocus()
-        }
-    }
+    LaunchedEffect(open) { if (open) choiceFocus.getValue(current).tryRequestFocus() }
     BackHandler(enabled = open, onBack = close)
     Box(
         modifier = modifier
@@ -78,14 +73,21 @@ fun ReleaseSort(
             }
             .focusGroup(),
     ) {
+        CasaPill(
+            text = stringResource(labelOf(current)),
+            onClick = { onOpenChange(true) },
+            icon = Icons.AutoMirrored.Rounded.Sort,
+            modifier = Modifier.focusRequester(pillFocus).alpha(if (open) 0f else 1f),
+        )
         if (open) {
             Row(
                 modifier = Modifier.background(CasaTheme.colors.fill, CasaTheme.shapes.pill).padding(horizontal = CasaSpace.small),
                 horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AlbumSort.entries.forEach { sort ->
+                AlbumSort.entries.forEachIndexed { index, sort ->
                     val chosen = sort == current
+                    val focus = choiceFocus.getValue(sort)
                     CasaPill(
                         text = stringResource(labelOf(sort)),
                         onClick = {
@@ -94,21 +96,12 @@ fun ReleaseSort(
                         },
                         icon = if (chosen) Icons.Rounded.Check else null,
                         selected = chosen,
-                        modifier = Modifier.focusRequester(choiceFocus.getValue(sort)),
+                        modifier = Modifier
+                            .focusRequester(focus)
+                            .then(if (index == 0) Modifier.focusProperties { left = FocusRequester.Cancel } else Modifier),
                     )
                 }
             }
-        } else {
-            CasaPill(
-                text = stringResource(labelOf(current)),
-                onClick = {
-                    /* The pill leaves with focus on it; that loss is not focus leaving the choices. */
-                    hadFocus = false
-                    onOpenChange(true)
-                },
-                icon = Icons.AutoMirrored.Rounded.Sort,
-                modifier = Modifier.focusRequester(pillFocus),
-            )
         }
     }
 }

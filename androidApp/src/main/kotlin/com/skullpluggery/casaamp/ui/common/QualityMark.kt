@@ -40,7 +40,7 @@ fun QualityMark(
     modifier: Modifier = Modifier,
     style: TextStyle = CasaType.caption,
     color: Color = CasaTheme.colors.textSecondary,
-    form: QualityForm = QualityForm(FormatLevel.FULL, withSource = true),
+    form: FormatLevel = FormatLevel.FULL,
 ) {
     val strings = rememberStrings()
     Row(
@@ -51,20 +51,21 @@ fun QualityMark(
         line.tier?.let { QualityBadge(tier = it, label = stringResource(tierLabel(it))) }
         val text = qualityFormText(line, form, strings)
         if (text.isNotEmpty()) Text(text = text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        line.source?.let { SourceIcon(it, sourceIconSize(style), color) }
     }
 }
 
 /* A row shows its quality only under focus, so a list stays calm. */
 fun rowQualityShown(line: QualityLine?, focused: Boolean): Boolean = line != null && focused
 
-/* The fullest form of the mark that fits the width it is given; where not even the bare badge fits, nothing. */
+/* The fullest form of the mark that fits the width it is given; where not even the shortest fits, nothing. */
 @Composable
 fun FittedQualityMark(line: QualityLine, style: TextStyle, from: FormatLevel = FormatLevel.FULL) {
     val forms = qualityForms(line, from)
     Layout(content = { forms.forEach { QualityMark(line, style = style, form = it) } }) { measurables, constraints ->
         val natural = measurables.map { it.measure(Constraints(maxHeight = constraints.maxHeight)) }
         val room = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
-        val chosen = chooseForm(natural.map { it.width }, forms.map { it.withSource }, free = room, room = room)?.let(natural::get)
+        val chosen = chooseForm(natural.map { it.width }, free = room, room = room)?.let(natural::get)
         layout(chosen?.width ?: 0, chosen?.height ?: 0) { chosen?.place(0, 0) }
     }
 }
@@ -73,7 +74,7 @@ fun FittedQualityMark(line: QualityLine, style: TextStyle, from: FormatLevel = F
  * A list row's title and details with, under focus, the row's quality at the right of the details line, before the
  * duration. The text is laid out the same with focus and without, so neither the text nor the row moves: the title is
  * never covered, and the details line fades out under the quality only where it reaches it. The quality takes the
- * fullest form that fits beside the details; where none does, the shortest that still names the source.
+ * fullest form that fits beside the details; where none does, the shortest.
  */
 @Composable
 fun RowText(
@@ -103,7 +104,7 @@ fun RowText(
         val marks = measurables.drop(2).map { it.measure(Constraints()) }
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else maxOf(titleLine.width, detailsLine.width)
         val beside = if (details == null) titleLine else detailsLine
-        val mark = chooseForm(marks.map { it.width }, forms.map { it.withSource }, width - beside.width - gap, width)?.let(marks::get)
+        val mark = chooseForm(marks.map { it.width }, width - beside.width - gap, width)?.let(marks::get)
         val height = maxOf(titleLine.height + detailsLine.height, constraints.minHeight)
         layout(width, height) {
             val top = (height - titleLine.height - detailsLine.height) / 2

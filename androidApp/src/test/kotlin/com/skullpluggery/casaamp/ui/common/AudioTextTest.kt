@@ -39,13 +39,13 @@ class AudioTextTest {
         assertEquals("MP3", formatText(FormatParts("MP3", lossless = false), s))
     }
 
-    @Test fun theLineEndsWithTheSourceOnlyWhenItsNameIsKnown() {
+    @Test fun theTextIsTheFormatAloneAsTheSourceIsAnIcon() {
         val format = FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100)
-        assertEquals("FLAC · 16-bit · 44.1\u00A0kHz · Qobuz", qualityLineText(QualityLine(QualityTier.LOSSLESS, format, ProviderSource("Qobuz", null)), s))
-        assertEquals("FLAC · 16-bit · 44.1\u00A0kHz", qualityLineText(QualityLine(QualityTier.LOSSLESS, format, null), s))
-        assertEquals("16-bit · 44.1\u00A0kHz · Qobuz", qualityLineText(QualityLine(QualityTier.LOSSLESS, format, ProviderSource("Qobuz", null)), s, short = true))
-        assertEquals("320\u00A0kbps · Spotify", qualityLineText(QualityLine(null, FormatParts("OGG", lossless = false, bitRate = 320), ProviderSource("Spotify", null)), s, short = true))
-        assertEquals("Spotify", qualityLineText(QualityLine(null, FormatParts("OGG", lossless = false), ProviderSource("Spotify", null)), s, short = true))
+        val qobuz = ProviderSource("Qobuz", null)
+        assertEquals("FLAC · 16-bit · 44.1\u00A0kHz", qualityFormText(QualityLine(QualityTier.LOSSLESS, format, qobuz), FormatLevel.FULL, s))
+        assertEquals("16-bit · 44.1\u00A0kHz", qualityFormText(QualityLine(QualityTier.LOSSLESS, format, qobuz), FormatLevel.SHORT, s))
+        assertEquals("320\u00A0kbps", qualityFormText(QualityLine(null, FormatParts("OGG", lossless = false, bitRate = 320), qobuz), FormatLevel.SHORT, s))
+        assertEquals("", qualityFormText(QualityLine(null, FormatParts("OGG", lossless = false), qobuz), FormatLevel.SHORT, s))
     }
 
     @Test fun numbersReadAsPeopleWriteThem() {

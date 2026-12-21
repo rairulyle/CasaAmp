@@ -64,6 +64,7 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -91,7 +92,14 @@ private fun secondLineOf(item: MediaItem): String = when (item.mediaType) {
 
 // The caller sets the width: shelves use MediaCardWidth, a grid fills its cell.
 @Composable
-fun MediaCard(item: MediaItem, artUrl: String?, onClick: () -> Unit, modifier: Modifier = Modifier, secondLine: String? = null) {
+fun MediaCard(
+    item: MediaItem,
+    artUrl: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    secondLine: String? = null,
+    source: ProviderSource? = null,
+) {
     val shape = shapeOf(item)
     val centred = item.mediaType == MediaType.ARTIST
     val reporter = LocalFocusReporter.current
@@ -112,7 +120,33 @@ fun MediaCard(item: MediaItem, artUrl: String?, onClick: () -> Unit, modifier: M
         }
         Spacer(modifier = Modifier.height(CasaSpace.control))
         CardText(item.name, CasaType.body, CasaTheme.colors.text, centred)
-        CardText(secondLine ?: secondLineOf(item), CasaType.caption, CasaTheme.colors.textSecondary, centred)
+        if (source == null) {
+            CardText(secondLine ?: secondLineOf(item), CasaType.caption, CasaTheme.colors.textSecondary, centred)
+        } else {
+            CardLineWithSource(secondLine ?: secondLineOf(item), source)
+        }
+    }
+}
+
+@Composable
+private fun CardLineWithSource(text: String, source: ProviderSource) {
+    val color = CasaTheme.colors.textSecondary
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (text.isNotEmpty()) {
+            Text(
+                text = text,
+                style = CasaType.caption,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        SourceIcon(source, sourceIconSize(CasaType.caption), color)
     }
 }
 
@@ -167,6 +201,7 @@ fun MediaShelf(
     modifier: Modifier = Modifier,
     cardWidth: Dp = MediaCardWidth,
     secondLine: ((MediaItem) -> String)? = null,
+    source: ((MediaItem) -> ProviderSource?)? = null,
     titleAction: (@Composable () -> Unit)? = null,
     order: String? = null,
     rowModifier: Modifier = Modifier,
@@ -237,6 +272,7 @@ fun MediaShelf(
                                 },
                             ),
                         secondLine = secondLine?.invoke(item),
+                        source = source?.invoke(item),
                     )
                 }
             }

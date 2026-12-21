@@ -116,6 +116,18 @@ class QualityLineTest {
         assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000), format(stream(FLAC_24_96, withChain = false)))
     }
 
+    @Test fun onThisDeviceAnUnseenOutputShowsTheDeliveredRate() {
+        val resampled = stream(FLAC_24_96, delivered = FLAC_24_48, inputQuality = AudioQuality.HI_RES)
+        val line = qualityLineOf(resampled, "living", "living", thisDevice(null), PROVIDERS)!!
+        assertEquals(FormatParts("FLAC", lossless = true, sampleRate = 48000), line.format)
+    }
+
+    @Test fun aDepthOfNothingIsNeverShown() {
+        val noDepth = stream(FLAC_16_44, delivered = AudioFormat("flac", 44100, 0))
+        assertNull(qualityLineOf(noDepth, "living", "living", null, PROVIDERS)!!.format.bitDepth)
+        assertNull(qualityLineOf(noDepth, "living", "living", thisDevice(OutputFormat(44100, 24, true)), PROVIDERS)!!.format.bitDepth)
+    }
+
     @Test fun onThisDeviceALossyDeliveryIsWhatIsShown() {
         val line = qualityLineOf(stream(FLAC_16_44, delivered = AudioFormat("mp3", 44100, 16, bitRate = 320)), "living", "living", thisDevice(OutputFormat(48000, 16, true)), PROVIDERS)!!
         assertEquals(FormatParts("MP3", lossless = false, bitRate = 320), line.format)

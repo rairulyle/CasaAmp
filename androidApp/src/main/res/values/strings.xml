@@ -52,6 +52,7 @@
     <string name="item_eps">EPs</string>
     <string name="item_singles">Singles</string>
     <string name="item_popular">Popular</string>
+    <string name="item_tracks">Tracks</string>
     <string name="album_sort_newest_first">Newest first</string>
     <string name="album_sort_oldest_first">Oldest first</string>
     <string name="album_sort_name_a_to_z">Name A to Z</string>

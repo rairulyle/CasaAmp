@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.library.AlbumSort
+import com.skullpluggery.casaamp.core.library.ArtistTracks
+import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.ReleaseSection
 import com.skullpluggery.casaamp.core.library.releaseSections
@@ -44,7 +46,7 @@ class ItemViewModel(
     private val loadItem: suspend (MediaType, String, String) -> MediaItem,
     private val albumTracks: Children,
     private val artistReleases: Releases,
-    private val artistTopTracks: Children,
+    private val artistTopTracks: suspend (itemId: String, provider: String) -> ArtistTracks,
     private val playlistTracks: Children,
     val albumSort: StateFlow<AlbumSort>,
     private val chooseAlbumSort: (AlbumSort) -> Unit,
@@ -70,6 +72,10 @@ class ItemViewModel(
     private val _tracks = MutableStateFlow<Loadable<List<MediaItem>>>(Loadable.Loading)
     val tracks: StateFlow<Loadable<List<MediaItem>>> = _tracks.asStateFlow()
 
+    /* An artist's tracks are its top tracks, or its own when the server has none. */
+    private val _tracksArePopular = MutableStateFlow(true)
+    val tracksArePopular: StateFlow<Boolean> = _tracksArePopular.asStateFlow()
+
     private val _albums = MutableStateFlow<Loadable<List<MediaItem>>>(if (isArtist) Loadable.Loading else Loadable.Ready(emptyList()))
     val albums: StateFlow<Loadable<List<MediaItem>>> = _albums.asStateFlow()
 
@@ -84,7 +90,9 @@ class ItemViewModel(
 
     private val loadTracks: Children? = when (destination.mediaType) {
         MediaType.ALBUM -> albumTracks
-        MediaType.ARTIST -> artistTopTracks
+        MediaType.ARTIST -> { itemId, provider ->
+            artistTopTracks(itemId, provider).also { _tracksArePopular.value = it.kind == ArtistTracksKind.POPULAR }.tracks
+        }
         MediaType.PLAYLIST -> playlistTracks
         else -> null
     }

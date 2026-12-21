@@ -143,8 +143,11 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
     suspend fun artistAlbums(itemId: String, provider: String): List<MediaItem> =
         children("music/artists/artist_albums", itemId, provider).distinctUris()
 
-    suspend fun artistTopTracks(itemId: String, provider: String): List<MediaItem> =
-        children("music/artists/top_tracks", itemId, provider).take(POPULAR_TRACK_LIMIT)
+    /* The server's top tracks; without any (an artist only in local files, say), the artist's own tracks. */
+    suspend fun artistTopTracks(itemId: String, provider: String): ArtistTracks {
+        val top = children("music/artists/top_tracks", itemId, provider)
+        return artistTracksOf(top, if (top.isEmpty()) artistTracks(itemId, provider) else emptyList())
+    }
 
     /* The artist's albums as Music Assistant's own pages list them: the library's (`artist_albums` of the item), then
        each provider the artist is mapped to (`artist_albums` of that mapping), which includes albums not in the

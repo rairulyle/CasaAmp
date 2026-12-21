@@ -132,6 +132,7 @@ fun ItemScreen(
     albumSort: AlbumSort,
     baseUrl: String,
     actions: ItemActions,
+    tracksArePopular: Boolean = true,
 ) {
     val memory = rememberFocusMemory()
     val playFocus = remember { FocusRequester() }
@@ -173,7 +174,9 @@ fun ItemScreen(
                 )
             }
             if (isArtist && tracks != Loadable.Ready(emptyList<MediaItem>())) {
-                item(key = POPULAR_TITLE_KEY, contentType = POPULAR_TITLE_KEY) { SectionTitle(stringResource(R.string.item_popular)) }
+                item(key = POPULAR_TITLE_KEY, contentType = POPULAR_TITLE_KEY) {
+                    SectionTitle(stringResource(if (tracksArePopular) R.string.item_popular else R.string.item_tracks))
+                }
             }
             tracksSection(
                 header = header,

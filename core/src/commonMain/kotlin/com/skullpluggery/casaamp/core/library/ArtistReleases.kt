@@ -22,8 +22,8 @@ fun releaseSections(albums: List<MediaItem>, sort: AlbumSort): List<ReleaseSecti
 
 /* The library's albums, then each provider's that are not already shown. A provider album is the library's when
    a library album maps to it (how the server resolves a provider item to its library item); across providers two
-   albums are one when name and version match and their years do not differ (the core of the server's
-   `compare_album`, without the external ids and track lists the listings do not carry). */
+   albums are one when their types, names and versions match and their years do not differ (the core of the
+   server's `compare_album`, without the external ids and track lists the listings do not carry). */
 fun mergeArtistAlbums(library: List<MediaItem>, providerListings: List<List<MediaItem>>): List<MediaItem> =
     providerListings.flatten().fold(library) { shown, candidate ->
         if (shown.any { it.isSameAlbumAs(candidate) }) shown else shown + candidate
@@ -33,7 +33,15 @@ private fun MediaItem.isSameAlbumAs(other: MediaItem): Boolean =
     uri == other.uri ||
         providerMappings.any { it.providerInstance == other.provider && it.itemId == other.itemId } ||
         (
-            name.equals(other.name, ignoreCase = true) &&
+            (albumType == null || other.albumType == null || albumType == other.albumType) &&
+                albumNameKey(name) == albumNameKey(other.name) &&
                 version.equals(other.version, ignoreCase = true) &&
                 (year == null || other.year == null || year == other.year)
             )
+
+private val retailSuffix = Regex("""(\s+[-\u2013\u2014]\s*(ep|single)\s*|\s*[(\[](ep|single)[)\]]\s*)$""", RegexOption.IGNORE_CASE)
+
+/* As the server's `compare_album_name`: a retail suffix ("Foo - EP") is not part of the name, and case,
+   accents, punctuation and spacing do not count. */
+internal fun albumNameKey(name: String): String =
+    foldAccents(name.replace(retailSuffix, "").lowercase()).filter { it.isLetterOrDigit() }

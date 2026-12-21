@@ -81,7 +81,7 @@ dependencies {
     implementation(libs.navigation3.ui)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
-    implementation(libs.coil.svg)
+    implementation(libs.androidsvg)
     implementation(libs.koin.android)
     implementation(libs.koin.androidx.compose)
     implementation(libs.ktor.client.okhttp)

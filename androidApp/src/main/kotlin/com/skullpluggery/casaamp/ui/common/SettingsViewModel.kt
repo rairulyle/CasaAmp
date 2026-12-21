@@ -45,7 +45,8 @@ class SettingsViewModel(
 
     private val picker = ServerPickerState(serverSource, confirmServer, viewModelScope)
 
-    /* The stored token only works on the server that issued it, so another server is no choice here. */
+    /* Hides servers that report another id, which cannot accept the stored token. Any host can repeat an id, so a
+       listed row is not proven to be this server: that check is the address change's own, on connecting. */
     val servers: StateFlow<ServerPickerState.Ui> = combine(picker.ui, session.state) { ui, state -> ui.onlyServer(state.serverId) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ServerPickerState.Ui())
 

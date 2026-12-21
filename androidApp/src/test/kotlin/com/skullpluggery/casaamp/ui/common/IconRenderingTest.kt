@@ -77,6 +77,18 @@ class IconRenderingTest {
         assertTrue(ref in refused)
     }
 
+    @Test fun runningOutOfMemoryIsTriedAgainAFewTimesBeforeGivingUp() {
+        val failures = IconFailures(memoryAttempts = 3)
+        repeat(2) {
+            assertFailsWith<NoProviderIconException> { renderOnce(ref, failures, { true }) { throw OutOfMemoryError() } }
+            assertFalse(ref in failures)
+        }
+        assertFailsWith<NoProviderIconException> { renderOnce(ref, failures, { true }) { throw OutOfMemoryError() } }
+        assertTrue(ref in failures)
+        failures.clear()
+        assertEquals("drawn", renderOnce(ref, failures, { true }) { "drawn" })
+    }
+
     @Test fun aDrawnIconOrACancelledOneIsNotRemembered() {
         val failures = IconFailures()
         assertEquals("drawn", renderOnce(ref, failures, { true }) { "drawn" })

@@ -29,6 +29,11 @@ class FocusMemory internal constructor(private val saved: MutableState<String?>)
         saved.value = key
     }
 
+    fun forget() {
+        focusedKey = null
+        saved.value = null
+    }
+
     fun left() {
         focusedKey?.let { saved.value = it }
     }

@@ -192,11 +192,11 @@ private val previewWidth = 640.dp
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ThemeSettingClosedPreview() = ThemeSettingPreview(Themes.glass, open = false)
+private fun ThemeSettingClosedPreview() = ThemeSettingPreview(Themes.dynamic, open = false)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ThemeSettingOpenGlassPreview() = ThemeSettingPreview(Themes.glass, open = true)
+private fun ThemeSettingOpenVinylPreview() = ThemeSettingPreview(Themes.vinyl, open = true)
 
 @Preview(device = "id:tv_1080p")
 @Composable

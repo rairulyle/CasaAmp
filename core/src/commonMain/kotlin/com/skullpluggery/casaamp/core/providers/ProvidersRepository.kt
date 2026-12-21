@@ -52,13 +52,14 @@ data class ProviderNames(
     private val artistAlbums: Set<String>? = null,
     private val domains: Map<String, String> = emptyMap(),
     private val iconVariants: Map<String, Set<ProviderIconVariant>> = emptyMap(),
+    private val serverId: String = "",
 ) {
     fun nameOf(instanceOrDomain: String): String? = byInstance[instanceOrDomain] ?: byDomain[instanceOrDomain]
 
     fun sourceOf(instanceOrDomain: String): ProviderSource? {
         val name = nameOf(instanceOrDomain) ?: return null
         val domain = domains[instanceOrDomain] ?: instanceOrDomain
-        return ProviderSource(name, preferredIcon(domain, iconVariants[domain].orEmpty()))
+        return ProviderSource(name, preferredIcon(serverId, domain, iconVariants[domain].orEmpty()))
     }
 
     internal fun isNonStreaming(instanceId: String): Boolean = instanceId in nonStreaming
@@ -75,7 +76,7 @@ private const val MUSIC = "music"
 private const val ARTIST_ALBUMS = "artist_albums"
 
 /* nonStreaming is the server's own "non_streaming_providers" (mass.py), which ranks their mappings one point higher. */
-private fun namesOf(providers: List<ProviderInstance>, manifests: List<ProviderManifest>): ProviderNames {
+private fun namesOf(providers: List<ProviderInstance>, manifests: List<ProviderManifest>, serverId: String): ProviderNames {
     val named = providers.filter { it.name.isNotBlank() }
     return ProviderNames(
         byInstance = named.associate { it.instanceId to it.name },
@@ -84,11 +85,12 @@ private fun namesOf(providers: List<ProviderInstance>, manifests: List<ProviderM
         artistAlbums = providers.filter { ARTIST_ALBUMS in it.supportedFeatures }.map { it.instanceId }.toSet(),
         domains = providers.filter { it.domain.isNotBlank() }.associate { it.instanceId to it.domain },
         iconVariants = manifests.associate { manifest -> manifest.domain to manifest.iconImages.mapNotNull(ProviderIconVariant::fromWire).toSet() },
+        serverId = serverId,
     )
 }
 
 private sealed interface Wanted {
-    data class Load(val seq: Int) : Wanted
+    data class Load(val seq: Int, val serverId: String) : Wanted
     data object Forget : Wanted
 }
 
@@ -109,7 +111,7 @@ class ProvidersRepository(
             session.state
                 .mapNotNull { state ->
                     when (state) {
-                        is SessionState.Ready -> Wanted.Load(state.seq)
+                        is SessionState.Ready -> Wanted.Load(state.seq, state.server.serverId)
                         is SessionState.SignedOut -> Wanted.Forget
                         is SessionState.Connecting -> null
                     }
@@ -118,7 +120,7 @@ class ProvidersRepository(
                 .collectLatest { wanted ->
                     iconsLock.withLock { icons.clear() }
                     when (wanted) {
-                        is Wanted.Load -> load()
+                        is Wanted.Load -> load(wanted.serverId)
                         Wanted.Forget -> _names.value = ProviderNames.NONE
                     }
                 }
@@ -126,7 +128,7 @@ class ProvidersRepository(
     }
 
     /* Tried again until it succeeds: the names are read once per connection, so one failure would leave them off. */
-    private suspend fun load() {
+    private suspend fun load(serverId: String) {
         var attempt = 0
         while (true) {
             try {
@@ -136,7 +138,7 @@ class ProvidersRepository(
                 } catch (_: MaException) {
                     null
                 }
-                _names.value = withContext(decoding) { namesOf(decodeList(reply), decodeList(manifests)) }
+                _names.value = withContext(decoding) { namesOf(decodeList(reply), decodeList(manifests), serverId) }
                 return
             } catch (_: MaException) {
             } catch (_: NotConnectedException) {

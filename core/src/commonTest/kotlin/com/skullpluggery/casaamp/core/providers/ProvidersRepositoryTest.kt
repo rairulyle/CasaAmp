@@ -70,8 +70,8 @@ class ProvidersRepositoryTest {
         val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
         runCurrent()
         val names = repository.names.value
-        assertEquals(ProviderSource("My Music", ProviderIconRef("filesystem_local", ProviderIconVariant.MONOCHROME)), names.sourceOf("filesystem_local--x"))
-        assertEquals(ProviderSource("Qobuz", ProviderIconRef("qobuz", ProviderIconVariant.DEFAULT)), names.sourceOf("qobuz"))
+        assertEquals(ProviderSource("My Music", ProviderIconRef("srv", "filesystem_local", ProviderIconVariant.MONOCHROME)), names.sourceOf("filesystem_local--x"))
+        assertEquals(ProviderSource("Qobuz", ProviderIconRef("srv", "qobuz", ProviderIconVariant.DEFAULT)), names.sourceOf("qobuz"))
         assertEquals(ProviderIconVariant.DARK, names.sourceOf("plex--p")?.icon?.variant)
         assertEquals(ProviderSource("Tidal [Guest]", null), names.sourceOf("tidal--2"))
         assertNull(names.sourceOf("spotify--z"))
@@ -90,7 +90,7 @@ class ProvidersRepositoryTest {
         val signedIn = signedIn(server)
         val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
         runCurrent()
-        val ref = ProviderIconRef("filesystem_local", ProviderIconVariant.MONOCHROME)
+        val ref = ProviderIconRef("srv", "filesystem_local", ProviderIconVariant.MONOCHROME)
         val image = assertNotNull(repository.icon(ref))
         assertEquals("image/svg+xml", image.mimeType)
         assertEquals("<svg/>", image.bytes.decodeToString())
@@ -107,17 +107,32 @@ class ProvidersRepositoryTest {
         val signedIn = signedIn(server)
         val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
         runCurrent()
-        val ref = ProviderIconRef("filesystem_local", ProviderIconVariant.MONOCHROME)
+        val ref = ProviderIconRef("srv", "filesystem_local", ProviderIconVariant.MONOCHROME)
         val requests = List(3) { async { repository.icon(ref) } }
         assertEquals(3, requests.awaitAll().count { it != null })
         assertEquals(1, calls("providers/icon"))
+    }
+
+    @Test fun anIconThatCouldReachOutsideItselfIsNoIcon() = runTest {
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        icon = Reply.Ok(JsonPrimitive("data:image/svg+xml;base64,PHN2Zz48c2NyaXB0Lz48L3N2Zz4="))
+        assertNull(repository.icon(ProviderIconRef("srv", "tidal", ProviderIconVariant.DEFAULT)))
+    }
+
+    @Test fun eachSourceNamesTheServerItsIconComesFrom() = runTest {
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        assertEquals("srv", repository.names.value.sourceOf("qobuz--a1")?.icon?.serverId)
     }
 
     @Test fun noImageOrAFailedFetchIsNoIcon() = runTest {
         val signedIn = signedIn(server)
         val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
         runCurrent()
-        val ref = ProviderIconRef("tidal", ProviderIconVariant.DEFAULT)
+        val ref = ProviderIconRef("srv", "tidal", ProviderIconVariant.DEFAULT)
         icon = Reply.Ok(JsonNull)
         assertNull(repository.icon(ref))
         icon = Reply.Fail(999, "busy")

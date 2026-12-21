@@ -3,12 +3,14 @@ package com.skullpluggery.casaamp.core.providers
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.reconnectDelay
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -97,14 +99,18 @@ class ProvidersRepository(
         }
     }
 
+    /* Tried again until it succeeds: the names are read once per connection, so one failure would leave them off. */
     private suspend fun load() {
-        val reply = try {
-            client.call("providers")
-        } catch (_: MaException) {
-            return
-        } catch (_: NotConnectedException) {
-            return
+        var attempt = 0
+        while (true) {
+            try {
+                val reply = client.call("providers")
+                _names.value = withContext(decoding) { namesOf(decodeList(reply)) }
+                return
+            } catch (_: MaException) {
+            } catch (_: NotConnectedException) {
+            }
+            delay(reconnectDelay(attempt++))
         }
-        _names.value = withContext(decoding) { namesOf(decodeList(reply)) }
     }
 }

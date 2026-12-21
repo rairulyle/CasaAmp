@@ -57,7 +57,7 @@ class AudioPathRowsTest {
         assertEquals(listOf("Source", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
         assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to "Lossless"), sheet.facts(StageKind.SOURCE))
         assertEquals(
-            mapOf("Processing" to "PCM · 16-bit · 44.1\u00A0kHz", "Normalisation" to "Off", "Crossfade" to "Off", "Speed" to "1×", "DSP" to "Off"),
+            mapOf("Processing" to "PCM · 16-bit · 44.1\u00A0kHz", "Normalisation" to "\u2014", "Crossfade" to "Off", "Speed" to "1×", "DSP" to "Off"),
             sheet.facts(StageKind.SERVER),
         )
         assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "Quality" to "Lossless", "Bit-perfect" to "Yes"), sheet.facts(StageKind.DELIVERY))

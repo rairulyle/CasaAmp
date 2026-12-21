@@ -142,7 +142,8 @@ private fun depthChange(from: Int?, to: Int?, s: Strings): PathFactRow? {
 }
 
 private fun normalisation(normalization: Normalization?, s: Strings): String {
-    normalization ?: return s.get(R.string.audio_off)
+    /* The server leaves normalisation out both when it is off and when its mode is unknown. */
+    normalization ?: return DASH
     val mode = normalisationText(normalization.mode)?.let { s.get(it) } ?: return DASH
     val gain = normalization.appliedGainDb?.takeIf { normalization.mode != NormalizationMode.SOURCE } ?: return mode
     return s.get(R.string.audio_with_gain, mode, signedDecibels(gain))

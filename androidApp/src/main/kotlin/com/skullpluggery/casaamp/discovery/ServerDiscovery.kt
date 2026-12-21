@@ -76,7 +76,9 @@ class ServerDiscovery(context: Context, private val duration: Duration = scanTim
     @Suppress("DEPRECATION")
     private fun serverOf(info: NsdServiceInfo): DiscoveredServer? {
         val addresses = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) info.hostAddresses else listOfNotNull(info.host)
-        val host = addresses.filterIsInstance<Inet4Address>().firstOrNull()?.hostAddress ?: return null
+        val host = addresses.filterIsInstance<Inet4Address>()
+            .firstOrNull { !it.isLoopbackAddress && !it.isAnyLocalAddress && !it.isMulticastAddress }
+            ?.hostAddress ?: return null
         val properties = info.attributes.mapValues { (_, value) -> value?.toString(Charsets.UTF_8).orEmpty() }
         return discoveredServerOf(host, info.port, properties)
     }

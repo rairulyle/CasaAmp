@@ -45,7 +45,7 @@ internal fun providersJson(): JsonArray = JsonArray(
 )
 
 private val HI_RES = Format("flac", 96_000, 24)
-private val OGG_320 = Format("ogg", 44_100, 16, bitRate = 320, codecType = "vorbis")
+internal val SPOTIFY_LISTED = Format("ogg", 44_100, 16, bitRate = 320, codecType = "vorbis")
 private val MP3_128 = Format("mp3", 44_100, 16, bitRate = 128)
 private val FLOAT_48 = Format("f32le", 48_000, 32)
 private val PCM_48 = Format("s16le", 48_000, 16)
@@ -64,17 +64,20 @@ internal enum class PathCase {
     LOSSY_HIGH,
 }
 
-internal fun pathCaseOf(media: Playable): PathCase =
-    if (media is Radio) PathCase.LOSSY_LOW else PathCase.entries[(media.itemId.toInt() - 1) % PathCase.entries.size]
+internal fun pathCaseOf(media: Playable): PathCase = when {
+    media is Radio -> PathCase.LOSSY_LOW
+    !media.inLibrary -> PathCase.LISTED_LOSSY_PLAYS_LOSSLESS
+    else -> PathCase.entries[(media.itemId.toInt() - 1) % PathCase.entries.size]
+}
 
-internal class Mapping(val instance: String, val format: Format) {
+internal class Mapping(val instance: String, val format: Format, val itemId: String? = null) {
     val domain: String get() = providers.first { it.instanceId == instance }.domain
 }
 
 internal fun mappingsOf(track: Track): List<Mapping> = when (pathCaseOf(track)) {
-    PathCase.LISTED_LOSSY_PLAYS_LOSSLESS, PathCase.LOSSY_HIGH -> listOf(Mapping(SPOTIFY, OGG_320))
+    PathCase.LISTED_LOSSY_PLAYS_LOSSLESS, PathCase.LOSSY_HIGH -> listOf(Mapping(SPOTIFY, SPOTIFY_LISTED))
     PathCase.LOSSY_LOW -> listOf(Mapping(SOUNDCLOUD, MP3_128))
-    PathCase.HI_RES_TWO_MAPPINGS -> listOf(Mapping(SPOTIFY, OGG_320), Mapping(FILES, HI_RES))
+    PathCase.HI_RES_TWO_MAPPINGS -> listOf(Mapping(SPOTIFY, SPOTIFY_LISTED), Mapping(FILES, HI_RES))
     PathCase.RESAMPLED -> listOf(Mapping(FILES, HI_RES))
     else -> listOf(Mapping(FILES, track.format))
 }
@@ -106,7 +109,7 @@ internal fun streamOf(media: Playable): DevStream {
     return when (pathCaseOf(media)) {
         PathCase.NO_CHAIN -> DevStream(provider, own, null)
         PathCase.LOSSY_LOW -> DevStream(provider, MP3_128, Chain("low", pcmOf(MP3_128), Format("flac", 44_100, 16), "low", false))
-        PathCase.LOSSY_HIGH -> DevStream(provider, OGG_320, Chain("standard", pcmOf(OGG_320), Format("flac", 44_100, 16), "standard", false))
+        PathCase.LOSSY_HIGH -> DevStream(provider, SPOTIFY_LISTED, Chain("standard", pcmOf(SPOTIFY_LISTED), Format("flac", 44_100, 16), "standard", false))
         PathCase.LISTED_LOSSY_PLAYS_LOSSLESS -> {
             val flac = Format("flac", 44_100, 16)
             DevStream(SPOTIFY, flac, Chain("lossless", pcmOf(flac), flac, "lossless", true))

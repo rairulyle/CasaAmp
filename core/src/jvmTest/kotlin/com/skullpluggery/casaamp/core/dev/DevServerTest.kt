@@ -17,9 +17,13 @@ import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.audio.qualityLineOf
+import com.skullpluggery.casaamp.core.library.AlbumSort
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.POPULAR_TRACK_LIMIT
 import com.skullpluggery.casaamp.core.library.PagedList
+import com.skullpluggery.casaamp.core.library.ReleaseKind
+import com.skullpluggery.casaamp.core.library.releaseSections
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.model.AudioQuality
@@ -559,7 +563,7 @@ class DevServerTest {
             assertFalse(paged.state.value.failed)
         }
         val tracks = paged.state.value.items
-        assertTrue(tracks.size in 450..550, "about 500 tracks, got ${tracks.size}")
+        assertTrue(tracks.size in 500..600, "about 550 tracks, got ${tracks.size}")
         assertEquals((0..tracks.size / 100).map { it * 100 }, offsets)
         assertEquals(tracks.size, tracks.map { it.itemId }.distinct().size)
         assertTrue(tracks.all { it.mediaType == MediaType.TRACK && it.album != null && it.artists.isNotEmpty() })
@@ -577,7 +581,7 @@ class DevServerTest {
             all
         }
         assertEquals(24, counts.getValue(LibraryKind.ARTISTS).size)
-        assertEquals(60, counts.getValue(LibraryKind.ALBUMS).size)
+        assertEquals(67, counts.getValue(LibraryKind.ALBUMS).size)
         assertEquals(8, counts.getValue(LibraryKind.PLAYLISTS).size)
         assertEquals(5, counts.getValue(LibraryKind.RADIO).size)
         assertEquals(1, counts.getValue(LibraryKind.ARTISTS).count { it.art == null })
@@ -678,6 +682,42 @@ class DevServerTest {
         assertEquals(playlist.name, library.item(MediaType.PLAYLIST, playlist.itemId, "library").name)
         val radio = library.library(LibraryKind.RADIO, 0, 10).items.first()
         assertEquals(radio.name, library.item(MediaType.RADIO, radio.itemId, "library").name)
+    }
+
+    @Test
+    fun oneArtistHasReleasesOfEveryKindAndSomeOnlyOnSpotify() = devTest {
+        signIn()
+        val summary = library.library(LibraryKind.ARTISTS, 0, 100).items.single { it.name == "Hollin Vey" }
+        val artist = library.item(MediaType.ARTIST, summary.itemId, summary.provider)
+        val releases = library.artistReleases(artist.itemId, artist.provider) { artist.providerMappings }
+        assertEquals(releases.size, releases.map { it.name }.distinct().size)
+        val sections = releaseSections(releases, AlbumSort.NEWEST_FIRST).associate { it.kind to it.items }
+        assertEquals(setOf(ReleaseKind.ALBUM, ReleaseKind.EP, ReleaseKind.SINGLE), sections.keys)
+        val spotifyOnly = releases.filter { it.provider == "spotify--dev" }.map { it.name }
+        assertEquals(setOf("Lantern Weather", "Quiet Harbour", "Folded Maps"), spotifyOnly.toSet())
+        assertTrue(releases.single { it.name == "Weather for Two" }.provider == "library")
+        assertEquals("Compass Without a Needle", sections.getValue(ReleaseKind.ALBUM).last().name)
+        val notOwned = releases.single { it.name == "Lantern Weather" }
+        assertEquals(notOwned.name, library.item(MediaType.ALBUM, notOwned.itemId, notOwned.provider).name)
+        assertTrue(library.albumTracks(notOwned.itemId, notOwned.provider).all { it.provider == "spotify--dev" && it.uri.startsWith("spotify--dev://track/") })
+
+        val popular = library.artistTopTracks(artist.itemId, artist.provider)
+        assertEquals(POPULAR_TRACK_LIMIT, popular.size)
+        assertEquals("spotify--dev", popular[2].provider)
+        assertTrue(popular.all { track -> track.artists.any { it.name == "Hollin Vey" } })
+        val other = library.library(LibraryKind.ARTISTS, 0, 100).items.first { it.name != "Hollin Vey" }
+        assertTrue(library.artistTopTracks(other.itemId, other.provider).isEmpty())
+    }
+
+    @Test
+    fun anAlbumOnlyOnSpotifyPlays() = devTest {
+        signIn()
+        val album = library.artistAlbums("sp-artist-2", "spotify--dev").single { it.name == "Lantern Weather" }
+        selectSpeaker(DevWorld.KITCHEN)
+        assertTrue(speaker.playMedia(listOf(album.uri), PlayOption.REPLACE))
+        val tracks = library.albumTracks(album.itemId, album.provider)
+        speaker.nowPlaying.awaitFirst { it?.title == tracks.first().name }
+        assertEquals(tracks.map { it.uri }, queueItems(DevWorld.KITCHEN).map { it.mediaItem?.uri })
     }
 
     @Test

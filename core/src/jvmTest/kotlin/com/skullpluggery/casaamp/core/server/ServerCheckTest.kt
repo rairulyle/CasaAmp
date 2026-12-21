@@ -52,6 +52,14 @@ class ServerCheckTest {
     private val info = """{"server_id":"$DEV_ID","server_version":"2.10.16","schema_version":65}"""
 
     @Test
+    fun readsWhatATypedAddressSaysAboutItself() = runBlocking {
+        val info = checkNotNull(http.serverInfo("http://127.0.0.1:${dev.boundPort}"))
+        assertEquals(DEV_ID to "CasaAmp Dev", info.serverId to info.name)
+        val html = responder { respondText("<html>not a server</html>", ContentType.Text.Html) }
+        assertEquals(null, http.serverInfo("http://127.0.0.1:$html"))
+    }
+
+    @Test
     fun confirmsTheServerThatAnsweredTheAnnouncement() = runBlocking {
         assertTrue(http.confirmServer(found(DEV_ID)))
     }

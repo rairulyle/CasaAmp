@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
@@ -135,9 +136,15 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
                 val check = values.addressCheck
                 SettingEditRow(
                     label = stringResource(R.string.settings_server_address),
-                    value = if (check == AddressCheck.Checking) stringResource(R.string.settings_address_checking) else values.session.baseUrl,
-                    note = (check as? AddressCheck.Failed)?.let { reasonFor(it.error) }?.let { RowNote(stringResource(it), isError = true) },
-                    onConfirm = { input -> true.also { actions.changeAddress(input) } },
+                    value = values.session.baseUrl,
+                    note = when (check) {
+                        AddressCheck.Idle -> null
+                        AddressCheck.Checking -> RowNote(stringResource(R.string.settings_address_checking))
+                        is AddressCheck.Failed -> reasonFor(check.error)?.let { RowNote(stringResource(it), isError = true) }
+                    },
+                    onConfirm = { input ->
+                        (ServerAddress.parse(input)?.baseUrl == values.session.baseUrl).also { same -> if (!same) actions.changeAddress(input) }
+                    },
                     keyboardType = KeyboardType.Uri,
                     modifier = row,
                 )

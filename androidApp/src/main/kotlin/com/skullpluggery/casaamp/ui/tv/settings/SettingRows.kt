@@ -105,7 +105,8 @@ private fun Note(note: RowNote) {
 
 /* OK opens a field under the row with the value in it, and OK again opens the keyboard, as on the Connect
    screen. The keyboard's Done confirms; Back, or focus leaving the row and its field, leaves the value as it
-   was. `onConfirm` says whether the text was taken: if not, the field stays open with `refused` under it.
+   was. `onConfirm` says whether the field closes: if not, it stays open with the text and `refused`, or
+   `note`, under it, and it closes once `value` changes.
    Focus moves between the row and the field while both are shown, so it is never dropped. */
 @Composable
 fun SettingEditRow(
@@ -120,6 +121,7 @@ fun SettingEditRow(
     var editing by remember { mutableStateOf(false) }
     var wasRefused by remember { mutableStateOf(false) }
     var hadFocus by remember { mutableStateOf(false) }
+    var openedWith by remember { mutableStateOf(value) }
     val rowFocus = remember { FocusRequester() }
     val fieldFocus = remember { FocusRequester() }
     val text = remember { TextFieldState() }
@@ -129,6 +131,7 @@ fun SettingEditRow(
         wasRefused = false
     }
     LaunchedEffect(editing) { if (editing) fieldFocus.tryRequestFocus() }
+    LaunchedEffect(value) { if (editing && value != openedWith) close(true) }
     BackHandler(enabled = editing) { close(true) }
     Column(
         modifier = modifier
@@ -144,7 +147,10 @@ fun SettingEditRow(
             value = value,
             note = note.takeUnless { editing },
             onClick = {
-                if (!editing) text.setTextAndPlaceCursorAtEnd(value)
+                if (!editing) {
+                    text.setTextAndPlaceCursorAtEnd(value)
+                    openedWith = value
+                }
                 editing = !editing
             },
             modifier = Modifier.fillMaxWidth().focusRequester(rowFocus),
@@ -162,7 +168,7 @@ fun SettingEditRow(
                         if (onConfirm(text.text.toString())) close(true) else wasRefused = true
                     },
                 )
-                val shown = if (wasRefused) refused?.let { RowNote(it, isError = true) } else note
+                val shown = refused?.takeIf { wasRefused }?.let { RowNote(it, isError = true) } ?: note
                 shown?.let { Box(modifier = Modifier.padding(horizontal = CasaSpace.medium)) { Note(it) } }
             }
         }

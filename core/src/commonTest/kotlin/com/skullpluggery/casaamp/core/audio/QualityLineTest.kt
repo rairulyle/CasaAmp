@@ -95,15 +95,23 @@ class QualityLineTest {
         assertEquals(QualityTier.HI_RES, qualityLineOf(hiResAt48k, "living", "living", thisDevice(OutputFormat(48000, 24, true)), PROVIDERS)!!.tier)
     }
 
-    @Test fun onThisDeviceTheDepthIsShownOnlyWhenTheOutputKeepsIt() {
+    @Test fun onThisDeviceTheLineShowsWhatReachesTheOutput() {
         val hiRes = stream(FLAC_24_44, inputQuality = AudioQuality.HI_RES)
-        fun depth(output: OutputFormat?) = qualityLineOf(hiRes, "living", "living", thisDevice(output), PROVIDERS)!!.format.bitDepth
-        assertNull(depth(OutputFormat(48000, 16, fromDevice = true)))
-        assertNull(depth(OutputFormat(48000, null, fromDevice = false)))
-        assertNull(depth(null))
-        assertEquals(24, depth(OutputFormat(48000, 24, fromDevice = true)))
-        assertEquals(44100, qualityLineOf(hiRes, "living", "living", thisDevice(OutputFormat(48000, 16, true)), PROVIDERS)!!.format.sampleRate)
-        assertEquals(24, qualityLineOf(hiRes, "living", "living", null, PROVIDERS)!!.format.bitDepth)
+        fun format(output: OutputFormat?) = qualityLineOf(hiRes, "living", "living", thisDevice(output), PROVIDERS)!!.format
+        assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 48000), format(OutputFormat(48000, 16, fromDevice = true)))
+        assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 48000), format(OutputFormat(48000, 24, fromDevice = true)))
+        assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 44100), format(OutputFormat(44100, 32, fromDevice = true)))
+        assertEquals(FormatParts("FLAC", lossless = true, sampleRate = 48000), format(OutputFormat(48000, null, fromDevice = false)))
+        assertEquals(FormatParts("FLAC", lossless = true, sampleRate = 44100), format(null))
+        assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 44100), qualityLineOf(hiRes, "living", "living", null, PROVIDERS)!!.format)
+    }
+
+    @Test fun onThisDeviceTheDepthShownIsWhatTheDeliveryCarries() {
+        val cdAsFloat = stream(FLAC_16_44, delivered = AudioFormat("f32le", 44100, 32))
+        val line = qualityLineOf(cdAsFloat, "living", "living", thisDevice(OutputFormat(44100, 24, fromDevice = true)), PROVIDERS)!!
+        assertEquals(16, line.format.bitDepth)
+        val lossyDelivery = stream(FLAC_16_44, delivered = AudioFormat("mp3", 44100, 16, bitRate = 320))
+        assertNull(qualityLineOf(lossyDelivery, "living", "living", thisDevice(OutputFormat(44100, 24, fromDevice = true)), PROVIDERS)!!.format.bitDepth)
     }
 
     @Test fun theSourceNameIsTheServersOrNothing() {

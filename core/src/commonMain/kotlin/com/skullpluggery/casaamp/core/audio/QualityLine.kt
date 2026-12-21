@@ -27,12 +27,21 @@ fun qualityLineOf(
     val parts = linePartsOf(format) ?: return null
     val output = outputFor(stream.audioProcessing, speakerId, leaderId)
     val rating = output?.fidelity?.quality ?: AudioQuality.UNKNOWN
-    val keptDepth = local == null || (local.output?.bitDepth ?: 0) >= (parts.bitDepth ?: 0)
     return QualityLine(
         tier = tierOf(capForThisDevice(rating, local, format, output?.outputFormat)),
-        format = if (keptDepth) parts else parts.copy(bitDepth = null),
+        format = local?.let { reachingOutput(parts, it, format, output?.outputFormat) } ?: parts,
         sourceName = providers.nameOf(stream.provider),
     )
+}
+
+/* On this device the line says what reaches its output: the output's rate, and the depth both the delivery and
+   the output keep; a depth nothing reports is left out. */
+private fun reachingOutput(parts: FormatParts, local: LocalStage, source: AudioFormat, delivered: AudioFormat?): FormatParts {
+    if (!parts.lossless) return parts
+    val output = local.output
+    val carried = delivered?.let { carriedDepth(source, it) } ?: parts.bitDepth.takeIf { delivered == null }
+    val depth = output?.bitDepth?.let { kept -> carried?.let { minOf(it, kept) } }
+    return parts.copy(bitDepth = depth, sampleRate = output?.sampleRate ?: parts.sampleRate)
 }
 
 fun listedQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? {

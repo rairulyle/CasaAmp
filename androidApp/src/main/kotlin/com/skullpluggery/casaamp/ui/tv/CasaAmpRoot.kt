@@ -51,6 +51,7 @@ import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.playback.defaultPlayOption
 import com.skullpluggery.casaamp.core.prefs.Preferences
+import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
@@ -76,6 +77,7 @@ import com.skullpluggery.casaamp.ui.common.HeroViewModel
 import com.skullpluggery.casaamp.ui.common.IdleConditions
 import com.skullpluggery.casaamp.ui.common.IdleWatch
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
+import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalTextFieldFocus
 import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
@@ -241,7 +243,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onT
         }
     }
     val reportTyping = remember(frame) { { typing: Boolean -> frame.typing = typing } }
-    CompositionLocalProvider(LocalFrame provides frame, LocalTextFieldFocus provides reportTyping) {
+    val providerNames by koinInject<ProvidersRepository>().names.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalFrame provides frame, LocalTextFieldFocus provides reportTyping, LocalProviderNames provides providerNames) {
         // The one backdrop behind every signed-in screen: the bar, frames and screens draw none of their own.
         Box(
             modifier = Modifier

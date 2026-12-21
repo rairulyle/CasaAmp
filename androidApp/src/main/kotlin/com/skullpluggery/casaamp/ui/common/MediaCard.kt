@@ -169,8 +169,12 @@ fun MediaShelf(
     titleAction: (@Composable () -> Unit)? = null,
     order: String? = null,
     rowModifier: Modifier = Modifier,
+    showsFocusedQuality: Boolean = false,
 ) {
     val memory = rememberFocusMemory()
+    var focusedItem by remember { mutableStateOf<MediaItem?>(null) }
+    val providers = LocalProviderNames.current
+    val quality = remember(focusedItem, providers) { focusedItem?.let { rowQualityOf(it, focused = true, providers) } }
     val restoreKey = memory.savedKey { key -> items.any { it.uri == key } } ?: items.firstOrNull()?.uri
     val density = LocalDensity.current
     val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }
@@ -185,12 +189,13 @@ fun MediaShelf(
         lastOrder = order
     }
     Column(modifier = modifier) {
-        if (titleAction == null) {
+        if (titleAction == null && quality == null) {
             ShelfTitle(title)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
                 ShelfTitle(title)
-                titleAction()
+                titleAction?.invoke()
+                quality?.let { QualityMark(it) }
             }
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
@@ -218,7 +223,18 @@ fun MediaShelf(
                             memory.opened(item.uri)
                             onItem(item)
                         },
-                        modifier = Modifier.width(cardWidth).then(memory.child(item.uri, restoreKey)),
+                        modifier = Modifier
+                            .width(cardWidth)
+                            .then(memory.child(item.uri, restoreKey))
+                            .then(
+                                if (showsFocusedQuality) {
+                                    Modifier.onFocusChanged {
+                                        if (it.hasFocus) focusedItem = item else if (focusedItem == item) focusedItem = null
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         secondLine = secondLine?.invoke(item),
                     )
                 }

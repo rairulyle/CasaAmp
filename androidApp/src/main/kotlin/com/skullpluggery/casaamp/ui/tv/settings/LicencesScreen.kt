@@ -1,6 +1,11 @@
 package com.skullpluggery.casaamp.ui.tv.settings
 
 import androidx.compose.foundation.background
+import com.skullpluggery.casaamp.ui.common.ReportScroll
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.annotation.RawRes
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
@@ -37,7 +42,6 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
-import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.scrollEdges
@@ -47,6 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val textMaxWidth = 960.dp
+private val actionMaxWidth = 560.dp
 private const val SCROLL_STEP_FRACTION = 0.6f
 
 /* Blank lines split the text into paragraphs, so the list composes only those on screen. */
@@ -54,53 +59,77 @@ internal fun paragraphsOf(text: String): List<String> =
     text.split(Regex("\n\\s*\n")).map { it.trimEnd() }.filter { it.isNotBlank() }
 
 @Composable
-fun LicencesRoute() {
+fun LicencesRoute(onOpenGpl: () -> Unit) {
+    TextPage(
+        title = stringResource(R.string.licences_title),
+        paragraphs = rememberParagraphs(R.raw.licences),
+        action = { modifier ->
+            SettingRow(label = stringResource(R.string.licences_gpl_title), value = null, onClick = onOpenGpl, modifier = modifier)
+        },
+    )
+}
+
+@Composable
+fun GplRoute() {
+    TextPage(title = stringResource(R.string.licences_gpl_title), paragraphs = rememberParagraphs(R.raw.gpl))
+}
+
+@Composable
+private fun rememberParagraphs(@RawRes text: Int): List<String> {
     val context = LocalContext.current
-    val paragraphs by produceState(emptyList<String>()) {
+    val paragraphs by produceState(emptyList<String>(), text) {
         value = withContext(Dispatchers.IO) {
-            paragraphsOf(context.resources.openRawResource(R.raw.licences).bufferedReader().use { it.readText() })
+            paragraphsOf(context.resources.openRawResource(text).bufferedReader().use { it.readText() })
         }
     }
-    LicencesScreen(paragraphs)
+    return paragraphs
 }
 
 /* Text has nothing to focus, so the list itself takes focus and Up and Down scroll it by most of a screen.
-   Up at the top is left to the frame, which moves focus to the top bar. */
+   Up at the top is left to the frame: to the action above the list, or to the top bar. */
 @Composable
-fun LicencesScreen(paragraphs: List<String>) {
+fun TextPage(title: String, paragraphs: List<String>, action: (@Composable (Modifier) -> Unit)? = null) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val motion = LocalEffects.current.motion
     ReportScroll(listState)
-    LazyColumn(
-        state = listState,
-        modifier = Modifier
-            .fillMaxSize()
-            .scrollEdges(CasaSpace.large, listState::bottomCut)
-            .onKeyEvent { event ->
-                val step = listState.layoutInfo.viewportSize.height * SCROLL_STEP_FRACTION
-                val distance = when (event.key) {
-                    Key.DirectionDown -> step.takeIf { listState.canScrollForward }
-                    Key.DirectionUp -> (-step).takeIf { listState.canScrollBackward }
-                    else -> null
-                } ?: return@onKeyEvent false
-                if (event.type == KeyEventType.KeyDown) scope.launch { listState.scrollStep(distance, motion) }
-                true
-            }
-            .focusable(),
-        contentPadding = PaddingValues(top = ScrollRoom, bottom = CasaSpace.edgeVertical),
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
-    ) {
-        item(key = "title") {
-            Text(text = stringResource(R.string.licences_title), style = CasaType.screenTitle, color = CasaTheme.colors.text)
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.padding(top = ScrollRoom, bottom = CasaSpace.medium),
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = title, style = CasaType.screenTitle, color = CasaTheme.colors.text)
+            action?.invoke(Modifier.widthIn(max = actionMaxWidth))
         }
-        items(paragraphs) { paragraph ->
-            Text(
-                text = paragraph,
-                style = CasaType.body,
-                color = CasaTheme.colors.textSecondary,
-                modifier = Modifier.widthIn(max = textMaxWidth),
-            )
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .scrollEdges(CasaSpace.large, listState::bottomCut)
+                .onKeyEvent { event ->
+                    val step = listState.layoutInfo.viewportSize.height * SCROLL_STEP_FRACTION
+                    val distance = when (event.key) {
+                        Key.DirectionDown -> step.takeIf { listState.canScrollForward }
+                        Key.DirectionUp -> (-step).takeIf { listState.canScrollBackward }
+                        else -> null
+                    } ?: return@onKeyEvent false
+                    if (event.type == KeyEventType.KeyDown) scope.launch { listState.scrollStep(distance, motion) }
+                    true
+                }
+                .focusable(),
+            contentPadding = PaddingValues(bottom = CasaSpace.edgeVertical),
+            verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+        ) {
+            items(paragraphs) { paragraph ->
+                Text(
+                    text = paragraph,
+                    style = CasaType.body,
+                    color = CasaTheme.colors.textSecondary,
+                    modifier = Modifier.widthIn(max = textMaxWidth),
+                )
+            }
         }
     }
 }
@@ -114,8 +143,9 @@ private fun LicencesPreview(spec: ThemeSpec) {
     CasaThemePreview(spec) {
         CasaAmpTheme {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-                LicencesScreen(
-                    paragraphsOf(
+                TextPage(
+                    title = stringResource(R.string.licences_title),
+                    paragraphs = paragraphsOf(
                         "CasaAmp\nCopyright (C) 2026\n\nThis program is free software.\n\n" +
                             "androidx.activity:activity:1.13.0\n  The Apache Software License, Version 2.0",
                     ),

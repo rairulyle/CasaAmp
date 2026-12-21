@@ -216,6 +216,7 @@ class DevLibrary {
             listOfNotNull(
                 album("3").art?.let { it.proxyId to Cover.POSTER },
                 artist("5").art?.let { it.proxyId to Cover.PORTRAIT },
+                artist("3").art?.let { it.proxyId to Cover.GROUP },
                 playlist("2").art?.let { it.proxyId to Cover.NIGHT },
                 album("12").art?.let { it.proxyId to Cover.LETTERING },
                 artist("7").art?.let { it.proxyId to Cover.WHITE },

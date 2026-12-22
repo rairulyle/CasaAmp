@@ -1,14 +1,67 @@
 package com.skullpluggery.casaamp.core.session
 
 import com.russhwolf.settings.Settings
+import com.skullpluggery.casaamp.core.api.maJson
+import kotlinx.serialization.Serializable
 
 /* `serverId` is the server the token belongs to: the token is only ever sent to a server reporting this id. */
-data class StoredSession(val baseUrl: String, val username: String, val token: String?, val serverId: String? = null)
+@Serializable
+data class StoredSession(
+    val baseUrl: String,
+    val username: String,
+    val token: String?,
+    val serverId: String? = null,
+    val displayName: String? = null,
+    val avatarUrl: String? = null,
+) {
+    val id: String get() = "${serverId?.ifBlank { null } ?: baseUrl}/$username"
+
+    // It holds the token: keep it out of any log or crash report.
+    override fun toString(): String = "StoredSession(redacted)"
+}
+
+/* One user on one server. A session stored before server ids were kept is known by its address instead. */
+private fun StoredSession.isSameAccount(other: StoredSession) = id == other.id ||
+    (username == other.username && baseUrl == other.baseUrl && (serverId.isNullOrBlank() || other.serverId.isNullOrBlank()))
+
+/* `activeId` is the account used last. `removed` fills in the sign-in screen once no account is active. */
+@Serializable
+data class StoredAccounts(
+    val accounts: List<StoredSession> = emptyList(),
+    val activeId: String? = null,
+    val removed: Prefill? = null,
+) {
+    val active: StoredSession? get() = find(activeId)
+    val prefill: Prefill? get() = active?.prefill ?: removed
+
+    fun find(id: String?): StoredSession? = accounts.firstOrNull { it.id == id }
+
+    fun activating(session: StoredSession): StoredAccounts {
+        val replaced = accounts.firstOrNull { it.isSameAccount(session) }
+        return StoredAccounts(
+            accounts = if (replaced == null) accounts + session else accounts.map { if (it === replaced) session else it },
+            activeId = session.id,
+        )
+    }
+
+    fun updating(old: StoredSession, new: StoredSession): StoredAccounts = copy(
+        accounts = accounts.map { if (it.id == old.id) new else it },
+        activeId = if (activeId == old.id) new.id else activeId,
+    )
+
+    fun without(session: StoredSession): StoredAccounts = StoredAccounts(
+        accounts = accounts.filterNot { it.id == session.id },
+        activeId = activeId.takeUnless { it == session.id },
+        removed = session.prefill,
+    )
+}
 
 interface SessionStore {
-    fun load(): StoredSession?
-    fun save(session: StoredSession)
+    fun load(): StoredAccounts
+    fun save(accounts: StoredAccounts)
 }
+
+private const val ACCOUNTS = "accounts"
 
 private const val BASE_URL = "base_url"
 private const val USERNAME = "username"
@@ -16,16 +69,22 @@ private const val TOKEN = "token"
 private const val SERVER_ID = "server_id"
 
 class SettingsSessionStore(private val settings: Settings) : SessionStore {
-    override fun load(): StoredSession? {
-        val baseUrl = settings.getStringOrNull(BASE_URL) ?: return null
-        val username = settings.getStringOrNull(USERNAME) ?: return null
-        return StoredSession(baseUrl, username, settings.getStringOrNull(TOKEN), settings.getStringOrNull(SERVER_ID))
+    override fun load(): StoredAccounts {
+        val stored = settings.getStringOrNull(ACCOUNTS) ?: return migrated()
+        return runCatching { maJson.decodeFromString(StoredAccounts.serializer(), stored) }.getOrDefault(StoredAccounts())
     }
 
-    override fun save(session: StoredSession) {
-        settings.putString(BASE_URL, session.baseUrl)
-        settings.putString(USERNAME, session.username)
-        session.token?.let { settings.putString(TOKEN, it) } ?: settings.remove(TOKEN)
-        session.serverId?.let { settings.putString(SERVER_ID, it) } ?: settings.remove(SERVER_ID)
+    override fun save(accounts: StoredAccounts) =
+        settings.putString(ACCOUNTS, maJson.encodeToString(StoredAccounts.serializer(), accounts))
+
+    /* Versions before the account switcher kept a single session, one key per field. */
+    private fun migrated(): StoredAccounts {
+        val baseUrl = settings.getStringOrNull(BASE_URL) ?: return StoredAccounts()
+        val username = settings.getStringOrNull(USERNAME) ?: return StoredAccounts()
+        val session = StoredSession(baseUrl, username, settings.getStringOrNull(TOKEN), settings.getStringOrNull(SERVER_ID))
+        return StoredAccounts(listOf(session), session.id).also { accounts ->
+            save(accounts)
+            listOf(BASE_URL, USERNAME, TOKEN, SERVER_ID).forEach(settings::remove)
+        }
     }
 }

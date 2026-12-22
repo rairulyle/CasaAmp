@@ -81,7 +81,7 @@ class LiveServerSmokeTest {
         val socket = step("sendspin connect") { KtorSocketFactory(http).open(ServerAddress.parse(url)!!.sendspinUrl) }
         try {
             step("sendspin auth send") {
-                socket.send("""{"type":"auth","token":"${store.load()!!.token}","client_id":"casaamp-smoke-test"}""")
+                socket.send("""{"type":"auth","token":"${store.load().active!!.token}","client_id":"casaamp-smoke-test"}""")
             }
             val first = step("sendspin auth reply") { withTimeout(10.seconds) { socket.incoming.first() } }
             assertEquals("auth_ok", maJson.parseToJsonElement(first).jsonObject["type"]!!.jsonPrimitive.content)

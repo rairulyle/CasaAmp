@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -56,6 +57,7 @@ fun isServerSupported(server: ServerInfo): Boolean {
     return server.schemaVersion >= MIN_SCHEMA_VERSION && comparison >= 0
 }
 
+@Serializable
 data class Prefill(val baseUrl: String, val username: String)
 
 sealed interface SessionState {
@@ -110,7 +112,7 @@ private class ChangeAddressFailure(val error: ChangeAddressError) : Exception()
 
 private fun failed(error: ChangeAddressError) = ChangeAddressResult.Failed(error)
 
-private val StoredSession.prefill get() = Prefill(baseUrl, username)
+internal val StoredSession.prefill get() = Prefill(baseUrl, username)
 
 /* A token can only be accepted by the server that issued it, which reports the same id at any address. */
 private fun isServer(serverId: String?, server: ServerInfo) = !serverId.isNullOrBlank() && server.serverId == serverId
@@ -147,7 +149,7 @@ class MaSession(
     }
 
     fun start() {
-        val stored = store.load()
+        val stored = store.load().active
         val address = stored?.takeIf { it.token != null }?.let { ServerAddress.parse(it.baseUrl) }
         if (stored == null || address == null) {
             _state.value = SessionState.SignedOut(stored?.prefill)
@@ -222,7 +224,7 @@ class MaSession(
         } catch (_: MaException) {
         } catch (_: NotConnectedException) {
         } finally {
-            withContext(NonCancellable) { lock.withLock { endSession(current.value ?: store.load()) } }
+            withContext(NonCancellable) { lock.withLock { endSession(current.value ?: store.load().active) } }
             if (holdsBusy) busy.unlock()
         }
     }
@@ -255,7 +257,7 @@ class MaSession(
             lock.withLock {
                 val connection = granted.connection
                 val session = StoredSession(address.baseUrl, granted.username, granted.token, connection.server.serverId)
-                store.save(session)
+                store.save(store.load().activating(session))
                 _state.value = if (granted.authenticated && client.state.value == connection) {
                     SessionState.Ready(connection.server, session.username, connection.seq, session.baseUrl)
                 } else {
@@ -325,7 +327,7 @@ class MaSession(
     private suspend fun abandon() = withContext(NonCancellable) {
         lock.withLock {
             client.disconnect()
-            _state.value = SessionState.SignedOut(store.load()?.prefill)
+            _state.value = SessionState.SignedOut(store.load().prefill)
         }
     }
 
@@ -354,7 +356,7 @@ class MaSession(
                 val signedIn = current.value === session
                 if (signedIn) {
                     val moved = session.copy(baseUrl = address.baseUrl)
-                    store.save(moved)
+                    store.save(store.load().updating(session, moved))
                     current.value = moved
                     _state.value = SessionState.Ready(connected.server, moved.username, connected.seq, moved.baseUrl)
                 }
@@ -433,7 +435,7 @@ class MaSession(
     private suspend fun learnServer(session: StoredSession, serverId: String) = lock.withLock {
         if (current.value === session && serverId.isNotBlank()) {
             val learned = session.copy(serverId = serverId)
-            store.save(learned)
+            store.save(store.load().updating(session, learned))
             current.value = learned
         }
     }
@@ -449,7 +451,7 @@ class MaSession(
     }
 
     private fun endSession(session: StoredSession?) {
-        session?.let { store.save(it.copy(token = null)) }
+        session?.let { store.save(store.load().updating(it, it.copy(token = null))) }
         current.value = null
         client.disconnect()
         _state.value = SessionState.SignedOut(session?.prefill)

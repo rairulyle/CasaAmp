@@ -18,7 +18,7 @@ internal const val LIBRARY = "library"
 internal const val IMAGE_PROVIDER = "dev_library"
 private const val STREAM_SERVER = "http://127.0.0.1:8097"
 
-internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int): JsonObject {
+internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int, canGroupWith: List<String>): JsonObject {
     val item = queue.current
     val state = if (player.available) queue.state else State.IDLE
     val active = player.available && item != null && state != State.IDLE
@@ -50,7 +50,7 @@ internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int): JsonOb
         putJsonArray("group_members") { player.groupMembers.forEach(::add) }
         putJsonArray("group_childs") { player.groupMembers.forEach(::add) }
         putJsonArray("static_group_members") {}
-        putJsonArray("can_group_with") { player.canGroupWith.forEach(::add) }
+        putJsonArray("can_group_with") { canGroupWith.forEach(::add) }
         put("synced_to", player.syncedTo)
         put("active_sound_mode", JsonNull)
         putJsonArray("sound_mode_list") {}

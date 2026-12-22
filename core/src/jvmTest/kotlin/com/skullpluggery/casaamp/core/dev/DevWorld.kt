@@ -29,7 +29,7 @@ internal class Speaker(
     val available: Boolean = true,
     val hideInUi: Boolean = false,
     val private: Boolean = false,
-    val canGroupWith: List<String> = emptyList(),
+    val groupsWith: List<String> = emptyList(),
     val features: List<String> = speakerFeatures,
     var volume: Int,
 ) {
@@ -60,10 +60,10 @@ class DevWorld(
     val library = DevLibrary()
 
     private val speakers = listOf(
-        Speaker(LIVING_ROOM, "Living Room", canGroupWith = listOf(SPEAKERS_PROVIDER), volume = 35),
-        Speaker(KITCHEN, "Kitchen", canGroupWith = listOf(LIVING_ROOM, BEDROOM), volume = 20),
-        Speaker(BEDROOM, "Bedroom", canGroupWith = listOf(SPEAKERS_PROVIDER), volume = 15),
-        Speaker(OFFICE, "Office", available = false, canGroupWith = listOf(SPEAKERS_PROVIDER), volume = 40),
+        Speaker(LIVING_ROOM, "Living Room", groupsWith = listOf(SPEAKERS_PROVIDER), volume = 35),
+        Speaker(KITCHEN, "Kitchen", groupsWith = listOf(LIVING_ROOM, BEDROOM), volume = 20),
+        Speaker(BEDROOM, "Bedroom", groupsWith = listOf(SPEAKERS_PROVIDER), volume = 15),
+        Speaker(OFFICE, "Office", available = false, groupsWith = listOf(SPEAKERS_PROVIDER), volume = 40),
         Speaker(GARAGE, "Garage Subwoofer", hideInUi = true, volume = 50),
         Speaker(WEB_PLAYER, "Lobby Web Player", provider = WEB_PROVIDER, hideInUi = true, private = true, features = webFeatures, volume = 100),
         Speaker(SHOWN_WEB_PLAYER, "Study Web Player", provider = WEB_PROVIDER, private = true, features = webFeatures, volume = 60),
@@ -305,34 +305,26 @@ class DevWorld(
         clear(source)
     }
 
+    /* Like the real server, a speaker that cannot join is left out with only a warning in the server's log, so the
+       command still succeeds; a speaker that plays along elsewhere leaves that group first. */
     fun setMembers(targetId: String, add: List<String>, remove: List<String>) = synchronized(lock) {
         val target = usable(targetId)
-        if ("set_members" !in target.features) throw DevError(9, "Player ${target.name} does not support grouping")
+        if ("set_members" !in target.features) throw DevError(9, "Player ${target.name} does not support group commands")
+        val before = speakers.values.associateWith(::canGroupWith)
         val touched = linkedSetOf(target)
-        add.filter { it != targetId }.map(::usable).forEach { child ->
-            if (child.playerId !in target.canGroupWith && child.provider !in target.canGroupWith) {
-                throw DevError(9, "Player ${child.name} can not be grouped with ${target.name}")
-            }
-            child.syncedTo?.let { speakers.getValue(it) }?.let { old ->
-                leave(old, child)
-                touched += old
-            }
-            speakers.values.filter { it.syncedTo == child.playerId }.forEach { follower ->
-                follower.syncedTo = null
-                touched += follower
-            }
-            child.groupMembers = emptyList()
+        target.syncedTo?.let { touched += leave(speakers.getValue(it), target) }
+        val joining = canGroupWith(target)
+        add.filter { it in joining }.map(speakers::getValue).filter { it.syncedTo != targetId }.forEach { child ->
+            child.syncedTo?.let { touched += leave(speakers.getValue(it), child) }
+            speakers.values.filter { it.syncedTo == child.playerId }.forEach { touched += leave(child, it) }
             queues.getValue(child.playerId).takeIf { it.state == State.PLAYING }?.let(::pause)
-            child.syncedTo = target.playerId
+            child.syncedTo = targetId
             touched += child
         }
-        remove.mapNotNull(speakers::get).filter { it.syncedTo == target.playerId }.forEach { child ->
-            child.syncedTo = null
-            touched += child
-        }
-        val members = speakers.values.filter { it.syncedTo == target.playerId }.map { it.playerId }
-        target.groupMembers = if (members.isEmpty()) emptyList() else listOf(target.playerId) + members
-        touched.forEach(::playerUpdated)
+        remove.mapNotNull(speakers::get).filter { it.syncedTo == targetId }.forEach { touched += leave(target, it) }
+        target.groupMembers = groupOf(target)
+        val regrouped = speakers.values.filter { canGroupWith(it) != before.getValue(it) }
+        (touched + regrouped).forEach(::playerUpdated)
     }
 
     fun volumeSet(playerId: String, level: Int) = synchronized(lock) {
@@ -354,11 +346,28 @@ class DevWorld(
         if (queue.state == State.PLAYING) pause(queue) else play(queue)
     }
 
-    private fun leave(leader: Speaker, child: Speaker) {
+    private fun leave(leader: Speaker, child: Speaker): List<Speaker> {
         child.syncedTo = null
-        val members = speakers.values.filter { it.syncedTo == leader.playerId }.map { it.playerId }
-        leader.groupMembers = if (members.isEmpty()) emptyList() else listOf(leader.playerId) + members
+        leader.groupMembers = groupOf(leader)
+        return listOf(leader, child)
     }
+
+    private fun groupOf(leader: Speaker): List<String> {
+        val members = speakers.values.filter { it.syncedTo == leader.playerId }.map { it.playerId }
+        return if (members.isEmpty()) emptyList() else listOf(leader.playerId) + members
+    }
+
+    /* The real server names whole players here, never a provider, and none at all for a speaker that plays along
+       with another; it leaves out the leader of a group that is playing or paused. */
+    private fun canGroupWith(player: Speaker): List<String> =
+        if (player.syncedTo != null) {
+            emptyList()
+        } else {
+            speakers.values
+                .filter { it !== player && it.available && (it.playerId in player.groupsWith || it.provider in player.groupsWith) }
+                .filterNot { it.groupMembers.isNotEmpty() && queues.getValue(it.playerId).state != State.IDLE }
+                .map { it.playerId }
+        }
 
     private fun usable(playerId: String): Speaker {
         val player = speakers[playerId] ?: throw DevError(10, "Player $playerId is not available")
@@ -442,7 +451,7 @@ class DevWorld(
 
     private fun playerUpdated(player: Speaker) = event("player_updated", player.playerId, playerJson(player))
 
-    private fun playerJson(player: Speaker) = playerJson(player, queues.getValue(player.activeSource), groupVolume(player))
+    private fun playerJson(player: Speaker) = playerJson(player, queues.getValue(player.activeSource), groupVolume(player), canGroupWith(player))
 
     private fun queueJson(queue: Queue) = queueJson(queue, speakers.getValue(queue.queueId))
 

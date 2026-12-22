@@ -30,13 +30,13 @@ All names are invented.
 
 | Speaker | State |
 |---|---|
-| Living Room | playing item 4 of 14 |
+| Living Room | playing item 4 of 14; can group with Kitchen and Bedroom |
 | Kitchen | idle, empty queue (or the big queue); can group with Living Room and Bedroom |
-| Bedroom | paused at 12 s in item 2 of 6 |
+| Bedroom | paused at 12 s in item 2 of 6; can group with Living Room and Kitchen |
 | Office | unavailable |
 | Garage Subwoofer | `hide_in_ui`, so the app does not list it |
 | Lobby Web Player | `private` and `hide_in_ui`, so the app does not list it |
-| Study Web Player | `private` but not hidden, so the app lists it |
+| Study Web Player | `private` but not hidden, so the app lists it; cannot group with any speaker |
 
 The queues hold library tracks. Tracks are 25 to 40 s long, so track changes can be watched. The one exception is track 16, Bedroom's current item: it is 4 minutes long, with dense synced lyrics, for watching the lyrics scroll.
 
@@ -110,7 +110,7 @@ Radio stations stream MP3 at 128 kbps from RadioBrowser (−50). Albums list the
 - `music/search` (`search_query`, `media_types`, `limit` per type, default 25): case-insensitive substring match on names, full items, every result key present; a blank query finds nothing.
 - The events the real server sends for those: `player_updated` (whole player), `queue_updated` (whole queue), `queue_items_updated` followed by `queue_updated`, `queue_time_updated` (bare float) on start, seek and skip. Events only flow after `auth`.
 - The full wire shapes of players, queues and items, including the legacy alias keys (`state`, `group_childs`, `display_name`, `hide_player_in_ui`, `extra_data`).
-- Grouping: the leader's `group_members` lists its own id first; a member's `synced_to` is the leader and its `active_source` is the leader's queue.
+- Grouping: the leader's `group_members` lists its own id first; a member's `synced_to` is the leader and its `active_source` is the leader's queue. `can_group_with` names players: none for a member, and never the leader of a group that is playing or paused. A speaker already in another group leaves that one first. A speaker that cannot join is left out of `set_members` without an error, as on the real server; only a target without the `set_members` feature gets 9. To see the Speakers panel's pending state, start with `CASAAMP_DEV_EVENT_DELAY_MS=4000`; with `15000` a change is not confirmed in time and fails.
 - Transfer moves the items, position and playing state to the target queue and clears the source.
 - Position: a playing queue's `elapsed_time_last_updated` is when it started; it moves to the next item when the current one's duration has passed.
 - `metadata/get_track_lyrics` (`track` the whole track object, answered by its `item_id`) as a 2-element array `[plain, lrc]`; lyrics in `metadata.lyrics` and `metadata.lrc_lyrics` of full tracks.
@@ -122,7 +122,7 @@ Radio stations stream MP3 at 128 kbps from RadioBrowser (−50). Albums list the
 
 - Audio. Nothing plays; time just passes.
 - Every command not listed above (they get error 12), including favourites, playlist editing, browse, podcasts and audiobooks. Playing something does not change Recently played.
-- Group volume commands, sleep timers, player options, Sendspin.
+- Group players (sync groups and universal groups), a leader handing its group over when it leaves, group volume commands, sleep timers, player options, Sendspin.
 - The lyrics lookup's normalising (LRC text found in the plain field is not moved to `lrc`).
 - Token expiry. Any token the dev server issued is accepted after a restart (with the same token epoch) until it is revoked, and revocations are forgotten on restart.
 - Partial replies for anything but `playlist_tracks`, the outbound queue limit and the 25 s heartbeat timing beyond Ktor's own pings.

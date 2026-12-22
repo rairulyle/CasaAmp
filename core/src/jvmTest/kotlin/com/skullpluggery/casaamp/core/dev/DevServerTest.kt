@@ -32,6 +32,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.PlaybackState
+import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.model.StreamDetails
@@ -247,6 +248,28 @@ class DevServerTest {
             list.any { it.playerId == DevWorld.KITCHEN && it.syncedTo == null }
         }
         assertEquals(emptyList(), ungrouped.single { it.playerId == DevWorld.LIVING_ROOM }.groupMembers)
+    }
+
+    @Test
+    fun aSpeakerThatPlaysAlongCanGroupWithNoneAndMovesBetweenGroups() = devTest {
+        signIn()
+        players.setMembers(DevWorld.LIVING_ROOM, add = listOf(DevWorld.KITCHEN))
+        players.awaitPlayer(DevWorld.KITCHEN) { it.syncedTo == DevWorld.LIVING_ROOM && it.canGroupWith.isEmpty() }
+        players.awaitPlayer(DevWorld.BEDROOM) { it.canGroupWith == listOf(DevWorld.KITCHEN, DevWorld.GARAGE) }
+        players.setMembers(DevWorld.BEDROOM, add = listOf(DevWorld.KITCHEN))
+        players.awaitPlayer(DevWorld.KITCHEN) { it.syncedTo == DevWorld.BEDROOM }
+        players.awaitPlayer(DevWorld.LIVING_ROOM) { it.groupMembers.isEmpty() && it.canGroupWith == listOf(DevWorld.KITCHEN, DevWorld.GARAGE) }
+        players.setMembers(DevWorld.BEDROOM, remove = listOf(DevWorld.KITCHEN))
+        players.awaitPlayer(DevWorld.KITCHEN) { it.syncedTo == null && it.canGroupWith == listOf(DevWorld.LIVING_ROOM, DevWorld.BEDROOM) }
+    }
+
+    @Test
+    fun aSpeakerThatCannotJoinIsLeftOutWithoutAnError() = devTest {
+        signIn()
+        players.setMembers(DevWorld.LIVING_ROOM, add = listOf(DevWorld.OFFICE, DevWorld.SHOWN_WEB_PLAYER, DevWorld.BEDROOM))
+        val leader = players.awaitPlayer(DevWorld.LIVING_ROOM) { it.groupMembers.isNotEmpty() }
+        assertEquals(listOf(DevWorld.LIVING_ROOM, DevWorld.BEDROOM), leader.groupMembers)
+        assertEquals(9, errorCodeOf { players.setMembers(DevWorld.SHOWN_WEB_PLAYER, add = listOf(DevWorld.KITCHEN)) })
     }
 
     @Test
@@ -1128,6 +1151,9 @@ class DevServerTest {
         }
         fail("expected an error reply")
     }
+
+    private suspend fun PlayersRepository.awaitPlayer(playerId: String, predicate: (Player) -> Boolean): Player =
+        players.awaitFirst { list -> list.any { it.playerId == playerId && predicate(it) } }.single { it.playerId == playerId }
 
     private suspend fun <T> Flow<T>.awaitFirst(predicate: (T) -> Boolean): T = first(predicate)
 

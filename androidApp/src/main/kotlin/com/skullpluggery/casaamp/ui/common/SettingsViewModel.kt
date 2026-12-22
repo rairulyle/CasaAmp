@@ -80,6 +80,10 @@ class SettingsViewModel(
 
     fun setReduceEffects(on: Boolean) = preferences.setReduceEffects(on)
 
+    val autoSignIn: StateFlow<Boolean> = preferences.autoSignIn
+
+    fun setAutoSignIn(on: Boolean) = preferences.setAutoSignIn(on)
+
     fun rename(name: String): Boolean = renameSpeaker(name)
 
     fun changeAddress(input: String) {

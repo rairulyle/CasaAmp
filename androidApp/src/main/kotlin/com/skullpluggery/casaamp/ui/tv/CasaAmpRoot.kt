@@ -541,6 +541,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
     val showLyrics by viewModel.showLyrics.collectAsStateWithLifecycle()
     val reduceEffects by viewModel.reduceEffects.collectAsStateWithLifecycle()
     val matchOutput by viewModel.matchOutput.collectAsStateWithLifecycle()
+    val autoSignIn by viewModel.autoSignIn.collectAsStateWithLifecycle()
     val actions = remember(viewModel) {
         SettingsActions(
             signOut = viewModel::signOut,
@@ -553,6 +554,8 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
             setShowLyrics = viewModel::setShowLyrics,
             setReduceEffects = viewModel::setReduceEffects,
             setMatchOutput = viewModel::setMatchOutput,
+            switchAccount = { onNavigate(Destination.Accounts) },
+            setAutoSignIn = viewModel::setAutoSignIn,
             openLicences = { onNavigate(Destination.Licences) },
         )
     }
@@ -570,6 +573,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
             showLyrics = showLyrics,
             reduceEffects = reduceEffects,
             matchOutput = matchOutput,
+            autoSignIn = autoSignIn,
             appVersion = BuildConfig.VERSION_NAME,
         ),
         actions = actions,

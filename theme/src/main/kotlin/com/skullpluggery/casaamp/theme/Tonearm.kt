@@ -55,7 +55,7 @@ private const val ARM_UNIT = RECORD_RADIUS / 0.703f
 private const val ARM_LENGTH = 0.876f
 private const val HEAD_BEND = 27f
 private const val STYLUS_ALONG = 0.145f
-internal const val ARM_REST_DEGREES = 87f
+internal const val ARM_REST_DEGREES = 86f
 
 /* Where the stylus runs, as fractions of the record's radius: the lead-in at the start of a track, the last groove, short of the label, at its end. */
 internal const val OUTER_GROOVE = 0.92f
@@ -68,14 +68,13 @@ private const val ARM_SWING_MILLIS = 900
 private const val ARM_SHADOW_ALPHA = 0.42f
 internal val armShadowOffset = Offset(0.01f, 0.018f)
 
-internal val armBaseBounds = Rect(
-    left = armPivot.x - 0.11f * ARM_UNIT,
-    top = armPivot.y - 0.105f * ARM_UNIT,
-    right = armPivot.x + 0.09f * ARM_UNIT,
-    bottom = armPivot.y + 0.275f * ARM_UNIT,
-)
-internal val armRestCentre = armPivot + unit(ARM_REST_DEGREES) * (0.75f * ARM_LENGTH * ARM_UNIT)
-internal const val ARM_REST_RADIUS = 0.03f
+/* The parts beside the arm stand clear of the platter's rim. The armrest is on the resting tube's line, so the arm parks in it. */
+internal const val ARM_BASE_RADIUS = 0.088f
+internal val armRestCentre = armPivot + unit(ARM_REST_DEGREES) * 0.17f
+internal const val ARM_REST_RADIUS = 0.024f
+internal val cueLeverPivot = Offset(0.85f, 0.165f)
+internal val cueLeverTip = Offset(0.863f, 0.268f)
+internal const val CUE_LEVER_RADIUS = 0.013f
 
 private fun rad(degrees: Float) = Math.toRadians(degrees.toDouble()).toFloat()
 private fun deg(radians: Float) = Math.toDegrees(radians.toDouble()).toFloat()
@@ -204,44 +203,80 @@ private val capFinish = Finish(Color(0xFF303135), Color(0xFF1B1C1E), Color(0xFF0
 private val shellFinish = Finish(Color(0xFFD6D8DB), Color(0xFF8B8E93), Color(0xFF55585C))
 private val cartridgeFinish = Finish(Color(0xFF2E2F33), Color(0xFF141416), Color(0xFF070708))
 
-/* The slab the arm stands on and the rest it lies on when stopped, drawn with the turntable, under the record. */
+/* What the arm needs around it, drawn with the turntable, under the record. */
 internal fun DrawScope.drawArmMount(look: TurntableLook) {
+    drawArmBase(look)
+    drawCueLever(look)
+    drawArmRest(look)
+}
+
+private fun DrawScope.drawArmBase(look: TurntableLook) {
     val h = size.height
-    val base = armBaseBounds.inHeights(h)
-    val round = base.width / 2
-    (1..5).forEach { step ->
-        val grow = h * 0.004f * step
-        drawRoundRect(
-            color = look.shadow.copy(alpha = 0.075f),
-            topLeft = Offset(base.left - grow + h * 0.005f, base.top - grow + h * 0.01f),
-            size = Size(base.width + grow * 2, base.height + grow * 2),
-            cornerRadius = CornerRadius(round + grow),
-        )
-    }
-    drawRoundRect(
-        brush = Brush.linearGradient(listOf(look.plinth, look.plinthShade, mix(look.plinthShade, look.shadow, 0.4f)), start = base.topLeft, end = base.bottomRight),
-        topLeft = base.topLeft,
-        size = base.size,
-        cornerRadius = CornerRadius(round),
+    val centre = armPivot * h
+    val r = ARM_BASE_RADIUS * h
+    (1..5).forEach { step -> drawCircle(look.shadow.copy(alpha = 0.075f), r + h * 0.003f * step, centre + Offset(h * 0.004f, h * 0.008f)) }
+    drawCircle(
+        brush = Brush.linearGradient(listOf(look.plinthLit, look.plinthShade, mix(look.plinthShade, look.shadow, 0.4f)), start = centre - Offset(r, r), end = centre + Offset(r, r)),
+        radius = r,
+        center = centre,
     )
     val hair = max(1f, h * 0.0016f)
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            listOf(look.edge.copy(alpha = 0.14f), look.edge.copy(alpha = 0.03f), Color.Transparent),
-            start = base.topLeft,
-            end = Offset(base.right, base.top + base.height * 0.6f),
-        ),
-        topLeft = base.topLeft + Offset(hair / 2, hair / 2),
-        size = Size(base.width - hair, base.height - hair),
-        cornerRadius = CornerRadius(round),
-        style = Stroke(hair),
-    )
-    val rest = armRestCentre * h
+    listOf(r - hair / 2 to 0.2f, r * 0.88f to 0.09f).forEach { (ring, alpha) ->
+        drawCircle(
+            brush = Brush.linearGradient(listOf(look.edge.copy(alpha = alpha), Color.Transparent), start = centre - Offset(r, r), end = centre + Offset(r, r)),
+            radius = ring,
+            center = centre,
+            style = Stroke(hair),
+        )
+    }
+}
+
+private fun DrawScope.drawCueLever(look: TurntableLook) {
+    val h = size.height
+    val from = cueLeverPivot * h
+    val to = cueLeverTip * h
+    val r = CUE_LEVER_RADIUS * h
+    val thick = r * 0.55f
+    val grip = from + (to - from) * 0.72f
+    val shadow = Offset(h * 0.004f, h * 0.007f)
+    drawLine(look.shadow.copy(alpha = 0.4f), from + shadow, to + shadow, strokeWidth = thick * 1.6f, cap = StrokeCap.Round)
+    drawCircle(look.shadow.copy(alpha = 0.4f), r, from + shadow)
+    drawLine(Brush.horizontalGradient(listOf(metalLit, metalShade), startX = from.x - thick / 2, endX = to.x + thick / 2), from, grip, strokeWidth = thick)
+    drawLine(matte.side, grip, to, strokeWidth = thick * 1.6f, cap = StrokeCap.Round)
+    drawMatteDisc(from, r)
+}
+
+private fun DrawScope.drawMatteDisc(centre: Offset, radius: Float) {
+    drawCircle(Brush.linearGradient(listOf(matte.faceLit, matte.faceShade), start = centre - Offset(radius, radius), end = centre + Offset(radius, radius)), radius, centre)
+    drawCircle(Color.White.copy(alpha = 0.16f), radius, centre, style = Stroke(max(1f, size.height * 0.0014f)))
+}
+
+/* A post with a cradle open towards the viewer, its two arms on either side of the resting tube, and its clamp swung open. */
+private fun DrawScope.drawArmRest(look: TurntableLook) {
+    val h = size.height
+    val centre = armRestCentre * h
     val r = ARM_REST_RADIUS * h
-    drawCircle(look.shadow.copy(alpha = 0.5f), r * 1.1f, rest + Offset(r * 0.15f, r * 0.3f))
-    drawCircle(Brush.linearGradient(listOf(metalLit, metalMid, metalShade), start = rest - Offset(r, r), end = rest + Offset(r, r)), r, rest)
-    val cradle = unit(ARM_REST_DEGREES) * (r * 0.75f)
-    drawLine(look.shadow, rest - cradle, rest + cradle, strokeWidth = r * 0.5f, cap = StrokeCap.Round)
+    val inside = tube.bottom * ARM_UNIT * h + h * 0.0015f
+    val wall = r * 0.3f
+    val long = r * 1.1f
+    val shadow = Offset(h * 0.004f, h * 0.007f)
+    drawCircle(look.shadow.copy(alpha = 0.5f), r * 1.08f, centre + shadow)
+    drawMatteDisc(centre, r)
+    withTransform({
+        translate(centre.x, centre.y)
+        rotate(ARM_REST_DEGREES, Offset.Zero)
+    }) {
+        drawRect(Brush.verticalGradient(listOf(metalShade, matte.faceLit), startY = -inside, endY = inside), Offset(-long / 2, -inside), Size(long, inside * 2))
+        listOf(-inside - wall, inside).forEach { across ->
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(metalLit, metalMid, metalShade), startY = across, endY = across + wall),
+                topLeft = Offset(-long / 2, across),
+                size = Size(long, wall),
+                cornerRadius = CornerRadius(wall / 2),
+            )
+        }
+        drawLine(metalMid, Offset(0f, -inside - wall / 2), Offset(long * 0.35f, -inside - wall - r * 0.7f), strokeWidth = wall * 0.7f, cap = StrokeCap.Round)
+    }
 }
 
 /* The arm at rest, from its counterweight to its cartridge; `silhouette` draws only its shape, for its shadow. */
@@ -311,7 +346,7 @@ private fun DrawScope.drawTonearm(look: TurntableLook, silhouette: Boolean) {
 private fun DrawScope.drawCartridge(look: TurntableLook, u: Float, silhouette: Boolean, hair: Float) {
     box(cartridge, u, corner = 0.006f, depth = if (silhouette) 0f else 0.007f * u, cartridgeFinish, silhouette, hair)
     if (silhouette) return
-    drawRect(look.pilot, topLeft = Offset((headshell.right + 0.008f) * u, (cartridge.top + 0.007f) * u), size = Size(0.01f * u, (cartridge.bottom - cartridge.top - 0.014f) * u))
+    drawRect(look.stripe, topLeft = Offset((headshell.right + 0.008f) * u, (cartridge.top + 0.007f) * u), size = Size(0.01f * u, (cartridge.bottom - cartridge.top - 0.014f) * u))
     val guard = Rect(
         left = (STYLUS_ALONG - 0.01f) * u,
         top = -0.014f * u,

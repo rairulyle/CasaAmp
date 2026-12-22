@@ -2,6 +2,8 @@ package com.skullpluggery.casaamp.core.players
 
 import com.skullpluggery.casaamp.core.api.Incoming
 import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.followSnapshot
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.Player
@@ -25,7 +27,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlin.time.Duration.Companion.seconds
@@ -103,6 +107,15 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
                 putJsonArray("player_ids_to_remove") { remove.forEach(::add) }
             },
         )
+    }
+
+    /* The server does not register a disabled player at all, so only its settings say that it is one. */
+    suspend fun isDisabled(playerId: String): Boolean = try {
+        (client.call("config/players/get", playerArgs(playerId)) as? JsonObject)?.get("enabled")?.jsonPrimitive?.booleanOrNull == false
+    } catch (_: MaException) {
+        false
+    } catch (_: NotConnectedException) {
+        false
     }
 
     suspend fun refresh() {

@@ -866,6 +866,31 @@ class SelectedSpeakerTest {
         assertEquals(listOf(OWN_ID, "kitchen", "living", "patio"), rows.map { it.player.playerId })
     }
 
+    @Test fun ownPlayerDisabledOnTheServerIsKnownAsDisabled() = runTest {
+        var enabled = false
+        server.on("config/players/get") { args ->
+            assertEquals(OWN_ID, args!!["player_id"]!!.jsonPrimitive.content)
+            Reply.Ok(buildJsonObject { put("enabled", enabled) })
+        }
+        val speaker = stack(ownSettings()).speaker
+        assertTrue(speaker.ownDisabled.value)
+
+        enabled = true
+        event("player_added", OWN_ID, OWN_TV)
+        assertFalse(speaker.ownDisabled.value)
+
+        enabled = false
+        event("player_removed", OWN_ID, "null")
+        assertTrue(speaker.ownDisabled.value)
+    }
+
+    @Test fun ownPlayerIsNotDisabledWhenTheServerWillNotSay() = runTest {
+        assertFalse(stack(ownSettings()).speaker.ownDisabled.value)
+        playersJson = PLAYERS_WITH_OWN
+        server.on("config/players/get") { Reply.Ok(buildJsonObject { put("enabled", false) }) }
+        assertFalse(stack(ownSettings()).speaker.ownDisabled.value)
+    }
+
     @Test fun ownPlayerNotReturnedByServerIsNotListed() = runTest {
         val speaker = stack(ownSettings()).speaker
         advanceTimeBy(8_001); runCurrent()

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -93,6 +94,13 @@ class SelectedSpeaker(
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     val speakersLoaded: StateFlow<Boolean> = players.loaded
+
+    val ownDisabled: StateFlow<Boolean> =
+        combine(session.state, ownPlayerId, players.players) { state, ownId, all ->
+            ownId.takeIf { state is SessionState.Ready && all.none { player -> player.playerId == it } }
+        }.distinctUntilChanged()
+            .mapLatest { ownId -> ownId != null && players.isDisabled(ownId) }
+            .stateIn(scope, SharingStarted.Eagerly, false)
 
     private val readyGrace: Flow<Boolean> = session.state.map { it is SessionState.Ready }
         .distinctUntilChanged()

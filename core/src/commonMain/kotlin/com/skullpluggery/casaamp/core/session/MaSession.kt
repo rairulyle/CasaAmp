@@ -276,27 +276,47 @@ class MaSession(
     }
 
     /* Removes the account in use. A sign-out never waits for a sign-in, but it ends a running address change first,
-       so the change reverts to the old server and the logout revokes the token where it is valid. */
-    suspend fun signOut() = interrupting { change ->
-        try {
-            withTimeoutOrNull(revokeTimeout) {
-                if (change != null) {
-                    change.cancelAndJoin()
-                    authenticatedConnection().first()
+       so the change reverts to the old server and the logout revokes the token where it is valid. With the change
+       ended another account can be switched to before the logout is sent: that session is then left alone, and the
+       token is revoked on a connection of its own. */
+    suspend fun signOut() {
+        val account = current.value ?: return lock.withLock { endSession(store.load().prefill) }
+        var switched = false
+        interrupting { change ->
+            try {
+                withTimeoutOrNull(revokeTimeout) {
+                    change?.cancelAndJoin()
+                    val connection = if (change == null) client.state.value as? ConnectionState.Connected else connectionOf(account)
+                    if (connection != null) client.call("auth/logout", baseUrl = account.baseUrl, on = connection)
                 }
-                current.value?.let { client.call("auth/logout", baseUrl = it.baseUrl) }
-            }
-        } catch (_: MaException) {
-        } catch (_: NotConnectedException) {
-        } finally {
-            withContext(NonCancellable) {
-                lock.withLock {
-                    current.value?.let { save(store.load().without(it)) }
-                    endSession(store.load().prefill)
+            } catch (_: MaException) {
+            } catch (_: NotConnectedException) {
+            } finally {
+                withContext(NonCancellable) {
+                    lock.withLock {
+                        val running = current.value?.takeIf { isInUse(account) }
+                        switched = running == null
+                        val left = store.load().without(running ?: account)
+                        save(left)
+                        if (!switched) endSession(left.prefill)
+                    }
                 }
             }
         }
+        if (switched) revoke(account)
     }
+
+    private fun isInUse(account: StoredSession) = current.value?.isSameAccount(account) == true
+
+    /* The connection `account` is signed in on, once it is; null when another account took its place. */
+    private suspend fun connectionOf(account: StoredSession): ConnectionState.Connected? =
+        combine(state, client.state, current) { session, connection, _ -> session to connection }
+            .first { (session, connection) -> !isInUse(account) || isReadyOn(session, connection) }
+            .let { (_, connection) -> (connection as? ConnectionState.Connected)?.takeIf { isInUse(account) } }
+
+    private fun isReadyOn(session: SessionState, connection: ConnectionState) =
+        connection is ConnectionState.Connected && session is SessionState.Ready &&
+            session.seq == connection.seq && session.baseUrl == connection.baseUrl
 
     /* Ends the running session without revoking its token, for signing in to another account: to the signed-out
        account `accountId`, or to a new one, which is offered the address last used. */
@@ -356,11 +376,6 @@ class MaSession(
             if (holdsBusy) busy.unlock()
         }
     }
-
-    private fun authenticatedConnection() = combine(state, client.state) { session, connection ->
-        connection is ConnectionState.Connected && session is SessionState.Ready &&
-            session.seq == connection.seq && session.baseUrl == connection.baseUrl
-    }.filter { it }
 
     private suspend fun changeAddressTo(input: String): ChangeAddressResult {
         val session = lock.withLock { current.value } ?: return failed(ChangeAddressError.NOT_SIGNED_IN)
@@ -546,13 +561,10 @@ class MaSession(
             connection !is ConnectionState.Connected ->
                 publish(session) { SessionState.Connecting(session.baseUrl, session.username, lastServer()) }
             connection.baseUrl != session.baseUrl -> Unit
-            isReadyOn(connection) -> Unit
+            isReadyOn(_state.value, connection) -> Unit
             else -> authenticate(connection, session)
         }
     }
-
-    private fun isReadyOn(connection: ConnectionState.Connected) =
-        (_state.value as? SessionState.Ready)?.let { it.seq == connection.seq && it.baseUrl == connection.baseUrl } == true
 
     private suspend fun authenticate(connection: ConnectionState.Connected, session: StoredSession) {
         if (!session.mayGoTo(connection.server)) {

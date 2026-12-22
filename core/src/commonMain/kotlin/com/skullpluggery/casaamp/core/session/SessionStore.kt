@@ -21,7 +21,7 @@ data class StoredSession(
 }
 
 /* One user on one server. A session stored before server ids were kept is known by its address instead. */
-private fun StoredSession.isSameAccount(other: StoredSession) = id == other.id ||
+internal fun StoredSession.isSameAccount(other: StoredSession) = id == other.id ||
     (username == other.username && baseUrl == other.baseUrl && (serverId.isNullOrBlank() || other.serverId.isNullOrBlank()))
 
 /* `activeId` is the account used last. `removed` fills in the sign-in screen once no account is active. */

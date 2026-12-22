@@ -24,10 +24,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -89,6 +92,13 @@ fun StateFlow<SessionState>.newConnections(): Flow<Int> {
     val current = (value as? SessionState.Ready)?.seq
     return mapNotNull { (it as? SessionState.Ready)?.seq }.distinctUntilChanged().filter { it != current }
 }
+
+/* When what one account showed must be forgotten. A slow collector can miss the signed out a switch passes
+   through, but not that another account is active. */
+fun accountEnds(state: Flow<SessionState>, accounts: Flow<List<Account>>): Flow<Unit> = merge(
+    state.map { it is SessionState.SignedOut }.distinctUntilChanged().filter { it },
+    accounts.map { listed -> listed.firstOrNull { it.active }?.id }.distinctUntilChanged().drop(1),
+).map {}
 
 val SessionState.baseUrl: String
     get() = when (this) {

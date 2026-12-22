@@ -35,7 +35,7 @@ private fun nowPlaying(
     queueItemCount = 12,
     title = title,
     artist = "Aurora",
-    subtitle = "Aurora · Skies",
+    album = "Skies",
     baseUrl = "https://music.example.com",
     image = MediaImage(path = "cover.jpg", provider = "library", proxyId = "abc123"),
     imageUrl = null,
@@ -44,6 +44,8 @@ private fun nowPlaying(
     canSeek = canSeek,
     hasQueue = hasQueue,
     trackRef = null,
+    artistPage = null,
+    albumPage = null,
 )
 
 class MaSessionPlayerStateTest {

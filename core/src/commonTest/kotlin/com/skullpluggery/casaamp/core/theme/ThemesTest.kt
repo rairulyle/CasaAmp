@@ -33,11 +33,11 @@ class ThemesTest {
     }
 
     @Test
-    fun glassAndVinylDifferOnlyInNowPlaying() {
-        assertEquals(NowPlayingStyle.COVER, Themes.glass.nowPlaying)
+    fun dynamicAndVinylDifferOnlyInNowPlaying() {
+        assertEquals(NowPlayingStyle.COVER, Themes.dynamic.nowPlaying)
         assertEquals(NowPlayingStyle.VINYL, Themes.vinyl.nowPlaying)
         assertEquals("vinyl", Themes.vinyl.id)
-        assertEquals(Themes.glass.copy(id = Themes.vinyl.id, name = Themes.vinyl.name, nowPlaying = NowPlayingStyle.VINYL), Themes.vinyl)
+        assertEquals(Themes.dynamic.copy(id = Themes.vinyl.id, name = Themes.vinyl.name, nowPlaying = NowPlayingStyle.VINYL), Themes.vinyl)
     }
 
     @Test

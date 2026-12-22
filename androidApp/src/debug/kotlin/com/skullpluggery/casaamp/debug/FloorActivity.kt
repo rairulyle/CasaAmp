@@ -35,7 +35,7 @@ class FloorActivity : ComponentActivity() {
                 finish()
             }
             if (backdrop) {
-                CasaTheme(spec = Themes.vinyl, artUrl = null, reduceEffects = true) {
+                CasaTheme(spec = Themes.glass, artUrl = null, reduceEffects = true) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         ThemedBackdrop(browsing = false)
                         MovingMark()

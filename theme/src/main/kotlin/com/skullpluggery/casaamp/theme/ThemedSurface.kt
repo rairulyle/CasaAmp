@@ -204,7 +204,7 @@ private fun tintOver(tint: Color) = ColorFilter.tint(tint, BlendMode.SrcAtop)
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun ThemedSurfacePreview() {
-    CasaThemePreview(Themes.vinyl) {
+    CasaThemePreview(Themes.glass) {
         Box(modifier = Modifier.fillMaxSize()) {
             ThemedBackdrop(browsing = false)
             Row(modifier = Modifier.fillMaxSize()) {

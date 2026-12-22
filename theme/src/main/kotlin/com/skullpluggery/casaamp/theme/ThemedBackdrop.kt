@@ -467,8 +467,8 @@ private fun addChannels(sums: IntArray, argb: Int, sign: Int) {
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ArtBackgroundNowPlayingPreview() = CasaThemePreview(Themes.vinyl) { ThemedBackdrop(browsing = false) }
+private fun ArtBackgroundNowPlayingPreview() = CasaThemePreview(Themes.glass) { ThemedBackdrop(browsing = false) }
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ArtBackgroundBrowsePreview() = CasaThemePreview(Themes.vinyl) { ThemedBackdrop(browsing = true) }
+private fun ArtBackgroundBrowsePreview() = CasaThemePreview(Themes.glass) { ThemedBackdrop(browsing = true) }

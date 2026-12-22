@@ -83,6 +83,7 @@ import com.skullpluggery.casaamp.ui.common.previewTrackActions
 import com.skullpluggery.casaamp.ui.common.previewTracks
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.rememberSkeletonPulse
+import com.skullpluggery.casaamp.ui.common.skeletonOverflow
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
@@ -388,7 +389,7 @@ private fun TrackList(
 private fun SkeletonGrid() {
     val pulse by rememberSkeletonPulse()
     Column(
-        modifier = Modifier.padding(CasaSpace.control).graphicsLayer {
+        modifier = Modifier.skeletonOverflow().padding(CasaSpace.control).graphicsLayer {
             alpha = pulse
             compositingStrategy = CompositingStrategy.ModulateAlpha
         },

@@ -62,6 +62,12 @@ class ThisTvRowTest {
     }
 
     @Test
+    fun nothingWhenDisabledOnTheServer() {
+        assertNull(thisTvRow(others, LocalSpeakerStatus.Connecting, "Den TV", disabled = true))
+        assertNull(thisTvRow(others, LocalSpeakerStatus.Unavailable(R.string.speaker_not_listed), "Den TV", disabled = true))
+    }
+
+    @Test
     fun nothingWhenOff() {
         assertNull(thisTvRow(others, LocalSpeakerStatus.Off, "Den TV"))
     }

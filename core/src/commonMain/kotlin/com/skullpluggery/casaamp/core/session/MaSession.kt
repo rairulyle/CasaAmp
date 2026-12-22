@@ -219,7 +219,9 @@ class MaSession(
         client.connect(address)
     }
 
-    fun accessToken(): String? = current.value?.token
+    /* For a connection to `baseUrl`: null once the session in use is at another address, so a caller still working
+       from an earlier state never takes one account's token to another's server. */
+    fun accessToken(baseUrl: String): String? = current.value?.takeIf { it.baseUrl == baseUrl }?.token
 
     suspend fun signIn(addressInput: String, username: String, password: String): SignInResult {
         if (!busy.tryLock()) return SignInResult.Failed(SignInError.BUSY)
@@ -414,12 +416,13 @@ class MaSession(
                 /* A stored account that was removed while it was being switched to stays removed. */
                 if (granted.resumed != null && stored.find(granted.resumed.id) == null) return@withLock false
                 save(stored.activating(session))
+                // Before the state: whoever sees Ready may ask for the token at once.
+                current.value = session
                 _state.value = if (granted.authenticated && client.state.value == connection) {
                     SessionState.Ready(connection.server, session.username, connection.seq, session.baseUrl)
                 } else {
                     SessionState.Connecting(session.baseUrl, session.username)
                 }
-                current.value = session
                 true
             }
         }
@@ -571,7 +574,7 @@ class MaSession(
             connection !is ConnectionState.Connected ->
                 publish(session) { SessionState.Connecting(session.baseUrl, session.username, lastServer()) }
             connection.baseUrl != session.baseUrl -> Unit
-            isReadyOn(_state.value, connection) -> Unit
+            lock.withLock { isReadyOn(_state.value, connection) } -> Unit
             else -> authenticate(connection, session)
         }
     }

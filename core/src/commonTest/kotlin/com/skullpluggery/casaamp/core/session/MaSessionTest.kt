@@ -222,17 +222,17 @@ class MaSessionTest {
     @Test fun accessTokenFollowsSignInAndSignOut() = runTest {
         val session = newSession()
         server.acceptLogin(); server.on("auth/logout") { Reply.Ok(null) }; session.start()
-        assertNull(session.accessToken())
+        assertNull(session.accessToken(URL))
         session.signIn(URL, "dev", "pw")
-        assertEquals("tok-1", session.accessToken())
+        assertEquals("tok-1", session.accessToken(URL))
         assertFalse(session.state.value.toString().contains("tok-1"))
         session.signOut()
-        assertNull(session.accessToken())
+        assertNull(session.accessToken(URL))
 
         keep(StoredSession(URL, "dev", "tok-2"))
         val resumed = newSession()
         resumed.start(); runCurrent()
-        assertEquals("tok-2", resumed.accessToken())
+        assertEquals("tok-2", resumed.accessToken(URL))
     }
 
     @Test fun startWithoutTokenOffersPrefill() = runTest {
@@ -392,7 +392,7 @@ class MaSessionTest {
         val ready = session.state.value as SessionState.Ready
         assertEquals(OTHER, ready.baseUrl)
         assertTrue(ready.seq > before.seq)
-        assertEquals("tok-1", session.accessToken())
+        assertEquals("tok-1", session.accessToken(OTHER))
         advanceTimeBy(60_000)
         assertEquals(ready, session.state.value)
         assertEquals(1, authsAt(OTHER_WS).size)
@@ -517,7 +517,7 @@ class MaSessionTest {
         assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
         runCurrent()
         assertEquals(URL, (session.state.value as SessionState.Ready).baseUrl)
-        assertEquals("tok-1", session.accessToken())
+        assertEquals("tok-1", session.accessToken(URL))
     }
 
     @Test fun changeAddressWhenSignedOut() = runTest {
@@ -712,7 +712,7 @@ class MaSessionTest {
         assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "not-the-token"))
         assertNull(stored())
         assertEquals(SessionState.SignedOut(), session.state.value)
-        assertNull(session.accessToken())
+        assertNull(session.accessToken(URL))
         runCurrent()
         assertEquals(0, server.openSocketCount)
         advanceTimeBy(60_000)

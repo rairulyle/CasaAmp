@@ -92,6 +92,7 @@ private class FakePlayer(val config: StateFlow<LocalPlayerConfig?>, scope: Corou
 private class Harness(scope: TestScope, sdkInt: Int = 34) {
     val session = MutableStateFlow<SessionState>(SessionState.SignedOut())
     var token: String? = "token-1"
+    var tokenAddress = "https://music.example.com"
     val listed = MutableStateFlow<Set<String>>(emptySet())
     val calls = mutableListOf<String>()
     val saved = mutableListOf<String>()
@@ -107,7 +108,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
     val volume = GainVolumeControl(MapSettings())
     val speaker = LocalSpeaker(
         session = session,
-        token = { token },
+        token = { baseUrl -> token.takeIf { baseUrl == tokenAddress } },
         listedIds = listed,
         setOwnPlayerId = { calls += "own:$it" },
         refreshPlayers = { calls += "refresh" },
@@ -189,6 +190,14 @@ class LocalSpeakerTest {
         assertNotNull(h.config)
         h.connecting()
         h.session.value = SessionState.SignedOut()
+        assertNull(h.config)
+    }
+
+    @Test
+    fun noConfigWhileTheTokenBelongsToAnotherAddress() = test { h ->
+        h.tokenAddress = "https://other.example.com"
+        h.speaker.setWanted(true)
+        h.ready()
         assertNull(h.config)
     }
 

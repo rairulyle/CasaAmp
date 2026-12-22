@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.api.ServerInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -230,12 +231,17 @@ class MaSessionAccountsTest {
         val change = async { session.changeAddress("https://new.example.com") }
         runCurrent()
         server.onAt(URL_WS, "auth") { Reply.Silent }
-        val signOut = async { session.signOut() }
+        val signOut = launch { session.signOut() }
         runCurrent()
         assertIs<ChangeAddressResult.Failed>(change.await())
         server.onAt(URL_WS, "auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        /* As in the app, where the switch clears the view model that signs out. */
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            session.state.first { it is SessionState.SignedOut }
+            signOut.cancel()
+        }
         assertEquals(SignInResult.Success, session.use(away.id))
-        signOut.await()
+        signOut.join(); runCurrent()
         assertEquals(OTHER, session.ready.baseUrl)
         assertEquals("tok-away", session.accessToken(OTHER))
         assertEquals(StoredAccounts(listOf(away), away.id), store.load())

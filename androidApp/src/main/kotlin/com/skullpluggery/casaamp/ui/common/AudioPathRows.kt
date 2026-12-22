@@ -15,11 +15,9 @@ import java.util.Locale
 private const val DASH = "\u2014"
 private const val ARROW = " \u2192 "
 
-enum class StageKind { SOURCE, SERVER, DELIVERY, DECODER, VOLUME, OUTPUT }
-
 data class PathFactRow(val label: String, val value: String)
 
-data class PathStageRows(val kind: StageKind, val heading: String, val facts: List<PathFactRow>, val note: String? = null)
+data class PathStageRows(val heading: String, val facts: List<PathFactRow>, val note: String? = null)
 
 data class PathSheet(
     val score: String,
@@ -59,7 +57,6 @@ private fun verdictOf(path: AudioPath, s: Strings): String? {
 
 private fun stageRows(stage: PathStage, s: Strings): PathStageRows = when (stage) {
     is PathStage.Source -> PathStageRows(
-        StageKind.SOURCE,
         s.get(R.string.audio_stage_source),
         listOfNotNull(
             PathFactRow(s.get(R.string.audio_fact_format), stage.format?.let { formatText(it, s) } ?: DASH),
@@ -68,7 +65,6 @@ private fun stageRows(stage: PathStage, s: Strings): PathStageRows = when (stage
         ),
     )
     is PathStage.Server -> PathStageRows(
-        StageKind.SERVER,
         s.get(R.string.audio_stage_server),
         listOfNotNull(
             PathFactRow(s.get(R.string.audio_fact_processing), stage.pcm?.let { formatText(it, s) } ?: DASH),
@@ -83,7 +79,6 @@ private fun stageRows(stage: PathStage, s: Strings): PathStageRows = when (stage
         ),
     )
     is PathStage.Delivery -> PathStageRows(
-        StageKind.DELIVERY,
         s.get(R.string.audio_stage_delivery),
         listOfNotNull(
             PathFactRow(s.get(R.string.audio_fact_format), stage.format?.let { formatText(it, s) } ?: DASH),
@@ -101,19 +96,16 @@ private fun stageRows(stage: PathStage, s: Strings): PathStageRows = when (stage
         ),
     )
     is PathStage.Decoder -> PathStageRows(
-        StageKind.DECODER,
         s.get(R.string.audio_stage_decoder),
         listOf(PathFactRow(s.get(R.string.audio_fact_decodes), stage.decoded?.let { formatText(it, s) } ?: DASH)),
     )
     is PathStage.Volume -> PathStageRows(
-        StageKind.VOLUME,
         s.get(R.string.audio_stage_volume),
         listOf(PathFactRow(s.get(R.string.audio_fact_volume), if (stage.muted) s.get(R.string.audio_muted) else s.get(R.string.audio_percent, stage.level))),
     )
     is PathStage.Output -> {
         val output = stage.output
         PathStageRows(
-            StageKind.OUTPUT,
             s.get(R.string.audio_stage_output),
             listOfNotNull(
                 PathFactRow(

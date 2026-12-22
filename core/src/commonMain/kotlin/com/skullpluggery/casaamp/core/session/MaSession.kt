@@ -572,7 +572,7 @@ class MaSession(
             return
         }
         var attempt = 0
-        while (true) {
+        while (current.value === session) {
             try {
                 val reply = client.call("auth", authArgs(session.token), on = connection)
                 accept(session, session.learned(reply.user(), connection.server), connection)

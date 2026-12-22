@@ -26,6 +26,7 @@ class Preferences(private val settings: Settings) {
     private val matchOutputFlag = Flag("match_output", default = true)
     private val openOnPlay = Flag("open_now_playing_on_play", default = true)
     private val nowPlayingWhenIdle = Flag("now_playing_when_idle", default = true)
+    private val signInOnStart = Flag("auto_sign_in", default = true)
 
     private val chosenTheme = MutableStateFlow(settings.getString(THEME_KEY, Themes.default.id))
 
@@ -36,6 +37,7 @@ class Preferences(private val settings: Settings) {
     val matchOutput: StateFlow<Boolean> = matchOutputFlag.value
     val openNowPlayingOnPlay: StateFlow<Boolean> = openOnPlay.value
     val showNowPlayingWhenIdle: StateFlow<Boolean> = nowPlayingWhenIdle.value
+    val autoSignIn: StateFlow<Boolean> = signInOnStart.value
 
     fun setTheme(id: String) {
         settings.putString(THEME_KEY, id)
@@ -57,4 +59,5 @@ class Preferences(private val settings: Settings) {
     fun setMatchOutput(on: Boolean) = matchOutputFlag.set(on)
     fun setOpenNowPlayingOnPlay(on: Boolean) = openOnPlay.set(on)
     fun setShowNowPlayingWhenIdle(on: Boolean) = nowPlayingWhenIdle.set(on)
+    fun setAutoSignIn(on: Boolean) = signInOnStart.set(on)
 }

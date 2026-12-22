@@ -4,8 +4,10 @@ import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.Reply
+import com.skullpluggery.casaamp.core.api.ServerInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -308,6 +310,26 @@ class MaSessionAccountsTest {
         session.use(guest.id)
         assertEquals(listOf("dev", null, "guest"), states.map { (it as? SessionState.Ready)?.username })
         assertIs<SessionState.SignedOut>(states[1])
+    }
+
+    @Test fun anAccountEndsOnASignOutAndOnASwitchWhoseSignedOutWasMissed() = runTest {
+        fun accounts(active: StoredSession) = StoredAccounts(listOf(dev, guest), active.id).accounts.map {
+            Account(it.id, it.baseUrl, it.username, null, null, signedIn = true, active = it == active)
+        }
+        val ready = SessionState.Ready(ServerInfo("srv", "2.10.16", 65), "dev", 1, URL)
+        val state = MutableStateFlow<SessionState>(ready)
+        val accounts = MutableStateFlow(accounts(dev))
+        var ends = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { accountEnds(state, accounts).collect { ends++ } }
+        assertEquals(0, ends)
+        state.value = SessionState.Connecting(URL, "dev")
+        state.value = ready.copy(seq = 2)
+        assertEquals(0, ends)
+        accounts.value = accounts(guest)
+        state.value = ready.copy(username = "guest", seq = 3)
+        assertEquals(1, ends)
+        state.value = SessionState.SignedOut()
+        assertEquals(2, ends)
     }
 
     @Test fun leaveKeepsTheTokenAndOffersTheAddress() = runTest {

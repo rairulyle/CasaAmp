@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
+import com.skullpluggery.casaamp.core.library.albumPage
+import com.skullpluggery.casaamp.core.library.artistPage
+import com.skullpluggery.casaamp.core.library.isSameItemAs
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -38,7 +43,20 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 private val leadSize = 48.dp
 private const val SKELETON_ROWS = 6
 
-class TrackActions(val playNext: (MediaItem) -> Unit, val addToQueue: (MediaItem) -> Unit)
+/* `page` is the item whose page the rows are on: they do not offer to open it again. */
+class TrackActions(
+    val playNext: (MediaItem) -> Unit,
+    val addToQueue: (MediaItem) -> Unit,
+    val openPage: (MediaItem) -> Unit,
+    val page: MediaItem? = null,
+)
+
+internal fun pageActions(track: MediaItem, page: MediaItem?, open: (MediaItem) -> Unit): List<RowAction> = listOfNotNull(
+    track.albumPage?.takeUnless { page?.mediaType == MediaType.ALBUM }
+        ?.let { RowAction(Icons.Rounded.Album, R.string.action_go_to_album, onClick = { open(it) }) },
+    track.artistPage?.takeUnless { page?.isSameItemAs(it) == true }
+        ?.let { RowAction(Icons.Rounded.Person, R.string.action_go_to_artist, onClick = { open(it) }) },
+)
 
 @Composable
 fun TrackRow(
@@ -59,6 +77,11 @@ fun TrackRow(
             rowFocus.requestFocus()
         }
     }
+    /* The row takes focus first: it closes the actions, and is what Back comes back to. */
+    val open: (MediaItem) -> Unit = { item ->
+        rowFocus.requestFocus()
+        actions.openPage(item)
+    }
     ExpandableRow(
         expanded = actionsOpen,
         onExpandedChange = { actionsOpen = it },
@@ -72,7 +95,7 @@ fun TrackRow(
                 actions = listOf(
                     RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.action_play_next, act(actions.playNext)),
                     RowAction(Icons.AutoMirrored.Rounded.PlaylistAdd, R.string.action_add_to_queue, act(actions.addToQueue)),
-                ),
+                ) + pageActions(track, actions.page, open),
                 firstFocus = firstActionFocus,
                 rowFocus = rowFocus,
             )
@@ -149,7 +172,7 @@ internal val previewTracks = listOf(
     previewItem(MediaType.TRACK, name, artists = "The Example Band").copy(duration = seconds, trackNumber = index + 1)
 }
 
-internal val previewTrackActions = TrackActions({}, {})
+internal val previewTrackActions = TrackActions({}, {}, {})
 
 @Preview(device = "id:tv_1080p")
 @Composable

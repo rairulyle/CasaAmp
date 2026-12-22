@@ -293,7 +293,6 @@ class MaSession(
        token is revoked on a connection of its own. */
     suspend fun signOut() {
         val account = current.value ?: return lock.withLock { endSession(store.load().prefill) }
-        var switched = false
         interrupting { change ->
             try {
                 withTimeoutOrNull(revokeTimeout) {
@@ -307,15 +306,14 @@ class MaSession(
                 withContext(NonCancellable) {
                     lock.withLock {
                         val running = current.value?.takeIf { isInUse(account) }
-                        switched = running == null
                         val left = store.load().without(running ?: account)
                         save(left)
-                        if (!switched) endSession(left.prefill)
+                        // On the session's own scope: the switch ends the screen that asked for the sign-out, and its scope.
+                        if (running != null) endSession(left.prefill) else scope.launch { revoke(account) }
                     }
                 }
             }
         }
-        if (switched) revoke(account)
     }
 
     private fun isInUse(account: StoredSession) = current.value?.isSameAccount(account) == true

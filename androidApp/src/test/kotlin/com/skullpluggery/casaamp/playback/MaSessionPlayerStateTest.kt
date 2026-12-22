@@ -34,6 +34,7 @@ private fun nowPlaying(
     repeat = RepeatMode.OFF,
     queueItemCount = 12,
     title = title,
+    artist = "Aurora",
     subtitle = "Aurora · Skies",
     baseUrl = "https://music.example.com",
     image = MediaImage(path = "cover.jpg", provider = "library", proxyId = "abc123"),

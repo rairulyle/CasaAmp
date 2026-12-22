@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,6 +47,7 @@ import com.skullpluggery.casaamp.core.library.AlbumSort
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.ReleaseSection
+import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.releaseSourceOf
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -63,6 +65,8 @@ import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
+import com.skullpluggery.casaamp.ui.common.TextLink
+import com.skullpluggery.casaamp.ui.common.TextLinkRoom
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.albumKindOf
@@ -120,7 +124,7 @@ class ItemActions(
     val playNext: () -> Unit,
     val addToQueue: () -> Unit,
     val playTrack: (MediaItem) -> Unit,
-    val openAlbum: (MediaItem) -> Unit,
+    val openPage: (MediaItem) -> Unit,
     val sortReleases: (AlbumSort) -> Unit,
     val retry: () -> Unit,
     val track: TrackActions,
@@ -213,7 +217,7 @@ fun ItemScreen(
                     baseUrl = baseUrl,
                     onAlbum = { kind, album ->
                         memory.opened(releasesKey(kind))
-                        actions.openAlbum(album)
+                        actions.openPage(album)
                     },
                     albumSort = albumSort,
                     sort = { modifier ->
@@ -352,14 +356,25 @@ private fun Header(
             Text(text = stringResource(kind).uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary)
             Spacer(modifier = Modifier.height(CasaSpace.small))
             Text(text = header.name, style = CasaType.hero, color = CasaTheme.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                text = metaLine,
-                style = CasaType.body,
-                color = CasaTheme.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = CasaSpace.small),
-            )
+            Row(modifier = Modifier.padding(top = CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+                val artist = header.artistNames.takeIf { header.mediaType == MediaType.ALBUM && it.isNotEmpty() }
+                if (artist != null) {
+                    TextLink(
+                        text = artist,
+                        style = CasaType.body,
+                        onClick = header.artistPage?.let { { actions.openPage(it) } },
+                        modifier = Modifier.offset(x = -TextLinkRoom).weight(1f, fill = false),
+                    )
+                }
+                Text(
+                    text = if (artist != null && metaLine.isNotEmpty()) "·  $metaLine" else metaLine,
+                    style = CasaType.body,
+                    color = CasaTheme.colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = if (artist != null) Modifier.offset(x = -TextLinkRoom) else Modifier,
+                )
+            }
             Spacer(modifier = Modifier.height(CasaSpace.large))
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control)) {
                 CasaPill(

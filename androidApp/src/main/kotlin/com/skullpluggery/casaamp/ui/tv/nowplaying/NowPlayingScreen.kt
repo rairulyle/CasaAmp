@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
@@ -75,6 +76,7 @@ import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
+import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.providers.ProviderSource
@@ -91,7 +93,10 @@ import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.FittedQualityMark
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.TextLink
+import com.skullpluggery.casaamp.ui.common.TextLinkRoom
 import com.skullpluggery.casaamp.ui.common.formatTime
+import com.skullpluggery.casaamp.ui.common.sharedWidths
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
@@ -132,6 +137,7 @@ class NowPlayingActions(
     val skip: (Int) -> Unit,
     val toggleShuffle: () -> Unit,
     val cycleRepeat: () -> Unit,
+    val openPage: (MediaItem) -> Unit,
 )
 
 internal enum class ControlsFocus { Screen, Speaker, FirstControl }
@@ -169,6 +175,7 @@ fun NowPlayingScreen(
     val queueFocus = remember { FocusRequester() }
     val pathFocus = remember { FocusRequester() }
     val qualityFocus = remember { FocusRequester() }
+    val barFocus = remember { FocusRequester() }
     val swallowed = remember { mutableSetOf<Key>() }
     val vinyl = CasaTheme.spec.nowPlaying == NowPlayingStyle.VINYL
     val controlsTop = remember { mutableStateOf<Float?>(null) }
@@ -249,7 +256,7 @@ fun NowPlayingScreen(
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
             val pane = lyrics.lyrics.takeIf { lyrics.on && lyrics.present }
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus, firstControlFocus, screenFocus)) }
-            val view = TrackView(track, qualityLine, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons, pane, lyricsControls)
+            val view = TrackView(track, qualityLine, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons, pane, lyricsControls, barFocus)
             if (vinyl) view.VinylLayout() else view.CoverLayout()
         }
         if (track == null || !vinyl) {
@@ -283,7 +290,10 @@ private class TrackView(
     val sideButtons: @Composable (Modifier) -> Unit,
     val pane: Lyrics?,
     val lyricsControls: LyricsControls,
-)
+    val barFocus: FocusRequester,
+) {
+    val seekable: Boolean = controlsVisible && track.canSeek && (track.duration ?: 0) > 0
+}
 
 /* With lyrics, the mockup's arrangement: the cover at the left, the details under it, the lyrics on the
    right. Without, the cover and the details stand in the middle and the message moves to the left. */
@@ -397,11 +407,11 @@ private fun rememberLowered(lowered: Boolean): State<Float> {
     return shift.asState()
 }
 
-/* Title and subtitle share three lines. Both subtitle lengths are composed, and the one that fits next to
-   the measured title is placed in the same pass, so a new title never lays out twice. */
+/* The title and the names under it share three lines. The artist and the album stand on one line; when they do not
+   fit there and the title leaves two, each takes its own, else they share the one, cut short. */
 @Composable
 private fun TrackView.Title(centred: Boolean = false) {
-    val align = if (centred) TextAlign.Center else TextAlign.Start
+    val separator = "·".takeIf { track.artist.isNotEmpty() && track.album.isNotEmpty() }
     Layout(
         content = {
             Text(
@@ -410,30 +420,37 @@ private fun TrackView.Title(centred: Boolean = false) {
                 color = CasaTheme.colors.text,
                 maxLines = TITLE_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = align,
+                textAlign = if (centred) TextAlign.Center else TextAlign.Start,
             )
-            if (track.subtitle.isNotEmpty()) {
-                (TITLE_BLOCK_MAX_LINES - 1 downTo 1).forEach { lines ->
-                    Text(
-                        text = track.subtitle,
-                        style = CasaType.rowTitle,
-                        color = CasaTheme.colors.textSecondary,
-                        maxLines = lines,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = align,
-                    )
-                }
+            Text(text = separator.orEmpty(), style = CasaType.rowTitle, color = CasaTheme.colors.textSecondary)
+            listOf(track.artist to track.artistPage, track.album to track.albumPage).filter { (name, _) -> name.isNotEmpty() }.forEach { (name, page) ->
+                TextLink(text = name, style = CasaType.rowTitle, onClick = page?.let { { actions.openPage(it) } }, focusable = controlsVisible)
             }
         },
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val title = measurables.first().measure(loose)
+        val ringRoom = TextLinkRoom.roundToPx()
+        val lineRoom = loose.maxWidth + ringRoom
+        val title = measurables[0].measure(loose)
         val titleLines = (title.height / CasaType.trackTitle.lineHeight.toPx()).roundToInt().coerceIn(1, TITLE_MAX_LINES)
-        val subtitle = measurables.getOrNull(titleLines)?.measure(loose)
-        val width = maxOf(title.width, subtitle?.width ?: 0)
-        layout(width, title.height + (subtitle?.height ?: 0)) {
+        val dot = measurables[1].measure(loose)
+        val names = measurables.drop(2)
+        val widths = names.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val stacked = widths.sum() + dot.width > lineRoom && TITLE_BLOCK_MAX_LINES - titleLines >= names.size
+        val shares = if (names.size < 2 || stacked) widths.map { minOf(it, lineRoom) } else sharedWidths(lineRoom - dot.width, widths[0], widths[1]).toList()
+        val placed = names.zip(shares) { name, share -> name.measure(loose.copy(maxWidth = share)) }
+        val lines = if (stacked) placed.map { listOf(it) } else listOf(if (placed.size == 2) listOf(placed[0], dot, placed[1]) else placed).filter { it.isNotEmpty() }
+        val width = maxOf(title.width, lines.maxOfOrNull { line -> line.sumOf { it.width } - ringRoom } ?: 0).coerceAtMost(loose.maxWidth)
+        layout(width, title.height + lines.sumOf { line -> line.maxOf { it.height } }) {
             title.place(if (centred) (width - title.width) / 2 else 0, 0)
-            subtitle?.place(if (centred) (width - subtitle.width) / 2 else 0, title.height)
+            lines.fold(title.height) { y, line ->
+                val height = line.maxOf { it.height }
+                line.fold(if (centred) (width - line.sumOf { it.width }) / 2 else -ringRoom) { x, part ->
+                    part.place(x, y + (height - part.height) / 2)
+                    x + part.width
+                }
+                y + height
+            }
         }
     }
 }
@@ -454,7 +471,10 @@ private fun TrackView.Quality(centred: Boolean = false) {
             .then(if (centred) Modifier else Modifier.offset(x = -CasaSpace.small))
             .height(qualityLineHeight)
             .focusRequester(quality.focus)
-            .focusProperties { canFocus = controlsVisible && (line != null || track.hasQueue) },
+            .focusProperties {
+                canFocus = controlsVisible && (line != null || track.hasQueue)
+                if (seekable) down = barFocus
+            },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
         colors = CasaFocus.colors(container = Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.pill),
@@ -484,8 +504,6 @@ private fun TrackView.Message(modifier: Modifier = Modifier) {
 private fun TrackView.Playback() {
     val duration = track.duration?.takeIf { it > 0 }
     val elapsed = rememberPosition(position)
-    val barFocus = remember { FocusRequester() }
-    val seekable = controlsVisible && track.canSeek && duration != null
     if (duration != null) {
         ProgressBar(
             position = elapsed,
@@ -493,7 +511,8 @@ private fun TrackView.Playback() {
             seekable = seekable,
             onSkip = actions.skip,
             down = playPauseFocus,
-            modifier = Modifier.focusRequester(barFocus),
+            /* The vinyl arrangement's side buttons stand between the bar and the quality line, and are nearer. */
+            modifier = Modifier.focusRequester(barFocus).focusProperties { if (track.hasQueue) up = quality.focus },
         )
         Spacer(modifier = Modifier.height(CasaSpace.small))
     }
@@ -591,7 +610,7 @@ private fun NothingPlaying(title: String, speakerName: String, speakerAvailable:
     }
 }
 
-private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {})
+private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {})
 
 private val previewTrack = previewNowPlaying.copy(
     shuffle = true,

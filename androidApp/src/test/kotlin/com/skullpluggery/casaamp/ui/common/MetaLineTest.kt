@@ -20,15 +20,15 @@ private val album = MediaItem(
 
 class MetaLineTest {
     @Test
-    fun albumShowsArtistsYearTrackCountAndTotalTime() =
-        assertEquals("The Example Band, Guest · 1983 · 3 tracks · 5:12", albumMetaLine(album, tracks(100, 112, 100), tracksLabel))
+    fun albumShowsYearTrackCountAndTotalTime() =
+        assertEquals("1983 · 3 tracks · 5:12", albumMetaLine(album, tracks(100, 112, 100), tracksLabel))
 
     @Test
     fun albumLeavesOutWhatIsMissing() {
-        assertEquals("The Example Band, Guest · 1983", albumMetaLine(album, null, tracksLabel))
-        assertEquals("1 track · 0:40", albumMetaLine(album.copy(artists = emptyList(), year = null), tracks(40), tracksLabel))
-        assertEquals("1983 · 2 tracks", albumMetaLine(album.copy(artists = emptyList()), tracks(0, 0), tracksLabel))
-        assertEquals("", albumMetaLine(album.copy(artists = emptyList(), year = null), emptyList(), tracksLabel))
+        assertEquals("1983", albumMetaLine(album, null, tracksLabel))
+        assertEquals("1 track · 0:40", albumMetaLine(album.copy(year = null), tracks(40), tracksLabel))
+        assertEquals("1983 · 2 tracks", albumMetaLine(album, tracks(0, 0), tracksLabel))
+        assertEquals("", albumMetaLine(album.copy(year = null), emptyList(), tracksLabel))
     }
 
     @Test

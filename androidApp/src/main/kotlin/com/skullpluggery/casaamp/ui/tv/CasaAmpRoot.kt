@@ -208,7 +208,9 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination): Boolean {
     val target = when (destination) {
         Destination.Home -> listOf(Destination.Home)
         Destination.Search, Destination.Library, Destination.Settings -> listOf(Destination.Home, destination)
-        Destination.Accounts, Destination.NowPlaying, Destination.Licences, Destination.Gpl, is Destination.Item -> this + destination
+        Destination.Accounts, Destination.Licences, Destination.Gpl, is Destination.Item -> this + destination
+        /* A page opened from now playing can open it again: the two must not pile up under Back. */
+        Destination.NowPlaying -> this - destination + destination
     }
     if (target == this) return false
     clear()
@@ -284,6 +286,13 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         }
         idle.watch(conditions, onIdle = openNowPlaying)
     }
+    /* The page takes focus itself: neither the button that opened the panel nor the bar item now playing was opened from. */
+    val openFromNowPlaying: (Destination) -> Unit = { destination ->
+        returnFocus = emptyList()
+        closePanel()
+        frame.pendingBarFocus = null
+        backStack.navigate(destination)
+    }
     val onPress = { item: BarItem ->
         when (val action = barPress(item)) {
             is BarAction.Navigate -> if (backStack.navigate(action.destination)) {
@@ -324,9 +333,13 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
             val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
             FocusedHeroImage(target = if (heroOnTop) heroTarget else heroShown, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready)
-            SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, panelOpen = panel != null, openPanel = openPanel)
+            SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, panelOpen = panel != null, openPanel = openPanel, openFromNowPlaying = openFromNowPlaying)
             if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), playback, audio, frame, onPress)
-            QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
+            QueuePanelRoute(
+                visible = panel == Panel.Queue,
+                playback = playback,
+                onClose = closePanel,
+            )
             SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
             AudioPathPanelRoute(visible = panel == Panel.AudioPath, audio = audio, onClose = closePanel)
         }
@@ -377,6 +390,7 @@ private fun SignedInNavigation(
     accounts: AccountsViewModel,
     panelOpen: Boolean,
     openPanel: (Panel, List<FocusRequester>) -> Unit,
+    openFromNowPlaying: (Destination) -> Unit,
 ) {
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
@@ -433,6 +447,7 @@ private fun SignedInNavigation(
                     onOpenQueue = { openPanel(Panel.Queue, it) },
                     onOpenSpeakers = { openPanel(Panel.Speakers, it) },
                     onOpenAudioPath = { openPanel(Panel.AudioPath, it) },
+                    onNavigate = openFromNowPlaying,
                     onBack = { backStack.removeLastOrNull() },
                 )
             }
@@ -516,7 +531,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
                     playback.playMedia(listOf(uri), PlayOption.REPLACE, startItem = track.uri)
                 }
             },
-            openAlbum = { album -> openOrPlay(album, playback, onNavigate) },
+            openPage = { openOrPlay(it, playback, onNavigate) },
             sortReleases = viewModel::setAlbumSort,
             retry = viewModel::retry,
             track = trackActions,
@@ -611,6 +626,7 @@ private fun NowPlayingRoute(
     onOpenQueue: (List<FocusRequester>) -> Unit,
     onOpenSpeakers: (List<FocusRequester>) -> Unit,
     onOpenAudioPath: (List<FocusRequester>) -> Unit,
+    onNavigate: (Destination) -> Unit,
     onBack: () -> Unit,
 ) {
     val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
@@ -630,6 +646,7 @@ private fun NowPlayingRoute(
             skip = { seconds -> playback.act { skip(seconds) } },
             toggleShuffle = { playback.act { toggleShuffle() } },
             cycleRepeat = { playback.act { cycleRepeat() } },
+            openPage = { openOrPlay(it, playback, onNavigate) },
         )
     }
     val position = remember(playback) { playback::position }

@@ -1,6 +1,9 @@
 package com.skullpluggery.casaamp.ui.common
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.ScrollableState
@@ -20,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -27,8 +31,11 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
 /* Room kept between a focused item and the edges, for its focus ring and scale. */
@@ -106,35 +113,44 @@ private class AlignedSpec(private val room: Float, private val fill: (Spans) -> 
     }
 }
 
-private fun LazyListState.itemSpans(spans: Spans) {
+/* The first item's start reaches up over the `lead` above it, so focus coming back to it brings the lead back too. */
+private fun LazyListState.itemSpans(spans: Spans, lead: Float) {
     val info = layoutInfo
     val visible = info.visibleItemsInfo
-    for (i in visible.indices) spans.add((visible[i].offset - info.viewportStartOffset).toFloat(), visible[i].size.toFloat())
+    for (i in visible.indices) {
+        val above = if (visible[i].index == 0) lead else 0f
+        spans.add(visible[i].offset - info.viewportStartOffset - above, visible[i].size + above)
+    }
 }
 
 /* A grid lays its visible items out row by row, so a row is a run of items with the same top. */
-private fun LazyGridState.rowSpans(spans: Spans) {
+private fun LazyGridState.rowSpans(spans: Spans, lead: Float) {
     val info = layoutInfo
     var rowTop = Int.MIN_VALUE
     var rowHeight = 0
     val visible = info.visibleItemsInfo
+    var above = if (visible.firstOrNull()?.index == 0) lead else 0f
     for (i in visible.indices) {
         val item = visible[i]
         if (item.offset.y != rowTop) {
-            if (rowTop != Int.MIN_VALUE) spans.add((rowTop - info.viewportStartOffset).toFloat(), rowHeight.toFloat())
+            if (rowTop != Int.MIN_VALUE) {
+                spans.add(rowTop - info.viewportStartOffset - above, rowHeight + above)
+                above = 0f
+            }
             rowTop = item.offset.y
             rowHeight = 0
         }
         rowHeight = maxOf(rowHeight, item.size.height)
     }
-    if (rowTop != Int.MIN_VALUE) spans.add((rowTop - info.viewportStartOffset).toFloat(), rowHeight.toFloat())
+    if (rowTop != Int.MIN_VALUE) spans.add(rowTop - info.viewportStartOffset - above, rowHeight + above)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AlignedScrolling(items: (Spans) -> Unit, key: Any, content: @Composable (endRoom: (lastItem: Dp) -> Dp) -> Unit) {
+private fun AlignedScrolling(items: (Spans, lead: Float) -> Unit, key: Any, lead: Dp, content: @Composable (endRoom: (lastItem: Dp) -> Dp) -> Unit) {
     val room = with(LocalDensity.current) { ScrollRoom.toPx() }
-    val spec = remember(key, room) { AlignedSpec(room, items) }
+    val leadPx = with(LocalDensity.current) { lead.toPx() }
+    val spec = remember(key, room, leadPx) { AlignedSpec(room) { items(it, leadPx) } }
     BoxWithConstraints {
         val viewport = maxHeight
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
@@ -143,14 +159,15 @@ private fun AlignedScrolling(items: (Spans) -> Unit, key: Any, content: @Composa
     }
 }
 
-/* `content` gets the bottom padding that lets any item, the last one `lastItem` tall, reach the top edge. */
+/* `content` gets the bottom padding that lets any item, the last one `lastItem` tall, reach the top edge. `lead` is
+   room the list keeps above its first item, on top of ScrollRoom in its content padding, that scrolls away with it. */
 @Composable
-fun AlignedScrolling(state: LazyListState, content: @Composable (endRoom: (lastItem: Dp) -> Dp) -> Unit) =
-    AlignedScrolling(state::itemSpans, state, content)
+fun AlignedScrolling(state: LazyListState, lead: Dp = 0.dp, content: @Composable (endRoom: (lastItem: Dp) -> Dp) -> Unit) =
+    AlignedScrolling(state::itemSpans, state, lead, content)
 
 @Composable
-fun AlignedScrolling(state: LazyGridState, content: @Composable (endRoom: (lastItem: Dp) -> Dp) -> Unit) =
-    AlignedScrolling(state::rowSpans, state, content)
+fun AlignedScrolling(state: LazyGridState, lead: Dp = 0.dp, content: @Composable (endRoom: (lastItem: Dp) -> Dp) -> Unit) =
+    AlignedScrolling(state::rowSpans, state, lead, content)
 
 /* How much of the last, partly shown item shows above the bottom edge. */
 fun LazyListState.bottomCut(): Float {
@@ -192,8 +209,9 @@ private const val TO_TOP_ITEMS = 2
 interface ScrollTarget {
     val atTop: Boolean
 
-    /* How much of the first item (row) still shows, from 1 at the top to 0 once it has scrolled away. */
-    val firstItemShown: Float
+    /* How much of the lead above the first item still shows, from 1 at the top to 0 once it has scrolled away;
+       1 for a list without one. */
+    val leadShown: Float
     suspend fun toTop(animated: Boolean)
 }
 
@@ -206,6 +224,34 @@ class ContentScroll {
     var jumpedToTop by mutableStateOf(false)
 
     val scrolled: Boolean get() = target?.atTop == false
+
+    private val collapse = Animatable(0f)
+    private var following by mutableStateOf(false)
+    private val collapseGoal: Float get() = collapseGoal(target?.leadShown ?: 1f)
+
+    /* How far the hero has collapsed, from 0 to 1. A list restored already scrolled starts out collapsed, from its
+       first frame. */
+    val heroCollapsed: Float get() = if (following) collapse.value else collapseGoal
+
+    suspend fun followCollapse(motion: Boolean) {
+        snapshotFlow { target }.first { it != null }
+        collapse.snapTo(collapseGoal)
+        following = true
+        snapshotFlow { collapseGoal }.collectLatest { collapse.animateTo(it, if (motion) tween(COLLAPSE_MILLIS, easing = LinearOutSlowInEasing) else snap()) }
+    }
+}
+
+private const val COLLAPSE_MILLIS = 250
+
+/* The hero makes way as soon as the first row starts to leave, and comes back only once that row is nearly home,
+   so a row crosses as little of the artwork as it can. */
+internal fun collapseGoal(leadShown: Float): Float = if (leadShown < 0.9f) 1f else 0f
+
+/* `firstItemAt` is how far the first item is from where it rests at the top, null when it is not laid out. */
+internal fun leadShown(firstItemAt: Int?, lead: Int): Float = when {
+    lead <= 0 -> 1f
+    firstItemAt == null -> 0f
+    else -> (1f + firstItemAt.toFloat() / lead).coerceIn(0f, 1f)
 }
 
 val LocalContentScroll = staticCompositionLocalOf<ContentScroll?> { null }
@@ -217,14 +263,14 @@ private class ListTop(
     private val atTopState: State<Boolean>,
     private val first: () -> Int,
     private val offset: () -> Int,
-    private val firstExtent: () -> Int,
+    private val lead: Int,
+    private val firstItemAt: () -> Int?,
     private val averageExtent: () -> Float,
     private val jump: suspend (Int) -> Unit,
 ) : ScrollTarget {
     override val atTop: Boolean get() = atTopState.value
 
-    override val firstItemShown: Float
-        get() = if (first() > 0) 0f else (1f - offset().toFloat() / firstExtent().coerceAtLeast(1)).coerceIn(0f, 1f)
+    override val leadShown: Float get() = leadShown(firstItemAt(), lead)
 
     override suspend fun toTop(animated: Boolean) {
         if (!animated) return jump(0)
@@ -235,26 +281,30 @@ private class ListTop(
 }
 
 @Composable
-private fun ReportScroll(target: () -> ScrollTarget, key: Any) {
+private fun ReportScroll(target: () -> ScrollTarget, key: Any, lead: Int) {
     val holder = LocalContentScroll.current ?: return
-    DisposableEffect(holder, key) {
+    DisposableEffect(holder, key, lead) {
         val reported = target()
         holder.target = reported
         onDispose { if (holder.target === reported) holder.target = null }
     }
 }
 
-/* Tells the frame this list is the screen's main one, for Back's jump to the top. `leadExtent`, in pixels,
-   is the part of the first item that counts as its first row, when the item holds more than that. */
+/* Tells the frame this list is the screen's main one, for Back's jump to the top. As `lead`, in pixels, scrolls
+   away, the hero collapses. */
 @Composable
-fun ReportScroll(state: LazyListState, leadExtent: (() -> Int)? = null) = ReportScroll(
+fun ReportScroll(state: LazyListState, lead: Int = 0) = ReportScroll(
     target = {
         ListTop(
             state = state,
             atTopState = derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 },
             first = { state.firstVisibleItemIndex },
             offset = { state.firstVisibleItemScrollOffset },
-            firstExtent = leadExtent ?: { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0 },
+            lead = lead,
+            firstItemAt = {
+                val item = state.layoutInfo.visibleItemsInfo.firstOrNull()
+                if (item != null) item.offset.takeIf { item.index == 0 } else (-state.firstVisibleItemScrollOffset).takeIf { state.firstVisibleItemIndex == 0 }
+            },
             averageExtent = {
                 val info = state.layoutInfo
                 info.visibleItemsInfo.takeIf { it.isNotEmpty() }?.let { items -> items.sumOf { it.size }.toFloat() / items.size + info.mainAxisItemSpacing } ?: 0f
@@ -263,17 +313,22 @@ fun ReportScroll(state: LazyListState, leadExtent: (() -> Int)? = null) = Report
         )
     },
     key = state,
+    lead = lead,
 )
 
 @Composable
-fun ReportScroll(state: LazyGridState) = ReportScroll(
+fun ReportScroll(state: LazyGridState, lead: Int = 0) = ReportScroll(
     target = {
         ListTop(
             state = state,
             atTopState = derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 },
             first = { state.firstVisibleItemIndex },
             offset = { state.firstVisibleItemScrollOffset },
-            firstExtent = { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 },
+            lead = lead,
+            firstItemAt = {
+                val item = state.layoutInfo.visibleItemsInfo.firstOrNull()
+                if (item != null) item.offset.y.takeIf { item.index == 0 } else (-state.firstVisibleItemScrollOffset).takeIf { state.firstVisibleItemIndex == 0 }
+            },
             averageExtent = {
                 val info = state.layoutInfo
                 val columns = info.visibleItemsInfo.map { it.column }.distinct().size.coerceAtLeast(1)
@@ -283,9 +338,10 @@ fun ReportScroll(state: LazyGridState) = ReportScroll(
         )
     },
     key = state,
+    lead = lead,
 )
 
-/* An alpha read only when drawing, such as how much of a list's first row still shows. The layer only scales
+/* An alpha read only when drawing, such as how far the hero has collapsed. The layer only scales
    the alpha of what it holds, so nothing is drawn offscreen, and a change redraws it without recomposing. */
 fun Modifier.drawnWithAlpha(alpha: () -> Float): Modifier = graphicsLayer {
     this.alpha = alpha()

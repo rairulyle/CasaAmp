@@ -97,7 +97,7 @@ class FrameState {
 
     val barFocused: Boolean get() = focusedBarItem != null
 
-    /* The scroll of the screen in front, for what the root draws behind it: the hero fades as the screen's
+    /* The scroll of the screen in front, for what the root draws behind it: the hero collapses as the screen's
        first row leaves. */
     var contentScroll by mutableStateOf<ContentScroll?>(null)
 

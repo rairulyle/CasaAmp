@@ -93,7 +93,7 @@ class FocusedItem(
 
     private var focusedItem: MediaItem? = null
     private var focusOwner: Any? = null
-    private var page: MediaItem? = null
+    private var page: Page? = null
     private var playingHero: Hero? = null
     private var settling: Job? = null
     private var followsPlaying = true
@@ -134,9 +134,9 @@ class FocusedItem(
 
     /* An item's page is on top, and counts before any focus until it closes. Nothing is moving, so it does not wait
        to settle. The full item replaces the one the page opened with, and is not looked up again for the same artwork. */
-    fun opened(item: MediaItem) {
-        val same = page?.uri == item.uri && page?.art == item.art
-        page = item
+    fun opened(uri: String, item: MediaItem) {
+        val same = page?.uri == uri && page?.item?.art == item.art
+        page = Page(uri, item)
         if (!same) settle(after = Duration.ZERO)
     }
 
@@ -219,7 +219,7 @@ class FocusedItem(
         settling?.cancel()
         settling = scope.launch {
             delay(after)
-            val open = page
+            val open = page?.item
             val item = open ?: focusedItem
             val hero = item?.let { heroOf(it) }
             followsPlaying = hero == null && (followsPlaying || (open == null && (item == null || _target.value == null)))
@@ -266,6 +266,9 @@ class FocusedItem(
         return art
     }
 }
+
+/* `uri` is the one the page was opened with: the item read for it can come back under its library uri. */
+private class Page(val uri: String, val item: MediaItem)
 
 /* Cards and track rows report focus here on the screens that follow it; elsewhere nothing is provided and they report nothing. */
 interface FocusReporter {

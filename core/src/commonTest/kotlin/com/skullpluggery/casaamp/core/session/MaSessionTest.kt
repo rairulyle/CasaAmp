@@ -55,6 +55,10 @@ class MaSessionTest {
     private val settings = MapSettings()
     private val store = SettingsSessionStore(settings)
 
+    private fun stored() = store.load().active
+
+    private fun keep(vararg sessions: StoredSession) = store.save(StoredAccounts(sessions.toList(), sessions.first().id))
+
     private fun TestScope.newSession(client: MaClient = MaClient(server, backgroundScope)) =
         MaSession(client, store, "CasaAmp test", backgroundScope)
 
@@ -84,7 +88,7 @@ class MaSessionTest {
         val session = newSession()
         server.acceptLogin(); session.start()
         assertEquals(SignInResult.Success, session.signIn(" music.example.com/ ", "dev", "s3cret"))
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
         val ready = session.state.value as SessionState.Ready
         assertEquals("dev" to 1, ready.username to ready.seq)
         val login = server.received.first { it["command"]!!.jsonPrimitive.content == "auth/login" }["args"]!!.jsonObject
@@ -97,7 +101,7 @@ class MaSessionTest {
         server.on("auth/login") { Reply.Ok(buildJsonObject { put("success", false); put("error", "Invalid") }) }
         session.start()
         assertEquals(SignInResult.Failed(SignInError.WRONG_CREDENTIALS), session.signIn(URL, "dev", "nope"))
-        assertNull(store.load())
+        assertNull(stored())
         assertEquals(SessionState.SignedOut(), session.state.value)
     }
 
@@ -131,7 +135,7 @@ class MaSessionTest {
         runCurrent()
         assertEquals(SessionState.SignedOut(), session.state.value)
         assertEquals(0, server.openSocketCount)
-        assertNull(store.load())
+        assertNull(stored())
     }
 
     @Test fun serverSupportTable() {
@@ -155,23 +159,23 @@ class MaSessionTest {
         val opens = server.openCount
         assertEquals(SignInResult.Failed(SignInError.BUSY), session.signIn("https://other.example.com", "dev", "pw"))
         assertIs<SessionState.Ready>(session.state.value)
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
         assertEquals(opens, server.openCount)
         assertEquals(1, server.received.count { it["command"]!!.jsonPrimitive.content == "auth/login" })
     }
 
     @Test fun signInWhileReconnectingIsBusy() = runTest {
         val session = newSession()
-        store.save(StoredSession(URL, "dev", "tok-1"))
+        keep(StoredSession(URL, "dev", "tok-1"))
         server.refuse = true; session.start(); runCurrent()
         assertEquals(SessionState.Connecting(URL, "dev"), session.state.value)
         assertEquals(SignInResult.Failed(SignInError.BUSY), session.signIn(URL, "dev", "pw"))
-        assertEquals(StoredSession(URL, "dev", "tok-1"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1"), stored())
     }
 
     @Test fun resumesStoredToken() = runTest {
         val session = newSession()
-        store.save(StoredSession(URL, "dev", "tok-1")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        keep(StoredSession(URL, "dev", "tok-1")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         session.start(); runCurrent()
         assertIs<SessionState.Ready>(session.state.value)
         assertEquals("tok-1", server.received.single()["args"]!!.jsonObject["token"]!!.jsonPrimitive.content)
@@ -179,19 +183,19 @@ class MaSessionTest {
 
     @Test fun rejectedTokenSignsOutAndKeepsPrefill() = runTest {   // Review Focus 3
         val session = newSession()
-        store.save(StoredSession(URL, "dev", "tok-old")); server.on("auth") { Reply.Fail(23, "Invalid or expired token") }
+        keep(StoredSession(URL, "dev", "tok-old")); server.on("auth") { Reply.Fail(23, "Invalid or expired token") }
         session.start(); runCurrent()
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
-        assertEquals(StoredSession(URL, "dev", null), store.load())
+        assertEquals(StoredSession(URL, "dev", null), stored())
         advanceTimeBy(60_000); assertEquals(1, server.openCount)
     }
 
     @Test fun unreachableAtStartKeepsSessionAndRetries() = runTest {   // Review Focus 4
         val session = newSession()
-        store.save(StoredSession(URL, "dev", "tok-1")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        keep(StoredSession(URL, "dev", "tok-1")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         server.refuse = true; session.start(); advanceTimeBy(60_000)
         assertEquals(SessionState.Connecting(URL, "dev"), session.state.value)
-        assertEquals("tok-1", store.load()!!.token)
+        assertEquals("tok-1", stored()!!.token)
         server.refuse = false; advanceTimeBy(15_001)
         assertIs<SessionState.Ready>(session.state.value)
     }
@@ -211,7 +215,7 @@ class MaSessionTest {
         server.acceptLogin(); server.on("auth/logout") { Reply.Ok(null) }; session.start(); session.signIn(URL, "dev", "pw")
         session.signOut()
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
-        assertEquals(StoredSession(URL, "dev", null, "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", null, "srv"), stored())
         advanceTimeBy(60_000); assertEquals(1, server.openCount)
     }
 
@@ -225,7 +229,7 @@ class MaSessionTest {
         session.signOut()
         assertNull(session.accessToken())
 
-        store.save(StoredSession(URL, "dev", "tok-2"))
+        keep(StoredSession(URL, "dev", "tok-2"))
         val resumed = newSession()
         resumed.start(); runCurrent()
         assertEquals("tok-2", resumed.accessToken())
@@ -233,13 +237,13 @@ class MaSessionTest {
 
     @Test fun startWithoutTokenOffersPrefill() = runTest {
         val session = newSession()
-        store.save(StoredSession(URL, "dev", null)); session.start(); runCurrent()
+        keep(StoredSession(URL, "dev", null)); session.start(); runCurrent()
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
     }
 
     @Test fun authTimeoutRetriesOnTheSameConnection() = runTest {
         val session = newSession()
-        store.save(StoredSession(URL, "dev", "tok-1"))
+        keep(StoredSession(URL, "dev", "tok-1"))
         var calls = 0
         server.on("auth") { if (calls++ == 0) Reply.Silent else Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         session.start(); advanceTimeBy(30_000)
@@ -247,12 +251,12 @@ class MaSessionTest {
         advanceTimeBy(1_001)
         assertIs<SessionState.Ready>(session.state.value)
         assertEquals(1, server.openCount)
-        assertEquals("tok-1", store.load()!!.token)
+        assertEquals("tok-1", stored()!!.token)
     }
 
     @Test fun unexpectedAuthErrorRetriesWithBackoff() = runTest {
         val session = newSession()
-        store.save(StoredSession(URL, "dev", "tok-1"))
+        keep(StoredSession(URL, "dev", "tok-1"))
         var calls = 0
         server.on("auth") { if (calls++ < 2) Reply.Fail(999, "boom") else Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         session.start(); runCurrent()
@@ -271,12 +275,12 @@ class MaSessionTest {
         assertEquals(SignInResult.Success, session.signIn(URL, "dev", "pw"))
         assertEquals(10_000, currentTime)
         assertEquals(SessionState.Connecting(URL, "dev"), session.state.value)
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
     }
 
     @Test fun connectingDuringSignInCarriesTheUsernameBeingSignedIn() = runTest {
         val session = newSession()
-        store.save(StoredSession(URL, "earlier", null))
+        keep(StoredSession(URL, "earlier", null))
         server.on("auth/login") { Reply.Ok(buildJsonObject { put("success", true); put("access_token", "tok-1") }) }
         server.on("auth") { Reply.Silent }
         session.start()
@@ -286,7 +290,7 @@ class MaSessionTest {
 
     @Test fun droppedConnectionCancelsAuthRetry() = runTest {
         val session = newSession()
-        store.save(StoredSession(URL, "dev", "tok-1"))
+        keep(StoredSession(URL, "dev", "tok-1"))
         var calls = 0
         server.on("auth") { if (calls++ == 0) Reply.Fail(999, "boom") else Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         session.start(); runCurrent()
@@ -314,7 +318,7 @@ class MaSessionTest {
         session.start()
         assertEquals(SignInResult.Failed(SignInError.FAILED), session.signIn(URL, "dev", "pw"))
         assertEquals(SessionState.SignedOut(), session.state.value)
-        assertNull(store.load())
+        assertNull(stored())
     }
 
     @Test fun loginSuccessFalseIsWrongCredentials() = runTest {
@@ -339,7 +343,7 @@ class MaSessionTest {
         session.signOut()
         assertEquals(5_000, currentTime - before)
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
-        assertEquals(StoredSession(URL, "dev", null, "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", null, "srv"), stored())
     }
 
     @Test fun signInCancelledByCallerLeavesSignedOutAndFree() = runTest {
@@ -361,7 +365,7 @@ class MaSessionTest {
         session.signOut()
         assertEquals(SignInResult.Failed(SignInError.FAILED), signIn.await())
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
-        assertEquals(StoredSession(URL, "dev", null, "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", null, "srv"), stored())
         val opens = server.openCount
         advanceTimeBy(60_000)
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
@@ -375,7 +379,7 @@ class MaSessionTest {
         server.drop(); runCurrent()
         assertEquals(SignInResult.Failed(SignInError.UNREACHABLE), signIn.await())
         assertEquals(SessionState.SignedOut(), session.state.value)
-        assertNull(store.load())
+        assertNull(stored())
     }
 
     @Test fun changeAddressSwitchesAfterVerifying() = runTest {
@@ -384,7 +388,7 @@ class MaSessionTest {
         assertEquals(ChangeAddressResult.Success, session.changeAddress("other.example.com"))
         assertEquals(OTHER_WS, server.openedUrls.last())
         assertEquals(listOf("tok-1"), authsAt(OTHER_WS).map { it["token"]!!.jsonPrimitive.content })
-        assertEquals(StoredSession(OTHER, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(OTHER, "dev", "tok-1", "srv"), stored())
         val ready = session.state.value as SessionState.Ready
         assertEquals(OTHER, ready.baseUrl)
         assertTrue(ready.seq > before.seq)
@@ -401,7 +405,7 @@ class MaSessionTest {
         assertTrue(authsAt(OTHER_WS).isEmpty())
         runCurrent()
         assertEquals(URL, (session.state.value as SessionState.Ready).baseUrl)
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
     }
 
     @Test fun changeAddressToAServerWithABlankIdNeverSendsTheToken() = runTest {
@@ -420,22 +424,22 @@ class MaSessionTest {
         assertTrue(authsAt(OTHER_WS).isEmpty())
         runCurrent()
         assertEquals(URL, (session.state.value as SessionState.Ready).baseUrl)
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
     }
 
     @Test fun changeAddressChecksAgainstTheStoredServerWhenTheOldOneIsGone() = runTest {
         val session = newSession()
-        store.save(StoredSession(URL, "dev", "tok-1", "srv")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        keep(StoredSession(URL, "dev", "tok-1", "srv")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         server.refusedUrls += URL_WS
         session.start(); runCurrent()
         assertEquals(ChangeAddressResult.Success, session.changeAddress(OTHER))
         assertEquals(listOf("tok-1"), authsAt(OTHER_WS).map { it["token"]!!.jsonPrimitive.content })
-        assertEquals(StoredSession(OTHER, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(OTHER, "dev", "tok-1", "srv"), stored())
     }
 
     @Test fun changeAddressWithNoKnownIdentityNeverSendsTheToken() = runTest {
         val session = newSession()
-        store.save(StoredSession(URL, "dev", "tok-1")); server.refusedUrls += URL_WS
+        keep(StoredSession(URL, "dev", "tok-1")); server.refusedUrls += URL_WS
         session.start(); runCurrent()
         assertEquals(ChangeAddressResult.Failed(ChangeAddressError.DIFFERENT_SERVER), session.changeAddress(OTHER))
         assertTrue(authsAt(OTHER_WS).isEmpty())
@@ -443,25 +447,25 @@ class MaSessionTest {
 
     @Test fun signInStoresTheServerIdentity() = runTest {
         signedInSession()
-        assertEquals("srv", store.load()?.serverId)
+        assertEquals("srv", stored()?.serverId)
     }
 
     @Test fun aStoredSessionWithoutIdentityLearnsItOnItsFirstAuth() = runTest {
         val session = newSession()
-        store.save(StoredSession(URL, "dev", "tok-1")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        keep(StoredSession(URL, "dev", "tok-1")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         session.start(); runCurrent()
         assertIs<SessionState.Ready>(session.state.value)
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
     }
 
     @Test fun aReconnectToADifferentServerAtTheSameAddressNeverSendsTheToken() = runTest {
         val session = newSession()
-        store.save(StoredSession(URL, "dev", "tok-1", "srv")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        keep(StoredSession(URL, "dev", "tok-1", "srv")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         server.helloAt[URL_WS] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}"""
         session.start(); runCurrent()
         assertTrue(authsAt(URL_WS).isEmpty())
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
-        assertEquals(StoredSession(URL, "dev", null, "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", null, "srv"), stored())
     }
 
     @Test fun changeAddressToSameAddressDoesNothing() = runTest {
@@ -479,7 +483,7 @@ class MaSessionTest {
         val opens = server.openCount
         assertEquals(ChangeAddressResult.Failed(ChangeAddressError.INVALID_ADDRESS), session.changeAddress("ftp://x"))
         assertEquals(opens, server.openCount)
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
     }
 
     @Test fun changeAddressUnreachableStaysOnOldServer() = runTest {
@@ -488,7 +492,7 @@ class MaSessionTest {
         val start = currentTime
         assertEquals(ChangeAddressResult.Failed(ChangeAddressError.UNREACHABLE), session.changeAddress(OTHER))
         assertEquals(10_000, currentTime - start)
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
         runCurrent()
         val ready = session.state.value as SessionState.Ready
         assertEquals(URL to 2, ready.baseUrl to ready.seq)
@@ -502,7 +506,7 @@ class MaSessionTest {
         assertEquals(ChangeAddressResult.Failed(ChangeAddressError.SERVER_TOO_OLD), session.changeAddress(OTHER))
         runCurrent()
         assertEquals(URL, (session.state.value as SessionState.Ready).baseUrl)
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
         assertTrue(authsAt(OTHER_WS).isEmpty())
     }
 
@@ -510,7 +514,7 @@ class MaSessionTest {
         val session = signedInSession()
         server.onAt(OTHER_WS, "auth") { Reply.Fail(23, "Invalid or expired token") }
         assertEquals(ChangeAddressResult.Failed(ChangeAddressError.NOT_ACCEPTED), session.changeAddress(OTHER))
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
         runCurrent()
         assertEquals(URL, (session.state.value as SessionState.Ready).baseUrl)
         assertEquals("tok-1", session.accessToken())
@@ -526,7 +530,7 @@ class MaSessionTest {
     @Test fun tokenIsNeverSentToAnAddressTheSessionDoesNotOwn() = runTest {
         val client = MaClient(server, backgroundScope)
         val session = newSession(client)
-        store.save(StoredSession(URL, "dev", "tok-1")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        keep(StoredSession(URL, "dev", "tok-1")); server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         session.start(); runCurrent()
         assertIs<SessionState.Ready>(session.state.value)
         client.connect(ServerAddress.parse(OTHER)!!)
@@ -561,7 +565,7 @@ class MaSessionTest {
         change.cancel(); runCurrent()
         assertEquals(URL_WS, server.openedUrls.last())
         assertEquals(URL, (session.state.value as SessionState.Ready).baseUrl)
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
         server.onAt(OTHER_WS, "auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
         assertEquals(ChangeAddressResult.Success, session.changeAddress(OTHER))
     }
@@ -587,7 +591,7 @@ class MaSessionTest {
         assertEquals(URL_WS, server.openedUrls.last())
         val ready = session.state.value as SessionState.Ready
         assertEquals(URL to 2, ready.baseUrl to ready.seq)
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
         val opens = server.openCount
         advanceTimeBy(60_000)
         assertEquals(opens, server.openCount)
@@ -606,7 +610,7 @@ class MaSessionTest {
         val oldFrames = server.receivedAt.filter { it.first == URL_WS }.map { it.second["command"]!!.jsonPrimitive.content }
         assertEquals(listOf("auth/login", "auth", "auth", "auth/logout"), oldFrames)
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
-        assertEquals(StoredSession(URL, "dev", null, "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", null, "srv"), stored())
         val opens = server.openCount
         advanceTimeBy(60_000)
         assertEquals(opens, server.openCount)
@@ -641,7 +645,7 @@ class MaSessionTest {
         assertTrue(currentTime - start <= 5_000, "took ${currentTime - start} ms")
         assertEquals(ChangeAddressResult.Failed(ChangeAddressError.NOT_SIGNED_IN), change.await())
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
-        assertEquals(StoredSession(URL, "dev", null, "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", null, "srv"), stored())
         assertTrue(server.receivedAt.none { it.second["command"]!!.jsonPrimitive.content == "auth/logout" })
     }
 
@@ -673,7 +677,7 @@ class MaSessionTest {
         val session = newSession()
         server.acceptToken(); session.start()
         assertEquals(SignInResult.Success, session.signInWithToken(" music.example.com/ ", HANDED_TOKEN))
-        assertEquals(StoredSession(URL, "listener", HANDED_TOKEN, "srv"), store.load())
+        assertEquals(StoredSession(URL, "listener", HANDED_TOKEN, "srv"), stored())
         val ready = session.state.value as SessionState.Ready
         assertEquals(Triple("listener", URL, HOME), Triple(ready.username, ready.baseUrl, ready.server))
         assertEquals(listOf("auth"), commands())
@@ -688,7 +692,7 @@ class MaSessionTest {
         server.on("auth/me") { Reply.Ok(buildJsonObject { put("user_id", "u1"); put("username", "from-me") }) }
         session.start()
         assertEquals(SignInResult.Success, session.signInWithToken(URL, HANDED_TOKEN))
-        assertEquals("from-me", store.load()?.username)
+        assertEquals("from-me", stored()?.username)
         assertEquals(listOf("auth", "auth/me"), commands())
     }
 
@@ -698,7 +702,7 @@ class MaSessionTest {
         server.on("auth/me") { Reply.Ok(buildJsonObject { put("user_id", "u1") }) }
         session.start()
         assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, HANDED_TOKEN))
-        assertNull(store.load())
+        assertNull(stored())
         assertEquals(SessionState.SignedOut(), session.state.value)
     }
 
@@ -706,7 +710,7 @@ class MaSessionTest {
         val session = newSession()
         server.acceptToken(); session.start()
         assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "not-the-token"))
-        assertNull(store.load())
+        assertNull(stored())
         assertEquals(SessionState.SignedOut(), session.state.value)
         assertNull(session.accessToken())
         runCurrent()
@@ -717,10 +721,10 @@ class MaSessionTest {
 
     @Test fun signInWithTokenRejectedKeepsAnEarlierPrefill() = runTest {
         val session = newSession()
-        store.save(StoredSession(OTHER, "earlier", null))
+        keep(StoredSession(OTHER, "earlier", null))
         server.acceptToken(); session.start()
         assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "not-the-token"))
-        assertEquals(StoredSession(OTHER, "earlier", null), store.load())
+        assertEquals(StoredSession(OTHER, "earlier", null), stored())
         assertEquals(SessionState.SignedOut(Prefill(OTHER, "earlier")), session.state.value)
     }
 
@@ -729,7 +733,7 @@ class MaSessionTest {
         val opens = server.openCount
         assertEquals(SignInResult.Failed(SignInError.BUSY), session.signInWithToken(OTHER, HANDED_TOKEN))
         assertEquals(opens, server.openCount)
-        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), store.load())
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
 
         val other = FakeMaServer().apply { on("auth/login") { Reply.Silent } }
         val signingIn = MaSession(MaClient(other, backgroundScope), SettingsSessionStore(MapSettings()), "CasaAmp test", backgroundScope)
@@ -741,7 +745,7 @@ class MaSessionTest {
 
     @Test fun signInWithTokenSendsTheTokenOnlyToTheAddressAsked() = runTest {
         val session = newSession()
-        store.save(StoredSession(OTHER, "earlier", null))
+        keep(StoredSession(OTHER, "earlier", null))
         server.acceptToken(); session.start()
         session.signInWithToken(URL, HANDED_TOKEN)
         assertEquals(listOf(URL_WS), server.openedUrls)
@@ -755,14 +759,14 @@ class MaSessionTest {
         server.acceptToken(); session.start()
         assertEquals(SignInResult.Failed(SignInError.SERVER_TOO_OLD), session.signInWithToken(URL, HANDED_TOKEN))
         assertTrue(server.received.isEmpty())
-        assertNull(store.load())
+        assertNull(stored())
     }
 
     @Test fun signInWithTokenUnreachable() = runTest {
         val session = newSession()
         server.refuse = true; session.start()
         assertEquals(SignInResult.Failed(SignInError.UNREACHABLE), session.signInWithToken(URL, HANDED_TOKEN))
-        assertNull(store.load())
+        assertNull(stored())
     }
 
     @Test fun signInWithTokenInvalidAddressNeverConnects() = runTest {
@@ -785,12 +789,12 @@ class MaSessionTest {
         val session = newSession()
         server.acceptToken(); session.start()
         session.signInWithToken(URL, HANDED_TOKEN)
-        assertEquals("srv", store.load()?.serverId)
+        assertEquals("srv", stored()?.serverId)
         server.helloAt[URL_WS] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}"""
         server.drop(); advanceTimeBy(60_000)
         assertEquals(1, authsAt(URL_WS).size)
         assertEquals(SessionState.SignedOut(Prefill(URL, "listener")), session.state.value)
-        assertEquals(StoredSession(URL, "listener", null, "srv"), store.load())
+        assertEquals(StoredSession(URL, "listener", null, "srv"), stored())
     }
 
     @Test fun signInWithTokenThenChangeAddressChecksTheSameServer() = runTest {

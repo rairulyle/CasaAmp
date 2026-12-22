@@ -489,8 +489,7 @@ class SelectedSpeakerTest {
         speaker.clearQueue()
         speaker.changeVolume("office", 5); speaker.toggleMuted("office")
         speaker.toggleGroup("office"); speaker.moveQueueTo("office")
-        assertFalse(speaker.canGroup("office"))
-        assertFalse(speaker.isGrouped("office"))
+        assertNull(speaker.group.value)
         assertEquals(emptyList(), sent.toList())
     }
 
@@ -698,48 +697,6 @@ class SelectedSpeakerTest {
         assertEquals("false", sentArgs("players/cmd/volume_mute").single().string("muted"))
     }
 
-    @Test fun toggleGroupAddsOrRemoves() = runTest {
-        val speaker = speaker()
-        speaker.toggleGroup("kitchen")
-        val grouped = Fixtures.LIVING_ROOM.replace("\"group_members\":[]", "\"group_members\":[\"living\",\"kitchen\"]")
-        event("player_updated", "living", grouped)
-        assertTrue(speaker.isGrouped("kitchen"))
-        speaker.toggleGroup("kitchen")
-        speaker.toggleGroup("patio")
-        val calls = sentArgs("players/cmd/set_members")
-        assertEquals(2, calls.size)
-        assertTrue(calls.all { it.string("target_player") == "living" })
-        fun JsonObject.ids(key: String) = getValue(key).jsonArray.map { it.jsonPrimitive.content }
-        fun JsonObject.change() = ids("player_ids_to_add") to ids("player_ids_to_remove")
-        assertEquals(listOf("kitchen") to emptyList<String>(), calls[0].change())
-        assertEquals(emptyList<String>() to listOf("kitchen"), calls[1].change())
-    }
-
-    @Test fun groupingFromASelectedChildTargetsTheLeader() = runTest {
-        playersJson = players(LIVING_LEADING_KITCHEN, KITCHEN_SYNCED, DEN)
-        val speaker = speaker()
-        speaker.select("kitchen"); runCurrent()
-        assertFalse(speaker.canGroup("living"))
-        assertFalse(speaker.isGrouped("living"))
-        assertTrue(speaker.canGroup("den"))
-        speaker.toggleGroup("living")
-        speaker.toggleGroup("den")
-        val call = sentArgs("players/cmd/set_members").single()
-        assertEquals("living", call.string("target_player"))
-        assertEquals(listOf("den"), call.getValue("player_ids_to_add").jsonArray.map { it.jsonPrimitive.content })
-    }
-
-    @Test fun selectedChildCanLeaveItsGroup() = runTest {
-        playersJson = players(LIVING_LEADING_KITCHEN, KITCHEN_SYNCED, DEN)
-        val speaker = speaker()
-        speaker.select("kitchen"); runCurrent()
-        assertTrue(speaker.isGrouped("kitchen"))
-        speaker.toggleGroup("kitchen")
-        val call = sentArgs("players/cmd/set_members").single()
-        assertEquals("living", call.string("target_player"))
-        assertEquals(listOf("kitchen"), call.getValue("player_ids_to_remove").jsonArray.map { it.jsonPrimitive.content })
-    }
-
     @Test fun speakerRowsReflectSelectionGroupingAndStatus() = runTest {
         val denPaused = """{"player_id":"den","name":"Den","playback_state":"paused"}"""
         val bath = """{"player_id":"bath","name":"Bath"}"""
@@ -765,21 +722,6 @@ class SelectedSpeakerTest {
         assertTrue(afterSelect.getValue("den").selected)
         assertFalse(afterSelect.getValue("living").selected)
         assertFalse(afterSelect.getValue("kitchen").grouped)
-    }
-
-    @Test fun canGroupHonoursPlayerIdsAndProviderIds() = runTest {
-        val patioAvailable = Fixtures.PATIO.replace("\"available\":false", "\"available\":true")
-        playersJson = players(Fixtures.LIVING_ROOM, Fixtures.KITCHEN, patioAvailable)
-        val speaker = speaker()
-        assertTrue(speaker.canGroup("kitchen"))
-        assertFalse(speaker.canGroup("patio"))
-        assertFalse(speaker.canGroup("living"))
-
-        val groupsWithSonos =
-            Fixtures.LIVING_ROOM.replace("\"can_group_with\":[\"kitchen\"]", "\"can_group_with\":[\"sonos--ghi\"]")
-        event("player_updated", "living", groupsWithSonos)
-        assertTrue(speaker.canGroup("patio"))
-        assertFalse(speaker.canGroup("kitchen"))
     }
 
     @Test fun moveQueueToTransfersThenSelects() = runTest {

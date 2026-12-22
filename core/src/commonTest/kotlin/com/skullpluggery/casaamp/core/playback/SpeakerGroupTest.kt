@@ -1,0 +1,199 @@
+package com.skullpluggery.casaamp.core.playback
+
+import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.api.FakeMaServer
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.Reply
+import com.skullpluggery.casaamp.core.api.ServerClock
+import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.playback.Membership.FIXED
+import com.skullpluggery.casaamp.core.playback.Membership.IN
+import com.skullpluggery.casaamp.core.playback.Membership.JOINING
+import com.skullpluggery.casaamp.core.playback.Membership.LEAVING
+import com.skullpluggery.casaamp.core.playback.Membership.OUT
+import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.queues.QueuesRepository
+import com.skullpluggery.casaamp.core.signedIn
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private val LIVING = Player("living", provider = "airplay", name = "Living Room", canGroupWith = listOf("kitchen", "den"), supportedFeatures = listOf("set_members"))
+private val KITCHEN = Player("kitchen", provider = "airplay", name = "Kitchen", canGroupWith = listOf("living", "den"), supportedFeatures = listOf("set_members"))
+private val DEN = Player("den", provider = "airplay", name = "Den", canGroupWith = listOf("living", "kitchen"), supportedFeatures = listOf("set_members"))
+private val PATIO = Player("patio", provider = "sonos", name = "Patio")
+
+private val LIVING_WITH_KITCHEN = LIVING.copy(groupMembers = listOf("living", "kitchen"))
+private val KITCHEN_ALONG = KITCHEN.copy(syncedTo = "living", canGroupWith = emptyList())
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SpeakerGroupTest {
+    private val server = FakeMaServer()
+    private val sent = mutableListOf<JsonObject>()
+    private var answer: Reply = Reply.Ok(null)
+
+    private suspend fun TestScope.speaker(vararg players: Player, selected: String = "living", ownId: String? = null): SelectedSpeaker {
+        server.on("players/all") { Reply.Ok(JsonArray(players.map { maJson.encodeToJsonElement(Player.serializer(), it) })) }
+        server.on("player_queues/all") { Reply.Ok(JsonArray(emptyList())) }
+        server.on("time") { Reply.Ok(JsonPrimitive(0.0)) }
+        server.on("players/cmd/set_members") { args ->
+            sent += args!!
+            answer
+        }
+        val signedIn = signedIn(server)
+        val clock = ServerClock(signedIn.client, signedIn.session, backgroundScope) { testScheduler.currentTime / 1000.0 }
+        val repository = PlayersRepository(signedIn.client, signedIn.session, backgroundScope)
+        val queues = QueuesRepository(signedIn.client, signedIn.session, clock, backgroundScope)
+        val settings = MapSettings(*listOfNotNull("selected_player" to selected, ownId?.let { "own_player_id" to it }).toTypedArray())
+        return SelectedSpeaker(repository, queues, clock, signedIn.session, settings, backgroundScope).also { runCurrent() }
+    }
+
+    private suspend fun TestScope.update(player: Player) {
+        val data = maJson.encodeToJsonElement(Player.serializer(), player)
+        server.push("""{"event":"player_updated","object_id":"${player.playerId}","data":$data}""")
+        runCurrent()
+    }
+
+    private fun TestScope.toggle(speaker: SelectedSpeaker, playerId: String): Deferred<Result<Unit>> =
+        async { runCatching { speaker.toggleGroup(playerId) } }.also { runCurrent() }
+
+    private fun SelectedSpeaker.choices() = group.value?.choices.orEmpty().associate { it.player.playerId to it.membership }
+
+    private fun JsonObject.ids(key: String) = getValue(key).jsonArray.map { it.jsonPrimitive.content }
+    private fun changesSent() =
+        sent.map { Triple(it.getValue("target_player").jsonPrimitive.content, it.ids("player_ids_to_add"), it.ids("player_ids_to_remove")) }
+
+    @Test fun offersTheSpeakersTheSelectedOneCanGroupWith() = runTest {
+        val speaker = speaker(LIVING, KITCHEN, DEN, PATIO)
+        assertEquals("living", speaker.group.value?.leader?.playerId)
+        assertEquals(mapOf("den" to OUT, "kitchen" to OUT), speaker.choices())
+    }
+
+    @Test fun aProviderIdOffersAllItsSpeakers() = runTest {
+        val speaker = speaker(LIVING.copy(canGroupWith = listOf("sonos")), KITCHEN, PATIO)
+        assertEquals(mapOf("patio" to OUT), speaker.choices())
+    }
+
+    @Test fun noGroupWhenNoneCanJoinOrTheServerWouldRefuse() = runTest {
+        val speaker = speaker(LIVING, PATIO, KITCHEN.copy(available = false), selected = "patio")
+        assertNull(speaker.group.value)
+        speaker.select("living"); runCurrent()
+        assertNull(speaker.group.value)
+        update(KITCHEN)
+        assertEquals(mapOf("kitchen" to OUT), speaker.choices())
+        update(LIVING.copy(supportedFeatures = emptyList()))
+        assertNull(speaker.group.value)
+    }
+
+    @Test fun hiddenAndPrivateSpeakersAreNotOfferedButThisDeviceIs() = runTest {
+        val hidden = KITCHEN.copy(hideInUi = true)
+        val web = DEN.copy(private = true)
+        val speaker = speaker(LIVING, hidden, web)
+        assertNull(speaker.group.value)
+        speaker.setOwnPlayerId("den"); runCurrent()
+        assertEquals(mapOf("den" to OUT), speaker.choices())
+    }
+
+    @Test fun aHiddenSpeakerThatPlaysAlongCanBeTakenOut() = runTest {
+        val speaker = speaker(LIVING_WITH_KITCHEN, KITCHEN_ALONG.copy(hideInUi = true), DEN)
+        assertEquals(mapOf("den" to OUT, "kitchen" to IN), speaker.choices())
+    }
+
+    @Test fun aMemberShowsAndChangesItsLeadersGroup() = runTest {
+        val speaker = speaker(LIVING_WITH_KITCHEN, KITCHEN_ALONG, DEN, selected = "kitchen")
+        assertEquals("living", speaker.group.value?.leader?.playerId)
+        assertEquals(mapOf("den" to OUT, "kitchen" to IN), speaker.choices())
+        toggle(speaker, "den")
+        toggle(speaker, "kitchen")
+        toggle(speaker, "living")
+        assertEquals(
+            listOf(
+                Triple("living", listOf("den"), emptyList()),
+                Triple("living", emptyList(), listOf("kitchen")),
+            ),
+            changesSent(),
+        )
+    }
+
+    @Test fun aMemberOfAGroupPlayerChangesThatGroupPlayer() = runTest {
+        val downstairs = Player("downstairs", type = "group", name = "Downstairs", groupMembers = listOf("living", "kitchen"),
+            staticGroupMembers = listOf("living"), canGroupWith = listOf("living", "kitchen", "den"), supportedFeatures = listOf("set_members"))
+        val speaker = speaker(
+            downstairs, LIVING_WITH_KITCHEN.copy(activeGroup = "downstairs"), KITCHEN_ALONG.copy(activeGroup = "downstairs"), DEN,
+            selected = "kitchen",
+        )
+        assertEquals("downstairs", speaker.group.value?.leader?.playerId)
+        assertEquals(mapOf("den" to OUT, "kitchen" to IN, "living" to FIXED), speaker.choices())
+        toggle(speaker, "living")
+        assertTrue(sent.isEmpty())
+        assertEquals(SpeakerStatus.Grouped("Downstairs"), speaker.speakerRows.value.single { it.player.playerId == "living" }.status)
+        assertEquals(2, speaker.speakerRows.value.single { it.player.playerId == "downstairs" }.followerCount)
+    }
+
+    @Test fun joiningIsPendingUntilTheGroupShowsIt() = runTest {
+        val speaker = speaker(LIVING, KITCHEN, DEN)
+        val change = toggle(speaker, "kitchen")
+        assertEquals(listOf(Triple("living", listOf("kitchen"), emptyList<String>())), changesSent())
+        assertEquals(mapOf("den" to OUT, "kitchen" to JOINING), speaker.choices())
+        update(KITCHEN_ALONG)
+        assertEquals(JOINING, speaker.choices()["kitchen"])
+        update(LIVING_WITH_KITCHEN)
+        assertTrue(change.await().isSuccess)
+        runCurrent()
+        assertEquals(mapOf("den" to OUT, "kitchen" to IN), speaker.choices())
+        assertEquals(1, speaker.speakerRows.value.single { it.selected }.followerCount)
+    }
+
+    @Test fun leavingIsPendingUntilTheGroupShowsIt() = runTest {
+        val speaker = speaker(LIVING_WITH_KITCHEN, KITCHEN_ALONG)
+        val change = toggle(speaker, "kitchen")
+        assertEquals(LEAVING, speaker.choices()["kitchen"])
+        update(LIVING)
+        assertTrue(change.await().isSuccess)
+        runCurrent()
+        assertEquals(OUT, speaker.choices()["kitchen"])
+    }
+
+    @Test fun aSecondPressWhilePendingSendsNothing() = runTest {
+        val speaker = speaker(LIVING, KITCHEN, DEN)
+        toggle(speaker, "kitchen")
+        toggle(speaker, "kitchen")
+        toggle(speaker, "den")
+        assertEquals(listOf(listOf("kitchen"), listOf("den")), changesSent().map { it.second })
+        assertEquals(mapOf("den" to JOINING, "kitchen" to JOINING), speaker.choices())
+    }
+
+    @Test fun aRefusedChangeIsPutBackAndFails() = runTest {
+        answer = Reply.Fail(9, "no grouping")
+        val speaker = speaker(LIVING, KITCHEN)
+        val change = toggle(speaker, "kitchen")
+        assertEquals(9, assertIs<MaException>(change.await().exceptionOrNull()).errorCode)
+        runCurrent()
+        assertEquals(OUT, speaker.choices()["kitchen"])
+    }
+
+    @Test fun aChangeThatNeverShowsIsPutBackAndFailsAfterTenSeconds() = runTest {
+        val speaker = speaker(LIVING, KITCHEN)
+        val change = toggle(speaker, "kitchen")
+        advanceTimeBy(9_900); runCurrent()
+        assertEquals(JOINING, speaker.choices()["kitchen"])
+        advanceTimeBy(200); runCurrent()
+        assertIs<MaException>(change.await().exceptionOrNull())
+        assertEquals(OUT, speaker.choices()["kitchen"])
+    }
+}

@@ -14,6 +14,7 @@ sealed interface SpeakerStatus {
 data class SpeakerRow(
     val player: Player,
     val selected: Boolean,
+    val followerCount: Int,
     val grouped: Boolean,
     val canGroup: Boolean,
     val canReceiveQueue: Boolean,
@@ -34,8 +35,8 @@ internal fun canJoin(target: Player?, candidate: Player?): Boolean {
 internal fun isMemberOf(target: Player?, playerId: String): Boolean =
     target != null && playerId != target.playerId && playerId in target.groupMembers
 
-private fun statusOf(player: Player, all: List<Player>): SpeakerStatus {
-    val leaderName = player.syncedTo?.let { id -> all.firstOrNull { it.playerId == id }?.name }
+internal fun statusOf(player: Player, all: List<Player>): SpeakerStatus {
+    val leaderName = groupLeaderOf(player, all).takeIf { it.playerId != player.playerId }?.name
     return when {
         !player.available -> SpeakerStatus.Unavailable
         leaderName != null -> SpeakerStatus.Grouped(leaderName)
@@ -59,6 +60,7 @@ internal fun speakerRows(
         SpeakerRow(
             player = player,
             selected = isSelected,
+            followerCount = followersOf(player).size,
             grouped = isMemberOf(target, player.playerId),
             canGroup = canJoin(target, player),
             canReceiveQueue = hasMusic && player.available && !isSelected,

@@ -79,6 +79,7 @@ class SelectedSpeaker(
     private val _ownPlayerId = MutableStateFlow(settings.getStringOrNull(OWN_PLAYER_KEY))
     private val ownSpeakerGaveUp = MutableStateFlow(false)
     private val transport = Transport(players, queues, clock)
+    private val grouping = Grouping(players)
     private val mutes = InFlight<Boolean>()
     private val moves = MutableStateFlow(0)
     @Volatile private var lastPosition = 0.0
@@ -146,6 +147,12 @@ class SelectedSpeaker(
         combine(speakers, selected, players.players, nowPlaying, ownPlayerId) { listed, chosen, all, now, ownId ->
             speakerRows(listed, chosen, all, hasMusic = (now?.queueItemCount ?: 0) > 0, ownId)
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** Null when no speaker can play together with the selected one. */
+    val group: StateFlow<SpeakerGroup?> =
+        combine(speakers, selected, players.players, ownPlayerId, grouping.changes) { listed, chosen, all, ownId, changes ->
+            chosen?.let { speakerGroupOf(it, listed, all, ownId, changes) }
+        }.stateIn(scope, SharingStarted.Eagerly, null)
 
     fun select(playerId: String) {
         if (speakers.value.none { it.playerId == playerId && it.available }) return
@@ -259,16 +266,15 @@ class SelectedSpeaker(
         mutes.send(playerId, player.volumeMuted ?: false, Boolean::not) { players.setMuted(playerId, it) }
     }
 
-    fun canGroup(playerId: String): Boolean = canJoin(groupTarget(), player(playerId))
-
-    fun isGrouped(playerId: String): Boolean = isMemberOf(groupTarget(), playerId)
-
+    /** Returns once the group shows the change; throws when the server refuses it or it does not show in time. */
     suspend fun toggleGroup(playerId: String) {
-        val target = groupTarget() ?: return
-        when {
-            isGrouped(playerId) -> players.setMembers(target.playerId, remove = listOf(playerId))
-            canGroup(playerId) -> players.setMembers(target.playerId, add = listOf(playerId))
+        val shown = group.value ?: return
+        val join = when (shown.choices.firstOrNull { it.player.playerId == playerId }?.membership) {
+            Membership.OUT -> true
+            Membership.IN -> false
+            else -> return
         }
+        grouping.change(shown.leader.playerId, playerId, join)
     }
 
     /* Just after signing in or reconnecting the queues can still be on their way: the move waits for the one
@@ -288,8 +294,6 @@ class SelectedSpeaker(
     private data class QueueWait(val superseded: Boolean, val queueId: String?)
 
     private fun player(playerId: String) = players.players.value.firstOrNull { it.playerId == playerId }
-
-    private fun groupTarget() = selected.value?.let { leaderOf(it, players.players.value) }
 
     private fun selectedSource(): PlaybackSource? {
         val chosen = selected.value ?: return null

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -81,13 +80,6 @@ fun BrowseFrame(
         }
         awaitingContent = false
     }
-
-    DisposableEffect(frame, scroll) {
-        frame.contentScroll = scroll
-        onDispose { if (frame.contentScroll === scroll) frame.contentScroll = null }
-    }
-
-    LaunchedEffect(scroll, motion) { scroll.followCollapse(motion) }
 
     val action by remember(screen) { derivedStateOf { backAction(screen, onBar = frame.barFocused, scrolled = scroll.scrolled) } }
     BackHandler(enabled = action != BackAction.GoBack && action != BackAction.Leave) {

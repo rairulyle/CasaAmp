@@ -43,6 +43,14 @@ class PreferencesTest {
         assertEquals(false, Preferences(settings).matchOutput.value)
     }
 
+    @Test fun autoSignInDefaultsOnAndIsStored() {
+        val preferences = Preferences(settings)
+        assertEquals(true, preferences.autoSignIn.value)
+        preferences.setAutoSignIn(false)
+        assertEquals(false, preferences.autoSignIn.value)
+        assertEquals(false, Preferences(settings).autoSignIn.value)
+    }
+
     @Test fun themeDefaultsToTheDefaultTheme() = assertEquals(Themes.default.id, Preferences(settings).theme.value)
 
     @Test fun themeIsStored() {

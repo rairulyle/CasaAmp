@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.ChangeAddressError
@@ -133,7 +134,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
                 val server = values.session.server
                 SettingRow(
                     label = stringResource(R.string.settings_server),
-                    value = server?.let { listOfNotNull(it.name, it.serverVersion).joinToString(" · ") }
+                    value = server?.let { detailsLine(it.name, it.serverVersion) }
                         ?: stringResource(R.string.speakers_connecting),
                     onClick = {},
                     modifier = row,

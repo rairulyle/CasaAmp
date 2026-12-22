@@ -149,9 +149,7 @@ data class QueueItem(
     val title: String get() = mediaItem?.name?.takeIf { it.isNotEmpty() } ?: name
 
     val subtitle: String
-        get() = mediaItem?.let { item ->
-            listOfNotNull(item.artistNames, item.album?.name).filter { it.isNotEmpty() }.joinToString(" · ")
-        }.orEmpty()
+        get() = detailsLine(mediaItem?.artistNames, mediaItem?.album?.name)
 
     val art: MediaImage? get() = image ?: mediaItem?.art
 }

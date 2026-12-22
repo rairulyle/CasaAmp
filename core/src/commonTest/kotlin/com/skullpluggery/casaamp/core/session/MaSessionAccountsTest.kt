@@ -222,6 +222,26 @@ class MaSessionAccountsTest {
         assertNull(session.accessToken())
     }
 
+    @Test fun aSwitchDuringASignOutThatEndsAnAddressChangeIsLeftAlone() = runTest {
+        val session = started(dev, away)
+        server.refusedUrls += "wss://new.example.com/ws"
+        val change = async { session.changeAddress("https://new.example.com") }
+        runCurrent()
+        server.onAt(URL_WS, "auth") { Reply.Silent }
+        val signOut = async { session.signOut() }
+        runCurrent()
+        assertIs<ChangeAddressResult.Failed>(change.await())
+        server.onAt(URL_WS, "auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        assertEquals(SignInResult.Success, session.use(away.id))
+        signOut.await()
+        assertEquals(OTHER, session.ready.baseUrl)
+        assertEquals("tok-away", session.accessToken())
+        assertEquals(StoredAccounts(listOf(away), away.id), store.load())
+        assertEquals(listOf("auth"), commandsAt(OTHER_WS))
+        assertEquals("auth" to "tok-dev", framesAt(URL_WS).takeLast(2).first().let { (command, args) -> command to args!!["token"]!!.jsonPrimitive.content })
+        assertEquals("auth/logout", commandsAt(URL_WS).last())
+    }
+
     @Test fun aRejectedTokenLeavesTheAccountListedAsSignedOut() = runTest {
         server.on("auth") { args ->
             if (args!!["token"]!!.jsonPrimitive.content == "tok-dev") Reply.Ok(buildJsonObject { put("authenticated", true) }) else Reply.Fail(23, "Invalid token")

@@ -1,0 +1,97 @@
+package com.skullpluggery.casaamp.ui.common
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.skullpluggery.casaamp.core.session.Account
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.core.session.SignInResult
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class AccountsViewModel(private val session: MaSession) : ViewModel() {
+    data class Failure(val accountId: String, val error: SignInError)
+
+    data class Ui(
+        val accounts: List<Account> = emptyList(),
+        val switchingTo: String? = null,
+        val removing: String? = null,
+        val failure: Failure? = null,
+    ) {
+        /* A removed account is off the list before its server has answered, and nothing waits for that answer. */
+        val busy: Boolean get() = switchingTo != null || accounts.any { it.id == removing }
+    }
+
+    private val progress = MutableStateFlow(Ui())
+    val ui: StateFlow<Ui> = combine(session.accounts, progress) { accounts, now -> now.copy(accounts = accounts) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Ui(session.accounts.value))
+
+    /* While signed out: the sign-in screen rather than the picker. It stays through a failed sign-in, which can
+       leave its account listed. */
+    private val _signingIn = MutableStateFlow(session.accounts.value.isEmpty())
+    val signingIn: StateFlow<Boolean> = _signingIn.asStateFlow()
+
+    init {
+        viewModelScope.launch { session.accounts.filter { it.isEmpty() }.collect { _signingIn.value = true } }
+        viewModelScope.launch {
+            session.state.filter { it is SessionState.Ready }.collect {
+                _signingIn.value = false
+                progress.update { it.copy(failure = null) }
+            }
+        }
+    }
+
+    fun pick(accountId: String, onInUse: () -> Unit) {
+        val account = ui.value.accounts.firstOrNull { it.id == accountId }
+        when {
+            account == null || ui.value.busy -> Unit
+            account.active && session.state.value !is SessionState.SignedOut -> onInUse()
+            !account.signedIn -> signIn(accountId)
+            else -> switchTo(accountId)
+        }
+    }
+
+    fun add() {
+        if (!ui.value.busy) signIn(accountId = null)
+    }
+
+    fun backToAccounts() {
+        _signingIn.value = false
+    }
+
+    fun remove(accountId: String) {
+        if (ui.value.busy) return
+        progress.value = Ui(removing = accountId)
+        viewModelScope.launch {
+            try {
+                session.remove(accountId)
+            } finally {
+                progress.update { if (it.removing == accountId) it.copy(removing = null) else it }
+            }
+        }
+    }
+
+    private fun switchTo(accountId: String) {
+        progress.value = Ui(switchingTo = accountId)
+        viewModelScope.launch {
+            val result = session.use(accountId)
+            progress.value = Ui(failure = (result as? SignInResult.Failed)?.let { Failure(accountId, it.error) })
+        }
+    }
+
+    private fun signIn(accountId: String?) {
+        progress.value = Ui()
+        viewModelScope.launch {
+            session.leave(accountId)
+            _signingIn.value = true
+        }
+    }
+}

@@ -186,6 +186,21 @@ class ConnectViewModelTest {
         assertEquals(true, setup.viewModel.otherDevice.value.visible)
     }
 
+    @Test fun theFieldsFollowTheAccountToSignInToAndDiscardDropsWhatWasTyped() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        handOver(GOOD_TOKEN)
+        advanceTimeBy(1_000); runCurrent()
+        val account = setup.session.accounts.value.single()
+        fun fields() = listOf(setup.viewModel.address, setup.viewModel.username).map { it.text.toString() }
+        setup.session.leave(); runCurrent()
+        assertEquals(listOf("https://music.example.com", ""), fields())
+        setup.session.leave(account.id); runCurrent()
+        assertEquals(listOf("https://music.example.com", "listener"), fields())
+        Snapshot.withMutableSnapshot { setup.viewModel.username.setTextAndPlaceCursorAtEnd("someone") }
+        setup.viewModel.discard()
+        assertEquals(listOf("https://music.example.com", "listener"), fields())
+    }
+
     @Test fun aNewCodeIsShownOnlyWhereThePageMayRun() = runTest(dispatcher) {
         val setup = waitingOnConnect()
         portal.end(SignInPortal.Outcome.Expired); runCurrent()

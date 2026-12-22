@@ -17,7 +17,7 @@ internal fun Rect.holds(point: Offset) = point.x >= left && point.x <= right && 
 
 internal fun Rect.holds(other: Rect) = holds(other.topLeft) && holds(other.bottomRight)
 
-private fun circle(centre: Offset, radius: Float) = Rect(centre.x - radius, centre.y - radius, centre.x + radius, centre.y + radius)
+internal fun circle(centre: Offset, radius: Float) = Rect(centre.x - radius, centre.y - radius, centre.x + radius, centre.y + radius)
 
 class TurntableGeometryTest {
     @Test
@@ -31,15 +31,6 @@ class TurntableGeometryTest {
         val record = circle(platterCentre, RECORD_RADIUS)
         assertTrue(record.left < 0f && record.top < 0f && record.bottom > 1f)
         assertTrue(circle(platterCentre, PLATTER_RADIUS).right < PLINTH_RIGHT)
-    }
-
-    @Test
-    fun theControlsStandOnThePlinthClearOfThePlatterAndEachOther() {
-        listOf(knobCentre to KNOB_RADIUS, pilotCentre to PILOT_RADIUS).forEach { (centre, radius) ->
-            assertTrue(plinth.holds(circle(centre, radius)))
-            assertTrue((centre - platterCentre).getDistance() - radius > PLATTER_RADIUS)
-        }
-        assertTrue((knobCentre - pilotCentre).getDistance() > KNOB_RADIUS + PILOT_RADIUS * 2)
     }
 
     @Test

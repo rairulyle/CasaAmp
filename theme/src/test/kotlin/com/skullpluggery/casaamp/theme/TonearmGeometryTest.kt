@@ -43,10 +43,24 @@ class TonearmGeometryTest {
     }
 
     @Test
-    fun theArmIsClearOfTheControlsWhenPaused() {
-        armParts(ARM_REST_DEGREES).forEach { part ->
-            assertTrue(part.distanceTo(knobCentre) > KNOB_RADIUS)
-            assertTrue(part.distanceTo(pilotCentre) > PILOT_RADIUS * 2)
+    fun theArmParksInTheArmrest() {
+        val tube = armParts(ARM_REST_DEGREES).maxBy { part -> (part[1] - part[0]).getDistance() }
+        val from = (tube[0] + tube[3]) / 2f
+        val to = (tube[1] + tube[2]) / 2f
+        assertEquals(0f, distanceToSegment(armRestCentre, from, to), 1e-4f)
+    }
+
+    @Test
+    fun thePartsBesideTheArmStandOnThePlinthClearOfThePlatterAndEachOther() {
+        val base = armPivot to ARM_BASE_RADIUS
+        val rest = armRestCentre to ARM_REST_RADIUS
+        val lever = cueLeverTip to CUE_LEVER_RADIUS
+        listOf(base, rest, lever).forEach { (centre, radius) ->
+            assertTrue(plinth.holds(circle(centre, radius)), "$centre on the plinth")
+            assertTrue((centre - platterCentre).getDistance() - radius > PLATTER_RADIUS, "$centre beside the platter")
+        }
+        listOf(base to rest, rest to lever).forEach { (one, other) ->
+            assertTrue((one.first - other.first).getDistance() > one.second + other.second)
         }
     }
 
@@ -70,9 +84,6 @@ class TonearmGeometryTest {
 
     @Test
     fun thePlinthContainsTheArm() {
-        assertTrue(plinth.holds(armBaseBounds), "arm base")
-        assertTrue(plinth.holds(armRestCentre + Offset(ARM_REST_RADIUS, ARM_REST_RADIUS)), "arm rest")
-        assertTrue((armRestCentre - platterCentre).getDistance() - ARM_REST_RADIUS > PLATTER_RADIUS, "arm rest beside the platter")
         listOf(ARM_REST_DEGREES, armDegreesFor(0f), armDegreesFor(1f)).forEach { degrees ->
             armParts(degrees).flatten().forEach { point -> assertTrue(plinth.holds(point), "arm at $degrees reaches $point") }
         }

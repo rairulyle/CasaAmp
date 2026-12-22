@@ -32,6 +32,7 @@ import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
+import com.skullpluggery.casaamp.ui.common.skeletonOverflow
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
@@ -62,7 +63,7 @@ private fun shelfType(index: Int, shelf: HomeShelf) = when {
 fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaItem) -> Unit, onRetry: () -> Unit) {
     when (rows) {
         Loadable.Loading -> Column(
-            modifier = Modifier.bleedToEnd(CasaSpace.edgeHorizontal).fillMaxSize(),
+            modifier = Modifier.bleedToEnd(CasaSpace.edgeHorizontal).fillMaxSize().skeletonOverflow(),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
         ) {
             repeat(SKELETON_SHELVES) { SkeletonShelf(title = null) }

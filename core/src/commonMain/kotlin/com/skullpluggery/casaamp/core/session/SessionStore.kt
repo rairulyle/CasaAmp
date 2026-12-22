@@ -71,6 +71,7 @@ private const val SERVER_ID = "server_id"
 class SettingsSessionStore(private val settings: Settings) : SessionStore {
     override fun load(): StoredAccounts {
         val stored = settings.getStringOrNull(ACCOUNTS) ?: return migrated()
+        removeSingleSession()
         return runCatching { maJson.decodeFromString(StoredAccounts.serializer(), stored) }.getOrDefault(StoredAccounts())
     }
 
@@ -84,7 +85,11 @@ class SettingsSessionStore(private val settings: Settings) : SessionStore {
         val session = StoredSession(baseUrl, username, settings.getStringOrNull(TOKEN), settings.getStringOrNull(SERVER_ID))
         return StoredAccounts(listOf(session), session.id).also { accounts ->
             save(accounts)
-            listOf(BASE_URL, USERNAME, TOKEN, SERVER_ID).forEach(settings::remove)
+            removeSingleSession()
         }
     }
+
+    /* Also on later loads: a migration cut off between two writes to disk would leave the old token there for good. */
+    private fun removeSingleSession() =
+        listOf(BASE_URL, USERNAME, TOKEN, SERVER_ID).filter(settings::hasKey).forEach(settings::remove)
 }

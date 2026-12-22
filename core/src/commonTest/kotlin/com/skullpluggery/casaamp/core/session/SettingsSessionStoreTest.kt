@@ -36,6 +36,14 @@ class SettingsSessionStoreTest {
         assertEquals(StoredSession(URL, "dev", null), store.load().active)
     }
 
+    @Test fun oldKeysLeftByAnInterruptedMigrationAreRemoved() {
+        val stored = StoredAccounts(listOf(StoredSession(URL, "guest", "tok-2", "srv")), "srv/guest")
+        store.save(stored)
+        legacy(token = "tok-1")
+        assertEquals(stored, store.load())
+        assertEquals(setOf("accounts"), settings.keys)
+    }
+
     @Test fun accountsAreReadBackAsStored() {
         val dev = StoredSession(URL, "dev", "tok-1", "srv", "Dev Listener", "https://music.example.com/dev.png")
         val guest = StoredSession(URL, "guest", null, "srv")

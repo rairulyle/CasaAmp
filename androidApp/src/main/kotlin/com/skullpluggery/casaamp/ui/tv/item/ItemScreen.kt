@@ -58,6 +58,7 @@ import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.MediaShelf
@@ -94,6 +95,7 @@ private val headerArtSize = 256.dp
 /* The list runs on to the screen's right edge so a shelf's last card does; everything else stays in the frame. */
 private val inFrame = Modifier.padding(end = CasaSpace.edgeHorizontal)
 private const val HEADER_KEY = "header"
+private const val ARTIST_KEY = "artist"
 private const val RELEASES_STATE_KEY = "releases-state"
 private const val TRACKS_TITLE_KEY = "tracks-title"
 private const val TRACKS_STATE_KEY = "tracks-state"
@@ -159,7 +161,7 @@ fun ItemScreen(
     val memory = rememberFocusMemory()
     val playFocus = remember { FocusRequester() }
     val state = rememberLazyListState()
-    val restoreKey = memory.savedKey { it != HEADER_KEY }
+    val restoreKey = memory.savedKey { it != HEADER_KEY && (it != ARTIST_KEY || header.artistPage != null) }
     val remembered = { key: String -> memory.child(key, restoreKey) }
     val isArtist = header.mediaType == MediaType.ARTIST
     var sortOpen by remember { mutableStateOf(false) }
@@ -193,7 +195,8 @@ fun ItemScreen(
                     artUrl = remember(baseUrl, header.art) { artworkUrl(baseUrl, header.art, ArtSize.S512) },
                     actions = actions,
                     playFocus = playFocus,
-                    modifier = remembered(HEADER_KEY).then(inFrame),
+                    artistModifier = remembered(ARTIST_KEY),
+                    buttonsModifier = remembered(HEADER_KEY),
                 )
             }
             artistTracksTitleOf(tracksKind, tracks)?.takeIf { isArtist }?.let { title ->
@@ -335,7 +338,8 @@ private fun Header(
     artUrl: String?,
     actions: ItemActions,
     playFocus: FocusRequester,
-    modifier: Modifier,
+    artistModifier: Modifier,
+    buttonsModifier: Modifier,
 ) {
     val kind = when (header.mediaType) {
         MediaType.ARTIST -> R.string.item_kind_artist
@@ -343,7 +347,7 @@ private fun Header(
         else -> albumKindOf(header.albumType)
     }
     Row(
-        modifier = modifier.padding(horizontal = CasaSpace.control).focusGroup(),
+        modifier = inFrame.padding(horizontal = CasaSpace.control).focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -363,20 +367,20 @@ private fun Header(
                         text = artist,
                         style = CasaType.body,
                         onClick = header.artistPage?.let { { actions.openPage(it) } },
-                        modifier = Modifier.offset(x = -TextLinkRoom).weight(1f, fill = false),
+                        modifier = artistModifier.offset(x = -TextLinkRoom).weight(1f, fill = false),
                     )
+                    if (metaLine.isNotEmpty()) Box(modifier = Modifier.offset(x = -TextLinkRoom)) { LinkSeparator(CasaType.body) }
                 }
                 Text(
-                    text = if (artist != null && metaLine.isNotEmpty()) "·  $metaLine" else metaLine,
+                    text = metaLine,
                     style = CasaType.body,
                     color = CasaTheme.colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = if (artist != null) Modifier.offset(x = -TextLinkRoom) else Modifier,
                 )
             }
             Spacer(modifier = Modifier.height(CasaSpace.large))
-            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control)) {
+            Row(modifier = buttonsModifier, horizontalArrangement = Arrangement.spacedBy(CasaSpace.control)) {
                 CasaPill(
                     text = stringResource(R.string.action_play),
                     onClick = actions.play,

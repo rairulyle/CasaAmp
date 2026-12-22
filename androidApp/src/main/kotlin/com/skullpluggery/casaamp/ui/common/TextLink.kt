@@ -10,6 +10,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -38,6 +39,10 @@ fun TextLink(text: String, style: TextStyle, onClick: (() -> Unit)?, modifier: M
         )
     }
 }
+
+/* Between a link and what follows it: the room at the links' ends spaces it. */
+@Composable
+fun LinkSeparator(style: TextStyle) = Text(text = DETAIL_SEPARATOR.trim(), style = style, color = CasaTheme.colors.textSecondary)
 
 /* How two texts share a line too short for both: the shorter keeps its width while it takes no more than half. */
 internal fun sharedWidths(room: Int, first: Int, second: Int): Pair<Int, Int> {

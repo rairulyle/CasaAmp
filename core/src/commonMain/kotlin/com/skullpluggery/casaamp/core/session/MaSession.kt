@@ -297,8 +297,14 @@ class MaSession(
             try {
                 withTimeoutOrNull(revokeTimeout) {
                     change?.cancelAndJoin()
-                    val connection = if (change == null) client.state.value as? ConnectionState.Connected else connectionOf(account)
-                    if (connection != null) client.call("auth/logout", baseUrl = account.baseUrl, on = connection)
+                    /* The account is checked after the connection is read, so the connection is never the next account's.
+                       It names the address: a change that has just been made moved the account to a new one. */
+                    val connection = if (change == null) {
+                        (client.state.value as? ConnectionState.Connected)?.takeIf { isInUse(account) }
+                    } else {
+                        connectionOf(account)
+                    }
+                    if (connection != null) client.call("auth/logout", on = connection)
                 }
             } catch (_: MaException) {
             } catch (_: NotConnectedException) {

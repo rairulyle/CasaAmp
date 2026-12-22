@@ -250,6 +250,19 @@ class MaSessionAccountsTest {
         assertEquals("auth/logout", commandsAt(URL_WS).last())
     }
 
+    @Test fun aSignOutAsAnAddressChangeCommitsLogsOutAtTheNewAddress() = runTest {
+        val session = started(dev)
+        server.helloAt[OTHER_WS] = FakeMaServer.HELLO_2_10_16
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            session.accounts.first { it.single().baseUrl == OTHER }
+            session.signOut()
+        }
+        session.changeAddress(OTHER); runCurrent()
+        assertEquals(listOf("auth", "auth/logout"), commandsAt(OTHER_WS))
+        assertEquals(emptyList(), store.load().accounts)
+        assertIs<SessionState.SignedOut>(session.state.value)
+    }
+
     @Test fun aRejectedTokenLeavesTheAccountListedAsSignedOut() = runTest {
         server.on("auth") { args ->
             if (args!!["token"]!!.jsonPrimitive.content == "tok-dev") Reply.Ok(buildJsonObject { put("authenticated", true) }) else Reply.Fail(23, "Invalid token")

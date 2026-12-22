@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -15,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,6 +64,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.preloadArtwork
+import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AudioPathViewModel
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HeroViewModel
@@ -83,6 +86,7 @@ import com.skullpluggery.casaamp.ui.common.opensNowPlaying
 import com.skullpluggery.casaamp.ui.common.shownMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.tv.accounts.AccountPickerScreen
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.frame.BarAction
 import com.skullpluggery.casaamp.ui.tv.frame.BarGap
@@ -130,12 +134,16 @@ private fun fade(): ContentTransform =
 
 @Composable
 fun CasaAmpRoot() {
-    val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
+    val session = koinInject<MaSession>()
+    val storedAccounts by session.accounts.collectAsStateWithLifecycle()
+    val state by session.state.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
     val themeId by preferences.theme.collectAsStateWithLifecycle()
     val reduceEffects by preferences.reduceEffects.collectAsStateWithLifecycle()
     val playback = koinViewModel<PlaybackViewModel>()
     val heroes = koinViewModel<HeroViewModel>()
+    val accounts = koinViewModel<AccountsViewModel>()
+    val signingIn by accounts.signingIn.collectAsStateWithLifecycle()
     val playingArt by playback.backgroundArt.collectAsStateWithLifecycle()
     val hero by heroes.focused.shown.collectAsStateWithLifecycle()
     var top by remember { mutableStateOf<NavKey?>(null) }
@@ -146,15 +154,28 @@ fun CasaAmpRoot() {
             // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.
             Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
                 /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
-                   provider, which clears every entry's ViewModels: nothing browsed survives into the next session. */
-                if (signedOut) ConnectRoute() else SignedInRoot(playback, heroes, onTop = { top = it })
+                   provider, which clears every entry's ViewModels: nothing browsed survives into the next session.
+                   The key does the same for a switch so quick that signed out never reached a frame. */
+                when {
+                    !signedOut -> key(storedAccounts.firstOrNull { it.active }?.id) {
+                        SignedInRoot(playback, heroes, accounts, onTop = { top = it })
+                    }
+                    signingIn -> ConnectRoute(onBack = accounts::backToAccounts.takeIf { storedAccounts.isNotEmpty() })
+                    else -> AccountsRoute(accounts, onClose = {})
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ConnectRoute() {
+private fun AccountsRoute(viewModel: AccountsViewModel, onClose: () -> Unit) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    AccountPickerScreen(ui = ui, onPick = { viewModel.pick(it, onInUse = onClose) }, onRemove = viewModel::remove, onAdd = viewModel::add)
+}
+
+@Composable
+private fun ConnectRoute(onBack: (() -> Unit)?) {
     val viewModel = koinViewModel<ConnectViewModel>()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val servers by viewModel.servers.collectAsStateWithLifecycle()
@@ -162,6 +183,10 @@ private fun ConnectRoute() {
     LifecycleStartEffect(viewModel) {
         viewModel.setShown(true)
         onStopOrDispose { viewModel.setShown(false) }
+    }
+    BackHandler(enabled = onBack != null) {
+        viewModel.discard()
+        onBack?.invoke()
     }
     ConnectScreen(
         address = viewModel.address,
@@ -182,7 +207,7 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination): Boolean {
     val target = when (destination) {
         Destination.Home -> listOf(Destination.Home)
         Destination.Search, Destination.Library, Destination.Settings -> listOf(Destination.Home, destination)
-        Destination.NowPlaying, Destination.Licences, Destination.Gpl, is Destination.Item -> this + destination
+        Destination.Accounts, Destination.NowPlaying, Destination.Licences, Destination.Gpl, is Destination.Item -> this + destination
     }
     if (target == this) return false
     clear()
@@ -200,12 +225,15 @@ private fun NavBackStack<NavKey>.sectionOf(destination: Destination): Destinatio
 
 private val sections = listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Settings)
 
+/* Screens that fill the whole frame, without the top bar. */
+private val fullScreens = setOf<NavKey>(Destination.NowPlaying, Destination.Accounts)
+
 private val heroScreens = setOf<NavKey>(Destination.Home, Destination.Library)
 
 private val directionKeys = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
 @Composable
-private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onTop: (NavKey?) -> Unit) {
+private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, accounts: AccountsViewModel, onTop: (NavKey?) -> Unit) {
     val lyrics = koinViewModel<LyricsViewModel>()
     val audio = koinViewModel<AudioPathViewModel>()
     val preferences = koinInject<Preferences>()
@@ -290,8 +318,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, onT
             }
             val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
             FocusedHeroImage(target = heroTarget, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready)
-            SignedInNavigation(backStack, playback, lyrics, heroes, audio, panelOpen = panel != null, openPanel = openPanel)
-            if (top is Destination && top != Destination.NowPlaying) BarArea(backStack.sectionOf(top), playback, audio, frame, onPress)
+            SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, panelOpen = panel != null, openPanel = openPanel)
+            if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), playback, audio, frame, onPress)
             QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
             SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
             AudioPathPanelRoute(visible = panel == Panel.AudioPath, audio = audio, onClose = closePanel)
@@ -343,6 +371,7 @@ private fun SignedInNavigation(
     lyrics: LyricsViewModel,
     heroes: HeroViewModel,
     audio: AudioPathViewModel,
+    accounts: AccountsViewModel,
     panelOpen: Boolean,
     openPanel: (Panel, List<FocusRequester>) -> Unit,
 ) {
@@ -376,6 +405,7 @@ private fun SignedInNavigation(
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(navigate) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
+            entry<Destination.Accounts> { AccountsRoute(accounts, onClose = { backStack.removeLastOrNull() }) }
             entry<Destination.NowPlaying> {
                 NowPlayingRoute(
                     playback = playback,

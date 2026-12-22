@@ -1,0 +1,74 @@
+package com.skullpluggery.casaamp.core.dev
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import java.util.UUID
+
+const val DEV_USERNAME = "demo"
+const val DEV_PASSWORD = "demo"
+const val DEV_GUEST_USERNAME = "guest"
+const val DEV_GUEST_PASSWORD = "guest"
+
+internal val GUEST_AVATAR_ID = "a7".repeat(32)
+
+private val playerCommands = setOf("players/all", "player_queues/all")
+
+/* `players` is the server's `player_filter`: the speakers the user may see, empty for all. */
+internal class DevUser(
+    val username: String,
+    private val password: String,
+    private val displayName: String,
+    private val role: String,
+    private val avatarId: String? = null,
+    private val tokenMark: String = "",
+    private val players: List<String> = emptyList(),
+) {
+    fun accepts(username: String?, password: String?) = username == this.username && password == this.password
+
+    fun newToken(prefix: String) = prefix + tokenMark + UUID.randomUUID()
+
+    fun owns(token: String, prefix: String) = token.startsWith(prefix + tokenMark)
+
+    fun sees(playerId: String?) = players.isEmpty() || playerId in players
+
+    fun visible(command: String, result: JsonElement?) =
+        if (command !in playerCommands || result !is JsonArray) result else JsonArray(result.filter { sees(it.playerId()) })
+
+    private fun JsonElement.playerId() =
+        (this as? JsonObject)?.let { it["player_id"] ?: it["queue_id"] }?.let { (it as? JsonPrimitive)?.contentOrNull }
+
+    fun json(serverUrl: String) = buildJsonObject {
+        put("user_id", "casaamp-dev-$username")
+        put("username", username)
+        put("role", role)
+        put("enabled", true)
+        put("created_at", "2026-01-01T00:00:00+00:00")
+        put("display_name", displayName)
+        put("avatar_url", avatarId?.let { "$serverUrl/imageproxy/$it" })
+        putJsonObject("preferences") {}
+        put("provider_filter", JsonArray(emptyList()))
+        putJsonArray("player_filter") { players.forEach { add(JsonPrimitive(it)) } }
+    }
+}
+
+/* The guest sees only Bedroom and Kitchen, so a switch shows at once: other speakers, other music. The one with
+   no token mark comes last, as it owns every other token. */
+internal val devUsers = listOf(
+    DevUser(
+        DEV_GUEST_USERNAME,
+        DEV_GUEST_PASSWORD,
+        displayName = "Marlo Quist",
+        role = "user",
+        avatarId = GUEST_AVATAR_ID,
+        tokenMark = "guest-",
+        players = listOf(DevWorld.BEDROOM, DevWorld.KITCHEN),
+    ),
+    DevUser(DEV_USERNAME, DEV_PASSWORD, displayName = "Demo Listener", role = "admin"),
+)

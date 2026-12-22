@@ -43,15 +43,10 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
-import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-
-const val DEV_USERNAME = "demo"
-const val DEV_PASSWORD = "demo"
 
 /* Tokens carry a fixed prefix instead of living in a table, so a token issued before a restart
    still authenticates afterwards, the way a real server's stored tokens do. A start with another
@@ -70,6 +65,8 @@ private class Connection {
     val outgoing = Channel<String>(Channel.UNLIMITED)
 
     @Volatile var token: String? = null
+
+    @Volatile var user: DevUser? = null
 }
 
 class DevServer(
@@ -89,11 +86,10 @@ class DevServer(
     private var server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
 
     /* Commands run synchronously on the thread that answers them, so the events a command emits can be held per thread. */
-    private val heldEvents = ThreadLocal<MutableList<String>?>()
+    private val heldEvents = ThreadLocal<MutableList<JsonObject>?>()
 
     val world = DevWorld(bigQueue) { event ->
-        val text = event.toString()
-        heldEvents.get()?.add(text) ?: broadcast(text)
+        heldEvents.get()?.add(event) ?: broadcast(event)
     }
 
     private val library get() = world.library
@@ -198,8 +194,9 @@ class DevServer(
         server = null
     }
 
+    private val url get() = "http://127.0.0.1:$boundPort"
+
     private fun hello() = buildJsonObject {
-        val url = "http://127.0.0.1:$boundPort"
         put("server_id", serverId)
         put("server_version", "2.10.16")
         put("schema_version", 65)
@@ -264,11 +261,11 @@ class DevServer(
         if (!hexId.matches(id)) return call.respondText("Invalid image id", status = HttpStatusCode.BadRequest)
         val size = call.request.queryParameters["size"]?.let { it.toIntOrNull() ?: -1 } ?: 0
         if (size !in imageSizes) return call.respondText("Unsupported size $size", status = HttpStatusCode.BadRequest)
-        if (!world.hasImage(id)) return call.respondText("Image not found", status = HttpStatusCode.NotFound)
+        if (id != GUEST_AVATAR_ID && !world.hasImage(id)) return call.respondText("Image not found", status = HttpStatusCode.NotFound)
         if (musicDelayMillis > 0) delay(musicDelayMillis)
         call.response.header("Cache-Control", "max-age=31536000")
         call.response.header("Access-Control-Allow-Origin", "*")
-        call.respondBytes(coverPng(id, world.cover(id), if (size == 0) ORIGINAL_IMAGE_SIZE else size), ContentType.Image.PNG)
+        call.respondBytes(coverPng(id, if (id == GUEST_AVATAR_ID) Cover.POSTER else world.cover(id), if (size == 0) ORIGINAL_IMAGE_SIZE else size), ContentType.Image.PNG)
     }
 
     private suspend fun converse(socket: DefaultWebSocketServerSession) {
@@ -295,7 +292,7 @@ class DevServer(
         val command = (message["command"] as? JsonPrimitive)?.content.orEmpty()
         val args = message["args"] as? JsonObject ?: JsonObject(emptyMap())
         if (command !in readCommands && !command.startsWith("music/")) println("$command $args")
-        val held = if (eventDelayMillis > 0) mutableListOf<String>() else null
+        val held = if (eventDelayMillis > 0) mutableListOf<JsonObject>() else null
         heldEvents.set(held)
         val replies = try {
             results(messageId, command, execute(connection, command, args))
@@ -340,7 +337,11 @@ class DevServer(
         return partials + reply(JsonArray(result.drop(full * CHUNK_SIZE)), partial = false)
     }
 
-    private fun broadcast(text: String) = subscribers.forEach { it.outgoing.trySend(text) }
+    /* Every event of this server is about one player or its queue. */
+    private fun broadcast(event: JsonObject) {
+        val playerId = event.optionalText("object_id")
+        subscribers.filter { it.user?.sees(playerId) == true }.forEach { it.outgoing.trySend(event.toString()) }
+    }
 
     private fun failure(messageId: String, code: Int, details: String?) = buildJsonObject {
         put("message_id", messageId)
@@ -360,7 +361,7 @@ class DevServer(
                     revokedTokens += connection.token!!
                     null
                 } else {
-                    commands.getValue(command)(args)
+                    connection.user!!.visible(command, commands.getValue(command)(args))
                 }
             }
         }
@@ -369,13 +370,14 @@ class DevServer(
     private fun login(args: JsonObject): JsonObject = buildJsonObject {
         val username = (args["username"] as? JsonPrimitive)?.content
         val password = (args["password"] as? JsonPrimitive)?.content
-        if (username != DEV_USERNAME || password != DEV_PASSWORD) {
+        val user = devUsers.firstOrNull { it.accepts(username, password) }
+        if (user == null) {
             put("success", false)
             put("error", "Invalid username or password")
         } else {
             put("success", true)
-            put("access_token", tokenPrefix + UUID.randomUUID())
-            put("user", user())
+            put("access_token", user.newToken(tokenPrefix))
+            put("user", JsonObject(user.json(url) - "avatar_url"))
         }
     }
 
@@ -383,11 +385,13 @@ class DevServer(
         val token = (args["token"] as? JsonPrimitive ?: args["access_token"] as? JsonPrimitive)?.content
             ?: throw DevError(20, "Authentication required")
         if (!token.startsWith(tokenPrefix) || token in revokedTokens) throw DevError(23, "Invalid token")
+        val user = devUsers.first { it.owns(token, tokenPrefix) }
         connection.token = token
+        connection.user = user
         subscribers += connection
         return buildJsonObject {
             put("authenticated", true)
-            put("user", user())
+            put("user", user.json(url))
         }
     }
 
@@ -396,19 +400,6 @@ class DevServer(
             subscribers.remove(connection)
             connection.outgoing.close()
         }
-    }
-
-    private fun user() = buildJsonObject {
-        put("user_id", "casaamp-dev-user")
-        put("username", DEV_USERNAME)
-        put("role", "admin")
-        put("enabled", true)
-        put("created_at", "2026-01-01T00:00:00+00:00")
-        put("display_name", "Demo Listener")
-        put("avatar_url", JsonNull)
-        putJsonObject("preferences") {}
-        put("provider_filter", JsonArray(emptyList()))
-        put("player_filter", JsonArray(emptyList()))
     }
 }
 
@@ -457,6 +448,6 @@ fun main() {
     server.start()
     Runtime.getRuntime().addShutdownHook(Thread(server::stop))
     println("CasaAmp dev server on http://127.0.0.1:${server.boundPort} (emulator: http://10.0.2.2:${server.boundPort})")
-    println("Sign in as $DEV_USERNAME / $DEV_PASSWORD. Stop with Ctrl+C.")
+    println("Sign in as $DEV_USERNAME / $DEV_PASSWORD or $DEV_GUEST_USERNAME / $DEV_GUEST_PASSWORD. Stop with Ctrl+C.")
     CountDownLatch(1).await()
 }

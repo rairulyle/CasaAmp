@@ -44,7 +44,10 @@ sealed interface ConnectionState {
 }
 
 class MaException(val errorCode: Int, val details: String?) : Exception(details)
-class NotConnectedException : Exception()
+open class NotConnectedException : Exception()
+
+/* The server did not reply in time, though the connection still stands: it may yet do what was asked. */
+class NoReplyException : NotConnectedException()
 
 fun reconnectDelay(attempt: Int): Duration = if (attempt >= 4) 15.seconds else (1 shl attempt).seconds
 
@@ -120,12 +123,12 @@ class MaClient(
         args: JsonObject? = null,
         baseUrl: String? = null,
         on: ConnectionState.Connected? = null,
-    ): JsonElement? = (exchange(command, args, callTimeout, baseUrl, on = on) {} ?: throw NotConnectedException()).result
+    ): JsonElement? = (exchange(command, args, callTimeout, baseUrl, on = on) {} ?: throw NoReplyException()).result
 
     /* For a reply the server sends in chunks: the first chunk, or the whole reply when it fits in one. The
        server has no way to stop a reply, so the chunks after the first are dropped as they arrive. */
     suspend fun callFirstChunk(command: String, args: JsonObject? = null): JsonElement? =
-        (exchange(command, args, callTimeout, baseUrl = null, firstChunkOnly = true) {} ?: throw NotConnectedException()).result
+        (exchange(command, args, callTimeout, baseUrl = null, firstChunkOnly = true) {} ?: throw NoReplyException()).result
 
     suspend fun verify(timeout: Duration = 3.seconds): Boolean = try {
         exchange("time", null, timeout, baseUrl = null) { socket -> runCatching { socket.close() } } != null

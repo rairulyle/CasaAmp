@@ -1,15 +1,21 @@
 package com.skullpluggery.casaamp.core.playback
 
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.players.PlayersRepository
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
 private const val SET_MEMBERS = "set_members"
@@ -71,7 +77,8 @@ internal fun speakerGroupOf(
 }
 
 /* The server leaves out a speaker that cannot join without failing the command, and speakers report their group a
-   while after the reply, so a change counts as made only once the leader's members show it. */
+   while after the reply, or before a slow one, so a change counts as made only once the leader's members show it.
+   A change is pending for at most the client's call timeout and `confirmWait` together. */
 internal class Grouping(private val players: PlayersRepository) {
     private val _changes = MutableStateFlow<Map<GroupChange, Boolean>>(emptyMap())
     val changes: StateFlow<Map<GroupChange, Boolean>> = _changes.asStateFlow()
@@ -80,15 +87,22 @@ internal class Grouping(private val players: PlayersRepository) {
         val change = GroupChange(leaderId, playerId)
         if (change in _changes.getAndUpdate { if (change in it) it else it + (change to join) }) return
         try {
-            val ids = listOf(playerId)
-            players.setMembers(leaderId, add = if (join) ids else emptyList(), remove = if (join) emptyList() else ids)
-            withTimeoutOrNull(confirmWait) {
-                players.players.first { all ->
-                    all.any { it.playerId == leaderId && playerId in followersOf(it) } == join
-                }
-            } ?: throw MaException(PLAYER_COMMAND_FAILED, "group change not confirmed")
+            merge(shown(change, join), requested(change, join)).first()
+        } catch (_: NoReplyException) {
+            throw MaException(PLAYER_COMMAND_FAILED, "no reply to the group change")
         } finally {
             _changes.update { it - change }
         }
+    }
+
+    private fun shown(change: GroupChange, join: Boolean): Flow<Unit> = players.players
+        .filter { all -> all.any { it.playerId == change.leaderId && change.playerId in followersOf(it) } == join }
+        .map {}
+
+    private fun requested(change: GroupChange, join: Boolean): Flow<Unit> = flow {
+        val ids = listOf(change.playerId)
+        players.setMembers(change.leaderId, add = if (join) ids else emptyList(), remove = if (join) emptyList() else ids)
+        delay(confirmWait)
+        throw MaException(PLAYER_COMMAND_FAILED, "group change not confirmed")
     }
 }

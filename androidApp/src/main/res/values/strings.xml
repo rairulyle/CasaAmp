@@ -266,7 +266,7 @@
     <string name="audio_overlay_on">Ambient sound mixed in</string>
     <string name="audio_path_title">Audio path</string>
     <string name="audio_path_out_of">/ 100</string>
-    <string name="audio_path_why">Why not 100</string>
+    <string name="audio_path_why">Deductions</string>
     <string name="audio_path_bit_perfect">Bit-perfect up to this speaker</string>
     <string name="audio_path_delivered_bit_perfect_then">Music Assistant delivers it bit-perfect to this device, then %1$s</string>
     <string name="audio_path_after_not_detected">its output isn\'t detected</string>
@@ -276,7 +276,6 @@
     <string name="audio_path_after_volume">its volume is below 100%</string>
     <string name="audio_path_after_muted">it is muted</string>
     <string name="audio_path_closing_device">After this device decodes the stream, Android\'s mixer and the sync correction can still change samples. CasaAmp can\'t see that part.</string>
-    <string name="audio_path_closing_speaker">What happens inside the speaker isn\'t visible to CasaAmp.</string>
     <string name="audio_path_nothing">Nothing is playing from a queue.</string>
     <string name="audio_stage_source">Source</string>
     <string name="audio_stage_server">Music Assistant</string>

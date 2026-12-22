@@ -27,7 +27,7 @@ data class PathSheet(
     val verdict: String?,
     val stages: List<PathStageRows>,
     val deductions: List<PathFactRow>,
-    val closing: String,
+    val closing: String?,
 )
 
 fun pathSheetOf(path: AudioPath, s: Strings): PathSheet = PathSheet(
@@ -36,7 +36,7 @@ fun pathSheetOf(path: AudioPath, s: Strings): PathSheet = PathSheet(
     verdict = verdictOf(path, s),
     stages = path.stages.map { stageRows(it, s) },
     deductions = path.deductions.map { PathFactRow(s.get(deductionText(it.reason)), points(it.points)) },
-    closing = s.get(if (path.onThisDevice) R.string.audio_path_closing_device else R.string.audio_path_closing_speaker),
+    closing = s.get(R.string.audio_path_closing_device).takeIf { path.onThisDevice },
 )
 
 @StringRes

@@ -119,7 +119,7 @@ A theme does not set these. The theme module derives them from the roles and the
 | `fillFocused`: the same when focused | `text` at 16% | the accent's hue, its chroma capped at 24, seven tones lighter than `surfaceFocused` |
 | `overArt`, `overArtCurrent`, `overArtFocused`: the backings of the top bar's items, which sit over the hero | the shade (`scrim` made opaque) at 60%; `surfaceFocused` mixed 10% toward `text`, opaque; `fillFocused` laid over that | the same |
 
-`BarOverHeroTest` checks, for every shipped theme and a range of artwork palettes, that `text` (and `textSecondary` on a resting item) keeps 4.5:1 on these backings over the brightest hero, and that the current item stands apart from the others.
+`BarOverHeroTest` checks, for every defined theme and a range of artwork palettes, that `text` (and `textSecondary` on a resting item) keeps 4.5:1 on these backings over the brightest hero, and that the current item stands apart from the others.
 
 Lyrics are drawn in `text`: the current line opaque, the lines next to it at 55% where that keeps 4.5:1 over the lightest point of the backdrop behind the lyrics (more over a bright cover), the lines further away at 30%.
 
@@ -129,7 +129,7 @@ The top of a tonal backdrop is the accent's hue at tone 16, its chroma capped at
 
 ### Glass (defined, not offered for now)
 
-Vinyl is built from it, so it stays defined and tested.
+It stays defined and tested, so it can be offered again.
 
 ```kotlin
 private val dark = ThemeColors(
@@ -160,14 +160,6 @@ val glass = ThemeSpec(
 
 Fixed dark colours, frosted glass over the artwork, and the cover melting into it. On its own background, `textTertiary` is 4.5:1 and `textSecondary` 9.7:1.
 
-### Vinyl
-
-```kotlin
-val vinyl = glass.copy(id = "vinyl", name = "Vinyl", nowPlaying = NowPlayingStyle.VINYL)
-```
-
-Glass with the turning record on now playing. Everywhere else it looks exactly like Glass.
-
 ### Dynamic (the default)
 
 ```kotlin
@@ -183,6 +175,14 @@ val dynamic = ThemeSpec(
 ```
 
 Android TV has no wallpaper colours to follow, so the palette follows the music, as a Material 3 tonal scheme built from the artwork: dark surfaces in the artwork's hue, solid tonal panels, filled tonal buttons, the artwork's primary colour for focus and "playing", a static gradient behind everything that starts dark in the artwork's hue at the top, and rounder corners. The fallback seed is Material 3's baseline purple. "Material You", a theme that follows the system's own colours, is not built yet.
+
+### Vinyl
+
+```kotlin
+val vinyl = dynamic.copy(id = "vinyl", name = "Vinyl", nowPlaying = NowPlayingStyle.VINYL)
+```
+
+Dynamic with the turning record on now playing. Everywhere else it looks exactly like Dynamic, and anything changed in Dynamic reaches it.
 
 ## Add a theme
 

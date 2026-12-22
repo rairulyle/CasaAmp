@@ -401,7 +401,15 @@ private fun SignedInNavigation(
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(navigate) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
-            entry<Destination.Accounts> { AccountsRoute(accounts, onClose = { backStack.removeLastOrNull() }) }
+            entry<Destination.Accounts> {
+                val close = {
+                    accounts.closed()
+                    backStack.removeLastOrNull()
+                    Unit
+                }
+                BackHandler(onBack = close)
+                AccountsRoute(accounts, onClose = close)
+            }
             entry<Destination.NowPlaying> {
                 NowPlayingRoute(
                     playback = playback,

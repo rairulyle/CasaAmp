@@ -2,8 +2,11 @@ package com.skullpluggery.casaamp.core.playback
 
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NoReplyException
+import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,21 +82,30 @@ internal fun speakerGroupOf(
 /* The server leaves out a speaker that cannot join without failing the command, and speakers report their group a
    while after the reply, or before a slow one, so a change counts as made only once the leader's members show it.
    A change is pending for at most the client's call timeout and `confirmWait` together. */
-internal class Grouping(private val players: PlayersRepository) {
+internal class Grouping(private val players: PlayersRepository, private val session: MaSession) {
     private val _changes = MutableStateFlow<Map<GroupChange, Boolean>>(emptyMap())
     val changes: StateFlow<Map<GroupChange, Boolean>> = _changes.asStateFlow()
 
     suspend fun change(leaderId: String, playerId: String, join: Boolean) {
         val change = GroupChange(leaderId, playerId)
         if (change in _changes.getAndUpdate { if (change in it) it else it + (change to join) }) return
+        val connection = connectionOf(session.state.value)
         try {
-            merge(shown(change, join), requested(change, join)).first()
+            merge(shown(change, join), requested(change, join), ended(connection)).first()
         } catch (_: NoReplyException) {
             throw MaException(PLAYER_COMMAND_FAILED, "no reply to the group change")
+        } catch (e: NotConnectedException) {
+            if (connectionOf(session.state.value) == connection) throw e
         } finally {
             _changes.update { it - change }
         }
     }
+
+    /* With another connection, or none, the row shows what the server says next, and the next session must not hear
+       of this one's change. */
+    private fun ended(connection: Int?): Flow<Unit> = session.state.filter { connectionOf(it) != connection }.map {}
+
+    private fun connectionOf(state: SessionState): Int? = (state as? SessionState.Ready)?.seq
 
     private fun shown(change: GroupChange, join: Boolean): Flow<Unit> = players.players
         .filter { all -> all.any { it.playerId == change.leaderId && change.playerId in followersOf(it) } == join }

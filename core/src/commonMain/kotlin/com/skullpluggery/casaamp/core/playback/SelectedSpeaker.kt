@@ -79,7 +79,7 @@ class SelectedSpeaker(
     private val _ownPlayerId = MutableStateFlow(settings.getStringOrNull(OWN_PLAYER_KEY))
     private val ownSpeakerGaveUp = MutableStateFlow(false)
     private val transport = Transport(players, queues, clock)
-    private val grouping = Grouping(players)
+    private val grouping = Grouping(players, session)
     private val mutes = InFlight<Boolean>()
     private val moves = MutableStateFlow(0)
     @Volatile private var lastPosition = 0.0

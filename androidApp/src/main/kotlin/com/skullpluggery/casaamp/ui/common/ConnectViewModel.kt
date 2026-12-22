@@ -19,6 +19,7 @@ import com.skullpluggery.casaamp.core.session.SignInResult
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.signin.Handover
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -81,6 +82,7 @@ class ConnectViewModel(
 
     /** Whether Connect is on screen with the app in front. */
     fun setShown(isShown: Boolean) {
+        if (isShown) backedOut = false
         shown.value = isShown
     }
 
@@ -118,10 +120,16 @@ class ConnectViewModel(
         }
     }
 
-    /** Going back to the accounts drops what was typed, so the next visit starts from its own prefill. */
+    private var signInJob: Job? = null
+    private var backedOut = false
+
+    /** Going back to the accounts ends a running sign-in and drops what was typed, so the next visit starts from
+     *  its own prefill. */
     fun discard() {
+        backedOut = true
+        signInJob?.cancel()
         applyPrefill()
-        _ui.update { it.copy(error = null) }
+        _ui.value = UiState()
     }
 
     private fun applyPrefill() {
@@ -140,17 +148,19 @@ class ConnectViewModel(
         val passwordInput = password.text.toString()
         password.clearText()
         submitted = listOf(addressInput, usernameInput, "")
-        _ui.value = UiState(signingIn = true)
-        viewModelScope.launch {
-            val result = session.signIn(addressInput, usernameInput, passwordInput)
-            _ui.value = UiState(error = (result as? SignInResult.Failed)?.error?.takeUnless { it == SignInError.BUSY })
-        }
+        runSignIn { session.signIn(addressInput, usernameInput, passwordInput) }
     }
 
     private suspend fun signInWith(handover: Handover) {
-        if (_ui.value.signingIn) return
+        if (_ui.value.signingIn || backedOut) return
+        runSignIn { session.signInWithToken(handover.serverBaseUrl, handover.token) }.join()
+    }
+
+    private fun runSignIn(signIn: suspend () -> SignInResult): Job {
         _ui.value = UiState(signingIn = true)
-        val result = session.signInWithToken(handover.serverBaseUrl, handover.token)
-        _ui.value = UiState(error = (result as? SignInResult.Failed)?.error?.takeUnless { it == SignInError.BUSY })
+        return viewModelScope.launch {
+            val result = signIn()
+            _ui.value = UiState(error = (result as? SignInResult.Failed)?.error?.takeUnless { it == SignInError.BUSY })
+        }.also { signInJob = it }
     }
 }

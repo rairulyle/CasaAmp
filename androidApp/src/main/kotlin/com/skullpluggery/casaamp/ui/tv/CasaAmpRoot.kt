@@ -338,6 +338,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
                 playback = playback,
+                onNavigate = openFromNowPlaying,
                 onClose = closePanel,
             )
             SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
@@ -483,10 +484,12 @@ private fun rememberBaseUrl(): String {
 }
 
 @Composable
-private fun rememberTrackActions(playback: PlaybackViewModel) = remember(playback) {
+private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Destination) -> Unit, page: MediaItem? = null) = remember(playback, page) {
     TrackActions(
         playNext = { playback.playMedia(listOf(it.uri), PlayOption.NEXT, done = R.string.playback_playing_next) },
         addToQueue = { playback.playMedia(listOf(it.uri), PlayOption.ADD, done = R.string.playback_added_to_queue) },
+        openPage = { openOrPlay(it, playback, onNavigate) },
+        page = page,
     )
 }
 
@@ -501,7 +504,7 @@ private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) 
         onOpen = viewModel::open,
         onLoadMore = viewModel::loadMore,
         onItem = { item -> openOrPlay(item, playback, onNavigate) },
-        trackActions = rememberTrackActions(playback),
+        trackActions = rememberTrackActions(playback, onNavigate),
     )
 }
 
@@ -517,7 +520,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val releases by viewModel.releases.collectAsStateWithLifecycle()
     val albumSort by viewModel.albumSort.collectAsStateWithLifecycle()
     val tracksKind by viewModel.tracksKind.collectAsStateWithLifecycle()
-    val trackActions = rememberTrackActions(playback)
+    val trackActions = rememberTrackActions(playback, onNavigate, page = header)
     val uri = destination.uri
     val actions = remember(playback, viewModel, trackActions) {
         ItemActions(
@@ -676,7 +679,7 @@ private fun AudioPathPanelRoute(visible: Boolean, audio: AudioPathViewModel, onC
 }
 
 @Composable
-private fun QueuePanelRoute(visible: Boolean, playback: PlaybackViewModel, onClose: () -> Unit) {
+private fun QueuePanelRoute(visible: Boolean, playback: PlaybackViewModel, onNavigate: (Destination) -> Unit, onClose: () -> Unit) {
     val queue by playback.queueList.collectAsStateWithLifecycle()
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val actions = remember(playback) {
@@ -689,6 +692,7 @@ private fun QueuePanelRoute(visible: Boolean, playback: PlaybackViewModel, onClo
             move = { id, shift -> playback.act { move(id, shift) } },
             remove = { id -> playback.act { remove(id) } },
             clear = { playback.act { clearQueue() } },
+            openPage = { openOrPlay(it, playback, onNavigate) },
         )
     }
     QueuePanel(

@@ -51,7 +51,7 @@ private val formMaxWidth = 560.dp
 private val otherDeviceGap = 48.dp
 
 @StringRes
-private fun SignInError.message(): Int? = when (this) {
+internal fun SignInError.message(): Int? = when (this) {
     SignInError.INVALID_ADDRESS -> R.string.error_invalid_address
     SignInError.UNREACHABLE -> R.string.error_unreachable
     SignInError.SERVER_TOO_OLD -> R.string.error_server_too_old

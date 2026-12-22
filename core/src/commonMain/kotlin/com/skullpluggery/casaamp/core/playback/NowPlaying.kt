@@ -3,11 +3,13 @@ package com.skullpluggery.casaamp.core.playback
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.image.serverImageUrl
+import com.skullpluggery.casaamp.core.library.albumPage
+import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.model.MediaImage
+import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
-import com.skullpluggery.casaamp.core.model.PlayerMedia
 import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.StreamDetails
@@ -23,7 +25,7 @@ data class NowPlaying(
     val queueItemCount: Int,
     val title: String,
     val artist: String,
-    val subtitle: String,
+    val album: String,
     val baseUrl: String,
     val image: MediaImage?,
     val imageUrl: String?,
@@ -32,7 +34,11 @@ data class NowPlaying(
     val canSeek: Boolean,
     val hasQueue: Boolean,
     val trackRef: Pair<String, String>?,
+    val artistPage: MediaItem?,
+    val albumPage: MediaItem?,
 ) {
+    val subtitle: String get() = listOf(artist, album).filter { it.isNotEmpty() }.joinToString(" · ")
+
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
 }
 
@@ -52,9 +58,6 @@ internal fun sourceOf(player: Player, all: List<Player>, queues: Map<String, Pla
     return PlaybackSource(player, leader, leader.activeSource?.let(queues::get) ?: queues[leader.playerId])
 }
 
-private fun subtitleOf(media: PlayerMedia?) =
-    listOfNotNull(media?.artist, media?.album).filter { it.isNotEmpty() }.joinToString(" · ")
-
 internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
     val player = source.player
     val queue = source.activeQueue
@@ -71,7 +74,7 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
         queueItemCount = queue?.itemCount ?: 0,
         title = item?.title ?: media?.title.orEmpty(),
         artist = (if (item != null) item.mediaItem?.artistNames else media?.artist).orEmpty(),
-        subtitle = item?.subtitle ?: subtitleOf(media),
+        album = (if (item != null) item.mediaItem?.album?.name else media?.album).orEmpty(),
         baseUrl = baseUrl,
         image = item?.art,
         imageUrl = media?.imageUrl,
@@ -80,6 +83,8 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
         canSeek = item != null && (source.duration ?: 0) > 0,
         hasQueue = item != null,
         trackRef = item?.mediaItem?.takeIf { it.mediaType == MediaType.TRACK }?.let { it.itemId to it.provider },
+        artistPage = item?.mediaItem?.artistPage,
+        albumPage = item?.mediaItem?.albumPage,
     )
 }
 

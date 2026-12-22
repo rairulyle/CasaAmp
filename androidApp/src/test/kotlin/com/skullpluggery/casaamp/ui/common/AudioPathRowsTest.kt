@@ -62,7 +62,7 @@ class AudioPathRowsTest {
         )
         assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "Quality" to "Lossless", "Bit-perfect" to "Yes"), sheet.facts(StageKind.DELIVERY))
         assertEquals(emptyList(), sheet.deductions)
-        assertEquals("What happens inside the speaker isn't visible to CasaAmp.", sheet.closing)
+        assertNull(sheet.closing)
     }
 
     @Test fun noChainShowsADashAndOnlyTheSource() {

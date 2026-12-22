@@ -28,7 +28,7 @@ Use a **debug** build: release builds keep every log line out of logcat.
 
 ## 2. Start the session log
 
-Run these once, in their own terminal, and leave the last one running until step 32.
+Run these once, in their own terminal, and leave the last one running until step 33.
 
 ```sh
 adb logcat -G 16M
@@ -338,7 +338,19 @@ You need a phone, tablet or computer with a camera or a browser, on the same Wi-
 9. Turn Wi-Fi off on the phone (mobile data only) and open the address. Expected: the browser cannot open the page at all. If the page was already open, signing in says "This device can't reach <your server's address>. It has to be on the same network as CasaAmp."
 10. If the TV uses a VPN, or is on a network that is neither Wi-Fi nor Ethernet: expected, no code is shown at all, and typed sign-in still works.
 
-## 32. Wrap up
+## 32. Going to an album or an artist
+
+Use the debug or perf build, Dynamic and then Vinyl.
+
+1. Play a track from the library and open now playing. Show the controls and press Up from the play button: the progress bar, the quality line, then the artist's name under the title. Expected: the names look like plain text until one has focus, then it has the focus ring; Right goes to the album's name and Left back. Right from the album goes on to the side buttons, Down goes back to the quality line.
+2. Press OK on the artist. Expected: the artist's page, with focus on Play and the page in the artist's own colours. Back returns to now playing. The same for the album.
+3. From such a page open now playing with the compact player, then press Back twice. Expected: the page, then the screen from before now playing, not now playing again.
+4. Play a radio station, and something from outside Music Assistant's queue. Expected: Up never stops on a name.
+5. In Library, Tracks, press Right on a track. Expected: "Play next", "Add to queue", "Go to album", "Go to artist". Go to the album, press Back: focus is on the same track with its actions closed. On an album's page the tracks offer no "Go to album"; on an artist's page no "Go to artist" for that artist.
+6. On an album's page press Up from Play. Expected: the artist's name under the title takes focus and OK opens the artist.
+7. Open the queue and press Right on an upcoming track. Expected: the four queue actions, then the album and the artist, with the focused one's name under the icons. Choosing one closes the queue and opens the page; Back returns to now playing.
+
+## 33. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`

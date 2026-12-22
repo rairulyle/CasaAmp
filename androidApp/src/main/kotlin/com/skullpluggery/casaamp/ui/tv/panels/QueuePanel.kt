@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
-import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -64,6 +62,7 @@ import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
+import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.RowText
@@ -187,7 +186,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
             val items = queue!!.items
             val current = items.indexOfFirst { it.queueItemId == queue.currentItemId }
             val neighbourOf = { index: Int -> (items.getOrNull(index + 1) ?: items.getOrNull(index - 1))?.queueItemId }
-            var playBlockedUntil by remember { mutableLongStateOf(0L) }
+            val playBlock = remember { PlayBlock() }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -212,7 +211,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                         canMoveDown = index < queue.total - 1,
                         focusRequested = focusTarget == id,
                         onFocusRequestHandled = { focusTarget = null },
-                        onPlay = { if (SystemClock.uptimeMillis() >= playBlockedUntil) actions.play(id) },
+                        onPlay = { playBlock.unlessBlocked { actions.play(id) } },
                         onPlayNext = {
                             focusTarget = neighbourOf(index)
                             actions.playNext(id)
@@ -220,9 +219,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                         onMove = { shift -> actions.move(id, shift) },
                         onOpenPage = actions.openPage,
                         onRemove = {
-                            /* The OK press or key repeat that hit Remove can land on the row that takes focus next
-                               and would play it. */
-                            playBlockedUntil = SystemClock.uptimeMillis() + PLAY_AFTER_REMOVE_MILLIS
+                            playBlock.start()
                             focusTarget = neighbourOf(index)
                             actions.remove(id)
                         },
@@ -247,7 +244,6 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
 }
 
 private const val MORE_KEY = "more"
-private const val PLAY_AFTER_REMOVE_MILLIS = 500L
 
 @Composable
 private fun RetryButton(onRetry: () -> Unit, modifier: Modifier = Modifier) =
@@ -273,6 +269,7 @@ private fun QueueRow(
     val rowFocus = remember { FocusRequester() }
     val firstActionFocus = remember { FocusRequester() }
     var actionsOpen by remember { mutableStateOf(false) }
+    val pages = item.mediaItem?.let { pageActions(it, page = null, onOpenPage) }.orEmpty()
 
     LaunchedEffect(focusRequested) {
         if (focusRequested) {
@@ -297,9 +294,10 @@ private fun QueueRow(
                     RowAction(Icons.Rounded.ArrowUpward, R.string.queue_move_up, { onMove(-1) }, enabled = canMoveUp),
                     RowAction(Icons.Rounded.ArrowDownward, R.string.queue_move_down, { onMove(1) }, enabled = canMoveDown),
                     RowAction(Icons.Rounded.Close, R.string.queue_remove, onRemove),
-                ) + item.mediaItem?.let { pageActions(it, page = null, onOpenPage) }.orEmpty(),
+                ) + pages,
                 firstFocus = firstActionFocus,
                 rowFocus = rowFocus,
+                labelBelow = pages.isNotEmpty(),
             )
         },
     ) { focused ->

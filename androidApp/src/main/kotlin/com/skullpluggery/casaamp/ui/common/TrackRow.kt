@@ -71,14 +71,17 @@ fun TrackRow(
     val rowFocus = remember { FocusRequester() }
     val firstActionFocus = remember { FocusRequester() }
     var actionsOpen by remember { mutableStateOf(false) }
+    val playBlock = remember { PlayBlock() }
     val act: ((MediaItem) -> Unit) -> () -> Unit = { action ->
         {
             action(track)
+            playBlock.start()
             rowFocus.requestFocus()
         }
     }
     /* The row takes focus first: it closes the actions, and is what Back comes back to. */
     val open: (MediaItem) -> Unit = { item ->
+        playBlock.start()
         rowFocus.requestFocus()
         actions.openPage(item)
     }
@@ -86,7 +89,7 @@ fun TrackRow(
         expanded = actionsOpen,
         onExpandedChange = { actionsOpen = it },
         canExpand = true,
-        onClick = onClick,
+        onClick = { playBlock.unlessBlocked(onClick) },
         rowFocus = rowFocus,
         firstActionFocus = firstActionFocus,
         modifier = modifier.reportsFocus(track),

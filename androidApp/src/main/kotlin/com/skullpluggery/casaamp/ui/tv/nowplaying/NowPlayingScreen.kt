@@ -38,11 +38,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -92,6 +94,7 @@ import com.skullpluggery.casaamp.theme.TextShade
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.FittedQualityMark
+import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
@@ -104,6 +107,7 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
 private const val COVER_WIDTH_FRACTION = 0.52f
@@ -194,6 +198,12 @@ fun NowPlayingScreen(
             null -> Unit
         }
     }
+    /* The next track can have no page behind the name that had focus, which then has none to give back. */
+    val controlFocused = remember { AtomicBoolean() }
+    LaunchedEffect(track?.artistPage != null, track?.albumPage != null) {
+        withFrameNanos { }
+        if (controls.visible && !panelOpen && !controlFocused.get()) firstControlFocus.tryRequestFocus()
+    }
 
     Box(
         modifier = Modifier
@@ -214,6 +224,7 @@ fun NowPlayingScreen(
                     else -> false
                 }
             }
+            .onFocusChanged { controlFocused.set(it.hasFocus && !it.isFocused) }
             .focusRequester(screenFocus)
             .focusable(),
     ) {
@@ -411,7 +422,9 @@ private fun rememberLowered(lowered: Boolean): State<Float> {
    fit there and the title leaves two, each takes its own, else they share the one, cut short. */
 @Composable
 private fun TrackView.Title(centred: Boolean = false) {
-    val separator = "·".takeIf { track.artist.isNotEmpty() && track.album.isNotEmpty() }
+    /* Written while measuring and read only when Down is pressed. */
+    val stackedNames = remember { AtomicBoolean() }
+    val names = listOf(track.artist to track.artistPage, track.album to track.albumPage).filter { (name, _) -> name.isNotEmpty() }
     Layout(
         content = {
             Text(
@@ -422,9 +435,17 @@ private fun TrackView.Title(centred: Boolean = false) {
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (centred) TextAlign.Center else TextAlign.Start,
             )
-            Text(text = separator.orEmpty(), style = CasaType.rowTitle, color = CasaTheme.colors.textSecondary)
-            listOf(track.artist to track.artistPage, track.album to track.albumPage).filter { (name, _) -> name.isNotEmpty() }.forEach { (name, page) ->
-                TextLink(text = name, style = CasaType.rowTitle, onClick = page?.let { { actions.openPage(it) } }, focusable = controlsVisible)
+            LinkSeparator(CasaType.rowTitle)
+            names.forEachIndexed { index, (name, page) ->
+                val linkBelow = names.drop(index + 1).any { (_, below) -> below != null }
+                TextLink(
+                    text = name,
+                    style = CasaType.rowTitle,
+                    onClick = page?.let { { actions.openPage(it) } },
+                    focusable = controlsVisible,
+                    /* In the vinyl arrangement a long name also reaches over the side buttons, which can be nearer. */
+                    modifier = Modifier.focusProperties { if (!(stackedNames.get() && linkBelow)) down = quality.focus },
+                )
             }
         },
     ) { measurables, constraints ->
@@ -434,11 +455,12 @@ private fun TrackView.Title(centred: Boolean = false) {
         val title = measurables[0].measure(loose)
         val titleLines = (title.height / CasaType.trackTitle.lineHeight.toPx()).roundToInt().coerceIn(1, TITLE_MAX_LINES)
         val dot = measurables[1].measure(loose)
-        val names = measurables.drop(2)
-        val widths = names.map { it.maxIntrinsicWidth(Constraints.Infinity) }
-        val stacked = widths.sum() + dot.width > lineRoom && TITLE_BLOCK_MAX_LINES - titleLines >= names.size
-        val shares = if (names.size < 2 || stacked) widths.map { minOf(it, lineRoom) } else sharedWidths(lineRoom - dot.width, widths[0], widths[1]).toList()
-        val placed = names.zip(shares) { name, share -> name.measure(loose.copy(maxWidth = share)) }
+        val links = measurables.drop(2)
+        val widths = links.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val stacked = widths.sum() + dot.width > lineRoom && TITLE_BLOCK_MAX_LINES - titleLines >= links.size
+        stackedNames.set(stacked)
+        val shares = if (links.size < 2 || stacked) widths.map { minOf(it, lineRoom) } else sharedWidths(lineRoom - dot.width, widths[0], widths[1]).toList()
+        val placed = links.zip(shares) { name, share -> name.measure(loose.copy(maxWidth = share)) }
         val lines = if (stacked) placed.map { listOf(it) } else listOf(if (placed.size == 2) listOf(placed[0], dot, placed[1]) else placed).filter { it.isNotEmpty() }
         val width = maxOf(title.width, lines.maxOfOrNull { line -> line.sumOf { it.width } - ringRoom } ?: 0).coerceAtMost(loose.maxWidth)
         layout(width, title.height + lines.sumOf { line -> line.maxOf { it.height } }) {

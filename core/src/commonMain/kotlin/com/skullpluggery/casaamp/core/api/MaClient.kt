@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.server.ServerAddress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
@@ -22,7 +23,9 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -96,6 +99,17 @@ class MaClient(
 
     fun disconnect() {
         desired.value = null
+    }
+
+    /* For a short errand to another server, or as another user, that leaves this client's connection alone: the
+       second client's connection is closed when `errand` ends. */
+    suspend fun <T> withSecondClient(errand: suspend (MaClient) -> T): T = coroutineScope {
+        val job = Job(coroutineContext.job)
+        try {
+            errand(MaClient(sockets, this + job, callTimeout))
+        } finally {
+            job.cancel()
+        }
     }
 
     /* With `baseUrl`, the call is sent only on a connection opened for that address; with `on`, only on that very

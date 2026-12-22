@@ -1,0 +1,353 @@
+package com.skullpluggery.casaamp.core.session
+
+import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.api.FakeMaServer
+import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.Reply
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val URL = "https://music.example.com"
+private const val URL_WS = "wss://music.example.com/ws"
+private const val OTHER = "https://other.example.com"
+private const val OTHER_WS = "wss://other.example.com/ws"
+
+private val dev = StoredSession(URL, "dev", "tok-dev", "srv")
+private val guest = StoredSession(URL, "guest", "tok-guest", "srv")
+private val away = StoredSession(OTHER, "dev", "tok-away", "srv-2")
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MaSessionAccountsTest {
+    private val server = FakeMaServer().apply {
+        helloAt[OTHER_WS] = """{"server_id":"srv-2","server_version":"2.10.16","schema_version":65,"name":"Away"}"""
+        on("auth/login") { args ->
+            val username = args!!["username"]!!.jsonPrimitive.content
+            Reply.Ok(
+                buildJsonObject {
+                    put("success", true)
+                    put("access_token", "tok-$username")
+                    putJsonObject("user") { put("username", username) }
+                },
+            )
+        }
+        on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        on("auth/logout") { Reply.Ok(null) }
+    }
+    private val settings = MapSettings()
+    private val store = SettingsSessionStore(settings)
+
+    private fun TestScope.session() = MaSession(MaClient(server, backgroundScope), store, "CasaAmp test", backgroundScope)
+
+    private fun TestScope.started(vararg sessions: StoredSession, autoSignIn: Boolean = true): MaSession {
+        store.save(StoredAccounts(sessions.toList(), sessions.first().id))
+        return session().also { it.start(autoSignIn); runCurrent() }
+    }
+
+    private fun TestScope.recordStates(session: MaSession): List<SessionState> {
+        val states = mutableListOf<SessionState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { session.state.collect { states += it } }
+        return states
+    }
+
+    private fun framesAt(url: String): List<Pair<String, JsonObject?>> = server.receivedAt.filter { it.first == url }
+        .map { (_, frame) -> frame["command"]!!.jsonPrimitive.content to frame["args"]?.jsonObject }
+
+    private fun tokensAt(url: String) = framesAt(url).mapNotNull { (_, args) -> args?.get("token")?.jsonPrimitive?.content }
+
+    private fun commandsAt(url: String) = framesAt(url).map { it.first }
+
+    private val MaSession.users get() = accounts.value.map { it.username }
+    private val MaSession.active get() = accounts.value.singleOrNull { it.active }?.id
+    private val MaSession.ready get() = assertIs<SessionState.Ready>(state.value)
+
+    @Test fun aLegacySingleSessionIsOneActiveAccountAndStaysSignedIn() = runTest {
+        mapOf("base_url" to URL, "username" to "dev", "token" to "tok-dev", "server_id" to "srv").forEach(settings::putString)
+        val session = session()
+        session.start(autoSignIn = true); runCurrent()
+        assertEquals(listOf(Account(dev.id, URL, "dev", null, null, signedIn = true, active = true)), session.accounts.value)
+        assertEquals("dev", session.ready.username)
+        assertEquals(listOf("tok-dev"), tokensAt(URL_WS))
+    }
+
+    @Test fun signingInAsASecondUserKeepsTheFirst() = runTest {
+        val session = session()
+        session.start(autoSignIn = true)
+        session.signIn(URL, "dev", "pw")
+        session.leave()
+        assertEquals(SignInResult.Success, session.signIn(URL, "guest", "pw"))
+        assertEquals(listOf("dev", "guest"), session.users)
+        assertEquals(guest.id, session.active)
+        assertTrue(session.accounts.value.all { it.signedIn })
+        assertEquals(StoredAccounts(listOf(dev, guest), guest.id), store.load())
+    }
+
+    @Test fun signingInAgainAsTheSameUserReplacesTheAccount() = runTest {
+        val session = started(dev.copy(token = null), guest)
+        assertEquals(SignInResult.Success, session.signIn(URL, "dev", "pw"))
+        assertEquals(StoredAccounts(listOf(dev, guest), dev.id), store.load())
+    }
+
+    @Test fun useAuthenticatesWithThatAccountsOwnToken() = runTest {
+        val session = started(dev, guest)
+        assertEquals(SignInResult.Success, session.use(guest.id))
+        assertEquals("guest", session.ready.username)
+        assertEquals(guest.id, session.active)
+        assertEquals("tok-guest", session.accessToken())
+        assertEquals(listOf("tok-dev", "tok-guest"), tokensAt(URL_WS))
+        assertFalse("auth/logout" in commandsAt(URL_WS))
+    }
+
+    @Test fun useOfAnAccountStoredWithoutAServerIdLearnsIt() = runTest {
+        val session = started(dev, guest.copy(serverId = null))
+        assertEquals(SignInResult.Success, session.use("$URL/guest"))
+        assertEquals(StoredAccounts(listOf(dev, guest), guest.id), store.load())
+    }
+
+    @Test fun noTokenIsSentToAnotherAccountsServer() = runTest {
+        val session = started(dev, away)
+        assertEquals(SignInResult.Success, session.use(away.id))
+        assertEquals(OTHER, session.ready.baseUrl)
+        assertEquals(SignInResult.Success, session.use(dev.id))
+        session.remove(away.id)
+        assertEquals(setOf("tok-dev"), tokensAt(URL_WS).toSet())
+        assertEquals(setOf("tok-away"), tokensAt(OTHER_WS).toSet())
+    }
+
+    @Test fun useNeverSendsTheTokenWhenAnotherServerAnswersAtTheAddress() = runTest {
+        val session = started(dev, away)
+        server.helloAt[OTHER_WS] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}"""
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.use(away.id))
+        assertTrue(framesAt(OTHER_WS).isEmpty())
+        assertEquals(StoredAccounts(listOf(dev, away), dev.id), store.load())
+    }
+
+    @Test fun aSwitchToAnUnreachableServerLeavesTheListAsItWas() = runTest {
+        val session = started(dev, away)
+        val before = session.accounts.value
+        server.refusedUrls += OTHER_WS
+        assertEquals(SignInResult.Failed(SignInError.UNREACHABLE), session.use(away.id))
+        assertIs<SessionState.SignedOut>(session.state.value)
+        assertEquals(before, session.accounts.value)
+        assertEquals(SignInResult.Success, session.use(dev.id))
+    }
+
+    @Test fun useOfTheAccountInUseChangesNothing() = runTest {
+        val session = started(dev, guest)
+        val states = recordStates(session)
+        assertEquals(SignInResult.Success, session.use(dev.id))
+        assertEquals(1, states.size)
+        assertEquals(1, server.openCount)
+    }
+
+    @Test fun removingTheAccountInUseLogsOutAndDeletesIt() = runTest {
+        val session = started(dev, guest)
+        session.remove(dev.id)
+        assertEquals(listOf("auth", "auth/logout"), commandsAt(URL_WS))
+        assertEquals(listOf(guest), store.load().accounts)
+        assertEquals(listOf("guest"), session.users)
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+    }
+
+    @Test fun removingAnotherAccountLogsOutWithItsOwnTokenAndKeepsTheRunningSession() = runTest {
+        val session = started(dev, guest)
+        val states = recordStates(session)
+        session.remove(guest.id); runCurrent()
+        val sent = framesAt(URL_WS)
+        assertEquals(listOf("auth", "auth", "auth/logout"), sent.map { it.first })
+        assertEquals(listOf("tok-dev", "tok-guest"), tokensAt(URL_WS))
+        assertEquals(StoredAccounts(listOf(dev), dev.id, guest.prefill), store.load())
+        assertEquals(1, states.size)
+        assertEquals(1, server.openSocketCount)
+    }
+
+    @Test fun removingWithTheServerUnreachableStillDeletesTheAccount() = runTest {
+        val session = started(dev, away)
+        server.refusedUrls += OTHER_WS
+        val start = currentTime
+        session.remove(away.id)
+        assertEquals(5_000, currentTime - start)
+        assertEquals(listOf(dev), store.load().accounts)
+        val opens = server.openCount
+        advanceTimeBy(60_000)
+        assertEquals(opens, server.openCount)
+        assertEquals("dev", session.ready.username)
+    }
+
+    @Test fun removingNeverSendsTheTokenToAnotherServer() = runTest {
+        val session = started(dev, away)
+        server.helloAt[OTHER_WS] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}"""
+        session.remove(away.id)
+        assertTrue(framesAt(OTHER_WS).isEmpty())
+        assertEquals(listOf(dev), store.load().accounts)
+    }
+
+    @Test fun removingTheLastAccountOffersItsAddressAndUsernameAlsoAfterARestart() = runTest {
+        val session = started(dev, autoSignIn = false)
+        session.remove(dev.id)
+        assertEquals(emptyList(), session.accounts.value)
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+        val restarted = session()
+        restarted.start(autoSignIn = true)
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), restarted.state.value)
+    }
+
+    @Test fun anAccountRemovedWhileItIsBeingSwitchedToStaysRemoved() = runTest {
+        val session = started(dev, guest, autoSignIn = false)
+        server.on("auth") { Reply.Silent }
+        val switch = async { session.use(guest.id) }
+        runCurrent()
+        val removal = async { session.remove(guest.id) }
+        runCurrent()
+        assertEquals(listOf("dev"), session.users)
+        assertIs<SignInResult.Failed>(switch.await())
+        removal.await()
+        assertEquals(listOf(dev), store.load().accounts)
+    }
+
+    @Test fun aRejectedTokenLeavesTheAccountListedAsSignedOut() = runTest {
+        server.on("auth") { args ->
+            if (args!!["token"]!!.jsonPrimitive.content == "tok-dev") Reply.Ok(buildJsonObject { put("authenticated", true) }) else Reply.Fail(23, "Invalid token")
+        }
+        val session = started(dev, guest)
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.use(guest.id))
+        assertEquals(listOf(true, false), session.accounts.value.map { it.signedIn })
+        assertEquals(StoredAccounts(listOf(dev, guest.copy(token = null)), dev.id), store.load())
+        assertEquals(SignInResult.Success, session.use(dev.id))
+    }
+
+    @Test fun aTokenRejectedOnReconnectLeavesTheAccountListedAsSignedOut() = runTest {
+        val session = started(dev, guest)
+        server.on("auth") { Reply.Fail(23, "Invalid token") }
+        server.drop(); advanceTimeBy(1_001)
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+        assertEquals(listOf("dev" to false, "guest" to true), session.accounts.value.map { it.username to it.signedIn })
+    }
+
+    @Test fun aSignedOutAccountCannotBeUsed() = runTest {
+        val session = started(dev, guest.copy(token = null))
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.use(guest.id))
+        assertEquals("dev", session.ready.username)
+    }
+
+    @Test fun startWithoutAutoSignInListsTheAccountsSignedOut() = runTest {
+        val session = started(dev, guest, autoSignIn = false)
+        assertIs<SessionState.SignedOut>(session.state.value)
+        assertEquals(listOf("dev", "guest"), session.users)
+        assertTrue(session.accounts.value.all { it.signedIn })
+        assertEquals(dev.id, session.active)
+        assertEquals(0, server.openCount)
+    }
+
+    @Test fun startWithAutoSignInConnectsTheActiveAccount() = runTest {
+        store.save(StoredAccounts(listOf(dev, guest), guest.id))
+        val session = session()
+        session.start(autoSignIn = true); runCurrent()
+        assertEquals("guest", session.ready.username)
+        assertEquals(listOf("tok-guest"), tokensAt(URL_WS))
+    }
+
+    @Test fun useDuringASignInIsBusy() = runTest {
+        val session = started(dev, autoSignIn = false)
+        server.on("auth/login") { Reply.Silent }
+        val signIn = async { session.signIn(URL, "guest", "pw") }
+        runCurrent()
+        assertEquals(SignInResult.Failed(SignInError.BUSY), session.use(dev.id))
+        signIn.cancel()
+    }
+
+    @Test fun useDuringAnAddressChangeIsBusy() = runTest {
+        val session = started(dev, guest)
+        server.refusedUrls += OTHER_WS
+        val change = async { session.changeAddress(OTHER) }
+        runCurrent()
+        assertEquals(SignInResult.Failed(SignInError.BUSY), session.use(guest.id))
+        change.cancel()
+    }
+
+    @Test fun aSwitchPassesThroughSignedOutBeforeTheNewSessionIsReady() = runTest {
+        val session = started(dev, guest)
+        val states = recordStates(session)
+        session.use(guest.id)
+        assertEquals(listOf("dev", null, "guest"), states.map { (it as? SessionState.Ready)?.username })
+        assertIs<SessionState.SignedOut>(states[1])
+    }
+
+    @Test fun leaveKeepsTheTokenAndOffersTheAddress() = runTest {
+        val session = started(dev, guest)
+        session.leave(); runCurrent()
+        assertEquals(SessionState.SignedOut(Prefill(URL, "")), session.state.value)
+        assertNull(session.accessToken())
+        assertEquals(StoredAccounts(listOf(dev, guest), dev.id), store.load())
+        assertFalse("auth/logout" in commandsAt(URL_WS))
+        assertEquals(0, server.openSocketCount)
+    }
+
+    @Test fun leaveForAnAccountOffersItsAddressAndUsername() = runTest {
+        val session = started(dev, away.copy(token = null))
+        session.leave(away.id)
+        assertEquals(SessionState.SignedOut(Prefill(OTHER, "dev")), session.state.value)
+    }
+
+    @Test fun leaveDuringAnAddressChangeFreesTheSignIn() = runTest {
+        val session = started(dev)
+        server.refusedUrls += OTHER_WS
+        val change = async { session.changeAddress(OTHER) }
+        runCurrent()
+        session.leave()
+        assertEquals(ChangeAddressResult.Failed(ChangeAddressError.NOT_SIGNED_IN), change.await())
+        assertEquals(SignInResult.Success, session.signIn(URL, "guest", "pw"))
+    }
+
+    @Test fun theDisplayNameAndAvatarAreReadOnEveryAuthenticationAndSaved() = runTest {
+        var name: String? = "Dev Listener"
+        server.on("auth") {
+            Reply.Ok(
+                buildJsonObject {
+                    put("authenticated", true)
+                    putJsonObject("user") { put("username", "dev"); put("display_name", name); put("avatar_url", "$URL/dev.png") }
+                },
+            )
+        }
+        val session = started(dev)
+        fun shown() = session.accounts.value.single().let { it.displayName to it.avatarUrl }
+        assertEquals("Dev Listener" to "$URL/dev.png", shown())
+        assertEquals(dev.copy(displayName = "Dev Listener", avatarUrl = "$URL/dev.png"), store.load().active)
+        name = null
+        server.drop(); advanceTimeBy(1_001)
+        assertEquals(null to "$URL/dev.png", shown())
+        assertEquals("dev", session.accounts.value.single().name)
+    }
+
+    @Test fun signInStoresTheUsernameAsTheServerWritesIt() = runTest {
+        server.on("auth/login") {
+            Reply.Ok(buildJsonObject { put("success", true); put("access_token", "tok-dev"); putJsonObject("user") { put("username", "dev") } })
+        }
+        val session = started(dev, autoSignIn = false)
+        session.signIn(URL, "Dev", "pw")
+        assertEquals(listOf(dev), store.load().accounts)
+    }
+
+    @Test fun noTokenIsInAnAccountOrAState() = runTest {
+        val session = started(dev, guest)
+        assertFalse("tok-" in session.accounts.value.toString() + session.state.value)
+    }
+}

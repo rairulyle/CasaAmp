@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -53,6 +52,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.session.Account
 import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -61,6 +61,7 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.overArtCurrent
+import com.skullpluggery.casaamp.ui.common.Avatar
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ContentScroll
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -123,7 +124,7 @@ fun TopBar(
     tier: QualityTier?,
     speaker: Player?,
     @StringRes noSpeaker: Int,
-    profileInitial: String,
+    account: Account?,
     frame: FrameState,
     onPress: (BarItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -186,7 +187,7 @@ fun TopBar(
                     onClick = { onPress(BarItem.Speakers) },
                     modifier = Modifier.weight(1f, fill = false).then(wiring(BarItem.Speakers)),
                 )
-                Profile(initial = profileInitial, current = section == Destination.Settings, onClick = { onPress(BarItem.Profile) }, modifier = wiring(BarItem.Profile))
+                Profile(account = account, current = section == Destination.Settings, onClick = { onPress(BarItem.Profile) }, modifier = wiring(BarItem.Profile))
             }
         },
     ) { measurables, constraints ->
@@ -217,9 +218,9 @@ private fun target(move: BarMove, frame: FrameState): FocusRequester = when (mov
     BarMove.Stay -> FocusRequester.Cancel
 }
 
-/* The first letter of the user's name in a circle; Settings sit behind it. */
+/* The account in use; Settings sit behind it. */
 @Composable
-private fun Profile(initial: String, current: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun Profile(account: Account?, current: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.nav_settings)
     Surface(
         onClick = onClick,
@@ -232,13 +233,9 @@ private fun Profile(initial: String, current: Boolean, onClick: () -> Unit, modi
         border = CasaFocus.border(CircleShape, resting = if (current) CasaFocus.edge(CircleShape) else Border.None),
         scale = CasaFocus.scale,
     ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text = initial, style = CasaType.rowTitle)
-        }
+        account?.let { Avatar(account = it, initialStyle = CasaType.rowTitle) }
     }
 }
-
-fun profileInitial(username: String): String = username.trim().firstOrNull()?.uppercaseChar()?.toString().orEmpty()
 
 // Opaque: it lies over the hero, whatever artwork is there.
 @Composable
@@ -278,7 +275,7 @@ private fun TopBarPreview(
                         tier = QualityTier.LOSSLESS.takeIf { track != null },
                         speaker = speaker,
                         noSpeaker = noSpeaker,
-                        profileInitial = profileInitial("listener"),
+                        account = previewAccount,
                         frame = FrameState(),
                         onPress = {},
                     )
@@ -287,6 +284,16 @@ private fun TopBarPreview(
         }
     }
 }
+
+private val previewAccount = Account(
+    id = "preview",
+    baseUrl = "https://music.example.com",
+    username = "listener",
+    displayName = null,
+    avatarUrl = null,
+    signedIn = true,
+    active = true,
+)
 
 private val previewHeight: Dp = 120.dp
 

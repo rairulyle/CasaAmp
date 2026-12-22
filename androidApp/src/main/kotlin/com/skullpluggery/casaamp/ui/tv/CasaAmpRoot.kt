@@ -100,7 +100,6 @@ import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.frame.TopBar
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
-import com.skullpluggery.casaamp.ui.tv.frame.profileInitial
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.item.ItemActions
 import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
@@ -332,17 +331,14 @@ internal fun backdropBrowsing(top: NavKey?): Boolean = top != Destination.NowPla
 @Composable
 private fun BarArea(section: Destination, playback: PlaybackViewModel, audio: AudioPathViewModel, frame: FrameState, onPress: (BarItem) -> Unit) {
     val line by audio.line.collectAsStateWithLifecycle()
-    val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
+    val session = koinInject<MaSession>()
+    val state by session.state.collectAsStateWithLifecycle()
+    val accounts by session.accounts.collectAsStateWithLifecycle()
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val speaker by playback.selected.collectAsStateWithLifecycle()
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val density = LocalDensity.current
-    val username = when (val session = state) {
-        is SessionState.Ready -> session.username
-        is SessionState.Connecting -> session.username
-        is SessionState.SignedOut -> ""
-    }
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
             ReconnectBanner(visible = state is SessionState.Connecting)
@@ -352,7 +348,7 @@ private fun BarArea(section: Destination, playback: PlaybackViewModel, audio: Au
                 tier = line?.tier,
                 speaker = speaker,
                 noSpeaker = noSpeaker,
-                profileInitial = profileInitial(username),
+                account = accounts.firstOrNull { it.active },
                 frame = frame,
                 onPress = onPress,
             )

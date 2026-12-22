@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.ProviderMapping
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -24,6 +25,10 @@ class PageActionsTest {
     @Test fun thePageTheRowIsOnIsNotOffered() {
         assertEquals(listOf(R.string.action_go_to_artist), labels(track, album))
         assertEquals(listOf(R.string.action_go_to_album), labels(track, artist))
+        val byProviderId = track.copy(artists = listOf(artist.copy(itemId = "sp-7", provider = "spotify--a")))
+        val mapped = artist.copy(providerMappings = listOf(ProviderMapping(itemId = "sp-7", providerDomain = "spotify", providerInstance = "spotify--a")))
+        assertEquals(listOf(R.string.action_go_to_album), labels(byProviderId, mapped))
+        assertEquals(listOf(R.string.action_go_to_album, R.string.action_go_to_artist), labels(byProviderId, artist))
         assertEquals(listOf(R.string.action_go_to_album, R.string.action_go_to_artist), labels(track, artist.copy(itemId = "8")))
     }
 

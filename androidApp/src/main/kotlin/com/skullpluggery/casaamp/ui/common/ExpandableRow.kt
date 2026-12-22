@@ -6,7 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -96,17 +96,19 @@ fun ExpandableRow(
     }
 }
 
-/* A row of icon actions with the focused one's name beside them. Left from the first goes back to the row. */
+/* A row of icon actions with the focused one's name beside them, or under them where they fill the row. Left from the
+   first goes back to the row. */
 @Composable
 fun RowActions(actions: List<RowAction>, firstFocus: FocusRequester, rowFocus: FocusRequester) {
     var focusedLabel by remember { mutableStateOf<Int?>(null) }
     val firstEnabled = actions.indexOfFirst { it.enabled }
-    Row(
+    FlowRow(
         modifier = Modifier
             .padding(start = CasaSpace.small, top = CasaSpace.small, bottom = CasaSpace.small)
             .onFocusChanged { if (!it.hasFocus) focusedLabel = null },
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(CasaSpace.small / 2),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         actions.forEachIndexed { index, action ->
             val entry = if (index == 0) Modifier.focusProperties { left = rowFocus } else Modifier

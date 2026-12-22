@@ -69,6 +69,7 @@ import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.RowText
 import com.skullpluggery.casaamp.ui.common.SourcePreviewFrame
 import com.skullpluggery.casaamp.ui.common.formatTime
+import com.skullpluggery.casaamp.ui.common.pageActions
 import com.skullpluggery.casaamp.ui.common.previewSourceInstances
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import kotlinx.coroutines.delay
@@ -89,6 +90,7 @@ class QueueActions(
     val move: (String, Int) -> Unit,
     val remove: (String) -> Unit,
     val clear: () -> Unit,
+    val openPage: (MediaItem) -> Unit,
 )
 
 private enum class QueuePhase { Loading, Failed, Empty, Items }
@@ -216,6 +218,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                             actions.playNext(id)
                         },
                         onMove = { shift -> actions.move(id, shift) },
+                        onOpenPage = actions.openPage,
                         onRemove = {
                             /* The OK press or key repeat that hit Remove can land on the row that takes focus next
                                and would play it. */
@@ -264,6 +267,7 @@ private fun QueueRow(
     onPlayNext: () -> Unit,
     onMove: (Int) -> Unit,
     onRemove: () -> Unit,
+    onOpenPage: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val rowFocus = remember { FocusRequester() }
@@ -293,7 +297,7 @@ private fun QueueRow(
                     RowAction(Icons.Rounded.ArrowUpward, R.string.queue_move_up, { onMove(-1) }, enabled = canMoveUp),
                     RowAction(Icons.Rounded.ArrowDownward, R.string.queue_move_down, { onMove(1) }, enabled = canMoveDown),
                     RowAction(Icons.Rounded.Close, R.string.queue_remove, onRemove),
-                ),
+                ) + item.mediaItem?.let { pageActions(it, page = null, onOpenPage) }.orEmpty(),
                 firstFocus = firstActionFocus,
                 rowFocus = rowFocus,
             )
@@ -372,7 +376,7 @@ private val previewItems = (1..14).map { n ->
     )
 }
 
-private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {})
+private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {})
 
 @Composable
 private fun QueuePanelPreview(queue: QueueList?) {

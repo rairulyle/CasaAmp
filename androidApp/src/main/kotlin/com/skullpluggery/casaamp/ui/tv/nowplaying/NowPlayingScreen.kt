@@ -64,7 +64,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
@@ -106,7 +105,7 @@ private const val COVER_WIDTH_FRACTION = 0.52f
 private const val DETAILS_WIDTH_FRACTION = 0.46f
 private const val LYRICS_START_FRACTION = 0.54f
 private const val LYRICS_WIDTH_FRACTION = 0.37f
-private const val TURNTABLE_HEIGHT_FRACTION = 0.78f
+private const val VINYL_MESSAGE_WIDTH_FRACTION = 0.6f
 private const val TITLE_MAX_LINES = 2
 private const val TITLE_BLOCK_MAX_LINES = 3
 private val messageMaxWidth = 480.dp
@@ -350,46 +349,40 @@ private fun TrackView.Lyrics(lyrics: Lyrics, arrangement: LyricsArrangement, mod
     )
 }
 
-/* The right column is title, then the middle (the lyrics, and the side buttons at its bottom right while
-   the controls show), then the progress bar and transport. Without lyrics, the title moves down to the
-   middle of the space above the progress bar while the controls are hidden; it moves by its layer, so
-   the column is not laid out again. The column starts at the screen's top margin, above the turntable, so the
-   side buttons fit under the quality line at their smallest. The message sits under the turntable. */
+/* The turntable fills the left half, from edge to edge. The right column is title, then the middle (the
+   lyrics, and the side buttons at its bottom right while the controls show), then the progress bar and
+   transport. Without lyrics, the title moves down to the middle of the space above the progress bar while the
+   controls are hidden; it moves by its layer, so the column is not laid out again. The column takes the
+   screen's height within its margins, so the side buttons fit under the quality line at their smallest. The
+   message stands at the middle's bottom left, clear of the side buttons; the lyrics step aside for it. */
 @Composable
 private fun TrackView.VinylLayout() {
     val middleHeight = remember { mutableIntStateOf(0) }
     val lowered = rememberLowered(pane == null && !controlsVisible)
-    Box(modifier = Modifier.fillMaxSize()) {
-        Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            NowPlayingArt(
-                artUrl = track.artUrl(ArtSize.S1024),
-                playing = track.isPlaying,
-                progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
-                modifier = Modifier.padding(start = CasaSpace.edgeHorizontal).fillMaxHeight(TURNTABLE_HEIGHT_FRACTION),
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(start = CasaSpace.large, end = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical, bottom = CasaSpace.edgeVertical),
-            ) {
-                Column(modifier = Modifier.graphicsLayer { translationY = lowered.value * middleHeight.intValue / 2 }) {
-                    Title()
-                    Quality()
-                }
-                Box(modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { middleHeight.intValue = it.height }) {
-                    if (pane != null) Lyrics(pane, LyricsArrangement.UnderControls, Modifier.fillMaxSize())
-                    sideButtons(Modifier.align(Alignment.BottomEnd).padding(vertical = focusClearance))
-                }
-                Playback()
-            }
-        }
-        Message(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = CasaSpace.edgeHorizontal, bottom = CasaSpace.edgeVertical)
-                .height(turntableInset() - CasaSpace.edgeVertical),
+    Row(modifier = Modifier.fillMaxSize()) {
+        NowPlayingArt(
+            artUrl = track.artUrl(ArtSize.S1024),
+            playing = track.isPlaying,
+            progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
+            modifier = Modifier.fillMaxHeight(),
         )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(start = CasaSpace.large, end = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical, bottom = CasaSpace.edgeVertical),
+        ) {
+            Column(modifier = Modifier.graphicsLayer { translationY = lowered.value * middleHeight.intValue / 2 }) {
+                Title()
+                Quality()
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { middleHeight.intValue = it.height }) {
+                if (pane != null) Lyrics(pane, LyricsArrangement.UnderControls, Modifier.fillMaxSize().graphicsLayer { alpha = if (message == null) 1f else 0f })
+                Message(modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(VINYL_MESSAGE_WIDTH_FRACTION).padding(vertical = focusClearance))
+                sideButtons(Modifier.align(Alignment.BottomEnd).padding(vertical = focusClearance))
+            }
+            Playback()
+        }
     }
 }
 
@@ -401,12 +394,6 @@ private fun rememberLowered(lowered: Boolean): State<Float> {
         if (motion) shift.animateTo(if (lowered) 1f else 0f) else shift.snapTo(if (lowered) 1f else 0f)
     }
     return shift.asState()
-}
-
-@Composable
-private fun turntableInset(): Dp {
-    val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    return screenHeight * (1 - TURNTABLE_HEIGHT_FRACTION) / 2
 }
 
 /* Title and subtitle share three lines. Both subtitle lengths are composed, and the one that fits next to

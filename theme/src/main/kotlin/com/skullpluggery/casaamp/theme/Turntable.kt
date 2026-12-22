@@ -3,39 +3,36 @@
  * 7d1e6b389e4b89066a95dec6e2b887aba79a8320, file
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArt.kt (drawArmBase: the soft shadow
  * of widening, fading copies, the diagonal body gradient and the edge that catches the light; and hash, the noise
- * function here named grain), licensed under the GNU General Public License, version 3. Changed for CasaAmp: used
- * for the plinth and its brushed grain, drawn in the theme's colours, laid out for a landscape TV screen and baked
- * into one image.
+ * function here named grain) and file app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt
+ * (discGeometryFor: a record larger than its box, its centre left of the middle, running off the edges), licensed
+ * under the GNU General Public License, version 3. Changed for CasaAmp: used for the plinth and its brushed grain,
+ * drawn in the theme's colours, laid out for the left half of a landscape TV screen and baked into one image.
  */
 package com.skullpluggery.casaamp.theme
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.math.PI
 import kotlin.math.cos
@@ -44,24 +41,25 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/* The turntable seen from above, in fractions of its height. The plinth leaves room right and below for its shadow. */
-internal const val TURNTABLE_ASPECT = 1.24f
-internal val plinthBounds = Rect(left = 0.02f, top = 0.012f, right = TURNTABLE_ASPECT - 0.03f, bottom = 0.965f)
-private const val PLINTH_CORNER = 0.045f
+/* The turntable seen from above and close by, in fractions of its height, which is the screen's: the plinth fills the
+   left half of a 16:9 screen, the record runs off it on three sides, and the plinth's shadow falls a little past the
+   middle. */
+internal const val TURNTABLE_ASPECT = 0.915f
+internal const val PLINTH_RIGHT = 8f / 9f
 private const val PLINTH_SHADOW_STEPS = 5
 private const val PLINTH_SHADOW_GROW = 0.004f
-private val plinthShadowOffset = Offset(0.004f, 0.01f)
-internal val plinthShadowBounds = plinthBounds.translate(plinthShadowOffset).inflate(PLINTH_SHADOW_STEPS * PLINTH_SHADOW_GROW)
+private const val PLINTH_SHADOW_SHIFT = 0.004f
+internal const val PLINTH_SHADOW_RIGHT = PLINTH_RIGHT + PLINTH_SHADOW_SHIFT + PLINTH_SHADOW_STEPS * PLINTH_SHADOW_GROW
 
-internal val platterCentre = Offset(0.47f, 0.485f)
-internal const val PLATTER_RADIUS = 0.425f
-internal const val RECORD_RADIUS = 0.405f
-internal const val SPINDLE_RADIUS = 0.011f
-private const val STROBE_DOTS = 120
+internal val platterCentre = Offset(0.16f, 0.49f)
+internal const val PLATTER_RADIUS = 0.63f
+internal const val RECORD_RADIUS = 0.6f
+internal const val SPINDLE_RADIUS = 0.014f
+private const val STROBE_DOTS = 180
 
-internal val knobCentre = Offset(1.115f, 0.86f)
-internal const val KNOB_RADIUS = 0.042f
-internal val pilotCentre = Offset(1.115f, 0.755f)
+internal val knobCentre = Offset(0.655f, 0.945f)
+internal const val KNOB_RADIUS = 0.036f
+internal val pilotCentre = Offset(0.713f, 0.965f)
 internal const val PILOT_RADIUS = 0.009f
 
 private const val GRAIN_ROW_HEIGHT = 0.003f
@@ -87,7 +85,7 @@ internal class TurntableLook(colors: CasaColors) {
 internal fun Turntable(artUrl: String?, playing: Boolean, progress: () -> Float, modifier: Modifier = Modifier) {
     val colors = CasaTheme.colors
     val look = remember(colors) { TurntableLook(colors) }
-    Box(modifier = modifier.aspectRatio(TURNTABLE_ASPECT, matchHeightConstraintsFirst = true)) {
+    Box(modifier = modifier.aspectRatio(TURNTABLE_ASPECT, matchHeightConstraintsFirst = true).clipToBounds()) {
         Box(modifier = Modifier.fillMaxSize().baked(key = look) { drawTurntableBase(look) })
         VinylRecord(artUrl = artUrl, spinning = playing, modifier = Modifier.atCircle(platterCentre, RECORD_RADIUS))
         Box(modifier = Modifier.atCircle(platterCentre, SPINDLE_RADIUS).drawBehind { drawSpindle() })
@@ -109,60 +107,40 @@ internal fun Rect.inHeights(height: Float) = Rect(left * height, top * height, r
 
 private fun DrawScope.drawTurntableBase(look: TurntableLook) {
     drawPlinth(look)
-    drawPlatter(look)
-    drawControls(look)
     drawArmMount(look)
+    drawPlatter(look)
+    drawVinyl(platterCentre * size.height, RECORD_RADIUS * size.height)
+    drawControls(look)
 }
 
 private fun DrawScope.drawPlinth(look: TurntableLook) {
     val h = size.height
-    val body = plinthBounds.inHeights(h)
-    val corner = PLINTH_CORNER * h
-    val shift = plinthShadowOffset * h
+    val body = Size(PLINTH_RIGHT * h, h)
     (1..PLINTH_SHADOW_STEPS).forEach { step ->
-        val grow = PLINTH_SHADOW_GROW * h * step
-        drawRoundRect(
-            color = look.shadow.copy(alpha = 0.09f),
-            topLeft = body.topLeft + shift - Offset(grow, grow),
-            size = Size(body.width + grow * 2, body.height + grow * 2),
-            cornerRadius = CornerRadius(corner + grow),
-        )
+        drawRect(look.shadow.copy(alpha = 0.09f), size = Size(body.width + (PLINTH_SHADOW_SHIFT + PLINTH_SHADOW_GROW * step) * h, h))
     }
-    drawRoundRect(
-        brush = Brush.linearGradient(listOf(look.plinthLit, look.plinth, look.plinthShade), start = body.topLeft, end = body.bottomRight),
-        topLeft = body.topLeft,
-        size = body.size,
-        cornerRadius = CornerRadius(corner),
-    )
-    drawGrain(body, corner)
+    drawRect(Brush.linearGradient(listOf(look.plinthLit, look.plinth, look.plinthShade), start = Offset.Zero, end = Offset(body.width, h)), size = body)
+    drawGrain(body)
     val hair = max(1f, h * 0.0016f)
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            listOf(look.edge.copy(alpha = 0.14f), look.edge.copy(alpha = 0.03f), Color.Transparent),
-            start = body.topLeft,
-            end = Offset(body.right, body.top + body.height * 0.6f),
-        ),
-        topLeft = body.topLeft + Offset(hair / 2, hair / 2),
-        size = Size(body.width - hair, body.height - hair),
-        cornerRadius = CornerRadius(corner),
-        style = Stroke(hair),
+    drawLine(
+        brush = Brush.verticalGradient(listOf(look.edge.copy(alpha = 0.2f), look.edge.copy(alpha = 0.05f)), endY = h),
+        start = Offset(body.width - hair / 2, 0f),
+        end = Offset(body.width - hair / 2, h),
+        strokeWidth = hair,
     )
 }
 
-private fun DrawScope.drawGrain(body: Rect, corner: Float) {
+private fun DrawScope.drawGrain(body: Size) {
     val row = max(2f, size.height * GRAIN_ROW_HEIGHT)
-    val outline = Path().apply { addRoundRect(RoundRect(body, CornerRadius(corner))) }
-    clipPath(outline) {
-        (0..(body.height / row).toInt()).forEach { i ->
-            val shade = grain(i)
-            val color = if (shade > 0.5f) Color.White.copy(alpha = (shade - 0.5f) * 0.05f) else Color.Black.copy(alpha = (0.5f - shade) * 0.12f)
-            val y = body.top + i * row + row / 2
-            drawLine(color, Offset(body.left, y), Offset(body.right, y), strokeWidth = row)
-        }
+    (0..(body.height / row).toInt()).forEach { i ->
+        val shade = grain(i)
+        val color = if (shade > 0.5f) Color.White.copy(alpha = (shade - 0.5f) * 0.05f) else Color.Black.copy(alpha = (0.5f - shade) * 0.12f)
+        val y = i * row + row / 2
+        drawLine(color, Offset(0f, y), Offset(body.width, y), strokeWidth = row)
     }
 }
 
-private fun grain(i: Int): Float {
+internal fun grain(i: Int): Float {
     val s = sin(i * 12.9898f + 78.233f) * 43758.547f
     return s - floor(s)
 }
@@ -178,7 +156,7 @@ private fun DrawScope.drawPlatter(look: TurntableLook) {
     )
     drawCircle(Brush.linearGradient(listOf(look.platterLit, look.platter), start = c - Offset(r, r), end = c + Offset(r, r)), r, c)
     val hair = max(1f, h * 0.0014f)
-    val dot = max(1f, r * 0.009f)
+    val dot = max(1f, r * 0.007f)
     val dotsAt = r * (1f + RECORD_RADIUS / PLATTER_RADIUS) / 2
     (0 until STROBE_DOTS).forEach { i ->
         val a = 2 * PI.toFloat() * i / STROBE_DOTS
@@ -186,7 +164,6 @@ private fun DrawScope.drawPlatter(look: TurntableLook) {
     }
     drawCircle(look.edge.copy(alpha = 0.18f), r - hair, c, style = Stroke(hair))
     drawCircle(look.shadow.copy(alpha = 0.7f), r, c, style = Stroke(hair))
-    drawCircle(look.shadow, RECORD_RADIUS * h, c)
 }
 
 private fun DrawScope.drawControls(look: TurntableLook) {
@@ -214,26 +191,26 @@ private fun DrawScope.drawSpindle() {
 @Composable
 private fun VinylTurntablePlayingPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.vinyl, cover) {
     ThemedBackdrop(browsing = false)
-    Turntable(artUrl = cover.previewUrl, playing = true, progress = { 0.3f }, modifier = Modifier.height(840.dp))
+    Turntable(artUrl = cover.previewUrl, playing = true, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun VinylTurntablePausedPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.vinyl, cover) {
     ThemedBackdrop(browsing = false)
-    Turntable(artUrl = cover.previewUrl, playing = false, progress = { 0.3f }, modifier = Modifier.height(840.dp))
+    Turntable(artUrl = cover.previewUrl, playing = false, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun DynamicTurntablePlayingPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.dynamic, cover) {
     ThemedBackdrop(browsing = false)
-    Turntable(artUrl = cover.previewUrl, playing = true, progress = { 0.3f }, modifier = Modifier.height(840.dp))
+    Turntable(artUrl = cover.previewUrl, playing = true, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun DynamicTurntablePausedPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.dynamic, cover) {
     ThemedBackdrop(browsing = false)
-    Turntable(artUrl = cover.previewUrl, playing = false, progress = { 0.3f }, modifier = Modifier.height(840.dp))
+    Turntable(artUrl = cover.previewUrl, playing = false, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
 }

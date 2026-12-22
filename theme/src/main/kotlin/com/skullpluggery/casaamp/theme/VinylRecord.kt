@@ -1,3 +1,13 @@
+/*
+ * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
+ * 7d1e6b389e4b89066a95dec6e2b887aba79a8320, files
+ * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArt.kt (drawVinyl with sheenBrush,
+ * grooveBands and fineGrooves: the record's grooves, the light on them, the gaps between tracks, the run-out and the
+ * lip) and
+ * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt (the size of the label against the
+ * record), licensed under the GNU General Public License, version 3. Changed for CasaAmp: baked into the turntable's
+ * image, with the light turned to where the tonearm leaves the record free.
+ */
 package com.skullpluggery.casaamp.theme
 
 import androidx.compose.animation.core.Animatable
@@ -11,69 +21,53 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import kotlin.random.Random
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.sin
 
 private const val SPIN_EASE_MILLIS = 600
 private const val SECONDS_PER_TURN = 5f
 private const val NANOS_PER_SECOND = 1_000_000_000f
-private const val GROOVES = 72
-private const val GROOVE_SEED = 33
 
-/* Light caught by the grooves: two opposed wedges, fixed while the record turns under them, each with a
-   bright streak along its middle. Positions are fractions of a turn from three o'clock. */
-private val sheenStops = listOf(0.125f, 0.625f).flatMap { middle ->
-    listOf(
-        middle - 0.075f to Color.Transparent,
-        middle - 0.03f to Color.White.copy(alpha = 0.16f),
-        middle - 0.006f to Color.White.copy(alpha = 0.34f),
-        middle to Color.White.copy(alpha = 0.42f),
-        middle + 0.006f to Color.White.copy(alpha = 0.34f),
-        middle + 0.03f to Color.White.copy(alpha = 0.16f),
-        middle + 0.075f to Color.Transparent,
-    )
-}.toTypedArray()
-private val trackGaps = floatArrayOf(0.42f, 0.61f, 0.79f)
+/* As fractions of the record's radius. */
+internal const val LABEL_RADIUS = 0.526f
+private const val RUN_OUT = LABEL_RADIUS + 0.055f
+private const val LIP = 0.972f
+private val trackGaps = floatArrayOf(0.665f, 0.745f, 0.83f, 0.905f)
 
-private val vinyl = Color(0xFF111114)
+private const val SHEEN_STOPS = 180
+private const val SHEEN_TURN = 0.11f
+
+private val vinyl = Color(0xFF09090A)
 private val plainLabel = Color(0xFF2B2B32)
 
 internal fun advanceRecordAngle(angle: Float, elapsedNanos: Long, speed: Float): Float =
     (angle + elapsedNanos / NANOS_PER_SECOND / SECONDS_PER_TURN * 360f * speed) % 360f
 
-/* The record, square: the artwork turns under grooves and light that stay still, so only the artwork's layer moves. */
+/* What turns with the record, square: the artwork as its label. The vinyl looks the same
+   at every angle and its light stays still, so it is drawn with the turntable and a frame only turns this layer. */
 @Composable
 internal fun VinylRecord(artUrl: String?, spinning: Boolean, modifier: Modifier = Modifier) {
     val angle = rememberRecordAngle(spinning)
-    Box(modifier = modifier.drawBehind { drawRecordBase() }) {
-        Box(
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                rotationZ = angle.floatValue
-                clip = true
-                shape = CircleShape
-            },
-        ) {
-            if (artUrl != null) HeldArtwork(artUrl, Modifier.fillMaxSize()) else Box(modifier = Modifier.fillMaxSize().drawBehind { drawPlainLabel() })
-        }
-        Box(
-            modifier = Modifier.fillMaxSize().baked(key = Unit) {
-                val rimShade = Brush.radialGradient(
-                    0.86f to Color.Transparent,
-                    0.965f to Color.Black.copy(alpha = 0.35f),
-                    1f to Color.Black.copy(alpha = 0.7f),
-                )
-                drawRecordSurface(grooveRadii(), rimShade, Brush.sweepGradient(*sheenStops))
-            },
-        )
+    Box(modifier = modifier.graphicsLayer { rotationZ = angle.floatValue }, contentAlignment = Alignment.Center) {
+        val label = Modifier.fillMaxSize(LABEL_RADIUS).clip(CircleShape)
+        if (artUrl != null) HeldArtwork(artUrl, label) else Box(modifier = label.drawBehind { drawPlainLabel() })
     }
 }
 
@@ -97,48 +91,63 @@ private fun rememberRecordAngle(spinning: Boolean): FloatState {
     return angle
 }
 
-private fun grooveRadii(): FloatArray {
-    val random = Random(GROOVE_SEED)
-    return FloatArray(GROOVES) { 0.2f + 0.74f * (it + random.nextFloat() * 0.8f) / GROOVES }
-}
-
-private fun DrawScope.drawRecordBase() {
-    val radius = size.minDimension / 2
-    drawCircle(
-        brush = Brush.radialGradient(
-            0.82f to Color.Black.copy(alpha = 0.55f),
-            1f to Color.Transparent,
-            center = center + Offset(0f, radius * 0.05f),
-            radius = radius * 1.05f,
-        ),
-        radius = radius * 1.05f,
-        center = center + Offset(0f, radius * 0.05f),
-    )
-    drawCircle(vinyl, radius)
-}
-
 private fun DrawScope.drawPlainLabel() {
     val radius = size.minDimension / 2
-    drawCircle(plainLabel, radius * 0.34f)
-    drawCircle(Color.White.copy(alpha = 0.08f), radius * 0.34f, style = Stroke(1.dp.toPx()))
-    drawCircle(Color.Black.copy(alpha = 0.25f), radius * 0.2f, style = Stroke(1.dp.toPx()))
+    val hairline = 1.dp.toPx()
+    drawCircle(plainLabel, radius)
+    drawCircle(Color.White.copy(alpha = 0.08f), radius - hairline / 2, style = Stroke(hairline))
+    drawCircle(Color.Black.copy(alpha = 0.25f), radius * 0.6f, style = Stroke(hairline))
 }
 
-private fun DrawScope.drawRecordSurface(grooves: FloatArray, rimShade: Brush, sheen: Brush) {
-    val radius = size.minDimension / 2
-    val hairline = 1.dp.toPx() / 2
-    grooves.forEachIndexed { i, fraction ->
-        val color = if (i % 3 == 0) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.2f)
-        drawCircle(color, radius * fraction, style = Stroke(hairline))
+/* White that is strongest where the light is square across the grooves, on two opposite sides. */
+private fun sheen(centre: Offset, peak: Float, power: Float, floor: Float = 0f): Brush {
+    val stops = Array(SHEEN_STOPS + 1) { i ->
+        val turn = i / SHEEN_STOPS.toFloat()
+        val strength = abs(cos((turn + SHEEN_TURN) * 2 * PI.toFloat())).pow(power)
+        turn to Color.White.copy(alpha = floor + (peak - floor) * strength)
     }
-    trackGaps.forEach { gap ->
-        drawCircle(Color.Black.copy(alpha = 0.5f), radius * gap, style = Stroke(hairline * 4))
-        drawCircle(Color.White.copy(alpha = 0.14f), radius * gap + hairline * 3, style = Stroke(hairline))
+    return Brush.sweepGradient(*stops, center = centre)
+}
+
+/* The bands the music leaves in a record: louder passages are cut wider and take the light differently. */
+private fun grooveBands(centre: Offset, radius: Float, bandWidth: Float): Brush {
+    val bands = ((LIP - RUN_OUT) * radius / bandWidth).toInt().coerceIn(12, 200)
+    val stops = (0..bands).map { i ->
+        val fine = grain(i)
+        val slow = 0.5f + 0.5f * sin(i * 0.23f + 1.7f * sin(i * 0.043f))
+        (RUN_OUT + (LIP - RUN_OUT) * i / bands) to Color.Black.copy(alpha = (0.04f + 0.18f * fine * fine + 0.14f * slow).coerceAtMost(0.4f))
     }
-    drawCircle(rimShade, radius)
-    drawCircle(sheen, radius)
-    val rim = radius * 0.035f
-    drawCircle(vinyl, radius - rim / 2, style = Stroke(rim))
-    drawCircle(Color.White.copy(alpha = 0.12f), radius - hairline, style = Stroke(hairline * 2))
-    drawCircle(Color.Black.copy(alpha = 0.3f), radius * 0.06f, style = Stroke(hairline * 2))
+    return Brush.radialGradient(*stops.toTypedArray(), center = centre, radius = radius)
+}
+
+private fun fineGrooves(centre: Offset, period: Float): Brush = Brush.radialGradient(
+    0f to Color.Transparent,
+    0.5f to Color.Black.copy(alpha = 0.14f),
+    1f to Color.Transparent,
+    center = centre,
+    radius = period,
+    tileMode = TileMode.Repeated,
+)
+
+internal fun DrawScope.drawVinyl(centre: Offset, radius: Float) {
+    drawCircle(vinyl, radius, centre)
+
+    val grooves = (RUN_OUT + LIP) / 2 * radius
+    val band = Stroke((LIP - RUN_OUT) * radius)
+    drawCircle(sheen(centre, peak = 0.24f, power = 5f, floor = 0.02f), grooves, centre, style = band)
+    drawCircle(grooveBands(centre, radius, bandWidth = 2.4.dp.toPx()), grooves, centre, style = band)
+    drawCircle(fineGrooves(centre, max(3f, 1.2.dp.toPx())), grooves, centre, style = band)
+
+    val gap = max(1.5f, radius * 0.0045f)
+    trackGaps.forEach { at ->
+        drawCircle(Color.Black.copy(alpha = 0.42f), at * radius, centre, style = Stroke(gap))
+        drawCircle(sheen(centre, peak = 0.16f, power = 140f), at * radius, centre, style = Stroke(gap * 0.55f))
+    }
+
+    drawCircle(sheen(centre, peak = 0.06f, power = 90f), (LABEL_RADIUS + RUN_OUT) / 2 * radius, centre, style = Stroke((RUN_OUT - LABEL_RADIUS) * radius))
+    drawCircle(Color.Black.copy(alpha = 0.45f), RUN_OUT * radius, centre, style = Stroke(max(1f, radius * 0.003f)))
+
+    drawCircle(sheen(centre, peak = 0.07f, power = 5f), (LIP + 1f) / 2 * radius, centre, style = Stroke((1f - LIP) * radius))
+    drawCircle(sheen(centre, peak = 0.32f, power = 12f, floor = 0.04f), radius * 0.991f, centre, style = Stroke(max(1f, radius * 0.0035f)))
+    drawCircle(Color.Black.copy(alpha = 0.5f), radius - 0.75f, centre, style = Stroke(1.5f))
 }

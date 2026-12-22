@@ -7,7 +7,7 @@
  * tubeDegreesFor, which turns the arm to put the stylus a given distance from the record's centre) and
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt (the turntable's record size, which sets
  * the arm's size against the record), licensed under the GNU General Public License, version 3. Changed for
- * CasaAmp: laid out beside a platter on a landscape TV screen, with a rest beside the platter and a cartridge
+ * CasaAmp: laid out for the left half of a landscape TV screen, with a rest beside the platter and a cartridge
  * under the headshell; no touch, drag or time arc; the arm follows the track only in visible steps; the arm and its
  * shadow are baked into images that only turn.
  */
@@ -50,23 +50,23 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /* The arm, in fractions of the turntable's height. Its parts are measured in arm units, as in Mochy's drawing. */
-internal val armPivot = Offset(0.99f, 0.335f)
-private const val ARM_UNIT = 0.58f
+internal val armPivot = Offset(0.786f, 0.1f)
+private const val ARM_UNIT = RECORD_RADIUS / 0.703f
 private const val ARM_LENGTH = 0.876f
 private const val HEAD_BEND = 27f
 private const val STYLUS_ALONG = 0.145f
-internal const val ARM_REST_DEGREES = 92f
+internal const val ARM_REST_DEGREES = 87f
 
-/* Where the stylus runs, as fractions of the record's radius: the lead-in at the start of a track, the last groove at its end. */
+/* Where the stylus runs, as fractions of the record's radius: the lead-in at the start of a track, the last groove, short of the label, at its end. */
 internal const val OUTER_GROOVE = 0.92f
-internal const val INNER_GROOVE = 0.24f
+internal const val INNER_GROOVE = LABEL_RADIUS + 0.075f
 
 /* The arm follows the track in steps this big: each moves the stylus a few pixels, so it reads as movement. */
-internal const val ARM_STEP_DEGREES = 0.5f
+internal const val ARM_STEP_DEGREES = 0.25f
 private const val ARM_CHECK_MILLIS = 1_000L
 private const val ARM_SWING_MILLIS = 900
 private const val ARM_SHADOW_ALPHA = 0.42f
-internal val armShadowOffset = Offset(0.008f, 0.016f)
+internal val armShadowOffset = Offset(0.01f, 0.018f)
 
 internal val armBaseBounds = Rect(
     left = armPivot.x - 0.11f * ARM_UNIT,
@@ -74,8 +74,8 @@ internal val armBaseBounds = Rect(
     right = armPivot.x + 0.09f * ARM_UNIT,
     bottom = armPivot.y + 0.275f * ARM_UNIT,
 )
-internal val armRestCentre = armPivot + unit(ARM_REST_DEGREES) * (0.62f * ARM_LENGTH * ARM_UNIT)
-internal const val ARM_REST_RADIUS = 0.022f
+internal val armRestCentre = armPivot + unit(ARM_REST_DEGREES) * (0.75f * ARM_LENGTH * ARM_UNIT)
+internal const val ARM_REST_RADIUS = 0.03f
 
 private fun rad(degrees: Float) = Math.toRadians(degrees.toDouble()).toFloat()
 private fun deg(radians: Float) = Math.toDegrees(radians.toDouble()).toFloat()

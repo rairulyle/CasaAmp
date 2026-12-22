@@ -43,29 +43,38 @@ class TonearmGeometryTest {
     }
 
     @Test
+    fun theArmIsClearOfTheControlsWhenPaused() {
+        armParts(ARM_REST_DEGREES).forEach { part ->
+            assertTrue(part.distanceTo(knobCentre) > KNOB_RADIUS)
+            assertTrue(part.distanceTo(pilotCentre) > PILOT_RADIUS * 2)
+        }
+    }
+
+    @Test
+    fun theStylusStopsShortOfTheLabel() {
+        assertTrue((stylusAt(armDegreesFor(1f)) - platterCentre).getDistance() > LABEL_RADIUS * RECORD_RADIUS)
+    }
+
+    @Test
     fun theArmMovesOnlyWhenProgressChangesVisibly() {
         val start = armDegreesFor(0f)
         assertEquals(start, armAngleShown(start, armDegreesFor(0.002f)))
         val later = armDegreesFor(0.1f)
         assertEquals(later, armAngleShown(start, later))
         assertEquals(ARM_REST_DEGREES, armAngleShown(start, ARM_REST_DEGREES))
-        val nowPlayingHeight = 1080f * 0.78f
+        val nowPlayingHeight = 1080f
         val stylusStep = (stylusAt(start + ARM_STEP_DEGREES) - stylusAt(start)).getDistance() * nowPlayingHeight
         assertTrue(stylusStep >= 3f, "a step moves the stylus $stylusStep px")
         assertTrue(abs(armDegreesFor(1f) - start) / ARM_STEP_DEGREES >= 20, "the arm creeps in visible steps over a track")
     }
 
     @Test
-    fun thePlinthContainsThePlatterAndTheArm() = turntableHeights.forEach { height ->
-        val plinth = plinthBounds.inHeights(height)
-        val inside = { point: Offset -> plinth.holds(point * height) }
-        assertTrue(plinth.holds(armBaseBounds.inHeights(height)), "arm base at $height")
-        assertTrue(inside(armRestCentre + Offset(ARM_REST_RADIUS, ARM_REST_RADIUS)), "arm rest at $height")
+    fun thePlinthContainsTheArm() {
+        assertTrue(plinth.holds(armBaseBounds), "arm base")
+        assertTrue(plinth.holds(armRestCentre + Offset(ARM_REST_RADIUS, ARM_REST_RADIUS)), "arm rest")
+        assertTrue((armRestCentre - platterCentre).getDistance() - ARM_REST_RADIUS > PLATTER_RADIUS, "arm rest beside the platter")
         listOf(ARM_REST_DEGREES, armDegreesFor(0f), armDegreesFor(1f)).forEach { degrees ->
-            armParts(degrees).flatten().forEach { point ->
-                assertTrue(inside(point), "arm at $degrees reaches $point at $height")
-                assertTrue(inside(point + armShadowOffset), "arm's shadow at $degrees reaches $point at $height")
-            }
+            armParts(degrees).flatten().forEach { point -> assertTrue(plinth.holds(point), "arm at $degrees reaches $point") }
         }
     }
 }

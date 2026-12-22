@@ -34,6 +34,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -59,6 +60,23 @@ fun isServerSupported(server: ServerInfo): Boolean {
 
 @Serializable
 data class Prefill(val baseUrl: String, val username: String)
+
+/* An account as the app may see it: whether it has a token, never the token. `active` is the one used last. */
+data class Account(
+    val id: String,
+    val baseUrl: String,
+    val username: String,
+    val displayName: String?,
+    val avatarUrl: String?,
+    val signedIn: Boolean,
+    val active: Boolean,
+) {
+    val name: String get() = displayName ?: username
+}
+
+private fun StoredAccounts.listed(): List<Account> = accounts.map {
+    Account(it.id, it.baseUrl, it.username, it.displayName, it.avatarUrl, signedIn = it.token != null, active = it.id == activeId)
+}
 
 sealed interface SessionState {
     data class SignedOut(val prefill: Prefill? = null) : SessionState
@@ -95,7 +113,7 @@ sealed interface ChangeAddressResult {
 
 private val connectTimeout = 10.seconds
 private val readyTimeout = 10.seconds
-private val logoutTimeout = 5.seconds
+private val revokeTimeout = 5.seconds
 private val tokenRejectedCodes = setOf(20, 23)
 
 private class SignInFailure(val error: SignInError) : Exception()
@@ -106,7 +124,23 @@ const val MAX_TOKEN_LENGTH = 4096
 
 fun isPlausibleToken(token: String): Boolean = token.length in 1..MAX_TOKEN_LENGTH && token.all { it in '!'..'~' }
 
-private class Grant(val token: String, val username: String, val connection: ConnectionState.Connected, val authenticated: Boolean)
+/* `resumed` is the stored account a switch started from; null for a new sign-in. */
+private class Grant(
+    val session: StoredSession,
+    val connection: ConnectionState.Connected,
+    val authenticated: Boolean,
+    val resumed: StoredSession? = null,
+)
+
+private class User(val username: String?, val displayName: String?, val avatarUrl: String?)
+
+private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+
+private fun userOf(json: JsonObject) = User(json.text("username"), json.text("display_name"), json.text("avatar_url"))
+
+private fun JsonElement?.user(): User? = ((this as? JsonObject)?.get("user") as? JsonObject)?.let(::userOf)
+
+private class Accepted(val connection: ConnectionState.Connected, val user: User?)
 
 private class ChangeAddressFailure(val error: ChangeAddressError) : Exception()
 
@@ -117,6 +151,16 @@ internal val StoredSession.prefill get() = Prefill(baseUrl, username)
 /* A token can only be accepted by the server that issued it, which reports the same id at any address. */
 private fun isServer(serverId: String?, server: ServerInfo) = !serverId.isNullOrBlank() && server.serverId == serverId
 
+/* For a connection opened for the session's own address. A session stored before server ids were kept learns its
+   server's id from the first server that accepts its token there. */
+private fun StoredSession.mayGoTo(server: ServerInfo) = serverId == null || isServer(serverId, server)
+
+private fun StoredSession.learned(user: User?, server: ServerInfo) = copy(
+    serverId = serverId ?: server.serverId.ifBlank { null },
+    displayName = if (user == null) displayName else user.displayName,
+    avatarUrl = if (user == null) avatarUrl else user.avatarUrl,
+)
+
 class MaSession(
     private val client: MaClient,
     private val store: SessionStore,
@@ -125,6 +169,9 @@ class MaSession(
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.SignedOut())
     val state: StateFlow<SessionState> = _state.asStateFlow()
+
+    private val _accounts = MutableStateFlow(emptyList<Account>())
+    val accounts: StateFlow<List<Account>> = _accounts.asStateFlow()
 
     /* The signed-in session whose token is authenticated on every new connection. After `start`,
        state is published under `lock` and only while the publisher's session is still this one,
@@ -148,15 +195,17 @@ class MaSession(
         }
     }
 
-    fun start() {
-        val stored = store.load().active
-        val address = stored?.takeIf { it.token != null }?.let { ServerAddress.parse(it.baseUrl) }
-        if (stored == null || address == null) {
-            _state.value = SessionState.SignedOut(stored?.prefill)
+    fun start(autoSignIn: Boolean = true) {
+        val stored = store.load()
+        _accounts.value = stored.listed()
+        val session = stored.active?.takeIf { autoSignIn && it.token != null }
+        val address = session?.let { ServerAddress.parse(it.baseUrl) }
+        if (session == null || address == null) {
+            _state.value = SessionState.SignedOut(stored.prefill)
             return
         }
-        current.value = stored
-        _state.value = SessionState.Connecting(stored.baseUrl, stored.username)
+        current.value = session
+        _state.value = SessionState.Connecting(session.baseUrl, session.username)
         client.connect(address)
     }
 
@@ -187,6 +236,23 @@ class MaSession(
         }
     }
 
+    /* Switches to a stored account. The session before it ends without revoking its token, and state passes through
+       signed out, so everything that forgets on a sign-out forgets on a switch. */
+    suspend fun use(accountId: String): SignInResult {
+        if (!busy.tryLock()) return SignInResult.Failed(SignInError.BUSY)
+        try {
+            val session = lock.withLock {
+                if (current.value?.id == accountId) return SignInResult.Success
+                store.load().find(accountId)?.takeIf { it.token != null }
+            }
+            val address = session?.let { ServerAddress.parse(it.baseUrl) } ?: return SignInResult.Failed(SignInError.FAILED)
+            lock.withLock { endSession(session.prefill) }
+            return signInTo(address) { connected -> resume(connected, session) }
+        } finally {
+            busy.unlock()
+        }
+    }
+
     suspend fun changeAddress(input: String): ChangeAddressResult = coroutineScope {
         val change = async(start = CoroutineStart.LAZY) { changeAddressTo(input) }
         val claimed = lock.withLock { busy.tryLock().also { if (it) addressChange = change } }
@@ -209,22 +275,84 @@ class MaSession(
         }
     }
 
-    /* A sign-out never waits for a sign-in, but it ends a running address change first, so the
-       change reverts to the old server and the logout revokes the token where it is valid. */
-    suspend fun signOut() {
-        val (holdsBusy, change) = lock.withLock { if (busy.tryLock()) true to null else false to addressChange }
+    /* Removes the account in use. A sign-out never waits for a sign-in, but it ends a running address change first,
+       so the change reverts to the old server and the logout revokes the token where it is valid. */
+    suspend fun signOut() = interrupting { change ->
         try {
-            withTimeoutOrNull(logoutTimeout) {
+            withTimeoutOrNull(revokeTimeout) {
                 if (change != null) {
                     change.cancelAndJoin()
                     authenticatedConnection().first()
                 }
-                client.call("auth/logout", baseUrl = current.value?.baseUrl)
+                current.value?.let { client.call("auth/logout", baseUrl = it.baseUrl) }
             }
         } catch (_: MaException) {
         } catch (_: NotConnectedException) {
         } finally {
-            withContext(NonCancellable) { lock.withLock { endSession(current.value ?: store.load().active) } }
+            withContext(NonCancellable) {
+                lock.withLock {
+                    current.value?.let { save(store.load().without(it)) }
+                    endSession(store.load().prefill)
+                }
+            }
+        }
+    }
+
+    /* Ends the running session without revoking its token, for signing in to another account: to the signed-out
+       account `accountId`, or to a new one, which is offered the address last used. */
+    suspend fun leave(accountId: String? = null) = interrupting { change ->
+        try {
+            change?.cancelAndJoin()
+        } finally {
+            withContext(NonCancellable) {
+                lock.withLock {
+                    val stored = store.load()
+                    endSession(stored.find(accountId)?.prefill ?: stored.prefill?.copy(username = ""))
+                }
+            }
+        }
+    }
+
+    /* The account is gone from this device before its server is asked to revoke the token, so a server that cannot
+       be reached never keeps it here. */
+    suspend fun remove(accountId: String) {
+        if (current.value?.id == accountId) return signOut()
+        val removed = lock.withLock {
+            val stored = store.load()
+            stored.find(accountId)?.also { account ->
+                val left = stored.without(account)
+                save(left)
+                if (left.accounts.isEmpty()) _state.value = SessionState.SignedOut(left.prefill)
+            }
+        }
+        removed?.let { revoke(it) }
+    }
+
+    /* Another account may be signed in, so this uses a connection of its own, opened for the removed account's address. */
+    private suspend fun revoke(session: StoredSession) {
+        val address = ServerAddress.parse(session.baseUrl)
+        if (session.token == null || address == null) return
+        withTimeoutOrNull(revokeTimeout) {
+            client.withSecondClient { second ->
+                second.connect(address)
+                val connected = second.state.filterIsInstance<ConnectionState.Connected>().first()
+                if (!session.mayGoTo(connected.server)) return@withSecondClient
+                try {
+                    second.call("auth", authArgs(session.token), on = connected)
+                    second.call("auth/logout", on = connected)
+                } catch (_: MaException) {
+                } catch (_: NotConnectedException) {
+                }
+            }
+        }
+    }
+
+    /* Runs `action` whatever else is under way, with the running address change, if any, for it to end. */
+    private suspend fun interrupting(action: suspend (addressChange: Job?) -> Unit) {
+        val (holdsBusy, change) = lock.withLock { if (busy.tryLock()) true to null else false to addressChange }
+        try {
+            action(change)
+        } finally {
             if (holdsBusy) busy.unlock()
         }
     }
@@ -253,18 +381,26 @@ class MaSession(
             abandon()
             throw e
         }
-        withContext(NonCancellable) {
+        val kept = withContext(NonCancellable) {
             lock.withLock {
                 val connection = granted.connection
-                val session = StoredSession(address.baseUrl, granted.username, granted.token, connection.server.serverId)
-                store.save(store.load().activating(session))
+                val session = granted.session
+                val stored = store.load()
+                /* A stored account that was removed while it was being switched to stays removed. */
+                if (granted.resumed != null && stored.find(granted.resumed.id) == null) return@withLock false
+                save(stored.activating(session))
                 _state.value = if (granted.authenticated && client.state.value == connection) {
                     SessionState.Ready(connection.server, session.username, connection.seq, session.baseUrl)
                 } else {
                     SessionState.Connecting(session.baseUrl, session.username)
                 }
                 current.value = session
+                true
             }
+        }
+        if (!kept) {
+            abandon()
+            return SignInResult.Failed(SignInError.FAILED)
         }
         val outcome = withTimeoutOrNull(readyTimeout) {
             state.first { it is SessionState.Ready || it is SessionState.SignedOut }
@@ -303,18 +439,32 @@ class MaSession(
         val token = reply?.takeIf { success == true }
             ?.let { (it["access_token"] as? JsonPrimitive)?.contentOrNull }
             ?: throw SignInFailure(SignInError.FAILED)
-        return Grant(token, username, connected, authenticated = false)
+        val user = reply.user()
+        return Grant(newSession(connected, user?.username ?: username, token, user), connected, authenticated = false)
     }
 
     private suspend fun acceptToken(connected: ConnectionState.Connected, token: String): Grant {
-        val reply = signInCall { client.call("auth", authArgs(token), on = connected) as? JsonObject }
-        val username = (reply?.get("user") as? JsonObject)?.username()
-            ?: signInCall { (client.call("auth/me", on = connected) as? JsonObject)?.username() }
-            ?: throw SignInFailure(SignInError.FAILED)
-        return Grant(token, username, connected, authenticated = true)
+        val user = signInCall { client.call("auth", authArgs(token), on = connected) }.user()?.takeIf { it.username != null }
+            ?: signInCall { (client.call("auth/me", on = connected) as? JsonObject)?.let(::userOf) }
+        val username = user?.username ?: throw SignInFailure(SignInError.FAILED)
+        return Grant(newSession(connected, username, token, user), connected, authenticated = true)
     }
 
-    private fun JsonObject.username() = (this["username"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    private fun newSession(connected: ConnectionState.Connected, username: String, token: String, user: User?) =
+        StoredSession(connected.baseUrl, username, token, connected.server.serverId, user?.displayName, user?.avatarUrl)
+
+    private suspend fun resume(connected: ConnectionState.Connected, session: StoredSession): Grant {
+        if (!session.mayGoTo(connected.server)) throw SignInFailure(SignInError.FAILED)
+        val reply = signInCall {
+            try {
+                client.call("auth", authArgs(session.token), on = connected)
+            } catch (e: MaException) {
+                if (e.errorCode in tokenRejectedCodes) lock.withLock { forgetToken(session) }
+                throw e
+            }
+        }
+        return Grant(session.learned(reply.user(), connected.server), connected, authenticated = true, resumed = session)
+    }
 
     private suspend fun <T> signInCall(call: suspend () -> T): T = try {
         call()
@@ -324,12 +474,7 @@ class MaSession(
         throw SignInFailure(SignInError.FAILED)
     }
 
-    private suspend fun abandon() = withContext(NonCancellable) {
-        lock.withLock {
-            client.disconnect()
-            _state.value = SessionState.SignedOut(store.load().prefill)
-        }
-    }
+    private suspend fun abandon() = withContext(NonCancellable) { lock.withLock { client.disconnect() } }
 
     private suspend fun switchTo(address: ServerAddress, session: StoredSession): ChangeAddressResult {
         val previous = checkNotNull(ServerAddress.parse(session.baseUrl))
@@ -342,7 +487,7 @@ class MaSession(
             }
         }
         if (!started) return failed(ChangeAddressError.NOT_SIGNED_IN)
-        val connected = try {
+        val accepted = try {
             withTimeoutOrNull(connectTimeout) { tryAddress(address, checkNotNull(session.token), session.serverId) }
                 ?: throw ChangeAddressFailure(ChangeAddressError.UNREACHABLE)
         } catch (e: ChangeAddressFailure) {
@@ -355,10 +500,11 @@ class MaSession(
             lock.withLock {
                 val signedIn = current.value === session
                 if (signedIn) {
-                    val moved = session.copy(baseUrl = address.baseUrl)
-                    store.save(store.load().updating(session, moved))
+                    val connection = accepted.connection
+                    val moved = session.copy(baseUrl = address.baseUrl).learned(accepted.user, connection.server)
+                    save(store.load().updating(session, moved))
                     current.value = moved
-                    _state.value = SessionState.Ready(connected.server, moved.username, connected.seq, moved.baseUrl)
+                    _state.value = SessionState.Ready(connection.server, moved.username, connection.seq, moved.baseUrl)
                 }
                 checkingAddress.value = false
                 if (signedIn) ChangeAddressResult.Success else failed(ChangeAddressError.NOT_SIGNED_IN)
@@ -366,18 +512,18 @@ class MaSession(
         }
     }
 
-    private suspend fun tryAddress(address: ServerAddress, token: String, serverId: String?): ConnectionState.Connected {
+    private suspend fun tryAddress(address: ServerAddress, token: String, serverId: String?): Accepted {
         val connected = client.state.filterIsInstance<ConnectionState.Connected>().first { it.baseUrl == address.baseUrl }
         if (!isServerSupported(connected.server)) throw ChangeAddressFailure(ChangeAddressError.SERVER_TOO_OLD)
         if (!isServer(serverId, connected.server)) throw ChangeAddressFailure(ChangeAddressError.DIFFERENT_SERVER)
-        try {
+        val reply = try {
             client.call("auth", authArgs(token), on = connected)
         } catch (_: MaException) {
             throw ChangeAddressFailure(ChangeAddressError.NOT_ACCEPTED)
         } catch (_: NotConnectedException) {
             throw ChangeAddressFailure(ChangeAddressError.UNREACHABLE)
         }
-        return connected
+        return Accepted(connected, reply.user())
     }
 
     private suspend fun revert(session: StoredSession, previous: ServerAddress, error: ChangeAddressError) =
@@ -409,20 +555,19 @@ class MaSession(
         (_state.value as? SessionState.Ready)?.let { it.seq == connection.seq && it.baseUrl == connection.baseUrl } == true
 
     private suspend fun authenticate(connection: ConnectionState.Connected, session: StoredSession) {
-        if (session.serverId != null && !isServer(session.serverId, connection.server)) {
-            lock.withLock { if (current.value === session) endSession(session) }
+        if (!session.mayGoTo(connection.server)) {
+            reject(session)
             return
         }
         var attempt = 0
         while (true) {
             try {
-                client.call("auth", authArgs(session.token), on = connection)
-                publish(session) { SessionState.Ready(connection.server, session.username, connection.seq, session.baseUrl) }
-                if (session.serverId == null) learnServer(session, connection.server.serverId)
+                val reply = client.call("auth", authArgs(session.token), on = connection)
+                accept(session, session.learned(reply.user(), connection.server), connection)
                 return
             } catch (e: MaException) {
                 if (e.errorCode in tokenRejectedCodes) {
-                    lock.withLock { if (current.value === session) endSession(session) }
+                    reject(session)
                     return
                 }
             } catch (_: NotConnectedException) {
@@ -431,12 +576,18 @@ class MaSession(
         }
     }
 
-    /* A session stored before server ids were kept learns its server's id from the first server that accepts its token. */
-    private suspend fun learnServer(session: StoredSession, serverId: String) = lock.withLock {
-        if (current.value === session && serverId.isNotBlank()) {
-            val learned = session.copy(serverId = serverId)
-            store.save(store.load().updating(session, learned))
+    private suspend fun accept(session: StoredSession, learned: StoredSession, connection: ConnectionState.Connected) = lock.withLock {
+        if (current.value === session) {
+            if (learned != session) save(store.load().updating(session, learned))
+            _state.value = SessionState.Ready(connection.server, learned.username, connection.seq, learned.baseUrl)
             current.value = learned
+        }
+    }
+
+    private suspend fun reject(session: StoredSession) = lock.withLock {
+        if (current.value === session) {
+            forgetToken(session)
+            endSession(session.prefill)
         }
     }
 
@@ -450,10 +601,16 @@ class MaSession(
         is SessionState.SignedOut -> null
     }
 
-    private fun endSession(session: StoredSession?) {
-        session?.let { store.save(store.load().updating(it, it.copy(token = null))) }
+    private fun forgetToken(session: StoredSession) = save(store.load().updating(session, session.copy(token = null)))
+
+    private fun save(accounts: StoredAccounts) {
+        store.save(accounts)
+        _accounts.value = accounts.listed()
+    }
+
+    private fun endSession(prefill: Prefill?) {
         current.value = null
         client.disconnect()
-        _state.value = SessionState.SignedOut(session?.prefill)
+        _state.value = SessionState.SignedOut(prefill)
     }
 }

@@ -210,12 +210,12 @@ class MaSessionTest {
         assertEquals(2, server.received.count { it["command"]!!.jsonPrimitive.content == "auth" })
     }
 
-    @Test fun signOutClearsTokenAndDisconnects() = runTest {
+    @Test fun signOutRemovesTheAccountAndDisconnects() = runTest {
         val session = newSession()
         server.acceptLogin(); server.on("auth/logout") { Reply.Ok(null) }; session.start(); session.signIn(URL, "dev", "pw")
         session.signOut()
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
-        assertEquals(StoredSession(URL, "dev", null, "srv"), stored())
+        assertEquals(StoredAccounts(removed = Prefill(URL, "dev")), store.load())
         advanceTimeBy(60_000); assertEquals(1, server.openCount)
     }
 
@@ -343,7 +343,7 @@ class MaSessionTest {
         session.signOut()
         assertEquals(5_000, currentTime - before)
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
-        assertEquals(StoredSession(URL, "dev", null, "srv"), stored())
+        assertEquals(StoredAccounts(removed = Prefill(URL, "dev")), store.load())
     }
 
     @Test fun signInCancelledByCallerLeavesSignedOutAndFree() = runTest {
@@ -365,7 +365,7 @@ class MaSessionTest {
         session.signOut()
         assertEquals(SignInResult.Failed(SignInError.FAILED), signIn.await())
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
-        assertEquals(StoredSession(URL, "dev", null, "srv"), stored())
+        assertEquals(StoredAccounts(removed = Prefill(URL, "dev")), store.load())
         val opens = server.openCount
         advanceTimeBy(60_000)
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
@@ -610,7 +610,7 @@ class MaSessionTest {
         val oldFrames = server.receivedAt.filter { it.first == URL_WS }.map { it.second["command"]!!.jsonPrimitive.content }
         assertEquals(listOf("auth/login", "auth", "auth", "auth/logout"), oldFrames)
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
-        assertEquals(StoredSession(URL, "dev", null, "srv"), stored())
+        assertEquals(StoredAccounts(removed = Prefill(URL, "dev")), store.load())
         val opens = server.openCount
         advanceTimeBy(60_000)
         assertEquals(opens, server.openCount)
@@ -645,7 +645,7 @@ class MaSessionTest {
         assertTrue(currentTime - start <= 5_000, "took ${currentTime - start} ms")
         assertEquals(ChangeAddressResult.Failed(ChangeAddressError.NOT_SIGNED_IN), change.await())
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
-        assertEquals(StoredSession(URL, "dev", null, "srv"), stored())
+        assertEquals(StoredAccounts(removed = Prefill(URL, "dev")), store.load())
         assertTrue(server.receivedAt.none { it.second["command"]!!.jsonPrimitive.content == "auth/logout" })
     }
 

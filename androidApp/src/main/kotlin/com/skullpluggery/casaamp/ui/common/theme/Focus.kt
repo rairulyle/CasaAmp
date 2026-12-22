@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.first
 object CasaFocus {
     const val FOCUSED_SCALE = 1.05f
     const val FOCUSED_SCALE_WIDE = 1.02f
+    const val FOCUSED_SCALE_AVATAR = 1.15f
 
     @Composable
     fun border(shape: Shape, resting: Border = Border.None): ClickableSurfaceBorder {
@@ -52,6 +53,8 @@ object CasaFocus {
     val scale: ClickableSurfaceScale = scaleOf(FOCUSED_SCALE)
 
     val wideScale: ClickableSurfaceScale = scaleOf(FOCUSED_SCALE_WIDE)
+
+    val avatarScale: ClickableSurfaceScale = scaleOf(FOCUSED_SCALE_AVATAR)
 
     private fun scaleOf(focused: Float) = ClickableSurfaceDefaults.scale(
         scale = 1f,

@@ -107,6 +107,7 @@ import com.skullpluggery.casaamp.ui.tv.item.ItemActions
 import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
 import com.skullpluggery.casaamp.ui.tv.library.LibraryScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import com.skullpluggery.casaamp.ui.tv.nav.opening
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
@@ -204,14 +205,7 @@ private fun ConnectRoute(onBack: (() -> Unit)?) {
 
 /* Returns whether the back stack changed: two quick OKs must not open the same page twice. */
 private fun NavBackStack<NavKey>.navigate(destination: Destination): Boolean {
-    if (lastOrNull() == destination) return false
-    val target = when (destination) {
-        Destination.Home -> listOf(Destination.Home)
-        Destination.Search, Destination.Library, Destination.Settings -> listOf(Destination.Home, destination)
-        Destination.Accounts, Destination.Licences, Destination.Gpl, is Destination.Item -> this + destination
-        /* A page opened from now playing can open it again: the two must not pile up under Back. */
-        Destination.NowPlaying -> this - destination + destination
-    }
+    val target = opening(destination)
     if (target == this) return false
     clear()
     addAll(target)
@@ -262,10 +256,16 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val whenIdle by preferences.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
-    /* Back from now playing comes back to the screen, and to the bar item that had focus if one had. */
+    /* Back from now playing comes back to the screen, and to the bar item that had focus if one had, also after a page was
+       opened from now playing in between. */
+    var nowPlayingOpenedFrom by remember { mutableStateOf<BarItem?>(null) }
     val openNowPlaying = {
         val from = frame.focusedBarItem
-        if (backStack.navigate(Destination.NowPlaying)) frame.pendingBarFocus = from
+        if (backStack.navigate(Destination.NowPlaying)) nowPlayingOpenedFrom = from
+    }
+    val closeNowPlaying: () -> Unit = {
+        frame.pendingBarFocus = nowPlayingOpenedFrom
+        backStack.removeLastOrNull()
     }
     LaunchedEffect(playback) {
         playback.played.collect { option ->
@@ -286,11 +286,10 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         }
         idle.watch(conditions, onIdle = openNowPlaying)
     }
-    /* The page takes focus itself: neither the button that opened the panel nor the bar item now playing was opened from. */
+    /* The page takes focus itself, not the button that opened the panel. */
     val openFromNowPlaying: (Destination) -> Unit = { destination ->
         returnFocus = emptyList()
         closePanel()
-        frame.pendingBarFocus = null
         backStack.navigate(destination)
     }
     val onPress = { item: BarItem ->
@@ -333,7 +332,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
             val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
             FocusedHeroImage(target = if (heroOnTop) heroTarget else heroShown, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready)
-            SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, panelOpen = panel != null, openPanel = openPanel, openFromNowPlaying = openFromNowPlaying)
+            SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, panelOpen = panel != null, openPanel = openPanel, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying)
             if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), playback, audio, frame, onPress)
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
@@ -392,6 +391,7 @@ private fun SignedInNavigation(
     panelOpen: Boolean,
     openPanel: (Panel, List<FocusRequester>) -> Unit,
     openFromNowPlaying: (Destination) -> Unit,
+    closeNowPlaying: () -> Unit,
 ) {
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
@@ -449,7 +449,7 @@ private fun SignedInNavigation(
                     onOpenSpeakers = { openPanel(Panel.Speakers, it) },
                     onOpenAudioPath = { openPanel(Panel.AudioPath, it) },
                     onNavigate = openFromNowPlaying,
-                    onBack = { backStack.removeLastOrNull() },
+                    onBack = closeNowPlaying,
                 )
             }
         },

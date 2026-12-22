@@ -51,7 +51,7 @@ internal fun speakerGroupOf(
     changes: Map<GroupChange, Boolean>,
 ): SpeakerGroup? {
     val leader = groupLeaderOf(selected, all)
-    if (SET_MEMBERS !in leader.supportedFeatures) return null
+    if (!leader.available || SET_MEMBERS !in leader.supportedFeatures) return null
     val followers = followersOf(leader)
     val listedIds = listed.map { it.playerId }.toSet()
     val choices = (listed + all.filter { it.playerId !in listedIds && it.playerId in followers }).mapNotNull { player ->

@@ -14,8 +14,6 @@ class ThisTvRowTest {
         player = Player(playerId = id, name = id, available = available),
         selected = false,
         followerCount = 0,
-        grouped = false,
-        canGroup = false,
         canReceiveQueue = false,
         status = SpeakerStatus.Idle,
         isOwn = isOwn,

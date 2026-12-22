@@ -15,8 +15,6 @@ data class SpeakerRow(
     val player: Player,
     val selected: Boolean,
     val followerCount: Int,
-    val grouped: Boolean,
-    val canGroup: Boolean,
     val canReceiveQueue: Boolean,
     val status: SpeakerStatus,
     val isOwn: Boolean,
@@ -26,14 +24,6 @@ internal fun leaderOf(player: Player, all: List<Player>): Player {
     val leaderId = player.syncedTo ?: player.activeGroup ?: return player
     return all.firstOrNull { it.playerId == leaderId } ?: player
 }
-
-internal fun canJoin(target: Player?, candidate: Player?): Boolean {
-    if (target == null || candidate == null || !candidate.available || candidate.playerId == target.playerId) return false
-    return candidate.playerId in target.canGroupWith || candidate.provider in target.canGroupWith
-}
-
-internal fun isMemberOf(target: Player?, playerId: String): Boolean =
-    target != null && playerId != target.playerId && playerId in target.groupMembers
 
 internal fun statusOf(player: Player, all: List<Player>): SpeakerStatus {
     val leaderName = groupLeaderOf(player, all).takeIf { it.playerId != player.playerId }?.name
@@ -54,15 +44,12 @@ internal fun speakerRows(
     hasMusic: Boolean,
     ownId: String?,
 ): List<SpeakerRow> {
-    val target = selected?.let { leaderOf(it, all) }
     return listed.map { player ->
         val isSelected = player.playerId == selected?.playerId
         SpeakerRow(
             player = player,
             selected = isSelected,
             followerCount = followersOf(player).size,
-            grouped = isMemberOf(target, player.playerId),
-            canGroup = canJoin(target, player),
             canReceiveQueue = hasMusic && player.available && !isSelected,
             status = statusOf(player, all),
             isOwn = player.playerId == ownId,

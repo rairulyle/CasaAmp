@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,7 +25,9 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.IndeterminateCheckBox
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SpeakerGroup
@@ -45,6 +46,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -53,7 +55,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -66,6 +71,9 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.playback.GroupChoice
+import com.skullpluggery.casaamp.core.playback.Membership
+import com.skullpluggery.casaamp.core.playback.SpeakerGroup
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -104,31 +112,46 @@ fun SpeakersPanel(
     loaded: Boolean,
     speakers: List<SpeakerRow>,
     thisTv: ThisTvRow?,
+    group: SpeakerGroup?,
     actions: SpeakerActions,
     onClose: () -> Unit,
 ) {
     SidePanel(visible = visible, title = stringResource(R.string.action_speakers), onClose = onClose) {
-        SpeakersContent(loaded = loaded, speakers = speakers, thisTv = thisTv, actions = actions)
+        SpeakersContent(loaded = loaded, speakers = speakers, thisTv = thisTv, group = group, actions = actions)
     }
 }
 
 @Composable
-private fun ColumnScope.SpeakersContent(loaded: Boolean, speakers: List<SpeakerRow>, thisTv: ThisTvRow?, actions: SpeakerActions) {
+private fun ColumnScope.SpeakersContent(
+    loaded: Boolean,
+    speakers: List<SpeakerRow>,
+    thisTv: ThisTvRow?,
+    group: SpeakerGroup?,
+    actions: SpeakerActions,
+) {
     val latest by rememberUpdatedState(speakers)
     val messageFocus = remember { FocusRequester() }
     val thisTvFocus = remember { FocusRequester() }
     val rowFocus = remember { mutableMapOf<String, FocusRequester>() }
     val focusOf = { id: String -> rowFocus.getOrPut(id) { FocusRequester() } }
     var expandedId by remember { mutableStateOf<String?>(null) }
+    var focusedChoice by remember { mutableStateOf<String?>(null) }
     val empty = speakers.isEmpty() && thisTv == null
-
-    LaunchedEffect(empty) {
+    val focusSelected = {
         val target = latest.firstOrNull { it.selected } ?: latest.firstOrNull()
         when {
             target != null -> focusOf(target.player.playerId).requestFocus()
             empty -> messageFocus.requestFocus()
             else -> thisTvFocus.requestFocus()
         }
+    }
+
+    LaunchedEffect(empty) { focusSelected() }
+
+    // A choice leaves the section when the selected speaker takes itself out of the group or another app regroups.
+    val choiceIds = group?.choices.orEmpty().map { it.player.playerId }
+    LaunchedEffect(choiceIds) {
+        if (focusedChoice != null && focusedChoice !in choiceIds) focusSelected()
     }
 
     if (empty) {
@@ -159,7 +182,21 @@ private fun ColumnScope.SpeakersContent(loaded: Boolean, speakers: List<SpeakerR
                             if (open) expandedId = id else if (expandedId == id) expandedId = null
                         },
                         actions = actions,
+                        modifier = Modifier.onFocusChanged { if (it.hasFocus) focusedChoice = null },
                     )
+                }
+            }
+            group?.let { shown ->
+                GroupTitle(leaderName = shown.leader.name)
+                shown.choices.forEach { choice ->
+                    val id = choice.player.playerId
+                    key(id) {
+                        GroupChoiceCard(
+                            choice = choice,
+                            onToggle = { actions.toggleGroup(id) },
+                            modifier = Modifier.onFocusChanged { if (it.isFocused) focusedChoice = id },
+                        )
+                    }
                 }
             }
         }
@@ -173,6 +210,7 @@ private fun SpeakerCard(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     actions: SpeakerActions,
+    modifier: Modifier = Modifier,
 ) {
     val player = entry.player
     val id = player.playerId
@@ -185,6 +223,7 @@ private fun SpeakerCard(
         onClick = { if (player.available) actions.select(id) },
         rowFocus = rowFocus,
         firstActionFocus = volumeDownFocus,
+        modifier = modifier,
         actions = {
             Column(
                 modifier = Modifier.padding(CasaSpace.small),
@@ -197,40 +236,81 @@ private fun SpeakerCard(
                     onChange = { delta -> actions.changeVolume(id, delta) },
                     onToggleMuted = { actions.toggleMuted(id) },
                 )
-                val groupable = entry.grouped || entry.canGroup
-                if (groupable || entry.canReceiveQueue) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-                        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-                    ) {
-                        if (groupable) {
-                            Pill(
-                                icon = Icons.Rounded.Link,
-                                label = if (entry.grouped) R.string.speaker_ungroup else R.string.speaker_group,
-                                active = entry.grouped,
-                                onClick = { actions.toggleGroup(id) },
-                                modifier = Modifier.leftOr(rowFocus),
-                            )
-                        }
-                        if (entry.canReceiveQueue) {
-                            Pill(
-                                icon = Icons.AutoMirrored.Rounded.Input,
-                                label = R.string.speaker_move_here,
-                                active = false,
-                                onClick = {
-                                    rowFocus.requestFocus()
-                                    actions.moveQueueTo(id)
-                                },
-                                modifier = Modifier.leftOr(rowFocus),
-                            )
-                        }
-                    }
+                if (entry.canReceiveQueue) {
+                    CasaPill(
+                        text = stringResource(R.string.speaker_move_here),
+                        onClick = {
+                            rowFocus.requestFocus()
+                            actions.moveQueueTo(id)
+                        },
+                        modifier = Modifier.leftOr(rowFocus),
+                        style = CasaType.caption,
+                        icon = Icons.AutoMirrored.Rounded.Input,
+                    )
                 }
             }
         },
     ) { rowFocused ->
         SpeakerRowContent(entry = entry, expanded = expanded, showChevron = rowFocused && player.available)
     }
+}
+
+@Composable
+private fun GroupTitle(leaderName: String) {
+    Column(modifier = Modifier.padding(start = CasaSpace.small, end = CasaSpace.small, top = CasaSpace.medium)) {
+        Text(text = stringResource(R.string.speaker_group_title), style = CasaType.rowTitle, color = CasaTheme.colors.text, maxLines = 1)
+        Text(
+            text = stringResource(R.string.speaker_group_with, leaderName),
+            style = CasaType.caption,
+            color = CasaTheme.colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun GroupChoiceCard(choice: GroupChoice, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val player = choice.player
+    Surface(
+        onClick = onToggle,
+        modifier = modifier.fillMaxWidth().height(ExpandableRowHeight),
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
+        colors = CasaFocus.colors(container = Color.Transparent),
+        border = CasaFocus.border(CasaTheme.shapes.card),
+        scale = CasaFocus.wideScale,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = when (choice.membership) {
+                    Membership.IN, Membership.FIXED -> Icons.Rounded.CheckBox
+                    Membership.OUT -> Icons.Rounded.CheckBoxOutlineBlank
+                    Membership.JOINING, Membership.LEAVING -> Icons.Rounded.IndeterminateCheckBox
+                },
+                contentDescription = null,
+                tint = when (choice.membership) {
+                    Membership.IN -> CasaTheme.colors.accent
+                    Membership.OUT -> LocalContentColor.current
+                    Membership.FIXED, Membership.JOINING, Membership.LEAVING -> CasaTheme.colors.textTertiary
+                },
+                modifier = Modifier.size(speakerIconSize),
+            )
+            SpeakerLabels(name = player.name, status = membershipText(choice), available = player.available, isOwn = false)
+        }
+    }
+}
+
+@Composable
+private fun membershipText(choice: GroupChoice): String = when (choice.membership) {
+    Membership.JOINING -> stringResource(R.string.speaker_group_adding)
+    Membership.LEAVING -> stringResource(R.string.speaker_group_removing)
+    Membership.FIXED -> stringResource(R.string.speaker_group_fixed)
+    Membership.IN -> if (choice.player.available) stringResource(R.string.speaker_group_in) else speakerStatus(choice.status)
+    Membership.OUT -> speakerStatus(choice.status)
 }
 
 /* This TV before the server lists its player, or when it cannot be one: shown dimmed with its state,
@@ -273,7 +353,7 @@ private fun SpeakerIcon(group: Boolean, tint: Color) {
 }
 
 @Composable
-private fun RowScope.SpeakerLabels(name: String, status: String, available: Boolean, isOwn: Boolean, statusLines: Int = 1) {
+private fun RowScope.SpeakerLabels(name: String, status: String, available: Boolean, isOwn: Boolean, statusLines: Int = 1, followerCount: Int = 0) {
     Column(modifier = Modifier.weight(1f)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
@@ -287,7 +367,15 @@ private fun RowScope.SpeakerLabels(name: String, status: String, available: Bool
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (isOwn) ThisTvTag(available)
+            if (isOwn) SpeakerTag(text = stringResource(R.string.speaker_this_device), available = available)
+            if (followerCount > 0) {
+                val description = pluralStringResource(R.plurals.speaker_followers, followerCount, followerCount)
+                SpeakerTag(
+                    text = stringResource(R.string.speaker_followers_short, followerCount),
+                    available = available,
+                    modifier = Modifier.semantics { contentDescription = description },
+                )
+            }
         }
         Text(
             text = status,
@@ -300,13 +388,13 @@ private fun RowScope.SpeakerLabels(name: String, status: String, available: Bool
 }
 
 @Composable
-private fun ThisTvTag(available: Boolean) {
+private fun SpeakerTag(text: String, available: Boolean, modifier: Modifier = Modifier) {
     Text(
-        text = stringResource(R.string.speaker_this_device),
+        text = text,
         style = CasaType.badge,
         color = if (available) CasaTheme.colors.textSecondary else CasaTheme.colors.textTertiary,
         maxLines = 1,
-        modifier = Modifier
+        modifier = modifier
             .background(CasaTheme.colors.fill, CasaTheme.shapes.pill)
             .padding(horizontal = CasaSpace.small),
     )
@@ -321,14 +409,14 @@ private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron:
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SpeakerIcon(
-            group = player.groupMembers.size > 1,
+            group = entry.followerCount > 0,
             tint = when {
                 !player.available -> CasaTheme.colors.textTertiary
                 entry.selected -> CasaTheme.colors.accent
                 else -> LocalContentColor.current
             },
         )
-        SpeakerLabels(name = player.name, status = speakerStatus(entry.status), available = player.available, isOwn = entry.isOwn)
+        SpeakerLabels(name = player.name, status = speakerStatus(entry.status), available = player.available, isOwn = entry.isOwn, followerCount = entry.followerCount)
         if (player.available && !expanded) CompactVolume(level = player.volumeLevel, muted = player.volumeMuted == true)
         Icon(
             imageVector = Icons.Rounded.Check,
@@ -473,29 +561,11 @@ private fun ControlButton(
     repeatIntervalMillis = VOLUME_REPEAT_MILLIS.takeIf { repeats },
 )
 
-@Composable
-private fun Pill(
-    icon: ImageVector,
-    @StringRes label: Int,
-    active: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) = CasaPill(
-    text = stringResource(label),
-    onClick = onClick,
-    modifier = modifier,
-    style = CasaType.caption,
-    icon = icon,
-    iconTint = if (active) CasaTheme.colors.accent else null,
-)
-
 private val previewSpeakers = listOf(
     SpeakerRow(
         player = Player(playerId = "bedroom", name = "Bedroom", playbackState = PlaybackState.PAUSED, volumeLevel = 30),
         selected = false,
         followerCount = 0,
-        grouped = false,
-        canGroup = false,
         canReceiveQueue = true,
         status = SpeakerStatus.Paused,
         isOwn = false,
@@ -511,8 +581,6 @@ private val previewSpeakers = listOf(
         ),
         selected = false,
         followerCount = 0,
-        grouped = true,
-        canGroup = true,
         canReceiveQueue = true,
         status = SpeakerStatus.Grouped("Living Room"),
         isOwn = false,
@@ -527,8 +595,6 @@ private val previewSpeakers = listOf(
         ),
         selected = true,
         followerCount = 1,
-        grouped = false,
-        canGroup = false,
         canReceiveQueue = false,
         status = SpeakerStatus.Playing("Northern Lights"),
         isOwn = false,
@@ -537,8 +603,6 @@ private val previewSpeakers = listOf(
         player = Player(playerId = "office", name = "Office", available = false),
         selected = false,
         followerCount = 0,
-        grouped = false,
-        canGroup = false,
         canReceiveQueue = false,
         status = SpeakerStatus.Unavailable,
         isOwn = false,
@@ -548,17 +612,23 @@ private val previewSpeakers = listOf(
 private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, {}, {})
 
 @Composable
-private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null) {
+private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null, group: SpeakerGroup? = null) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
-            SpeakersPanel(visible = true, loaded = true, speakers = speakers, thisTv = thisTv, actions = previewActions, onClose = {})
+            SpeakersPanel(visible = true, loaded = true, speakers = speakers, thisTv = thisTv, group = group, actions = previewActions, onClose = {})
         }
     }
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SpeakersPanelGroupedPreview() = SpeakersPanelPreview(previewSpeakers)
+private fun SpeakersPanelGroupedPreview() = SpeakersPanelPreview(
+    speakers = previewSpeakers.drop(1),
+    group = SpeakerGroup(
+        leader = previewSpeakers[2].player,
+        choices = listOf(Membership.OUT, Membership.IN).zip(previewSpeakers) { membership, row -> GroupChoice(row.player, membership, row.status) },
+    ),
+)
 
 @Preview(device = "id:tv_1080p")
 @Composable

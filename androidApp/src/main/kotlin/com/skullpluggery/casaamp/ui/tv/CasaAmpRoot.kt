@@ -512,7 +512,7 @@ private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) 
 private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit) {
     val viewModel = koinViewModel<ItemViewModel> { parametersOf(destination) }
     val header by viewModel.header.collectAsStateWithLifecycle()
-    LaunchedEffect(heroes, header, onTop) { if (onTop) heroes.focused.opened(header) }
+    LaunchedEffect(heroes, header, onTop) { if (onTop) heroes.focused.opened(destination.uri, header) }
     DisposableEffect(heroes, destination, onTop) {
         onDispose { if (onTop) heroes.focused.closed(destination.uri) }
     }

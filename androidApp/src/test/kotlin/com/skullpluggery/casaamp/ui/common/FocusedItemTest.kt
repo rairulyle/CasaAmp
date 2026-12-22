@@ -55,6 +55,8 @@ class FocusedItemTest {
 
     private fun FocusedItem.focused(item: MediaItem) = focused(item, owner = item)
 
+    private fun FocusedItem.opened(item: MediaItem) = opened(item.uri, item)
+
     private fun FocusedItem.shownAfterReady(): Hero? {
         target.value?.let {
             ready(it.largeArt)
@@ -403,6 +405,18 @@ class FocusedItemTest {
         assertNull(hero.target.value)
         settle()
         assertEquals(playingHero, hero.target.value)
+    }
+
+    @Test fun aPageOpenedByAProviderUriClosesUnderItsLibraryItem() = runTest {
+        val hero = holder()
+        val uri = "spotify--a://artist/sp-7"
+        val opened = item(MediaType.ARTIST, "Band").copy(uri = uri)
+        hero.opened(uri, opened)
+        hero.opened(uri, opened.copy(uri = "library://artist/7"))
+        hero.closed(uri)
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        assertEquals("A", hero.target.value?.name)
     }
 
     @Test fun aPageWithoutArtworkGivesUpOnlyItsColours() = runTest {

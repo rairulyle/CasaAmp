@@ -113,7 +113,7 @@ class MaSessionAccountsTest {
         assertEquals(SignInResult.Success, session.use(guest.id))
         assertEquals("guest", session.ready.username)
         assertEquals(guest.id, session.active)
-        assertEquals("tok-guest", session.accessToken())
+        assertEquals("tok-guest", session.accessToken(URL))
         assertEquals(listOf("tok-dev", "tok-guest"), tokensAt(URL_WS))
         assertFalse("auth/logout" in commandsAt(URL_WS))
     }
@@ -221,7 +221,7 @@ class MaSessionAccountsTest {
         assertEquals(SignInResult.Failed(SignInError.FAILED), session.use(guest.id))
         assertEquals(listOf(dev), store.load().accounts)
         assertIs<SessionState.SignedOut>(session.state.value)
-        assertNull(session.accessToken())
+        assertNull(session.accessToken(URL))
     }
 
     @Test fun aSwitchDuringASignOutThatEndsAnAddressChangeIsLeftAlone() = runTest {
@@ -237,7 +237,7 @@ class MaSessionAccountsTest {
         assertEquals(SignInResult.Success, session.use(away.id))
         signOut.await()
         assertEquals(OTHER, session.ready.baseUrl)
-        assertEquals("tok-away", session.accessToken())
+        assertEquals("tok-away", session.accessToken(OTHER))
         assertEquals(StoredAccounts(listOf(away), away.id), store.load())
         assertEquals(listOf("auth"), commandsAt(OTHER_WS))
         assertEquals("auth" to "tok-dev", framesAt(URL_WS).takeLast(2).first().let { (command, args) -> command to args!!["token"]!!.jsonPrimitive.content })
@@ -336,7 +336,7 @@ class MaSessionAccountsTest {
         val session = started(dev, guest)
         session.leave(); runCurrent()
         assertEquals(SessionState.SignedOut(Prefill(URL, "")), session.state.value)
-        assertNull(session.accessToken())
+        assertNull(session.accessToken(URL))
         assertEquals(StoredAccounts(listOf(dev, guest), dev.id), store.load())
         assertFalse("auth/logout" in commandsAt(URL_WS))
         assertEquals(0, server.openSocketCount)
@@ -385,6 +385,15 @@ class MaSessionAccountsTest {
         val session = started(dev, autoSignIn = false)
         session.signIn(URL, "Dev", "pw")
         assertEquals(listOf(dev), store.load().accounts)
+    }
+
+    @Test fun theTokenIsGivenOnlyForTheAddressOfTheSessionInUse() = runTest {
+        val session = started(dev, away)
+        assertEquals("tok-dev", session.accessToken(URL))
+        assertNull(session.accessToken(OTHER))
+        session.use(away.id)
+        assertNull(session.accessToken(URL))
+        assertEquals("tok-away", session.accessToken(OTHER))
     }
 
     @Test fun noTokenIsInAnAccountOrAState() = runTest {

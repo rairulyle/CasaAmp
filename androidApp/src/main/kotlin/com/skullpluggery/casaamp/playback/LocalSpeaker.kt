@@ -126,7 +126,7 @@ private fun isPlaying(state: PlayerState): Boolean = when (state) {
 
 class LocalSpeaker(
     session: StateFlow<SessionState>,
-    private val token: () -> String?,
+    private val token: (baseUrl: String) -> String?,
     private val listedIds: Flow<Collection<String>>,
     private val setOwnPlayerId: (String) -> Unit,
     private val refreshPlayers: suspend () -> Unit,
@@ -282,7 +282,7 @@ class LocalSpeaker(
 
     private fun inputsFor(state: SessionState.Ready, request: SpeakerRequest): SpeakerInputs? {
         val url = ServerAddress.parse(state.baseUrl)?.sendspinUrl ?: return null
-        val token = token() ?: return null
+        val token = token(state.baseUrl) ?: return null
         return SpeakerInputs(url, token, state.server.serverVersion, name.value, request)
     }
 

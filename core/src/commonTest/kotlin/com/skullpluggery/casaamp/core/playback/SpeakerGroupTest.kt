@@ -15,6 +15,8 @@ import com.skullpluggery.casaamp.core.playback.Membership.LEAVING
 import com.skullpluggery.casaamp.core.playback.Membership.OUT
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SignInResult
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,6 +49,7 @@ class SpeakerGroupTest {
     private val server = FakeMaServer()
     private val sent = mutableListOf<JsonObject>()
     private var answer: Reply = Reply.Ok(null)
+    private lateinit var session: MaSession
 
     private suspend fun TestScope.speaker(vararg players: Player, selected: String = "living", ownId: String? = null): SelectedSpeaker {
         server.on("players/all") { Reply.Ok(JsonArray(players.map { maJson.encodeToJsonElement(Player.serializer(), it) })) }
@@ -57,6 +60,7 @@ class SpeakerGroupTest {
             answer
         }
         val signedIn = signedIn(server)
+        session = signedIn.session
         val clock = ServerClock(signedIn.client, signedIn.session, backgroundScope) { testScheduler.currentTime / 1000.0 }
         val repository = PlayersRepository(signedIn.client, signedIn.session, backgroundScope)
         val queues = QueuesRepository(signedIn.client, signedIn.session, clock, backgroundScope)
@@ -303,5 +307,42 @@ class SpeakerGroupTest {
         server.refuse = true
         server.drop(); runCurrent()
         assertIs<NotConnectedException>(toggle(speaker, "kitchen").await().exceptionOrNull())
+    }
+
+    @Test fun aSignOutEndsAPendingChangeQuietly() = runTest {
+        val speaker = speaker(LIVING, KITCHEN)
+        val change = toggle(speaker, "kitchen")
+        session.signOut(); runCurrent()
+        assertTrue(change.isCompleted)
+        assertTrue(change.await().isSuccess)
+    }
+
+    @Test fun aSignOutBeforeTheReplyEndsTheChangeQuietly() = runTest {
+        answer = Reply.Silent
+        val speaker = speaker(LIVING, KITCHEN)
+        val change = toggle(speaker, "kitchen")
+        session.signOut(); runCurrent()
+        assertTrue(change.isCompleted)
+        assertTrue(change.await().isSuccess)
+    }
+
+    @Test fun anotherAccountDoesNotInheritAPendingChange() = runTest {
+        val speaker = speaker(LIVING, KITCHEN)
+        val change = toggle(speaker, "kitchen")
+        session.leave()
+        assertEquals(SignInResult.Success, session.signIn("https://music.example.com", "guest", "pw"))
+        runCurrent()
+        assertTrue(change.isCompleted)
+        assertTrue(change.await().isSuccess)
+        assertEquals(OUT, speaker.choices()["kitchen"])
+    }
+
+    @Test fun aReconnectEndsAPendingChangeQuietly() = runTest {
+        val speaker = speaker(LIVING, KITCHEN)
+        val change = toggle(speaker, "kitchen")
+        server.drop(); advanceTimeBy(1_001); runCurrent()
+        assertTrue(change.isCompleted)
+        assertTrue(change.await().isSuccess)
+        assertEquals(OUT, speaker.choices()["kitchen"])
     }
 }

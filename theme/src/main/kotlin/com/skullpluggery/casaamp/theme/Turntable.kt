@@ -82,12 +82,12 @@ internal class TurntableLook(colors: CasaColors) {
 }
 
 @Composable
-internal fun Turntable(artUrl: String?, playing: Boolean, progress: () -> Float, modifier: Modifier = Modifier) {
+internal fun Turntable(artUrl: String?, names: List<String>, playing: Boolean, progress: () -> Float, modifier: Modifier = Modifier) {
     val colors = CasaTheme.colors
     val look = remember(colors) { TurntableLook(colors) }
     Box(modifier = modifier.aspectRatio(TURNTABLE_ASPECT, matchHeightConstraintsFirst = true).clipToBounds()) {
         Box(modifier = Modifier.fillMaxSize().baked(key = look) { drawTurntableBase(look) })
-        VinylRecord(artUrl = artUrl, spinning = playing, modifier = Modifier.atCircle(platterCentre, RECORD_RADIUS))
+        VinylRecord(artUrl = artUrl, names = names, spinning = playing, modifier = Modifier.atCircle(platterCentre, RECORD_RADIUS))
         Box(modifier = Modifier.atCircle(platterCentre, SPINDLE_RADIUS).drawBehind { drawSpindle() })
         Tonearm(playing = playing, progress = progress, look = look)
     }
@@ -187,30 +187,32 @@ private fun DrawScope.drawSpindle() {
     drawCircle(Brush.radialGradient(listOf(metalLit, metalMid, metalShade), center = center - Offset(r * 0.35f, r * 0.35f), radius = r * 1.3f), r, center)
 }
 
+private val previewNames = listOf("Paper Moons", "Hollin Vey")
+
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun VinylTurntablePlayingPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.vinyl, cover) {
     ThemedBackdrop(browsing = false)
-    Turntable(artUrl = cover.previewUrl, playing = true, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
+    Turntable(artUrl = cover.previewUrl, names = previewNames, playing = true, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun VinylTurntablePausedPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.vinyl, cover) {
     ThemedBackdrop(browsing = false)
-    Turntable(artUrl = cover.previewUrl, playing = false, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
+    Turntable(artUrl = cover.previewUrl, names = previewNames, playing = false, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun DynamicTurntablePlayingPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.dynamic, cover) {
     ThemedBackdrop(browsing = false)
-    Turntable(artUrl = cover.previewUrl, playing = true, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
+    Turntable(artUrl = cover.previewUrl, names = previewNames, playing = true, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun DynamicTurntablePausedPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.dynamic, cover) {
     ThemedBackdrop(browsing = false)
-    Turntable(artUrl = cover.previewUrl, playing = false, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
+    Turntable(artUrl = cover.previewUrl, names = previewNames, playing = false, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
 }

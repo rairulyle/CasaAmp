@@ -53,3 +53,5 @@ Mochy Music
     the record's surface (grooves, the light on them, track gaps, run-out and
     lip), from drawVinyl in TurntableArt.kt, and the size of its label, from
     DiscCover.kt.
+  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/RecordLettering.kt
+    the lettering around the label, from DiscNamePlate in DiscCover.kt.

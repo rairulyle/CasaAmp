@@ -60,12 +60,13 @@ private val plainLabel = Color(0xFF2B2B32)
 internal fun advanceRecordAngle(angle: Float, elapsedNanos: Long, speed: Float): Float =
     (angle + elapsedNanos / NANOS_PER_SECOND / SECONDS_PER_TURN * 360f * speed) % 360f
 
-/* What turns with the record, square: the artwork as its label. The vinyl looks the same
+/* What turns with the record, square: the artwork as its label and the lettering around it. The vinyl looks the same
    at every angle and its light stays still, so it is drawn with the turntable and a frame only turns this layer. */
 @Composable
-internal fun VinylRecord(artUrl: String?, spinning: Boolean, modifier: Modifier = Modifier) {
+internal fun VinylRecord(artUrl: String?, names: List<String>, spinning: Boolean, modifier: Modifier = Modifier) {
     val angle = rememberRecordAngle(spinning)
     Box(modifier = modifier.graphicsLayer { rotationZ = angle.floatValue }, contentAlignment = Alignment.Center) {
+        RecordLettering(names, Modifier.fillMaxSize())
         val label = Modifier.fillMaxSize(LABEL_RADIUS).clip(CircleShape)
         if (artUrl != null) HeldArtwork(artUrl, label) else Box(modifier = label.drawBehind { drawPlainLabel() })
     }

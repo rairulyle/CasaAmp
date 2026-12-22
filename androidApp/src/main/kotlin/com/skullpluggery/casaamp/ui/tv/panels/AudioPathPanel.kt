@@ -136,7 +136,7 @@ private fun ColumnScope.PathContent(score: Int?, sheet: PathSheet, first: FocusR
                 }
             }
         }
-        Block { Text(text = sheet.closing, style = CasaType.caption, color = CasaTheme.colors.textSecondary) }
+        sheet.closing?.let { Block { Text(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary) } }
     }
 }
 

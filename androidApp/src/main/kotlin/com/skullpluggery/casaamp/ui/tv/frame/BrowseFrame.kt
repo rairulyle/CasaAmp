@@ -87,6 +87,8 @@ fun BrowseFrame(
         onDispose { if (frame.contentScroll === scroll) frame.contentScroll = null }
     }
 
+    LaunchedEffect(scroll, motion) { scroll.followCollapse(motion) }
+
     val action by remember(screen) { derivedStateOf { backAction(screen, onBar = frame.barFocused, scrolled = scroll.scrolled) } }
     BackHandler(enabled = action != BackAction.GoBack && action != BackAction.Leave) {
         when (action) {

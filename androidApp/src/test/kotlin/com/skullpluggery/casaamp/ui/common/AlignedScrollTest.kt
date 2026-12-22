@@ -44,4 +44,12 @@ class AlignedScrollTest {
     fun anItemTallerThanTheViewFallsBackToTheSmallestMove() {
         assertEquals(160f, distance(offset = 50f, extent = 600f, 50f to 600f))
     }
+
+    /* The first row with the hero's lead above it, its card lower in it: at rest focus on it moves nothing, and
+       coming back to it from the second row brings the lead back whole. */
+    @Test
+    fun aFirstRowWithALeadStaysPutAndComesBackWithItsLead() {
+        assertEquals(0f, distance(offset = 210f, extent = 100f, 10f to 350f, 376f to 150f))
+        assertEquals(-366f, distance(offset = -156f, extent = 100f, -356f to 350f, 10f to 150f))
+    }
 }

@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -41,23 +41,17 @@ import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.LocalContentScroll
-import com.skullpluggery.casaamp.ui.common.drawnWithAlpha
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.tv.frame.HeroText
-import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
+import com.skullpluggery.casaamp.ui.tv.frame.CollapsingHeroText
 import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
-import com.skullpluggery.casaamp.ui.tv.frame.heroTextHeight
+import com.skullpluggery.casaamp.ui.tv.frame.heroHeights
 
 private const val SKELETON_SHELVES = 3
 private val shelfSpacing = CasaSpace.small
 
 private val HomeRow.key get() = "$provider/$itemId"
 
-private fun shelfType(index: Int, shelf: HomeShelf) = when {
-    index == 0 -> "first"
-    shelf.items is Loadable.Ready -> "shelf"
-    else -> "skeleton"
-}
+private fun shelfType(shelf: HomeShelf) = if (shelf.items is Loadable.Ready) "shelf" else "skeleton"
 
 @Composable
 fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaItem) -> Unit, onRetry: () -> Unit) {
@@ -84,39 +78,41 @@ private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaIte
     val shelfHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.size ?: 0 } }
     val hero = LocalHero.current
     val scroll = LocalContentScroll.current
-    val heroHeight = heroTextHeight(LocalFrame.current.barHeight) - ScrollRoom
-    val heroPx = with(LocalDensity.current) { heroHeight.roundToPx() }
-    ReportScroll(state, leadExtent = { heroPx })
-    AlignedScrolling(state) { endRoom ->
-        LazyColumn(
-            state = state,
-            modifier = Modifier
-                .bleedToEnd(CasaSpace.edgeHorizontal)
-                .fillMaxSize()
-                .scrollEdges(shelfSpacing, state::bottomCut)
-                .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),
-            contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
-            verticalArrangement = Arrangement.spacedBy(shelfSpacing),
-        ) {
-            /* The hero's name heads the first shelf's item, so focus coming back to that shelf brings the name
-               back too: the list aligns whole items, and an item of its own, holding nothing focusable, would
-               stay scrolled away. */
-            itemsIndexed(shelves, key = { _, shelf -> shelf.row.key }, contentType = { index, shelf -> shelfType(index, shelf) }) { index, shelf ->
-                Column {
-                    if (index == 0) HeroText(hero = hero(), height = heroHeight, modifier = Modifier.drawnWithAlpha { scroll?.target?.firstItemShown ?: 1f })
-                    Shelf(
-                        row = shelf.row,
-                        items = shelf.items,
-                        baseUrl = baseUrl,
-                        onItem = { item ->
-                            memory.opened(shelf.row.key)
-                            onItem(item)
-                        },
-                        modifier = memory.child(shelf.row.key, restoreKey),
-                    )
+    val heights = heroHeights()
+    val lead = heights.expanded - heights.compact - ScrollRoom
+    val leadPx = with(LocalDensity.current) { lead.roundToPx() }
+    ReportScroll(state, leadPx)
+    Box(modifier = Modifier.fillMaxSize()) {
+        /* The list's own top edge is where rows rest once scrolled, and it never moves: at the top the first shelf
+           stands lower by the lead, which scrolls away with it. */
+        Box(modifier = Modifier.padding(top = heights.compact)) {
+            AlignedScrolling(state, lead) { endRoom ->
+                LazyColumn(
+                    state = state,
+                    modifier = Modifier
+                        .bleedToEnd(CasaSpace.edgeHorizontal)
+                        .fillMaxSize()
+                        .scrollEdges(shelfSpacing, state::bottomCut)
+                        .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),
+                    contentPadding = PaddingValues(top = lead + ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
+                    verticalArrangement = Arrangement.spacedBy(shelfSpacing),
+                ) {
+                    items(shelves, key = { it.row.key }, contentType = ::shelfType) { shelf ->
+                        Shelf(
+                            row = shelf.row,
+                            items = shelf.items,
+                            baseUrl = baseUrl,
+                            onItem = { item ->
+                                memory.opened(shelf.row.key)
+                                onItem(item)
+                            },
+                            modifier = memory.child(shelf.row.key, restoreKey),
+                        )
+                    }
                 }
             }
         }
+        CollapsingHeroText(hero = hero(), heights = heights, scrolled = { (1 - (scroll?.target?.leadShown ?: 1f)) * leadPx }, nameLines = 2, singleLine = false)
     }
 }
 

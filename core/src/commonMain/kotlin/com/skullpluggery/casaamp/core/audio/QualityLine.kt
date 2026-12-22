@@ -20,7 +20,8 @@ data class QualityLine(val tier: QualityTier?, val format: FormatParts, val sour
 /* The line says what reaches the speaker: a lossless source as it is sent (its rate and the depth the delivery
    carries), a lossy delivery as itself, and on this device what reaches its output: the output's rate (the delivered
    one while the output is not seen), and the depth both the delivery and the output keep; a depth nothing reports
-   is left out. */
+   is left out. The tier is the server's rating of this speaker's path; while the server has not rated it, the
+   rating of the format the line shows. */
 fun qualityLineOf(
     stream: StreamDetails?,
     speakerId: String,
@@ -31,8 +32,8 @@ fun qualityLineOf(
     val format = stream?.audioFormat ?: return null
     val parts = linePartsOf(format) ?: return null
     val output = outputFor(stream.audioProcessing, speakerId, leaderId)
-    val rating = output?.fidelity?.quality ?: AudioQuality.UNKNOWN
     val delivered = output?.outputFormat
+    val rating = output?.fidelity?.quality?.takeUnless { it == AudioQuality.UNKNOWN } ?: ratingOf(delivered ?: format)
     return QualityLine(
         tier = tierOf(capForThisDevice(rating, local, format, delivered)),
         format = when {

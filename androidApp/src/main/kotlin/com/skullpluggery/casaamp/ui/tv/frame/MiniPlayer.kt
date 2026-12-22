@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,6 +44,7 @@ import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.QualityIcon
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.MessageTone
@@ -85,11 +88,11 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, onOpen: () -> Unit, modifi
         ) {
             Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize), shape = CasaTheme.shapes.card)
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = track.title, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ScrollingText(text = track.title, style = CasaType.body)
                 Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
                     tier?.let { QualityIcon(tier = it, label = stringResource(tierLabel(it))) }
                     if (track.subtitle.isNotEmpty()) {
-                        Text(text = track.subtitle, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        ScrollingText(text = track.subtitle, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
                     }
                 }
             }
@@ -100,6 +103,20 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, onOpen: () -> Unit, modifi
             )
         }
     }
+}
+
+/* One line that scrolls sideways when it is too long for its room; with reduce effects it is cut short instead. */
+@Composable
+private fun ScrollingText(text: String, style: TextStyle, color: Color = Color.Unspecified) {
+    val motion = LocalEffects.current.motion
+    Text(
+        text = text,
+        style = style,
+        color = color,
+        maxLines = 1,
+        overflow = if (motion) TextOverflow.Clip else TextOverflow.Ellipsis,
+        modifier = if (motion) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier,
+    )
 }
 
 /* Opens the speakers panel. With a speaker chosen it is a round button with that speaker's state; with none,

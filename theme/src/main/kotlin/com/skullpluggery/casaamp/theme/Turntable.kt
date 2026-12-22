@@ -25,7 +25,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
@@ -57,11 +56,6 @@ internal const val RECORD_RADIUS = 0.6f
 internal const val SPINDLE_RADIUS = 0.014f
 private const val STROBE_DOTS = 180
 
-internal val knobCentre = Offset(0.655f, 0.945f)
-internal const val KNOB_RADIUS = 0.036f
-internal val pilotCentre = Offset(0.713f, 0.965f)
-internal const val PILOT_RADIUS = 0.009f
-
 private const val GRAIN_ROW_HEIGHT = 0.003f
 
 internal val metalLit = Color(0xFFD6D8DB)
@@ -78,7 +72,7 @@ internal class TurntableLook(colors: CasaColors) {
     val shadow = colors.shade
     val platter = mix(colors.surfaceFocused, colors.shade, 0.35f)
     val platterLit = mix(colors.surfaceFocused, light, 0.3f)
-    val pilot = colors.accent
+    val stripe = colors.accent
 }
 
 @Composable
@@ -110,7 +104,6 @@ private fun DrawScope.drawTurntableBase(look: TurntableLook) {
     drawArmMount(look)
     drawPlatter(look)
     drawVinyl(platterCentre * size.height, RECORD_RADIUS * size.height)
-    drawControls(look)
 }
 
 private fun DrawScope.drawPlinth(look: TurntableLook) {
@@ -164,21 +157,6 @@ private fun DrawScope.drawPlatter(look: TurntableLook) {
     }
     drawCircle(look.edge.copy(alpha = 0.18f), r - hair, c, style = Stroke(hair))
     drawCircle(look.shadow.copy(alpha = 0.7f), r, c, style = Stroke(hair))
-}
-
-private fun DrawScope.drawControls(look: TurntableLook) {
-    val h = size.height
-    val knob = knobCentre * h
-    val r = KNOB_RADIUS * h
-    drawCircle(look.shadow.copy(alpha = 0.5f), r * 1.08f, knob + Offset(r * 0.08f, r * 0.16f))
-    drawCircle(Brush.linearGradient(listOf(metalLit, metalMid, metalShade), start = knob - Offset(r, r), end = knob + Offset(r, r)), r, knob)
-    drawCircle(Brush.linearGradient(listOf(metalShade, metalLit), start = knob - Offset(r, r), end = knob + Offset(r, r)), r * 0.78f, knob)
-    drawLine(look.shadow, knob - Offset(0f, r * 0.7f), knob - Offset(0f, r * 0.25f), strokeWidth = max(1.5f, r * 0.1f), cap = StrokeCap.Round)
-    val pilot = pilotCentre * h
-    val p = PILOT_RADIUS * h
-    drawCircle(look.pilot.copy(alpha = 0.35f), p * 2.2f, pilot)
-    drawCircle(look.pilot, p, pilot)
-    drawCircle(Color.White.copy(alpha = 0.5f), p * 0.4f, pilot - Offset(p * 0.3f, p * 0.3f))
 }
 
 private fun DrawScope.drawSpindle() {

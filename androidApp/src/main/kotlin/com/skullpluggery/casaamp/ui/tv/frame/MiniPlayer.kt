@@ -42,7 +42,7 @@ import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.theme.QualityBadge
+import com.skullpluggery.casaamp.theme.QualityIcon
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
@@ -87,7 +87,7 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, onOpen: () -> Unit, modifi
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = track.title, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
-                    tier?.let { QualityBadge(tier = it, label = stringResource(tierLabel(it))) }
+                    tier?.let { QualityIcon(tier = it, label = stringResource(tierLabel(it))) }
                     if (track.subtitle.isNotEmpty()) {
                         Text(text = track.subtitle, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

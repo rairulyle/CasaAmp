@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -59,6 +62,22 @@ fun QualityBadge(tier: QualityTier, label: String, modifier: Modifier = Modifier
     }
 }
 
+/* The badge without its word, for where there is no room for one: `label` is what a screen reader says. */
+@Composable
+fun QualityIcon(tier: QualityTier, label: String, modifier: Modifier = Modifier) {
+    val gold = tier == QualityTier.HI_RES
+    Box(
+        modifier = modifier
+            .size(QualityBadgeHeight)
+            .then(if (gold) Modifier.background(QualityBadgeColors.goldFill, badgeShape) else Modifier)
+            .border(edgeWidth, if (gold) QualityBadgeColors.goldEdge else QualityBadgeColors.silverEdge, badgeShape)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Waveform(if (gold) QualityBadgeColors.goldText else QualityBadgeColors.silverText)
+    }
+}
+
 @Composable
 private fun Waveform(color: Color) {
     Canvas(modifier = Modifier.size(glyphSize)) {
@@ -81,5 +100,7 @@ private fun QualityBadgePreview() {
     Row(modifier = Modifier.background(Color(0xFF17171D)).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         QualityBadge(QualityTier.HI_RES, "HI-RES")
         QualityBadge(QualityTier.LOSSLESS, "LOSSLESS")
+        QualityIcon(QualityTier.HI_RES, "HI-RES")
+        QualityIcon(QualityTier.LOSSLESS, "LOSSLESS")
     }
 }

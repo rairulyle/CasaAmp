@@ -37,6 +37,8 @@ internal fun groupLeaderOf(player: Player, all: List<Player>): Player =
 
 internal fun followersOf(player: Player): List<String> = player.groupMembers - player.playerId
 
+private fun isOthersPrivate(player: Player, ownId: String?) = player.private && player.playerId != ownId
+
 private fun canJoin(leader: Player, player: Player): Boolean =
     player.available && player.playerId != leader.playerId &&
         (player.playerId in leader.canGroupWith || player.provider in leader.canGroupWith)
@@ -51,12 +53,12 @@ internal fun speakerGroupOf(
     changes: Map<GroupChange, Boolean>,
 ): SpeakerGroup? {
     val leader = groupLeaderOf(selected, all)
-    if (!leader.available || SET_MEMBERS !in leader.supportedFeatures) return null
+    if (!leader.available || isOthersPrivate(leader, ownId) || SET_MEMBERS !in leader.supportedFeatures) return null
     val followers = followersOf(leader)
     val listedIds = listed.map { it.playerId }.toSet()
     val choices = (listed + all.filter { it.playerId !in listedIds && it.playerId in followers }).mapNotNull { player ->
         val joining = changes[GroupChange(leader.playerId, player.playerId)]
-        val offered = canJoin(leader, player) && (!player.private || player.playerId == ownId)
+        val offered = canJoin(leader, player) && !isOthersPrivate(player, ownId)
         val membership = when {
             joining != null -> if (joining) Membership.JOINING else Membership.LEAVING
             player.playerId in followers -> if (player.playerId in leader.staticGroupMembers) Membership.FIXED else Membership.IN

@@ -144,13 +144,22 @@
     <string name="speaker_idle">Idle</string>
     <string name="speaker_unavailable">Unavailable</string>
     <string name="speaker_name_unavailable">%1$s · Unavailable</string>
-    <string name="speaker_grouped_with">Grouped with %1$s</string>
+    <string name="speaker_grouped_with">With %1$s</string>
     <string name="speaker_volume_down">Volume down</string>
     <string name="speaker_volume_up">Volume up</string>
     <string name="speaker_mute">Mute</string>
     <string name="speaker_unmute">Unmute</string>
-    <string name="speaker_group">Group</string>
-    <string name="speaker_ungroup">Ungroup</string>
+    <string name="speaker_group_title">Play together</string>
+    <string name="speaker_group_with">Ticked speakers play with %1$s</string>
+    <string name="speaker_group_in">In the group</string>
+    <string name="speaker_group_fixed">Always in this group</string>
+    <string name="speaker_group_adding">Adding…</string>
+    <string name="speaker_group_removing">Removing…</string>
+    <string name="speaker_followers_short">+%1$d</string>
+    <plurals name="speaker_followers">
+        <item quantity="one">Playing with %d other speaker</item>
+        <item quantity="other">Playing with %d other speakers</item>
+    </plurals>
     <string name="speaker_muted">Muted</string>
     <string name="speaker_move_here">Move music here</string>
     <string name="speaker_this_device">This device</string>

@@ -705,23 +705,22 @@ class SelectedSpeakerTest {
         val rows = speaker.speakerRows.value.associateBy { it.player.playerId }
         assertEquals(listOf("bath", "den", "kitchen", "living", "patio"), speaker.speakerRows.value.map { it.player.playerId })
 
-        fun SpeakerRow.flags() = listOf(selected, grouped, canGroup, canReceiveQueue)
-        assertEquals(listOf(false, false, false, true), rows.getValue("bath").flags())
+        fun SpeakerRow.flags() = listOf(selected, canReceiveQueue)
+        assertEquals(listOf(false, true), rows.getValue("bath").flags())
         assertEquals(SpeakerStatus.Idle, rows.getValue("bath").status)
-        assertEquals(listOf(false, false, true, true), rows.getValue("den").flags())
+        assertEquals(listOf(false, true), rows.getValue("den").flags())
         assertEquals(SpeakerStatus.Paused, rows.getValue("den").status)
-        assertEquals(listOf(false, true, true, true), rows.getValue("kitchen").flags())
+        assertEquals(listOf(false, true), rows.getValue("kitchen").flags())
         assertEquals(SpeakerStatus.Grouped("Living Room"), rows.getValue("kitchen").status)
-        assertEquals(listOf(true, false, false, false), rows.getValue("living").flags())
+        assertEquals(listOf(true, false), rows.getValue("living").flags())
         assertEquals(SpeakerStatus.Playing("Neon Rain"), rows.getValue("living").status)
-        assertEquals(listOf(false, false, false, false), rows.getValue("patio").flags())
+        assertEquals(listOf(false, false), rows.getValue("patio").flags())
         assertEquals(SpeakerStatus.Unavailable, rows.getValue("patio").status)
 
         speaker.select("den"); runCurrent()
         val afterSelect = speaker.speakerRows.value.associateBy { it.player.playerId }
         assertTrue(afterSelect.getValue("den").selected)
         assertFalse(afterSelect.getValue("living").selected)
-        assertFalse(afterSelect.getValue("kitchen").grouped)
     }
 
     @Test fun moveQueueToTransfersThenSelects() = runTest {

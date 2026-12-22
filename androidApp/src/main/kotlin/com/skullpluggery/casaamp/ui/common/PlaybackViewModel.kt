@@ -12,6 +12,7 @@ import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.SpeakerGroup
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
@@ -107,6 +108,7 @@ class PlaybackViewModel(
             SpeakersView(speakersBeside(rows, thisTv), thisTv)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SpeakersView(speaker.speakerRows.value, null))
     val speakersLoaded: StateFlow<Boolean> = speaker.speakersLoaded
+    val speakerGroup: StateFlow<SpeakerGroup?> = speaker.group
     val queueList: StateFlow<QueueList?> = speaker.queueList
 
     val noSpeakerMessage: StateFlow<Int> =

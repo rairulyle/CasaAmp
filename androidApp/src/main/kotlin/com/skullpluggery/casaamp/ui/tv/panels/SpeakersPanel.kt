@@ -493,6 +493,7 @@ private val previewSpeakers = listOf(
     SpeakerRow(
         player = Player(playerId = "bedroom", name = "Bedroom", playbackState = PlaybackState.PAUSED, volumeLevel = 30),
         selected = false,
+        followerCount = 0,
         grouped = false,
         canGroup = false,
         canReceiveQueue = true,
@@ -509,6 +510,7 @@ private val previewSpeakers = listOf(
             syncedTo = "living",
         ),
         selected = false,
+        followerCount = 0,
         grouped = true,
         canGroup = true,
         canReceiveQueue = true,
@@ -524,6 +526,7 @@ private val previewSpeakers = listOf(
             groupMembers = listOf("living", "kitchen"),
         ),
         selected = true,
+        followerCount = 1,
         grouped = false,
         canGroup = false,
         canReceiveQueue = false,
@@ -533,6 +536,7 @@ private val previewSpeakers = listOf(
     SpeakerRow(
         player = Player(playerId = "office", name = "Office", available = false),
         selected = false,
+        followerCount = 0,
         grouped = false,
         canGroup = false,
         canReceiveQueue = false,

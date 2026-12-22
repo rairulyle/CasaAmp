@@ -68,6 +68,7 @@ data class SettingsValues(
     val showLyrics: Boolean,
     val reduceEffects: Boolean,
     val matchOutput: Boolean,
+    val autoSignIn: Boolean,
     val appVersion: String,
 )
 
@@ -82,6 +83,8 @@ class SettingsActions(
     val setShowLyrics: (Boolean) -> Unit,
     val setReduceEffects: (Boolean) -> Unit,
     val setMatchOutput: (Boolean) -> Unit,
+    val switchAccount: () -> Unit,
+    val setAutoSignIn: (Boolean) -> Unit,
     val openLicences: () -> Unit,
 )
 
@@ -162,8 +165,20 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
                     modifier = row,
                 )
             }
+            item(key = "switchAccount") {
+                SettingRow(label = stringResource(R.string.settings_switch_account), value = null, onClick = actions.switchAccount, modifier = row)
+            }
             item(key = "signOut") {
                 SignOutRow(username = values.session.username, signingOut = values.signingOut, onSignOut = actions.signOut, modifier = row)
+            }
+            item(key = "autoSignIn") {
+                SettingToggle(
+                    label = stringResource(R.string.settings_auto_sign_in),
+                    help = stringResource(R.string.settings_auto_sign_in_help),
+                    on = values.autoSignIn,
+                    onToggle = actions.setAutoSignIn,
+                    modifier = row,
+                )
             }
             item(key = "speakerName") {
                 SettingEditRow(
@@ -285,6 +300,7 @@ private val previewValues = SettingsValues(
     showLyrics = true,
     reduceEffects = false,
     matchOutput = true,
+    autoSignIn = true,
     appVersion = "0.1.0",
 )
 
@@ -299,6 +315,8 @@ private val previewActions = SettingsActions(
     setShowLyrics = {},
     setReduceEffects = {},
     setMatchOutput = {},
+    switchAccount = {},
+    setAutoSignIn = {},
     openLicences = {},
 )
 

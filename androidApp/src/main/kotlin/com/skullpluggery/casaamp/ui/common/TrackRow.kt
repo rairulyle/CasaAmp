@@ -66,7 +66,7 @@ fun TrackRow(
         onClick = onClick,
         rowFocus = rowFocus,
         firstActionFocus = firstActionFocus,
-        modifier = modifier,
+        modifier = modifier.reportsFocus(track),
         actions = {
             RowActions(
                 actions = listOf(

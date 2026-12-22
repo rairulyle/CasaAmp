@@ -6,7 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -96,34 +96,13 @@ fun ExpandableRow(
     }
 }
 
-/* A row of icon actions with the focused one's name beside them, or under them where they fill the row. Left from the
-   first goes back to the row. */
+/* A row of icon actions with the focused one's name beside them, or under them (`labelBelow`) where they fill the row.
+   Left from the first goes back to the row. */
 @Composable
-fun RowActions(actions: List<RowAction>, firstFocus: FocusRequester, rowFocus: FocusRequester) {
+fun RowActions(actions: List<RowAction>, firstFocus: FocusRequester, rowFocus: FocusRequester, labelBelow: Boolean = false) {
     var focusedLabel by remember { mutableStateOf<Int?>(null) }
     val firstEnabled = actions.indexOfFirst { it.enabled }
-    FlowRow(
-        modifier = Modifier
-            .padding(start = CasaSpace.small, top = CasaSpace.small, bottom = CasaSpace.small)
-            .onFocusChanged { if (!it.hasFocus) focusedLabel = null },
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.small / 2),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        actions.forEachIndexed { index, action ->
-            val entry = if (index == 0) Modifier.focusProperties { left = rowFocus } else Modifier
-            CasaIconButton(
-                icon = action.icon,
-                contentDescription = stringResource(action.label),
-                onClick = action.onClick,
-                size = actionSize,
-                iconSize = actionIconSize,
-                enabled = action.enabled,
-                modifier = entry
-                    .then(if (index == firstEnabled) Modifier.focusRequester(firstFocus) else Modifier)
-                    .onFocusChanged { if (it.isFocused) focusedLabel = action.label },
-            )
-        }
+    val label: @Composable () -> Unit = {
         Text(
             text = focusedLabel?.let { stringResource(it) }.orEmpty(),
             style = CasaType.caption,
@@ -132,5 +111,30 @@ fun RowActions(actions: List<RowAction>, firstFocus: FocusRequester, rowFocus: F
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = CasaSpace.small),
         )
+    }
+    Column(
+        modifier = Modifier
+            .padding(start = CasaSpace.small, top = CasaSpace.small, bottom = CasaSpace.small)
+            .onFocusChanged { if (!it.hasFocus) focusedLabel = null },
+        verticalArrangement = Arrangement.spacedBy(CasaSpace.small / 2),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+            actions.forEachIndexed { index, action ->
+                val entry = if (index == 0) Modifier.focusProperties { left = rowFocus } else Modifier
+                CasaIconButton(
+                    icon = action.icon,
+                    contentDescription = stringResource(action.label),
+                    onClick = action.onClick,
+                    size = actionSize,
+                    iconSize = actionIconSize,
+                    enabled = action.enabled,
+                    modifier = entry
+                        .then(if (index == firstEnabled) Modifier.focusRequester(firstFocus) else Modifier)
+                        .onFocusChanged { if (it.isFocused) focusedLabel = action.label },
+                )
+            }
+            if (!labelBelow) label()
+        }
+        if (labelBelow) label()
     }
 }

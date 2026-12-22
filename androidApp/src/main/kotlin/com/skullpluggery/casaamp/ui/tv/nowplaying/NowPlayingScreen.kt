@@ -649,7 +649,7 @@ private fun NowPlayingControlsPreview() = NowPlayingPreview(previewTrack, contro
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun NowPlayingNothingPreview() =
-    NowPlayingPreview(previewTrack.copy(title = "", subtitle = "", isPlaying = false), controlsVisible = true)
+    NowPlayingPreview(previewTrack.copy(title = "", artist = "", album = "", isPlaying = false), controlsVisible = true)
 
 @Preview(device = "id:tv_1080p")
 @Composable

@@ -290,6 +290,25 @@ class SelectedSpeakerTest {
         assertNull(speaker.nowPlaying.value?.trackRef)
     }
 
+    @Test fun theArtistAndAlbumPagesComeFromTheQueueItem() = runTest {
+        val speaker = speaker()
+        val playing = speaker.nowPlaying.value!!
+        assertEquals("The Lanterns" to MediaType.ARTIST, playing.artistPage?.let { it.name to it.mediaType })
+        assertEquals("Midnight Avenue" to MediaType.ALBUM, playing.albumPage?.let { it.name to it.mediaType })
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace(Fixtures.CURRENT_ITEM, Fixtures.RADIO_ITEM))
+        assertNull(speaker.nowPlaying.value?.artistPage)
+        assertNull(speaker.nowPlaying.value?.albumPage)
+    }
+
+    @Test fun whatPlaysOutsideAQueueHasNoPages() = runTest {
+        queuesJson = "[${Fixtures.EMPTY_QUEUE}]"
+        val nowPlaying = speaker().nowPlaying.value!!
+        assertEquals("The Lanterns", nowPlaying.artist)
+        assertEquals("Midnight Avenue", nowPlaying.album)
+        assertNull(nowPlaying.artistPage)
+        assertNull(nowPlaying.albumPage)
+    }
+
     @Test fun trackRefIsNullWithoutAQueueItem() = runTest {
         queuesJson = "[${Fixtures.EMPTY_QUEUE}]"
         val nowPlaying = speaker().nowPlaying.value!!

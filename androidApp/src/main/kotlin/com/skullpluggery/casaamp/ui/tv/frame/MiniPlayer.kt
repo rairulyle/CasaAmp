@@ -179,7 +179,7 @@ internal val previewNowPlaying = NowPlaying(
     queueItemCount = 14,
     title = "Northern Lights",
     artist = "The Example Band",
-    subtitle = "The Example Band · Quiet Hours",
+    album = "Quiet Hours",
     baseUrl = "https://music.example.com",
     image = null,
     imageUrl = null,
@@ -188,6 +188,8 @@ internal val previewNowPlaying = NowPlaying(
     canSeek = true,
     hasQueue = true,
     trackRef = null,
+    artistPage = null,
+    albumPage = null,
 )
 
 @Composable

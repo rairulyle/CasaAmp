@@ -76,10 +76,12 @@ internal suspend fun startPlay(
 data class ThisTvRow(val name: String, @StringRes val status: Int)
 
 /* This TV's own row stands in for its listed row whenever that one cannot be used and the local
-   speaker knows why, so the reason shows instead of a plain "Unavailable". */
-internal fun thisTvRow(rows: List<SpeakerRow>, status: LocalSpeakerStatus, name: String): ThisTvRow? {
+   speaker knows why, so the reason shows instead of a plain "Unavailable". A player the owner
+   disabled on the server gets no row at all. */
+internal fun thisTvRow(rows: List<SpeakerRow>, status: LocalSpeakerStatus, name: String, disabled: Boolean = false): ThisTvRow? {
     val listed = rows.firstOrNull { it.isOwn }?.player
     return when {
+        disabled -> null
         listed?.available == true -> null
         status is LocalSpeakerStatus.Unavailable -> ThisTvRow(listed?.name ?: name, status.reason)
         listed != null -> null
@@ -103,8 +105,8 @@ class PlaybackViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val selected: StateFlow<Player?> = speaker.selected
     val speakers: StateFlow<SpeakersView> =
-        combine(speaker.speakerRows, localSpeaker.status, localSpeaker.name) { rows, status, name ->
-            val thisTv = thisTvRow(rows, status, name)
+        combine(speaker.speakerRows, localSpeaker.status, localSpeaker.name, speaker.ownDisabled) { rows, status, name, disabled ->
+            val thisTv = thisTvRow(rows, status, name, disabled)
             SpeakersView(speakersBeside(rows, thisTv), thisTv)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SpeakersView(speaker.speakerRows.value, null))
     val speakersLoaded: StateFlow<Boolean> = speaker.speakersLoaded

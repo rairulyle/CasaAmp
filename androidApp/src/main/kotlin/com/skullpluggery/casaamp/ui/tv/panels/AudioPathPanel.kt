@@ -1,54 +1,31 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.SettingsEthernet
-import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.AudioPath
@@ -77,20 +54,11 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.PathFactRow
 import com.skullpluggery.casaamp.ui.common.PathSheet
-import com.skullpluggery.casaamp.ui.common.PathStageRows
-import com.skullpluggery.casaamp.ui.common.StageKind
 import com.skullpluggery.casaamp.ui.common.pathSheetOf
 import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.focusRing
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
-
-private val ringSize = 96.dp
-private val ringStroke = 8.dp
-private val stageIconSize = 20.dp
-private val stageMarkSize = 36.dp
-private val connectorWidth = 2.dp
-private const val FULL_SCORE = 100f
 
 @Composable
 fun AudioPathPanel(visible: Boolean, path: AudioPath?, onClose: () -> Unit) {
@@ -102,13 +70,13 @@ fun AudioPathPanel(visible: Boolean, path: AudioPath?, onClose: () -> Unit) {
         } else {
             val strings = rememberStrings()
             val sheet = remember(path, strings) { pathSheetOf(path, strings) }
-            PathContent(path.score, sheet, first, visible)
+            PathContent(sheet, first, visible)
         }
     }
 }
 
 @Composable
-private fun ColumnScope.PathContent(score: Int?, sheet: PathSheet, first: FocusRequester, visible: Boolean) {
+private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, visible: Boolean) {
     val scroll = rememberScrollState()
     /* A new path can drop the block that held focus (the deductions, a stage); focus then goes back to the top. */
     var focusInside by remember { mutableStateOf(false) }
@@ -124,19 +92,19 @@ private fun ColumnScope.PathContent(score: Int?, sheet: PathSheet, first: FocusR
             .padding(CasaSpace.small),
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
-        Block(Modifier.focusRequester(first)) { Summary(score, sheet) }
-        sheet.stages.forEachIndexed { index, stage ->
-            Block { Stage(stage, last = index == sheet.stages.lastIndex) }
+        Block(Modifier.focusRequester(first)) { Summary(sheet) }
+        sheet.stages.forEach { stage ->
+            Divider()
+            Block { Section(stage.heading, stage.facts, note = stage.note) }
         }
         if (sheet.deductions.isNotEmpty()) {
-            Block {
-                Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-                    Text(text = stringResource(R.string.audio_path_why), style = CasaType.rowTitle, color = CasaTheme.colors.text)
-                    sheet.deductions.forEach { Deduction(it) }
-                }
-            }
+            Divider()
+            Block { Section(stringResource(R.string.audio_path_why), sheet.deductions, longLabels = true) }
         }
-        sheet.closing?.let { Block { Text(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary) } }
+        sheet.closing?.let {
+            Divider()
+            Block { Text(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary) }
+        }
     }
 }
 
@@ -152,84 +120,51 @@ private fun Block(modifier: Modifier = Modifier, content: @Composable () -> Unit
 }
 
 @Composable
-private fun Summary(score: Int?, sheet: PathSheet) {
-    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.large), verticalAlignment = Alignment.CenterVertically) {
-        ScoreRing(score, sheet.score)
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-            Text(text = sheet.rating, style = CasaType.rowTitle, color = CasaTheme.colors.text)
-            sheet.verdict?.let { Text(text = it, style = CasaType.body, color = CasaTheme.colors.textSecondary) }
+private fun Divider() {
+    Box(modifier = Modifier.padding(horizontal = CasaSpace.control).fillMaxWidth().height(CasaSpace.hairline).background(CasaTheme.colors.outline))
+}
+
+@Composable
+private fun Summary(sheet: PathSheet) {
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+            Text(text = sheet.score, style = CasaType.hero, color = CasaTheme.colors.text, modifier = Modifier.alignByBaseline())
+            Text(
+                text = stringResource(R.string.audio_path_out_of),
+                style = CasaType.body,
+                color = CasaTheme.colors.textTertiary,
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
+        Text(text = sheet.rating, style = CasaType.rowTitle, color = CasaTheme.colors.text)
+        sheet.verdict?.let {
+            Text(text = it, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(top = CasaSpace.small))
         }
     }
 }
 
 @Composable
-private fun ScoreRing(score: Int?, label: String) {
-    val track = CasaTheme.colors.track
-    val accent = CasaTheme.colors.accent
-    Box(modifier = Modifier.size(ringSize), contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val stroke = Stroke(width = ringStroke.toPx(), cap = StrokeCap.Round)
-            val inset = stroke.width / 2
-            val arcSize = size.copy(width = size.width - stroke.width, height = size.height - stroke.width)
-            val topLeft = Offset(inset, inset)
-            drawArc(track, startAngle = 0f, sweepAngle = 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
-            score?.takeIf { it > 0 }?.let {
-                drawArc(accent, startAngle = -90f, sweepAngle = 360f * it / FULL_SCORE, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = label, style = CasaType.screenTitle, color = CasaTheme.colors.text)
-            Text(text = stringResource(R.string.audio_path_out_of), style = CasaType.caption, color = CasaTheme.colors.textTertiary)
-        }
+private fun Section(heading: String, rows: List<PathFactRow>, note: String? = null, longLabels: Boolean = false) {
+    Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+        Text(text = heading.uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary)
+        rows.forEach { TableRow(it, longLabels) }
+        note?.let { Text(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary) }
     }
 }
 
-private fun StageKind.icon(): ImageVector = when (this) {
-    StageKind.SOURCE -> Icons.Rounded.Album
-    StageKind.SERVER -> Icons.Rounded.Dns
-    StageKind.DELIVERY -> Icons.Rounded.SettingsEthernet
-    StageKind.DECODER -> Icons.Rounded.Memory
-    StageKind.VOLUME -> Icons.AutoMirrored.Rounded.VolumeUp
-    StageKind.OUTPUT -> Icons.Rounded.Speaker
-}
-
+/* The side that can be long takes what the other leaves and wraps: a fact's value, or with `longLabel` a deduction's reason. */
 @Composable
-private fun Stage(stage: PathStageRows, last: Boolean) {
-    Row(modifier = Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
-        Column(modifier = Modifier.fillMaxHeight().width(stageMarkSize), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(modifier = Modifier.size(stageMarkSize).background(CasaTheme.colors.fill, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(imageVector = stage.kind.icon(), contentDescription = null, tint = CasaTheme.colors.text, modifier = Modifier.size(stageIconSize))
-            }
-            if (!last) {
-                Box(modifier = Modifier.weight(1f).width(connectorWidth).padding(top = CasaSpace.small).background(CasaTheme.colors.outline))
-            }
-        }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(CasaSpace.small / 2)) {
-            Text(text = stage.heading.uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary, modifier = Modifier.padding(top = CasaSpace.small))
-            stage.facts.forEach { Fact(it) }
-            stage.note?.let { Text(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary) }
-        }
-    }
-}
-
-@Composable
-private fun Fact(fact: PathFactRow) {
-    val labelStyle = SpanStyle(color = CasaTheme.colors.text, fontWeight = FontWeight.SemiBold)
-    Text(
-        text = buildAnnotatedString {
-            withStyle(labelStyle) { append(stringResource(R.string.audio_fact_line_label, fact.label)) }
-            append(fact.value)
-        },
-        style = CasaType.body,
-        color = CasaTheme.colors.textSecondary,
-    )
-}
-
-@Composable
-private fun Deduction(row: PathFactRow) {
-    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.CenterVertically) {
-        Text(text = row.label, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.weight(1f))
-        Text(text = row.value, style = CasaType.timecode, color = CasaTheme.colors.text)
+private fun TableRow(row: PathFactRow, longLabel: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
+        val rest = Modifier.weight(1f)
+        Text(text = row.label, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = (if (longLabel) rest else Modifier).alignByBaseline())
+        Text(
+            text = row.value,
+            style = CasaType.body,
+            color = CasaTheme.colors.text,
+            textAlign = TextAlign.End,
+            modifier = (if (longLabel) Modifier else rest).alignByBaseline(),
+        )
     }
 }
 

@@ -178,6 +178,7 @@ internal val previewNowPlaying = NowPlaying(
     repeat = RepeatMode.OFF,
     queueItemCount = 14,
     title = "Northern Lights",
+    artist = "The Example Band",
     subtitle = "The Example Band · Quiet Hours",
     baseUrl = "https://music.example.com",
     image = null,

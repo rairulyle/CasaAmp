@@ -211,6 +211,7 @@ class SelectedSpeakerTest {
     @Test fun nowPlayingFromQueueItem() = runTest {
         val nowPlaying = speaker().nowPlaying.value!!
         assertEquals("Neon Rain", nowPlaying.title)
+        assertEquals("The Lanterns", nowPlaying.artist)
         assertEquals("The Lanterns · Midnight Avenue", nowPlaying.subtitle)
         assertEquals(
             "https://music.example.com/imageproxy/${Fixtures.PROXY_ID}?size=512",
@@ -300,6 +301,7 @@ class SelectedSpeakerTest {
         queuesJson = "[${Fixtures.EMPTY_QUEUE}]"
         val nowPlaying = speaker().nowPlaying.value!!
         assertEquals("Neon Rain", nowPlaying.title)
+        assertEquals("The Lanterns", nowPlaying.artist)
         assertEquals("The Lanterns · Midnight Avenue", nowPlaying.subtitle)
         assertEquals(
             "https://music.example.com/imageproxy/${Fixtures.PROXY_ID}?size=512&fmt=jpeg",
@@ -317,6 +319,7 @@ class SelectedSpeakerTest {
         val nowPlaying = speaker.nowPlaying.value!!
         assertEquals("kitchen", nowPlaying.speakerId)
         assertEquals("", nowPlaying.title)
+        assertEquals("", nowPlaying.artist)
         assertEquals("", nowPlaying.subtitle)
         assertNull(nowPlaying.artUrl(ArtSize.S512))
         assertNull(nowPlaying.duration)

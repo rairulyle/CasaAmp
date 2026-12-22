@@ -95,6 +95,7 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -383,6 +384,32 @@ class DevServerTest {
         withServer(DevServer(0, tokenEpoch = "2")) { otherClient ->
             assertEquals(23, errorCodeOf { otherClient.call("auth", buildJsonObject { put("token", token) }) })
         }
+    }
+
+    @Test
+    fun theGuestSeesOnlyItsOwnSpeakersAndHasAnAvatar() = devTest {
+        session.start()
+        assertEquals(SignInResult.Success, session.signIn(baseUrl, DEV_GUEST_USERNAME, DEV_GUEST_PASSWORD))
+        assertEquals(setOf(DevWorld.BEDROOM, DevWorld.KITCHEN), players.players.awaitFirst { it.isNotEmpty() }.map { it.playerId }.toSet())
+        assertEquals(setOf(DevWorld.BEDROOM, DevWorld.KITCHEN), queues.queues.awaitFirst { it.isNotEmpty() }.keys)
+        val guest = session.accounts.value.single()
+        assertEquals("Marlo Quist", guest.name)
+        assertEquals(HttpStatusCode.OK, http.get(guest.avatarUrl!!).status)
+    }
+
+    @Test
+    fun switchingUsersShowsTheOtherUsersSpeakers() = devTest {
+        signIn()
+        speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.LIVING_ROOM }
+        session.leave()
+        assertEquals(SignInResult.Success, session.signIn(baseUrl, DEV_GUEST_USERNAME, DEV_GUEST_PASSWORD))
+        speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.BEDROOM }
+        val (demo, guest) = session.accounts.value
+        assertEquals(SignInResult.Success, session.use(demo.id))
+        speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.LIVING_ROOM }
+        session.remove(guest.id)
+        assertEquals(listOf(DEV_USERNAME), session.accounts.value.map { it.username })
+        assertIs<SessionState.Ready>(session.state.value)
     }
 
     @Test

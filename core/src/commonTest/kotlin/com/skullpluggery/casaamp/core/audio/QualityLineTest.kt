@@ -62,13 +62,17 @@ class QualityLineTest {
         assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_24_96, outputQuality = AudioQuality.LOSSLESS), "living", "living", null, PROVIDERS)!!.tier)
     }
 
-    @Test fun noTierWithoutTheServersRatingOfThisSpeakersPath() {
+    @Test fun whileTheServerHasNotRatedThePathTheTierIsTheShownFormats() {
         val noChain = qualityLineOf(stream(FLAC_24_96, withChain = false), "living", "living", null, PROVIDERS)!!
-        assertNull(noChain.tier)
+        assertEquals(QualityTier.HI_RES, noChain.tier)
         assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000), noChain.format)
-        assertNull(qualityLineOf(stream(FLAC_16_44, playerIds = listOf("patio")), "living", "living", null, PROVIDERS)!!.tier)
+        assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_16_44, playerIds = listOf("patio")), "living", "living", null, PROVIDERS)!!.tier)
         val unrated = stream(FLAC_24_96, inputQuality = AudioQuality.HI_RES, outputQuality = AudioQuality.UNKNOWN)
-        assertNull(qualityLineOf(unrated, "living", "living", null, PROVIDERS)!!.tier)
+        assertEquals(QualityTier.HI_RES, qualityLineOf(unrated, "living", "living", null, PROVIDERS)!!.tier)
+        val unratedLossy = stream(FLAC_24_96, delivered = AudioFormat("mp3", 44100, 16, bitRate = 320), outputQuality = AudioQuality.UNKNOWN)
+        assertNull(qualityLineOf(unratedLossy, "living", "living", null, PROVIDERS)!!.tier)
+        assertNull(qualityLineOf(stream(OGG_320, withChain = false), "living", "living", null, PROVIDERS)!!.tier)
+        assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_24_96, withChain = false), "living", "living", thisDevice(null), PROVIDERS)!!.tier)
     }
 
     @Test fun aGroupedSpeakersTierIsItsOwnPaths() {

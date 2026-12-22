@@ -53,6 +53,7 @@ import coil3.size.pxOrElse
 import coil3.toBitmap
 import coil3.transform.Transformation
 import com.skullpluggery.casaamp.core.theme.Themes
+import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -63,18 +64,21 @@ private const val SOLID_TO_RIGHT_CENTRED = 0.7f
 private const val GONE_TO_LEFT = 0.02f
 private const val SOLID_TO_BOTTOM = 0.52f
 private const val GONE_TO_BOTTOM = 0.92f
-private const val HERO_SOLID_FROM_LEFT = 0.4f
+internal const val HERO_SOLID_FROM_LEFT = 0.6f
 private const val HERO_GONE_TO_LEFT = 0f
-/* As fractions of the screen's height, for every image: solid down to here, gone by HERO_CONTENT_TOP. */
-private const val HERO_SOLID_TO = 0.36f
+/* As fractions of the screen's height: solid down to here, gone by HERO_CONTENT_TOP. */
+private const val HERO_SOLID_TO = 0.3f
+
+/* How much of the height a tall image loses is cut from its top: a face sits in the upper middle. */
+private const val HERO_CROP_FROM_TOP = 0.15f
 
 /* An image is never drawn larger than this many times its pixels: a small artist photo would turn soft. */
 internal const val HERO_MAX_SCALE = 1.2f
 private const val PLACEHOLDER_ICON_FRACTION = 0.3f
 private const val FADE_STOPS = 8
 
-/* The hero's box on a browse screen, as fractions of the screen: at its top right. The artwork stands at the
-   box's right edge at its full height, whole and square for a cover; the backdrop fills the rest. */
+/* The hero's box on a browse screen, as fractions of the screen: at its top right. The artwork fills the
+   box's width and is cropped to its height. */
 const val HERO_WIDTH = 0.6f
 const val HERO_HEIGHT = 0.62f
 
@@ -99,7 +103,7 @@ internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: B
 
 /* The focused item's artwork behind a browse screen, fading to nothing toward the left and the bottom, baked
    into the image as the cover's fade is: one draw at rest, no layer. Each image stands at the box's top right
-   at its own size (see heroScale). `targetUrl` is loaded ahead and reported through `onLoaded`; only
+   (see heroScale). `targetUrl` is loaded ahead and reported through `onLoaded`; only
    `shownUrl` is drawn, and its crossfade begins in the very frame it becomes shown, so the image changes
    with whatever else changes with it. The first image fades in; with reduce effects every change is at once.
    The bar's items carry their own backing, so the hero is not shaded under them. */
@@ -130,7 +134,7 @@ fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Un
             .onSizeChanged { box = it }
             .drawBehind {
                 images.forEachShown { hero, alpha ->
-                    val placed = heroPlacement(hero.image.width.toFloat(), hero.image.height.toFloat(), size.width, size.height)
+                    val placed = heroPlacement(hero.image.width.toFloat(), hero.image.height.toFloat(), size.width)
                     drawImage(
                         hero.image,
                         dstOffset = IntOffset(placed.left.roundToInt(), 0),
@@ -148,44 +152,55 @@ private suspend fun loadHero(context: Context, url: String, fade: HeroFade): Ima
     val request = ImageRequest.Builder(context)
         .data(url)
         .size(fade.boxWidth, fade.boxHeight)
-        .scale(Scale.FIT)
+        .scale(Scale.FILL)
         .precision(Precision.INEXACT)
         .transformations(fade)
         .build()
     (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
 }
 
-/* The hero's fade, baked for a box of this size on screen: the image keeps its shape. */
+/* The hero's crop and fade, baked for a box of this size on screen. */
 internal data class HeroFade(val boxWidth: Int, val boxHeight: Int) : Transformation() {
     override val cacheKey = "HeroFade($boxWidth,$boxHeight)"
 
     override suspend fun transform(input: Bitmap, size: coil3.size.Size): Bitmap {
+        val rows = heroRows(input.width, input.height, boxWidth.toFloat(), boxHeight.toFloat())
         val width = input.width
-        val height = input.height
+        val height = rows.count()
         val argb = IntArray(width * height)
-        input.getPixels(argb, 0, width, 0, 0, width, height)
-        val placed = heroPlacement(width.toFloat(), height.toFloat(), boxWidth.toFloat(), boxHeight.toFloat())
+        input.getPixels(argb, 0, width, 0, rows.first, width, height)
+        val placed = heroPlacement(width.toFloat(), height.toFloat(), boxWidth.toFloat())
         val faded = fadeHero(Pixels(argb, width, height), placed, boxHeight.toFloat())
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { setPixels(faded.argb, 0, width, 0, 0, width, height) }
     }
 }
 
-/* Where an image stands in the hero's box, in the box's pixels: at its top right, at heroScale. The draw and
-   the bake both place it so. */
+/* The rows of an image that show in the hero's box. */
+internal fun heroRows(imageWidth: Int, imageHeight: Int, boxWidth: Float, boxHeight: Float): IntRange {
+    val height = min(imageHeight, ceil(boxHeight / heroScale(imageWidth.toFloat(), boxWidth)).toInt())
+    val top = ((imageHeight - height) * HERO_CROP_FROM_TOP).roundToInt()
+    return top until top + height
+}
+
+/* Where a cropped image stands in the hero's box, in the box's pixels: at its top right, at heroScale. The
+   draw and the bake both place it so. */
 internal class HeroPlacement(val left: Float, val width: Float, val height: Float)
 
-internal fun heroPlacement(imageWidth: Float, imageHeight: Float, boxWidth: Float, boxHeight: Float): HeroPlacement {
-    val scale = heroScale(imageWidth, imageHeight, boxWidth, boxHeight)
+internal fun heroPlacement(imageWidth: Float, imageHeight: Float, boxWidth: Float): HeroPlacement {
+    val scale = heroScale(imageWidth, boxWidth)
     return HeroPlacement(left = boxWidth - imageWidth * scale, width = imageWidth * scale, height = imageHeight * scale)
 }
 
 /* How much of the hero shows at `x` across its box, and at `y` down a box `boxHeight` tall: nothing outside the
-   image. The box starts at the screen's top, so down it the fade is set on the screen. */
+   image. The box starts at the screen's top, so down it the fade is set on the screen; an image that ends
+   above HERO_CONTENT_TOP fades by its own bottom instead, or it would end in a hard edge. */
 internal fun heroAlphaAcross(x: Float, placed: HeroPlacement): Float =
     if (x < placed.left || x > placed.left + placed.width) 0f else alphaAt(heroAcrossStops, (x - placed.left) / placed.width)
 
-internal fun heroAlphaDown(y: Float, placed: HeroPlacement, boxHeight: Float): Float =
-    if (y < 0f || y > placed.height) 0f else alphaAt(heroDownStops, y / boxHeight * HERO_HEIGHT)
+internal fun heroAlphaDown(y: Float, placed: HeroPlacement, boxHeight: Float): Float {
+    val bottom = min(placed.height, boxHeight * HERO_CONTENT_TOP / HERO_HEIGHT)
+    return if (y < 0f || y > bottom) 0f else alphaAt(heroDownStops, y / bottom * HERO_CONTENT_TOP)
+}
 
 /* The image's own alpha times the hero's fade at each pixel's centre, where the image is placed. */
 internal fun fadeHero(image: Pixels, placed: HeroPlacement, boxHeight: Float): Pixels {
@@ -203,10 +218,8 @@ internal fun fadeHero(image: Pixels, placed: HeroPlacement, boxHeight: Float): P
     )
 }
 
-/* By the box's height, so a cover is drawn whole; a very wide image by the box's width; never past
-   HERO_MAX_SCALE. */
-internal fun heroScale(imageWidth: Float, imageHeight: Float, boxWidth: Float, boxHeight: Float): Float =
-    minOf(boxHeight / imageHeight, boxWidth / imageWidth, HERO_MAX_SCALE)
+/* The box's width, but never past HERO_MAX_SCALE. */
+internal fun heroScale(imageWidth: Float, boxWidth: Float): Float = min(boxWidth / imageWidth, HERO_MAX_SCALE)
 
 /* Keeps showing the previous track's image until the new one has loaded, then crossfades, so a track
    change never leaves the artwork empty. The image held is kept per fade, so a change between the centred

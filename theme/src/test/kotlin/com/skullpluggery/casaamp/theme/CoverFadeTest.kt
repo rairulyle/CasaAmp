@@ -53,37 +53,46 @@ class CoverFadeTest {
     }
 
     /* How much of the hero shows at a point of a 1920 x 1080 screen, through the draw's and the bake's own
-       placement and fade. */
+       crop, placement and fade. */
     private fun heroOnScreen(x: Float, y: Float, imageWidth: Float, imageHeight: Float, width: Float = 1920f, height: Float = 1080f): Float {
         val boxWidth = width * HERO_WIDTH
         val boxHeight = height * HERO_HEIGHT
-        val placed = heroPlacement(imageWidth, imageHeight, boxWidth, boxHeight)
+        val rows = heroRows(imageWidth.toInt(), imageHeight.toInt(), boxWidth, boxHeight)
+        val placed = heroPlacement(imageWidth, rows.count().toFloat(), boxWidth)
         return heroAlphaAcross(x - (width - boxWidth), placed) * heroAlphaDown(y, placed, boxHeight)
     }
 
     @Test
     fun aHeroStandsAtTheTopRightOfItsBoxAtItsScale() {
-        val placed = heroPlacement(1024f, 576f, 1152f, 842f)
+        val placed = heroPlacement(1024f, 576f, 1152f)
         assertEquals(1152f, placed.width, 1e-3f)
         assertEquals(648f, placed.height, 1e-3f)
         assertEquals(0f, placed.left, 1e-3f)
-        assertEquals(1152f - 842f, heroPlacement(1024f, 1024f, 1152f, 842f).left, 1e-3f)
+        assertEquals(1152f - 512 * HERO_MAX_SCALE, heroPlacement(512f, 512f, 1152f).left, 1e-3f)
     }
 
     @Test
-    fun asAHeroTheImageFadesOnlyAtItsLeftEdgeAndLowerPart() {
-        val placed = heroPlacement(1024f, 1024f, 1152f, 842f)
+    fun asAHeroTheImageFadesOnlyAtItsLeftAndLowerPart() {
+        val placed = heroPlacement(512f, 512f, 1152f)
         assertEquals(0f, heroAlphaAcross(placed.left, placed), 1e-5f)
-        assertEquals(0.5f, heroAlphaAcross(placed.left + 0.2f * placed.width, placed), 1e-5f)
+        assertEquals(0.5f, heroAlphaAcross(placed.left + HERO_SOLID_FROM_LEFT / 2 * placed.width, placed), 1e-5f)
         assertEquals(1f, heroAlphaAcross(placed.left + placed.width, placed))
         assertEquals(0f, heroAlphaAcross(placed.left - 1f, placed))
-        assertEquals(1f, heroAlphaDown(0f, placed, 842f))
-        assertEquals(0f, heroAlphaDown(placed.height + 1f, placed, 842f))
+        assertEquals(1f, heroAlphaDown(0f, placed, 670f))
+        assertEquals(0f, heroAlphaDown(placed.height + 1f, placed, 670f))
+    }
+
+    @Test
+    fun anImageTooShortForTheFadeStillMeltsAwayByItsOwnBottom() {
+        val placed = heroPlacement(512f, 288f, 1152f)
+        assertEquals(1f, heroAlphaDown(0f, placed, 670f))
+        assertEquals(0f, heroAlphaDown(placed.height, placed, 670f), 1e-5f)
+        assertTrue(heroAlphaDown(placed.height * 0.95f, placed, 670f) < 0.05f)
     }
 
     @Test
     fun theHerosFadeIsBakedAtEachPixelsCentreWhereTheImageIsPlaced() {
-        val placed = heroPlacement(40f, 20f, 60f, 50f)
+        val placed = heroPlacement(40f, 20f, 60f)
         val scale = placed.width / 40
         val faded = fadeHero(Pixels(IntArray(40 * 20) { 0xFFFFFFFF.toInt() }, 40, 20), placed, 50f)
         (0 until 20).forEach { y ->
@@ -100,11 +109,20 @@ class CoverFadeTest {
     }
 
     @Test
-    fun aHeroFillsItsBoxByHeightOrWidthAndIsNeverEnlargedPastAFifthOfWhatArrived() {
-        assertEquals(842f / 1024, heroScale(1024f, 1024f, 1152f, 842f), 1e-5f)
-        assertEquals(1152f / 1024, heroScale(1024f, 576f, 1152f, 842f), 1e-5f)
-        assertEquals(842f / 1400, heroScale(1000f, 1400f, 1152f, 842f), 1e-5f)
-        assertEquals(HERO_MAX_SCALE, heroScale(512f, 512f, 1152f, 842f), 1e-5f)
+    fun aHeroFillsItsBoxsWidthAndIsNeverEnlargedPastAFifthOfWhatArrived() {
+        assertEquals(1152f / 1024, heroScale(1024f, 1152f), 1e-5f)
+        assertEquals(1152f / 2000, heroScale(2000f, 1152f), 1e-5f)
+        assertEquals(HERO_MAX_SCALE, heroScale(512f, 1152f), 1e-5f)
+    }
+
+    /* A face sits in the upper middle, so more is cut from below than from above. */
+    @Test
+    fun aHeroTallerThanItsBoxIsCroppedMostlyFromBelow() {
+        val rows = heroRows(1024, 1024, 1152f, 670f)
+        assertEquals(596, rows.count())
+        assertTrue(rows.first in 1 until 1023 - rows.last, "$rows")
+        assertEquals(0..575, heroRows(1024, 576, 1152f, 670f))
+        assertEquals(0..511, heroRows(512, 512, 1152f, 670f))
     }
 
     private val shapes = listOf("square cover" to (1024f to 1024f), "wide photo" to (1024f to 576f), "tall image" to (683f to 1024f))
@@ -132,26 +150,15 @@ class CoverFadeTest {
         }
     }
 
-    /* Above the shelf a square cover reads whole and bright: solid over its top half, more than half there down
-       to two thirds of it, and its right side whole. */
+    /* On a 1920 x 1080 screen: a cover fills the box's width, bright over its right side, and the hero's own
+       text column stands left of the box. */
     @Test
-    fun aSquareCoverReadsWholeAboveTheShelf() {
-        val placed = heroPlacement(1024f, 1024f, 1920 * HERO_WIDTH, 1080 * HERO_HEIGHT)
-        val right = 1920f - placed.width * 0.3f
-        assertEquals(1f, heroOnScreen(right, placed.height * 0.5f, 1024f, 1024f))
-        assertTrue(heroOnScreen(right, placed.height * 0.66f, 1024f, 1024f) >= 0.5f)
-        assertTrue(placed.height >= 0.5f * 1080, "taller than the space above the shelf: ${placed.height}")
-    }
-
-    /* On a 1920 x 1080 screen: the hero's own text column and the first shelf's title stand left of a square
-       cover's left edge, and the cards' labels below its bottom, so none sits on it. */
-    @Test
-    fun theTextAroundTheHeroSitsWhereItHasFadedAway() {
-        val (width, height) = 1920f to 1080f
-        val alpha = { x: Float, y: Float -> heroOnScreen(x, y, imageWidth = 1024f, imageHeight = 1024f) }
+    fun aSquareCoverFillsTheBoxAndLeavesTheTextColumnClear() {
+        val alpha = { x: Float, y: Float -> heroOnScreen(x * 1920, y * 1080, imageWidth = 1024f, imageHeight = 1024f) }
+        assertTrue(alpha(0.65f, 0.1f) > 0.2f, "past the middle of the screen")
+        listOf(0.85f, 0.99f).forEach { x -> assertEquals(1f, alpha(x, 0.2f), "bright at $x") }
         listOf(0.05f, 0.2f, 0.4f).forEach { x ->
-            listOf(0.2f, 0.4f, 0.5f, 0.54f).forEach { y -> assertEquals(0f, alpha(x * width, y * height), "text at $x, $y") }
+            listOf(0f, 0.2f, 0.4f, 0.49f).forEach { y -> assertEquals(0f, alpha(x, y), 1e-5f, "text at $x, $y") }
         }
-        listOf(0.1f, 0.5f, 0.7f, 0.95f).forEach { x -> assertTrue(alpha(x * width, 0.89f * height) < 0.01f, "card labels at $x") }
     }
 }

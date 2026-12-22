@@ -53,17 +53,13 @@ class CoverFadeTest {
     }
 
     /* How much of the hero shows at a point of a 1920 x 1080 screen, through the draw's and the bake's own
-       crop, placement, fade and mask. */
-    private fun heroOnScreen(x: Float, y: Float, imageWidth: Float, imageHeight: Float, collapsed: Float = 0f): Float {
-        val width = 1920f
-        val height = 1080f
+       crop, placement and fade. */
+    private fun heroOnScreen(x: Float, y: Float, imageWidth: Float, imageHeight: Float, width: Float = 1920f, height: Float = 1080f): Float {
         val boxWidth = width * HERO_WIDTH
         val boxHeight = height * HERO_HEIGHT
         val rows = heroRows(imageWidth.toInt(), imageHeight.toInt(), boxWidth, boxHeight)
         val placed = heroPlacement(imageWidth, rows.count().toFloat(), boxWidth)
-        val inBox = x - (width - boxWidth)
-        val mask = heroMask(collapsed)
-        return heroAlphaAcross(inBox, placed) * heroAlphaDown(y, placed, boxHeight) * mask.alphaAcross(inBox / boxWidth) * mask.alphaDown(y / height)
+        return heroAlphaAcross(x - (width - boxWidth), placed) * heroAlphaDown(y, placed, boxHeight)
     }
 
     @Test
@@ -163,56 +159,6 @@ class CoverFadeTest {
         listOf(0.85f, 0.99f).forEach { x -> assertEquals(1f, alpha(x, 0.2f), "bright at $x") }
         listOf(0.05f, 0.2f, 0.4f).forEach { x ->
             listOf(0f, 0.2f, 0.4f, 0.49f).forEach { y -> assertEquals(0f, alpha(x, y), 1e-5f, "text at $x, $y") }
-        }
-    }
-
-    private val screenPoints = (0..96).flatMap { x -> (0..54).map { y -> x * 20f to y * 20f } }
-
-    /* Collapsed, Home's shelves and Library's grid start at HERO_COLLAPSED_CONTENT_TOP. */
-    @Test
-    fun collapsedNoHeroShowsBehindTheShelvesOrTheCards() {
-        val top = HERO_COLLAPSED_CONTENT_TOP * 1080
-        shapes.forEach { (name, size) ->
-            (0..96).map { it * 20f }.forEach { x ->
-                listOf(top, top + 24, top + 200, 0.6f * 1080).forEach { y ->
-                    assertEquals(0f, heroOnScreen(x, y, size.first, size.second, collapsed = 1f), 1e-5f, "$name at $x, $y")
-                }
-            }
-        }
-    }
-
-    /* The compact text ends at HERO_COLLAPSED_LEFT; the last tab's pill ends at 1006 on a 1920 x 1080 screen. */
-    @Test
-    fun collapsedNoHeroShowsBehindTheTextOrLibrarysTabs() {
-        assertTrue(HERO_COLLAPSED_LEFT * 1920 > 1006)
-        shapes.forEach { (name, size) ->
-            screenPoints.filter { (x, _) -> x <= HERO_COLLAPSED_LEFT * 1920 }.forEach { (x, y) ->
-                assertEquals(0f, heroOnScreen(x, y, size.first, size.second, collapsed = 1f), 1e-5f, "$name at $x, $y")
-            }
-        }
-    }
-
-    @Test
-    fun collapsedTheHeroStaysBrightAtTheTopRight() {
-        listOf(0.8f, 0.9f, 0.99f).forEach { x -> assertEquals(1f, heroOnScreen(x * 1920, 0.12f * 1080, 1024f, 1024f, collapsed = 1f), 1e-5f, "at $x") }
-        assertTrue(heroOnScreen(0.9f * 1920, 0.2f * 1080, 1024f, 1024f, collapsed = 1f) > 0.5f, "below the bar")
-    }
-
-    @Test
-    fun notCollapsedTheMaskHidesNothingOfTheHero() {
-        val mask = heroMask(0f)
-        listOf(0f, 0.25f, HERO_CONTENT_TOP).forEach { assertEquals(1f, mask.alphaDown(it), 1e-5f) }
-        listOf(0f, 0.5f, 1f).forEach { assertEquals(1f, mask.alphaAcross(it), 1e-5f) }
-    }
-
-    /* So the transition only closes in, or opens out, with no flash on the way. */
-    @Test
-    fun theHeroOnlyShrinksAsItCollapses() {
-        val steps = (0..10).map { it / 10f }
-        screenPoints.forEach { (x, y) ->
-            steps.zipWithNext { from, to ->
-                assertTrue(heroOnScreen(x, y, 1024f, 1024f, collapsed = to) <= heroOnScreen(x, y, 1024f, 1024f, collapsed = from) + 1e-5f, "at $x, $y from $from to $to")
-            }
         }
     }
 }

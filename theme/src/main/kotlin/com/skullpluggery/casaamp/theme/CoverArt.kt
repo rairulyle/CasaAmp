@@ -24,15 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.VectorPath
@@ -43,7 +40,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.util.lerp
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.memory.MemoryCache
@@ -90,15 +86,6 @@ const val HERO_HEIGHT = 0.62f
    out by there, whatever the image's shape, so no artwork shows behind a title, a tab or between cards. */
 const val HERO_CONTENT_TOP = 0.5f
 
-/* The collapsed hero, once the first row has scrolled away: the content begins at this fraction of the screen's
-   height, and the artwork is gone by there. On a 1080p screen it leaves room for two whole rows of Library's cards. */
-const val HERO_COLLAPSED_CONTENT_TOP = 0.295f
-
-/* Collapsed, the artwork begins at this fraction of the screen's width: right of the hero's text and Library's tabs. */
-const val HERO_COLLAPSED_LEFT = 0.54f
-private const val HERO_COLLAPSED_SOLID_TO = 0.13f
-private const val HERO_COLLAPSED_SOLID_FROM_LEFT = 0.78f
-
 /* How a cover melts into the background: beside the lyrics it fades toward the right, centred toward both
    sides; each also fades toward the bottom. */
 internal enum class FadeShape { SIDE, CENTRED }
@@ -119,17 +106,9 @@ internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: B
    (see heroScale). `targetUrl` is loaded ahead and reported through `onLoaded`; only
    `shownUrl` is drawn, and its crossfade begins in the very frame it becomes shown, so the image changes
    with whatever else changes with it. The first image fades in; with reduce effects every change is at once.
-   The bar's items carry their own backing, so the hero is not shaded under them.
-   `collapsed`, from 0 to 1, is read only when drawing: past 0 the image is drawn through heroMask, still one draw
-   with no layer and no second image, over a smaller part of the screen the further it has collapsed. */
+   The bar's items carry their own backing, so the hero is not shaded under them. */
 @Composable
-fun HeroArt(
-    targetUrl: String?,
-    shownUrl: String?,
-    onLoaded: (url: String) -> Unit,
-    modifier: Modifier = Modifier,
-    collapsed: () -> Float = { 0f },
-) {
+fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val motion = LocalEffects.current.motion
     val images = remember { Crossfade<HeroImage>(fadeOut = true) }
@@ -154,57 +133,20 @@ fun HeroArt(
         modifier = modifier
             .onSizeChanged { box = it }
             .drawBehind {
-                val mask = collapsed().takeIf { it > 0f }?.let(::heroMask)
                 images.forEachShown { hero, alpha ->
                     val placed = heroPlacement(hero.image.width.toFloat(), hero.image.height.toFloat(), size.width)
-                    val at = IntOffset(placed.left.roundToInt(), 0)
-                    val drawn = IntSize(placed.width.roundToInt(), placed.height.roundToInt())
-                    if (mask == null) drawImage(hero.image, dstOffset = at, dstSize = drawn, alpha = alpha) else drawMasked(hero, at, drawn, mask, alpha)
+                    drawImage(
+                        hero.image,
+                        dstOffset = IntOffset(placed.left.roundToInt(), 0),
+                        dstSize = IntSize(placed.width.roundToInt(), placed.height.roundToInt()),
+                        alpha = alpha,
+                    )
                 }
             },
     )
 }
 
-internal class HeroImage(val url: String, val image: ImageBitmap) {
-    val shader by lazy { ImageShader(image) }
-}
-
-/* The baked image times the mask, in one shader over the part of the image the mask leaves. It is drawn in the
-   image's own pixels, scaled to its place, so the mask's ends are brought into them. */
-private fun DrawScope.drawMasked(hero: HeroImage, at: IntOffset, drawn: IntSize, mask: HeroMask, alpha: Float) {
-    val across = drawn.width.toFloat() / hero.image.width
-    val down = drawn.height.toFloat() / hero.image.height
-    val screenHeight = size.height / HERO_HEIGHT
-    val x = { fraction: Float -> (fraction * size.width - at.x) / across }
-    val y = { fraction: Float -> fraction * screenHeight / down }
-    val left = x(mask.goneToLeft).coerceIn(0f, hero.image.width.toFloat())
-    val bottom = y(mask.goneBy).coerceAtMost(hero.image.height.toFloat())
-    val lower = fadeShader(maskStops, Color.Black, Offset(0f, y(mask.solidTo)), Offset(0f, y(mask.goneBy)))
-    val side = fadeShader(maskStops, Color.Black, Offset(x(mask.solidFromLeft), 0f), Offset(x(mask.goneToLeft), 0f))
-    val masked = ComposeShader(ComposeShader(hero.shader, lower, PorterDuff.Mode.DST_IN), side, PorterDuff.Mode.DST_IN)
-    translate(at.x.toFloat(), at.y.toFloat()) {
-        scale(across, down, pivot = Offset.Zero) {
-            drawRect(ShaderBrush(masked), topLeft = Offset(left, 0f), size = Size(hero.image.width - left, bottom), alpha = alpha)
-        }
-    }
-}
-
-/* What the collapse takes away from the baked hero: solid from the top to `solidTo` and gone by `goneBy`, as
-   fractions of the screen's height; solid from the right to `solidFromLeft` and gone at `goneToLeft`, as fractions
-   of the box's width. Not collapsed, both ends lie where the baked image has nothing left to hide, so the mask
-   closes in from there without a step. */
-internal class HeroMask(val solidTo: Float, val goneBy: Float, val solidFromLeft: Float, val goneToLeft: Float) {
-    fun alphaDown(y: Float): Float = alphaAt(maskStops, (y - solidTo) / (goneBy - solidTo))
-
-    fun alphaAcross(x: Float): Float = alphaAt(maskStops, (solidFromLeft - x) / (solidFromLeft - goneToLeft))
-}
-
-internal fun heroMask(collapsed: Float) = HeroMask(
-    solidTo = lerp(HERO_CONTENT_TOP, HERO_COLLAPSED_SOLID_TO, collapsed),
-    goneBy = lerp(HERO_HEIGHT, HERO_COLLAPSED_CONTENT_TOP, collapsed),
-    solidFromLeft = lerp(0f, (HERO_COLLAPSED_SOLID_FROM_LEFT - (1 - HERO_WIDTH)) / HERO_WIDTH, collapsed),
-    goneToLeft = lerp(-HERO_WIDTH, (HERO_COLLAPSED_LEFT - (1 - HERO_WIDTH)) / HERO_WIDTH, collapsed),
-)
+internal class HeroImage(val url: String, val image: ImageBitmap)
 
 private suspend fun loadHero(context: Context, url: String, fade: HeroFade): ImageBitmap? = orNoArtwork {
     val request = ImageRequest.Builder(context)
@@ -374,8 +316,6 @@ private fun acrossStops(shape: FadeShape) = when (shape) {
 
 private val downStops = easedStops(SOLID_TO_BOTTOM, GONE_TO_BOTTOM)
 
-private val maskStops = easedStops(0f, 1f)
-
 private val heroAcrossStops = easedStops(HERO_SOLID_FROM_LEFT, HERO_GONE_TO_LEFT).reversed()
 private val heroDownStops = easedStops(HERO_SOLID_TO, HERO_CONTENT_TOP)
 
@@ -442,24 +382,11 @@ private fun CoverArtWithArtPreview() = CoverArtPreview("preview")
 @Composable
 private fun CoverArtNoArtPreview() = CoverArtPreview(null)
 
+@Preview(device = "id:tv_1080p")
 @Composable
-private fun HeroArtPreview(collapsed: Float) = CasaThemePreview(Themes.vinyl) {
+private fun HeroArtPreview() = CasaThemePreview(Themes.vinyl) {
     Box(modifier = Modifier.fillMaxSize()) {
         ThemedBackdrop(browsing = true)
-        HeroArt(
-            targetUrl = "preview",
-            shownUrl = "preview",
-            onLoaded = {},
-            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT),
-            collapsed = { collapsed },
-        )
+        HeroArt(targetUrl = "preview", shownUrl = "preview", onLoaded = {}, modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT))
     }
 }
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun HeroArtExpandedPreview() = HeroArtPreview(collapsed = 0f)
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun HeroArtCollapsedPreview() = HeroArtPreview(collapsed = 1f)

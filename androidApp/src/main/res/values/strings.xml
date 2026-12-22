@@ -28,6 +28,14 @@
     <string name="other_device_page_expired">This code has expired. Show a new one in CasaAmp.</string>
     <string name="other_device_page_orphaned">The code expired before the sign-in reached CasaAmp. The server still created a sign-in for this device; you can remove it in Music Assistant\'s settings. Show a new code in CasaAmp to try again.</string>
     <string name="other_device_page_setup">This Music Assistant server isn\'t set up yet. Finish its setup, then try again.</string>
+    <string name="accounts_title">Who\'s listening?</string>
+    <string name="accounts_add">Add account</string>
+    <string name="accounts_remove">Remove %1$s</string>
+    <string name="accounts_remove_confirm">Press again to remove %1$s</string>
+    <string name="accounts_removing">Removing %1$s…</string>
+    <string name="accounts_signed_out">Signed out</string>
+    <string name="accounts_sign_in_again">%1$s was signed out by the server. Choose the account to sign in again.</string>
+    <string name="accounts_busy">Another sign-in is still running. Try again.</string>
     <string name="frame_reconnecting">Reconnecting…</string>
     <string name="nav_home">Home</string>
     <string name="nav_search">Search</string>

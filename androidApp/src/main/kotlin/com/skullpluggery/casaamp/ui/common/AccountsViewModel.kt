@@ -63,6 +63,11 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
         if (!ui.value.busy) signIn(accountId = null)
     }
 
+    /** The picker opened from Settings was closed: the next visit starts afresh, on the account in use. */
+    fun closed() {
+        progress.update { it.copy(failure = null) }
+    }
+
     fun backToAccounts() {
         _signingIn.value = false
     }

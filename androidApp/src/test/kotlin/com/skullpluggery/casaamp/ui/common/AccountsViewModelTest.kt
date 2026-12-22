@@ -74,6 +74,15 @@ class AccountsViewModelTest {
         assertEquals(false, viewModel.signingIn.value)
     }
 
+    @Test fun closingThePickerForgetsWhyASwitchFailed() = runTest(dispatcher) {
+        val viewModel = setup(dev, guest).viewModel
+        viewModel.pick(guest.id) { error("not in use") }
+        advanceTimeBy(10_001); runCurrent()
+        assertEquals(guest.id, viewModel.ui.value.failure?.accountId)
+        viewModel.closed(); runCurrent()
+        assertEquals(null, viewModel.ui.value.failure)
+    }
+
     @Test fun pickingASignedOutAccountOpensSignInFilledInForIt() = runTest(dispatcher) {
         val setup = setup(dev, guest.copy(token = null))
         setup.viewModel.pick(guest.id) { error("not in use") }

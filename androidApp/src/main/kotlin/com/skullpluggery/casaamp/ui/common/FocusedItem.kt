@@ -1,6 +1,9 @@
 package com.skullpluggery.casaamp.ui.common
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.navigation3.runtime.NavKey
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.image.ArtSize
@@ -57,15 +60,25 @@ fun NowPlaying.hero(): Hero? {
     return Hero(name = title, details = HeroDetails(null, listOfNotNull(subtitle.takeIf { it.isNotEmpty() })), largeArt = large, smallArt = small)
 }
 
-/* The artwork the screen's colours come from: the hero's on Home and Library, the playing track's elsewhere. */
-fun artworkInView(top: NavKey?, hero: Hero?, playing: String?): String? =
-    if (top == Destination.Home || top == Destination.Library) hero?.smallArt ?: playing else playing
+/* The screens that show the hero's name and picture. */
+val heroScreens = setOf<NavKey>(Destination.Home, Destination.Library)
 
-/* Decides the hero of Home and Library from the card under focus. Nothing happens until focus has rested on a
-   card for HERO_SETTLE, so moving along a shelf loads nothing. `target` is the hero to load; `shown` follows it
+/* The screens that take only their colours from the focused item or the open page, so no large image is loaded for them. */
+fun takesOnlyColours(top: NavKey?): Boolean = top == Destination.Search || top is Destination.Item
+
+/* The artwork the screen's colours come from. Where the hero shows, they change with its name and picture. */
+fun artworkInView(top: NavKey?, hero: Hero?, colours: String?, playing: String?): String? = when {
+    top in heroScreens -> hero?.smallArt ?: playing
+    takesOnlyColours(top) -> colours ?: playing
+    else -> playing
+}
+
+/* Decides the hero of Home and Library, and the colours of Search, from the card or row under focus, and the
+   colours of an item's page from the item. Nothing happens until focus has rested on a card for HERO_SETTLE, so moving along a shelf loads nothing. `target` is the hero to load; `shown` follows it
    once both its image and its palette are ready (or COLOURS_WAIT after the image), so its name, its colours and
    its picture change together, and the previous hero stays until then (and stays if the image never loads).
-   With no card under focus the hero is the playing track, or nothing. */
+   With no card under focus the hero is the playing track, or nothing. `colours` is the small artwork of the
+   latest target whose palette is ready. */
 class FocusedItem(
     private val scope: CoroutineScope,
     private val artUrl: (MediaImage, ArtSize) -> String?,
@@ -77,7 +90,11 @@ class FocusedItem(
     private val _shown = MutableStateFlow<Hero?>(null)
     val shown: StateFlow<Hero?> = _shown.asStateFlow()
 
+    private val _colours = MutableStateFlow<String?>(null)
+    val colours: StateFlow<String?> = _colours.asStateFlow()
+
     private var focusedItem: MediaItem? = null
+    private var page: MediaItem? = null
     private var playingHero: Hero? = null
     private var settling: Job? = null
     private var followsPlaying = true
@@ -100,6 +117,20 @@ class FocusedItem(
         settle()
     }
 
+    /* An item's page is on top, and counts before any focus until it closes. Nothing is moving, so it does not wait
+       to settle. Apart from the focus: the card it was opened from can be the same item, and loses focus after the
+       page opens and gets it back before the page is gone. */
+    fun opened(item: MediaItem) {
+        page = item
+        settle(after = Duration.ZERO)
+    }
+
+    fun closed(item: MediaItem) {
+        if (page != item) return
+        page = null
+        settle()
+    }
+
     fun playing(hero: Hero?) {
         playingHero = hero
         if (followsPlaying && settling?.isActive != true) show(hero)
@@ -107,26 +138,31 @@ class FocusedItem(
 
     /* The image at `url` has loaded; it counts only for the hero to show now. */
     fun ready(url: String) {
-        val hero = _target.value?.takeIf { it.largeArt == url } ?: return
+        if (_target.value?.largeArt != url) return
         imageLoaded = url
-        if (coloursLoaded == hero.smallArt) return reveal(hero)
-        waitingForColours?.cancel()
-        waitingForColours = scope.launch {
-            delay(COLOURS_WAIT)
-            if (_target.value == hero) reveal(hero)
-        }
+        advance()
     }
 
     /* The palette and backdrop of the small artwork at `url` are ready to draw. */
     fun coloursReady(url: String) {
         coloursLoaded = url
-        val hero = _target.value ?: return
-        if (hero.smallArt == url && imageLoaded == hero.largeArt) reveal(hero)
+        advance()
     }
 
-    private fun reveal(hero: Hero) {
+    private fun advance() {
+        val hero = _target.value ?: return
+        val coloured = coloursLoaded == hero.smallArt
+        if (coloured) _colours.value = hero.smallArt
+        if (imageLoaded != hero.largeArt) return
         waitingForColours?.cancel()
-        _shown.value = hero
+        if (coloured) {
+            _shown.value = hero
+            return
+        }
+        waitingForColours = scope.launch {
+            delay(COLOURS_WAIT)
+            _shown.value = hero
+        }
     }
 
     /* After signing out nothing of the last session is shown or remembered. */
@@ -134,28 +170,41 @@ class FocusedItem(
         settling?.cancel()
         waitingForColours?.cancel()
         focusedItem = null
+        page = null
         playingHero = null
         followsPlaying = true
-        imageLoaded = null
         coloursLoaded = null
         playlistArt.clear()
         show(null)
     }
 
-    private fun settle() {
+    /* A card without artwork keeps the previous hero; a page without any takes the playing track's colours. */
+    private fun settle(after: Duration = HERO_SETTLE) {
         settling?.cancel()
         settling = scope.launch {
-            delay(HERO_SETTLE)
-            val item = focusedItem
-            followsPlaying = item == null
-            if (item == null) show(playingHero) else heroOf(item)?.let(::show)
+            delay(after)
+            val open = page
+            val item = open ?: focusedItem
+            val hero = item?.let { heroOf(it) }
+            followsPlaying = item == null || (open != null && hero == null)
+            if (followsPlaying) show(playingHero) else hero?.let(::show)
         }
     }
 
     private fun show(hero: Hero?) {
-        if (hero != _target.value) waitingForColours?.cancel()
+        if (hero == _target.value) return
+        waitingForColours?.cancel()
+        /* An image is reported once, and only the shown hero's is still held when the target moves on. Tracks of one
+           album share theirs, so the next of them has nothing left to load. */
+        if (hero?.largeArt != _target.value?.largeArt) imageLoaded = _shown.value?.largeArt
         _target.value = hero
-        if (hero == null) _shown.value = null
+        if (hero == null) {
+            _shown.value = null
+            _colours.value = null
+            imageLoaded = null
+        } else {
+            advance()
+        }
     }
 
     private suspend fun heroOf(item: MediaItem): Hero? {
@@ -180,10 +229,16 @@ class FocusedItem(
     }
 }
 
-/* Cards report focus here on the screens that have a hero; elsewhere nothing is provided and they report nothing. */
+/* Cards and track rows report focus here on the screens that follow it; elsewhere nothing is provided and they report nothing. */
 interface FocusReporter {
     fun focused(item: MediaItem)
     fun unfocused(item: MediaItem)
 }
 
 val LocalFocusReporter = staticCompositionLocalOf<FocusReporter?> { null }
+
+@Composable
+fun Modifier.reportsFocus(item: MediaItem): Modifier {
+    val reporter = LocalFocusReporter.current ?: return this
+    return onFocusChanged { if (it.hasFocus) reporter.focused(item) else reporter.unfocused(item) }
+}

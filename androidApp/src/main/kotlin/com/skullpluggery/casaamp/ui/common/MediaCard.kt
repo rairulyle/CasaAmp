@@ -104,14 +104,13 @@ fun MediaCard(
 ) {
     val shape = shapeOf(item)
     val centred = item.mediaType == MediaType.ARTIST
-    val reporter = LocalFocusReporter.current
     Column(modifier = modifier) {
         Surface(
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .then(if (reporter == null) Modifier else Modifier.onFocusChanged { if (it.isFocused) reporter.focused(item) else reporter.unfocused(item) }),
+                .reportsFocus(item),
             shape = ClickableSurfaceDefaults.shape(shape),
             colors = CasaFocus.colors(container = Color.Transparent),
             border = CasaFocus.border(shape),

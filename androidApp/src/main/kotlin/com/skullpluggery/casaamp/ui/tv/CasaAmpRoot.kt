@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -82,8 +83,10 @@ import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.artworkInView
+import com.skullpluggery.casaamp.ui.common.heroScreens
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
 import com.skullpluggery.casaamp.ui.common.shownMessage
+import com.skullpluggery.casaamp.ui.common.takesOnlyColours
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.accounts.AccountPickerScreen
@@ -145,9 +148,10 @@ fun CasaAmpRoot() {
     val signingIn by accounts.signingIn.collectAsStateWithLifecycle()
     val playingArt by playback.backgroundArt.collectAsStateWithLifecycle()
     val hero by heroes.focused.shown.collectAsStateWithLifecycle()
+    val colours by heroes.focused.colours.collectAsStateWithLifecycle()
     var top by remember { mutableStateOf<NavKey?>(null) }
     val signedOut = state is SessionState.SignedOut
-    val artUrl = artworkInView(top, hero, playingArt).takeUnless { signedOut }
+    val artUrl = artworkInView(top, hero, colours, playingArt).takeUnless { signedOut }
     CasaTheme(spec = Themes.byId(themeId), artUrl = artUrl, reduceEffects = reduceEffects) {
         CasaAmpTheme {
             // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.
@@ -226,8 +230,6 @@ private val sections = listOf(Destination.Home, Destination.Search, Destination.
 
 /* Screens that fill the whole frame, without the top bar. */
 private val fullScreens = setOf<NavKey>(Destination.NowPlaying, Destination.Accounts)
-
-private val heroScreens = setOf<NavKey>(Destination.Home, Destination.Library)
 
 private val directionKeys = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
@@ -316,7 +318,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 heroes.focused.coloursReady(small)
             }
             val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
-            FocusedHeroImage(target = heroTarget, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready)
+            FocusedHeroImage(target = if (takesOnlyColours(top)) heroShown else heroTarget, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready)
             SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, panelOpen = panel != null, openPanel = openPanel)
             if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), playback, audio, frame, onPress)
             QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
@@ -395,9 +397,13 @@ private fun SignedInNavigation(
         predictivePopTransitionSpec = { fade() },
         entryProvider = entryProvider {
             entry<Destination.Home> { framed(Destination.Home) { withHero { HomeRoute(playback, navigate) } } }
-            entry<Destination.Search> { framed(Destination.Search) { SearchRoute(playback, navigate) } }
+            entry<Destination.Search> {
+                framed(Destination.Search) {
+                    CompositionLocalProvider(LocalFocusReporter provides heroes.focused) { SearchRoute(playback, navigate) }
+                }
+            }
             entry<Destination.Library> { framed(Destination.Library) { withHero { LibraryRoute(playback, navigate) } } }
-            entry<Destination.Item> { framed(it) { ItemRoute(it, playback, navigate) } }
+            entry<Destination.Item> { framed(it) { ItemRoute(it, playback, heroes, navigate) } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(navigate) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
@@ -480,9 +486,14 @@ private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) 
 }
 
 @Composable
-private fun ItemRoute(destination: Destination.Item, playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
+private fun ItemRoute(destination: Destination.Item, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit) {
     val viewModel = koinViewModel<ItemViewModel> { parametersOf(destination) }
     val header by viewModel.header.collectAsStateWithLifecycle()
+    DisposableEffect(heroes, header) {
+        val opened = header
+        heroes.focused.opened(opened)
+        onDispose { heroes.focused.closed(opened) }
+    }
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
     val albumSort by viewModel.albumSort.collectAsStateWithLifecycle()

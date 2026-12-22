@@ -672,6 +672,7 @@ private fun QueuePanelRoute(visible: Boolean, playback: PlaybackViewModel, onClo
 private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, onClose: () -> Unit) {
     val speakers by playback.speakers.collectAsStateWithLifecycle()
     val loaded by playback.speakersLoaded.collectAsStateWithLifecycle()
+    val group by playback.speakerGroup.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         SpeakerActions(
             select = playback::select,
@@ -682,5 +683,13 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, on
             retryThisTv = playback::retryThisTv,
         )
     }
-    SpeakersPanel(visible = visible, loaded = loaded, speakers = speakers.rows, thisTv = speakers.thisTv, actions = actions, onClose = onClose)
+    SpeakersPanel(
+        visible = visible,
+        loaded = loaded,
+        speakers = speakers.rows,
+        thisTv = speakers.thisTv,
+        group = group,
+        actions = actions,
+        onClose = onClose,
+    )
 }

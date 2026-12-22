@@ -116,9 +116,9 @@ Do this before any Home press, with the music playing.
 
 Grouped with another room:
 
-6. With music playing on this TV and "This device" selected, open the Speakers panel, open another room's row and choose Group.
-7. Expected: the other room joins and plays the same music in time with the TV; the "This device" row and the other room's row say they are grouped; this TV's sound carries on without a gap or noise.
-8. Choose Ungroup on the other room. Expected: it stops, and this TV plays on alone.
+6. With music playing on this TV and "This device" selected, open the Speakers panel, go down to "Play together" and press OK on another room.
+7. Expected: the room reads "Adding…", then is ticked; it plays the same music in time with the TV; the "This device" row shows "+1" and the other room's row says "With" and this TV's name; this TV's sound carries on without a gap or noise.
+8. Press OK on the ticked room. Expected: it stops, and this TV plays on alone.
 9. Failure: noise or a gap on this TV when the group forms or splits, or the TV drops out of the group by itself. Note the time.
 
 ## 11. Audio focus

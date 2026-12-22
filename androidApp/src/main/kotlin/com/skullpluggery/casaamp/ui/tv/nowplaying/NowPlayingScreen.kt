@@ -364,6 +364,7 @@ private fun TrackView.VinylLayout() {
             artUrl = track.artUrl(ArtSize.S1024),
             playing = track.isPlaying,
             progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
+            names = listOf(track.title, track.artist).filter { it.isNotEmpty() },
             modifier = Modifier.fillMaxHeight(),
         )
         Column(

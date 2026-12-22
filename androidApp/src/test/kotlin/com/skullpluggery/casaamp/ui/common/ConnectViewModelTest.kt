@@ -11,6 +11,7 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.core.session.SignInResult
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.signin.FakePortal
 import com.skullpluggery.casaamp.signin.SignInPortal
@@ -70,7 +71,7 @@ private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
                 }
                 scope.launch {
                     gate.await()
-                    frames.send(reply)
+                    frames.trySend(reply)
                 }
             }
 
@@ -184,6 +185,49 @@ class ConnectViewModelTest {
         assertEquals(SignInError.FAILED, setup.viewModel.ui.value.error)
         assertEquals("CODE0002", assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value.state).code)
         assertEquals(true, setup.viewModel.otherDevice.value.visible)
+    }
+
+    private fun TestScope.assertBackedOut(setup: Setup) {
+        assertEquals(ConnectViewModel.UiState(), setup.viewModel.ui.value)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(ConnectViewModel.UiState(), setup.viewModel.ui.value)
+        assertIs<SessionState.SignedOut>(setup.session.state.value)
+        assertEquals(emptyList(), setup.session.accounts.value)
+    }
+
+    @Test fun backDuringATypedSignInCancelsIt() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        setup.server.loginGate = CompletableDeferred()
+        Snapshot.withMutableSnapshot { setup.viewModel.username.setTextAndPlaceCursorAtEnd("listener") }
+        setup.viewModel.signIn(); runCurrent()
+        assertEquals(true, setup.viewModel.ui.value.signingIn)
+        setup.viewModel.discard(); setup.viewModel.setShown(false); runCurrent()
+        setup.server.loginGate.complete(Unit)
+        assertBackedOut(setup)
+        assertEquals(SignInResult.Success, setup.session.signIn("https://music.example.com", "listener", "pw"))
+    }
+
+    @Test fun backDuringAHandOverCancelsItAndLaterOnesStillWork() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        setup.server.authGate = CompletableDeferred()
+        handOver(GOOD_TOKEN)
+        assertEquals(true, setup.viewModel.ui.value.signingIn)
+        setup.viewModel.discard(); setup.viewModel.setShown(false); runCurrent()
+        setup.server.authGate.complete(Unit)
+        assertBackedOut(setup)
+        Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com") }
+        setup.viewModel.setShown(true)
+        advanceTimeBy(1_000); runCurrent()
+        handOver(GOOD_TOKEN)
+        advanceTimeBy(1_000); runCurrent()
+        assertIs<SessionState.Ready>(setup.session.state.value)
+    }
+
+    @Test fun aHandOverThatArrivesAfterBackIsIgnored() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        setup.viewModel.discard()
+        handOver(GOOD_TOKEN)
+        assertBackedOut(setup)
     }
 
     @Test fun theFieldsFollowTheAccountToSignInToAndDiscardDropsWhatWasTyped() = runTest(dispatcher) {

@@ -206,17 +206,132 @@ class FocusedItemTest {
         assertEquals("A", hero.target.value?.name)
     }
 
-    @Test fun theThemeFollowsTheHeroOnlyOnHomeAndLibrary() = runTest {
+    @Test fun theThemeFollowsTheHeroThenTheItemInViewThenThePlayingTrack() = runTest {
         val hero = holder()
         hero.focused(item(MediaType.ALBUM, "A"))
         settle()
         val shown = hero.shownAfterReady()
-        assertEquals("A@80", artworkInView(Destination.Home, shown, playing = "now@80"))
-        assertEquals("A@80", artworkInView(Destination.Library, shown, playing = "now@80"))
-        listOf(Destination.Search, Destination.Settings, Destination.NowPlaying, null).forEach {
-            assertEquals("now@80", artworkInView(it, shown, playing = "now@80"))
+        val page = Destination.Item(MediaType.ALBUM, "B", "library", "B", "library://album/B", artProxyId = null)
+        val art = { top: Destination?, hero: Hero?, colours: String? -> artworkInView(top, hero, colours, playing = "now@80") }
+        listOf(Destination.Home, Destination.Library).forEach {
+            assertEquals("A@80", art(it, shown, "B@80"))
+            assertEquals("now@80", art(it, null, "B@80"))
         }
-        assertEquals("now@80", artworkInView(Destination.Home, null, playing = "now@80"))
+        listOf(Destination.Search, page).forEach {
+            assertEquals("B@80", art(it, shown, "B@80"))
+            assertEquals("now@80", art(it, shown, null))
+        }
+        listOf(Destination.Settings, Destination.Licences, Destination.Accounts, Destination.NowPlaying, null).forEach {
+            assertEquals("now@80", art(it, shown, "B@80"))
+        }
+    }
+
+    @Test fun theColoursNeedOnlyThePaletteAndStayUntilTheNextIsReady() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        assertNull(hero.colours.value)
+        hero.coloursReady("A@80")
+        assertEquals("A@80", hero.colours.value)
+        assertNull(hero.shown.value)
+        hero.focused(item(MediaType.TRACK, "B"))
+        settle()
+        assertEquals("A@80", hero.colours.value)
+        hero.coloursReady("B@80")
+        assertEquals("B@80", hero.colours.value)
+    }
+
+    @Test fun tracksOfOneAlbumChangeTheNameWithNothingToLoad() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.TRACK, "One", art = "album"))
+        settle()
+        hero.shownAfterReady()
+        hero.focused(item(MediaType.TRACK, "Two", art = "album"))
+        settle()
+        assertEquals("Two", hero.shown.value?.name)
+    }
+
+    @Test fun anImageLeftBehindIsWaitedForAgain() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        hero.shownAfterReady()
+        hero.focused(item(MediaType.ALBUM, "B"))
+        settle()
+        hero.ready("B@1024")
+        hero.focused(item(MediaType.ALBUM, "C"))
+        settle()
+        hero.focused(item(MediaType.ALBUM, "B"))
+        settle()
+        hero.coloursReady("B@80")
+        assertEquals("A", hero.shown.value?.name)
+        hero.ready("B@1024")
+        assertEquals("B", hero.shown.value?.name)
+    }
+
+    @Test fun anOpenPageCountsAtOnceAndBeforeFocusOrThePlayingTrack() = runTest {
+        val hero = holder()
+        val album = item(MediaType.ALBUM, "A")
+        hero.focused(album)
+        settle()
+        val page = item(MediaType.ARTIST, "B")
+        hero.opened(page)
+        runCurrent()
+        assertEquals("B", hero.target.value?.name)
+        hero.unfocused(album)
+        hero.playing(playingHero)
+        settle()
+        assertEquals("B", hero.target.value?.name)
+        hero.focused(album)
+        hero.closed(page)
+        settle()
+        assertEquals("A", hero.target.value?.name)
+    }
+
+    @Test fun aPageAndTheCardItWasOpenedFromAreKeptApart() = runTest {
+        val hero = holder()
+        hero.playing(playingHero)
+        val album = item(MediaType.ALBUM, "A")
+        hero.focused(album)
+        settle()
+        hero.opened(album)
+        hero.unfocused(album)
+        settle()
+        assertEquals("A", hero.target.value?.name)
+        hero.focused(album)
+        hero.closed(album)
+        settle()
+        assertEquals("A", hero.target.value?.name)
+    }
+
+    @Test fun aPageOpenedOverAnotherIsNotClosedByIt() = runTest {
+        val hero = holder()
+        val under = item(MediaType.ARTIST, "Under")
+        hero.opened(under)
+        hero.opened(item(MediaType.ALBUM, "Over"))
+        hero.closed(under)
+        settle()
+        assertEquals("Over", hero.target.value?.name)
+    }
+
+    @Test fun aPageWithoutArtworkFollowsThePlayingTrack() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        hero.playing(playingHero)
+        hero.opened(item(MediaType.ARTIST, "No Face", art = null))
+        runCurrent()
+        assertEquals(playingHero, hero.target.value)
+        hero.playing(playingHero.copy(name = "Next"))
+        assertEquals("Next", hero.target.value?.name)
+    }
+
+    @Test fun aPlaylistPageUsesTheSameFallback() = runTest {
+        firstTrackArt = { image("first-album") }
+        val hero = holder()
+        hero.opened(item(MediaType.PLAYLIST, "Mix", art = null))
+        runCurrent()
+        assertEquals("first-album@80", hero.target.value?.smallArt)
     }
 
     @Test fun theNameAndColoursWaitForBothTheImageAndThePalette() = runTest {

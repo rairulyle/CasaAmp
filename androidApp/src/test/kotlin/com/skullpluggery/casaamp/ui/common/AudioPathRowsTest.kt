@@ -46,7 +46,7 @@ private fun thisDevice(output: OutputFormat?, volume: Int = 100) = LocalStage(St
 
 private fun sheet(stream: StreamDetails, local: LocalStage? = null) = pathSheetOf(audioPathOf(stream, "living", "living", local, names)!!, EnglishStrings)
 
-private fun PathSheet.facts(kind: StageKind) = stages.single { it.kind == kind }.facts.associate { it.label to it.value }
+private fun PathSheet.facts(heading: String) = stages.single { it.heading == heading }.facts.associate { it.label to it.value }
 
 class AudioPathRowsTest {
     @Test fun anUntouchedLosslessStreamToAnotherSpeaker() {
@@ -55,12 +55,12 @@ class AudioPathRowsTest {
         assertEquals("Lossless", sheet.rating)
         assertEquals("Bit-perfect up to this speaker", sheet.verdict)
         assertEquals(listOf("Source", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
-        assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to "Lossless"), sheet.facts(StageKind.SOURCE))
+        assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to "Lossless"), sheet.facts("Source"))
         assertEquals(
             mapOf("Processing" to "PCM · 16-bit · 44.1\u00A0kHz", "Normalisation" to "\u2014", "Crossfade" to "Off", "Speed" to "\u2014", "DSP" to "Off"),
-            sheet.facts(StageKind.SERVER),
+            sheet.facts("Music Assistant"),
         )
-        assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "Quality" to "Lossless", "Bit-perfect" to "Yes"), sheet.facts(StageKind.DELIVERY))
+        assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "Quality" to "Lossless", "Bit-perfect" to "Yes"), sheet.facts("Delivery"))
         assertEquals(emptyList(), sheet.deductions)
         assertNull(sheet.closing)
     }
@@ -70,7 +70,7 @@ class AudioPathRowsTest {
         assertEquals("\u2014", sheet.score)
         assertEquals("Not enough information", sheet.rating)
         assertNull(sheet.verdict)
-        assertEquals(listOf(StageKind.SOURCE), sheet.stages.map { it.kind })
+        assertEquals(listOf("Source"), sheet.stages.map { it.heading })
     }
 
     @Test fun aResampledProcessedPathListsWhatWasDoneAndWhatItCost() {
@@ -90,10 +90,10 @@ class AudioPathRowsTest {
                 "Speed" to "1×",
                 "DSP" to "Parametric EQ, output gain \u22122.0 dB",
             ),
-            sheet.facts(StageKind.SERVER),
+            sheet.facts("Music Assistant"),
         )
-        assertEquals("96\u00A0kHz \u2192 48\u00A0kHz", sheet.facts(StageKind.DELIVERY)["Resampled"])
-        assertEquals("No", sheet.facts(StageKind.DELIVERY)["Bit-perfect"])
+        assertEquals("96\u00A0kHz \u2192 48\u00A0kHz", sheet.facts("Delivery")["Resampled"])
+        assertEquals("No", sheet.facts("Delivery")["Bit-perfect"])
         assertNull(sheet.verdict)
         assertEquals(
             listOf(
@@ -110,9 +110,9 @@ class AudioPathRowsTest {
     @Test fun onThisDeviceAResamplingOutputIsNamedAndTheVerdictSaysWhereBitPerfectEnds() {
         val sheet = sheet(stream(), thisDevice(OutputFormat(48000, 16, fromDevice = true)))
         assertEquals(listOf("Source", "Music Assistant", "Delivery", "Decoder", "Volume", "Output"), sheet.stages.map { it.heading })
-        assertEquals(mapOf("Output" to "48\u00A0kHz · 16-bit", "Resampled" to "44.1\u00A0kHz \u2192 48\u00A0kHz"), sheet.facts(StageKind.OUTPUT))
-        assertEquals(mapOf("Decodes" to "FLAC · 16-bit · 44.1\u00A0kHz"), sheet.facts(StageKind.DECODER))
-        assertEquals(mapOf("In-app volume" to "100%"), sheet.facts(StageKind.VOLUME))
+        assertEquals(mapOf("Output" to "48\u00A0kHz · 16-bit", "Resampled" to "44.1\u00A0kHz \u2192 48\u00A0kHz"), sheet.facts("Output"))
+        assertEquals(mapOf("Decodes" to "FLAC · 16-bit · 44.1\u00A0kHz"), sheet.facts("Decoder"))
+        assertEquals(mapOf("In-app volume" to "100%"), sheet.facts("Volume"))
         assertEquals("Music Assistant delivers it bit-perfect to this device, then its output resamples", sheet.verdict)
         assertEquals(listOf(PathFactRow("This device's output resamples", "\u221215")), sheet.deductions)
         assertEquals("85", sheet.score)
@@ -124,19 +124,19 @@ class AudioPathRowsTest {
 
     @Test fun onThisDeviceAnUnseenOutputIsNeverCalledBitPerfect() {
         val sheet = sheet(stream(), thisDevice(output = null, volume = 80))
-        assertEquals(mapOf("Output" to "Not detected"), sheet.facts(StageKind.OUTPUT))
-        assertEquals(mapOf("In-app volume" to "80%"), sheet.facts(StageKind.VOLUME))
+        assertEquals(mapOf("Output" to "Not detected"), sheet.facts("Output"))
+        assertEquals(mapOf("In-app volume" to "80%"), sheet.facts("Volume"))
         assertEquals("Music Assistant delivers it bit-perfect to this device, then its output isn't detected, its volume is below 100%", sheet.verdict)
         val deep = sheet(stream(FLAC_24_96, quality = AudioQuality.HI_RES), thisDevice(OutputFormat(96000, null, fromDevice = false)))
-        assertEquals(mapOf("Output" to "96\u00A0kHz, bit depth not reported"), deep.facts(StageKind.OUTPUT))
+        assertEquals(mapOf("Output" to "96\u00A0kHz, bit depth not reported"), deep.facts("Output"))
         assertEquals("Music Assistant delivers it bit-perfect to this device, then its output doesn't report its bit depth", deep.verdict)
     }
 
     @Test fun aMatchedOutputSaysTheServerMadeTheOneConversion() {
         val pcm = AudioFormat("s16le", 48000, 16)
         val sheet = sheet(stream(delivered = pcm, bitPerfect = false), thisDevice(OutputFormat(48000, 16, fromDevice = true)))
-        assertEquals("Music Assistant made the one conversion to this output.", sheet.stages.single { it.kind == StageKind.OUTPUT }.note)
-        assertEquals(mapOf("Output" to "48\u00A0kHz · 16-bit"), sheet.facts(StageKind.OUTPUT))
+        assertEquals("Music Assistant made the one conversion to this output.", sheet.stages.single { it.heading == "Output" }.note)
+        assertEquals(mapOf("Output" to "48\u00A0kHz · 16-bit"), sheet.facts("Output"))
         assertNull(sheet.verdict)
     }
 

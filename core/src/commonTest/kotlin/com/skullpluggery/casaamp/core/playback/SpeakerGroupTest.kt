@@ -212,4 +212,9 @@ class SpeakerGroupTest {
         speaker.setOwnPlayerId("living"); runCurrent()
         assertEquals(mapOf("kitchen" to OUT), speaker.choices())
     }
+
+    @Test fun aChoiceSaysWhetherItIsThisDevice() = runTest {
+        val speaker = speaker(LIVING, KITCHEN, DEN.copy(private = true), ownId = "den")
+        assertEquals(mapOf("den" to true, "kitchen" to false), speaker.group.value?.choices?.associate { it.player.playerId to it.isOwn })
+    }
 }

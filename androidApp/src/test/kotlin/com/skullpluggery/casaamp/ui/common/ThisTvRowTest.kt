@@ -13,6 +13,7 @@ class ThisTvRowTest {
     private fun row(id: String, isOwn: Boolean, available: Boolean = true) = SpeakerRow(
         player = Player(playerId = id, name = id, available = available),
         selected = false,
+        followerCount = 0,
         grouped = false,
         canGroup = false,
         canReceiveQueue = false,

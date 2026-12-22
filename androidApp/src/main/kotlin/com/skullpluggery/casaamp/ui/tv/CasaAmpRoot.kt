@@ -86,7 +86,6 @@ import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.heroScreens
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
 import com.skullpluggery.casaamp.ui.common.shownMessage
-import com.skullpluggery.casaamp.ui.common.takesOnlyColours
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.accounts.AccountPickerScreen
@@ -147,11 +146,10 @@ fun CasaAmpRoot() {
     val accounts = koinViewModel<AccountsViewModel>()
     val signingIn by accounts.signingIn.collectAsStateWithLifecycle()
     val playingArt by playback.backgroundArt.collectAsStateWithLifecycle()
-    val hero by heroes.focused.shown.collectAsStateWithLifecycle()
     val colours by heroes.focused.colours.collectAsStateWithLifecycle()
     var top by remember { mutableStateOf<NavKey?>(null) }
     val signedOut = state is SessionState.SignedOut
-    val artUrl = artworkInView(top, hero, colours, playingArt).takeUnless { signedOut }
+    val artUrl = artworkInView(top, colours, playingArt).takeUnless { signedOut }
     CasaTheme(spec = Themes.byId(themeId), artUrl = artUrl, reduceEffects = reduceEffects) {
         CasaAmpTheme {
             // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.
@@ -255,7 +253,10 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     }
     val backStack = rememberNavBackStack(Destination.Home)
     val top = backStack.lastOrNull()
-    LaunchedEffect(top) { onTop(top) }
+    LaunchedEffect(top) {
+        onTop(top)
+        heroes.focused.setHeroOnTop(top in heroScreens)
+    }
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val whenIdle by preferences.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
@@ -285,7 +286,10 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     }
     val onPress = { item: BarItem ->
         when (val action = barPress(item)) {
-            is BarAction.Navigate -> if (backStack.navigate(action.destination)) frame.pendingBarFocus = item
+            is BarAction.Navigate -> if (backStack.navigate(action.destination)) {
+                frame.pendingBarFocus = item
+                heroes.focused.openedFromBar()
+            }
             BarAction.OpenNowPlaying -> openNowPlaying()
             BarAction.OpenSpeakers -> openPanel(Panel.Speakers, listOf(frame.requesters.getValue(BarItem.Speakers)))
         }
@@ -318,7 +322,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 heroes.focused.coloursReady(small)
             }
             val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
-            FocusedHeroImage(target = if (takesOnlyColours(top)) heroShown else heroTarget, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready)
+            val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
+            FocusedHeroImage(target = if (heroOnTop) heroTarget else heroShown, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready)
             SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, panelOpen = panel != null, openPanel = openPanel)
             if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), playback, audio, frame, onPress)
             QueuePanelRoute(visible = panel == Panel.Queue, playback = playback, onClose = closePanel)
@@ -403,7 +408,7 @@ private fun SignedInNavigation(
                 }
             }
             entry<Destination.Library> { framed(Destination.Library) { withHero { LibraryRoute(playback, navigate) } } }
-            entry<Destination.Item> { framed(it) { ItemRoute(it, playback, heroes, navigate) } }
+            entry<Destination.Item> { framed(it) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate) } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(navigate) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
@@ -486,13 +491,12 @@ private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) 
 }
 
 @Composable
-private fun ItemRoute(destination: Destination.Item, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit) {
+private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit) {
     val viewModel = koinViewModel<ItemViewModel> { parametersOf(destination) }
     val header by viewModel.header.collectAsStateWithLifecycle()
-    DisposableEffect(heroes, header) {
-        val opened = header
-        heroes.focused.opened(opened)
-        onDispose { heroes.focused.closed(opened) }
+    LaunchedEffect(heroes, header, onTop) { if (onTop) heroes.focused.opened(header) }
+    DisposableEffect(heroes, destination, onTop) {
+        onDispose { if (onTop) heroes.focused.closed(destination.uri) }
     }
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()

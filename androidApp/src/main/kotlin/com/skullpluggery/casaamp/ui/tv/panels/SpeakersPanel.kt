@@ -101,7 +101,7 @@ class SpeakerActions(
     val select: (String) -> Unit,
     val changeVolume: (String, Int) -> Unit,
     val toggleMuted: (String) -> Unit,
-    val toggleGroup: (String) -> Unit,
+    val toggleGroup: (leaderId: String, choice: GroupChoice) -> Unit,
     val moveQueueTo: (String) -> Unit,
     val retryThisTv: () -> Unit,
 )
@@ -193,7 +193,7 @@ private fun ColumnScope.SpeakersContent(
                     key(id) {
                         GroupChoiceCard(
                             choice = choice,
-                            onToggle = { actions.toggleGroup(id) },
+                            onToggle = { actions.toggleGroup(shown.leader.playerId, choice) },
                             modifier = Modifier.onFocusChanged { if (it.isFocused) focusedChoice = id },
                         )
                     }
@@ -609,7 +609,7 @@ private val previewSpeakers = listOf(
     ),
 )
 
-private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, {}, {})
+private val previewActions = SpeakerActions({}, { _, _ -> }, {}, { _, _ -> }, {}, {})
 
 @Composable
 private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null, group: SpeakerGroup? = null) {

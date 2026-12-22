@@ -70,7 +70,12 @@ class SpeakerGroupTest {
     }
 
     private fun TestScope.toggle(speaker: SelectedSpeaker, playerId: String): Deferred<Result<Unit>> =
-        async { runCatching { speaker.toggleGroup(playerId) } }.also { runCurrent() }
+        press(speaker, speaker.group.value!!.leader.playerId, speaker.choice(playerId))
+
+    private fun TestScope.press(speaker: SelectedSpeaker, leaderId: String, choice: GroupChoice): Deferred<Result<Unit>> =
+        async { runCatching { speaker.toggleGroup(leaderId, choice) } }.also { runCurrent() }
+
+    private fun SelectedSpeaker.choice(playerId: String) = group.value!!.choices.single { it.player.playerId == playerId }
 
     private fun SelectedSpeaker.choices() = group.value?.choices.orEmpty().associate { it.player.playerId to it.membership }
 
@@ -120,7 +125,6 @@ class SpeakerGroupTest {
         assertEquals(mapOf("den" to OUT, "kitchen" to IN), speaker.choices())
         toggle(speaker, "den")
         toggle(speaker, "kitchen")
-        toggle(speaker, "living")
         assertEquals(
             listOf(
                 Triple("living", listOf("den"), emptyList()),
@@ -216,5 +220,41 @@ class SpeakerGroupTest {
     @Test fun aChoiceSaysWhetherItIsThisDevice() = runTest {
         val speaker = speaker(LIVING, KITCHEN, DEN.copy(private = true), ownId = "den")
         assertEquals(mapOf("den" to true, "kitchen" to false), speaker.group.value?.choices?.associate { it.player.playerId to it.isOwn })
+    }
+
+    @Test fun aRetryPressedAsTheLateConfirmationArrivesDoesNotUndoIt() = runTest {
+        val speaker = speaker(LIVING, KITCHEN)
+        val change = toggle(speaker, "kitchen")
+        advanceTimeBy(10_100); runCurrent()
+        assertIs<MaException>(change.await().exceptionOrNull())
+        val putBack = speaker.choice("kitchen")
+        assertEquals(OUT, putBack.membership)
+        update(LIVING_WITH_KITCHEN)
+        assertEquals(IN, speaker.choices()["kitchen"])
+        assertTrue(press(speaker, "living", putBack).await().isSuccess)
+        assertEquals(1, sent.size)
+        assertEquals(IN, speaker.choices()["kitchen"])
+    }
+
+    @Test fun aPressOnAnotherLeadersRowSendsNothing() = runTest {
+        val speaker = speaker(LIVING, KITCHEN, DEN)
+        val shown = speaker.choice("den")
+        speaker.select("kitchen"); runCurrent()
+        assertEquals(OUT, speaker.choices()["den"])
+        assertTrue(press(speaker, "living", shown).await().isSuccess)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun aSpeakerIsTakenOutOfAnotherGroup() = runTest {
+        val speaker = speaker(LIVING_WITH_KITCHEN, KITCHEN_ALONG, DEN, selected = "den")
+        assertEquals(SpeakerStatus.Grouped("Living Room"), speaker.choice("kitchen").status)
+        val change = toggle(speaker, "kitchen")
+        assertEquals(listOf(Triple("den", listOf("kitchen"), emptyList<String>())), changesSent())
+        update(LIVING)
+        assertEquals(JOINING, speaker.choices()["kitchen"])
+        update(KITCHEN_ALONG.copy(syncedTo = "den"))
+        update(DEN.copy(groupMembers = listOf("den", "kitchen")))
+        assertTrue(change.await().isSuccess)
+        assertEquals(IN, speaker.choices()["kitchen"])
     }
 }

@@ -205,4 +205,11 @@ class SpeakerGroupTest {
         update(LIVING_WITH_KITCHEN)
         assertEquals(mapOf("den" to OUT, "kitchen" to IN), speaker.choices())
     }
+
+    @Test fun anotherDevicesPrivatePlayerCannotLeadAGroupButThisDeviceCan() = runTest {
+        val speaker = speaker(LIVING.copy(private = true), KITCHEN)
+        assertNull(speaker.group.value)
+        speaker.setOwnPlayerId("living"); runCurrent()
+        assertEquals(mapOf("kitchen" to OUT), speaker.choices())
+    }
 }

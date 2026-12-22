@@ -43,25 +43,32 @@ class TonearmGeometryTest {
     }
 
     @Test
-    fun theArmParksInTheArmrest() {
-        val tube = armParts(ARM_REST_DEGREES).maxBy { part -> (part[1] - part[0]).getDistance() }
-        val from = (tube[0] + tube[3]) / 2f
-        val to = (tube[1] + tube[2]) / 2f
-        assertEquals(0f, distanceToSegment(armRestCentre, from, to), 1e-4f)
+    fun theParkedTubeFitsBetweenTheCradlesWallsAndNoOtherPartReachesTheArmrest() {
+        val (tube, others) = armParts(ARM_REST_DEGREES).let { parts ->
+            val longest = parts.maxBy { (it[1] - it[0]).getDistance() }
+            longest to parts - listOf(longest)
+        }
+        listOf(tube[0] to tube[1], tube[3] to tube[2]).forEach { (from, to) ->
+            assertTrue(distanceToSegment(armRestCentre, from, to) < CRADLE_HALF_WIDTH)
+        }
+        assertTrue(CRADLE_HALF_WIDTH < ARM_REST_RADIUS)
+        others.forEach { assertTrue(it.distanceTo(armRestCentre) > ARM_REST_RADIUS) }
     }
 
     @Test
-    fun thePartsBesideTheArmStandOnThePlinthClearOfThePlatterAndEachOther() {
-        val base = armPivot to ARM_BASE_RADIUS
-        val rest = armRestCentre to ARM_REST_RADIUS
-        val lever = cueLeverTip to CUE_LEVER_RADIUS
-        listOf(base, rest, lever).forEach { (centre, radius) ->
+    fun theBaseTheArmrestAndTheLeverStandOnThePlinthClearOfThePlatter() {
+        listOf(armPivot to ARM_BASE_RADIUS, armRestCentre to ARM_REST_RADIUS, cueLeverPivot to CUE_LEVER_RADIUS, cueLeverTip to CUE_LEVER_RADIUS).forEach { (centre, radius) ->
             assertTrue(plinth.holds(circle(centre, radius)), "$centre on the plinth")
             assertTrue((centre - platterCentre).getDistance() - radius > PLATTER_RADIUS, "$centre beside the platter")
         }
-        listOf(base to rest, rest to lever).forEach { (one, other) ->
-            assertTrue((one.first - other.first).getDistance() > one.second + other.second)
-        }
+    }
+
+    @Test
+    fun theLeverIsMountedOnTheBasesEdgeAndTheArmrestStandsClearOfBoth() {
+        val leverFromBase = (cueLeverPivot - armPivot).getDistance()
+        assertTrue(leverFromBase in ARM_BASE_RADIUS - CUE_LEVER_RADIUS..ARM_BASE_RADIUS + CUE_LEVER_RADIUS)
+        assertTrue((armRestCentre - armPivot).getDistance() > ARM_BASE_RADIUS + ARM_REST_RADIUS)
+        assertTrue(distanceToSegment(armRestCentre, cueLeverPivot, cueLeverTip) > ARM_REST_RADIUS + CUE_LEVER_RADIUS)
     }
 
     @Test

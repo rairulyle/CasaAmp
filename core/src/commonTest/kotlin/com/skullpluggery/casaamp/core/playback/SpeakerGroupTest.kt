@@ -196,4 +196,13 @@ class SpeakerGroupTest {
         assertIs<MaException>(change.await().exceptionOrNull())
         assertEquals(OUT, speaker.choices()["kitchen"])
     }
+
+    @Test fun noGroupWhileItsLeaderIsUnavailable() = runTest {
+        val speaker = speaker(LIVING_WITH_KITCHEN.copy(available = false), KITCHEN_ALONG, DEN)
+        assertNull(speaker.group.value)
+        speaker.select("kitchen"); runCurrent()
+        assertNull(speaker.group.value)
+        update(LIVING_WITH_KITCHEN)
+        assertEquals(mapOf("den" to OUT, "kitchen" to IN), speaker.choices())
+    }
 }

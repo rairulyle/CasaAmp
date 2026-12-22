@@ -212,15 +212,14 @@ class MaSessionAccountsTest {
 
     @Test fun anAccountRemovedWhileItIsBeingSwitchedToStaysRemoved() = runTest {
         val session = started(dev, guest, autoSignIn = false)
-        server.on("auth") { Reply.Silent }
-        val switch = async { session.use(guest.id) }
-        runCurrent()
-        val removal = async { session.remove(guest.id) }
-        runCurrent()
-        assertEquals(listOf("dev"), session.users)
-        assertIs<SignInResult.Failed>(switch.await())
-        removal.await()
+        server.on("auth") {
+            store.save(store.load().without(guest))
+            Reply.Ok(buildJsonObject { put("authenticated", true) })
+        }
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.use(guest.id))
         assertEquals(listOf(dev), store.load().accounts)
+        assertIs<SessionState.SignedOut>(session.state.value)
+        assertNull(session.accessToken())
     }
 
     @Test fun aRejectedTokenLeavesTheAccountListedAsSignedOut() = runTest {

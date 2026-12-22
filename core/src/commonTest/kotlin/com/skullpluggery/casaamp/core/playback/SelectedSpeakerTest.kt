@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.AudioProcessing
+import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.players.PlayersRepository
@@ -293,9 +294,19 @@ class SelectedSpeakerTest {
     @Test fun theArtistAndAlbumPagesComeFromTheQueueItem() = runTest {
         val speaker = speaker()
         val playing = speaker.nowPlaying.value!!
-        assertEquals("The Lanterns" to MediaType.ARTIST, playing.artistPage?.let { it.name to it.mediaType })
-        assertEquals("Midnight Avenue" to MediaType.ALBUM, playing.albumPage?.let { it.name to it.mediaType })
-        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace(Fixtures.CURRENT_ITEM, Fixtures.RADIO_ITEM))
+        assertEquals(
+            MediaItem(itemId = "5", provider = "library", name = "The Lanterns", uri = "library://artist/5", mediaType = MediaType.ARTIST),
+            playing.artistPage,
+        )
+        assertEquals(
+            MediaItem(itemId = "21", provider = "library", name = "Midnight Avenue", uri = "library://album/21", mediaType = MediaType.ALBUM),
+            playing.albumPage?.copy(image = null),
+        )
+        assertEquals(Fixtures.ALBUM_PROXY_ID, playing.albumPage?.image?.proxyId)
+        val radio = """{"item_id":"5","provider":"library","name":"Night Radio","uri":"library://radio/5","media_type":"radio","provider_mappings":[],"metadata":{}}"""
+        val radioItem = Fixtures.RADIO_ITEM.replace("\"media_item\":null", "\"media_item\":$radio")
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace(Fixtures.CURRENT_ITEM, radioItem))
+        assertEquals("Night Radio", speaker.nowPlaying.value?.title)
         assertNull(speaker.nowPlaying.value?.artistPage)
         assertNull(speaker.nowPlaying.value?.albumPage)
     }

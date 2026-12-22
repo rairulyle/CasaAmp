@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.playback
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
@@ -256,5 +257,51 @@ class SpeakerGroupTest {
         update(DEN.copy(groupMembers = listOf("den", "kitchen")))
         assertTrue(change.await().isSuccess)
         assertEquals(IN, speaker.choices()["kitchen"])
+    }
+
+    private suspend fun TestScope.replyToSetMembers() {
+        val id = server.received.last { it["command"]?.jsonPrimitive?.content == "players/cmd/set_members" }.getValue("message_id")
+        server.push("""{"message_id":$id,"result":null}""")
+        runCurrent()
+    }
+
+    @Test fun aChangeShownBeforeTheReplyIsDone() = runTest {
+        answer = Reply.Silent
+        val speaker = speaker(LIVING, KITCHEN)
+        val change = toggle(speaker, "kitchen")
+        update(LIVING_WITH_KITCHEN)
+        assertTrue(change.isCompleted)
+        assertTrue(change.await().isSuccess)
+        assertEquals(IN, speaker.choices()["kitchen"])
+    }
+
+    @Test fun theTenSecondsStartWithTheReply() = runTest {
+        answer = Reply.Silent
+        val speaker = speaker(LIVING, KITCHEN)
+        val change = toggle(speaker, "kitchen")
+        advanceTimeBy(29_000); replyToSetMembers()
+        advanceTimeBy(9_900); runCurrent()
+        assertEquals(JOINING, speaker.choices()["kitchen"])
+        advanceTimeBy(200); runCurrent()
+        assertIs<MaException>(change.await().exceptionOrNull())
+        assertEquals(OUT, speaker.choices()["kitchen"])
+    }
+
+    @Test fun aReplyThatNeverComesIsAnOrdinaryFailureWhileConnected() = runTest {
+        answer = Reply.Silent
+        val speaker = speaker(LIVING, KITCHEN)
+        val change = toggle(speaker, "kitchen")
+        advanceTimeBy(29_900); runCurrent()
+        assertEquals(JOINING, speaker.choices()["kitchen"])
+        advanceTimeBy(200); runCurrent()
+        assertIs<MaException>(change.await().exceptionOrNull())
+        assertEquals(OUT, speaker.choices()["kitchen"])
+    }
+
+    @Test fun aChangeWithoutAConnectionSaysSo() = runTest {
+        val speaker = speaker(LIVING, KITCHEN)
+        server.refuse = true
+        server.drop(); runCurrent()
+        assertIs<NotConnectedException>(toggle(speaker, "kitchen").await().exceptionOrNull())
     }
 }

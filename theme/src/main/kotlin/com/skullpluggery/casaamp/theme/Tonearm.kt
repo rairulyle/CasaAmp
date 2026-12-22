@@ -72,6 +72,7 @@ internal val armShadowOffset = Offset(0.01f, 0.018f)
 internal const val ARM_BASE_RADIUS = 0.088f
 internal val armRestCentre = armPivot + unit(ARM_REST_DEGREES) * 0.17f
 internal const val ARM_REST_RADIUS = 0.024f
+internal const val CRADLE_HALF_WIDTH = 0.0139f
 internal val cueLeverPivot = Offset(0.85f, 0.165f)
 internal val cueLeverTip = Offset(0.863f, 0.268f)
 internal const val CUE_LEVER_RADIUS = 0.013f
@@ -256,7 +257,7 @@ private fun DrawScope.drawArmRest(look: TurntableLook) {
     val h = size.height
     val centre = armRestCentre * h
     val r = ARM_REST_RADIUS * h
-    val inside = tube.bottom * ARM_UNIT * h + h * 0.0015f
+    val inside = CRADLE_HALF_WIDTH * h
     val wall = r * 0.3f
     val long = r * 1.1f
     val shadow = Offset(h * 0.004f, h * 0.007f)

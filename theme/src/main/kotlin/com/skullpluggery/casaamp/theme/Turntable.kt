@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -96,8 +95,6 @@ private fun Modifier.atCircle(centre: Offset, radius: Float) = layout { measurab
         placeable.place(IntOffset((centre.x * height - side / 2f).roundToInt(), (centre.y * height - side / 2f).roundToInt()))
     }
 }
-
-internal fun Rect.inHeights(height: Float) = Rect(left * height, top * height, right * height, bottom * height)
 
 private fun DrawScope.drawTurntableBase(look: TurntableLook) {
     drawPlinth(look)

@@ -37,6 +37,7 @@ import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.decodeList
+import com.skullpluggery.casaamp.core.playback.GroupChoice
 import com.skullpluggery.casaamp.core.playback.Membership
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
@@ -76,7 +77,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
@@ -233,8 +236,7 @@ class DevServerTest {
     fun groupingKitchenWithLivingRoom() = devTest {
         signIn()
         speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.LIVING_ROOM }
-        speaker.awaitMembership(DevWorld.KITCHEN, Membership.OUT)
-        speaker.toggleGroup(DevWorld.KITCHEN)
+        speaker.toggleGroup(DevWorld.LIVING_ROOM, speaker.awaitChoice(DevWorld.KITCHEN, Membership.OUT))
         val grouped = players.players.awaitFirst { list ->
             list.any { it.playerId == DevWorld.KITCHEN && it.syncedTo == DevWorld.LIVING_ROOM }
         }
@@ -242,8 +244,7 @@ class DevServerTest {
         val kitchen = grouped.single { it.playerId == DevWorld.KITCHEN }
         assertEquals(DevWorld.LIVING_ROOM, kitchen.activeSource)
         assertEquals(PlaybackState.PLAYING, kitchen.playbackState)
-        speaker.awaitMembership(DevWorld.KITCHEN, Membership.IN)
-        speaker.toggleGroup(DevWorld.KITCHEN)
+        speaker.toggleGroup(DevWorld.LIVING_ROOM, speaker.awaitChoice(DevWorld.KITCHEN, Membership.IN))
         val ungrouped = players.players.awaitFirst { list ->
             list.any { it.playerId == DevWorld.KITCHEN && it.syncedTo == null }
         }
@@ -1152,8 +1153,10 @@ class DevServerTest {
         fail("expected an error reply")
     }
 
-    private suspend fun SelectedSpeaker.awaitMembership(playerId: String, membership: Membership) =
-        group.awaitFirst { shown -> shown?.choices.orEmpty().any { it.player.playerId == playerId && it.membership == membership } }
+    private suspend fun SelectedSpeaker.awaitChoice(playerId: String, membership: Membership): GroupChoice =
+        group.map { shown -> shown?.choices.orEmpty().firstOrNull { it.player.playerId == playerId && it.membership == membership } }
+            .filterNotNull()
+            .first()
 
     private suspend fun PlayersRepository.awaitPlayer(playerId: String, predicate: (Player) -> Boolean): Player =
         players.awaitFirst { list -> list.any { it.playerId == playerId && predicate(it) } }.single { it.playerId == playerId }

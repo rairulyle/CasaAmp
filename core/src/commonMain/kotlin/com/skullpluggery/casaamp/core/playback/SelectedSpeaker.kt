@@ -266,15 +266,18 @@ class SelectedSpeaker(
         mutes.send(playerId, player.volumeMuted ?: false, Boolean::not) { players.setMuted(playerId, it) }
     }
 
-    /** Returns once the group shows the change; throws when the server refuses it or it does not show in time. */
-    suspend fun toggleGroup(playerId: String) {
-        val shown = group.value ?: return
-        val join = when (shown.choices.firstOrNull { it.player.playerId == playerId }?.membership) {
+    /** `leaderId` and `choice` are what the pressed row showed: a press on a row that has changed since does nothing.
+     *  Returns once the group shows the change; throws when the server refuses it or it does not show in time. */
+    suspend fun toggleGroup(leaderId: String, choice: GroupChoice) {
+        val playerId = choice.player.playerId
+        val join = when (choice.membership) {
             Membership.OUT -> true
             Membership.IN -> false
             else -> return
         }
-        grouping.change(shown.leader.playerId, playerId, join)
+        val now = group.value?.takeIf { it.leader.playerId == leaderId } ?: return
+        if (now.choices.none { it.player.playerId == playerId && it.membership == choice.membership }) return
+        grouping.change(leaderId, playerId, join)
     }
 
     /* Just after signing in or reconnecting the queues can still be on their way: the move waits for the one

@@ -488,7 +488,7 @@ class SelectedSpeakerTest {
         speaker.play("qi-1"); speaker.playNext("qi-1"); speaker.move("qi-1", 1); speaker.remove("qi-1")
         speaker.clearQueue()
         speaker.changeVolume("office", 5); speaker.toggleMuted("office")
-        speaker.toggleGroup("office"); speaker.moveQueueTo("office")
+        speaker.moveQueueTo("office")
         assertNull(speaker.group.value)
         assertEquals(emptyList(), sent.toList())
     }

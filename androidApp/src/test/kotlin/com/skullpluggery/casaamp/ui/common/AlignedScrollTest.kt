@@ -45,11 +45,24 @@ class AlignedScrollTest {
         assertEquals(160f, distance(offset = 50f, extent = 600f, 50f to 600f))
     }
 
-    /* The first row with the hero's lead above it, its card lower in it: at rest focus on it moves nothing, and
-       coming back to it from the second row brings the lead back whole. */
+    private fun pinned(offset: Float, extent: Float, vararg items: Pair<Float, Float>) =
+        pinnedScrollDistance(offset, extent, ROOM, Spans().apply { items.forEach { (start, size) -> add(start, size) } })
+
     @Test
-    fun aFirstRowWithALeadStaysPutAndComesBackWithItsLead() {
-        assertEquals(0f, distance(offset = 210f, extent = 100f, 10f to 350f, 376f to 150f))
-        assertEquals(-366f, distance(offset = -156f, extent = 100f, -356f to 350f, 10f to 150f))
+    fun aPinnedRowGoesToTheTopEvenWhenItAlreadyShows() {
+        assertEquals(0f, pinned(offset = 10f, extent = 64f, 10f to 64f, 82f to 64f))
+        assertEquals(72f, pinned(offset = 82f, extent = 64f, 10f to 64f, 82f to 64f))
+    }
+
+    /* The rect is a card's artwork, below its shelf's title and above its label. */
+    @Test
+    fun aPinnedCardBringsItsWholeRowToTheTopFromEitherSide() {
+        assertEquals(260f, pinned(offset = 310f, extent = 160f, 10f to 250f, 270f to 250f))
+        assertEquals(-260f, pinned(offset = -210f, extent = 160f, -250f to 250f, 10f to 250f))
+    }
+
+    @Test
+    fun aRowTallerThanTheViewIsPinnedByItsStartToo() {
+        assertEquals(20f, pinned(offset = 100f, extent = 60f, 30f to CONTAINER + 100f))
     }
 }

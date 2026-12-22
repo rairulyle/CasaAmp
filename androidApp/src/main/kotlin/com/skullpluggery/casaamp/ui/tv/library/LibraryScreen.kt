@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -38,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -48,8 +46,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -67,7 +63,6 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FocusMemory
 import com.skullpluggery.casaamp.ui.common.LibraryTab
-import com.skullpluggery.casaamp.ui.common.LocalContentScroll
 import com.skullpluggery.casaamp.ui.common.MediaCard
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
@@ -87,11 +82,11 @@ import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
-import com.skullpluggery.casaamp.ui.tv.frame.CollapsingHeroText
+import com.skullpluggery.casaamp.ui.tv.frame.HeroText
+import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
-import com.skullpluggery.casaamp.ui.tv.frame.heroHeights
+import com.skullpluggery.casaamp.ui.tv.frame.heroTextHeight
 import kotlinx.coroutines.flow.first
-import kotlin.math.roundToInt
 
 private const val COLUMNS = 6
 private const val LOAD_MORE_ROWS = 2
@@ -99,9 +94,6 @@ private const val LOAD_AHEAD = LOAD_MORE_ROWS * COLUMNS
 private const val FOOTER_KEY = "footer"
 private const val SKELETON_GRID_ROWS = 2
 private val tabsHeight = 56.dp
-
-/* How much of the tabs' row under its pills lies over the scrolled list's top edge: the pills stop just above it. */
-private val tabsOverlap = 8.dp
 
 private val LibraryKind.label: Int
     @StringRes get() = when (this) {
@@ -139,47 +131,36 @@ fun LibraryScreen(
     val contentFocus = remember { FocusRequester() }
     val tabStates = rememberSaveableStateHolder()
     val hero = LocalHero.current
-    val scroll = LocalContentScroll.current
-    val heights = heroHeights()
-    val lead = heights.expanded + tabsHeight - heights.compact
-    val leadPx = with(LocalDensity.current) { lead.roundToPx() }
-    val scrolled = { (1 - (scroll?.target?.leadShown ?: 1f)) * leadPx }
-    Box(
+    val heroHeight = heroTextHeight(LocalFrame.current.barHeight)
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .focusRestorer(if (lastArea == LibraryArea.Content && !entersFirstRow()) contentFocus else tabsFocus)
             .focusGroup(),
     ) {
+        HeroText(hero = hero(), height = heroHeight, nameLines = 1)
         LibraryTabs(
             selected = tab.kind,
             contentFocusable = tab.page.items.isNotEmpty() || tab.page.failed,
-            contentFocus = contentFocus,
             onSelect = onSelect,
             onOpen = onOpen,
-            /* They move up with the first row, then stay above the scrolled list. */
-            modifier = Modifier
-                .offset { IntOffset(0, maxOf(heights.expanded.toPx() - scrolled(), (heights.compact - tabsHeight + tabsOverlap).toPx()).roundToInt()) }
-                .onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Tabs }
-                .focusRequester(tabsFocus),
+            modifier = Modifier.onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Tabs }.focusRequester(tabsFocus),
         )
-        /* The list's own top edge is where rows rest once scrolled, and it never moves: at the top its first row
-           stands lower by the lead, which scrolls away with it. */
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(top = heights.compact)
+                .weight(1f)
+                .fillMaxWidth()
                 .onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Content }
                 .focusRequester(contentFocus)
                 .focusGroup(),
         ) {
             tabStates.SaveableStateProvider(tab.kind.name) {
-                TabContent(tab, baseUrl, lead, onLoadMore, onItem, trackActions) {
+                TabContent(tab, baseUrl, onLoadMore, onItem, trackActions) {
                     tabsFocus.tryRequestFocus()
                     onLoadMore()
                 }
             }
         }
-        CollapsingHeroText(hero = hero(), heights = heights, scrolled = scrolled, nameLines = 1, singleLine = true)
     }
 }
 
@@ -187,7 +168,6 @@ fun LibraryScreen(
 private fun LibraryTabs(
     selected: LibraryKind,
     contentFocusable: Boolean,
-    contentFocus: FocusRequester,
     onSelect: (LibraryKind) -> Unit,
     onOpen: (LibraryKind) -> Unit,
     modifier: Modifier,
@@ -211,9 +191,7 @@ private fun LibraryTabs(
                     onOpen(kind)
                     if (contentFocusable) focusManager.moveFocus(FocusDirection.Down)
                 },
-                /* The list reaches up behind the tabs, so by position alone it is not below them. */
                 modifier = Modifier
-                    .focusProperties { down = contentFocus }
                     .onFocusChanged { if (it.isFocused) onSelect(kind) }
                     .then(if (kind == selected) Modifier.focusRequester(selectedFocus) else Modifier),
             )
@@ -225,7 +203,6 @@ private fun LibraryTabs(
 private fun TabContent(
     tab: LibraryTab,
     baseUrl: String,
-    lead: Dp,
     onLoadMore: () -> Unit,
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
@@ -235,20 +212,16 @@ private fun TabContent(
     when {
         page.items.isNotEmpty() ->
             if (tab.kind == LibraryKind.TRACKS) {
-                TrackList(page, baseUrl, lead, onLoadMore, onItem, trackActions)
+                TrackList(page, baseUrl, onLoadMore, onItem, trackActions)
             } else {
-                CardGrid(page, baseUrl, lead, onLoadMore, onItem)
+                CardGrid(page, baseUrl, onLoadMore, onItem)
             }
-        else -> Box(modifier = Modifier.fillMaxSize().padding(top = lead)) {
-            when {
-                page.failed -> ScreenMessage(stringResource(R.string.library_failed)) {
-                    CasaPill(text = stringResource(R.string.action_retry), onClick = onRetryFirstPage)
-                }
-                page.endReached -> ScreenMessage(stringResource(tab.kind.empty))
-                tab.kind == LibraryKind.TRACKS -> SkeletonTrackRows(modifier = Modifier.padding(CasaSpace.control))
-                else -> SkeletonGrid()
-            }
+        page.failed -> ScreenMessage(stringResource(R.string.library_failed)) {
+            CasaPill(text = stringResource(R.string.action_retry), onClick = onRetryFirstPage)
         }
+        page.endReached -> ScreenMessage(stringResource(tab.kind.empty))
+        tab.kind == LibraryKind.TRACKS -> SkeletonTrackRows(modifier = Modifier.padding(CasaSpace.control))
+        else -> SkeletonGrid()
     }
 }
 
@@ -313,12 +286,12 @@ private fun rememberPagedItems(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, lead: Dp, onLoadMore: () -> Unit, onItem: (MediaItem) -> Unit) {
+private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMore: () -> Unit, onItem: (MediaItem) -> Unit) {
     val state = rememberLazyGridState()
     val paged = rememberPagedItems(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, onItem, onLoadMore)
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
-    ReportScroll(state, with(LocalDensity.current) { lead.roundToPx() })
-    AlignedScrolling(state, lead) { endRoom ->
+    ReportScroll(state)
+    AlignedScrolling(state, pinned = true) { endRoom ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
             state = state,
@@ -328,7 +301,7 @@ private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, lead: Dp
                 .then(paged.list()),
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
-                top = lead + ScrollRoom,
+                top = ScrollRoom,
                 end = CasaSpace.control,
                 bottom = endRoom(with(LocalDensity.current) { rowHeight.toDp() }),
             ),
@@ -356,15 +329,14 @@ private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, lead: Dp
 private fun TrackList(
     page: PagedList.State<MediaItem>,
     baseUrl: String,
-    lead: Dp,
     onLoadMore: () -> Unit,
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
 ) {
     val state = rememberLazyListState()
     val paged = rememberPagedItems(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, onItem, onLoadMore)
-    ReportScroll(state, with(LocalDensity.current) { lead.roundToPx() })
-    AlignedScrolling(state, lead) { endRoom ->
+    ReportScroll(state)
+    AlignedScrolling(state, pinned = true) { endRoom ->
         LazyColumn(
             state = state,
             modifier = Modifier
@@ -373,7 +345,7 @@ private fun TrackList(
                 .then(paged.list()),
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
-                top = lead + ScrollRoom,
+                top = ScrollRoom,
                 end = CasaSpace.control,
                 bottom = endRoom(ExpandableRowHeight),
             ),

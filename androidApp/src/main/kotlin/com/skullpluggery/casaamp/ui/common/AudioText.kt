@@ -11,6 +11,7 @@ import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.CrossfadeMode
+import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.DspFilterType
 import com.skullpluggery.casaamp.core.model.DspState
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -21,7 +22,6 @@ import com.skullpluggery.casaamp.core.providers.ProviderNames
 import java.util.Locale
 import kotlin.math.abs
 
-private const val SEPARATOR = " · "
 private const val HZ_PER_KHZ = 1000.0
 private const val MINUS = '\u2212'
 
@@ -56,7 +56,7 @@ fun formatText(parts: FormatParts, s: Strings, codec: Boolean = true): String = 
     parts.bitDepth?.let { s.get(if (parts.isFloat) R.string.audio_bits_float else R.string.audio_bits, it) },
     parts.sampleRate?.let { s.get(R.string.audio_khz, kiloHertz(it)) },
     parts.bitRate?.let { s.get(R.string.audio_kbps, it) },
-).joinToString(SEPARATOR)
+).joinToString(DETAIL_SEPARATOR)
 
 /* SHORT leaves out the codec, as the badge already says what kind of format it is; NONE leaves the format out. */
 enum class FormatLevel { FULL, SHORT, NONE }

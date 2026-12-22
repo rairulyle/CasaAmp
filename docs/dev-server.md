@@ -10,7 +10,7 @@ A fake Music Assistant 2.10.16 server for checks on the emulator, so browsing, p
 
 - Serves `http://127.0.0.1:8095`, bound to loopback only. The emulator reaches it as `http://10.0.2.2:8095`; enter that address on the sign-in screen.
 - To sign in from another device on the emulator (the code on Connect), the browser on this computer and the app must use the same server address, so the emulator reaches the dev server at the computer's loopback address instead: `adb -s emulator-5554 reverse tcp:8095 tcp:8095`, then enter `http://127.0.0.1:8095` on Connect. Remove it afterwards with `adb -s emulator-5554 reverse --remove tcp:8095`.
-- Sign in with username `demo`, password `demo`. These are fixed test values, not secrets.
+- Sign in with username `demo`, password `demo` ("Demo Listener", no avatar, sees every speaker), or `guest`, `guest` ("Marlo Quist", with an avatar the dev server serves, sees only Bedroom and Kitchen through its `player_filter`), so switching accounts shows other speakers and other music. These are fixed test values, not secrets.
 - `CASAAMP_DEV_PORT=9000` picks another port.
 - A second copy can run at the same time on another port, for checking an address change: start `CASAAMP_DEV_PORT=8096 ./gradlew :core:devServer` in a second terminal while the first runs, then change the address in Settings from `http://10.0.2.2:8095` to `http://10.0.2.2:8096`. Both copies accept every token either one issued (with the same token epoch), so the change succeeds without signing in again; stopping the second copy before the check gives the "unreachable" case.
 - `CASAAMP_DEV_BIG_QUEUE=1` gives Kitchen a 1,200-item queue (the start of the 1,300-track playlist, stopped at item 641) for paging checks.

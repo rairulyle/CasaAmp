@@ -402,12 +402,15 @@ private fun SignedInNavigation(
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
             entry<Destination.Accounts> {
+                /* The entry is still there while it fades out: a second press then must not close the screen under it. */
+                val open = backStack.lastOrNull() == Destination.Accounts
                 val close = {
-                    accounts.closed()
-                    backStack.removeLastOrNull()
-                    Unit
+                    if (backStack.lastOrNull() == Destination.Accounts) {
+                        accounts.closed()
+                        backStack.removeLastOrNull()
+                    }
                 }
-                BackHandler(onBack = close)
+                BackHandler(enabled = open, onBack = close)
                 AccountsRoute(accounts, onClose = close)
             }
             entry<Destination.NowPlaying> {

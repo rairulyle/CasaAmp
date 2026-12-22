@@ -13,6 +13,7 @@ import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.StreamDetails
+import com.skullpluggery.casaamp.core.model.detailsLine
 
 /* Only what the UI reads, so StateFlow equality filters out events that change nothing shown. */
 data class NowPlaying(
@@ -37,7 +38,7 @@ data class NowPlaying(
     val artistPage: MediaItem?,
     val albumPage: MediaItem?,
 ) {
-    val subtitle: String get() = listOf(artist, album).filter { it.isNotEmpty() }.joinToString(" · ")
+    val subtitle: String get() = detailsLine(artist, album)
 
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
 }

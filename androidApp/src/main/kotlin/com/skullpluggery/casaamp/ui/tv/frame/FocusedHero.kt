@@ -24,6 +24,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
@@ -73,7 +74,7 @@ private fun kindOf(type: MediaType?): Int? = when (type) {
 
 @Composable
 private fun detailsLine(details: HeroDetails): String =
-    (listOfNotNull(kindOf(details.kind)?.let { stringResource(it) }) + details.parts).joinToString(" · ")
+    (listOfNotNull(kindOf(details.kind)?.let { stringResource(it) }) + details.parts).joinToString(DETAIL_SEPARATOR)
 
 /* The hero's name and details, at the top left where the hero's image has faded out completely, so the text
    sits on the backdrop alone and keeps the backdrop's contrast. `height` is the block's whole height; the text

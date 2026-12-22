@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.releaseKindOf
+import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.MediaItem
 
 private const val SECONDS_PER_HOUR = 3600
@@ -17,7 +18,6 @@ fun formatTime(seconds: Double): String {
     return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$secs" else "$minutes:$secs"
 }
 
-private const val META_SEPARATOR = " · "
 
 private fun trackSummary(tracks: List<MediaItem>?, trackCount: (Int) -> String): List<String> {
     if (tracks.isNullOrEmpty()) return emptyList()
@@ -25,13 +25,12 @@ private fun trackSummary(tracks: List<MediaItem>?, trackCount: (Int) -> String):
     return listOfNotNull(trackCount(tracks.size), total.takeIf { it > 0 }?.let { formatTime(it.toDouble()) })
 }
 
-/* The album's artist stands before this line, as a link. */
 fun albumMetaLine(album: MediaItem, tracks: List<MediaItem>?, trackCount: (Int) -> String): String =
     (listOfNotNull(album.year?.toString()) + trackSummary(tracks, trackCount))
-        .joinToString(META_SEPARATOR)
+        .joinToString(DETAIL_SEPARATOR)
 
 fun playlistMetaLine(tracks: List<MediaItem>?, trackCount: (Int) -> String): String =
-    trackSummary(tracks, trackCount).joinToString(META_SEPARATOR)
+    trackSummary(tracks, trackCount).joinToString(DETAIL_SEPARATOR)
 
 fun artistMetaLine(albums: List<MediaItem>?, albumCount: (Int) -> String): String =
     albums?.size?.takeIf { it > 0 }?.let(albumCount).orEmpty()
@@ -59,4 +58,4 @@ fun albumKindOf(albumType: String?): Int = when (releaseKindOf(albumType)) {
 }
 
 fun releaseCardLine(release: MediaItem, name: (Int) -> String): String =
-    listOfNotNull(foldedTypeOf(release.albumType)?.let(name), release.year?.toString()).joinToString(META_SEPARATOR)
+    listOfNotNull(foldedTypeOf(release.albumType)?.let(name), release.year?.toString()).joinToString(DETAIL_SEPARATOR)

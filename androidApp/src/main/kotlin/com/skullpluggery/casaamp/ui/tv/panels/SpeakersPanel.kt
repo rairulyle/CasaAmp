@@ -299,7 +299,7 @@ private fun GroupChoiceCard(choice: GroupChoice, onToggle: () -> Unit, modifier:
                 },
                 modifier = Modifier.size(speakerIconSize),
             )
-            SpeakerLabels(name = player.name, status = membershipText(choice), available = player.available, isOwn = false)
+            SpeakerLabels(name = player.name, status = membershipText(choice), available = player.available, isOwn = choice.isOwn)
         }
     }
 }
@@ -626,7 +626,7 @@ private fun SpeakersPanelGroupedPreview() = SpeakersPanelPreview(
     speakers = previewSpeakers.drop(1),
     group = SpeakerGroup(
         leader = previewSpeakers[2].player,
-        choices = listOf(Membership.OUT, Membership.IN).zip(previewSpeakers) { membership, row -> GroupChoice(row.player, membership, row.status) },
+        choices = listOf(Membership.OUT, Membership.IN).zip(previewSpeakers) { membership, row -> GroupChoice(row.player, membership, row.status, row.isOwn) },
     ),
 )
 

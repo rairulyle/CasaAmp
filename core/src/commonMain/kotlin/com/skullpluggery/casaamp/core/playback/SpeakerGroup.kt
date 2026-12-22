@@ -22,7 +22,7 @@ private val confirmWait = 10.seconds
 /** `FIXED` is a member that Music Assistant does not let leave. */
 enum class Membership { OUT, JOINING, IN, LEAVING, FIXED }
 
-data class GroupChoice(val player: Player, val membership: Membership, val status: SpeakerStatus)
+data class GroupChoice(val player: Player, val membership: Membership, val status: SpeakerStatus, val isOwn: Boolean)
 
 /** The speakers that play, or could play, together with `leader`: the selected speaker, or the one it plays along with. */
 data class SpeakerGroup(val leader: Player, val choices: List<GroupChoice>)
@@ -65,7 +65,7 @@ internal fun speakerGroupOf(
             offered -> Membership.OUT
             else -> return@mapNotNull null
         }
-        GroupChoice(player, membership, statusOf(player, all))
+        GroupChoice(player, membership, statusOf(player, all), isOwn = player.playerId == ownId)
     }
     return SpeakerGroup(leader, choices).takeIf { choices.isNotEmpty() }
 }

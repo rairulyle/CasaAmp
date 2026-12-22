@@ -96,12 +96,7 @@ class ConnectViewModel(
     init {
         applyPrefill()
         viewModelScope.launch {
-            session.state
-                .map { it is SessionState.SignedOut }
-                .distinctUntilChanged()
-                .drop(1)
-                .filter { it }
-                .collect { applyPrefill() }
+            session.state.drop(1).filter { it is SessionState.SignedOut }.collect { applyPrefill() }
         }
         /* The one place that decides whether the sign-in page may run: a checked server on Connect, the app in
            front, signed out and no sign-in under way. Every start, a retry after a failed hand-over included,
@@ -121,6 +116,12 @@ class ConnectViewModel(
                 .filter { it != submitted }
                 .collect { _ui.update { it.copy(error = null) } }
         }
+    }
+
+    /** Going back to the accounts drops what was typed, so the next visit starts from its own prefill. */
+    fun discard() {
+        applyPrefill()
+        _ui.update { it.copy(error = null) }
     }
 
     private fun applyPrefill() {

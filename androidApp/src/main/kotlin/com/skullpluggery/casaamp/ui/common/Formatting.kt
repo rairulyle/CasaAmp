@@ -25,8 +25,9 @@ private fun trackSummary(tracks: List<MediaItem>?, trackCount: (Int) -> String):
     return listOfNotNull(trackCount(tracks.size), total.takeIf { it > 0 }?.let { formatTime(it.toDouble()) })
 }
 
+/* The album's artist stands before this line, as a link. */
 fun albumMetaLine(album: MediaItem, tracks: List<MediaItem>?, trackCount: (Int) -> String): String =
-    (listOfNotNull(album.artistNames.ifEmpty { null }, album.year?.toString()) + trackSummary(tracks, trackCount))
+    (listOfNotNull(album.year?.toString()) + trackSummary(tracks, trackCount))
         .joinToString(META_SEPARATOR)
 
 fun playlistMetaLine(tracks: List<MediaItem>?, trackCount: (Int) -> String): String =

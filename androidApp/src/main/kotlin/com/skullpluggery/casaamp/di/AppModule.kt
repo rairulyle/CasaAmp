@@ -45,6 +45,7 @@ import com.skullpluggery.casaamp.playback.playbackLog
 import com.skullpluggery.casaamp.playback.saveSpeakerName
 import com.skullpluggery.casaamp.playback.sendspinPlayerFactory
 import com.skullpluggery.casaamp.playback.speakerName
+import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AudioPathViewModel
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HeroViewModel
@@ -220,6 +221,7 @@ val appModule = module {
     }
     viewModelOf(::PlaybackViewModel)
     viewModelOf(::HeroViewModel)
+    viewModelOf(::AccountsViewModel)
     viewModel { AudioPathViewModel(get<SelectedSpeaker>(), get<LocalSpeaker>(), get<ProvidersRepository>()) }
     viewModel {
         LyricsViewModel(

@@ -9,6 +9,7 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.serviceLoaderEnabled
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -40,7 +41,7 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
             androidContext(this@CasaAmpApp)
             modules(appModule)
         }
-        get<MaSession>().start()
+        get<MaSession>().start(autoSignIn = get<Preferences>().autoSignIn.value)
         val scope = get<CoroutineScope>()
         val speaker = get<LocalSpeaker>()
         val selected = get<SelectedSpeaker>()

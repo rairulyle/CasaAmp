@@ -67,6 +67,13 @@ class TextShadeTest {
     }
 
     @Test
+    fun theShadeRisesWithTextThatStartsHigherAndNeverSinks() {
+        assertEquals(shadeStart(TEXT_TOP) - 0.1f, shadeStart(TEXT_TOP - 0.1f), 1e-6f)
+        assertEquals(shadeStart(TEXT_TOP), shadeStart(1f))
+        assertEquals(0f, shadeStart(0f))
+    }
+
+    @Test
     fun theLeftAndTheCentredTitleReadTheirOwnPartOfTheCover() {
         val look = ArtworkLook(textLuminance = 0f, centredTextLuminance = 1f, palette = artworkPalette(0xFF336699.toInt()))
         val loaded = ArtworkStatus.Loaded(look)

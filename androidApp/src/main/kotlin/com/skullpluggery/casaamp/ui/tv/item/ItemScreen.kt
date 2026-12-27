@@ -266,7 +266,7 @@ private fun LazyListScope.releasesSections(
         Loadable.Failed -> item(key = RELEASES_STATE_KEY, contentType = "failed") {
             Column(modifier = sectionModifier(RELEASES_STATE_KEY)) {
                 SectionTitle(stringResource(R.string.item_albums))
-                SectionMessage(stringResource(R.string.item_albums_failed), onRetry = onRetry)
+                SectionMessage(stringResource(R.string.item_albums_failed), modifier = inFrame, onRetry = onRetry)
             }
         }
         is Loadable.Ready -> releases.value.forEachIndexed { index, section ->

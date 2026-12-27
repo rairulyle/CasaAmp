@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.model.AudioFidelity
 import com.skullpluggery.casaamp.core.model.AudioFormat
@@ -55,7 +56,7 @@ class AudioPathViewModelTest {
     @Test fun anotherSpeakerGetsTheServersPathAndTier() = runTest {
         val model = viewModel()
         assertEquals(QualityTier.HI_RES, model.line.value?.tier)
-        assertEquals(100, model.path.value?.score)
+        assertEquals(PathVerdict.BIT_PERFECT, model.path.value?.verdict)
         assertFalse(model.path.value!!.onThisDevice)
     }
 

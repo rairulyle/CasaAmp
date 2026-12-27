@@ -46,6 +46,8 @@
     <string name="home_failed">Couldn\'t load your music.</string>
     <string name="search_placeholder">Artists, albums, tracks, playlists, radio</string>
     <string name="search_hint">Find music in your library and your music services.</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_recent_clear">Clear</string>
     <string name="search_nothing_found">No matches for “%1$s”.</string>
     <string name="search_failed">Couldn\'t search right now.</string>
     <string name="search_artists">Artists</string>

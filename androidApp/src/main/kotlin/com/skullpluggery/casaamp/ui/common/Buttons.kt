@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceColors
@@ -96,7 +97,7 @@ fun CasaPill(
                     modifier = Modifier.size(pillIconSize),
                 )
             }
-            Text(text = text, style = style, color = textColor ?: Color.Unspecified, maxLines = 1)
+            Text(text = text, style = style, color = textColor ?: Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

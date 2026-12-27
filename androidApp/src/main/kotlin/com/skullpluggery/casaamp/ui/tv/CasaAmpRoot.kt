@@ -593,12 +593,19 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
     val viewModel = koinViewModel<SearchViewModel>()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val shown by viewModel.shown.collectAsStateWithLifecycle()
+    val recent by viewModel.recent.collectAsStateWithLifecycle()
     SearchScreen(
         query = viewModel.query,
         results = results,
         shown = shown,
+        recent = recent,
         baseUrl = rememberBaseUrl(),
-        onItem = { item -> openOrPlay(item, playback, onNavigate) },
+        onItem = { item ->
+            viewModel.resultOpened()
+            openOrPlay(item, playback, onNavigate)
+        },
+        onRecent = viewModel::searchFor,
+        onClearRecent = viewModel::clearRecent,
         onSearchNow = viewModel::searchNow,
         onRetry = viewModel::retry,
     )

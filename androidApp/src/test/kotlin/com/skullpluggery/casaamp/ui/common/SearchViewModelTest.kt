@@ -47,6 +47,7 @@ class SearchViewModelTest {
     private val calls = mutableListOf<String>()
     private var answer: suspend (String) -> SearchResults = { resultsFor(it) }
     private val session = MutableStateFlow<SessionState>(ready(1))
+    private val recent = MutableStateFlow(emptyList<String>())
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -59,6 +60,9 @@ class SearchViewModelTest {
             calls += query
             answer(query)
         },
+        recentSearches = recent,
+        remember = { recent.value = listOf(it) + recent.value },
+        forgetAll = { recent.value = emptyList() },
         sessionState = session,
     ).also { runCurrent() }
 
@@ -272,5 +276,45 @@ class SearchViewModelTest {
         type(viewModel, "l")
         advanceUntilIdle()
         assertNull(viewModel.shown.value)
+    }
+
+    @Test
+    fun onlyASearchThatWasMeantIsRemembered() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        type(viewModel, "lan")
+        advanceUntilIdle()
+        assertEquals(emptyList(), viewModel.recent.value)
+
+        viewModel.resultOpened()
+        runCurrent()
+        assertEquals(listOf("lan"), viewModel.recent.value)
+
+        type(viewModel, "lantern")
+        viewModel.searchNow()
+        advanceUntilIdle()
+        assertEquals(listOf("lantern", "lan"), viewModel.recent.value)
+
+        answer = { SearchResults(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()) }
+        type(viewModel, "zzyzx")
+        viewModel.searchNow()
+        advanceUntilIdle()
+        assertEquals(listOf("lantern", "lan"), viewModel.recent.value)
+
+        viewModel.clearRecent()
+        runCurrent()
+        assertEquals(emptyList(), viewModel.recent.value)
+    }
+
+    @Test
+    fun aRecentSearchRunsAtOnceAndOnlyOnce() = runTest(dispatcher) {
+        recent.value = listOf("lan")
+        val viewModel = viewModel()
+        viewModel.searchFor("lan")
+        runCurrent()
+        assertEquals(answered("lan"), viewModel.results.value)
+        assertEquals("lan", viewModel.query.text.toString())
+        Snapshot.sendApplyNotifications()
+        advanceUntilIdle()
+        assertEquals(listOf("lan"), calls)
     }
 }

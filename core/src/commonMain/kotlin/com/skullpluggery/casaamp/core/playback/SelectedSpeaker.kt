@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.playback
 
 import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.QUEUE_EMPTY
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
@@ -57,9 +58,6 @@ private val ownPlayerWait = 8.seconds
 private val queueWait = 5.seconds
 
 private const val END_OF_TRACK_VERSION = "2.11.0"
-
-/* Music Assistant's QueueEmpty. */
-private const val QUEUE_EMPTY = 8
 
 private data class PickInputs(
     val listed: List<Player>,

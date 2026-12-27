@@ -3,6 +3,8 @@ package com.skullpluggery.casaamp.core.playback
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.PLAYER_COMMAND_FAILED
+import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -26,9 +28,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
 private const val SET_MEMBERS = "set_members"
-
-/* Music Assistant's PlayerCommandFailed. */
-private const val PLAYER_COMMAND_FAILED = 11
 
 private val confirmWait = 10.seconds
 
@@ -129,10 +128,7 @@ internal class Grouping(private val players: PlayersRepository, private val sess
         val all = players.players.value
         val player = all.firstOrNull { it.playerId == playerId } ?: return
         if (!player.hasSleepTimer || !player.playsAlone(all)) return
-        try {
-            players.setSleepTimer(playerId, SleepTimer.Off)
-        } catch (_: MaException) {
-        }
+        attempt { players.setSleepTimer(playerId, SleepTimer.Off) }
     }
 
     private fun Player.playsAlone(all: List<Player>) = groupLeaderOf(this, all).playerId == playerId

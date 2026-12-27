@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.library
 
+import com.skullpluggery.casaamp.core.api.INVALID_DATA
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.maJson
@@ -65,8 +66,6 @@ private data class RecommendationFolder(
     val subtitle: String? = null,
     @SerialName("enabled_by_default") val enabledByDefault: Boolean = true,
 )
-
-private const val INVALID_DATA = 3
 
 /* From 2.11 the server cuts the lists of an artist, album or playlist at 500 unless asked for 0, which means all.
    Before that they took no limit and ignore one. */

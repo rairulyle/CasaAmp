@@ -52,7 +52,7 @@ data class NowPlaying(
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
 }
 
-data class PlayingStream(val details: StreamDetails, val speakerId: String, val leaderId: String)
+data class PlayingStream(val details: StreamDetails, val speakerId: String, val leaderId: String, val queueId: String)
 
 /* A speaker and what it plays: its group leader's queue, while that queue is the leader's source.
    Transport commands go to the queue only while it also has a current item. */
@@ -105,6 +105,6 @@ private val MediaItem.identity: MediaItem
     get() = MediaItem(itemId = itemId, provider = provider, name = name, uri = uri, mediaType = mediaType, providerMappings = providerMappings)
 
 internal fun playingStreamOf(source: PlaybackSource): PlayingStream? =
-    source.transportQueue?.currentItem?.streamDetails?.let {
-        PlayingStream(it, source.player.playerId, source.leader.playerId)
+    source.transportQueue?.let { queue ->
+        queue.currentItem?.streamDetails?.let { PlayingStream(it, source.player.playerId, source.leader.playerId, queue.queueId) }
     }

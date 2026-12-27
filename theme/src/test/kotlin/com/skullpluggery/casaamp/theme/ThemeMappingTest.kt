@@ -89,6 +89,7 @@ class ThemeMappingTest {
     fun shapesMapFromDp() {
         val shapes = casaShapes(ThemeShapes(cardDp = 8, artDp = 16, panelDp = 24))
         assertEquals(RoundedCornerShape(8.dp), shapes.card)
+        assertEquals(RoundedCornerShape(4.dp), shapes.thumb)
         assertEquals(RoundedCornerShape(16.dp), shapes.art)
         assertEquals(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp), shapes.panel)
         assertEquals(CircleShape, shapes.pill)

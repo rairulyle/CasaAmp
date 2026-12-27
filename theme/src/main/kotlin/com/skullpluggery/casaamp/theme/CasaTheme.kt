@@ -17,13 +17,17 @@ import com.skullpluggery.casaamp.core.theme.Themes
 @Immutable
 class CasaShapes internal constructor(
     val card: RoundedCornerShape,
+    val thumb: RoundedCornerShape,
     val art: RoundedCornerShape,
     val panel: RoundedCornerShape,
     val pill: RoundedCornerShape,
 )
 
+/* `thumb` is for the small artwork inside a row or the compact player: half the row's corner, so the two curves run
+   parallel, and a cover that small keeps its corners. */
 internal fun casaShapes(shapes: ThemeShapes) = CasaShapes(
     card = RoundedCornerShape(shapes.cardDp.dp),
+    thumb = RoundedCornerShape((shapes.cardDp / 2).dp),
     art = RoundedCornerShape(shapes.artDp.dp),
     panel = RoundedCornerShape(topStart = shapes.panelDp.dp, bottomStart = shapes.panelDp.dp),
     pill = CircleShape,

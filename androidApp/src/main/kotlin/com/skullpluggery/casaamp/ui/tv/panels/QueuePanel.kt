@@ -377,7 +377,7 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(url = artUrl, modifier = Modifier.size(artSize), shape = CasaTheme.shapes.card)
+        Artwork(url = artUrl, modifier = Modifier.size(artSize), shape = CasaTheme.shapes.thumb)
         RowText(
             line = quality,
             focused = focused,

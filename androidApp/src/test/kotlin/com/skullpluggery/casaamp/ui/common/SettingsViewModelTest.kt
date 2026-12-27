@@ -133,4 +133,15 @@ class SettingsViewModelTest {
         runCurrent()
         assertEquals(SettingsViewModel.AddressCheck.Failed(ChangeAddressError.NOT_SIGNED_IN), viewModel.addressCheck.value)
     }
+
+    @Test
+    fun forgettingAnAddressFailureLeavesARunningCheckAlone() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.changeAddress("music.example.com")
+        viewModel.forgetAddressFailure()
+        assertEquals(SettingsViewModel.AddressCheck.Checking, viewModel.addressCheck.value)
+        runCurrent()
+        viewModel.forgetAddressFailure()
+        assertEquals(SettingsViewModel.AddressCheck.Idle, viewModel.addressCheck.value)
+    }
 }

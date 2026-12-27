@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -149,8 +148,8 @@ private fun Note(note: RowNote) {
 /* OK opens a field under the row with the value in it, and OK again opens the keyboard, as on the Connect
    screen. The keyboard's Done confirms; Back, or focus leaving the row and its field, leaves the value as it
    was. `onConfirm` says whether the field closes: if not, it stays open with the text and `refused`, `note`
-   or `help` under it, and it closes once `value` changes. `field` replaces the plain text field, given
-   the text, its focus and the confirm action.
+   or `help` under it, and it closes once `value` changes. `field` is given the text, its focus and the
+   confirm action.
    Focus moves between the row and the field while both are shown, so it is never dropped. */
 @Composable
 fun SettingEditRow(
@@ -162,9 +161,8 @@ fun SettingEditRow(
     note: RowNote? = null,
     help: String? = null,
     refused: String? = null,
-    keyboardType: KeyboardType = KeyboardType.Text,
     onOpen: () -> Unit = {},
-    field: (@Composable (text: TextFieldState, focus: FocusRequester, confirm: () -> Unit) -> Unit)? = null,
+    field: @Composable (text: TextFieldState, focus: FocusRequester, confirm: () -> Unit) -> Unit,
 ) {
     var editing by remember { mutableStateOf(false) }
     var wasRefused by remember { mutableStateOf(false) }
@@ -211,11 +209,7 @@ fun SettingEditRow(
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
             ) {
                 val confirm = { if (onConfirm(text.text.toString())) close(true) else wasRefused = true }
-                if (field != null) {
-                    field(text, fieldFocus, confirm)
-                } else {
-                    CasaTextField(state = text, focusRequester = fieldFocus, keyboardType = keyboardType, onImeAction = confirm)
-                }
+                field(text, fieldFocus, confirm)
                 val shown = refused?.takeIf { wasRefused }?.let { RowNote(it, isError = true) } ?: note ?: help?.let { RowNote(it) }
                 shown?.let { Box(modifier = Modifier.padding(horizontal = CasaSpace.medium)) { Note(it) } }
             }
@@ -241,6 +235,7 @@ private fun SettingRowsPreview() {
                         value = "https://music.example.com",
                         onConfirm = { true },
                         note = RowNote(stringResource(R.string.error_unreachable), isError = true),
+                        field = { text, focus, confirm -> CasaTextField(state = text, focusRequester = focus, onImeAction = confirm) },
                     )
                     SettingDivider()
                     SettingRow(

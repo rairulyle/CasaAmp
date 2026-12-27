@@ -54,6 +54,7 @@ import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
+import com.skullpluggery.casaamp.ui.common.SkeletonLine
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.StatsContent
 import com.skullpluggery.casaamp.ui.common.StatsUi
@@ -77,7 +78,8 @@ private const val TRACKS_KEY = "tracks"
 private const val ARTISTS_KEY = "artists"
 private const val ALBUMS_KEY = "albums"
 private const val LIBRARY_KEY = "library"
-private val skeletonBlockHeight = 152.dp
+private val skeletonValueWidth = 120.dp
+private val skeletonLabelWidth = 80.dp
 
 /* The list runs on to the screen's right edge so a shelf's last card does; everything else stays in the frame. */
 private val inFrame = Modifier.padding(start = CasaSpace.control, end = CasaSpace.edgeHorizontal + CasaSpace.control)
@@ -119,7 +121,7 @@ fun StatsScreen(ui: StatsUi, baseUrl: String, onSelect: (StatsPeriod) -> Unit, o
                 Periods(ui.period, periodFocus, onSelect, memory.child(PERIODS_KEY, restoreKey))
             }
             when (val content = ui.content) {
-                StatsContent.Loading -> item(key = STATE_KEY, contentType = "skeleton") { StatsSkeleton() }
+                StatsContent.Loading -> item(key = STATE_KEY, contentType = "skeleton") { StatsSkeleton(figures = if (ui.period.daily) 3 else 2) }
                 StatsContent.Failed, StatsContent.NeedsNewerServer -> item(key = STATE_KEY, contentType = "failed") {
                     ScreenMessage(stringResource(R.string.stats_failed)) {
                         CasaPill(
@@ -277,8 +279,9 @@ private fun StatsShelf(shelf: RankedShelf, period: StatsPeriod, baseUrl: String,
     )
 }
 
+/* As tall as what it stands for, so nothing moves when the numbers come. */
 @Composable
-private fun StatsSkeleton() {
+private fun StatsSkeleton(figures: Int) {
     val pulse by rememberSkeletonPulse()
     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
         Column(
@@ -288,8 +291,18 @@ private fun StatsSkeleton() {
             },
             verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         ) {
-            Box(modifier = Modifier.size(skeletonBlockHeight, CasaSpace.large * 2).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
-            Box(modifier = Modifier.fillMaxWidth().height(skeletonBlockHeight).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CasaSpace.large)) {
+                repeat(figures) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        SkeletonLine(CasaType.screenTitle, skeletonValueWidth, CasaSpace.large)
+                        SkeletonLine(CasaType.caption, skeletonLabelWidth, CasaSpace.control)
+                    }
+                }
+            }
+            Column {
+                Box(modifier = Modifier.fillMaxWidth().height(chartHeight).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
+                SkeletonLine(CasaType.caption, skeletonLabelWidth, CasaSpace.control)
+            }
         }
         SkeletonShelf(title = stringResource(R.string.stats_top_tracks))
     }

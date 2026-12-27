@@ -751,4 +751,34 @@ class LibraryRepositoryTest {
         assertEquals(listOf("spotify--x://album/sp8"), rows.versions.map { it.uri })
         assertEquals(listOf("music/albums/album_versions"), sent.map { it.first })
     }
+
+    private fun trackJson(provider: String, itemId: String, mappings: String = "[]") =
+        """{"item_id":"$itemId","provider":"$provider","name":"Weather for Two","uri":"$provider://track/$itemId","media_type":"track","provider_mappings":$mappings}"""
+
+    private val shownTrack = MediaItem(itemId = "1", provider = "library", name = "Weather for Two", uri = "library://track/1", mediaType = MediaType.TRACK)
+
+    @Test fun trackRowsAskForEachAndForTheLibrarysOwnVersions() = runTest {
+        reply("music/tracks/similar_tracks", "[" + trackJson("spotify--x", "sp5") + "]")
+        reply("music/tracks/track_versions", "[" + trackJson("spotify--x", "sp2") + "]")
+        reply("music/tracks/track_albums", "[" + albumJson("spotify--x", "sp9", "Lantern Weather") + "]")
+        reply("music/get_library_item", trackJson("library", "2", """[{"item_id":"sp2","provider_instance":"spotify--x"}]"""))
+        val rows = repository().trackRows(shownTrack)
+        assertEquals(listOf("spotify--x://track/sp5"), rows.similar.map { it.uri })
+        assertEquals(listOf("library://track/2"), rows.versions.map { it.uri })
+        assertEquals(listOf("spotify--x://album/sp9"), rows.albums.map { it.uri })
+        assertEquals(
+            args { put("item_id", "1"); put("provider_instance_id_or_domain", "library"); put("limit", 25) },
+            sent.single { it.first == "music/tracks/similar_tracks" }.second,
+        )
+    }
+
+    @Test fun aTrackRowThatFailsLeavesTheOthers() = runTest {
+        answer("music/tracks/similar_tracks") { Reply.Fail(12, "Invalid command") }
+        reply("music/tracks/track_versions", "[" + trackJson("spotify--x", "sp2") + "]")
+        answer("music/tracks/track_albums") { Reply.Fail(999, "boom") }
+        answer("music/get_library_item") { Reply.Fail(999, "boom") }
+        val rows = repository().trackRows(shownTrack)
+        assertEquals(TrackRows(versions = rows.versions), rows)
+        assertEquals(listOf("spotify--x://track/sp2"), rows.versions.map { it.uri })
+    }
 }

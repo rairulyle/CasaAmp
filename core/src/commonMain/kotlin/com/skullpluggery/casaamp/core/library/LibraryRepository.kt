@@ -264,6 +264,18 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         albumRowsOf(album, versions.await().orEmpty(), releases ?: ArtistReleases(emptyList()), SHELF_LIMIT)
     }
 
+    /* All rows come together, as those of an album do. One that fails is empty. */
+    suspend fun trackRows(track: MediaItem): TrackRows = coroutineScope {
+        val similar = async { attempt { children("music/tracks/similar_tracks", track.itemId, track.provider, SHELF_LIMIT) } }
+        val albums = async { attempt { children("music/tracks/track_albums", track.itemId, track.provider) } }
+        val versions = attempt { children("music/tracks/track_versions", track.itemId, track.provider) }.orEmpty().take(SHELF_LIMIT)
+        val inLibrary = versions.filter { it.provider != LIBRARY }
+            .map { version -> async { attempt { client.libraryItemOf(version) } } }
+            .awaitAll()
+            .filterNotNull()
+        trackRowsOf(track, similar.await().orEmpty(), versions, inLibrary, albums.await().orEmpty())
+    }
+
     suspend fun artistAlbums(itemId: String, provider: String): List<MediaItem> {
         val listed = children(ARTIST_ALBUMS, itemId, provider)
         val mayHaveOlder = provider != LIBRARY && listed.size >= FEWEST_OF_A_FULL_PAGE && client.serverHas(VERSION_2_11)

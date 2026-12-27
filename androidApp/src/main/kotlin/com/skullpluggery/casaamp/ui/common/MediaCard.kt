@@ -129,7 +129,7 @@ fun MediaCard(
         } else {
             CardLineWithSource(secondLine ?: secondLineOf(item), source)
         }
-        if (showsFocusedQuality) CardQuality(item, focused)
+        if (showsFocusedQuality && item.hasFormat) CardQuality(item, focused)
     }
 }
 

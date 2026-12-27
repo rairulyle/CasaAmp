@@ -78,8 +78,9 @@ fun chooseForm(widths: List<Int>, free: Int, room: Int): Int? =
         ?: widths.indices.lastOrNull()?.takeIf { widths[it] <= room }
 
 /* What the focused album or track carries, at its source; the other kinds have no format of their own. */
-fun heroQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? =
-    if (item.mediaType == MediaType.ALBUM || item.mediaType == MediaType.TRACK) listedQualityOf(item, providers) else null
+fun heroQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? = if (item.hasFormat) listedQualityOf(item, providers) else null
+
+val MediaItem.hasFormat: Boolean get() = mediaType == MediaType.ALBUM || mediaType == MediaType.TRACK
 
 @StringRes
 fun tierLabel(tier: QualityTier): Int = when (tier) {

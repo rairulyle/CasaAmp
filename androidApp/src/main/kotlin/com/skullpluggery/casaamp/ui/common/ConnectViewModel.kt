@@ -95,8 +95,8 @@ class ConnectViewModel(
         renewals.update { it + 1 }
     }
 
-    /* The texts as the app itself last set them, by clearing the password or filling in the prefill:
-       those are not edits by the user and must not hide the error a sign-in may already have reported. */
+    /* The texts a sign-in was last started with, or the app itself last set by filling in the prefill: those are not
+       edits by the user and must not hide the error a sign-in may already have reported. */
     private var submitted: List<String>? = null
 
     init {
@@ -117,7 +117,7 @@ class ConnectViewModel(
         }
         viewModelScope.launch { deviceSignIn.tokens.collect(::signInWith) }
         viewModelScope.launch {
-            snapshotFlow { listOf(address, username, password).map { it.text.toString() } }
+            snapshotFlow { texts() }
                 .drop(1)
                 .filter { it != submitted }
                 .collect { _ui.update { it.copy(error = null) } }
@@ -151,7 +151,6 @@ class ConnectViewModel(
         val usernameInput = username.text.toString()
         val passwordInput = password.text.toString()
         password.clearText()
-        submitted = listOf(addressInput, usernameInput, "")
         runSignIn { session.signIn(addressInput, usernameInput, passwordInput) }
     }
 
@@ -160,11 +159,15 @@ class ConnectViewModel(
         runSignIn { session.signInWithToken(handover.serverBaseUrl, handover.token) }.join()
     }
 
+    private fun texts() = listOf(address, username, password).map { it.text.toString() }
+
     private fun runSignIn(signIn: suspend () -> SignInResult): Job {
         _ui.value = UiState(signingIn = true)
+        submitted = texts()
         return viewModelScope.launch {
-            val result = signIn()
-            _ui.value = UiState(error = (result as? SignInResult.Failed)?.error?.takeUnless { it == SignInError.BUSY })
+            val error = (signIn() as? SignInResult.Failed)?.error
+            /* An error for texts the user has changed since would stand under the corrected ones. */
+            _ui.value = UiState(error = error?.takeUnless { it == SignInError.BUSY || texts() != submitted })
         }.also { signInJob = it }
     }
 }

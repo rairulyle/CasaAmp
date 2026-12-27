@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Text
 import coil3.annotation.ExperimentalCoilApi
 import coil3.asImage
 import coil3.compose.AsyncImagePreviewHandler
@@ -126,8 +125,8 @@ private fun SourceIconsPreview() {
                             RowText(
                                 line = line,
                                 focused = true,
-                                title = { Text("Paper Boats", style = CasaType.body, color = CasaTheme.colors.text) },
-                                details = { Text("The Example Band", style = CasaType.caption, color = CasaTheme.colors.textSecondary) },
+                                title = "Paper Boats",
+                                details = "The Example Band",
                             )
                         }
                         FittedQualityMark(line, style = CasaType.body)

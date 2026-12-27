@@ -21,7 +21,7 @@ val testTexts = DeviceSignInTexts(
     expired = "This code has expired. Show a new one in CasaAmp.",
     setup = "This server isn't set up yet.",
     failed = "Couldn't sign in. Try again.",
-    orphaned = "The code expired before the sign-in reached CasaAmp.",
+    orphaned = "CasaAmp did not confirm the sign-in.",
 )
 
 class DeviceSignInPageTest {
@@ -96,7 +96,7 @@ class DeviceSignInPageTest {
         assertTrue(check in 0 until login)
         assertTrue("if (reply.status !== 200) throw new Error('expired')" in script)
         assertTrue("throw new Error('orphaned')" in script)
-        assertTrue("\"orphaned\":\"The code expired before the sign-in reached CasaAmp.\"" in configOf(page.html))
+        assertTrue("\"orphaned\":\"CasaAmp did not confirm the sign-in.\"" in configOf(page.html))
     }
 
     @Test fun theFieldsAreFilledByPasswordManagers() {

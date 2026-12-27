@@ -88,6 +88,12 @@ private fun fallback(listed: List<Player>): Player? =
 fun defaultPlayOption(mediaType: MediaType): PlayOption =
     if (mediaType == MediaType.TRACK) PlayOption.PLAY else PlayOption.REPLACE
 
+/* An endless mix of an artist, album or track is a playlist that Music Assistant's built-in provider makes up from
+   that item's own uri; it replaces the deprecated `radio_mode` of play_media. */
+fun endlessMixOf(itemUri: String): String = "radio_playlist://playlist/$itemUri"
+
+fun hasEndlessMix(mediaType: MediaType): Boolean = mediaType in setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.TRACK)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class SelectedSpeaker(
     private val players: PlayersRepository,

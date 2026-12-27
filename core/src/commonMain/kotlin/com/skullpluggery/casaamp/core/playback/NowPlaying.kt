@@ -37,6 +37,8 @@ data class NowPlaying(
     val trackRef: Pair<String, String>?,
     val artistPage: MediaItem?,
     val albumPage: MediaItem?,
+    /* An endless mix orders itself: the server refuses to change its shuffle and repeat. */
+    val ordersItself: Boolean = false,
 ) {
     val subtitle: String get() = detailsLine(artist, album)
 
@@ -86,6 +88,7 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
         trackRef = item?.mediaItem?.takeIf { it.mediaType == MediaType.TRACK }?.let { it.itemId to it.provider },
         artistPage = item?.mediaItem?.artistPage,
         albumPage = item?.mediaItem?.albumPage,
+        ordersItself = queue?.isDynamic ?: false,
     )
 }
 

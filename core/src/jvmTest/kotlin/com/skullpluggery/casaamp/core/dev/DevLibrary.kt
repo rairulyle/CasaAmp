@@ -203,6 +203,9 @@ private const val ARTIST_WITHOUT_ART = "18"
 private val trackCovers = mapOf("5" to Cover.WHITE, "6" to Cover.BLACK, "7" to Cover.RINGS, "8" to Cover.GRID)
 private const val TWO_DISC_ALBUM = "33"
 private val podcast = Podcast("1", "The Kettle Hour Podcast")
+internal const val ENDLESS_MIX = "radio_playlist://playlist/"
+private const val ENDLESS_MIX_OWN = 5
+private const val ENDLESS_MIX_SIMILAR = 20
 private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
 
 class DevLibrary {
@@ -402,7 +405,15 @@ class DevLibrary {
         return JsonArray(listOf(found?.plain, found?.lrc).map(::JsonPrimitive))
     }
 
+    /* The real server's endless mix goes on for as long as it plays; this one is a single batch. */
+    private fun endlessMix(seed: String): List<Playable> {
+        val order = Random(seed.hashCode())
+        val own = resolve(seed).shuffled(order).take(ENDLESS_MIX_OWN)
+        return own + tracks.filter { it !in own }.shuffled(order).take(ENDLESS_MIX_SIMILAR)
+    }
+
     internal fun resolve(uri: String): List<Playable> {
+        if (uri.startsWith(ENDLESS_MIX)) return endlessMix(uri.removePrefix(ENDLESS_MIX))
         val (provider, mediaType, itemId) = uriPattern.matchEntire(uri)?.destructured
             ?: throw DevError(14, "Invalid uri: $uri")
         if (provider == SPOTIFY) {

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +48,7 @@ private const val SKELETON_ROWS = 6
 class TrackActions(
     val playNext: (MediaItem) -> Unit,
     val addToQueue: (MediaItem) -> Unit,
+    val startMix: (MediaItem) -> Unit,
     val openPage: (MediaItem) -> Unit,
     val page: MediaItem? = null,
 )
@@ -98,7 +100,8 @@ fun TrackRow(
                 actions = listOf(
                     RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.action_play_next, act(actions.playNext)),
                     RowAction(Icons.AutoMirrored.Rounded.PlaylistAdd, R.string.action_add_to_queue, act(actions.addToQueue)),
-                ) + pageActions(track, actions.page, open),
+                ) + pageActions(track, actions.page, open) +
+                    RowAction(Icons.Rounded.AllInclusive, R.string.action_endless_mix, act(actions.startMix)),
                 firstFocus = firstActionFocus,
                 rowFocus = rowFocus,
             )
@@ -175,7 +178,7 @@ internal val previewTracks = listOf(
     previewItem(MediaType.TRACK, name, artists = "The Example Band").copy(duration = seconds, trackNumber = index + 1)
 }
 
-internal val previewTrackActions = TrackActions({}, {}, {})
+internal val previewTrackActions = TrackActions({}, {}, {}, {})
 
 @Preview(device = "id:tv_1080p")
 @Composable

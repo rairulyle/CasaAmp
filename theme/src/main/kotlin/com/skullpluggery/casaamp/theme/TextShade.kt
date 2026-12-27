@@ -22,7 +22,7 @@ private const val SEARCH_STEPS = 20
 private val channelWeights = doubleArrayOf(0.2126, 0.7152, 0.0722)
 
 /* Where now playing's title block sits, in fractions of the screen: the details column and the lower half.
-   The shade is full over it and fades out within SHADE_RISE above it and SHADE_FALLOFF beside it. The column is at the left, or
+   The shade is full over it, from higher up where the text itself starts higher, and fades out within SHADE_RISE above it and SHADE_FALLOFF beside it. The column is at the left, or
    centred when nothing stands beside it. */
 private const val TEXT_RIGHT = 0.46f
 private const val TEXT_HALF_WIDTH_CENTRED = 0.23f
@@ -72,23 +72,26 @@ private fun encoded(luminance: Double) =
 
 /* Over now playing's cover: a shade behind the title block, as strong as the current artwork needs for the
    theme's secondary text to read, falling off softly to the right and above so the cover still melts into
-   the backdrop everywhere else. Its strength eases over a track change and is read only when drawing. */
+   the backdrop everywhere else. Its strength eases over a track change and is read only when drawing, as is `textTop`, where the
+   text starts as a fraction of the height. */
 @Composable
-fun TextShade(modifier: Modifier = Modifier, centred: Boolean = false) {
+fun TextShade(modifier: Modifier = Modifier, centred: Boolean = false, textTop: () -> Float = { TEXT_TOP }) {
     val colors = CasaTheme.colors
     val tones = tonalTones(colors)
     val shade = textShadeColor(tones)
     val strength by animateFloatAsState(textShadeOf(LocalArtwork.current, colors.textSecondary, shade, centred), if (LocalEffects.current.motion) tween(CROSSFADE_MILLIS) else snap(), label = "textShade")
-    Box(modifier = modifier.textShade(shade, tones, centred) { strength })
+    Box(modifier = modifier.textShade(shade, tones, centred, textTop) { strength })
 }
+
+internal fun shadeStart(textTop: Float): Float = (minOf(textTop, TEXT_TOP) - SHADE_RISE).coerceAtLeast(0f)
 
 /* The shade's opacity on its way in, as (position, alpha). */
 private val rising = easedStops(solid = 1f, gone = 0f).reversed()
 
 /* One fill: the two falloffs multiplied by the shader. The downward falloff also carries the backdrop's
    gradient, so the shade has the backdrop's colour at every height. */
-private fun Modifier.textShade(shade: Color, tones: TonalTones, centred: Boolean, strength: () -> Float) = drawWithCache {
-    val start = TEXT_TOP - SHADE_RISE
+private fun Modifier.textShade(shade: Color, tones: TonalTones, centred: Boolean, textTop: () -> Float, strength: () -> Float) = drawWithCache {
+    val start = shadeStart(textTop())
     val top = size.height * start
     val left = if (centred) size.width * (0.5f - TEXT_HALF_WIDTH_CENTRED - SHADE_FALLOFF) else 0f
     val right = size.width * if (centred) 0.5f + TEXT_HALF_WIDTH_CENTRED + SHADE_FALLOFF else TEXT_RIGHT + SHADE_FALLOFF

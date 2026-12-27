@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +62,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -363,6 +366,7 @@ private fun TrackView.CoverLayout() {
     val screenWidth = layout.width
     val (start, top, end, bottom) = layout.textEdges
     val detailsWidth = screenWidth * DETAILS_WIDTH_FRACTION
+    var detailsTop by remember { mutableFloatStateOf(1f) }
     Box(modifier = Modifier.fillMaxSize()) {
         NowPlayingArt(
             look = NowPlayingLook.COVER,
@@ -375,14 +379,14 @@ private fun TrackView.CoverLayout() {
                 Modifier.fillMaxHeight().fillMaxWidth(COVER_WIDTH_FRACTION)
             },
         )
-        TextShade(modifier = Modifier.fillMaxSize(), centred = centred)
+        TextShade(modifier = Modifier.fillMaxSize(), centred = centred, textTop = { detailsTop })
         Column(
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
-            modifier = if (centred) {
-                Modifier.align(Alignment.BottomCenter).width(detailsWidth).padding(bottom = bottom)
-            } else {
-                Modifier.align(Alignment.BottomStart).width(detailsWidth).padding(start = start, bottom = bottom)
-            },
+            modifier = Modifier
+                .align(if (centred) Alignment.BottomCenter else Alignment.BottomStart)
+                .onPlaced { placed -> placed.parentLayoutCoordinates?.let { detailsTop = placed.positionInParent().y / it.size.height } }
+                .width(detailsWidth)
+                .padding(start = if (centred) 0.dp else start, bottom = bottom),
         ) {
             Source(centred)
             Title(centred)

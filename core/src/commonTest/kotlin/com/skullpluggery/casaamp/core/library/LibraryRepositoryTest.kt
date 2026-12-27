@@ -631,7 +631,7 @@ class LibraryRepositoryTest {
             Reply.Ok(maJson.parseToJsonElement("[" + albumJson("spotify--x", "sp7", "Weather for Two") + "," + albumJson("spotify--x", "sp9", "Lantern Weather") + "]"))
         }
         val releases = repository().artistReleases("2", "library", { artistWith(artistMappings) })
-        assertEquals(listOf("library://album/7", "spotify--x://album/sp9"), releases.map { it.uri })
+        assertEquals(listOf("library://album/7", "spotify--x://album/sp9"), releases.all.map { it.uri })
         assertEquals(
             setOf("library" to "2", "filesystem--x" to "2", "spotify--x" to "sp2"),
             sent.map { (_, a) -> a!!.getValue("provider_instance_id_or_domain").jsonPrimitive.content to a.getValue("item_id").jsonPrimitive.content }.toSet(),
@@ -642,7 +642,7 @@ class LibraryRepositoryTest {
     @Test fun aFailedProviderListingIsLeftOut() = runTest {
         answerArtistAlbums { Reply.Fail(999, "boom") }
         val releases = repository().artistReleases("2", "library", { artistWith(artistMappings) })
-        assertEquals(listOf("library://album/7"), releases.map { it.uri })
+        assertEquals(listOf("library://album/7"), releases.all.map { it.uri })
     }
 
     @Test fun aProviderArtistIsNotAskedTwice() = runTest {
@@ -652,14 +652,14 @@ class LibraryRepositoryTest {
             "spotify--x",
             { artistWith(listOf(ProviderMapping(itemId = "sp2", providerInstance = "spotify--x")), itemId = "sp2", provider = "spotify--x") },
         )
-        assertEquals(listOf("spotify--x://album/sp9"), releases.map { it.uri })
+        assertEquals(listOf("spotify--x://album/sp9"), releases.all.map { it.uri })
         assertEquals(1, sent.size)
     }
 
     @Test fun aLibraryArtistOpenedFromAProviderItemAlsoListsTheLibrarysAlbums() = runTest {
         answerArtistAlbums { Reply.Ok(maJson.parseToJsonElement("[" + albumJson("spotify--x", "sp9", "Lantern Weather") + "]")) }
         val releases = repository().artistReleases("sp2", "spotify", { artistWith(artistMappings) })
-        assertEquals(listOf("library://album/7", "spotify--x://album/sp9"), releases.map { it.uri })
+        assertEquals(listOf("library://album/7", "spotify--x://album/sp9"), releases.all.map { it.uri })
         val asked = sent.map { (_, a) -> a!!.getValue("provider_instance_id_or_domain").jsonPrimitive.content to a.getValue("item_id").jsonPrimitive.content }
         assertEquals(setOf("spotify" to "sp2", "library" to "2", "filesystem--x" to "2"), asked.toSet())
         assertEquals(3, asked.size)

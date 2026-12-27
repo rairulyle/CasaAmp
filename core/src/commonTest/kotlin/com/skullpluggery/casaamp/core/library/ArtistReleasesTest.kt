@@ -192,4 +192,40 @@ class ArtistReleasesTest {
         )
         assertNull(releaseSourceOf(MediaItem(itemId = "r", provider = "library", mediaType = MediaType.ALBUM), providers))
     }
+
+    private val twoAccounts = ProviderNames(
+        byInstance = mapOf("files--x" to "Files", "tidal--1" to "Tidal", "tidal--2" to "Tidal [Guest]", "qobuz--x" to "Qobuz"),
+        byDomain = emptyMap(),
+        nonStreaming = setOf("files--x"),
+        domains = mapOf("files--x" to "filesystem_local", "tidal--1" to "tidal", "tidal--2" to "tidal", "qobuz--x" to "qobuz"),
+    )
+
+    private fun albumOf(provider: String, name: String) =
+        MediaItem(itemId = name, provider = provider, name = name, uri = "$provider://album/$name", mediaType = MediaType.ALBUM, albumType = "album")
+
+    @Test fun releasesCanBeNarrowedToEachSourceThatHasAny() {
+        val releases = ArtistReleases(
+            library = listOf(albumOf("library", "One"), albumOf("library", "Two")),
+            byProvider = mapOf(
+                "tidal--2" to listOf(albumOf("tidal--2", "Two"), albumOf("tidal--2", "Four")),
+                "tidal--1" to listOf(albumOf("tidal--1", "Two")),
+                "files--x" to listOf(albumOf("files--x", "One")),
+                "qobuz--x" to emptyList(),
+            ),
+        )
+        val sources = releases.sources(twoAccounts)
+        assertEquals(listOf("library", "files--x", "tidal"), sources.map { it.key })
+        assertEquals("Tidal", sources.last().provider?.name)
+        assertEquals(listOf("One", "Two", "Four"), releases.from(null).map { it.name })
+        assertEquals(releases.library, releases.from(sources.first()))
+        assertEquals(setOf("Two", "Four"), releases.from(sources.last()).map { it.name }.toSet())
+        assertEquals(2, releases.from(sources.last()).size)
+    }
+
+    @Test fun aSourceThatIsNotOfferedShowsAll() {
+        val sources = ArtistReleases(listOf(albumOf("library", "One")), mapOf("qobuz--x" to listOf(albumOf("qobuz--x", "One")))).sources(twoAccounts)
+        assertEquals("qobuz", sourceChoiceOf(sources, "qobuz").current?.key)
+        assertEquals(SourceChoice(sources, null), sourceChoiceOf(sources, "tidal"))
+        assertEquals(SourceChoice(), sourceChoiceOf(sources.take(1), "library"))
+    }
 }

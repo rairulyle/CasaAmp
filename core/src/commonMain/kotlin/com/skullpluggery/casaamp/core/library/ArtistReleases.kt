@@ -12,6 +12,20 @@ enum class ReleaseKind(val sorts: SortSection) {
     SINGLE(SortSection.ARTIST_SINGLES),
 }
 
+/* An artist's releases as each source lists them, the providers' by instance. */
+data class ArtistReleases(val library: List<MediaItem>, val byProvider: Map<String, List<MediaItem>> = emptyMap()) {
+    val all: List<MediaItem> by lazy { mergeArtistAlbums(library, byProvider.values.toList()) }
+
+    fun sources(providers: ProviderNames): List<SourceOption> =
+        listOfNotNull(librarySource.takeIf { library.isNotEmpty() }) + providers.sourcesOf(byProvider.filterValues { it.isNotEmpty() }.keys)
+
+    fun from(source: SourceOption?): List<MediaItem> = when (source) {
+        null -> all
+        librarySource -> library
+        else -> mergeArtistAlbums(emptyList(), source.instances.mapNotNull(byProvider::get))
+    }
+}
+
 enum class ArtistTracksKind(val sorts: SortSection) {
     POPULAR(SortSection.ARTIST_POPULAR),
     ARTIST(SortSection.ARTIST_TRACKS),

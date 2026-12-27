@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.library.ArtistReleases
 import com.skullpluggery.casaamp.core.library.ArtistTracks
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.GenreShelf
@@ -14,6 +15,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.prefs.AccountChoices
+import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.CompletableDeferred
@@ -65,6 +67,7 @@ private class FakeItemLibrary {
     var itemReply: suspend (MediaType, String) -> MediaItem = { type, id -> mediaItem(type, id, "Full $id").copy(year = 1983) }
     var albumTracksReply: suspend () -> List<MediaItem> = { sampleAlbumTracks }
     var releasesReply: suspend () -> List<MediaItem> = { sampleArtistAlbums }
+    var providerReleases = emptyMap<String, List<MediaItem>>()
     val mappingsSeen = mutableListOf<List<ProviderMapping>>()
     val listsSeen = mutableListOf<Boolean>()
 
@@ -78,11 +81,11 @@ private class FakeItemLibrary {
         return albumTracksReply()
     }
 
-    suspend fun artistReleases(id: String, provider: String, artist: suspend () -> MediaItem?, lists: (String) -> Boolean): List<MediaItem> {
+    suspend fun artistReleases(id: String, provider: String, artist: suspend () -> MediaItem?, lists: (String) -> Boolean): ArtistReleases {
         calls += "artistReleases $id $provider"
         mappingsSeen += artist()?.providerMappings.orEmpty()
         listsSeen += lists("spotify--x")
-        return releasesReply()
+        return ArtistReleases(releasesReply(), providerReleases)
     }
 
     var topTracksReply: ArtistTracks = ArtistTracks(ArtistTracksKind.POPULAR, sampleArtistTracks)
@@ -125,6 +128,7 @@ class ItemViewModelTest {
     private val library = FakeItemLibrary()
     private val session = MutableStateFlow<SessionState>(ready(1))
     private val choices = MutableStateFlow(AccountChoices())
+    private val names = ProviderNames(mapOf("spotify--x" to "Spotify"), emptyMap(), artistAlbums = setOf("spotify--x"), domains = mapOf("spotify--x" to "spotify"))
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -142,9 +146,10 @@ class ItemViewModelTest {
         appearsOn = library::appearsOn,
         similarArtists = library::similarArtists,
         genreShelves = library::genreShelves,
-        listsArtistAlbums = { it == "spotify--x" },
+        providers = MutableStateFlow(names),
         choices = choices,
         storeOrder = { section, order -> choices.value = choices.value.withSort(section, order) },
+        storeSource = { choices.value = choices.value.copy(artistSource = it) },
         sessionState = session,
     ).also { runCurrent() }
 
@@ -190,7 +195,7 @@ class ItemViewModelTest {
         val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
         advanceUntilIdle()
 
-        assertEquals(Loadable.Ready(sampleArtistAlbums), viewModel.albums.value)
+        assertEquals(setOf("a1", "a2", "e1"), (viewModel.releases.value as Loadable.Ready).value.flatMap { it.items }.map { it.itemId }.toSet())
         assertEquals(Loadable.Ready(sampleArtistTracks), viewModel.tracks.value)
         assertEquals(listOf(artistMappings), library.mappingsSeen)
         assertEquals(
@@ -323,6 +328,36 @@ class ItemViewModelTest {
         assertEquals(Loadable.Ready(listOf(new, old)), viewModel.tracks.value)
         assertEquals(listOf("a1", "a2"), (viewModel.releases.value as Loadable.Ready).value.first().items.map { it.itemId })
         assertEquals(1, library.calls.count { it.startsWith("artistTopTracks") })
+    }
+
+    @Test
+    fun oneSourceNarrowsEverySectionWithoutAskingAgain() = runTest(dispatcher) {
+        library.providerReleases = mapOf("spotify--x" to listOf(mediaItem(MediaType.ALBUM, "sp1").copy(year = 1999, albumType = "single")))
+        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
+        advanceUntilIdle()
+        fun shown() = (viewModel.releases.value as Loadable.Ready).value.flatMap { it.items }.map { it.itemId }
+        assertEquals(listOf("a2", "a1", "e1", "sp1"), shown())
+        assertEquals(listOf("library", "spotify"), viewModel.source.value.options.map { it.key })
+
+        viewModel.showSource("spotify")
+        runCurrent()
+        assertEquals(listOf("sp1"), shown())
+        viewModel.showSource("library")
+        runCurrent()
+        assertEquals(listOf("a2", "a1", "e1"), shown())
+        assertEquals(1, library.calls.count { it.startsWith("artistReleases") })
+    }
+
+    @Test
+    fun aStoredSourceTheArtistIsNotOnShowsAllAndStaysStored() = runTest(dispatcher) {
+        choices.value = AccountChoices(artistSource = "tidal")
+        library.providerReleases = mapOf("spotify--x" to listOf(mediaItem(MediaType.ALBUM, "sp1").copy(year = 1999, albumType = "single")))
+        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
+        advanceUntilIdle()
+        assertEquals(null, viewModel.source.value.current)
+        assertEquals(4, (viewModel.releases.value as Loadable.Ready).value.sumOf { it.items.size })
+        viewModel.showSource(null)
+        assertEquals("tidal", choices.value.artistSource)
     }
 
     @Test

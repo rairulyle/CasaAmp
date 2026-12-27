@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.res.pluralStringResource
@@ -132,6 +133,7 @@ private fun ClearButton(onClear: () -> Unit) {
             if (armed) onClear()
             armed = !armed
         },
+        modifier = Modifier.onFocusChanged { if (!it.isFocused) armed = false },
     )
 }
 

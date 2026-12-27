@@ -45,6 +45,7 @@ import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.decodeList
+import com.skullpluggery.casaamp.core.playback.Autoplay
 import com.skullpluggery.casaamp.core.playback.GroupChoice
 import com.skullpluggery.casaamp.core.playback.Membership
 import com.skullpluggery.casaamp.core.playback.PlayingStream
@@ -1192,6 +1193,21 @@ class DevServerTest {
         assertEquals(tracks[1].itemId, queueItems(DevWorld.LIVING_ROOM)[current + 1].mediaItem?.itemId)
         assertEquals(tracks[0].itemId, queueItems(DevWorld.LIVING_ROOM)[current + 2].mediaItem?.itemId)
         speaker.nowPlaying.awaitFirst { it?.title == tracks[1].name && it.isPlaying }
+    }
+
+    @Test
+    fun autoplayMarksWhatItAddedAndTakesItOutAgain() = devTest {
+        signIn()
+        selectSpeaker(DevWorld.BEDROOM)
+        speaker.watchQueue(true)
+        suspend fun shown(size: Int) = speaker.queueList.awaitFirst { it?.items?.size == size && it.total == size }!!.autoplay
+        assertEquals(Autoplay(enabled = true, at = 4), shown(6))
+        speaker.toggleAutoplay()
+        assertEquals(Autoplay(enabled = false, at = 4), shown(4))
+        speaker.toggleAutoplay()
+        assertEquals(4, shown(9)?.at)
+        speaker.cycleRepeat()
+        speaker.queueList.awaitFirst { it?.autoplay == null }
     }
 
     @Test

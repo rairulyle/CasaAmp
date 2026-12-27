@@ -128,6 +128,7 @@ data class QueueItem(
     @SerialName("media_item") val mediaItem: MediaItem? = null,
     @SerialName("streamdetails") val streamDetails: StreamDetails? = null,
     val available: Boolean = true,
+    @SerialName("added_by_autoplay") val addedByAutoplay: Boolean = false,
 ) {
     val title: String get() = mediaItem?.name?.takeIf { it.isNotEmpty() } ?: name
 
@@ -154,6 +155,7 @@ data class PlayerQueue(
     @SerialName("current_item") val currentItem: QueueItem? = null,
     @SerialName("next_item") val nextItem: QueueItem? = null,
     @SerialName("is_dynamic") val isDynamic: Boolean = false,
+    @SerialName("autoplay_enabled") val autoplayEnabled: Boolean? = null,
 ) {
     fun positionAt(serverNow: Double): Double {
         val sinceUpdate = if (state == PlaybackState.PLAYING) (serverNow - elapsedTimeLastUpdated).coerceAtLeast(0.0) else 0.0

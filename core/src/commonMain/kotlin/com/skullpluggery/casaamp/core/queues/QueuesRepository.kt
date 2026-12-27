@@ -97,6 +97,10 @@ class QueuesRepository(
     suspend fun setRepeat(queueId: String, mode: RepeatMode) =
         command("repeat", queueId) { put("repeat_mode", maJson.encodeToJsonElement(RepeatMode.serializer(), mode)) }
 
+    /* From 2.11, turning it off also removes the tracks it added that are still to play. */
+    suspend fun setAutoplay(queueId: String, enabled: Boolean) =
+        command("autoplay", queueId) { put("autoplay_enabled", enabled) }
+
     suspend fun moveItem(queueId: String, queueItemId: String, shift: Int) =
         command("move_item", queueId) {
             put("queue_item_id", queueItemId)

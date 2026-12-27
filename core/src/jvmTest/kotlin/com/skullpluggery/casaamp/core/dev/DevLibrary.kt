@@ -48,7 +48,7 @@ internal sealed class LibraryItem(
     val sortName: String get() = articles.fold(name.lowercase()) { key, article -> key.removePrefix(article) }
 }
 
-internal class Artist(itemId: String, name: String, art: Art?, val spotifyId: String? = null, provider: String = LIBRARY) :
+internal class Artist(itemId: String, name: String, art: Art?, val spotifyId: String? = null, provider: String = LIBRARY, val soundcloudId: String? = null) :
     LibraryItem(itemId, name, "artist", art, provider)
 
 internal class Album(
@@ -171,6 +171,7 @@ private val radioNames = listOf(
    year, one without a year), releases only Spotify has, and more than ten top tracks. */
 private const val RELEASES_ARTIST = "2"
 private const val RELEASES_ARTIST_SPOTIFY_ID = "sp-artist-2"
+private const val RELEASES_ARTIST_SOUNDCLOUD_ID = "sc-artist-2"
 
 private class ExtraRelease(val title: String, val albumType: String, val year: Int?, val onSpotify: Boolean = false)
 
@@ -195,6 +196,12 @@ private val spotifyOnlyReleases = listOf(
     ExtraRelease("Quiet Harbour", "single", 2025),
     ExtraRelease("Folded Maps", "ep", 2020),
     ExtraRelease("Weather for Two", "single", 2021),
+)
+
+/* No album among them, so the first section of her page is another one with SoundCloud alone. */
+private val soundcloudReleases = listOf(
+    ExtraRelease("Kitchen Demos", "ep", 2018),
+    ExtraRelease("Harbour Lights, Rough Mix", "single", 2017),
 )
 private const val MANY_ALBUMS = 500
 private const val MANY_ALBUMS_ID = 1_000
@@ -231,8 +238,8 @@ class DevLibrary(big: Boolean = false) {
 
     internal val artists: List<Artist> = (artistNames + GUEST_ARTIST).mapIndexed { i, name ->
         val id = "${i + 1}"
-        val spotifyId = if (id == RELEASES_ARTIST) RELEASES_ARTIST_SPOTIFY_ID else null
-        Artist(id, name, if (id == ARTIST_WITHOUT_ART) null else Art("artists/$id.png"), spotifyId)
+        val art = if (id == ARTIST_WITHOUT_ART) null else Art("artists/$id.png")
+        if (id == RELEASES_ARTIST) Artist(id, name, art, RELEASES_ARTIST_SPOTIFY_ID, soundcloudId = RELEASES_ARTIST_SOUNDCLOUD_ID) else Artist(id, name, art)
     }
 
     /* The generated library first, so the extra releases change none of its names, playlists or rows. */
@@ -260,6 +267,9 @@ class DevLibrary(big: Boolean = false) {
         extraAlbum(id, release, SPOTIFY, spotifyId = id)
     }
     internal val spotifyTracks: List<Track> = generateTracks(spotifyAlbums, Random(SEED + 200), idOf = { "sp-track-$it" })
+
+    private val soundcloudAlbums: List<Album> = soundcloudReleases.mapIndexed { i, release -> extraAlbum("sc-album-${901 + i}", release, SOUNDCLOUD, spotifyId = null) }
+    private val soundcloudTracks: List<Track> = generateTracks(soundcloudAlbums, Random(SEED + 300), idOf = { "sc-track-$it" })
 
     private val externalTrack: Track = artist(EXTERNAL_TOP_TRACK_ARTIST).let { artist ->
         val album = Album("musicbrainz_albumid:7c1e5a52-0000-4000-8000-000000000001", "Rooms Above the Ferry Office", artist, null, "album", formats.first(), null, EXTERNAL)
@@ -338,7 +348,7 @@ class DevLibrary(big: Boolean = false) {
     val flakyRowId: String = rows.filter { it.enabledByDefault }[1].itemId
 
     private val proxyIds: Set<String> =
-        (artists + spotifyArtist + albums + tracks + spotifyAlbums + spotifyTracks + playlists + radios).mapNotNull { it.art?.proxyId }.toSet()
+        (artists + spotifyArtist + albums + tracks + spotifyAlbums + spotifyTracks + soundcloudAlbums + soundcloudTracks + playlists + radios).mapNotNull { it.art?.proxyId }.toSet()
 
     fun hasImage(proxyId: String): Boolean = proxyId in proxyIds
 
@@ -362,14 +372,14 @@ class DevLibrary(big: Boolean = false) {
         return JsonArray(row?.let { it.items.map(it.wire) }.orEmpty())
     }
 
-    /* `liked` leaves only those of these uris. */
-    fun libraryItems(kind: String, limit: Int, offset: Int, orderBy: String, albumArtistsOnly: Boolean, liked: Set<String>? = null): JsonArray =
-        JsonArray(ordered(kind, orderBy, albumArtistsOnly, liked).drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
+    /* `liked` leaves only those of these uris, `providers` those that come from one of these. */
+    fun libraryItems(kind: String, limit: Int, offset: Int, orderBy: String, albumArtistsOnly: Boolean, liked: Set<String>? = null, providers: List<String> = emptyList()): JsonArray =
+        JsonArray(ordered(kind, orderBy, albumArtistsOnly, liked, providers).drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
 
     /* As 2.11: where each letter begins in the same list, "#" for anything but a letter, and nothing for another order. */
-    fun letterIndex(kind: String, sortField: String?, descending: Boolean, albumArtistsOnly: Boolean, liked: Set<String>? = null): JsonArray {
+    fun letterIndex(kind: String, sortField: String?, descending: Boolean, albumArtistsOnly: Boolean, liked: Set<String>? = null, providers: List<String> = emptyList()): JsonArray {
         if (sortField != null && sortField !in setOf("name", "sort_name")) return JsonArray(emptyList())
-        val letters = ordered(kind, "sort_name" + if (descending) "_desc" else "", albumArtistsOnly, liked)
+        val letters = ordered(kind, "sort_name" + if (descending) "_desc" else "", albumArtistsOnly, liked, providers)
             .map { item -> item.sortName.first().takeIf { it in 'a'..'z' }?.uppercase() ?: "#" }
         return JsonArray(
             letters.distinct().map { letter ->
@@ -381,8 +391,9 @@ class DevLibrary(big: Boolean = false) {
         )
     }
 
-    private fun ordered(kind: String, orderBy: String, albumArtistsOnly: Boolean, liked: Set<String>?): List<LibraryItem> {
+    private fun ordered(kind: String, orderBy: String, albumArtistsOnly: Boolean, liked: Set<String>?, providers: List<String>): List<LibraryItem> {
         val items = listed(kind, albumArtistsOnly).filter { liked == null || it.uri in liked }
+            .filter { item -> providers.isEmpty() || mappingsOf(item).any { it.instance in providers } }
         return when (orderBy) {
             "sort_name" -> items.sortedBy { it.sortName }
             "sort_name_desc" -> items.sortedByDescending { it.sortName }
@@ -434,7 +445,7 @@ class DevLibrary(big: Boolean = false) {
     fun albumTracks(itemId: String, provider: String = LIBRARY): JsonArray =
         JsonArray((find("albums", itemId, provider) as Album).tracks.map { fullJson(it) })
 
-    /* As the real server: the library's albums for the library item; Spotify's own listing for its artist id, with
+    /* As the real server: the library's albums for the library item; a service's own listing for its artist id, Spotify's with
        its own copies of the albums that are also in the library; nothing from the files provider, which has no
        artist albums listing. */
     fun artistAlbums(itemId: String, provider: String = LIBRARY): JsonArray = JsonArray(
@@ -444,6 +455,7 @@ class DevLibrary(big: Boolean = false) {
                 (albums.filter { it.artist === artist && it.spotifyId != null }.map(::spotifyCopy) + spotifyAlbums.filter { it.artist === artist })
                     .sortedByDescending { it.year }
             }.orEmpty()
+            SOUNDCLOUD -> soundcloudAlbums.filter { it.artist.soundcloudId == itemId }
             else -> emptyList()
         }.map { fullJson(it) },
     )
@@ -519,10 +531,10 @@ class DevLibrary(big: Boolean = false) {
         if (uri.startsWith(ENDLESS_MIX)) return endlessMix(uri.removePrefix(ENDLESS_MIX))
         val (provider, mediaType, itemId) = uriPattern.matchEntire(uri)?.destructured
             ?: throw DevError(14, "Invalid uri: $uri")
-        if (provider == SPOTIFY) {
+        if (provider == SPOTIFY || provider == SOUNDCLOUD) {
             return when (mediaType) {
-                "album" -> (find("albums", itemId, SPOTIFY) as Album).tracks
-                "track" -> listOf(find("tracks", itemId, SPOTIFY) as Track)
+                "album" -> (find("albums", itemId, provider) as Album).tracks
+                "track" -> listOf(find("tracks", itemId, provider) as Track)
                 else -> throw DevError(2, "Item $uri not found")
             }
         }
@@ -559,6 +571,11 @@ class DevLibrary(big: Boolean = false) {
                 "tracks" -> spotifyTracks
                 else -> emptyList()
             }
+            SOUNDCLOUD -> when (kind) {
+                "albums" -> soundcloudAlbums
+                "tracks" -> soundcloudTracks
+                else -> emptyList()
+            }
             else -> emptyList()
         }
         return items.firstOrNull { it.itemId == itemId } ?: throw DevError(2, "Item $itemId not found in $kind of $provider")
@@ -574,7 +591,7 @@ class DevLibrary(big: Boolean = false) {
         year = release.year,
         albumType = release.albumType,
         format = formats[id.hashCode().mod(formats.size)],
-        art = Art(if (provider == LIBRARY) "albums/$id.png" else "spotify/albums/$id.png"),
+        art = Art(if (provider == LIBRARY) "albums/$id.png" else "${provider.removeSuffix("--dev")}/albums/$id.png"),
         provider = provider,
         spotifyId = spotifyId,
     )
@@ -657,7 +674,7 @@ class DevLibrary(big: Boolean = false) {
                 val disc = if (number > firstDiscSize) 2 else 1
                 val trackNumber = if (disc == 2) number - firstDiscSize else number
                 val duration = random.nextInt(25, 41).let { if (id == LONG_TRACK_ID) LONG_TRACK_SECONDS else it }
-                val art = album.art?.let { Art(if (album.inLibrary) "tracks/$id.png" else "spotify/tracks/$id.png") }
+                val art = album.art?.let { Art(if (album.inLibrary) "tracks/$id.png" else "${album.provider.removeSuffix("--dev")}/tracks/$id.png") }
                 Track(id, title, artist, album, disc, trackNumber, duration, art)
                     .also(album.tracks::add)
             }

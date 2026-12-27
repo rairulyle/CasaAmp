@@ -330,26 +330,33 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
     }
 }
 
-private fun mappingsJson(item: LibraryItem): List<JsonObject> {
+internal fun mappingsOf(item: LibraryItem): List<Mapping> {
     if (item.provider == EXTERNAL) return emptyList()
-    val mappings = when (item) {
+    return when (item) {
         is Track -> mappingsOf(item)
         is Album -> if (item.inLibrary) {
             listOfNotNull(Mapping(FILES, if (item.listsNoFormat) UNKNOWN_FORMAT else item.format), item.spotifyId?.let { Mapping(SPOTIFY, SPOTIFY_LISTED, it) })
         } else {
-            listOf(Mapping(SPOTIFY, SPOTIFY_LISTED))
+            listOf(Mapping(item.provider, if (item.provider == SPOTIFY) SPOTIFY_LISTED else MP3_128))
         }
         is Radio -> listOf(Mapping(RADIO, item.format))
         is Playlist -> listOf(Mapping(PLAYLISTS, Format("?", 44_100, 16)))
         is Artist -> if (item.inLibrary) {
-            listOfNotNull(Mapping(FILES, UNKNOWN_FORMAT), item.spotifyId?.let { Mapping(SPOTIFY, UNKNOWN_FORMAT, it) })
+            listOfNotNull(
+                Mapping(FILES, UNKNOWN_FORMAT),
+                item.spotifyId?.let { Mapping(SPOTIFY, UNKNOWN_FORMAT, it) },
+                item.soundcloudId?.let { Mapping(SOUNDCLOUD, UNKNOWN_FORMAT, it) },
+            )
         } else {
             listOf(Mapping(SPOTIFY, UNKNOWN_FORMAT))
         }
         is Genre -> emptyList()
         is Podcast -> listOf(Mapping(FILES, UNKNOWN_FORMAT))
     }
-    return mappings.map { mapping ->
+}
+
+private fun mappingsJson(item: LibraryItem): List<JsonObject> =
+    mappingsOf(item).map { mapping ->
         buildJsonObject {
             put("item_id", mapping.itemId ?: item.itemId)
             put("provider_domain", mapping.domain)
@@ -362,7 +369,6 @@ private fun mappingsJson(item: LibraryItem): List<JsonObject> {
             put("details", JsonNull)
         }
     }
-}
 
 private val emptyMetadataKeys = listOf(
     "artist_entity_type", "chapters", "collections", "copyright", "description", "description_language", "explicit",

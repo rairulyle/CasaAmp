@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
@@ -57,6 +58,10 @@ private fun isListed(player: Player, ownId: String?) =
 private val ownPlayerWait = 8.seconds
 
 private val queueWait = 5.seconds
+
+/* The server moves the members of a group one update at a time, so a speaker can look alone for a moment, for example
+   while another one takes over the lead. */
+private val aloneAfter = 2.seconds
 
 private const val END_OF_TRACK_VERSION = "2.11.0"
 
@@ -195,7 +200,32 @@ class SelectedSpeaker(
             all.firstOrNull { it.playerId == ownId }?.let { nowPlayingOf(sourceOf(it, all, queueMap), state.baseUrl) }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    val ownGrouped: StateFlow<Boolean> = combine(ownPlayerId, players.players, ::playsWithOthers).stateIn(scope, SharingStarted.Eagerly, false)
+    /* False only once this device has played alone for `aloneAfter`. */
+    val ownGrouped: StateFlow<Boolean> = combine(ownPlayerId, players.players, ::playsWithOthers)
+        .distinctUntilChanged()
+        .transformLatest { grouped ->
+            if (!grouped) delay(aloneAfter)
+            emit(grouped)
+        }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    /* Whether what the selected speaker plays is what this device plays. */
+    val selectedPlaysHere: StateFlow<Boolean> = combine(selected, ownPlayerId, players.players) { player, ownId, all ->
+        player != null && playTogether(player.playerId, ownId, all)
+    }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    private val _playsAskedHere = MutableStateFlow(0)
+
+    /* How often the user of this device asked for music that it plays too. */
+    val playsAskedHere: StateFlow<Int> = _playsAskedHere.asStateFlow()
+
+    private fun asked(player: Player?) {
+        if (player != null && playTogether(player.playerId, ownPlayerId.value, players.players.value)) _playsAskedHere.update { it + 1 }
+    }
+
+    private suspend fun toggle(source: PlaybackSource) {
+        if ((source.transportQueue?.state ?: source.leader.playbackState) != PlaybackState.PLAYING) asked(source.player)
+        transport.playPause(source)
+    }
 
     private val queueWatcher = QueueWatcher(
         queues = queues,
@@ -265,7 +295,7 @@ class SelectedSpeaker(
     fun retryQueue() = queueWatcher.retry()
 
     suspend fun playPause() {
-        selectedSource()?.let { transport.playPause(it) }
+        selectedSource()?.let { toggle(it) }
     }
 
     suspend fun next() {
@@ -292,7 +322,13 @@ class SelectedSpeaker(
 
     suspend fun resumeOwn() = onOwn { transport.resume(it) }
 
-    suspend fun playPauseOwn() = onOwn { transport.playPause(it) }
+    /** For the user; `resumeOwn` is for the app itself. */
+    suspend fun playOwn() = onOwn {
+        asked(it.player)
+        transport.resume(it)
+    }
+
+    suspend fun playPauseOwn() = onOwn { toggle(it) }
 
     suspend fun nextOwn() = onOwn { transport.next(it) }
 
@@ -332,12 +368,16 @@ class SelectedSpeaker(
         val all = players.players.value
         val player = all.firstOrNull { it.playerId == chosen.playerId } ?: chosen
         if (!player.available) return false
+        if (option in setOf(PlayOption.PLAY, PlayOption.REPLACE)) asked(player)
         queues.playMedia(groupLeaderOf(player, all).playerId, uris, option, startItem, shuffled)
         return true
     }
 
     suspend fun play(queueItemId: String) {
-        activeQueueId()?.let { queues.playIndex(it, queueItemId) }
+        activeQueueId()?.let {
+            asked(selected.value)
+            queues.playIndex(it, queueItemId)
+        }
     }
 
     suspend fun playNext(queueItemId: String) {
@@ -403,6 +443,7 @@ class SelectedSpeaker(
                 .first { it.superseded || it.queueId != null }
         } ?: throw MaException(errorCode = QUEUE_EMPTY, details = "no queue to move")
         val source = wait.queueId?.takeUnless { wait.superseded } ?: return
+        asked(player(playerId))
         if (source != playerId) queues.transfer(source, playerId)
         select(playerId)
     }

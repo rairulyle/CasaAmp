@@ -33,6 +33,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -92,6 +93,8 @@ class MaClient(
     private var open: MaSocket? = null
     private var openBaseUrl: String? = null
     private var openSeq: Int? = null
+    @Volatile private var guarded = false
+    @Volatile private var clearedSeq: Int? = null
     private val pending = mutableMapOf<String, PendingCall>()
 
     init {
@@ -121,6 +124,16 @@ class MaClient(
         }
     }
 
+    /** From now on a call that names no connection is sent only on one that was cleared; until then it fails as if there were none. */
+    fun guard() {
+        guarded = true
+    }
+
+    /** `connection` leads to the right server and is signed in there. */
+    fun clear(connection: ConnectionState.Connected) {
+        clearedSeq = connection.seq
+    }
+
     /* With `baseUrl`, the call is sent only on a connection opened for that address; with `on`, only on that very
        connection. This keeps a token from reaching a server the user did not ask for, or one whose identity was
        checked on an earlier connection to the same address. */
@@ -137,7 +150,7 @@ class MaClient(
         (exchange(command, args, callTimeout, baseUrl = null, firstChunkOnly = true) {} ?: throw NoReplyException()).result
 
     suspend fun verify(timeout: Duration = 3.seconds): Boolean = try {
-        exchange("time", null, timeout, baseUrl = null) { socket -> runCatching { socket.close() } } != null
+        exchange("time", null, timeout, baseUrl = null, on = state.value as? ConnectionState.Connected) { socket -> runCatching { socket.close() } } != null
     } catch (_: MaException) {
         true
     } catch (_: NotConnectedException) {
@@ -174,7 +187,8 @@ class MaClient(
     }
 
     private fun isFor(baseUrl: String?, on: ConnectionState.Connected?) =
-        (baseUrl == null || baseUrl == openBaseUrl) && (on == null || (on.seq == openSeq && on.baseUrl == openBaseUrl))
+        (baseUrl == null || baseUrl == openBaseUrl) &&
+            if (on == null) !guarded || clearedSeq == openSeq else on.seq == openSeq && on.baseUrl == openBaseUrl
 
     private suspend fun sendOrFail(socket: MaSocket, text: String) {
         try {

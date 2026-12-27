@@ -50,7 +50,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
 /* Six of these, the most a list has, fit between the library's sort chip and the screen's bottom margin. */
-private val rowHeight = 36.dp
+val MenuRowHeight = 36.dp
 
 private val menuKeys = setOf(
     Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Back, Key.Escape,
@@ -129,14 +129,14 @@ internal fun menuPosition(anchor: IntRect, window: IntSize, menu: IntSize, gap: 
 fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, chosen: Boolean = false, icon: @Composable () -> Unit = {}) {
     Surface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(rowHeight),
+        modifier = modifier.fillMaxWidth().height(MenuRowHeight),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(container = if (chosen) CasaTheme.colors.fill else Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.card),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Row(
-            modifier = Modifier.height(rowHeight).padding(start = CasaSpace.control, end = CasaSpace.large),
+            modifier = Modifier.height(MenuRowHeight).padding(start = CasaSpace.control, end = CasaSpace.large),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {

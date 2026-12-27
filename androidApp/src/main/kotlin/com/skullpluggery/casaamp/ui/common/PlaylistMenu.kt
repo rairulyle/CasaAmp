@@ -1,13 +1,9 @@
 package com.skullpluggery.casaamp.ui.common
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -27,12 +23,12 @@ import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val menuMaxHeight = 288.dp
-private val menuMaxWidth = 320.dp
+private val menuWidth = 280.dp
 
 /* `editable` is null when the playlists could not be read. */
 class PlaylistChoice(val editable: suspend () -> List<MediaItem>?, val add: (track: MediaItem, playlist: MediaItem) -> Unit)
 
-/* Goes in an anchored menu: the playlists a track can go to, the last played first. */
+/* Goes in an anchored menu, also in place of what it held: the playlists a track can go to, the last played first. */
 @Composable
 fun PlaylistMenu(choice: PlaylistChoice, onPick: (MediaItem) -> Unit) {
     val playlists by produceState<Loadable<List<MediaItem>>>(Loadable.Loading, choice) {
@@ -48,12 +44,17 @@ fun PlaylistMenu(choice: PlaylistChoice, onPick: (MediaItem) -> Unit) {
 @Composable
 private fun Playlists(playlists: List<MediaItem>, onPick: (MediaItem) -> Unit) {
     val firstFocus = remember { FocusRequester() }
-    InitialFocusEffect { firstFocus.tryRequestFocus() }
-    Column(modifier = Modifier.widthIn(max = menuMaxWidth).width(IntrinsicSize.Max).heightIn(max = menuMaxHeight).verticalScroll(rememberScrollState())) {
-        playlists.forEachIndexed { index, playlist ->
+    /* The first row takes focus on its own, where a quick second press on what opened the list would pick it. */
+    val pickBlock = remember { PlayBlock().apply { start() } }
+    InitialFocusEffect {
+        firstFocus.tryRequestFocus()
+        pickBlock.start()
+    }
+    LazyColumn(modifier = Modifier.size(menuWidth, (MenuRowHeight * playlists.size).coerceAtMost(menuMaxHeight)).ignoresPressFromBefore()) {
+        itemsIndexed(playlists, key = { _, playlist -> playlist.uri }) { index, playlist ->
             MenuRow(
                 text = playlist.name,
-                onClick = { onPick(playlist) },
+                onClick = { pickBlock.unlessBlocked { onPick(playlist) } },
                 modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
             )
         }

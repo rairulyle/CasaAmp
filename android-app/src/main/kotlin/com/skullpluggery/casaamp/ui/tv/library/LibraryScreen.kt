@@ -315,7 +315,7 @@ private fun LibraryTabs(
                 modifier = Modifier.focusRequester(likedOnlyFocus).semantics { selected = tab.likedOnly },
             )
             if (tab.source.options.isNotEmpty()) SourceButton(source = tab.source, onChoose = onSource, size = iconChipSize, iconSize = iconChipIconSize)
-            SortControl(sort = SortChoice(tab.kind.sorts, tab.order), onChoose = onSort, modifier = Modifier.focusRequester(sortFocus).focusGroup())
+            SortControl(sort = SortChoice(tab.kind.sorts, tab.order, tab.orders), onChoose = onSort, modifier = Modifier.focusRequester(sortFocus).focusGroup())
         }
     }
 }

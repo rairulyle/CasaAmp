@@ -176,6 +176,7 @@ fun ItemScreen(
     var sortOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val retry = {
+        playBlock.start()
         if (!playFocus.tryRequestFocus()) {
             scope.launch {
                 state.scrollToItem(0)

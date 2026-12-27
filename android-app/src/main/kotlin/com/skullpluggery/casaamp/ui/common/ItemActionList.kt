@@ -83,17 +83,21 @@ internal fun pageActions(track: MediaItem, page: MediaItem?, open: (MediaItem) -
         ?.let { RowAction(Icons.Rounded.Album, R.string.action_go_to_album, onClick = { open(it) }) },
     track.artistPage?.takeUnless { page?.isSameItemAs(it) == true }
         ?.let { RowAction(Icons.Rounded.Person, R.string.action_go_to_artist, onClick = { open(it) }) },
-    track.trackPage?.takeUnless { page?.isSameItemAs(it) == true }
-        ?.let { RowAction(Icons.Rounded.MusicNote, R.string.action_go_to_track, onClick = { open(it) }) },
 )
 
-/* In a track's row and in a card's menu. `act` runs what plays or queues, `open` what leaves the page. */
+private fun trackPageAction(track: MediaItem, page: MediaItem?, open: (MediaItem) -> Unit): RowAction? =
+    track.trackPage?.takeUnless { page?.isSameItemAs(it) == true }
+        ?.let { RowAction(Icons.Rounded.MusicNote, R.string.action_go_to_track, onClick = { open(it) }) }
+
+/* In a track's row and in a card's menu. `act` runs what plays or queues, `open` what leaves the page. A dislike is for
+   cards only (`offersDislike`): a row's icons have no room for one more. */
 internal fun actionsFor(
     item: MediaItem,
     likes: KnownLikes,
     actions: MediaActions,
     act: ((MediaItem) -> Unit) -> () -> Unit = { action -> { action(item) } },
     open: (MediaItem) -> Unit = actions.openPage,
+    offersDislike: Boolean = false,
 ): List<RowAction> {
     val isTrack = item.mediaType == MediaType.TRACK
     val queues = isTrack || item.mediaType in setOf(MediaType.ALBUM, MediaType.ARTIST, MediaType.PLAYLIST)
@@ -102,9 +106,10 @@ internal fun actionsFor(
         addToQueueAction(act(actions.addToQueue)).takeIf { queues },
         shuffleAction(act(actions.shuffle)).takeIf { queues && !isTrack },
     ) + (if (isTrack) pageActions(item, actions.page, open) else emptyList()) + listOfNotNull(
+        trackPageAction(item, actions.page, open),
         mixAction(act(actions.startMix)).takeIf { hasEndlessMix(item.mediaType) },
         likeAction(likes.isLiked(item)) { actions.toggleLike(item) }.takeIf { item.canBeLiked },
-        dislikeAction(likes.isDisliked(item)) { actions.toggleDislike(item) }.takeIf { item.canBeLiked && likes.canDislike },
+        dislikeAction(likes.isDisliked(item)) { actions.toggleDislike(item) }.takeIf { offersDislike && item.canBeLiked && likes.canDislike },
         addToPlaylistAction(item, actions.playlists).takeIf { isTrack && item.canBeLiked },
     )
 }
@@ -113,9 +118,9 @@ private val menuIconSize = 18.dp
 
 /* Goes in an anchored menu. An action with a menu of its own shows it in place of this one. */
 @Composable
-internal fun ColumnScope.ItemMenu(item: MediaItem, actions: MediaActions, close: () -> Unit) {
+internal fun ColumnScope.ItemMenu(item: MediaItem, actions: MediaActions, offersDislike: Boolean = false, close: () -> Unit) {
     RefreshLike(item, actions.refreshLike)
-    ActionMenu(actionsFor(item, LocalLikes.current, actions), close)
+    ActionMenu(actionsFor(item, LocalLikes.current, actions, offersDislike = offersDislike), close)
 }
 
 @Composable

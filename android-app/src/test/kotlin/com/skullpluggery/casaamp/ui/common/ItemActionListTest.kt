@@ -26,9 +26,10 @@ class ItemActionListTest {
 
     private fun item(type: MediaType) = MediaItem(itemId = "1", provider = "library", uri = "library://${type.name.lowercase()}/1", mediaType = type)
 
-    private fun labels(item: MediaItem, likes: KnownLikes = KnownLikes()) = actionsFor(item, likes, actions).map { it.label }
+    private fun labels(item: MediaItem, likes: KnownLikes = KnownLikes(), actions: MediaActions = this.actions, offersDislike: Boolean = false) =
+        actionsFor(item, likes, actions, offersDislike = offersDislike).map { it.label }
 
-    @Test fun aTrackOffersWhatItsRowDoes() {
+    @Test fun aTracksRowHasNoDislike() {
         val track = item(MediaType.TRACK).copy(album = item(MediaType.ALBUM), artists = listOf(item(MediaType.ARTIST)))
         assertEquals(
             listOf(
@@ -41,8 +42,16 @@ class ItemActionListTest {
                 R.string.action_like,
                 R.string.action_add_to_playlist,
             ),
-            labels(track),
+            labels(track, KnownLikes(canDislike = true)),
         )
+    }
+
+    @Test fun aTracksOwnPageIsNotOfferedThere() {
+        val track = item(MediaType.TRACK)
+        assertEquals(1, labels(track).count { it == R.string.action_go_to_track })
+        val onItsPage = MediaActions({}, {}, {}, {}, {}, {}, {}, {}, actions.playlists, page = track)
+        assertEquals(0, labels(track, actions = onItsPage).count { it == R.string.action_go_to_track })
+        assertEquals(0, labels(track.copy(provider = "external")).count { it == R.string.action_go_to_track })
     }
 
     @Test fun anAlbumShufflesAndAPlaylistHasNoMix() {
@@ -53,16 +62,16 @@ class ItemActionListTest {
 
     @Test fun aStationCanOnlyBeLiked() = assertEquals(listOf(R.string.action_like), labels(item(MediaType.RADIO)))
 
-    @Test fun aDislikeIsOfferedWhereTheServerKeepsThem() {
+    @Test fun aCardOffersADislikeWhereTheServerKeepsThem() {
         val station = item(MediaType.RADIO)
         val likes = KnownLikes(canDislike = true)
-        assertEquals(listOf(R.string.action_like, R.string.action_dislike), labels(station, likes))
-        assertEquals(listOf(R.string.action_like, R.string.action_remove_dislike), labels(station.copy(favorite = false), likes))
-        assertEquals(listOf(R.string.action_like), labels(station.copy(favorite = false)))
+        assertEquals(listOf(R.string.action_like, R.string.action_dislike), labels(station, likes, offersDislike = true))
+        assertEquals(listOf(R.string.action_like, R.string.action_remove_dislike), labels(station.copy(favorite = false), likes, offersDislike = true))
+        assertEquals(listOf(R.string.action_like), labels(station.copy(favorite = false), offersDislike = true))
     }
 
     @Test fun eachActsOnTheItem() {
-        actionsFor(item(MediaType.ALBUM), KnownLikes(canDislike = true), actions).forEach { it.onClick() }
+        actionsFor(item(MediaType.ALBUM), KnownLikes(canDislike = true), actions, offersDislike = true).forEach { it.onClick() }
         assertEquals(listOf("next 1", "queue 1", "shuffle 1", "mix 1", "like 1", "dislike 1"), done)
     }
 }

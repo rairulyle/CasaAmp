@@ -21,8 +21,8 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import kotlinx.coroutines.delay
 
-/* The graphics floor of the box: a frame every vsync that draws one opaque colour (`color`), or the baked
-   artwork backdrop with no artwork (`backdrop`), plus a one-pixel mark that moves so every frame is new.
+/* The graphics floor of the box: a frame every vsync that draws one opaque colour (`color`), or the
+   backdrop with no artwork (`backdrop`), plus a one-pixel mark that moves so every frame is new.
    It closes itself after the given seconds. */
 class FloorActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,9 +35,9 @@ class FloorActivity : ComponentActivity() {
                 finish()
             }
             if (backdrop) {
-                CasaTheme(spec = Themes.glass, artUrl = null, reduceEffects = true) {
+                CasaTheme(spec = Themes.dynamic, artUrl = null, reduceEffects = true) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        ThemedBackdrop(browsing = false)
+                        ThemedBackdrop()
                         MovingMark()
                     }
                 }

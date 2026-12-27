@@ -696,7 +696,7 @@ private fun NowPlayingPreview(
     CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
-                ThemedBackdrop(browsing = false)
+                ThemedBackdrop()
                 NowPlayingScreen(
                     look = look,
                     state = state,

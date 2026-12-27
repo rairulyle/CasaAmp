@@ -38,21 +38,20 @@ internal class ThemeLook(val spec: ThemeSpec) {
     val shapes = casaShapes(spec.shapes)
 }
 
-internal fun themeColors(spec: ThemeSpec, fromArtwork: ThemeColors?): CasaColors = casaColors(spec.paletteColors(fromArtwork), spec.surface)
+internal fun themeColors(spec: ThemeSpec, fromArtwork: ThemeColors?): CasaColors = casaColors(fromArtwork ?: artworkPalette(spec.fallbackSeed))
 
 /* Apart, so a palette that changes with the track recomposes only what reads colours. */
 internal val LocalThemeLook = compositionLocalOf { ThemeLook(Themes.dynamic) }
 internal val LocalCasaColors = compositionLocalOf { themeColors(Themes.dynamic, fromArtwork = null) }
 
-/* Everything under it draws with `spec`. It loads the artwork of `artUrl` once per track for the backdrop,
-   the text shade and a palette taken from the artwork, and provides `LocalEffects`. Changing `spec` keeps
-   that artwork and every state below. A palette from the artwork changes once per track, in one step,
-   when the new artwork is read: every colour reader recomposes then, so it is never animated. */
+/* Everything under it draws with `spec`. It loads the artwork of `artUrl` once per track for the text
+   shade and the palette, and provides `LocalEffects`. Changing `spec` keeps
+   that artwork and every state below. The palette changes once per track, in one step, when the new artwork is read: every colour reader recomposes then, so it is never animated. */
 @Composable
 fun CasaTheme(spec: ThemeSpec, artUrl: String?, reduceEffects: Boolean, content: @Composable () -> Unit) {
     val effects = remember(reduceEffects) { effectsFor(reduceEffects) }
     val artwork = rememberArtwork(artUrl)
-    val fromArtwork = artworkColors(spec.palette, artwork)
+    val fromArtwork = artworkColors(artwork)
     val look = remember(spec) { ThemeLook(spec) }
     val colors = remember(spec, fromArtwork) { themeColors(spec, fromArtwork) }
     CompositionLocalProvider(

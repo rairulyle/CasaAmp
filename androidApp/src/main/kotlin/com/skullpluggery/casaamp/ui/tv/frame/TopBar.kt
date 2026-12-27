@@ -264,7 +264,7 @@ private fun TopBarPreview(
     CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxWidth().height(previewHeight)) {
-                ThemedBackdrop(browsing = true)
+                ThemedBackdrop()
                 TopBar(
                     section = section,
                     track = track,

@@ -15,7 +15,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.ShaderBrush
-import com.skullpluggery.casaamp.core.theme.BackdropStyle
 import kotlin.math.pow
 
 private const val MIN_CONTRAST = 4.5
@@ -58,12 +57,9 @@ internal fun textShadeOf(artwork: ArtworkStatus, text: Color, shade: Color, cent
     is ArtworkStatus.Loaded -> textShadeFor(if (centred) artwork.look.centredTextLuminance else artwork.look.textLuminance, text, shade)
 }
 
-/* The colour the shade's strength is worked out against. Over the darkened artwork the shade is black; over a
-   tonal backdrop it is the backdrop's own gradient, whose lightest point under the text is at TEXT_TOP. */
-internal fun textShadeColor(backdrop: BackdropStyle, colors: CasaColors): Color = when (backdrop) {
-    BackdropStyle.ARTWORK -> colors.shade
-    BackdropStyle.TONAL -> tonalTones(colors).at(TEXT_TOP)
-}
+/* The colour the shade's strength is worked out against: the backdrop's own gradient, whose lightest point under the
+   text is at TEXT_TOP. */
+internal fun textShadeColor(tones: TonalTones): Color = tones.at(TEXT_TOP)
 
 private fun channels(color: Color) = doubleArrayOf(color.red.toDouble(), color.green.toDouble(), color.blue.toDouble())
 
@@ -71,7 +67,7 @@ private fun luminance(channels: DoubleArray) = channels.indices.sumOf { channelW
 
 private fun linear(v: Double) = if (v <= 0.04045) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
 
-internal fun encoded(luminance: Double) =
+private fun encoded(luminance: Double) =
     if (luminance <= 0.0031308) luminance * 12.92 else 1.055 * luminance.pow(1 / 2.4) - 0.055
 
 /* Over now playing's cover: a shade behind the title block, as strong as the current artwork needs for the
@@ -80,40 +76,28 @@ internal fun encoded(luminance: Double) =
 @Composable
 fun TextShade(modifier: Modifier = Modifier, centred: Boolean = false) {
     val colors = CasaTheme.colors
-    val backdrop = CasaTheme.spec.backdrop
-    val shade = textShadeColor(backdrop, colors)
+    val tones = tonalTones(colors)
+    val shade = textShadeColor(tones)
     val strength by animateFloatAsState(textShadeOf(LocalArtwork.current, colors.textSecondary, shade, centred), if (LocalEffects.current.motion) tween(CROSSFADE_MILLIS) else snap(), label = "textShade")
-    val tones = when (backdrop) {
-        BackdropStyle.ARTWORK -> null
-        BackdropStyle.TONAL -> tonalTones(colors)
-    }
     Box(modifier = modifier.textShade(shade, tones, centred) { strength })
 }
 
 /* The shade's opacity on its way in, as (position, alpha). */
 private val rising = easedStops(solid = 1f, gone = 0f).reversed()
 
-/* One fill: the two falloffs multiplied by the shader. Over a tonal backdrop the downward falloff also carries
-   the backdrop's gradient, so the shade has the backdrop's colour at every height. */
-private fun Modifier.textShade(shade: Color, tones: TonalTones?, centred: Boolean, strength: () -> Float) = drawWithCache {
+/* One fill: the two falloffs multiplied by the shader. The downward falloff also carries the backdrop's
+   gradient, so the shade has the backdrop's colour at every height. */
+private fun Modifier.textShade(shade: Color, tones: TonalTones, centred: Boolean, strength: () -> Float) = drawWithCache {
     val start = TEXT_TOP - SHADE_RISE
     val top = size.height * start
     val left = if (centred) size.width * (0.5f - TEXT_HALF_WIDTH_CENTRED - SHADE_FALLOFF) else 0f
     val right = size.width * if (centred) 0.5f + TEXT_HALF_WIDTH_CENTRED + SHADE_FALLOFF else TEXT_RIGHT + SHADE_FALLOFF
-    val down = if (tones == null) {
-        LinearGradientShader(
-            from = Offset(0f, top),
-            to = Offset(0f, size.height * TEXT_TOP),
-            colors = rising.map { (_, alpha) -> shade.copy(alpha = alpha) },
-        )
-    } else {
-        LinearGradientShader(
-            from = Offset(0f, top),
-            to = Offset(0f, size.height),
-            colors = rising.map { (at, alpha) -> tones.at(start + SHADE_RISE * at).copy(alpha = alpha) } + tones.bottom,
-            colorStops = rising.map { (at, _) -> at * SHADE_RISE / (1 - start) } + 1f,
-        )
-    }
+    val down = LinearGradientShader(
+        from = Offset(0f, top),
+        to = Offset(0f, size.height),
+        colors = rising.map { (at, alpha) -> tones.at(start + SHADE_RISE * at).copy(alpha = alpha) } + tones.bottom,
+        colorStops = rising.map { (at, _) -> at * SHADE_RISE / (1 - start) } + 1f,
+    )
     val across = if (centred) {
         LinearGradientShader(
             from = Offset(left, 0f),

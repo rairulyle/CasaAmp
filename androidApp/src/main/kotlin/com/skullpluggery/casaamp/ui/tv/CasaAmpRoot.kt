@@ -380,7 +380,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                     use != SearchKeyUse.NotOurs
                 },
         ) {
-            ThemedBackdrop(browsing = backdropBrowsing(top))
+            ThemedBackdrop()
             val heroTarget by heroes.focused.target.collectAsStateWithLifecycle()
             val context = LocalContext.current
             LaunchedEffect(heroTarget?.smallArt) {
@@ -416,8 +416,6 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         }
     }
 }
-
-internal fun backdropBrowsing(top: NavKey?): Boolean = top != Destination.NowPlaying
 
 @Composable
 private fun BarArea(

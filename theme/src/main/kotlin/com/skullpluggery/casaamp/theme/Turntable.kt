@@ -167,13 +167,13 @@ private val previewNames = listOf("Paper Moons", "Hollin Vey")
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun VinylTurntablePlayingPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.dynamic, cover) {
-    ThemedBackdrop(browsing = false)
+    ThemedBackdrop()
     Turntable(artUrl = cover.previewUrl, names = previewNames, playing = true, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun VinylTurntablePausedPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.dynamic, cover) {
-    ThemedBackdrop(browsing = false)
+    ThemedBackdrop()
     Turntable(artUrl = cover.previewUrl, names = previewNames, playing = false, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
 }

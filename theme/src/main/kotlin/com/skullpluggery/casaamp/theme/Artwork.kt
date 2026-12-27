@@ -9,8 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
@@ -22,21 +20,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+internal const val ART_PX = 80
+
 /* The part of the artwork behind now playing's title block, in the cover's lower half: with the lyrics
    beside it, the cover fills the left half of the screen and the details column covers most of its width;
    without, the cover stands in the middle and the centred column covers all but its edges. */
 private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.45f, right = 0.9f, bottom = 1f)
 private val centredTextBlockOfArtwork = TextRegion(left = 0.05f, top = 0.45f, right = 0.95f, bottom = 1f)
 
-/* The part of the softened backdrop behind the lyrics: the right half of the screen, with some margin. */
-private val lyricsSideOfBackdrop = TextRegion(left = 0.4f, top = 0f, right = 1f, bottom = 1f)
-
 @Immutable
 internal class ArtworkLook(
-    val backdrop: ImageBitmap,
     val textLuminance: Float,
     val centredTextLuminance: Float,
-    val lyricsLuminance: Float,
     val palette: ThemeColors,
 )
 
@@ -59,20 +54,10 @@ internal fun artworkStatus(url: String?, latest: ArtworkReading?): ArtworkStatus
     else -> ArtworkStatus.Loading(previous = latest?.look)
 }
 
-internal val ArtworkStatus.backdrop: ImageBitmap?
-    get() = when (this) {
-        ArtworkStatus.None -> null
-        is ArtworkStatus.Loading -> previous?.backdrop
-        is ArtworkStatus.Loaded -> look.backdrop
-    }
-
 internal val LocalArtwork = compositionLocalOf<ArtworkStatus> { ArtworkStatus.None }
 
-/* One request per track for the small artwork, read off the main thread. Its pixels give the softened
-   backdrop, the palette a theme may take from the artwork, the brightness behind the title block and the
-   brightness of the backdrop behind the lyrics. The palette and the title's brightness are read before
-   softening: blurred, a detailed cover's bright bands and small vivid accents would average away. The
-   lyrics sit over the softened image itself. */
+/* One request per track for the small artwork, read off the main thread. Its pixels give the palette
+   and the brightness behind the title block. */
 @Composable
 internal fun rememberArtwork(artUrl: String?): ArtworkStatus {
     val context = LocalContext.current
@@ -98,8 +83,8 @@ private fun readLook(url: String): ArtworkLook? = synchronized(looks) { looks[ur
 private suspend fun lookFor(context: Context, url: String): ArtworkLook? =
     readLook(url) ?: loadLook(context, url)?.also { look -> synchronized(looks) { looks[url] = look } }
 
-/* Reads the small artwork at `url` ahead: a CasaTheme given it next shows its colours and backdrop in the
-   same frame, so a change of artwork can be timed with what else changes on screen. */
+/* Reads the small artwork at `url` ahead: a CasaTheme given it next shows its colours in the same
+   frame, so a change of artwork can be timed with what else changes on screen. */
 suspend fun preloadArtwork(context: Context, url: String) {
     lookFor(context, url)
 }
@@ -110,14 +95,9 @@ private suspend fun loadLook(context: Context, url: String): ArtworkLook? = orNo
     withContext(Dispatchers.Default) {
         val pixels = IntArray(bitmap.width * bitmap.height)
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        val soft = softened(pixels, bitmap.width, bitmap.height)
-        val softPixels = IntArray(soft.width * soft.height)
-        soft.getPixels(softPixels, 0, soft.width, 0, 0, soft.width, soft.height)
         ArtworkLook(
-            backdrop = soft.asImageBitmap(),
             textLuminance = brightestLuminance(pixels, bitmap.width, bitmap.height, textBlockOfArtwork),
             centredTextLuminance = brightestLuminance(pixels, bitmap.width, bitmap.height, centredTextBlockOfArtwork),
-            lyricsLuminance = brightestLuminance(softPixels, soft.width, soft.height, lyricsSideOfBackdrop),
             palette = artworkLookPalette(pixels),
         )
     }

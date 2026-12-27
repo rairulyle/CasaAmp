@@ -1,0 +1,66 @@
+package com.skullpluggery.casaamp.core.playback
+
+import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.PlayerQueue
+import com.skullpluggery.casaamp.core.model.QueueItem
+import com.skullpluggery.casaamp.core.model.QueueItemOrigin
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class PlayingFromTest {
+    private fun item(type: MediaType, id: String, name: String, provider: String = "library") =
+        MediaItem(itemId = id, provider = provider, name = name, uri = "$provider://${type.name.lowercase()}/$id", mediaType = type)
+
+    private fun mix(seed: String, name: String) = item(MediaType.PLAYLIST, seed, "$name Endless Mix", provider = "radio_playlist")
+
+    private val album = item(MediaType.ALBUM, "21", "Midnight Avenue")
+    private val playlist = item(MediaType.PLAYLIST, "4", "Night Drive")
+    private val playing = QueueItem("1", "q", mediaItem = item(MediaType.TRACK, "2", "Neon Rain"))
+
+    private fun queue(vararg sources: MediaItem) = PlayerQueue("q", currentItem = playing, sources = sources.toList())
+
+    @Test fun namesTheOneSourceAndItsPage() =
+        assertEquals(PlayingFrom("Night Drive", endless = false, page = playlist), playingFromOf(queue(playlist)))
+
+    @Test fun severalSourcesAreNamedWithoutAPage() =
+        assertEquals(PlayingFrom("Night Drive, Midnight Avenue", endless = false, page = null), playingFromOf(queue(playlist, album)))
+
+    @Test fun theOriginOfTheItemThatPlaysWins() {
+        val queue = queue(playlist, album)
+        assertEquals(album, playingFromOf(queue.copy(currentItem = playing.copy(origin = QueueItemOrigin(album))))?.page)
+        assertEquals("Night Drive, Midnight Avenue", playingFromOf(queue.copy(currentItem = playing.copy(origin = QueueItemOrigin(null))))?.name)
+    }
+
+    @Test fun aTrackAutoplayAddedIsNotFromTheQueuesSources() =
+        assertNull(playingFromOf(queue(playlist).copy(currentItem = playing.copy(addedByAutoplay = true))))
+
+    @Test fun anEndlessMixIsNamedAfterItsSeedAndOpensIt() {
+        val from = playingFromOf(queue(mix("spotify--1://artist/a/5", "The Lanterns")).copy(isDynamic = true))
+        assertEquals(PlayingFrom("The Lanterns", endless = true, page = item(MediaType.ARTIST, "a/5", "The Lanterns", "spotify--1")), from)
+    }
+
+    @Test fun anEndlessMixOfATrackOrOfSomethingUnreadableOpensNothing() =
+        listOf("library://track/2", "library%3A%2F%2Fartist%2F5").forEach { seed ->
+            assertEquals(PlayingFrom("Neon Rain", endless = true, page = null), playingFromOf(queue(mix(seed, "Neon Rain")).copy(isDynamic = true)))
+        }
+
+    @Test fun isAbsentWithoutASourceOrWithNothingPlaying() {
+        assertNull(playingFromOf(queue()))
+        assertNull(playingFromOf(queue(playlist).copy(currentItem = null)))
+        assertNull(playingFromOf(queue(playing.mediaItem!!)))
+    }
+
+    @Test fun aServerThatSendsNoOrUnreadableSourcesStillHasItsQueue() {
+        listOf("", ""","sources":null""", ""","sources":"x"""", ""","sources":[{"name":"No id"}]""").forEach { sources ->
+            val queue = maJson.decodeFromString(PlayerQueue.serializer(), """{"queue_id":"q","current_item":{"queue_item_id":"1","queue_id":"q"}$sources}""")
+            assertNull(playingFromOf(queue))
+        }
+        val sent = """{"queue_id":"q","current_item":{"queue_item_id":"1","queue_id":"q","origin":null},"sources":[{"item_id":"9","provider":"library","name":"A Podcast","uri":"library://podcast/9","media_type":"podcast"}]}"""
+        val from = assertNotNull(playingFromOf(maJson.decodeFromString(PlayerQueue.serializer(), sent)))
+        assertEquals(PlayingFrom("A Podcast", endless = false, page = null), from)
+    }
+}

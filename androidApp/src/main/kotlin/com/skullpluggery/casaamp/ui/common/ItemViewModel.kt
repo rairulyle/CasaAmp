@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.library.ArtistTracks
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.ReleaseSection
 import com.skullpluggery.casaamp.core.library.SortChoice
 import com.skullpluggery.casaamp.core.library.SortOrder
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -101,14 +103,23 @@ class ItemViewModel(
     private val _albums = MutableStateFlow<Loadable<List<MediaItem>>>(if (isArtist) Loadable.Loading else Loadable.Ready(emptyList()))
     val albums: StateFlow<Loadable<List<MediaItem>>> = _albums.asStateFlow()
 
-    private val popularTracks = combine(_tracks, _tracksKind) { tracks, kind ->
-        (tracks as? Loadable.Ready)?.value?.takeIf { kind == ArtistTracksKind.POPULAR }.orEmpty()
+    /* Null until the first load has ended, whichever way. */
+    private val popularTracks = _tracks.runningFold<Loadable<List<MediaItem>>, List<MediaItem>?>(null) { known, tracks ->
+        when (tracks) {
+            Loadable.Loading -> known
+            Loadable.Failed -> emptyList()
+            is Loadable.Ready -> tracks.value.takeIf { _tracksKind.value == ArtistTracksKind.POPULAR }.orEmpty()
+        }
     }
 
-    /* Re-sorting never asks the server again. */
+    /* Re-sorting never asks the server again. An order that needs the top tracks waits for them: shelves shown in
+       another order first would jump back to their start under the user. */
     val releases: StateFlow<Loadable<List<ReleaseSection>>> = combine(_albums, popularTracks, choices) { albums, popular, chosen ->
         when (albums) {
-            is Loadable.Ready -> Loadable.Ready(releaseSections(albums.value, popular, chosen::sort))
+            is Loadable.Ready -> when {
+                popular == null && ReleaseKind.entries.any { chosen.sort(it.sorts) == SortOrder.MOST_POPULAR } -> Loadable.Loading
+                else -> Loadable.Ready(releaseSections(albums.value, popular.orEmpty(), chosen::sort))
+            }
             Loadable.Loading -> Loadable.Loading
             Loadable.Failed -> Loadable.Failed
         }

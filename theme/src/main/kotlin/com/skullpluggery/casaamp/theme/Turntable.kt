@@ -80,7 +80,7 @@ internal fun Turntable(artUrl: String?, names: List<String>, playing: Boolean, p
     val look = remember(colors) { TurntableLook(colors) }
     Box(modifier = modifier.aspectRatio(TURNTABLE_ASPECT, matchHeightConstraintsFirst = true).clipToBounds()) {
         Box(modifier = Modifier.fillMaxSize().baked(key = look) { drawTurntableBase(look) })
-        VinylRecord(artUrl = artUrl, names = names, spinning = playing, modifier = Modifier.atCircle(platterCentre, RECORD_RADIUS))
+        VinylRecord(artUrl = artUrl, names = names, spinning = LocalEffects.current.turnsRecord(playing), modifier = Modifier.atCircle(platterCentre, RECORD_RADIUS))
         Box(modifier = Modifier.atCircle(platterCentre, SPINDLE_RADIUS).drawBehind { drawSpindle() })
         Tonearm(playing = playing, progress = progress, look = look)
     }

@@ -196,4 +196,6 @@ data class Player(
     @SerialName("hide_in_ui") val hideInUi: Boolean = false,
     val private: Boolean = false,
     val icon: String = "speaker",
+    @SerialName("sleep_timer_expires_at") val sleepTimerExpiresAt: Double? = null,
+    @SerialName("sleep_timer_mode") val sleepTimerMode: String? = null,
 )

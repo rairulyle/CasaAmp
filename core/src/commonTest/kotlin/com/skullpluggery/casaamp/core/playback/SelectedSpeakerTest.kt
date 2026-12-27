@@ -940,6 +940,54 @@ class SelectedSpeakerTest {
         assertEquals(emptyList(), sent.toList())
     }
 
+    private fun sleeping(expiresAt: Double?, mode: String? = null) =
+        Fixtures.LIVING_ROOM.replace("\"output_protocols\":[]", "\"output_protocols\":[],\"sleep_timer_expires_at\":$expiresAt,\"sleep_timer_mode\":${mode?.let { "\"$it\"" }}")
+
+    @Test fun theSleepTimerCountsDownInMinutesUntilItIsGone() = runTest {
+        val speaker = speaker()
+        assertEquals(SleepTimer.Off, speaker.sleepTimer.value)
+        event("player_updated", "living", sleeping(SERVER_TIME + 900))
+        assertEquals(SleepTimer.Minutes(15), speaker.sleepTimer.value)
+        advanceTimeBy(62_000); runCurrent()
+        assertEquals(SleepTimer.Minutes(14), speaker.sleepTimer.value)
+        advanceTimeBy(830_000); runCurrent()
+        assertEquals(SleepTimer.Minutes(1), speaker.sleepTimer.value)
+        event("player_updated", "living", sleeping(null))
+        assertEquals(SleepTimer.Off, speaker.sleepTimer.value)
+    }
+
+    @Test fun theSleepTimerIsTheGroupLeaders() = runTest {
+        playersJson = players(sleeping(SERVER_TIME + 1_800), KITCHEN_SYNCED)
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        assertEquals(SleepTimer.Minutes(30), speaker.sleepTimer.value)
+        speaker.cycleSleepTimer()
+        assertEquals("living", sentArgs("players/sleep_timer/set").single().string("player_id"))
+        assertEquals("2700", sentArgs("players/sleep_timer/set").single().string("seconds"))
+    }
+
+    @Test fun onlyAServerThatKnowsItIsAskedToStopAtTheEndOfTheTrack() = runTest {
+        playersJson = players(sleeping(SERVER_TIME + 3_600))
+        speaker().cycleSleepTimer()
+        assertEquals(listOf("players/sleep_timer/clear"), commands())
+    }
+
+    @Test fun aServerFrom211StopsAtTheEndOfTheTrack() = runTest {
+        server.helloJson = """{"server_id":"srv","server_version":"2.11.1","schema_version":133,"name":"Home"}"""
+        playersJson = players(sleeping(SERVER_TIME + 3_600, "duration"))
+        val speaker = speaker()
+        speaker.cycleSleepTimer()
+        val expected = buildJsonObject {
+            put("player_id", "living")
+            put("mode", "end_of_item")
+        }
+        assertEquals(listOf("players/sleep_timer/set" to expected), sent.toList())
+        event("player_updated", "living", sleeping(null, "end_of_item"))
+        assertEquals(SleepTimer.EndOfTrack, speaker.sleepTimer.value)
+        speaker.cycleSleepTimer()
+        assertEquals("players/sleep_timer/clear", commands().last())
+    }
+
     @Test fun anEndlessMixIsAPlaylistMadeFromTheItemsUri() {
         assertEquals("radio_playlist://playlist/library://artist/5", endlessMixOf("library://artist/5"))
         assertEquals(setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.TRACK), MediaType.entries.filter(::hasEndlessMix).toSet())
@@ -1275,6 +1323,7 @@ class SelectedSpeakerTest {
             "pause", "resume", "play_pause", "next", "previous", "skip", "seek", "play_index", "shuffle", "repeat",
             "move_item", "delete_item", "clear", "transfer", "play_media",
         ).map { "player_queues/$it" } +
-            listOf("play_pause", "pause", "play", "volume_set", "volume_mute", "set_members").map { "players/cmd/$it" }
+            listOf("play_pause", "pause", "play", "volume_set", "volume_mute", "set_members").map { "players/cmd/$it" } +
+            listOf("players/sleep_timer/set", "players/sleep_timer/clear")
     }
 }

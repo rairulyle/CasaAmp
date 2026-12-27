@@ -684,6 +684,7 @@ private fun NowPlayingRoute(
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val quality by audio.line.collectAsStateWithLifecycle()
+    val sleepTimer by playback.sleepTimer.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
     val lyrics by lyricsModel.lyrics.collectAsStateWithLifecycle()
     val hasLyrics by lyricsModel.hasLyrics.collectAsStateWithLifecycle()
@@ -696,6 +697,7 @@ private fun NowPlayingRoute(
             skip = { seconds -> playback.act { skip(seconds) } },
             toggleShuffle = { playback.act { toggleShuffle() } },
             cycleRepeat = { playback.act { cycleRepeat() } },
+            cycleSleepTimer = { playback.act { cycleSleepTimer() } },
             openPage = { openOrPlay(it, playback, onNavigate) },
         )
     }
@@ -710,6 +712,7 @@ private fun NowPlayingRoute(
         reconnecting = state is SessionState.Connecting,
         position = position,
         lyrics = lyricsShown,
+        sleepTimer = sleepTimer,
         actions = actions,
         panelOpen = panelOpen,
         onOpenQueue = onOpenQueue,

@@ -12,6 +12,7 @@ import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.SpeakerGroup
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
@@ -113,6 +114,7 @@ class PlaybackViewModel(
         .map { it?.takeIf { playing -> playing.title.isNotEmpty() }?.artUrl(ArtSize.S80) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val selected: StateFlow<Player?> = speaker.selected
+    val sleepTimer: StateFlow<SleepTimer> = speaker.sleepTimer
     val speakers: StateFlow<SpeakersView> =
         combine(speaker.speakerRows, localSpeaker.status, localSpeaker.name, speaker.ownDisabled) { rows, status, name, disabled ->
             val thisTv = thisTvRow(rows, status, name, disabled)

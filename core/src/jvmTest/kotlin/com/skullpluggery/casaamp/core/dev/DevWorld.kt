@@ -38,6 +38,9 @@ internal class Speaker(
     var muted = false
     var groupMembers: List<String> = emptyList()
     var syncedTo: String? = null
+    var sleepsAt: Double? = null
+    var sleepsAtEnd = false
+    val sleeps: Boolean get() = sleepsAtEnd || sleepsAt != null
     val activeSource: String get() = syncedTo ?: playerId
 }
 
@@ -192,6 +195,14 @@ class DevWorld(
 
     fun tick() = synchronized(lock) {
         val at = now()
+        speakers.values.filter { it.sleeps }.forEach { player ->
+            val queue = queues.getValue(player.playerId)
+            val ended = queue.state == State.PLAYING && queue.position(at) >= (queue.current?.media?.duration ?: Int.MAX_VALUE)
+            if (if (player.sleepsAtEnd) ended else player.sleepsAt!! <= at) {
+                setSleep(player, at = null, atEnd = false)
+                stop(queue)
+            }
+        }
         queues.values.filter { it.state == State.PLAYING }.forEach { queue -> advanceFinished(queue, at) }
     }
 
@@ -223,6 +234,40 @@ class DevWorld(
             queueTimeUpdated(queue)
             playersOf(queue).forEach(::playerUpdated)
         }
+    }
+
+    /* As the real server, the timer of a speaker that plays along is its leader's. `mode` is from 2.11. */
+    fun sleepTimerSet(playerId: String, seconds: Int?, mode: String?): JsonElement = synchronized(lock) {
+        val player = speakers.getValue(usable(playerId).activeSource)
+        val atEnd = mode == "end_of_item"
+        if (atEnd && queues.getValue(player.playerId).current?.media?.duration == null) throw DevError(3, "Sleep timer mode $mode needs an item with a known duration")
+        if (!atEnd && (seconds == null || seconds <= 0)) throw DevError(3, "Sleep timer duration must be greater than zero seconds")
+        setSleep(player, at = if (atEnd) null else now() + seconds!!, atEnd)
+        sleepExpiry(player, queues.getValue(player.playerId))
+    }
+
+    fun sleepTimerGet(playerId: String): JsonElement = synchronized(lock) {
+        val player = speakers.getValue(usable(playerId).activeSource)
+        sleepExpiry(player, queues.getValue(player.playerId))
+    }
+
+    fun sleepTimerClear(playerId: String) = synchronized(lock) {
+        setSleep(speakers.getValue(usable(playerId).activeSource), at = null, atEnd = false)
+    }
+
+    private fun setSleep(player: Speaker, at: Double?, atEnd: Boolean) {
+        player.sleepsAt = at
+        player.sleepsAtEnd = atEnd
+        playerUpdated(player)
+        event("player_sleep_timer_updated", player.playerId, sleepExpiry(player, queues.getValue(player.playerId)))
+    }
+
+    private fun stop(queue: Queue) {
+        if (queue.state == State.IDLE) return
+        pause(queue)
+        queue.state = State.IDLE
+        queueUpdated(queue)
+        playersOf(queue).forEach(::playerUpdated)
     }
 
     fun queuePlayPause(queueId: String) = synchronized(lock) {

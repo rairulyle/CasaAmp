@@ -1033,7 +1033,7 @@ class DevServerTest {
         signIn()
         val summary = library.library(LibraryKind.ARTISTS, 0, 100).items.single { it.name == "Hollin Vey" }
         val artist = library.item(MediaType.ARTIST, summary.itemId, summary.provider)
-        val releases = library.artistReleases(artist.itemId, artist.provider, { artist })
+        val releases = library.artistReleases(artist.itemId, artist.provider, { artist }).all
         assertEquals(releases.size, releases.map { it.name to it.albumType }.distinct().size)
         val sections = releaseSections(releases).associate { it.kind to it.items }
         assertEquals(setOf(ReleaseKind.ALBUM, ReleaseKind.EP, ReleaseKind.SINGLE), sections.keys)
@@ -1056,11 +1056,25 @@ class DevServerTest {
     }
 
     @Test
+    fun anArtistOnTwoServicesCanBeNarrowedToEither() = devTest {
+        signIn()
+        val names = ProvidersRepository(client, session, scope).names.awaitFirst { it != ProviderNames.NONE }
+        val releases = library.artistReleases("2", "library", { library.item(MediaType.ARTIST, "2", "library") }, names::listsArtistAlbums)
+        val sources = releases.sources(names)
+        assertEquals(listOf("library", "soundcloud", "spotify"), sources.map { it.key })
+        val (own, soundcloud, spotify) = sources.map(releases::from)
+        assertTrue(own.all { it.provider == "library" })
+        assertEquals(listOf("Kitchen Demos", "Harbour Lights, Rough Mix"), soundcloud.map { it.name })
+        assertTrue(spotify.all { it.provider == "spotify--dev" } && spotify.any { it.name == "Attic Light" })
+        assertEquals("soundcloud--dev", library.albumTracks(soundcloud.first().itemId, "soundcloud--dev").first().provider)
+    }
+
+    @Test
     fun theArtistOpenedFromItsSpotifyItemIsTheLibrarysWithItsLibraryOnlyAlbums() = devTest {
         signIn()
         val artist = library.item(MediaType.ARTIST, "sp-artist-2", "spotify--dev")
         assertEquals("library", artist.provider)
-        val releases = library.artistReleases("sp-artist-2", "spotify--dev", { artist })
+        val releases = library.artistReleases("sp-artist-2", "spotify--dev", { artist }).all
         assertTrue(releases.any { it.name == "Tram Lines" && it.provider == "library" })
         assertTrue(releases.any { it.name == "Lantern Weather" })
         assertEquals(releases.size, releases.map { it.name to it.albumType }.distinct().size)
@@ -1315,7 +1329,7 @@ class DevServerTest {
         likes.toggle(album)
         assertEquals(2, library.library(LibraryKind.ALBUMS, 0, 100, likedOnly = true).rawSize)
 
-        val onlyOnSpotify = library.artistReleases("2", "library", { library.item(MediaType.ARTIST, "2", "library") }).first { it.provider != "library" }
+        val onlyOnSpotify = library.artistReleases("2", "library", { library.item(MediaType.ARTIST, "2", "library") }).all.first { it.provider != "library" }
         assertEquals(LikeOutcome.AddedToLibrary, likes.toggle(onlyOnSpotify))
         likes.toggle(onlyOnSpotify)
         assertEquals(LikeOutcome.Done, likes.toggle(onlyOnSpotify), "it stayed in the library")

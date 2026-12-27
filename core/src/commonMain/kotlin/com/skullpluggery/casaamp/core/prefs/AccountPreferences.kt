@@ -28,6 +28,8 @@ data class AccountChoices(
     private val libraryTab: String? = null,
     /* The id of the speaker the user chose; null until one was. */
     val speaker: String? = null,
+    /* The key of the source artist pages are narrowed to; null for all. */
+    val artistSource: String? = null,
 ) {
     val libraryKind: LibraryKind get() = LibraryKind.entries.firstOrNull { it.path == libraryTab } ?: LibraryKind.ARTISTS
 

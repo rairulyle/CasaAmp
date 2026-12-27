@@ -140,6 +140,9 @@
     <string name="sort_recently_played">Recently played</string>
     <string name="sort_artist">By artist</string>
     <string name="sort_most_popular">Most popular</string>
+    <string name="source_from">Source: %1$s</string>
+    <string name="source_all">All sources</string>
+    <string name="source_library">Your library</string>
     <string name="item_disc">Disc %1$d</string>
     <string name="item_failed">Couldn\'t load these tracks.</string>
     <string name="item_albums_failed">Couldn\'t load the albums.</string>

@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,12 +32,15 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -48,11 +53,14 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -126,6 +134,31 @@ fun MenuChip(text: String, modifier: Modifier = Modifier, description: String = 
     }
 }
 
+private val checkSize = 18.dp
+
+/* The rows of a menu that picks one of `options`: it opens on the one in use, which is ticked. */
+@Composable
+fun <T> ChoiceRows(options: List<T>, current: T, label: @Composable (T) -> String, onChoose: (T) -> Unit, endIcon: @Composable (T) -> Unit = {}) {
+    val currentFocus = remember { FocusRequester() }
+    InitialFocusEffect { currentFocus.tryRequestFocus() }
+    options.forEach { option ->
+        val chosen = option == current
+        MenuRow(
+            text = label(option),
+            onClick = { onChoose(option) },
+            modifier = Modifier.then(if (chosen) Modifier.focusRequester(currentFocus) else Modifier).semantics { selected = chosen },
+            chosen = chosen,
+            endIcon = { endIcon(option) },
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                modifier = Modifier.size(checkSize).alpha(if (chosen) 1f else 0f),
+            )
+        }
+    }
+}
+
 private class UnderAnchor(density: Density, edges: Edges, private val onCovers: (Boolean) -> Unit) : PopupPositionProvider {
     private val gap = with(density) { CasaSpace.small.roundToPx() }
     private val margin = with(density) { IntOffset(maxOf(edges.start, edges.end).roundToPx(), maxOf(edges.top, edges.bottom).roundToPx()) }
@@ -142,7 +175,7 @@ internal fun menuPosition(anchor: IntRect, window: IntSize, menu: IntSize, gap: 
 )
 
 @Composable
-fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, chosen: Boolean = false, icon: @Composable () -> Unit = {}) {
+fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, chosen: Boolean = false, endIcon: @Composable () -> Unit = {}, icon: @Composable () -> Unit = {}) {
     val height = LocalWindowLayout.current.menuRowHeight
     CasaSurface(
         onClick = onClick,
@@ -158,7 +191,8 @@ fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, ch
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon()
-            Text(text = text, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = text, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            endIcon()
         }
     }
 }

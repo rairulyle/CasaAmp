@@ -275,7 +275,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         provider: String,
         artist: suspend () -> MediaItem?,
         listsArtistAlbums: (String) -> Boolean = { true },
-    ): List<MediaItem> = coroutineScope {
+    ): ArtistReleases = coroutineScope {
         val own = async { artistAlbums(itemId, provider) }
         val full = artist()
         val libraryId = full?.takeIf { provider != LIBRARY && it.provider == LIBRARY }?.itemId
@@ -283,11 +283,10 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         val providers = full?.providerMappings.orEmpty()
             .filter { it.providerInstance != provider && it.providerDomain != provider && listsArtistAlbums(it.providerInstance) }
             .distinctBy { it.providerInstance }
-            .map { mapping -> async { optional { artistAlbums(mapping.itemId, mapping.providerInstance) } } }
+            .map { mapping -> async { mapping.providerInstance to optional { artistAlbums(mapping.itemId, mapping.providerInstance) } } }
         val ownAlbums = own.await()
-        val libraryAlbums = if (provider == LIBRARY) ownAlbums else library?.await().orEmpty()
-        val ownListing = if (provider == LIBRARY) emptyList() else listOf(ownAlbums)
-        mergeArtistAlbums(libraryAlbums, ownListing + providers.awaitAll())
+        val listings = providers.awaitAll().toMap()
+        if (provider == LIBRARY) ArtistReleases(ownAlbums, listings) else ArtistReleases(library?.await().orEmpty(), mapOf(provider to ownAlbums) + listings)
     }
 
     private suspend fun optional(listing: suspend () -> List<MediaItem>): List<MediaItem> = try {

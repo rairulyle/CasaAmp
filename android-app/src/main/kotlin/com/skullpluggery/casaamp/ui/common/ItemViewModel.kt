@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.attempt
+import com.skullpluggery.casaamp.core.library.ArtistReleases
 import com.skullpluggery.casaamp.core.library.ArtistTracks
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.GenreShelf
@@ -12,14 +13,17 @@ import com.skullpluggery.casaamp.core.library.ReleaseSection
 import com.skullpluggery.casaamp.core.library.SortChoice
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
+import com.skullpluggery.casaamp.core.library.SourceChoice
 import com.skullpluggery.casaamp.core.library.artistTracksInOrder
 import com.skullpluggery.casaamp.core.library.guestAlbums
 import com.skullpluggery.casaamp.core.library.releaseSections
+import com.skullpluggery.casaamp.core.library.sourceChoiceOf
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.prefs.AccountChoices
 import com.skullpluggery.casaamp.core.prefs.AccountPreferences
+import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -40,7 +44,7 @@ import kotlinx.coroutines.launch
 
 private typealias Children = suspend (itemId: String, provider: String) -> List<MediaItem>
 
-private typealias Releases = suspend (itemId: String, provider: String, artist: suspend () -> MediaItem?, listsArtistAlbums: (String) -> Boolean) -> List<MediaItem>
+private typealias Releases = suspend (itemId: String, provider: String, artist: suspend () -> MediaItem?, listsArtistAlbums: (String) -> Boolean) -> ArtistReleases
 
 private fun Destination.Item.toMediaItem() = MediaItem(
     itemId = itemId,
@@ -50,6 +54,8 @@ private fun Destination.Item.toMediaItem() = MediaItem(
     mediaType = mediaType,
     image = artProxyId?.let { MediaImage(proxyId = it) },
 )
+
+private fun ArtistReleases.sourceChoice(names: ProviderNames, chosen: AccountChoices) = sourceChoiceOf(sources(names), chosen.artistSource)
 
 class ItemViewModel(
     private val destination: Destination.Item,
@@ -61,9 +67,10 @@ class ItemViewModel(
     private val appearsOn: Children,
     private val similarArtists: Children,
     private val genreShelves: suspend (itemId: String, provider: String) -> List<GenreShelf>,
-    private val listsArtistAlbums: (String) -> Boolean,
+    private val providers: StateFlow<ProviderNames>,
     choices: Flow<AccountChoices>,
     private val storeOrder: (SortSection, SortOrder) -> Unit,
+    private val storeSource: (String?) -> Unit,
     sessionState: StateFlow<SessionState>,
 ) : ViewModel() {
     constructor(
@@ -83,9 +90,10 @@ class ItemViewModel(
         appearsOn = library::appearsOn,
         similarArtists = library::similarArtists,
         genreShelves = library::genreShelves,
-        listsArtistAlbums = { providers.names.value.listsArtistAlbums(it) },
+        providers = providers.names,
         choices = preferences.choices(accountId),
         storeOrder = { section, order -> preferences.update(accountId) { it.withSort(section, order) } },
+        storeSource = { source -> preferences.update(accountId) { it.copy(artistSource = source) } },
         sessionState = session.state,
     )
 
@@ -109,8 +117,12 @@ class ItemViewModel(
         if (tracks is Loadable.Ready && sort != null) Loadable.Ready(tracks.value.artistTracksInOrder(sort.order)) else tracks
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Loadable.Loading)
 
-    private val _albums = MutableStateFlow<Loadable<List<MediaItem>>>(if (isArtist) Loadable.Loading else Loadable.Ready(emptyList()))
-    val albums: StateFlow<Loadable<List<MediaItem>>> = _albums.asStateFlow()
+    private val _albums = MutableStateFlow<Loadable<ArtistReleases>>(if (isArtist) Loadable.Loading else Loadable.Ready(ArtistReleases(emptyList())))
+
+    /* One choice for every release section of every artist. */
+    val source: StateFlow<SourceChoice> = combine(_albums, providers, choices) { albums, names, chosen ->
+        (albums as? Loadable.Ready)?.value?.sourceChoice(names, chosen) ?: SourceChoice()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SourceChoice())
 
     /* Null until the first load has ended, whichever way. */
     private val popularTracks = _tracks.runningFold<Loadable<List<MediaItem>>, List<MediaItem>?>(null) { known, tracks ->
@@ -123,11 +135,11 @@ class ItemViewModel(
 
     /* Re-sorting never asks the server again. An order that needs the top tracks waits for them: shelves shown in
        another order first would jump back to their start under the user. */
-    val releases: StateFlow<Loadable<List<ReleaseSection>>> = combine(_albums, popularTracks, choices) { albums, popular, chosen ->
+    val releases: StateFlow<Loadable<List<ReleaseSection>>> = combine(_albums, popularTracks, choices, providers) { albums, popular, chosen, names ->
         when (albums) {
             is Loadable.Ready -> when {
                 popular == null && ReleaseKind.entries.any { chosen.sort(it.sorts) == SortOrder.MOST_POPULAR } -> Loadable.Loading
-                else -> Loadable.Ready(releaseSections(albums.value, popular.orEmpty(), chosen::sort))
+                else -> Loadable.Ready(releaseSections(albums.value.from(albums.value.sourceChoice(names, chosen).current), popular.orEmpty(), chosen::sort))
             }
             Loadable.Loading -> Loadable.Loading
             Loadable.Failed -> Loadable.Failed
@@ -139,7 +151,7 @@ class ItemViewModel(
     private val _similarArtists = MutableStateFlow<List<MediaItem>?>(null)
 
     val guestOn: StateFlow<List<MediaItem>> = combine(_appearsOn, _albums) { found, albums ->
-        guestAlbums(found.orEmpty(), (albums as? Loadable.Ready)?.value.orEmpty())
+        guestAlbums(found.orEmpty(), (albums as? Loadable.Ready)?.value?.all.orEmpty())
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val similar: StateFlow<List<MediaItem>> = _similarArtists.map { it.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -175,6 +187,11 @@ class ItemViewModel(
     }
 
     fun sort(section: SortSection, order: SortOrder) = storeOrder(section, order)
+
+    /* A stored source this artist is not on outlives choosing what already shows. */
+    fun showSource(key: String?) {
+        if (key != source.value.current?.key) storeSource(key)
+    }
 
     fun retry() {
         if (!headerLoaded && headerJob?.isActive != true) loadHeader()
@@ -226,11 +243,11 @@ class ItemViewModel(
                 albumsWithoutHeader = !headerLoaded
                 _header.value.takeIf { headerLoaded }
             },
-            listsArtistAlbums,
+            providers.value::listsArtistAlbums,
         )
     }
 
-    private fun loadInto(target: MutableStateFlow<Loadable<List<MediaItem>>>, children: Children) {
+    private fun <T> loadInto(target: MutableStateFlow<Loadable<T>>, children: suspend (itemId: String, provider: String) -> T) {
         target.value = Loadable.Loading
         viewModelScope.launch {
             target.value = attempt { children(destination.itemId, destination.provider) }?.let { Loadable.Ready(it) } ?: Loadable.Failed

@@ -39,6 +39,7 @@ internal class Speaker(
     val private: Boolean = false,
     val groupsWith: List<String> = emptyList(),
     val features: List<String> = speakerFeatures,
+    val protocol: String? = null,
     var volume: Int,
 ) {
     var muted = false
@@ -85,9 +86,9 @@ class DevWorld(
     val library = DevLibrary()
 
     private val speakers = listOf(
-        Speaker(LIVING_ROOM, "Living Room", groupsWith = listOf(SPEAKERS_PROVIDER), volume = 35),
-        Speaker(KITCHEN, "Kitchen", groupsWith = listOf(LIVING_ROOM, BEDROOM), volume = 20),
-        Speaker(BEDROOM, "Bedroom", groupsWith = listOf(SPEAKERS_PROVIDER), volume = 15),
+        Speaker(LIVING_ROOM, "Living Room", groupsWith = listOf(SPEAKERS_PROVIDER), protocol = "AirPlay", volume = 35),
+        Speaker(KITCHEN, "Kitchen", groupsWith = listOf(LIVING_ROOM, BEDROOM), protocol = "Chromecast", volume = 20),
+        Speaker(BEDROOM, "Bedroom", groupsWith = listOf(SPEAKERS_PROVIDER), protocol = "DLNA", volume = 15),
         Speaker(OFFICE, "Office", available = false, groupsWith = listOf(SPEAKERS_PROVIDER), volume = 40),
         Speaker(GARAGE, "Garage Subwoofer", hideInUi = true, volume = 50),
         Speaker(WEB_PLAYER, "Lobby Web Player", provider = WEB_PROVIDER, hideInUi = true, private = true, features = webFeatures, volume = 100),

@@ -58,12 +58,19 @@ private val listingRetryDelays = listOf(1.seconds, 2.seconds, 4.seconds)
 private val listingGrace = 1.seconds
 private val disableWait = 1.seconds
 private val pauseSeenWait = 2.seconds
+private val pauseReplyWait = 5.seconds
 
 /* The module retries a failed connection forever, for example behind a proxy that does not pass
    /sendspin; from the fourth try the speaker reads as unavailable until it connects. */
 private const val ATTEMPTS_BEFORE_REASON = 4
 
 private val log = playbackLog("Speaker")
+
+private enum class StopReason(@StringRes val paused: Int, @StringRes val notPaused: Int) {
+    Starved(R.string.speaker_paused_starved, R.string.speaker_stopped_starved),
+    SinkFailed(R.string.speaker_paused_sink_failed, R.string.speaker_stopped_sink_failed),
+    DecoderFailed(R.string.speaker_paused_decoder_failed, R.string.speaker_stopped_decoder_failed),
+}
 
 private data class Tracked(val state: PlayerState, val failingToConnect: Boolean)
 
@@ -343,8 +350,8 @@ class LocalSpeaker(
                         pausedForFocus = true
                         pauseFor("focus loss")
                     }
-                    StopCause.Starved -> pauseFor("starved", R.string.speaker_paused_starved)
-                    StopCause.SinkFailed -> pauseFor("sink failed", R.string.speaker_paused_sink_failed)
+                    StopCause.Starved -> pauseFor("starved", StopReason.Starved)
+                    StopCause.SinkFailed -> pauseFor("sink failed", StopReason.SinkFailed)
                     StopCause.ServerEnded, StopCause.Cleared, StopCause.Disabled -> Unit
                 }
             }
@@ -366,7 +373,7 @@ class LocalSpeaker(
                 lastRestartMs = at
                 restart()
             }
-            DecoderRecovery.Pause -> pauseFor("decoder failed again", R.string.speaker_paused_decoder_failed)
+            DecoderRecovery.Pause -> pauseFor("decoder failed again", StopReason.DecoderFailed)
             DecoderRecovery.Leave -> log.i { "decoder failed while paused by the user" }
         }
     }
@@ -374,23 +381,23 @@ class LocalSpeaker(
     private suspend fun restart() {
         val before = ownState.value
         log.i { "restarting this TV's stream: decoder failed" }
-        if (!attempt("pause", pauseOwn)) return say(R.string.speaker_paused_decoder_failed)
+        if (!attempt("pause", pauseOwn)) return say(StopReason.DecoderFailed.notPaused)
         val seen = withTimeoutOrNull(pauseSeenWait) { ownState.first { it == null || !it.playing || it.itemKey != before?.itemKey } }
         if (!shouldResume(before, ownState.value, pauseSeen = seen != null)) {
             log.i { "not resuming this TV: its playback changed during the restart" }
             return
         }
-        if (!attempt("resume", resumeOwn)) say(R.string.speaker_paused_decoder_failed)
+        if (!attempt("resume", resumeOwn)) say(StopReason.DecoderFailed.paused)
     }
 
     private fun say(@StringRes message: Int) {
         _stopMessages.tryEmit(message)
     }
 
-    private suspend fun pauseFor(rule: String, @StringRes message: Int? = null) {
+    private suspend fun pauseFor(rule: String, reason: StopReason? = null) {
         log.i { "pausing this TV: $rule" }
-        message?.let(_stopMessages::tryEmit)
-        attempt("pause", pauseOwn)
+        val paused = withTimeoutOrNull(pauseReplyWait) { attempt("pause", pauseOwn) } ?: false
+        reason?.let { say(if (paused) it.paused else it.notPaused) }
     }
 
     private suspend fun attempt(what: String, action: suspend () -> Unit): Boolean = try {

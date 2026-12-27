@@ -104,6 +104,7 @@ fun MediaCard(
 ) {
     val shape = shapeOf(item)
     val centred = item.mediaType == MediaType.ARTIST
+    val playing = item.playsOnClick && isPlayingItem(item)
     Column(modifier = modifier) {
         Surface(
             onClick = onClick,
@@ -117,10 +118,10 @@ fun MediaCard(
             scale = CasaFocus.scale,
         ) {
             Artwork(url = artUrl, modifier = Modifier.fillMaxSize(), shape = shape)
-            if (item.playsOnClick) PlayGlyph(modifier = Modifier.align(Alignment.BottomEnd).padding(CasaSpace.small))
+            if (item.playsOnClick) PlayGlyph(playing, modifier = Modifier.align(Alignment.BottomEnd).padding(CasaSpace.small))
         }
         Spacer(modifier = Modifier.height(CasaSpace.control))
-        CardText(item.name, CasaType.body, CasaTheme.colors.text, centred)
+        CardText(item.name, CasaType.body, if (playing) CasaTheme.colors.accent else CasaTheme.colors.text, centred)
         if (source == null) {
             CardText(secondLine ?: secondLineOf(item), CasaType.caption, CasaTheme.colors.textSecondary, centred)
         } else {
@@ -165,12 +166,16 @@ private fun CardText(text: String, style: TextStyle, color: Color, centred: Bool
 }
 
 @Composable
-private fun PlayGlyph(modifier: Modifier) {
+private fun PlayGlyph(playing: Boolean, modifier: Modifier) {
     Box(
         modifier = modifier.size(playGlyphSize).background(CasaTheme.colors.scrim, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, tint = CasaTheme.colors.text, modifier = Modifier.size(playIconSize))
+        if (playing) {
+            PlayingMark()
+        } else {
+            Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, tint = CasaTheme.colors.text, modifier = Modifier.size(playIconSize))
+        }
     }
 }
 

@@ -19,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -103,7 +104,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.FrameState
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
-import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
+import com.skullpluggery.casaamp.ui.tv.frame.ReconnectPill
 import com.skullpluggery.casaamp.ui.tv.frame.TopBar
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
@@ -127,12 +128,17 @@ import com.skullpluggery.casaamp.ui.tv.settings.SettingsActions
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsValues
 import com.skullpluggery.casaamp.ui.tv.stats.StatsScreen
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 private const val TRANSITION_MILLIS = 220
 private const val TRANSITION_OUT_MILLIS = 90
+
+/* A connection that comes back sooner is not worth a word. */
+private val reconnectingShownAfter = 2.seconds
 
 /* Screens share one background, so the outgoing one would show through the incoming one's empty
    areas: it leaves quickly while the incoming one eases in. */
@@ -311,6 +317,14 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val reportTyping = remember(frame) { { typing: Boolean -> frame.typing = typing } }
     val providerNames by koinInject<ProvidersRepository>().names.collectAsStateWithLifecycle()
     val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
+    val connecting = state is SessionState.Connecting
+    val reconnecting by produceState(false, connecting) {
+        value = false
+        if (connecting) {
+            delay(reconnectingShownAfter)
+            value = true
+        }
+    }
     CompositionLocalProvider(
         LocalFrame provides frame,
         LocalTextFieldFocus provides reportTyping,
@@ -345,8 +359,9 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
             val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
             FocusedHeroImage(target = if (heroOnTop) heroTarget else heroShown, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
-            SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, panelOpen = panel != null, openPanel = openPanel, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying)
-            if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), playback, audio, frame, panelOpen = panel != null, onPress)
+            SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, reconnecting, panelOpen = panel != null, openPanel = openPanel, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying)
+            if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), playback, audio, frame, reconnecting, panelOpen = panel != null, onPress)
+            ReconnectPill(visible = reconnecting, modifier = Modifier.align(Alignment.TopCenter))
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
                 playback = playback,
@@ -368,12 +383,12 @@ private fun BarArea(
     playback: PlaybackViewModel,
     audio: AudioPathViewModel,
     frame: FrameState,
+    reconnecting: Boolean,
     panelOpen: Boolean,
     onPress: (BarItem) -> Unit,
 ) {
     val line by audio.line.collectAsStateWithLifecycle()
     val session = koinInject<MaSession>()
-    val state by session.state.collectAsStateWithLifecycle()
     val accounts by session.accounts.collectAsStateWithLifecycle()
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val speaker by playback.selected.collectAsStateWithLifecycle()
@@ -382,7 +397,6 @@ private fun BarArea(
     val density = LocalDensity.current
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
-            ReconnectBanner(visible = state is SessionState.Connecting)
             TopBar(
                 section = section,
                 track = nowPlaying?.takeIf { it.title.isNotEmpty() },
@@ -395,7 +409,7 @@ private fun BarArea(
             )
         }
         MessageChip(
-            message = shownMessage(message, reconnecting = state is SessionState.Connecting, panelOpen),
+            message = shownMessage(message, reconnecting, panelOpen),
             modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = CasaSpace.edgeHorizontal, vertical = CasaSpace.edgeVertical),
         )
     }
@@ -409,6 +423,7 @@ private fun SignedInNavigation(
     heroes: HeroViewModel,
     audio: AudioPathViewModel,
     accounts: AccountsViewModel,
+    reconnecting: Boolean,
     panelOpen: Boolean,
     openPanel: (Panel, List<FocusRequester>) -> Unit,
     openFromNowPlaying: (Destination) -> Unit,
@@ -466,6 +481,7 @@ private fun SignedInNavigation(
                     playback = playback,
                     lyricsModel = lyrics,
                     audio = audio,
+                    reconnecting = reconnecting,
                     panelOpen = panelOpen,
                     onOpenQueue = { openPanel(Panel.Queue, it) },
                     onOpenSpeakers = { openPanel(Panel.Speakers, it) },
@@ -672,6 +688,7 @@ private fun NowPlayingRoute(
     playback: PlaybackViewModel,
     lyricsModel: LyricsViewModel,
     audio: AudioPathViewModel,
+    reconnecting: Boolean,
     panelOpen: Boolean,
     onOpenQueue: (List<FocusRequester>) -> Unit,
     onOpenSpeakers: (List<FocusRequester>) -> Unit,
@@ -679,7 +696,6 @@ private fun NowPlayingRoute(
     onNavigate: (Destination) -> Unit,
     onBack: () -> Unit,
 ) {
-    val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
@@ -709,8 +725,7 @@ private fun NowPlayingRoute(
         state = nowPlaying,
         quality = quality,
         noSpeaker = noSpeaker,
-        message = shownMessage(message, reconnecting = state is SessionState.Connecting, panelOpen),
-        reconnecting = state is SessionState.Connecting,
+        message = shownMessage(message, reconnecting, panelOpen),
         position = position,
         lyrics = lyricsShown,
         sleepTimer = sleepTimer,

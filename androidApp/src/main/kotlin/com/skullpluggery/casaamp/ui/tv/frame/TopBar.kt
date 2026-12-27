@@ -2,13 +2,12 @@ package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,10 +37,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -235,19 +235,19 @@ private fun Profile(account: Account?, current: Boolean, onClick: () -> Unit, mo
     }
 }
 
-// Opaque: it lies over the hero, whatever artwork is there.
+/* Over whatever screen is shown, in the empty strip above the bar's destinations, so it never moves anything. Opaque:
+   it can lie over artwork. */
 @Composable
-fun ReconnectBanner(visible: Boolean) {
-    AnimatedVisibility(visible = visible, enter = expandVertically(), exit = shrinkVertically()) {
+fun ReconnectPill(visible: Boolean, modifier: Modifier = Modifier) {
+    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier.padding(top = CasaSpace.small / 2)) {
         Text(
             text = stringResource(R.string.frame_reconnecting),
             style = CasaType.caption,
             color = CasaTheme.colors.text,
-            textAlign = TextAlign.Center,
             modifier = Modifier
-                .fillMaxWidth()
-                .background(CasaTheme.colors.overArtCurrent)
-                .padding(vertical = CasaSpace.small),
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .background(CasaTheme.colors.overArtCurrent, CasaTheme.shapes.pill)
+                .padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small / 4),
         )
     }
 }
@@ -265,19 +265,17 @@ private fun TopBarPreview(
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxWidth().height(previewHeight)) {
                 ThemedBackdrop(browsing = true)
-                Column {
-                    ReconnectBanner(visible = reconnecting)
-                    TopBar(
-                        section = section,
-                        track = track,
-                        tier = QualityTier.LOSSLESS.takeIf { track != null },
-                        speaker = speaker,
-                        noSpeaker = noSpeaker,
-                        account = previewAccount,
-                        frame = FrameState(),
-                        onPress = {},
-                    )
-                }
+                TopBar(
+                    section = section,
+                    track = track,
+                    tier = QualityTier.LOSSLESS.takeIf { track != null },
+                    speaker = speaker,
+                    noSpeaker = noSpeaker,
+                    account = previewAccount,
+                    frame = FrameState(),
+                    onPress = {},
+                )
+                ReconnectPill(visible = reconnecting, modifier = Modifier.align(Alignment.TopCenter))
             }
         }
     }

@@ -1,17 +1,5 @@
 package com.skullpluggery.casaamp.core.audio
 
-import com.skullpluggery.casaamp.core.audio.DeductionReason.CROSSFADE
-import com.skullpluggery.casaamp.core.audio.DeductionReason.DSP
-import com.skullpluggery.casaamp.core.audio.DeductionReason.IN_APP_VOLUME
-import com.skullpluggery.casaamp.core.audio.DeductionReason.LOSSY_DELIVERY
-import com.skullpluggery.casaamp.core.audio.DeductionReason.LOSSY_SOURCE
-import com.skullpluggery.casaamp.core.audio.DeductionReason.LOSSY_SOURCE_LOW
-import com.skullpluggery.casaamp.core.audio.DeductionReason.NORMALISATION
-import com.skullpluggery.casaamp.core.audio.DeductionReason.OUTPUT_REDUCED_DEPTH
-import com.skullpluggery.casaamp.core.audio.DeductionReason.OUTPUT_RESAMPLED
-import com.skullpluggery.casaamp.core.audio.DeductionReason.PLAYBACK_SPEED
-import com.skullpluggery.casaamp.core.audio.DeductionReason.REDUCED_DEPTH
-import com.skullpluggery.casaamp.core.audio.DeductionReason.RESAMPLED
 import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason as Reason
 import com.skullpluggery.casaamp.core.model.AudioFidelity
 import com.skullpluggery.casaamp.core.model.AudioFormat
@@ -72,8 +60,6 @@ private fun local(
 private fun path(stream: StreamDetails, local: LocalStage? = null, speaker: String = "living", leader: String = speaker) =
     audioPathOf(stream, speaker, leader, local, NAMES)!!
 
-private fun AudioPath.reasons() = deductions.map { it.reason }
-
 private fun assertVerdict(verdict: PathVerdict, path: AudioPath, vararg reasons: Reason) {
     assertEquals(reasons.toList(), path.reasons)
     assertEquals(verdict, path.verdict)
@@ -86,165 +72,12 @@ class AudioPathTest {
         assertNull(audioPathOf(null, "living", "living", null, NAMES))
     }
 
-    @Test fun untouchedLosslessScores100AndIsBitPerfect() {
-        val path = path(stream())
-        assertEquals(100, path.score)
-        assertEquals(AudioQuality.LOSSLESS, path.rating)
-        assertTrue(path.bitPerfect)
-        assertEquals(emptyList(), path.deductions)
-    }
-
-    @Test fun inAppVolumeBelowFullCostsFiveAndClearsBitPerfect() {
-        val lowered = path(stream(), local(volume = 80))
-        assertEquals(95, lowered.score)
-        assertEquals(listOf(IN_APP_VOLUME), lowered.reasons())
-        assertFalse(lowered.bitPerfect)
-        assertFalse(path(stream(), local(muted = true)).bitPerfect)
-        assertTrue(path(stream(), local()).bitPerfect)
-        assertTrue(path(stream(), local()).outputStage().deliveredBitPerfect)
-        assertFalse(path(stream(bitPerfect = null), local()).outputStage().deliveredBitPerfect)
-    }
-
-    @Test fun resampleCostsFifteen() {
-        val path = path(stream(FLAC_24_96, delivered = FLAC_24_48, inputQuality = AudioQuality.HI_RES, bitPerfect = false))
-        assertEquals(85, path.score)
-        assertEquals(listOf(RESAMPLED), path.reasons())
-        assertEquals(15, path.deductions.single().points)
-    }
-
-    @Test fun reducedBitDepthCostsTen() {
-        val path = path(stream(FLAC_24_44, delivered = FLAC_16_44, inputQuality = AudioQuality.HI_RES, outputQuality = AudioQuality.LOSSLESS))
-        assertEquals(90, path.score)
-        assertEquals(listOf(REDUCED_DEPTH), path.reasons())
-    }
-
-    @Test fun lossySourceTiers() {
-        val mp3 = { rate: Int -> AudioFormat("mp3", 44100, 16, bitRate = rate) }
-        val low = path(stream(mp3(128), delivered = FLAC_16_44, inputQuality = AudioQuality.LOW))
-        assertEquals(50, low.score)
-        assertEquals(listOf(LOSSY_SOURCE_LOW), low.reasons())
-        val high = path(stream(mp3(320), delivered = FLAC_16_44, inputQuality = AudioQuality.STANDARD))
-        assertEquals(65, high.score)
-        assertEquals(listOf(LOSSY_SOURCE), high.reasons())
-        val atThreshold = path(stream(mp3(256), delivered = FLAC_16_44, inputQuality = AudioQuality.UNKNOWN))
-        assertEquals(listOf(LOSSY_SOURCE), atThreshold.reasons())
-        val below = path(stream(mp3(255), delivered = FLAC_16_44, inputQuality = AudioQuality.UNKNOWN))
-        assertEquals(listOf(LOSSY_SOURCE_LOW), below.reasons())
-    }
-
-    @Test fun lossyDeliveryOfALosslessSourceCostsThirtyFive() {
-        val aac = AudioFormat("aac", 44100, 16, bitRate = 256)
-        val path = path(stream(FLAC_16_44, delivered = aac, outputQuality = AudioQuality.STANDARD))
-        assertEquals(65, path.score)
-        assertEquals(listOf(LOSSY_DELIVERY), path.reasons())
-    }
-
-    @Test fun normalisationWithZeroGainCostsNothing() {
-        val zero = Normalization(NormalizationMode.MEASUREMENT_ONLY, appliedGainDb = 0.0)
-        assertEquals(100, path(stream(queue = UNTOUCHED.copy(normalization = zero))).score)
-        val levelledAtSource = Normalization(NormalizationMode.SOURCE)
-        assertEquals(100, path(stream(queue = UNTOUCHED.copy(normalization = levelledAtSource))).score)
-    }
-
-    @Test fun normalisationWithGainCostsFive() {
-        val gain = Normalization(NormalizationMode.MEASUREMENT_ONLY, appliedGainDb = -5.8)
-        val path = path(stream(queue = UNTOUCHED.copy(normalization = gain), bitPerfect = false))
-        assertEquals(95, path.score)
-        assertEquals(listOf(NORMALISATION), path.reasons())
-    }
-
-    @Test fun liveNormalisationCostsFiveThoughItHasNoStaticGain() {
-        val dynamic = Normalization(NormalizationMode.DYNAMIC, appliedGainDb = null)
-        assertEquals(listOf(NORMALISATION), path(stream(queue = UNTOUCHED.copy(normalization = dynamic))).reasons())
-    }
-
-    @Test fun dspWithEffectiveFiltersCostsTen() {
-        val eq = DspDetails(DspState.ENABLED, filters = listOf(DspFilter(DspFilterType.PARAMETRIC_EQ)))
-        val path = path(stream(dsp = eq, bitPerfect = false))
-        assertEquals(90, path.score)
-        assertEquals(listOf(DSP), path.reasons())
-        assertEquals(listOf(DSP), path(stream(dsp = DspDetails(DspState.ENABLED, outputGain = -1.5))).reasons())
-    }
-
-    @Test fun disabledDspCostsNothing() {
-        val stored = DspDetails(DspState.DISABLED, filters = listOf(DspFilter(DspFilterType.PARAMETRIC_EQ)))
-        assertEquals(100, path(stream(dsp = stored)).score)
-        assertEquals(100, path(stream(dsp = DspDetails(DspState.ENABLED))).score)
-        assertEquals(100, path(stream(dsp = DspDetails(DspState.DISABLED_BY_UNSUPPORTED_GROUP, outputGain = -2.0))).score)
-        assertEquals(100, path(stream(dsp = null)).score)
-    }
-
-    @Test fun aSpeedNobodySentCostsNothingAndIsNotStated() {
-        val path = path(stream(queue = UNTOUCHED.copy(playbackSpeed = null)))
-        assertEquals(emptyList(), path.reasons())
-        assertNull(path.stages.filterIsInstance<PathStage.Server>().single().playbackSpeed)
-    }
-
-    @Test fun playbackSpeedOtherThanOneCostsTen() {
-        assertEquals(listOf(PLAYBACK_SPEED), path(stream(queue = UNTOUCHED.copy(playbackSpeed = 1.25))).reasons())
-    }
-
-    @Test fun crossfadeCostsThree() {
-        assertEquals(97, path(stream(queue = UNTOUCHED.copy(crossfadeMode = CrossfadeMode.STANDARD_CROSSFADE))).score)
-        assertEquals(listOf(CROSSFADE), path(stream(queue = UNTOUCHED.copy(crossfadeMode = CrossfadeMode.SMART_CROSSFADE))).reasons())
-        assertEquals(100, path(stream(queue = UNTOUCHED.copy(crossfadeMode = CrossfadeMode.SOURCE))).score)
-    }
-
-    @Test fun deductionsAddUpAndNeverGoBelowZero() {
-        val busy = UNTOUCHED.copy(
-            normalization = Normalization(NormalizationMode.FIXED_GAIN, appliedGainDb = 3.0),
-            crossfadeMode = CrossfadeMode.STANDARD_CROSSFADE,
-        )
-        val combined = path(stream(FLAC_24_96, delivered = AudioFormat("flac", 48000, 16), queue = busy))
-        assertEquals(listOf(RESAMPLED, REDUCED_DEPTH, NORMALISATION, CROSSFADE), combined.reasons())
-        assertEquals(100 - 15 - 10 - 5 - 3, combined.score)
-
-        val everything = path(
-            stream(
-                AudioFormat("mp3", 48000, 16, bitRate = 96),
-                delivered = AudioFormat("flac", 44100, 16),
-                inputQuality = AudioQuality.LOW,
-                queue = busy.copy(playbackSpeed = 1.5),
-                dsp = DspDetails(DspState.ENABLED, inputGain = 2.0),
-            ),
-            local(output = OutputFormat(48000, 16, fromDevice = false), volume = 40),
-        )
-        assertEquals(
-            listOf(LOSSY_SOURCE_LOW, RESAMPLED, DSP, PLAYBACK_SPEED, NORMALISATION, CROSSFADE, IN_APP_VOLUME, OUTPUT_RESAMPLED),
-            everything.reasons(),
-        )
-        assertEquals(0, everything.score)
-    }
-
-    @Test fun noChainGivesNoScoreAndOnlyTheSource() {
+    @Test fun noChainGivesOnlyTheSource() {
         val path = path(stream(withChain = false), local())
-        assertNull(path.score)
-        assertEquals(AudioQuality.UNKNOWN, path.rating)
-        assertFalse(path.bitPerfect)
-        assertEquals(emptyList(), path.deductions)
         val source = assertIs<PathStage.Source>(path.stages.single())
         assertEquals("Qobuz", source.providerName)
         assertEquals("qobuz--a1", source.providerId)
         assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), source.format)
-    }
-
-    @Test fun noMatchingOutputIsTreatedAsNoChain() {
-        val path = path(stream(playerIds = listOf("patio")), local())
-        assertNull(path.score)
-        assertEquals(1, path.stages.size)
-        assertFalse(path.bitPerfect)
-    }
-
-    @Test fun missingFormatsGiveNoScore() {
-        assertNull(path(stream(delivered = null)).score)
-        assertNull(path(stream(delivered = AudioFormat("?", 44100, 16))).score)
-        assertNull(path(stream(source = null)).score)
-        assertNull(path(stream(AudioFormat("mp3", 44100, 16, bitRate = 0), delivered = FLAC_16_44, inputQuality = AudioQuality.UNKNOWN)).score)
-        assertNull(path(stream(queue = null)).score)
-        val dtsHd = AudioFormat("dtshd", 48000, 24)
-        assertNull(path(stream(dtsHd, delivered = FLAC_24_48, inputQuality = AudioQuality.UNKNOWN)).score)
-        assertNull(path(stream(FLAC_24_48, delivered = dtsHd)).score)
-        assertNull(path(stream(dtsHd, delivered = FLAC_24_48, inputQuality = AudioQuality.UNKNOWN)).stages.first().let { (it as PathStage.Source).format })
     }
 
     @Test fun groupedSpeakerUsesItsLeadersOutput() {
@@ -253,7 +86,7 @@ class AudioPathTest {
             OutputDetails(listOf("living", "kitchen"), NO_DSP, FLAC_16_44, AudioFidelity(AudioQuality.LOSSLESS, true)),
         )
         val path = path(stream(outputs = outputs), speaker = "kitchen", leader = "living")
-        assertEquals(100, path.score)
+        assertEquals(PathVerdict.BIT_PERFECT, path.verdict)
         val delivery = path.stages.filterIsInstance<PathStage.Delivery>().single()
         assertEquals("FLAC", delivery.format?.codec)
         assertEquals(AudioQuality.LOSSLESS, delivery.quality)
@@ -268,11 +101,9 @@ class AudioPathTest {
         val kitchen = path(stream(outputs = outputs), speaker = "kitchen", leader = "living")
         val delivered = kitchen.stages.filterIsInstance<PathStage.Delivery>().single().format
         assertEquals(FormatParts("MP3", lossless = false, sampleRate = 44100, bitRate = 320), delivered)
-        assertEquals(AudioQuality.STANDARD, kitchen.rating)
-        assertFalse(kitchen.bitPerfect)
-        assertEquals(listOf(LOSSY_DELIVERY), kitchen.reasons())
+        assertVerdict(PathVerdict.FAIR, kitchen, Reason.LossyDelivery(delivered))
         val notListed = path(stream(outputs = outputs.take(1)), speaker = "kitchen", leader = "living")
-        assertEquals(AudioQuality.LOSSLESS, notListed.rating)
+        assertEquals(PathVerdict.BIT_PERFECT, notListed.verdict)
     }
 
     @Test fun localStagesOnlyForThisDevice() {
@@ -300,36 +131,10 @@ class AudioPathTest {
         assertEquals(FormatParts("PCM", lossless = true, bitDepth = 16, sampleRate = 44100), server.pcm)
     }
 
-    @Test fun bitPerfectNullIsNotClaimed() {
-        assertFalse(path(stream(bitPerfect = null)).bitPerfect)
-        assertFalse(path(stream(bitPerfect = false)).bitPerfect)
-        assertEquals(100, path(stream(bitPerfect = null)).score)
-    }
-
-    @Test fun eachRatingComesFromTheServersDelivery() {
-        AudioQuality.entries.forEach { quality ->
-            assertEquals(quality, path(stream(outputQuality = quality)).rating)
-        }
-    }
-
-    @Test fun onThisDeviceHiResNeedsAHiResOutput() {
-        val hiRes = stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES)
-        assertEquals(AudioQuality.HI_RES, path(hiRes).rating)
-        assertEquals(AudioQuality.LOSSLESS, path(hiRes, local(output = OutputFormat(48000, 16, fromDevice = true))).rating)
-        assertEquals(AudioQuality.LOSSLESS, path(hiRes, local(output = OutputFormat(48000, null, fromDevice = false))).rating)
-        assertEquals(AudioQuality.LOSSLESS, path(hiRes, local(output = null)).rating)
-        assertEquals(AudioQuality.HI_RES, path(hiRes, local(output = OutputFormat(48000, 24, fromDevice = true))).rating)
-        assertEquals(AudioQuality.LOSSLESS, path(hiRes, local(output = OutputFormat(96000, null, fromDevice = false))).rating)
-        val hiRate = stream(AudioFormat("flac", 96000, 16), inputQuality = AudioQuality.HI_RES)
-        assertEquals(AudioQuality.HI_RES, path(hiRate, local(output = OutputFormat(96000, 16, fromDevice = true))).rating)
-        assertEquals(AudioQuality.LOSSLESS, path(hiRate, local(output = OutputFormat(48000, 24, fromDevice = true))).rating)
-    }
-
     @Test fun matchedPcmMeansTheServerDidTheOneConversion() {
         val pcm = AudioFormat("s16le", 48000, 16)
         val path = path(stream(FLAC_16_44, delivered = pcm, bitPerfect = false), local(output = OutputFormat(48000, 16, fromDevice = true)))
-        assertEquals(listOf(RESAMPLED), path.reasons())
-        assertEquals(85, path.score)
+        assertVerdict(PathVerdict.GOOD, path, Reason.Resampled(44100, 48000))
         val output = path.outputStage()
         assertTrue(output.matchedByServer)
         assertFalse(output.resampled)
@@ -339,12 +144,8 @@ class AudioPathTest {
 
     @Test fun cd44kDeliveredIntoA48kOutputIsResampledOnThisDevice() {
         val path = path(stream(), local(output = OutputFormat(48000, 16, fromDevice = true)))
-        assertEquals(listOf(OUTPUT_RESAMPLED), path.reasons())
-        assertEquals(85, path.score)
         assertTrue(path.outputStage().resampled)
         assertFalse(path.outputStage().matchedByServer)
-        assertFalse(path.bitPerfect)
-        assertTrue(path.outputStage().deliveredBitPerfect)
         assertEquals(true, path.stages.filterIsInstance<PathStage.Delivery>().single().bitPerfect)
     }
 
@@ -353,76 +154,27 @@ class AudioPathTest {
             stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES),
             local(output = OutputFormat(48000, 16, fromDevice = true), decoded = StreamQualityInfo("FLAC", 48000, 24)),
         )
-        assertEquals(listOf(OUTPUT_REDUCED_DEPTH), path.reasons())
-        assertEquals(90, path.score)
         assertTrue(path.outputStage().depthReduced)
         assertFalse(path.outputStage().resampled)
-        assertFalse(path.bitPerfect)
-        assertTrue(path.outputStage().deliveredBitPerfect)
     }
 
     @Test fun aFloatOrWiderContainerIsNotDepthToLose() {
         val float = AudioFormat("f32le", 44100, 32)
         val path = path(stream(FLAC_16_44, delivered = float), local(output = OutputFormat(44100, 16, fromDevice = true)))
-        assertEquals(100, path.score)
+        assertEquals(PathVerdict.BIT_PERFECT, path.verdict)
         assertFalse(path.outputStage().depthReduced)
         val wider = path(stream(FLAC_16_44, delivered = AudioFormat("s24le", 44100, 24)), local(output = OutputFormat(44100, 16, fromDevice = true)))
-        assertEquals(emptyList(), wider.reasons())
-        val fromHiRes = path(stream(FLAC_24_44, delivered = float, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(44100, 16, fromDevice = true)))
-        assertEquals(listOf(OUTPUT_REDUCED_DEPTH), fromHiRes.reasons())
+        assertEquals(PathVerdict.BIT_PERFECT, wider.verdict)
     }
 
     @Test fun anUnknownOutputClaimsNothing() {
         val unknown = path(stream(), local(output = null))
-        assertEquals(100, unknown.score)
         assertNull(unknown.outputStage().output)
         assertFalse(unknown.outputStage().resampled)
         assertFalse(unknown.outputStage().depthReduced)
         assertFalse(unknown.outputStage().matchedByServer)
         val depthNotReported = path(stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(48000, null, fromDevice = false)))
-        assertEquals(100, depthNotReported.score)
         assertFalse(depthNotReported.outputStage().depthReduced)
-    }
-
-    @Test fun bitPerfectOnThisDeviceNeedsAnOutputThatIsSeenToKeepTheSamples() {
-        val unknown = path(stream(), local(output = null))
-        assertFalse(unknown.bitPerfect)
-        assertTrue(unknown.outputStage().deliveredBitPerfect)
-
-        val deepIntoUnreportedDepth = path(stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(48000, null, fromDevice = false)))
-        assertFalse(deepIntoUnreportedDepth.bitPerfect)
-        assertTrue(deepIntoUnreportedDepth.outputStage().deliveredBitPerfect)
-
-        val cdIntoUnreportedDepth = path(stream(FLAC_16_44), local(output = OutputFormat(44100, null, fromDevice = false)))
-        assertTrue(cdIntoUnreportedDepth.bitPerfect)
-        val cdAsFloatIntoUnreportedDepth = path(stream(FLAC_16_44, delivered = AudioFormat("f32le", 44100, 32)), local(output = OutputFormat(44100, null, fromDevice = false)))
-        assertTrue(cdAsFloatIntoUnreportedDepth.bitPerfect)
-    }
-
-    @Test fun thisDeviceSaysWhyItIsNotBitPerfect() {
-        assertEquals(emptyList(), path(stream(), local()).bitPerfectBreaks)
-        assertEquals(listOf(BitPerfectBreak.OUTPUT_NOT_DETECTED, BitPerfectBreak.VOLUME_BELOW_FULL), path(stream(), local(output = null, volume = 80)).bitPerfectBreaks)
-        assertEquals(listOf(BitPerfectBreak.OUTPUT_RESAMPLES), path(stream(), local(output = OutputFormat(48000, 16, fromDevice = true))).bitPerfectBreaks)
-        assertEquals(
-            listOf(BitPerfectBreak.OUTPUT_REDUCES_DEPTH),
-            path(stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(48000, 16, fromDevice = true))).bitPerfectBreaks,
-        )
-        assertEquals(
-            listOf(BitPerfectBreak.OUTPUT_DEPTH_UNREPORTED),
-            path(stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(48000, null, fromDevice = false))).bitPerfectBreaks,
-        )
-        assertEquals(listOf(BitPerfectBreak.MUTED), path(stream(), local(muted = true)).bitPerfectBreaks)
-        assertEquals(emptyList(), path(stream(), null).bitPerfectBreaks)
-    }
-
-    @Test fun withNoDeliveredFormatADeepDecodeIntoAnUnreportedDepthIsAReason() {
-        val path = path(
-            stream(FLAC_24_48, delivered = null, inputQuality = AudioQuality.HI_RES),
-            local(output = OutputFormat(48000, null, fromDevice = false), decoded = StreamQualityInfo("FLAC", 48000, 24)),
-        )
-        assertFalse(path.bitPerfect)
-        assertTrue(path.outputStage().deliveredBitPerfect)
-        assertEquals(listOf(BitPerfectBreak.OUTPUT_DEPTH_UNREPORTED), path.bitPerfectBreaks)
     }
 
     @Test fun theStagesSayWhatEachChangeWasFrom() {
@@ -517,6 +269,7 @@ class AudioPathTest {
             stream(dsp = null),
         )
         untouched.forEach { assertEquals(PathVerdict.BIT_PERFECT, path(it).verdict) }
+        assertNull(path(untouched[2]).stages.filterIsInstance<PathStage.Server>().single().playbackSpeed)
     }
 
     @Test fun theWorstReasonDecidesHoweverManyThereAre() {

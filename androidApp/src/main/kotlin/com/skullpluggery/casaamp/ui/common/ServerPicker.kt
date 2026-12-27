@@ -80,6 +80,7 @@ fun ServerPicker(
     modifier: Modifier = Modifier,
     label: String? = null,
     placeholder: String? = null,
+    noneFound: String = stringResource(R.string.server_picker_none_found),
     onImeAction: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) { onRefresh() }
@@ -112,7 +113,7 @@ fun ServerPicker(
         }
         val status = when {
             ui.scanning -> stringResource(R.string.server_picker_scanning)
-            ui.searched && ui.servers.isEmpty() -> stringResource(R.string.server_picker_none_found)
+            ui.searched && ui.servers.isEmpty() -> noneFound
             else -> null
         }
         Text(

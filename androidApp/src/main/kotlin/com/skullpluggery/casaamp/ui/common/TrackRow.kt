@@ -153,7 +153,7 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
 }
 
 @Composable
-fun SkeletonTrackRows(modifier: Modifier = Modifier) {
+fun SkeletonTrackRows(modifier: Modifier = Modifier, numbered: Boolean = false) {
     val pulse by rememberSkeletonPulse()
     Column(
         modifier = modifier.graphicsLayer {
@@ -168,7 +168,9 @@ fun SkeletonTrackRows(modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(modifier = Modifier.size(leadSize).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
+                Box(modifier = Modifier.size(leadSize), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(if (numbered) CasaSpace.medium else leadSize).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
                     Box(modifier = Modifier.size(MediaCardWidth * 1.5f, CasaSpace.medium).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
                     Box(modifier = Modifier.size(MediaCardWidth, CasaSpace.control).background(CasaTheme.colors.fill, CasaTheme.shapes.card))

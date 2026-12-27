@@ -68,6 +68,16 @@ fun listedQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? {
     )
 }
 
+private val lowestQualityFirst = compareByDescending<QualityLine> { it.tier?.ordinal ?: QualityTier.entries.size }
+    .thenBy { it.format.sampleRate }
+    .thenBy { it.format.bitDepth }
+    .thenBy { it.format.bitRate }
+
+/* The server often lists no format for an album whose tracks have one. The lowest of them speaks for the album, so it
+   never promises more than every track with a known format gives. */
+fun albumQualityOf(album: MediaItem, tracks: List<MediaItem>, providers: ProviderNames): QualityLine? =
+    listedQualityOf(album, providers) ?: tracks.mapNotNull { listedQualityOf(it, providers) }.minWithOrNull(lowestQualityFirst)
+
 private fun linePartsOf(format: AudioFormat): FormatParts? =
     partsOf(format)?.let { if (it.lossless) it else it.copy(sampleRate = null) }
 

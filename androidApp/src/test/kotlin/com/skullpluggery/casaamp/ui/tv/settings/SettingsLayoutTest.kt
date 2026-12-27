@@ -30,7 +30,7 @@ class SettingsLayoutTest {
                     "Lyrics" to listOf(Setting.ShowLyrics),
                 ),
                 SettingsCategory.Appearance to listOf(
-                    "Theme" to listOf(Setting.Theme),
+                    null to listOf(Setting.Theme),
                     "Motion" to listOf(Setting.ReduceEffects),
                 ),
                 SettingsCategory.ThisDevice to listOf(

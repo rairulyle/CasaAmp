@@ -258,7 +258,7 @@ class SelectedSpeaker(
         val all = players.players.value
         val player = all.firstOrNull { it.playerId == chosen.playerId } ?: chosen
         if (!player.available) return false
-        queues.playMedia(leaderOf(player, all).playerId, uris, option, startItem)
+        queues.playMedia(groupLeaderOf(player, all).playerId, uris, option, startItem)
         return true
     }
 

@@ -412,6 +412,7 @@ Sign in with an account that has a filled library; a second account helps for st
 4. Under Appearance, switch "Reduce effects" On, then switch another setting. Expected: the switch jumps instead of sliding, and Appearance's line ends in "Effects reduced". With the look Vinyl, open now playing: the record stands still while music plays with the tonearm on it, and on pause the arm is on its rest at once. Switch it back Off.
 5. Under Account, press Down to the last row. Expected: the list scrolls to "Sign out", which stands apart. OK once: "Sign out?" with "Press OK again to sign out, or Back to stay signed in." Back: it is "Sign out" again. Back again: focus is on Account.
 6. Open "Switch account" and press Back. Expected: focus is on "Switch account".
+7. With two accounts on two servers, stop the other server (or take it off the network), then choose its account under "Switch account". Expected: "Signing in…" for up to ten seconds, then the same picker with the reason, signed in to the account you came from; Back leads to Settings. Now playing and the speakers work again.
 
 ## 36. Voice search and the search key
 

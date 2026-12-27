@@ -184,16 +184,73 @@ class MaSessionAccountsTest {
         assertEquals(SignInResult.Failed(SignInError.FAILED), session.use(away.id))
         assertTrue(framesAt(OTHER_WS).isEmpty())
         assertEquals(StoredAccounts(listOf(dev, away), dev.id), store.load())
+        assertEquals(URL, session.ready.baseUrl)
     }
 
-    @Test fun aSwitchToAnUnreachableServerLeavesTheListAsItWas() = runTest {
+    @Test fun aSwitchToAnUnreachableServerReturnsToTheAccountThatWasInUse() = runTest {
         val session = started(dev, away)
+        val states = recordStates(session)
         val before = session.accounts.value
         server.refusedUrls += OTHER_WS
         assertEquals(SignInResult.Failed(SignInError.UNREACHABLE), session.use(away.id))
-        assertIs<SessionState.SignedOut>(session.state.value)
+        assertEquals(listOf(URL, null, URL), states.map { (it as? SessionState.Ready)?.baseUrl })
         assertEquals(before, session.accounts.value)
+        assertEquals("tok-dev", session.accessToken(URL))
+        assertEquals(setOf("tok-dev"), tokensAt(URL_WS).toSet())
         assertEquals(SignInResult.Success, session.use(dev.id))
+    }
+
+    @Test fun whenTheAccountThatWasInUseFailsTooNobodyIsSignedInAndNothingIsTriedAgain() = runTest {
+        val session = started(dev, away)
+        server.refusedUrls += listOf(URL_WS, OTHER_WS)
+        assertEquals(SignInResult.Failed(SignInError.UNREACHABLE), session.use(away.id))
+        assertIs<SessionState.SignedOut>(session.state.value)
+        assertTrue(session.accounts.value.all { it.signedIn })
+        val opens = server.openCount
+        advanceTimeBy(120_000)
+        assertEquals(opens, server.openCount)
+        server.refusedUrls.clear()
+        assertEquals(SignInResult.Success, session.use(dev.id))
+    }
+
+    @Test fun returningNeverSendsTheTokenToAnotherServer() = runTest {
+        val session = started(dev, away)
+        server.refusedUrls += OTHER_WS
+        server.helloAt[URL_WS] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}"""
+        session.use(away.id)
+        assertEquals(listOf("tok-dev"), tokensAt(URL_WS))
+        assertIs<SessionState.SignedOut>(session.state.value)
+        assertEquals(StoredAccounts(listOf(dev, away), dev.id), store.load())
+    }
+
+    @Test fun aCancelledSwitchReturnsToTheAccountThatWasInUse() = runTest {
+        val session = started(dev, away)
+        server.refusedUrls += OTHER_WS
+        val switch = async { session.use(away.id) }
+        runCurrent()
+        assertIs<SessionState.SignedOut>(session.state.value)
+        switch.cancel(); runCurrent()
+        assertEquals(URL, session.ready.baseUrl)
+        assertEquals(SignInResult.Success, session.use(dev.id))
+    }
+
+    @Test fun anAccountRemovedDuringAFailingSwitchIsNotReturnedTo() = runTest {
+        val session = started(dev, away)
+        server.refusedUrls += OTHER_WS
+        val switch = async { session.use(away.id) }
+        runCurrent()
+        session.remove(dev.id)
+        assertEquals(SignInResult.Failed(SignInError.UNREACHABLE), switch.await())
+        assertIs<SessionState.SignedOut>(session.state.value)
+        assertEquals(listOf(away), store.load().accounts)
+    }
+
+    @Test fun aFailedSwitchWhileSignedOutSignsInToNoAccount() = runTest {
+        val session = started(dev, away, autoSignIn = false)
+        server.refusedUrls += OTHER_WS
+        session.use(away.id)
+        assertIs<SessionState.SignedOut>(session.state.value)
+        assertTrue(framesAt(URL_WS).isEmpty())
     }
 
     @Test fun useOfTheAccountInUseChangesNothing() = runTest {
@@ -314,6 +371,7 @@ class MaSessionAccountsTest {
         assertEquals(SignInResult.Failed(SignInError.FAILED), session.use(guest.id))
         assertEquals(listOf(true, false), session.accounts.value.map { it.signedIn })
         assertEquals(StoredAccounts(listOf(dev, guest.copy(token = null)), dev.id), store.load())
+        assertEquals("dev", session.ready.username)
         assertEquals(SignInResult.Success, session.use(dev.id))
     }
 

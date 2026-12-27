@@ -175,7 +175,7 @@ fun CasaAmpRoot() {
                     !signedOut -> key(storedAccounts.firstOrNull { it.active }?.id) {
                         SignedInRoot(playback, heroes, accounts, onTop = { top = it })
                     }
-                    signingIn -> ConnectRoute(onBack = accounts::backToAccounts.takeIf { storedAccounts.isNotEmpty() })
+                    signingIn -> ConnectRoute(adding = accounts.adding && storedAccounts.isNotEmpty(), onBack = accounts::backToAccounts.takeIf { storedAccounts.isNotEmpty() })
                     else -> AccountsRoute(accounts, onClose = {})
                 }
             }
@@ -190,7 +190,7 @@ private fun AccountsRoute(viewModel: AccountsViewModel, onClose: () -> Unit) {
 }
 
 @Composable
-private fun ConnectRoute(onBack: (() -> Unit)?) {
+private fun ConnectRoute(adding: Boolean, onBack: (() -> Unit)?) {
     val viewModel = koinViewModel<ConnectViewModel>()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val servers by viewModel.servers.collectAsStateWithLifecycle()
@@ -204,6 +204,7 @@ private fun ConnectRoute(onBack: (() -> Unit)?) {
         onBack?.invoke()
     }
     ConnectScreen(
+        adding = adding,
         address = viewModel.address,
         username = viewModel.username,
         password = viewModel.password,

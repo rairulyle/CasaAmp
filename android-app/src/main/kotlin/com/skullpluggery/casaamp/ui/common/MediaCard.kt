@@ -64,6 +64,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.ClickableSurfaceScale
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.audio.QualityLine
@@ -376,8 +377,8 @@ private fun LinkedShelfTitle(title: String, link: ShelfLink, canFocus: () -> Boo
             .onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
         colors = CasaFocus.colors(container = Color.Transparent),
-        border = CasaFocus.border(CasaTheme.shapes.pill),
-        scale = CasaFocus.scale,
+        border = CasaFocus.border(CasaTheme.shapes.pill, outside = true),
+        scale = ClickableSurfaceScale.None,
     ) {
         Row(modifier = Modifier.padding(start = TextLinkRoom), verticalAlignment = Alignment.CenterVertically) {
             Text(text = title, style = CasaType.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))

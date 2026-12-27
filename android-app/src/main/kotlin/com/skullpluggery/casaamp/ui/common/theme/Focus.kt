@@ -39,11 +39,17 @@ object CasaFocus {
     const val FOCUSED_SCALE_AVATAR = 1.15f
 
     /* `aroundPicture` leaves a gap that shows the dark background: the ring takes its colour from the artwork, so
-       touching a picture it could look like part of it. Every other focused surface is dark itself. */
+       touching a picture it could look like part of it. Every other focused surface is dark itself.
+       `outside` keeps the ring off text that fills the surface's height. */
     @Composable
-    fun border(shape: Shape, resting: Border = Border.None, aroundPicture: Boolean = false): ClickableSurfaceBorder {
+    fun border(shape: Shape, resting: Border = Border.None, aroundPicture: Boolean = false, outside: Boolean = false): ClickableSurfaceBorder {
         val stroke = BorderStroke(CasaSpace.focusRingWidth, CasaTheme.colors.focus)
-        val ring = Border(stroke, inset = if (aroundPicture) CasaSpace.focusRingGap + CasaSpace.focusRingWidth / 2 else 0.dp, shape = shape)
+        val inset = when {
+            aroundPicture -> CasaSpace.focusRingGap + CasaSpace.focusRingWidth / 2
+            outside -> CasaSpace.focusRingWidth / 2
+            else -> 0.dp
+        }
+        val ring = Border(stroke, inset = inset, shape = shape)
         return ClickableSurfaceDefaults.border(
             border = resting,
             focusedBorder = ring,

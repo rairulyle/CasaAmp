@@ -38,10 +38,12 @@ import com.skullpluggery.casaamp.theme.HERO_WIDTH
 import com.skullpluggery.casaamp.theme.HeroArt
 import com.skullpluggery.casaamp.theme.QualityBadgeHeight
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
+import com.skullpluggery.casaamp.ui.common.FittedText
 import com.skullpluggery.casaamp.ui.common.Hero
 import com.skullpluggery.casaamp.ui.common.HeroDetails
 import com.skullpluggery.casaamp.ui.common.FittedQualityMark
 import com.skullpluggery.casaamp.ui.common.FormatLevel
+import com.skullpluggery.casaamp.ui.common.HeroNameFits
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 
 /* The hero on screen, for the screens that show its name. */
@@ -82,7 +84,7 @@ private fun detailsLine(details: HeroDetails): String =
    sits at its bottom. Under the details, the item's quality and source when it carries them; their row is kept
    either way, so the name stays put from one hero to the next. */
 @Composable
-fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier, nameLines: Int = 2) {
+fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier) {
     val screenWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     Column(
         modifier = modifier
@@ -92,7 +94,7 @@ fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier, nameLines: 
         verticalArrangement = Arrangement.Bottom,
     ) {
         if (hero == null) return@Column
-        Text(text = hero.name, style = CasaType.hero, color = CasaTheme.colors.text, maxLines = nameLines, overflow = TextOverflow.Ellipsis)
+        FittedText(text = hero.name, fits = HeroNameFits, color = CasaTheme.colors.text)
         val line = detailsLine(hero.details)
         if (line.isNotEmpty()) {
             Text(

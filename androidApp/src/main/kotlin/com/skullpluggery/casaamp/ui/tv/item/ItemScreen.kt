@@ -64,6 +64,8 @@ import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.FittedText
+import com.skullpluggery.casaamp.ui.common.HeroNameFits
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
@@ -376,7 +378,7 @@ private fun Header(
         Column(modifier = Modifier.weight(1f)) {
             Text(text = stringResource(kind).uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary)
             Spacer(modifier = Modifier.height(CasaSpace.small))
-            Text(text = header.name, style = CasaType.hero, color = CasaTheme.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            FittedText(text = header.name, fits = HeroNameFits, color = CasaTheme.colors.text)
             Row(modifier = Modifier.padding(top = CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
                 val artist = header.artistNames.takeIf { header.mediaType == MediaType.ALBUM && it.isNotEmpty() }
                 if (artist != null) {

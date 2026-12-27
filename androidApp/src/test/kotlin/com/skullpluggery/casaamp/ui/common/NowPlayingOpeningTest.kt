@@ -38,14 +38,14 @@ class NowPlayingOpeningTest {
 
     @Test fun aPlayTheSpeakerTookIsReportedOnce() = runTest {
         val played = mutableListOf<PlayOption>()
-        startPlay(PlayOption.PLAY, done = null, play = { true }, show = {}, played = { played += it })
+        startPlay(PlayOption.PLAY, done = null, connecting = { false }, play = { true }, show = {}, played = { played += it })
         assertEquals(listOf(PlayOption.PLAY), played)
     }
 
     @Test fun aPlayWithNoSpeakerToStartIsNotReported() = runTest {
         val played = mutableListOf<PlayOption>()
         val shown = mutableListOf<PlaybackMessage>()
-        startPlay(PlayOption.PLAY, done = null, play = { false }, show = { shown += it }, played = { played += it })
+        startPlay(PlayOption.PLAY, done = null, connecting = { false }, play = { false }, show = { shown += it }, played = { played += it })
         assertTrue(played.isEmpty())
         assertEquals(R.string.playback_pick_speaker, shown.single().text)
     }
@@ -53,7 +53,7 @@ class NowPlayingOpeningTest {
     @Test fun aPlayWhoseCommandFailedIsNotReported() = runTest {
         val played = mutableListOf<PlayOption>()
         assertFailsWith<MaException> {
-            startPlay(PlayOption.PLAY, done = null, play = { throw MaException(999, "failed") }, show = {}, played = { played += it })
+            startPlay(PlayOption.PLAY, done = null, connecting = { false }, play = { throw MaException(999, "failed") }, show = {}, played = { played += it })
         }
         assertTrue(played.isEmpty())
     }

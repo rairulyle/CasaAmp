@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(
@@ -96,6 +97,8 @@ class SettingsViewModel(
             }
         }
     }
+
+    fun forgetAddressFailure() = _addressCheck.update { if (it is AddressCheck.Failed) AddressCheck.Idle else it }
 
     private val SessionState.serverId: String?
         get() = when (this) {

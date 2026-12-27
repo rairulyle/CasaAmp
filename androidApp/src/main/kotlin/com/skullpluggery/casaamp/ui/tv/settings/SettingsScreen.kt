@@ -96,6 +96,7 @@ data class SettingsValues(
 class SettingsActions(
     val signOut: () -> Unit,
     val changeAddress: (String) -> Unit,
+    val forgetAddressFailure: () -> Unit,
     val findServers: () -> Unit,
     val rename: (String) -> Boolean,
     val chooseTheme: (String) -> Unit,
@@ -379,6 +380,7 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
         onConfirm = { input ->
             (ServerAddress.parse(input)?.baseUrl == values.session.baseUrl).also { same -> if (!same) actions.changeAddress(input) }
         },
+        onOpen = actions.forgetAddressFailure,
         field = { text, focus, confirm ->
             ServerPicker(
                 state = text,
@@ -447,6 +449,7 @@ private val previewValues = SettingsValues(
 private val previewActions = SettingsActions(
     signOut = {},
     changeAddress = {},
+    forgetAddressFailure = {},
     findServers = {},
     rename = { true },
     chooseTheme = {},

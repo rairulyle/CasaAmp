@@ -1,6 +1,8 @@
 package com.skullpluggery.casaamp
 
 import android.Manifest
+import android.app.SearchManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -21,6 +23,8 @@ import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.tv.CasaAmpRoot
 import com.skullpluggery.casaamp.ui.tv.nowplaying.SKIP_SECONDS
+import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
+import com.skullpluggery.casaamp.ui.tv.search.searchRequestOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -51,11 +55,13 @@ class MainActivity : ComponentActivity() {
     private val client: MaClient by inject()
     private val localSpeaker: LocalSpeaker by inject()
     private val settings: Settings by inject(speakerSettings)
+    private val searches: SearchRequests by inject()
     private val playback: PlaybackViewModel by viewModel()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) takeSearch(intent)
         setContent { CasaAmpRoot() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -63,6 +69,16 @@ class MainActivity : ComponentActivity() {
                 askForNotificationsOnce()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeSearch(intent)
+    }
+
+    private fun takeSearch(intent: Intent) {
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        searchRequestOf(intent.action, intent.getStringExtra(SearchManager.QUERY), fromHistory)?.let { searches.pending = it }
     }
 
     private fun askForNotificationsOnce() {

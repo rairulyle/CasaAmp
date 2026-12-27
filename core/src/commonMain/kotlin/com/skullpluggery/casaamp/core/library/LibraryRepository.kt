@@ -27,6 +27,7 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -80,7 +81,7 @@ private const val APPEARS_ON_LIMIT = 50
 private const val SIMILAR_LIMIT = 20
 private const val GENRE_SHELF_LIMIT = 25
 private const val FIRST_PLAYLISTS = 500
-private const val EDITABLE_PLAYLISTS_SHOWN = 50
+private const val ADMIN_ROLE = "admin"
 
 private val handledTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO)
 
@@ -300,17 +301,27 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         }
     }
 
-    /* The playlists a track can be added to, the last played first. */
-    suspend fun editablePlaylists(): List<MediaItem> =
-        library(LibraryKind.PLAYLISTS, 0, FIRST_PLAYLISTS, SortOrder.RECENTLY_PLAYED).items.filter { it.isEditable }.take(EDITABLE_PLAYLISTS_SHOWN)
+    /* The playlists this user can add a track to, the last played first. `is_editable` is about the playlist alone: another
+       user's is only theirs to change, unless it is collaborative or the user is an admin. */
+    suspend fun editablePlaylists(): List<MediaItem> = coroutineScope {
+        val user = async { attempt { client.call("auth/me") } as? JsonObject }
+        val playlists = library(LibraryKind.PLAYLISTS, 0, FIRST_PLAYLISTS, SortOrder.RECENTLY_PLAYED).items.filter { it.isEditable }
+        val userId = user.await()?.text("user_id")
+        val isAdmin = user.await()?.text("role") == ADMIN_ROLE
+        playlists.filter { userId == null || isAdmin || it.access == null || it.access.collaborative || it.access.owner == userId }
+    }
 
-    /* The server does this in the background, and leaves out a track the playlist already has. */
+    private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
+
+    /* The server does this in the background. It leaves out a track the playlist already has, which it knows by the exact
+       uri in playlists of its own: the library's uri, where there is one, keeps one track from going in under two. */
     suspend fun addToPlaylist(playlist: MediaItem, track: MediaItem) {
+        val stored = if (track.provider == LIBRARY) null else attempt { client.libraryItemOf(track) }
         client.call(
             "music/playlists/add_playlist_tracks",
             buildJsonObject {
                 put("db_playlist_id", playlist.itemId)
-                putJsonArray("uris") { add(track.uri) }
+                putJsonArray("uris") { add((stored ?: track).uri) }
             },
         )
     }

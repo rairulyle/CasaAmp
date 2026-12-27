@@ -202,26 +202,30 @@ class PlaybackViewModel(
 
     suspend fun refreshLike(item: MediaItem) = likes.refresh(item)
 
-    fun saveQueue(name: String) = attempt(::libraryFailureMessage) {
-        if (speaker.saveQueue(name)) show(PlaybackMessage(R.string.queue_saved, MessageTone.Info))
+    private var saving: Job? = null
+
+    /* Each save makes a playlist of its own, also under a name that is taken. */
+    fun saveQueue(name: String) {
+        if (saving?.isActive == true) return
+        saving = attempt(::libraryFailureMessage) {
+            if (speaker.saveQueue(name)) show(PlaybackMessage(R.string.queue_saving, MessageTone.Info))
+        }
     }
 
     val playlists = PlaylistChoice(editable = { attempt { library.editablePlaylists() } }) { track, playlist ->
         attempt(::libraryFailureMessage) {
             library.addToPlaylist(playlist, track)
-            show(PlaybackMessage(R.string.playback_added_to_playlist, MessageTone.Info))
+            show(PlaybackMessage(R.string.playback_adding_to_playlist, MessageTone.Info, playlist.name))
         }
     }
 
-    private fun attempt(failure: (Exception) -> PlaybackMessage, block: suspend () -> Unit) {
-        viewModelScope.launch {
-            try {
-                block()
-            } catch (error: MaException) {
-                show(failure(error))
-            } catch (error: NotConnectedException) {
-                show(failure(error))
-            }
+    private fun attempt(failure: (Exception) -> PlaybackMessage, block: suspend () -> Unit): Job = viewModelScope.launch {
+        try {
+            block()
+        } catch (error: MaException) {
+            show(failure(error))
+        } catch (error: NotConnectedException) {
+            show(failure(error))
         }
     }
 

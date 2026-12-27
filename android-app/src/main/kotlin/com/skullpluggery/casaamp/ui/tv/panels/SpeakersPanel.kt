@@ -2,7 +2,10 @@ package com.skullpluggery.casaamp.ui.tv.panels
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +58,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -90,7 +94,6 @@ import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.ThisTvRow
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import kotlin.math.roundToInt
 
 private const val VOLUME_STEP = 5
 private const val VOLUME_REPEAT_MILLIS = 150L
@@ -102,6 +105,9 @@ private val controlIconSize = 20.dp
 private val pillIconSize = 18.dp
 private val levelTrackHeight = 4.dp
 private val levelTrackHeightDragged = 12.dp
+
+/* A second for the length of a panel. Slower than this a finger means the level. */
+private val swipeSpeed = 600.dp
 private val levelNumberWidth = 32.dp
 
 class SpeakerActions(
@@ -531,43 +537,30 @@ private fun VolumeControls(
 }
 
 /* A finger drags the level up or down from where it is, wherever on the bar it starts: putting it down far along the bar
-   changes nothing, so no touch can make a speaker loud at once. */
+   changes nothing. How much a drag can raise it is `LevelDrag`'s to say. A quick swipe to the right is not for the bar:
+   it closes the panel. */
 @Composable
 private fun Modifier.dragsLevel(level: Int?, onChange: ((by: Int) -> Unit)?): Modifier {
     if (level == null || onChange == null || LocalWindowLayout.current.television) return this
     val latest by rememberUpdatedState(level)
     val change by rememberUpdatedState(onChange)
     return pointerInput(Unit) {
-        var drag = LevelDrag(latest)
-        detectHorizontalDragGestures(
-            onDragStart = { drag = LevelDrag(latest) },
-            onDragEnd = { drag.end()?.let(change) },
-            onHorizontalDrag = { event, by ->
-                event.consume()
-                drag.move(by / size.width, event.uptimeMillis)?.let(change)
-            },
-        )
-    }
-}
-
-/* What to change the level by as a finger moves along the bar, whose whole length is the whole range; at most once per
-   VOLUME_REPEAT_MILLIS, as a held key does. */
-internal class LevelDrag(private val from: Int) {
-    private var moved = 0f
-    private var asked = from
-    private var askedAt = 0L
-
-    fun move(by: Float, at: Long): Int? {
-        moved += by
-        if (at - askedAt < VOLUME_REPEAT_MILLIS) return null
-        return change()?.also { askedAt = at }
-    }
-
-    fun end(): Int? = change()
-
-    private fun change(): Int? {
-        val target = (from + moved * MAX_VOLUME).roundToInt().coerceIn(0, MAX_VOLUME.toInt())
-        return (target - asked).takeIf { it != 0 }?.also { asked = target }
+        val swipe = swipeSpeed.toPx() / 1_000
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { moved, _ ->
+                val speed = (moved.position.x - down.position.x) / (moved.uptimeMillis - down.uptimeMillis).coerceAtLeast(1)
+                if (speed < swipe) moved.consume()
+            } ?: return@awaitEachGesture
+            val drag = LevelDrag(latest)
+            horizontalDrag(start.id) { moved ->
+                /* Read before it is consumed: a consumed change has none. */
+                val by = moved.positionChange().x
+                moved.consume()
+                drag.move(by / size.width, moved.uptimeMillis)?.let(change)
+            }
+            drag.end()?.let(change)
+        }
     }
 }
 

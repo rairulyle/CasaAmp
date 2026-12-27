@@ -154,9 +154,9 @@ private fun reasonFor(error: ChangeAddressError): Int? = when (error) {
 }
 
 @Composable
-fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: SettingsCategory = SettingsCategory.entries.first()) {
-    var category by rememberSaveable { mutableStateOf(startAt) }
-    var leftFromRows by rememberSaveable { mutableStateOf(false) }
+fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Setting? = null) {
+    var category by rememberSaveable { mutableStateOf(SettingsCategory.entries.firstOrNull { startAt in it.settings } ?: SettingsCategory.entries.first()) }
+    var leftFromRows by rememberSaveable { mutableStateOf(startAt != null) }
     var rowsFocused by remember { mutableStateOf(false) }
     val categoriesFocus = remember { FocusRequester() }
     val rowsFocus = remember { FocusRequester() }
@@ -199,7 +199,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
                     }
                     .leftOnlyUpOrAcross(focusBar),
             ) {
-                rowStates.SaveableStateProvider(category.name) { CategoryRows(category, values, actions, focus = rowsFocus) }
+                rowStates.SaveableStateProvider(category.name) { CategoryRows(category, values, actions, startAt, focus = rowsFocus) }
             }
         }
     }
@@ -278,8 +278,8 @@ private fun CategoryRow(category: SettingsCategory, summary: String, selected: B
 }
 
 @Composable
-private fun CategoryRows(category: SettingsCategory, values: SettingsValues, actions: SettingsActions, focus: FocusRequester) {
-    var lastRow by rememberSaveable { mutableStateOf(category.groups.first().settings.first()) }
+private fun CategoryRows(category: SettingsCategory, values: SettingsValues, actions: SettingsActions, startAt: Setting?, focus: FocusRequester) {
+    var lastRow by rememberSaveable { mutableStateOf(startAt?.takeIf { it in category.settings } ?: category.settings.first()) }
     val lastRowFocus = remember { FocusRequester() }
     val listState = rememberLazyListState()
     val longestFade = with(LocalDensity.current) { ExpandableRowHeight.toPx() }
@@ -491,7 +491,7 @@ private fun SettingsPreview(category: SettingsCategory, values: SettingsValues =
     CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(horizontal = CasaSpace.edgeHorizontal)) {
-                SettingsScreen(values, previewActions, startAt = category)
+                SettingsScreen(values, previewActions, startAt = category.settings.first())
             }
         }
     }

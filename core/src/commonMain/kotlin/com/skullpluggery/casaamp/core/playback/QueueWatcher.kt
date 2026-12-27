@@ -33,7 +33,8 @@ data class QueueList(
     val autoplay: Autoplay? = null,
 )
 
-private data class LoadedQueue(val queueId: String?, val items: List<QueueItem>, val failed: Boolean = false)
+/* `toEnd`: the server had no more than these when they were read. */
+private data class LoadedQueue(val queueId: String?, val items: List<QueueItem>, val failed: Boolean = false, val toEnd: Boolean = false)
 
 internal class QueueWatcher(
     private val queues: QueuesRepository,
@@ -49,7 +50,9 @@ internal class QueueWatcher(
     val list: StateFlow<QueueList?> = combine(loaded, queues.queues) { page, queueMap ->
         page?.let {
             val queue = it.queueId?.let(queueMap::get)
-            QueueList(it.queueId, it.items, queue?.itemCount ?: it.items.size, queue?.currentItem?.queueItemId, it.failed, autoplayOf(queue, it.items))
+            val total = queue?.itemCount ?: it.items.size
+            val autoplay = autoplayOf(queue, it.items, toEnd = it.toEnd || it.items.size >= total)
+            QueueList(it.queueId, it.items, total, queue?.currentItem?.queueItemId, it.failed, autoplay)
         }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -77,7 +80,7 @@ internal class QueueWatcher(
                 val next = if (page == null) {
                     current.copy(failed = true)
                 } else {
-                    LoadedQueue(queueId, (current.items + page).distinctBy { it.queueItemId })
+                    LoadedQueue(queueId, (current.items + page).distinctBy { it.queueItemId }, toEnd = page.size < QUEUE_PAGE_SIZE)
                 }
                 loaded.compareAndSet(current, next)
             }
@@ -103,6 +106,7 @@ internal class QueueWatcher(
         val currentIndex = queues.queues.value[queueId]?.currentIndex ?: 0
         val wanted = maxOf(previous?.items?.size ?: 0, currentIndex + 1)
         val items = mutableListOf<QueueItem>()
+        var toEnd: Boolean
         do {
             val page = fetchPage(queueId, items.size)
             if (page == null) {
@@ -110,8 +114,9 @@ internal class QueueWatcher(
                 return@withLock
             }
             items += page
-        } while (page.size == QUEUE_PAGE_SIZE && items.size < wanted)
-        loaded.value = LoadedQueue(queueId, items.distinctBy { it.queueItemId })
+            toEnd = page.size < QUEUE_PAGE_SIZE
+        } while (!toEnd && items.size < wanted)
+        loaded.value = LoadedQueue(queueId, items.distinctBy { it.queueItemId }, toEnd = toEnd)
     }
 
     private suspend fun fetchPage(queueId: String, offset: Int): List<QueueItem>? = try {

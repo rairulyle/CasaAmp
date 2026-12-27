@@ -732,6 +732,21 @@ class SelectedSpeakerTest {
         assertNull(speaker.queueList.value?.autoplay)
     }
 
+    @Test fun autoplayStaysInItsPlaceWhileTheTracksItAddedLoad() = runTest {
+        val items = maJson.parseToJsonElement(Fixtures.QUEUE_ITEMS).jsonArray
+        val queue = { count: Int -> playingQueueRepeating("off").replace("\"items\":6", "\"items\":$count") }
+        queuesJson = "[${queue(3)},${Fixtures.EMPTY_QUEUE}]"
+        itemsJson = { _, _ -> items.take(3).joinToString(",", "[", "]") }
+        val speaker = speaker()
+        speaker.watchQueue(true); runCurrent()
+        val place = Autoplay(enabled = true, at = 3)
+        assertEquals(place, speaker.queueList.value?.autoplay)
+
+        event("queue_updated", "living", queue(5))
+        assertEquals(5, speaker.queueList.value?.total)
+        assertEquals(place, speaker.queueList.value?.autoplay)
+    }
+
     @Test fun positionAdvancesWithTheClock() = runTest {
         val speaker = speaker()
         assertEquals(50.0, speaker.position(), 1e-6)

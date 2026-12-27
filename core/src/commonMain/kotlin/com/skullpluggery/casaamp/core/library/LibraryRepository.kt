@@ -119,15 +119,17 @@ private fun typePath(mediaType: MediaType): String? = when (mediaType) {
 internal fun MaClient.serverHas(version: String) = (state.value as? ConnectionState.Connected)?.server?.isAtLeast(version) == true
 
 /* Null when the library does not have it. */
-internal suspend fun MaClient.libraryItemOf(item: MediaItem): MediaItem? {
-    val reply = call(
-        "music/get_library_item",
-        buildJsonObject {
-            put("media_type", item.mediaType.name.lowercase())
-            put("item_id", item.itemId)
-            put("provider_instance_id_or_domain", item.provider)
-        },
-    ) as? JsonObject ?: return null
+internal suspend fun MaClient.libraryItemOf(item: MediaItem): MediaItem? = itemOrNull(
+    "music/get_library_item",
+    buildJsonObject {
+        put("media_type", item.mediaType.name.lowercase())
+        put("item_id", item.itemId)
+        put("provider_instance_id_or_domain", item.provider)
+    },
+)
+
+internal suspend fun MaClient.itemOrNull(command: String, args: JsonObject): MediaItem? {
+    val reply = call(command, args) as? JsonObject ?: return null
     return try {
         maJson.decodeFromJsonElement(MediaItem.serializer(), reply)
     } catch (_: SerializationException) {

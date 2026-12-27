@@ -204,6 +204,12 @@ class DevServer(
     /* These depend on the user who asks too. */
     private val userCommands: Map<String, (DevUser, JsonObject) -> JsonElement?> = mapOf(
         "music/get_library_item" to { _: DevUser, args: JsonObject -> likes.libraryItem(args.text("media_type"), args.text("item_id"), args.provider()) },
+        "players/currently_playing_track" to { _, args ->
+            world.playingTrack(args.text("player_id"))?.let { track ->
+                val (provider, mediaType, itemId) = library.partsOf(track.uri)
+                likes.libraryItem(mediaType, itemId, provider) ?: fullJson(track).takeUnless { args.bool("library_only") == true }
+            }
+        },
         "music/favorites/set_item" to { user, args ->
             likes.set(user, args.text("item"), args.bool("favorite"))
             null
@@ -257,7 +263,7 @@ class DevServer(
 
     private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "auth/me", "time")
     private val readCommands =
-        sessionCommands + setOf("auth/scopes", "players/all", "providers", "providers/manifests", "providers/icon", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
+        sessionCommands + setOf("auth/scopes", "players/all", "players/currently_playing_track", "providers", "providers/manifests", "providers/icon", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
 
     fun start() {
         val started = embeddedServer(CIO, port = port, host = "127.0.0.1") { module() }.start(wait = false)

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.library.PlayingLike
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.RepeatMode
@@ -78,10 +79,11 @@ fun SideButtons(
     sleepTimer: SleepTimer?,
     showQueue: Boolean,
     playingItem: MediaItem?,
+    like: PlayingLike?,
     speakerFocus: FocusRequester,
     queueFocus: FocusRequester,
     onOpenSpeakers: () -> Unit,
-    onToggleLike: (MediaItem) -> Unit,
+    onToggleLike: (PlayingLike) -> Unit,
     playlists: PlaylistChoice,
     onMenu: (Boolean) -> Unit,
     onCycleSleepTimer: () -> Unit,
@@ -146,14 +148,15 @@ fun SideButtons(
                 onClick = onCycleRepeat,
             )
         }
-        if (playingItem != null) {
-            val mark = LocalLikes.current.markOf(playingItem)
+        if (like != null) {
+            val mark = LocalLikes.current.markOf(like.item)
+            val label = stringResource(mark.label)
             SideButton(
                 icon = mark.icon,
-                label = stringResource(mark.label),
+                label = like.song?.let { stringResource(R.string.like_of_song, label, it.title) } ?: label,
                 active = mark.liked,
                 labels = shown,
-                onClick = { onToggleLike(playingItem) },
+                onClick = { onToggleLike(like) },
             )
         }
         if (playingItem?.mediaType == MediaType.TRACK) {

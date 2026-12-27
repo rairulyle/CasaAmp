@@ -82,6 +82,7 @@ import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
+import com.skullpluggery.casaamp.core.library.PlayingLike
 import com.skullpluggery.casaamp.core.library.canBeLiked
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.RepeatMode
@@ -162,7 +163,7 @@ class NowPlayingActions(
     val cycleRepeat: () -> Unit,
     val cycleSleepTimer: () -> Unit,
     val openPage: (MediaItem) -> Unit,
-    val toggleLike: (MediaItem) -> Unit,
+    val toggleLike: (PlayingLike) -> Unit,
     val playlists: PlaylistChoice,
     val browse: () -> Unit,
 )
@@ -189,6 +190,7 @@ fun NowPlayingScreen(
     position: () -> Double,
     lyrics: LyricsShown,
     sleepTimer: SleepTimer,
+    like: PlayingLike?,
     actions: NowPlayingActions,
     panelOpen: Boolean,
     onOpenQueue: (returnFocus: List<FocusRequester>) -> Unit,
@@ -301,6 +303,7 @@ fun NowPlayingScreen(
                     sleepTimer = sleepTimer.takeIf { track != null || timerSeen },
                     showQueue = track == null || track.hasQueue,
                     playingItem = track?.playingItem?.takeIf { it.canBeLiked },
+                    like = like.takeIf { track != null },
                     speakerFocus = speakerFocus,
                     queueFocus = queueFocus,
                     onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },
@@ -801,6 +804,7 @@ private fun NowPlayingPreview(
                     position = { 55.0 },
                     lyrics = LyricsShown(lyrics, present = lyrics != Lyrics.None, on = true, toggle = {}),
                     sleepTimer = SleepTimer.Minutes(27),
+                    like = state?.playingItem?.let { PlayingLike(state.speakerId, it) },
                     actions = previewActions,
                     panelOpen = false,
                     onOpenQueue = {},

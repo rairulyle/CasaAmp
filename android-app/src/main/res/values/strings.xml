@@ -112,6 +112,7 @@
     <string name="action_dislike">Dislike</string>
     <string name="action_remove_dislike">Remove dislike</string>
     <string name="action_disliked">Disliked</string>
+    <string name="like_of_song">%1$s: %2$s</string>
     <string name="action_go_to_album">Go to album</string>
     <string name="action_go_to_artist">Go to artist</string>
     <string name="action_go_to_track">Go to track</string>
@@ -169,6 +170,7 @@
     <string name="playback_adding_to_playlist">Adding to %1$s…</string>
     <string name="playlists_none_editable">No playlist you can add to.</string>
     <string name="playback_would_dislike">That would be a dislike in %1$s. You can still do it in Music Assistant.</string>
+    <string name="playback_liked_station">Song not found. Liked the station instead.</string>
     <string name="playback_liked_and_added">Liked and added to your library</string>
     <string name="playback_pick_speaker">Pick a speaker first.</string>
     <string name="playback_still_connecting">Still connecting. Try again in a moment.</string>

@@ -124,10 +124,11 @@ internal fun sleepExpiry(player: Speaker, queue: Queue): JsonPrimitive {
 private fun currentMediaJson(queue: Queue, item: Item) = buildJsonObject {
     val media = item.media
     val track = media as? Track
+    val song = (media as? Radio)?.song
     put("uri", media.uri)
     put("media_type", media.mediaType)
-    put("title", media.name)
-    put("artist", track?.artist?.name)
+    put("title", song?.title ?: media.name)
+    put("artist", song?.artist ?: track?.artist?.name)
     put("album", track?.album?.name)
     put("album_artist", track?.album?.artist?.name)
     put("image_url", media.art?.let { "$STREAM_SERVER/imageproxy/${it.proxyId}?size=512&fmt=jpeg" })
@@ -220,13 +221,22 @@ private fun streamDetailsJson(media: Playable, playerIds: List<String>?, process
     put("stream_type", if (media is Radio) "icy" else "custom")
     put("duration", wireSeconds(media))
     put("size", JsonNull)
-    put("stream_metadata", JsonNull)
+    val song = (media as? Radio)?.song
+    put(
+        "stream_metadata",
+        song?.let {
+            buildJsonObject {
+                put("title", it.title)
+                put("artist", it.artist)
+            }
+        } ?: JsonNull,
+    )
     put("loudness", JsonNull)
     put("loudness_album", JsonNull)
     put("prefer_album_loudness", false)
     put("target_loudness", JsonNull)
     put("audio_processing", playerIds?.let { stream.chainJson(it, processing) } ?: JsonNull)
-    put("stream_title", JsonNull)
+    put("stream_title", song?.let { "${it.artist} - ${it.title}" })
 }
 
 /* Qobuz listings send their rate as `44.1 * 1000` (providers/qobuz/__init__.py), so 44.1 kHz goes out as 44100.0. */

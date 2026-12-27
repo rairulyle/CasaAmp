@@ -10,17 +10,23 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -33,14 +39,16 @@ import kotlinx.coroutines.flow.collectLatest
 
 private val marqueeVelocity = 30.dp
 private val marqueeGap = 48.dp
+private val marqueeFade = 16.dp
 private const val MARQUEE_PAUSE_MS = 1500L
 
-/* Lines that scroll sideways together: every round they all start at once, and a line that has come round
-   waits for the longest one before the next round begins. */
+/* Lines that scroll sideways together: they start at once, and the round ends when the longest has come round.
+   Between rounds they rest, cut short. */
 @Stable
 class MarqueeGroup {
     private val distances = mutableStateMapOf<Any, Float>()
     internal var scrolled by mutableFloatStateOf(0f)
+    internal var running by mutableStateOf(false)
     internal val longest: Float get() = distances.values.maxOrNull() ?: 0f
 
     internal fun report(line: Any, distance: Float) {
@@ -50,38 +58,45 @@ class MarqueeGroup {
     internal fun forget(line: Any) {
         distances.remove(line)
     }
+
+    internal fun rest() {
+        running = false
+        scrolled = 0f
+    }
 }
 
+/* The lines scroll one round for each new value of `round`, after a pause, and none while it is null. */
 @Composable
-fun rememberMarqueeGroup(): MarqueeGroup {
+fun rememberMarqueeGroup(round: Any?): MarqueeGroup {
     val group = remember { MarqueeGroup() }
     val velocity = with(LocalDensity.current) { marqueeVelocity.toPx() }
-    LaunchedEffect(group, velocity) {
+    LaunchedEffect(group, velocity, round) {
+        if (round == null) return@LaunchedEffect group.rest()
         snapshotFlow { group.longest }.collectLatest { longest ->
-            group.scrolled = 0f
+            group.rest()
             if (longest <= 0f) return@collectLatest
-            while (true) {
-                delay(MARQUEE_PAUSE_MS)
-                animate(0f, longest, animationSpec = tween((longest / velocity * 1000).roundToInt(), easing = LinearEasing)) { value, _ ->
-                    group.scrolled = value
-                }
-                group.scrolled = 0f
+            delay(MARQUEE_PAUSE_MS)
+            group.running = true
+            animate(0f, longest, animationSpec = tween((longest / velocity * 1000).roundToInt(), easing = LinearEasing)) { value, _ ->
+                group.scrolled = value
             }
+            group.rest()
         }
     }
     return group
 }
 
-/* One line of a group; it scrolls only when it is too long for its room. With reduce effects it is cut
-   short instead. The scroll is read while drawing, so a round recomposes nothing. */
+/* One line of a group; it scrolls only when it is too long for its room, fading at both ends while it does. With
+   reduce effects it stays cut short. The scroll is read while drawing, so a round recomposes nothing. */
 @Composable
-fun MarqueeText(text: String, style: TextStyle, group: MarqueeGroup, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
+fun MarqueeText(text: String, style: TextStyle, group: MarqueeGroup, modifier: Modifier = Modifier, color: Color = Color.Unspecified, textAlign: TextAlign = TextAlign.Start) {
     if (!LocalEffects.current.motion) {
-        Text(text = text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+        Text(text = text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = textAlign, modifier = modifier)
         return
     }
     val line = remember { Any() }
     val gap = with(LocalDensity.current) { marqueeGap.toPx() }
+    val fade = with(LocalDensity.current) { marqueeFade.toPx() }
     var distance by remember { mutableFloatStateOf(0f) }
     DisposableEffect(group, line) { onDispose { group.forget(line) } }
     Text(
@@ -89,19 +104,31 @@ fun MarqueeText(text: String, style: TextStyle, group: MarqueeGroup, modifier: M
         style = style,
         color = color,
         maxLines = 1,
-        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = textAlign,
         modifier = modifier
-            .clipToBounds()
+            .graphicsLayer { compositingStrategy = if (group.running && distance > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
             .drawWithContent {
+                val scrolling = group.running && distance > 0f
                 val offset = min(group.scrolled, distance)
-                translate(left = -offset) { this@drawWithContent.drawContent() }
-                if (distance > 0f) translate(left = distance - offset) { this@drawWithContent.drawContent() }
+                clipRect {
+                    translate(left = -offset) { this@drawWithContent.drawContent() }
+                    if (scrolling) translate(left = distance - offset) { this@drawWithContent.drawContent() }
+                }
+                if (scrolling) {
+                    if (offset > 0f) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), endX = fade), blendMode = BlendMode.DstOut)
+                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = size.width - fade, endX = size.width), blendMode = BlendMode.DstOut)
+                }
             }
             .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
+                val natural = measurable.maxIntrinsicWidth(Constraints.Infinity)
+                /* An intrinsic measurement has no width to compare with. */
+                if (constraints.hasBoundedWidth) {
+                    distance = if (natural > constraints.maxWidth) natural + gap else 0f
+                    group.report(line, distance)
+                }
+                val placeable = measurable.measure(if (group.running && natural > constraints.maxWidth) constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity) else constraints)
                 val width = min(placeable.width, constraints.maxWidth)
-                distance = if (placeable.width > width) placeable.width + gap else 0f
-                group.report(line, distance)
                 layout(width, placeable.height) { placeable.place(0, 0) }
             },
     )

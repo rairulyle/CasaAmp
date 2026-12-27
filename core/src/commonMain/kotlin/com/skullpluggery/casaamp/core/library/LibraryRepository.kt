@@ -54,7 +54,11 @@ enum class LibraryKind(val path: String, val sorts: SortSection) {
     PLAYLISTS("playlists", SortSection.LIBRARY_PLAYLISTS),
     TRACKS("tracks", SortSection.LIBRARY_TRACKS),
     RADIO("radios", SortSection.LIBRARY_RADIO),
+    GENRES("genres", SortSection.LIBRARY_GENRES),
 }
+
+/* What a genre holds of one kind. */
+data class GenreShelf(val type: MediaType, val items: List<MediaItem>)
 
 @Serializable
 data class LetterStart(val letter: String, val offset: Int)
@@ -74,6 +78,7 @@ internal const val LIBRARY = "library"
 internal const val VERSION_2_11 = "2.11.0"
 private const val APPEARS_ON_LIMIT = 50
 private const val SIMILAR_LIMIT = 20
+private const val GENRE_SHELF_LIMIT = 25
 private const val FIRST_PLAYLISTS = 500
 private const val EDITABLE_PLAYLISTS_SHOWN = 50
 
@@ -93,6 +98,7 @@ private fun typePath(mediaType: MediaType): String? = when (mediaType) {
     MediaType.TRACK -> LibraryKind.TRACKS.path
     MediaType.PLAYLIST -> LibraryKind.PLAYLISTS.path
     MediaType.RADIO -> LibraryKind.RADIO.path
+    MediaType.GENRE -> LibraryKind.GENRES.path
     MediaType.FOLDER, MediaType.UNKNOWN -> null
 }
 
@@ -141,8 +147,13 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         return decoded { Page(decodeList<MediaItem>(reply).distinctUris(), (reply as? JsonArray)?.size ?: 0) }
     }
 
-    /* A liked artist shows even when none of its albums is in the library. */
+    /* A liked artist shows even when none of its albums is in the library. Genres that nothing has, and those of podcasts
+       and audiobooks, are left out. */
     private fun JsonObjectBuilder.putFilter(kind: LibraryKind, likedOnly: Boolean) {
+        if (kind == LibraryKind.GENRES) {
+            put("hide_empty", true)
+            put("content_type", "music")
+        }
         if (likedOnly) put("favorite", true) else if (kind == LibraryKind.ARTISTS) put("album_artists_only", true)
     }
 
@@ -260,6 +271,16 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
     suspend fun firstPlaylistTracks(itemId: String, provider: String): List<MediaItem> {
         val reply = client.callFirstChunk("music/playlists/playlist_tracks", itemArgs(itemId, provider))
         return decoded { decodeList(reply) }
+    }
+
+    /* A sample of what the library has of a genre, each kind apart. */
+    suspend fun genreShelves(itemId: String, provider: String): List<GenreShelf> {
+        val reply = client.call("music/genres/overview", JsonObject(itemArgs(itemId, provider) + ("limit" to JsonPrimitive(GENRE_SHELF_LIMIT))))
+        return decoded {
+            (reply as? JsonArray).orEmpty()
+                .map { row -> decodeList<MediaItem>((row as? JsonObject)?.get("items")).filter { it.mediaType in handledTypes }.distinctUris() }
+                .mapNotNull { items -> items.firstOrNull()?.let { GenreShelf(it.mediaType, items) } }
+        }
     }
 
     /* The playlists a track can be added to, the last played first. */

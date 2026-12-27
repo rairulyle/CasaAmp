@@ -180,11 +180,12 @@ class LibraryRepositoryTest {
             LibraryKind.PLAYLISTS to Fixtures.PLAYLIST_SUMMARY,
             LibraryKind.TRACKS to Fixtures.TRACK_WITHOUT_ALBUM,
             LibraryKind.RADIO to Fixtures.RADIO_SUMMARY,
+            LibraryKind.GENRES to """{"item_id":"4","provider":"library","name":"Folk","uri":"library://genre/4","media_type":"genre"}""",
         )
         replies.forEach { (kind, json) -> reply("music/${kind.path}/library_items", "[$json]") }
         val repository = repository()
         val names = LibraryKind.entries.map { repository.library(it, offset = 200, limit = 100).items.single().name }
-        assertEquals(listOf("The Lanterns", "Midnight Avenue", "Late Drives", "Loose Single", "Night Radio"), names)
+        assertEquals(listOf("The Lanterns", "Midnight Avenue", "Late Drives", "Loose Single", "Night Radio", "Folk"), names)
 
         fun paging(extra: JsonObjectBuilder.() -> Unit = {}) = args {
             put("limit", 100)
@@ -199,6 +200,7 @@ class LibraryRepositoryTest {
                 "music/playlists/library_items" to paging(),
                 "music/tracks/library_items" to paging(),
                 "music/radios/library_items" to paging(),
+                "music/genres/library_items" to paging { put("hide_empty", true); put("content_type", "music") },
             ),
             sent.toList(),
         )
@@ -252,6 +254,17 @@ class LibraryRepositoryTest {
         assertEquals("2", playlist.itemId)
         assertEquals(JsonPrimitive("last_played_desc"), sent.first().second?.get("order_by"))
         assertEquals(args { put("db_playlist_id", "2"); putJsonArray("uris") { add("spotify--x://track/t1") } }, sent.last().second)
+    }
+
+    @Test fun aGenresShelvesKeepTheServersOrderWithoutWhatTheAppCannotShow() = runTest {
+        reply(
+            "music/genres/overview",
+            """[{"item_id":"genre_album","name":"Albums","items":[${Fixtures.ALBUM_SUMMARY},${Fixtures.ALBUM_SUMMARY}]},""" +
+                """{"item_id":"genre_podcast","items":[{"item_id":"1","media_type":"podcast"}]},{"item_id":"genre_track","items":[${Fixtures.TRACK_WITHOUT_ALBUM}]},7]""",
+        )
+        val shelves = repository().genreShelves("4", "library")
+        assertEquals(listOf(MediaType.ALBUM to 1, MediaType.TRACK to 1), shelves.map { it.type to it.items.size })
+        assertEquals(args { put("item_id", "4"); put("provider_instance_id_or_domain", "library"); put("limit", 25) }, sent.single().second)
     }
 
     @Test fun libraryCountsItemsItCouldNotDecode() = runTest {

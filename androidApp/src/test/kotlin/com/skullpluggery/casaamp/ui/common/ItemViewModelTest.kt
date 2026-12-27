@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.library.ArtistTracks
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
+import com.skullpluggery.casaamp.core.library.GenreShelf
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
@@ -105,6 +106,13 @@ private class FakeItemLibrary {
         return similarReply()
     }
 
+    var genreReply: suspend () -> List<GenreShelf> = { listOf(GenreShelf(MediaType.ALBUM, sampleArtistAlbums)) }
+
+    suspend fun genreShelves(id: String, provider: String): List<GenreShelf> {
+        calls += "genreShelves $id $provider"
+        return genreReply()
+    }
+
     suspend fun playlistTracks(id: String, provider: String): List<MediaItem> {
         calls += "playlistTracks $id $provider"
         return samplePlaylistTracks
@@ -133,6 +141,7 @@ class ItemViewModelTest {
         playlistTracks = library::playlistTracks,
         appearsOn = library::appearsOn,
         similarArtists = library::similarArtists,
+        genreShelves = library::genreShelves,
         listsArtistAlbums = { it == "spotify--x" },
         choices = choices,
         storeOrder = { section, order -> choices.value = choices.value.withSort(section, order) },
@@ -211,6 +220,19 @@ class ItemViewModelTest {
         assertEquals(listOf("appearsOn lib1 library", "similarArtists lib1 library"), library.calls.takeLast(2))
         assertEquals(listOf("guest"), viewModel.guestOn.value.map { it.itemId })
         assertEquals(listOf("ar2"), viewModel.similar.value.map { it.itemId })
+    }
+
+    @Test
+    fun aGenreShowsWhatItHoldsAndCanBeRetried() = runTest(dispatcher) {
+        library.genreReply = { throw MaException(999, "busy") }
+        val viewModel = viewModel(destinationOf(MediaType.GENRE, "g1"))
+        advanceUntilIdle()
+        assertEquals(Loadable.Failed, viewModel.genre.value)
+        library.genreReply = { listOf(GenreShelf(MediaType.ALBUM, sampleArtistAlbums)) }
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(Loadable.Ready(listOf(GenreShelf(MediaType.ALBUM, sampleArtistAlbums))), viewModel.genre.value)
+        assertFalse(library.calls.any { "Tracks" in it || "artist" in it })
     }
 
     @Test

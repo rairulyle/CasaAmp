@@ -326,7 +326,7 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
             put("duration", 0)
             put("is_dynamic", false)
         }
-        is Podcast -> Unit
+        is Podcast, is Genre -> Unit
     }
 }
 
@@ -346,6 +346,7 @@ private fun mappingsJson(item: LibraryItem): List<JsonObject> {
         } else {
             listOf(Mapping(SPOTIFY, UNKNOWN_FORMAT))
         }
+        is Genre -> emptyList()
         is Podcast -> listOf(Mapping(FILES, UNKNOWN_FORMAT))
     }
     return mappings.map { mapping ->

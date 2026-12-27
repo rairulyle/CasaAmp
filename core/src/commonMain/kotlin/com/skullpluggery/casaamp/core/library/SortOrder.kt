@@ -38,6 +38,7 @@ enum class SortSection(val key: String, vararg orders: SortOrder) {
         SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED,
     ),
     LIBRARY_RADIO("library.radio", SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.RECENTLY_PLAYED),
+    LIBRARY_GENRES("library.genres", SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A),
     ARTIST_POPULAR("artist.popular", SortOrder.MOST_POPULAR, SortOrder.NEWEST_FIRST, SortOrder.NAME_A_TO_Z),
     ARTIST_TRACKS("artist.tracks", SortOrder.NEWEST_FIRST, SortOrder.NAME_A_TO_Z),
     ARTIST_ALBUMS("artist.albums", *releaseOrders),

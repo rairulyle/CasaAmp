@@ -1318,6 +1318,20 @@ class DevServerTest {
     }
 
     @Test
+    fun genresAreListedOpenedAndPlayed() = devTest {
+        signIn()
+        val genres = library.library(LibraryKind.GENRES, 0, 100).items
+        assertEquals(5, genres.size)
+        val folk = genres.first { it.name == "Folk" }
+        assertEquals("Folk", library.item(MediaType.GENRE, folk.itemId, folk.provider).name)
+        val shelves = library.genreShelves(folk.itemId, folk.provider)
+        assertEquals(listOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.TRACK, MediaType.PLAYLIST, MediaType.RADIO), shelves.map { it.type })
+        selectSpeaker(DevWorld.LIVING_ROOM)
+        speaker.playMedia(listOf(folk.uri), PlayOption.REPLACE)
+        queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.itemCount == shelves.first { shelf -> shelf.type == MediaType.TRACK }.items.size }
+    }
+
+    @Test
     fun playRadioPlaysTheStation() = devTest {
         signIn()
         selectSpeaker(DevWorld.LIVING_ROOM)

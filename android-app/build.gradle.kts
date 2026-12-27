@@ -91,6 +91,7 @@ dependencies {
     implementation(libs.media3.common)
     implementation(libs.profileinstaller)
     implementation(libs.zxing.core)
+    implementation(libs.window)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)

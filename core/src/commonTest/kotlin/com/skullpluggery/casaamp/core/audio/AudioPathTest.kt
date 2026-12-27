@@ -13,6 +13,8 @@ import com.skullpluggery.casaamp.core.model.DspState
 import com.skullpluggery.casaamp.core.model.Normalization
 import com.skullpluggery.casaamp.core.model.NormalizationMode
 import com.skullpluggery.casaamp.core.model.OutputDetails
+import com.skullpluggery.casaamp.core.model.OutputProtocol
+import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.QueueProcessing
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
@@ -129,6 +131,14 @@ class AudioPathTest {
         assertNull((path(stream(), local(decoded = null)).stages[3] as PathStage.Decoder).decoded)
         val server = path.stages[1] as PathStage.Server
         assertEquals(FormatParts("PCM", lossless = true, bitDepth = 16, sampleRate = 44100), server.pcm)
+    }
+
+    @Test fun aPlayerIsReachedByItsActiveProtocolOnly() {
+        val player = Player("living", outputProtocols = listOf(OutputProtocol("living", "SONOS", isNative = true), OutputProtocol("a", "AirPlay"), OutputProtocol("b", "")))
+        val via = { active: String? -> player.copy(activeOutputProtocol = active).reachedVia }
+        assertEquals("AirPlay", via("a"))
+        assertEquals("SONOS", via("native"))
+        listOf(null, "gone", "b").forEach { assertNull(via(it)) }
     }
 
     @Test fun matchedPcmMeansTheServerDidTheOneConversion() {

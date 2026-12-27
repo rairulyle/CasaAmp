@@ -9,7 +9,9 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import com.skullpluggery.casaamp.core.audio.OutputDevice
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.OutputRoute
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
@@ -25,6 +27,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val PCM_16 = 16
+private const val PCM_24 = 24
+private const val PCM_32 = 32
 private val ROUTE_SETTLE = 500.milliseconds
 
 private val log = playbackLog("Output")
@@ -37,6 +41,33 @@ internal fun outputFormatOf(mixerRate: String?, routedEncodings: IntArray?): Out
     if (routedEncodings == null) return OutputFormat(rate, bitDepth = null, fromDevice = false)
     val only16Bit = AudioFormat.ENCODING_PCM_16BIT in routedEncodings && routedEncodings.none { it in deeperPcm }
     return OutputFormat(rate, bitDepth = if (only16Bit) PCM_16 else null, fromDevice = true)
+}
+
+/* An empty list means the device does not say. A device with no name of its own is given this one's model. */
+internal fun outputDeviceOf(name: CharSequence?, type: Int, sampleRates: IntArray, encodings: IntArray, model: String): OutputDevice = OutputDevice(
+    name = name?.toString()?.trim()?.takeUnless { it.isEmpty() || it == model },
+    route = routeOf(type),
+    maxSampleRate = sampleRates.maxOrNull(),
+    maxBitDepth = when {
+        AudioFormat.ENCODING_PCM_32BIT in encodings -> PCM_32
+        AudioFormat.ENCODING_PCM_24BIT_PACKED in encodings -> PCM_24
+        AudioFormat.ENCODING_PCM_FLOAT in encodings -> null
+        AudioFormat.ENCODING_PCM_16BIT in encodings -> PCM_16
+        else -> null
+    },
+)
+
+private fun routeOf(type: Int): OutputRoute? = when (type) {
+    AudioDeviceInfo.TYPE_HDMI -> OutputRoute.HDMI
+    AudioDeviceInfo.TYPE_HDMI_ARC -> OutputRoute.HDMI_ARC
+    AudioDeviceInfo.TYPE_HDMI_EARC -> OutputRoute.HDMI_EARC
+    AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY -> OutputRoute.USB
+    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER -> OutputRoute.BLUETOOTH
+    AudioDeviceInfo.TYPE_LINE_DIGITAL -> OutputRoute.DIGITAL
+    AudioDeviceInfo.TYPE_LINE_ANALOG, AudioDeviceInfo.TYPE_AUX_LINE -> OutputRoute.ANALOG
+    AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> OutputRoute.HEADPHONES
+    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> OutputRoute.BUILT_IN
+    else -> null
 }
 
 /* A plug or unplug arrives as a burst of device callbacks; reading once they settle reconnects the
@@ -74,10 +105,15 @@ fun outputDetector(context: Context, scope: CoroutineScope): OutputDetector {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             null
         } else {
-            audioManager.getAudioDevicesForAttributes(media).singleOrNull()?.encodings
+            audioManager.getAudioDevicesForAttributes(media).singleOrNull()
         }
     }
-    val detector = OutputDetector(read = { outputFormatOf(audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE), routed()) }, scope = scope)
+    val read = {
+        val device = routed()
+        outputFormatOf(audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE), device?.encodings)
+            ?.copy(device = device?.let { outputDeviceOf(it.productName, it.type, it.sampleRates, it.encodings, Build.MODEL) })
+    }
+    val detector = OutputDetector(read, scope)
     audioManager.registerAudioDeviceCallback(
         object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = detector.routeChanged()

@@ -36,8 +36,10 @@ data class StoredAccounts(
 
     fun find(id: String?): StoredSession? = accounts.firstOrNull { it.id == id }
 
+    internal fun sameAs(session: StoredSession): StoredSession? = accounts.firstOrNull { it.isSameAccount(session) }
+
     fun activating(session: StoredSession): StoredAccounts {
-        val replaced = accounts.firstOrNull { it.isSameAccount(session) }
+        val replaced = sameAs(session)
         return StoredAccounts(
             accounts = if (replaced == null) accounts + session else accounts.map { if (it === replaced) session else it },
             activeId = session.id,

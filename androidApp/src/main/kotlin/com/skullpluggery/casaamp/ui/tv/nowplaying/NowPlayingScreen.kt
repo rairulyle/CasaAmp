@@ -37,7 +37,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -184,6 +186,9 @@ fun NowPlayingScreen(
     val vinyl = CasaTheme.spec.nowPlaying == NowPlayingStyle.VINYL
     val controlsShown = remember(controls) { derivedStateOf { controls.visible } }
     val controlsVisible = controls.visible || track == null
+    /* With nothing playing the timer's button shows only for a timer that runs. It stays once it is off: it has focus then. */
+    var timerSeen by remember { mutableStateOf(false) }
+    LaunchedEffect(sleepTimer) { if (sleepTimer != SleepTimer.Off) timerSeen = true }
 
     BackHandler { if (controls.visible && track != null) controls.hide() else onBack() }
     InitialFocusEffect { (if (track == null) browseFocus else screenFocus).requestFocus() }
@@ -258,7 +263,7 @@ fun NowPlayingScreen(
                     },
                     modes = track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) },
                     lyrics = track?.takeUnless { it.isRadio }?.let { lyrics },
-                    sleepTimer = track?.let { sleepTimer },
+                    sleepTimer = sleepTimer.takeIf { track != null || timerSeen },
                     showQueue = track == null || track.hasQueue,
                     showAudioPath = track?.hasQueue == true,
                     speakerFocus = speakerFocus,

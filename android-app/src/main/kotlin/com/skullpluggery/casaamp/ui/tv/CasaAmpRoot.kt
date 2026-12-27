@@ -628,6 +628,7 @@ private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) 
         onLoadMore = viewModel::loadMore,
         onLoadBefore = viewModel::loadBefore,
         onSort = viewModel::sort,
+        onSource = viewModel::showSource,
         onLikedOnly = viewModel::showLikedOnly,
         onJump = viewModel::jumpTo,
         onToTop = viewModel::toTop,

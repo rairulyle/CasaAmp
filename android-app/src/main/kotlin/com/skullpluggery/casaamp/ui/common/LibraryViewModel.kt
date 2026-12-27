@@ -9,21 +9,29 @@ import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.library.SortOrder
+import com.skullpluggery.casaamp.core.library.SourceChoice
+import com.skullpluggery.casaamp.core.library.SourceOption
 import com.skullpluggery.casaamp.core.library.changesWithPlayback
+import com.skullpluggery.casaamp.core.library.sourceChoiceOf
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.prefs.AccountPreferences
+import com.skullpluggery.casaamp.core.providers.ProviderNames
+import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.newConnections
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -47,6 +55,7 @@ data class LibraryTab(
     val from: Int = 0,
     val letters: List<LetterStart> = emptyList(),
     val likedOnly: Boolean = false,
+    val source: SourceChoice = SourceChoice(),
 )
 
 private class SortedList(
@@ -56,53 +65,72 @@ private class SortedList(
     val from: Int,
     letters: List<LetterStart>,
     val likedOnly: Boolean,
+    val sourceKey: String?,
     val pages: PagedList<MediaItem>,
 ) {
     val letters = MutableStateFlow(letters)
 
-    fun tab(kind: LibraryKind, page: PagedList.State<MediaItem>, letters: List<LetterStart>): LibraryTab {
+    fun tab(kind: LibraryKind, page: PagedList.State<MediaItem>, letters: List<LetterStart>, sources: List<SourceOption> = emptyList()): LibraryTab {
+        val source = sourceChoiceOf(sources, sourceKey)
         val waits = page.items.isEmpty() && !page.failed && !page.endReached && before.isNotEmpty()
         return if (waits) {
-            LibraryTab(kind, PagedList.State(before, endReached = true), order, load - 1, reloading = true, letters = letters, likedOnly = likedOnly)
+            LibraryTab(kind, PagedList.State(before, endReached = true), order, load - 1, reloading = true, letters = letters, likedOnly = likedOnly, source = source)
         } else {
-            LibraryTab(kind, page, order, load, from = from, letters = letters, likedOnly = likedOnly)
+            LibraryTab(kind, page, order, load, from = from, letters = letters, likedOnly = likedOnly, source = source)
         }
     }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModel(
-    private val fetch: suspend (LibraryKind, Int, Int, SortOrder, likedOnly: Boolean) -> Page<MediaItem>,
-    private val letterIndex: suspend (LibraryKind, SortOrder, likedOnly: Boolean) -> List<LetterStart>,
+    private val fetch: suspend (LibraryKind, Int, Int, SortOrder, likedOnly: Boolean, SourceOption?) -> Page<MediaItem>,
+    private val letterIndex: suspend (LibraryKind, SortOrder, likedOnly: Boolean, SourceOption?) -> List<LetterStart>,
+    private val findSources: suspend (LibraryKind) -> List<SourceOption>,
     private val storedOrder: (LibraryKind) -> SortOrder,
     private val storeOrder: (LibraryKind, SortOrder) -> Unit,
+    storedSource: String?,
+    private val storeSource: (String?) -> Unit,
     storedKind: LibraryKind,
     private val storeKind: (LibraryKind) -> Unit,
     sessionState: StateFlow<SessionState>,
 ) : ViewModel() {
-    constructor(library: LibraryRepository, preferences: AccountPreferences, session: MaSession, accountId: String = session.accountId) : this(
+    constructor(
+        library: LibraryRepository,
+        providers: ProvidersRepository,
+        preferences: AccountPreferences,
+        session: MaSession,
+        accountId: String = session.accountId,
+    ) : this(
         fetch = library::library,
         letterIndex = library::letterIndex,
+        findSources = { kind -> library.librarySources(kind, providers.names.first { it != ProviderNames.NONE }) },
         storedOrder = { preferences.of(accountId).sort(it.sorts) },
         storeOrder = { kind, order -> preferences.update(accountId) { it.withSort(kind.sorts, order) } },
+        storedSource = preferences.of(accountId).librarySource,
+        storeSource = { source -> preferences.update(accountId) { it.copy(librarySource = source) } },
         storedKind = preferences.of(accountId).libraryKind,
         storeKind = { kind -> preferences.update(accountId) { it.withLibraryKind(kind) } },
         sessionState = session.state,
     )
 
+    private var sourceKey = storedSource
+    private val finding = mutableMapOf<LibraryKind, Deferred<List<SourceOption>>>()
+    private val sources = MutableStateFlow(emptyMap<LibraryKind, List<SourceOption>>())
     private val lists = MutableStateFlow(LibraryKind.entries.associateWith { newList(it, storedOrder(it)) })
     private val selectedKind = MutableStateFlow(storedKind)
     private var pendingLoad: Job? = null
 
     val tab: StateFlow<LibraryTab> = combine(selectedKind, lists) { kind, lists -> kind to lists.getValue(kind) }
         .distinctUntilChanged()
-        .flatMapLatest { (kind, list) -> combine(list.pages.state, list.letters) { page, letters -> list.tab(kind, page, letters) } }
+        .flatMapLatest { (kind, list) -> combine(list.pages.state, list.letters, sources) { page, letters, sources -> list.tab(kind, page, letters, sources[kind].orEmpty()) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, selected().tab(selectedKind.value, PagedList.State(), emptyList()))
 
     init {
         open(selectedKind.value)
         viewModelScope.launch {
             sessionState.newConnections().collect {
+                finding.clear()
+                sourcesOf(selectedKind.value)
                 lists.value.forEach { (kind, list) ->
                     if (list.pages.state.value.failed) launch { load(kind, list) }
                     if (list.pages.state.value.failedBefore) launch { list.pages.loadBefore() }
@@ -146,7 +174,7 @@ class LibraryViewModel(
         pendingLoad?.cancel()
         pendingLoad = viewModelScope.launch {
             val known = list.letters.value
-            val letters = attempt { letterIndex(kind, list.order, list.likedOnly) }?.takeIf { now -> now.any { it.letter == letter } } ?: known
+            val letters = attempt { letterIndex(kind, list.order, list.likedOnly, sourceOf(kind, list.sourceKey)) }?.takeIf { now -> now.any { it.letter == letter } } ?: known
             startAgain(kind, list.order, from = letters.first { it.letter == letter }.offset, letters)
             loadFirstPage()
         }
@@ -163,6 +191,22 @@ class LibraryViewModel(
         open(selectedKind.value)
     }
 
+    /* The other tabs' lists load again when they are next opened. */
+    fun showSource(key: String?) {
+        if (key == tab.value.source.current?.key) return
+        sourceKey = key
+        storeSource(key)
+        lists.value.forEach { (kind, list) -> startAgain(kind, list.order) }
+        open(selectedKind.value)
+    }
+
+    private fun sourcesOf(kind: LibraryKind): Deferred<List<SourceOption>> = finding.getOrPut(kind) {
+        viewModelScope.async { findSources(kind).also { found -> sources.update { it + (kind to found) } } }
+    }
+
+    private suspend fun sourceOf(kind: LibraryKind, key: String?): SourceOption? =
+        key?.let { sourceChoiceOf(sourcesOf(kind).await(), it).current }
+
     private fun startAgain(
         kind: LibraryKind,
         order: SortOrder,
@@ -177,6 +221,7 @@ class LibraryViewModel(
 
     private fun loadFirstPage() {
         storeKind(selectedKind.value)
+        sourcesOf(selectedKind.value)
         val page = selected().pages.state.value
         if (page.items.isEmpty() && !page.loading && !page.failed && !page.endReached) loadMore()
     }
@@ -197,7 +242,7 @@ class LibraryViewModel(
         list.pages.loadMore()
         val page = list.pages.state.value
         if (page.items.isEmpty() || (page.endReached && page.offset <= PAGE_SIZE) || list.letters.value.isNotEmpty()) return
-        attempt { letterIndex(kind, list.order, list.likedOnly) }?.takeIf { it.size > 1 }?.let { list.letters.value = it }
+        attempt { letterIndex(kind, list.order, list.likedOnly, sourceOf(kind, list.sourceKey)) }?.takeIf { it.size > 1 }?.let { list.letters.value = it }
     }
 
     private fun selected() = lists.value.getValue(selectedKind.value)
@@ -210,6 +255,7 @@ class LibraryViewModel(
         from: Int = 0,
         letters: List<LetterStart> = emptyList(),
         likedOnly: Boolean = false,
+        source: String? = sourceKey,
     ) = SortedList(
         order,
         load,
@@ -217,6 +263,7 @@ class LibraryViewModel(
         from,
         letters,
         likedOnly,
-        PagedList(PAGE_SIZE, MediaItem::uri, start = from - from % LIBRARY_COLUMNS) { offset, limit -> fetch(kind, offset, limit, order, likedOnly) },
+        source,
+        PagedList(PAGE_SIZE, MediaItem::uri, start = from - from % LIBRARY_COLUMNS) { offset, limit -> fetch(kind, offset, limit, order, likedOnly, sourceOf(kind, source)) },
     )
 }

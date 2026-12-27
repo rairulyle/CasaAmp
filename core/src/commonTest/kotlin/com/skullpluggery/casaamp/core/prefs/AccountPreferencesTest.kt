@@ -36,9 +36,10 @@ class AccountPreferencesTest {
     }
 
     @Test fun aSourceBelongsToOneAccountAndIsStored() {
-        preferences.update(demo.id) { it.copy(artistSource = "spotify") }
+        preferences.update(demo.id) { it.copy(artistSource = "spotify", librarySource = "library") }
         val again = AccountPreferences(settings)
         assertEquals("spotify", again.of(demo.id).artistSource)
+        assertEquals("library", again.of(demo.id).librarySource)
         assertEquals(AccountChoices(), again.of(guest.id))
     }
 

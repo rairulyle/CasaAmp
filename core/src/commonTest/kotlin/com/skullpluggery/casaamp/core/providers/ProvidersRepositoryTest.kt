@@ -82,10 +82,10 @@ class ProvidersRepositoryTest {
         val signedIn = signedIn(server)
         val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
         runCurrent()
-        val sources = repository.names.value.sourcesOf(listOf("tidal--2", "qobuz--a1", "tidal--1", "plex--p", "filesystem_local--x"))
+        val sources = repository.names.value.musicSources()
         assertEquals(listOf("filesystem_local", "plex--p", "qobuz", "tidal"), sources.map { it.key })
         assertEquals("Tidal [Primary]", sources.last().provider?.name)
-        assertEquals(listOf("tidal--2", "tidal--1"), sources.last().instances)
+        assertEquals(listOf("tidal--1", "tidal--2"), sources.last().instances)
     }
 
     @Test fun withoutTheManifestsEverySourceHasNoIconButKeepsItsName() = runTest {

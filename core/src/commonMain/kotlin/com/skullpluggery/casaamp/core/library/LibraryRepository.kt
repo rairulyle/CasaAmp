@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.decodeList
+import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.session.isAtLeast
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +93,8 @@ private const val ADMIN_ROLE = "admin"
 
 private val handledTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO)
 
+private val sourced = setOf(LibraryKind.ARTISTS, LibraryKind.ALBUMS, LibraryKind.PLAYLISTS, LibraryKind.TRACKS)
+
 private val lettered = setOf(LibraryKind.ARTISTS, LibraryKind.ALBUMS, LibraryKind.TRACKS)
 
 private val searchedTypes = listOf("artist", "album", "track", "playlist", "radio")
@@ -163,6 +166,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         limit: Int,
         order: SortOrder = kind.sorts.default,
         likedOnly: Boolean = false,
+        source: SourceOption? = null,
     ): Page<MediaItem> {
         val reply = client.call(
             "music/${kind.path}/library_items",
@@ -170,25 +174,34 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
                 put("limit", limit)
                 put("offset", offset)
                 put("order_by", kind.orderBy(order))
-                putFilter(kind, likedOnly)
+                putFilter(kind, likedOnly, source)
             },
         )
         return decoded { Page(decodeList<MediaItem>(reply).distinctUris(), (reply as? JsonArray)?.size ?: 0) }
     }
 
+    /* The music providers this kind of library item comes from, each found by asking for one item. */
+    suspend fun librarySources(kind: LibraryKind, providers: ProviderNames): List<SourceOption> = coroutineScope {
+        providers.musicSources().takeIf { kind in sourced && it.size > 1 }.orEmpty()
+            .map { source -> async { source.takeIf { attempt { library(kind, 0, 1, source = source) }?.items?.isNotEmpty() == true } } }
+            .awaitAll()
+            .filterNotNull()
+    }
+
     /* A liked artist shows even when none of its albums is in the library. Genres that nothing has, and those of podcasts
        and audiobooks, are left out. */
-    private fun JsonObjectBuilder.putFilter(kind: LibraryKind, likedOnly: Boolean) {
+    private fun JsonObjectBuilder.putFilter(kind: LibraryKind, likedOnly: Boolean, source: SourceOption?) {
         if (kind == LibraryKind.GENRES) {
             put("hide_empty", true)
             put("content_type", "music")
         }
         if (likedOnly) put("favorite", true) else if (kind == LibraryKind.ARTISTS) put("album_artists_only", true)
+        if (source != null) putJsonArray("provider") { source.instances.forEach(::add) }
     }
 
     /* Where each letter begins in the list `library` gives for the same order. Empty for a list the server has no index
        of: any but these three, any order but by name, and every list before 2.11. */
-    suspend fun letterIndex(kind: LibraryKind, order: SortOrder, likedOnly: Boolean = false): List<LetterStart> {
+    suspend fun letterIndex(kind: LibraryKind, order: SortOrder, likedOnly: Boolean = false, source: SourceOption? = null): List<LetterStart> {
         val direction = when (order) {
             SortOrder.NAME_A_TO_Z -> "asc"
             SortOrder.NAME_Z_TO_A -> "desc"
@@ -200,7 +213,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             buildJsonObject {
                 put("sort_field", "sort_name")
                 put("sort_direction", direction)
-                putFilter(kind, likedOnly)
+                putFilter(kind, likedOnly, source)
             },
         )
         return decoded { decodeList(reply) }

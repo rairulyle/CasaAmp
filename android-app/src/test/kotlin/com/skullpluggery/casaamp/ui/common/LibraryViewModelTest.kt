@@ -6,8 +6,11 @@ import com.skullpluggery.casaamp.core.library.LetterStart
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.library.SortOrder
+import com.skullpluggery.casaamp.core.library.SourceChoice
+import com.skullpluggery.casaamp.core.library.SourceOption
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +49,7 @@ private class FakeLibraryPages {
     var letterCalls = 0
     var failNext = false
 
-    suspend fun letterIndex(kind: LibraryKind, order: SortOrder, liked: Boolean): List<LetterStart> {
+    suspend fun letterIndex(kind: LibraryKind, order: SortOrder, liked: Boolean, source: SourceOption?): List<LetterStart> {
         letterCalls++
         return letters.takeIf { kind == LibraryKind.TRACKS && order == SortOrder.NAME_A_TO_Z }.orEmpty()
     }
@@ -54,8 +57,10 @@ private class FakeLibraryPages {
     var hold: CompletableDeferred<Unit>? = null
 
     val likedOnly = mutableListOf<Boolean>()
+    val sources = mutableListOf<String?>()
 
-    suspend fun library(kind: LibraryKind, offset: Int, limit: Int, order: SortOrder, liked: Boolean): Page<MediaItem> {
+    suspend fun library(kind: LibraryKind, offset: Int, limit: Int, order: SortOrder, liked: Boolean, source: SourceOption?): Page<MediaItem> {
+        sources += source?.key
         calls += Triple(kind, offset, limit)
         orders += order
         likedOnly += liked
@@ -77,6 +82,8 @@ class LibraryViewModelTest {
     private val session = MutableStateFlow<SessionState>(ready(1))
     private val stored = mutableMapOf<LibraryKind, SortOrder>()
     private var lastTab = LibraryKind.ARTISTS
+    private val offered = mutableMapOf<LibraryKind, List<SourceOption>>()
+    private var storedSource: String? = null
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -87,6 +94,9 @@ class LibraryViewModelTest {
     private fun TestScope.viewModel() = LibraryViewModel(
         fetch = library::library,
         letterIndex = library::letterIndex,
+        findSources = { kind -> offered[kind].orEmpty() },
+        storedSource = storedSource,
+        storeSource = { storedSource = it },
         storedOrder = { stored[it] ?: it.sorts.default },
         storeOrder = { kind, order -> stored[kind] = order },
         storedKind = lastTab,
@@ -355,6 +365,35 @@ class LibraryViewModelTest {
         runCurrent()
         assertFalse(viewModel.tab.value.likedOnly)
         assertEquals(listOf(false, true, true, false), library.likedOnly)
+    }
+
+    @Test
+    fun aSourceNarrowsTheTabsThatHaveIt() = runTest(dispatcher) {
+        val options = listOf("filesystem--x", "spotify").map { SourceOption(it, ProviderSource(it, null), listOf(it)) }
+        offered[LibraryKind.ARTISTS] = options
+        offered[LibraryKind.ALBUMS] = options
+        val viewModel = viewModel()
+        assertEquals(options, viewModel.tab.value.source.options)
+
+        viewModel.showSource("spotify")
+        runCurrent()
+        assertEquals("spotify", storedSource)
+        assertEquals(options.last(), viewModel.tab.value.source.current)
+        viewModel.open(LibraryKind.ALBUMS)
+        runCurrent()
+        viewModel.open(LibraryKind.PLAYLISTS)
+        runCurrent()
+        assertEquals(listOf(null, "spotify", "spotify", null), library.sources)
+        assertEquals(SourceChoice(), viewModel.tab.value.source)
+        assertEquals("spotify", storedSource)
+    }
+
+    @Test
+    fun aStoredSourceNarrowsTheFirstPage() = runTest(dispatcher) {
+        storedSource = "spotify"
+        offered[LibraryKind.ARTISTS] = listOf("filesystem--x", "spotify").map { SourceOption(it, ProviderSource(it, null), listOf(it)) }
+        viewModel()
+        assertEquals(listOf<String?>("spotify"), library.sources)
     }
 
     @Test

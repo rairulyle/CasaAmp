@@ -250,6 +250,34 @@ class ItemViewModelTest {
     }
 
     @Test
+    fun releasesByPopularityWaitForTheTopTracksAndNeverChangeOrderByThemselves() = runTest(dispatcher) {
+        val answer = CompletableDeferred<ArtistTracks>()
+        library.topTracksAnswer = { answer.await() }
+        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
+        advanceUntilIdle()
+        assertEquals(2, (viewModel.releases.value as Loadable.Ready).value.size)
+
+        choices.value = choices.value.withSort(SortSection.ARTIST_ALBUMS, SortOrder.MOST_POPULAR)
+        advanceUntilIdle()
+        assertEquals(Loadable.Loading, viewModel.releases.value)
+
+        answer.complete(ArtistTracks(ArtistTracksKind.POPULAR, listOf(mediaItem(MediaType.TRACK, "t").copy(album = sampleArtistAlbums[0]))))
+        advanceUntilIdle()
+        assertEquals(listOf("a1", "a2"), (viewModel.releases.value as Loadable.Ready).value.first().items.map { it.itemId })
+    }
+
+    @Test
+    fun releasesByPopularityFallBackToTheNewestWhenTheTopTracksFail() = runTest(dispatcher) {
+        choices.value = choices.value.withSort(SortSection.ARTIST_ALBUMS, SortOrder.MOST_POPULAR)
+        library.topTracksAnswer = { throw MaException(1, "boom") }
+        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
+        advanceUntilIdle()
+        val albums = (viewModel.releases.value as Loadable.Ready).value.first()
+        assertEquals(SortOrder.NEWEST_FIRST, albums.sort.order)
+        assertEquals(listOf("a2", "a1"), albums.items.map { it.itemId })
+    }
+
+    @Test
     fun failedReleasesLeavePopularShownAndRetryOnlyThem() = runTest(dispatcher) {
         library.releasesReply = { throw MaException(1, "boom") }
         val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))

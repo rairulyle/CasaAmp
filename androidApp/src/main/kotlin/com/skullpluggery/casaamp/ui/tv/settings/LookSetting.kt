@@ -26,8 +26,15 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -46,6 +53,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -80,6 +88,21 @@ internal val LibraryLook.words: LookWords
         LibraryLook.STANDARD -> LookWords(R.string.look_standard)
     }
 
+/* Focus on any of the choices shows all of them, clear of the settings' lower edge, where a row that is cut fades out. */
+private data class ShownWholeElement(val below: Float) : ModifierNodeElement<ShownWholeNode>() {
+    override fun create() = ShownWholeNode(below)
+
+    override fun update(node: ShownWholeNode) {
+        node.below = below
+    }
+}
+
+private class ShownWholeNode(var below: Float) : Modifier.Node(), BringIntoViewModifierNode {
+    override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) = bringIntoView {
+        requireLayoutCoordinates().size.let { Rect(0f, 0f, it.width.toFloat(), it.height + below) }
+    }
+}
+
 /* With a single choice there is nothing to open: the row then only shows it, as Version does. */
 @Composable
 internal fun <T : Any> LookSetting(
@@ -100,6 +123,7 @@ internal fun <T : Any> LookSetting(
     val rowFocus = remember { FocusRequester() }
     val choiceFocus = remember(looks) { looks.associateWith { FocusRequester() } }
     var hadFocus by remember { mutableStateOf(false) }
+    val belowList = with(LocalDensity.current) { ExpandableRowHeight.toPx() }
     LaunchedEffect(open) { if (open) choiceFocus[current]?.tryRequestFocus() }
     BackHandler(enabled = open) {
         rowFocus.tryRequestFocus()
@@ -122,7 +146,7 @@ internal fun <T : Any> LookSetting(
             end = { OpensInPlace(open) },
         )
         if (open) {
-            Column(modifier = Modifier.padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+            Column(modifier = Modifier.then(ShownWholeElement(belowList)).padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
                 looks.forEach { look ->
                     LookOption(
                         words = words(look),

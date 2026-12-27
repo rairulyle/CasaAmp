@@ -110,6 +110,16 @@ private class AlignedSpec(private val room: Float, private val pinned: Boolean, 
     }
 }
 
+/* Moves only what is out of view, where a TV list moves every focused row to one height. `margin` is kept at both ends. */
+@OptIn(ExperimentalFoundationApi::class)
+internal class ScrollOnlyAsNeeded(private val margin: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val below = offset + size + margin - containerSize
+        val above = offset - margin
+        return if (above < 0) above else below.coerceIn(0f, above)
+    }
+}
+
 private fun LazyListState.itemSpans(spans: Spans) {
     val info = layoutInfo
     val visible = info.visibleItemsInfo

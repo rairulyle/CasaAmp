@@ -315,13 +315,14 @@ class DevLibrary(big: Boolean = false) {
         return JsonArray(row?.let { it.items.map(it.wire) }.orEmpty())
     }
 
-    fun libraryItems(kind: String, limit: Int, offset: Int, orderBy: String, albumArtistsOnly: Boolean): JsonArray =
-        JsonArray(ordered(kind, orderBy, albumArtistsOnly).drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
+    /* `liked` leaves only those of these uris. */
+    fun libraryItems(kind: String, limit: Int, offset: Int, orderBy: String, albumArtistsOnly: Boolean, liked: Set<String>? = null): JsonArray =
+        JsonArray(ordered(kind, orderBy, albumArtistsOnly, liked).drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
 
     /* As 2.11: where each letter begins in the same list, "#" for anything but a letter, and nothing for another order. */
-    fun letterIndex(kind: String, sortField: String?, descending: Boolean, albumArtistsOnly: Boolean): JsonArray {
+    fun letterIndex(kind: String, sortField: String?, descending: Boolean, albumArtistsOnly: Boolean, liked: Set<String>? = null): JsonArray {
         if (sortField != null && sortField !in setOf("name", "sort_name")) return JsonArray(emptyList())
-        val letters = ordered(kind, "sort_name" + if (descending) "_desc" else "", albumArtistsOnly)
+        val letters = ordered(kind, "sort_name" + if (descending) "_desc" else "", albumArtistsOnly, liked)
             .map { item -> item.sortName.first().takeIf { it in 'a'..'z' }?.uppercase() ?: "#" }
         return JsonArray(
             letters.distinct().map { letter ->
@@ -333,8 +334,8 @@ class DevLibrary(big: Boolean = false) {
         )
     }
 
-    private fun ordered(kind: String, orderBy: String, albumArtistsOnly: Boolean): List<LibraryItem> {
-        val items = listed(kind, albumArtistsOnly)
+    private fun ordered(kind: String, orderBy: String, albumArtistsOnly: Boolean, liked: Set<String>?): List<LibraryItem> {
+        val items = listed(kind, albumArtistsOnly).filter { liked == null || it.uri in liked }
         return when (orderBy) {
             "sort_name" -> items.sortedBy { it.sortName }
             "sort_name_desc" -> items.sortedByDescending { it.sortName }
@@ -366,6 +367,22 @@ class DevLibrary(big: Boolean = false) {
         val inLibrary = artists.firstOrNull { kind == "artists" && provider == SPOTIFY && it.spotifyId == itemId }
         return fullJson(inLibrary ?: find(kind, itemId, provider), deep = true)
     }
+
+    internal fun partsOf(uri: String) = uriPattern.matchEntire(uri)?.destructured ?: throw DevError(14, "Invalid uri: $uri")
+
+    internal fun fullItem(uri: String): JsonObject = partsOf(uri).let { (provider, mediaType, itemId) -> fullJson(find("${mediaType}s", itemId, provider)) }
+
+    /* The library's own item for one of its ids or for a service's. */
+    internal fun libraryItemOf(mediaType: String, itemId: String, provider: String): LibraryItem? = when {
+        provider == LIBRARY -> itemsOf("${mediaType}s").firstOrNull { it.itemId == itemId }
+        mediaType == "artist" -> artists.firstOrNull { it.spotifyId == itemId }
+        mediaType == "album" -> albums.firstOrNull { it.spotifyId == itemId }
+        else -> null
+    }
+
+    internal val likedAtStart: Set<String> =
+        (listOf(artist("2"), artist("5"), album("3"), album("12"), playlist("2"), radio("1")) + generatedTracks.filterIndexed { i, _ -> i % 40 == 3 })
+            .map { it.uri }.toSet()
 
     fun albumTracks(itemId: String, provider: String = LIBRARY): JsonArray =
         JsonArray((find("albums", itemId, provider) as Album).tracks.map { fullJson(it) })

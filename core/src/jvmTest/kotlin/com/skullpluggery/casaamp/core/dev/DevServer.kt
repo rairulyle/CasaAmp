@@ -180,24 +180,53 @@ class DevServer(
         "music/artists/artist_tracks" to { args -> library.artistTracks(args.text("item_id")).limited(args) },
         "music/playlists/playlist_tracks" to { args -> library.playlistTracks(args.text("item_id")).limited(args) },
         "metadata/get_track_lyrics" to { args -> library.trackLyrics(args["track"] as? JsonObject ?: throw missing("track")) },
-    ) + listOf("artists", "albums", "tracks").associate { kind ->
-        "music/$kind/letter_index" to { args: JsonObject ->
-            library.letterIndex(kind, args.optionalText("sort_field"), args.optionalText("sort_direction") == "desc", args.bool("album_artists_only") ?: false)
-        }
-    } + libraryKinds.flatMap { kind ->
+    ) + libraryKinds.flatMap { kind ->
         listOf(
-            "music/$kind/library_items" to { args: JsonObject ->
-                library.libraryItems(
-                    kind,
-                    limit = args.number("limit", 500),
-                    offset = args.number("offset", 0),
-                    orderBy = args.optionalText("order_by") ?: "sort_name",
-                    albumArtistsOnly = args.bool("album_artists_only") ?: false,
-                )
-            },
             "music/$kind/get" to { args: JsonObject -> library.get(kind, args.text("item_id"), args.provider()) },
             "music/$kind/count" to { args: JsonObject -> library.count(kind, args.bool("album_artists_only") ?: false) },
         )
+    }
+
+    private val likes = DevLikes(library, perUser = !serverVersion.startsWith("2.10")) { event, user -> tell(event) { user == null || it === user } }
+
+    private fun likedOnly(user: DevUser, args: JsonObject) = likes.of(user).takeIf { args.bool("favorite") == true }
+
+    /* These depend on the user who asks too. */
+    private val userCommands: Map<String, (DevUser, JsonObject) -> JsonElement?> = mapOf(
+        "music/get_library_item" to { _: DevUser, args: JsonObject -> likes.libraryItem(args.text("media_type"), args.text("item_id"), args.provider()) },
+        "music/favorites/set_item" to { user, args ->
+            likes.set(user, args.text("item"), liked = args.bool("favorite") == true)
+            null
+        },
+        "music/favorites/add_item" to { user, args ->
+            likes.set(user, args.text("item"), liked = true)
+            null
+        },
+        "music/favorites/remove_item" to { user, args ->
+            likes.set(user, "$LIBRARY://${args.text("media_type")}/${args.text("library_item_id")}", liked = false)
+            null
+        },
+    ) + libraryKinds.associate { kind ->
+        "music/$kind/library_items" to { user: DevUser, args: JsonObject ->
+            library.libraryItems(
+                kind,
+                limit = args.number("limit", 500),
+                offset = args.number("offset", 0),
+                orderBy = args.optionalText("order_by") ?: "sort_name",
+                albumArtistsOnly = args.bool("album_artists_only") ?: false,
+                liked = likedOnly(user, args),
+            )
+        }
+    } + listOf("artists", "albums", "tracks").associate { kind ->
+        "music/$kind/letter_index" to { user: DevUser, args: JsonObject ->
+            library.letterIndex(
+                kind,
+                args.optionalText("sort_field"),
+                descending = args.optionalText("sort_direction") == "desc",
+                albumArtistsOnly = args.bool("album_artists_only") ?: false,
+                liked = likedOnly(user, args),
+            )
+        }
     }
 
     /* These answer about the user who asks. */
@@ -341,7 +370,7 @@ class DevServer(
     private fun answer(connection: Connection, messageId: String, message: JsonObject) {
         val command = (message["command"] as? JsonPrimitive)?.content.orEmpty()
         val args = message["args"] as? JsonObject ?: JsonObject(emptyMap())
-        if (command !in readCommands && !command.startsWith("music/") && command !in statisticsCommands) println("$command $args")
+        if (command !in readCommands && (!command.startsWith("music/") || command.startsWith("music/favorites/")) && command !in statisticsCommands) println("$command $args")
         val held = if (eventDelayMillis > 0) mutableListOf<JsonObject>() else null
         heldEvents.set(held)
         val replies = try {
@@ -387,11 +416,14 @@ class DevServer(
         return partials + reply(JsonArray(result.drop(full * CHUNK_SIZE)), partial = false)
     }
 
-    /* Every event of this server is about one player or its queue. */
+    /* Every other event of this server is about one player or its queue. */
     private fun broadcast(event: JsonObject) {
         val playerId = event.optionalText("object_id")
-        subscribers.filter { it.user?.sees(playerId) == true }.forEach { it.outgoing.trySend(event.toString()) }
+        tell(event) { it.sees(playerId) }
     }
+
+    private fun tell(event: JsonObject, whom: (DevUser) -> Boolean) =
+        subscribers.filter { it.user?.let(whom) == true }.forEach { it.outgoing.trySend(event.toString()) }
 
     private fun failure(messageId: String, code: Int, details: String?) = buildJsonObject {
         put("message_id", messageId)
@@ -400,7 +432,7 @@ class DevServer(
     }
 
     private fun execute(connection: Connection, command: String, args: JsonObject): JsonElement? {
-        if (command !in sessionCommands && command !in commands && command !in statisticsCommands) throw DevError(12, "Invalid command: $command")
+        if (command !in sessionCommands && command !in commands && command !in userCommands && command !in statisticsCommands) throw DevError(12, "Invalid command: $command")
         return when (command) {
             "time" -> JsonPrimitive(System.currentTimeMillis() / 1000.0)
             "auth/login" -> login(args)
@@ -414,8 +446,11 @@ class DevServer(
                     connection.user!!.json(url)
                 } else {
                     if (!connection.user!!.mayRun(command)) throw DevError(22, "This command requires another scope")
-                    statisticsCommands[command]?.invoke(connection.user!!, args)
-                        ?: connection.user!!.visible(command, commands.getValue(command)(args))
+                    val user = connection.user!!
+                    val answer = statisticsCommands[command]?.invoke(user, args)
+                        ?: userCommands[command]?.let { return likes.shown(it(user, args), user) }
+                        ?: user.visible(command, commands.getValue(command)(args))
+                    likes.shown(answer, user)
                 }
             }
         }

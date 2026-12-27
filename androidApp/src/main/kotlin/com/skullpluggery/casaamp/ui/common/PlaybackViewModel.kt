@@ -10,6 +10,9 @@ import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.library.KnownLikes
+import com.skullpluggery.casaamp.core.library.Likes
+import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.NowPlaying
@@ -63,6 +66,9 @@ private val fixNotAllowed = PlaybackMessage(R.string.audio_fix_not_allowed, Mess
 
 internal fun fixFailureMessage(error: Exception): PlaybackMessage =
     if (error is MaException && error.isPermissionDenied) fixNotAllowed else failureMessage(error)
+
+internal fun libraryFailureMessage(error: Exception): PlaybackMessage =
+    if (error is MaException && error.isPermissionDenied) PlaybackMessage(R.string.library_not_allowed, MessageTone.Error) else failureMessage(error)
 
 /* The message on the screen itself. An open panel dims the screen and shows the message in its place; while the
    reconnect banner shows, it already says what the not-connected message would. */
@@ -118,7 +124,9 @@ class PlaybackViewModel(
     private val speaker: SelectedSpeaker,
     private val localSpeaker: LocalSpeaker,
     private val pathFixes: PathFixes,
+    private val likes: Likes,
 ) : ViewModel() {
+    val knownLikes: StateFlow<KnownLikes> = likes.known
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
     val backgroundArt: StateFlow<String?> = speaker.nowPlaying
         .map { it?.takeIf { playing -> playing.title.isNotEmpty() }?.artUrl(ArtSize.S80) }
@@ -172,6 +180,12 @@ class PlaybackViewModel(
             if (fix.setting == ServerSetting.CROSSFADE) show(PlaybackMessage(R.string.audio_fix_next_track, MessageTone.Info))
         }
     }
+
+    fun toggleLike(item: MediaItem) = attempt(::libraryFailureMessage) {
+        if (likes.toggle(item)) show(PlaybackMessage(R.string.playback_liked_and_added, MessageTone.Info))
+    }
+
+    suspend fun refreshLike(item: MediaItem) = likes.refresh(item)
 
     private fun attempt(failure: (Exception) -> PlaybackMessage, block: suspend () -> Unit) {
         viewModelScope.launch {

@@ -17,7 +17,7 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceSignInTest {
     private val portal = FakePortal()
-    private var lan: String? = "192.168.1.20"
+    private var lan: String? = "192.0.2.20"
 
     private fun TestScope.newSignIn() = DeviceSignIn(portal, { lan }, { testTexts }, backgroundScope, StandardTestDispatcher(testScheduler))
 
@@ -41,8 +41,8 @@ class DeviceSignInTest {
     @Test fun waitingShowsTheAddressWithTheCode() = runTest {
         val signIn = newSignIn()
         signIn.startHome(); runCurrent()
-        assertEquals(DeviceSignIn.State.Waiting("http://192.168.1.20:40001/CODE0001", "CODE0001"), signIn.state.value)
-        assertEquals(listOf("192.168.1.20"), portal.hosts)
+        assertEquals(DeviceSignIn.State.Waiting("http://192.0.2.20:40001/CODE0001", "CODE0001"), signIn.state.value)
+        assertEquals(listOf("192.0.2.20"), portal.hosts)
         val html = portal.page!!.html
         assertEquals(true, "\"server\":\"https://music.example.com\"" in html && "\"deviceName\":\"CasaAmp on Test\"" in html)
     }

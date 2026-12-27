@@ -104,7 +104,7 @@ class ConnectViewModelTest {
             serverSource = { emptyFlow() },
             confirmServer = { false },
             serverInfo = { ServerInfo("srv", "2.10.16", 65, "Home") },
-            newDeviceSignIn = { scope -> DeviceSignIn(portal, { "192.168.1.20" }, { testTexts }, scope, dispatcher) },
+            newDeviceSignIn = { scope -> DeviceSignIn(portal, { "192.0.2.20" }, { testTexts }, scope, dispatcher) },
             deviceName = "CasaAmp on Test",
         )
         Snapshot.withMutableSnapshot { viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com") }

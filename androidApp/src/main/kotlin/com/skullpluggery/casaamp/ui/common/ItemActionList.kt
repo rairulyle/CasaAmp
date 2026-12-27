@@ -11,7 +11,6 @@ import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,8 +107,7 @@ internal fun ColumnScope.ItemMenu(item: MediaItem, actions: MediaActions, close:
     var nested by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     nested?.let { return it() }
     val firstFocus = remember { FocusRequester() }
-    /* A card can stand for an item without saying whether it is liked. */
-    LaunchedEffect(item.uri) { actions.refreshLike(item) }
+    RefreshLike(item, actions.refreshLike)
     InitialFocusEffect { firstFocus.tryRequestFocus() }
     actionsFor(item, LocalLikes.current.isLiked(item), actions).forEachIndexed { index, action ->
         val menu = action.menu

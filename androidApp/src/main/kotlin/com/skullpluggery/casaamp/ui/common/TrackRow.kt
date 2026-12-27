@@ -79,6 +79,7 @@ fun TrackRow(
         firstActionFocus = firstActionFocus,
         modifier = modifier.reportsFocus(track, showsQuality = true),
         actions = {
+            RefreshLike(track, actions.refreshLike)
             RowActions(
                 actions = actionsFor(track, LocalLikes.current.isLiked(track), actions, act, open),
                 firstFocus = firstActionFocus,

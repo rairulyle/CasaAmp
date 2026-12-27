@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -33,8 +38,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -95,6 +102,24 @@ fun ExpandableRow(
         if (expanded) actions()
     }
 }
+
+/* Says under focus that Right opens the row's actions. Its room is kept either way, so nothing beside it moves. */
+@Composable
+fun RowChevron(visible: Boolean) = Icon(
+    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+    contentDescription = null,
+    tint = CasaTheme.colors.textSecondary,
+    modifier = Modifier.size(actionIconSize).alpha(if (visible) 1f else 0f),
+)
+
+/* What marks the playing track in a list. */
+@Composable
+fun PlayingMark() = Icon(
+    imageVector = Icons.Rounded.GraphicEq,
+    contentDescription = stringResource(R.string.queue_now_playing),
+    tint = CasaTheme.colors.accent,
+    modifier = Modifier.size(actionIconSize),
+)
 
 /* A row of icon actions with the focused one's name beside them, or under them (`labelBelow`) where they fill the row.
    Left from the first goes back to the row. */

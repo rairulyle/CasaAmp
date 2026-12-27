@@ -387,26 +387,19 @@ private fun SpeakerIcon(group: Boolean, tint: Color) {
 @Composable
 private fun RowScope.SpeakerLabels(name: String, status: String, available: Boolean, isOwn: Boolean, statusLines: Int = 1, followerCount: Int = 0) {
     Column(modifier = Modifier.weight(1f)) {
+        Text(
+            text = name,
+            style = CasaType.body,
+            color = if (available) CasaTheme.colors.text else CasaTheme.colors.textTertiary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Row(
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = name,
-                style = CasaType.body,
-                color = if (available) CasaTheme.colors.text else CasaTheme.colors.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (isOwn) SpeakerTag(text = stringResource(R.string.speaker_this_device), available = available)
-        }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = status,
+                text = if (isOwn) stringResource(R.string.speaker_own_status, status) else status,
                 style = CasaType.caption,
                 color = if (available) CasaTheme.colors.textSecondary else CasaTheme.colors.textTertiary,
                 maxLines = statusLines,
@@ -455,14 +448,16 @@ private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron:
             },
         )
         SpeakerLabels(name = player.name, status = speakerStatus(entry.status), available = player.available, isOwn = entry.isOwn, followerCount = entry.followerCount)
-        if (player.available && !expanded) CompactVolume(level = player.volumeLevel, muted = player.volumeMuted == true)
-        Icon(
-            imageVector = Icons.Rounded.Check,
-            contentDescription = if (entry.selected) stringResource(R.string.speaker_selected) else null,
-            tint = CasaTheme.colors.accent,
-            modifier = Modifier.size(controlIconSize).alpha(if (entry.selected) 1f else 0f),
-        )
-        RowChevron(visible = showChevron)
+        Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+            if (player.available && !expanded) CompactVolume(level = player.volumeLevel, muted = player.volumeMuted == true)
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = if (entry.selected) stringResource(R.string.speaker_selected) else null,
+                tint = CasaTheme.colors.accent,
+                modifier = Modifier.size(controlIconSize).alpha(if (entry.selected) 1f else 0f),
+            )
+            RowChevron(visible = showChevron)
+        }
     }
 }
 

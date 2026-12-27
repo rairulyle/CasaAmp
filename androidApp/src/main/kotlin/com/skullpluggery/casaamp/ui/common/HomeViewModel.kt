@@ -2,8 +2,7 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.skullpluggery.casaamp.core.api.MaException
-import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -85,12 +84,4 @@ class HomeViewModel(
     }
 
     private fun hasShownRows() = (visible(shelves.value) as? Loadable.Ready)?.value?.isNotEmpty() == true
-
-    private suspend fun <T> attempt(block: suspend () -> T): T? = try {
-        block()
-    } catch (_: MaException) {
-        null
-    } catch (_: NotConnectedException) {
-        null
-    }
 }

@@ -5,8 +5,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.skullpluggery.casaamp.core.api.MaException
-import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.SearchResults
 import com.skullpluggery.casaamp.core.prefs.AccountPreferences
@@ -115,12 +114,4 @@ class SearchViewModel(
     }
 
     private fun typed() = query.text.toString().trim()
-
-    private suspend fun <T> attempt(block: suspend () -> T): T? = try {
-        block()
-    } catch (_: MaException) {
-        null
-    } catch (_: NotConnectedException) {
-        null
-    }
 }

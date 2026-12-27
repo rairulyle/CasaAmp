@@ -2,8 +2,7 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.skullpluggery.casaamp.core.api.MaException
-import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.ArtistTracks
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
@@ -183,13 +182,5 @@ class ItemViewModel(
         viewModelScope.launch {
             target.value = attempt { children(destination.itemId, destination.provider) }?.let { Loadable.Ready(it) } ?: Loadable.Failed
         }
-    }
-
-    private suspend fun <T> attempt(block: suspend () -> T): T? = try {
-        block()
-    } catch (_: MaException) {
-        null
-    } catch (_: NotConnectedException) {
-        null
     }
 }

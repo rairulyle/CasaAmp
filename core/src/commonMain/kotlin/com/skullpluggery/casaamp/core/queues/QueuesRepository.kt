@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.queues
 
+import com.skullpluggery.casaamp.core.api.INVALID_COMMAND
 import com.skullpluggery.casaamp.core.api.Incoming
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
@@ -32,9 +33,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import kotlin.concurrent.Volatile
-
-/* Music Assistant's InvalidCommand. */
-private const val INVALID_COMMAND = 12
 
 class QueuesRepository(
     private val client: MaClient,

@@ -16,6 +16,8 @@ sealed interface Destination : NavKey {
     @Serializable data object Licences : Destination
     @Serializable data object Gpl : Destination
 
+    @Serializable data class Row(val itemId: String, val provider: String, val name: String) : Destination
+
     @Serializable
     data class Item(
         val mediaType: MediaType,

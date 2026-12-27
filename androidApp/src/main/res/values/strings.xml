@@ -303,6 +303,13 @@
     <string name="audio_verdict_good">Good</string>
     <string name="audio_verdict_fair">Fair</string>
     <string name="audio_verdict_poor">Poor</string>
+    <string name="audio_handled_by">handled by %1$s</string>
+    <string name="audio_limited_by">limited by %1$s</string>
+    <string name="audio_two_places">%1$s and %2$s</string>
+    <string name="audio_place_dac">the DAC</string>
+    <string name="audio_place_source">the source</string>
+    <string name="audio_place_delivery">the delivery</string>
+    <string name="audio_place_device">this device</string>
     <string name="audio_quality_lossy">Lossy</string>
     <string name="audio_reason_lossy_source">Lossy source</string>
     <string name="audio_reason_lossy_delivery">Lossy delivery</string>

@@ -397,4 +397,20 @@ class AudioPathTest {
             assertEquals(emptyList(), it.reasons)
         }
     }
+
+    @Test fun aPathIsLimitedWhereTheChangesThatHoldItDownAreMade() {
+        val normalised = UNTOUCHED.copy(normalization = Normalization(NormalizationMode.MEASUREMENT_ONLY, appliedGainDb = -6.2))
+        assertEquals(emptyList(), path(stream(), local()).limitedAt)
+        assertEquals(listOf(PathPlace.SERVER), path(stream(bitPerfect = false, queue = normalised)).limitedAt)
+        assertEquals(listOf(PathPlace.DEVICE), path(stream(), local(volume = 80)).limitedAt)
+        assertEquals(listOf(PathPlace.SERVER, PathPlace.DEVICE), path(stream(bitPerfect = false, queue = normalised), local(volume = 80)).limitedAt)
+        assertEquals(
+            listOf(PathPlace.SERVER),
+            path(stream(FLAC_24_96, FLAC_24_48, AudioQuality.HI_RES, bitPerfect = false), local(OutputFormat(48000, 24, true), volume = 80)).limitedAt,
+            "the volume costs less than the resampling",
+        )
+        val mp3 = AudioFormat("mp3", 44100, 16, bitRate = 320)
+        assertEquals(listOf(PathPlace.SOURCE), path(stream(mp3, FLAC_16_44, AudioQuality.STANDARD, bitPerfect = false, queue = normalised)).limitedAt)
+        assertEquals(listOf(PathPlace.DELIVERY), path(stream(FLAC_16_44, mp3, outputQuality = AudioQuality.STANDARD, bitPerfect = false)).limitedAt)
+    }
 }

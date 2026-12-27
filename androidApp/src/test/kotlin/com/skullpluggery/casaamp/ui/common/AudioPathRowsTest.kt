@@ -36,6 +36,7 @@ private fun stream(
     source: AudioFormat? = FLAC_16_44,
     delivered: AudioFormat? = source,
     quality: AudioQuality = AudioQuality.LOSSLESS,
+    inputQuality: AudioQuality = quality,
     bitPerfect: Boolean? = true,
     queue: QueueProcessing = untouched,
     dsp: DspDetails = DspDetails(DspState.DISABLED),
@@ -44,7 +45,7 @@ private fun stream(
 ) = StreamDetails(
     provider = "qobuz--a",
     audioFormat = source,
-    audioProcessing = if (chain) AudioProcessing(AudioFidelity(quality, null), queue, listOf(OutputDetails(listOf("living"), dsp, delivered, AudioFidelity(quality, bitPerfect), channel))) else null,
+    audioProcessing = if (chain) AudioProcessing(AudioFidelity(inputQuality, null), queue, listOf(OutputDetails(listOf("living"), dsp, delivered, AudioFidelity(quality, bitPerfect), channel))) else null,
 )
 
 private fun thisDevice(output: OutputFormat?, volume: Int = 100) = LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, volume, muted = false)
@@ -186,5 +187,19 @@ class AudioPathRowsTest {
 
     @Test fun theVerdictsAreFiveWords() {
         assertEquals(listOf("Bit-perfect", "Excellent", "Good", "Fair", "Poor"), PathVerdict.entries.map { EnglishStrings.get(verdictText(it)) })
+    }
+
+    @Test fun theSubtitleSaysWhoHandlesOrLimitsTheAudio() {
+        val normalised = untouched.copy(normalization = Normalization(NormalizationMode.MEASUREMENT_ONLY, appliedGainDb = -6.2))
+        val mp3 = AudioFormat("mp3", 44100, 16, bitRate = 320)
+        val output = OutputFormat(44100, 16, fromDevice = true)
+        assertEquals("handled by the DAC", sheet(stream()).subtitle)
+        assertEquals("handled by the DAC", sheet(stream(), thisDevice(output)).subtitle)
+        assertEquals("handled by Music Assistant", sheet(stream(bitPerfect = false, queue = normalised)).subtitle)
+        assertEquals("handled by this device", sheet(stream(), thisDevice(output, volume = 80)).subtitle)
+        assertEquals("handled by Music Assistant and this device", sheet(stream(bitPerfect = false, queue = normalised), thisDevice(output, volume = 80)).subtitle)
+        assertEquals("limited by the source", sheet(stream(mp3, FLAC_16_44, AudioQuality.STANDARD, bitPerfect = false)).subtitle)
+        assertEquals("limited by the delivery", sheet(stream(FLAC_16_44, mp3, AudioQuality.STANDARD, AudioQuality.LOSSLESS, bitPerfect = false)).subtitle)
+        assertNull(sheet(stream(chain = false)).subtitle)
     }
 }

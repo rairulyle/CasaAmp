@@ -39,6 +39,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.albumQualityOf
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
@@ -57,6 +58,7 @@ import com.skullpluggery.casaamp.core.playback.hasEndlessMix
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.QualityBadgeHeight
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
@@ -89,7 +91,6 @@ import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.discStarts
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
-import com.skullpluggery.casaamp.ui.common.heroQualityOf
 import com.skullpluggery.casaamp.ui.common.playlistArtOf
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
 import com.skullpluggery.casaamp.ui.common.addToQueueAction
@@ -268,6 +269,7 @@ fun ItemScreen(
             item(key = HEADER_KEY, contentType = HEADER_KEY) {
                 Header(
                     header = header,
+                    tracks = tracks,
                     metaLine = metaLineOf(header, tracks, releases),
                     artUrl = remember(baseUrl, art) { artworkUrl(baseUrl, art, ArtSize.S512) },
                     actions = headerActions,
@@ -418,6 +420,7 @@ private fun LazyListScope.tracksSection(
 @Composable
 private fun Header(
     header: MediaItem,
+    tracks: Loadable<List<MediaItem>>,
     metaLine: String,
     artUrl: String?,
     actions: ItemActions,
@@ -471,8 +474,15 @@ private fun Header(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            heroQualityOf(header, LocalProviderNames.current)?.let { quality ->
-                Box(modifier = Modifier.padding(top = CasaSpace.small)) { FittedQualityMark(quality, style = CasaType.body, from = FormatLevel.SHORT) }
+            if (header.mediaType == MediaType.ALBUM) {
+                val providers = LocalProviderNames.current
+                val quality = remember(header, tracks, providers) {
+                    albumQualityOf(header, (tracks as? Loadable.Ready)?.value.orEmpty(), providers)
+                }
+                /* Its room is kept, so the buttons do not move when the tracks bring a quality. */
+                Box(modifier = Modifier.padding(top = CasaSpace.small).height(QualityBadgeHeight), contentAlignment = Alignment.CenterStart) {
+                    quality?.let { FittedQualityMark(it, style = CasaType.body, from = FormatLevel.SHORT) }
+                }
             }
             Spacer(modifier = Modifier.height(CasaSpace.large))
             /* The mix does not fit beside the other four next to the artwork, and goes under them. */

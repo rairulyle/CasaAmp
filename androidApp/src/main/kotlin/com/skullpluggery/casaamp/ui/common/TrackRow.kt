@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -60,6 +61,7 @@ class TrackActions(
     val startMix: (MediaItem) -> Unit,
     val openPage: (MediaItem) -> Unit,
     val toggleLike: (MediaItem) -> Unit,
+    val playlists: PlaylistChoice,
     val page: MediaItem? = null,
 )
 
@@ -68,6 +70,17 @@ internal fun pageActions(track: MediaItem, page: MediaItem?, open: (MediaItem) -
         ?.let { RowAction(Icons.Rounded.Album, R.string.action_go_to_album, onClick = { open(it) }) },
     track.artistPage?.takeUnless { page?.isSameItemAs(it) == true }
         ?.let { RowAction(Icons.Rounded.Person, R.string.action_go_to_artist, onClick = { open(it) }) },
+)
+
+private fun addToPlaylistAction(track: MediaItem, playlists: PlaylistChoice) = RowAction(
+    icon = Icons.Rounded.LibraryAdd,
+    label = R.string.action_add_to_playlist,
+    menu = { close ->
+        PlaylistMenu(playlists) {
+            close()
+            playlists.add(track, it)
+        }
+    },
 )
 
 @Composable
@@ -115,6 +128,7 @@ fun TrackRow(
                     listOfNotNull(
                         RowAction(Icons.Rounded.AllInclusive, R.string.action_endless_mix, act(actions.startMix)),
                         RowAction(likeIcon(liked), likeLabel(liked), { actions.toggleLike(track) }).takeIf { track.canBeLiked },
+                        addToPlaylistAction(track, actions.playlists).takeIf { track.canBeLiked },
                     ),
                 firstFocus = firstActionFocus,
                 rowFocus = rowFocus,
@@ -196,7 +210,9 @@ internal val previewTracks = listOf(
     previewItem(MediaType.TRACK, name, artists = "The Example Band").copy(duration = seconds, trackNumber = index + 1)
 }
 
-internal val previewTrackActions = TrackActions({}, {}, {}, {}, {})
+internal val previewPlaylists = PlaylistChoice({ emptyList() }) { _, _ -> }
+
+internal val previewTrackActions = TrackActions({}, {}, {}, {}, {}, previewPlaylists)
 
 @Preview(device = "id:tv_1080p")
 @Composable

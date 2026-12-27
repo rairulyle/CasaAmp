@@ -571,6 +571,7 @@ private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Desti
         startMix = { playback.startMix(it.uri) },
         openPage = { openOrPlay(it, playback, onNavigate) },
         toggleLike = playback::toggleLike,
+        playlists = playback.playlists,
         page = page,
     )
 }
@@ -787,6 +788,7 @@ private fun NowPlayingRoute(
             cycleSleepTimer = { playback.act { cycleSleepTimer() } },
             openPage = { openOrPlay(it, playback, onNavigate) },
             toggleLike = playback::toggleLike,
+            playlists = playback.playlists,
             browse = { onNavigate(Destination.Home) },
         )
     }

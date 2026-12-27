@@ -24,6 +24,7 @@ internal val GUEST_AVATAR_ID = "a7".repeat(32)
 private val playerCommands = setOf("players/all", "player_queues/all")
 private val playerReads = playerCommands + "player_queues/items"
 private val playerSettings = setOf("config/player_queues/save", "config/players/dsp/save")
+private val playlistChanges = setOf("music/playlists/add_playlist_tracks", "player_queues/save_as_playlist")
 private const val GUEST_ROLE = "guest"
 private const val USER_ROLE = "user"
 private const val ADMIN_ROLE = "admin"
@@ -59,7 +60,7 @@ internal class DevUser(
         val scope = when {
             command in playerReads -> return true
             command in playerSettings -> "config.players.write"
-            command.startsWith("music/favorites/") -> "library.write"
+            command.startsWith("music/favorites/") || command in playlistChanges -> "library.write"
             command.startsWith("players/") -> "players.control"
             command.startsWith("player_queues/") -> "queues.control"
             else -> return true

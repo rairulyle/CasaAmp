@@ -318,7 +318,7 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
         }
         is Playlist -> {
             put("owner", "Demo Listener")
-            put("is_editable", true)
+            put("is_editable", item.editable)
             put("is_dynamic", false)
             putJsonArray("supported_mediatypes") { add("track") }
         }

@@ -1,0 +1,65 @@
+package com.skullpluggery.casaamp.ui.common
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+
+private val menuMaxHeight = 288.dp
+private val menuMaxWidth = 320.dp
+
+/* `editable` is null when the playlists could not be read. */
+class PlaylistChoice(val editable: suspend () -> List<MediaItem>?, val add: (track: MediaItem, playlist: MediaItem) -> Unit)
+
+/* Goes in an anchored menu: the playlists a track can go to, the last played first. */
+@Composable
+fun PlaylistMenu(choice: PlaylistChoice, onPick: (MediaItem) -> Unit) {
+    val playlists by produceState<Loadable<List<MediaItem>>>(Loadable.Loading, choice) {
+        value = choice.editable()?.let { Loadable.Ready(it) } ?: Loadable.Failed
+    }
+    when (val shown = playlists) {
+        Loadable.Loading -> MenuText(stringResource(R.string.library_loading))
+        Loadable.Failed -> MenuText(stringResource(R.string.playback_failed))
+        is Loadable.Ready -> if (shown.value.isEmpty()) MenuText(stringResource(R.string.playlists_none_editable)) else Playlists(shown.value, onPick)
+    }
+}
+
+@Composable
+private fun Playlists(playlists: List<MediaItem>, onPick: (MediaItem) -> Unit) {
+    val firstFocus = remember { FocusRequester() }
+    InitialFocusEffect { firstFocus.tryRequestFocus() }
+    Column(modifier = Modifier.widthIn(max = menuMaxWidth).width(IntrinsicSize.Max).heightIn(max = menuMaxHeight).verticalScroll(rememberScrollState())) {
+        playlists.forEachIndexed { index, playlist ->
+            MenuRow(
+                text = playlist.name,
+                onClick = { onPick(playlist) },
+                modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MenuText(text: String) =
+    Text(text = text, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(horizontal = CasaSpace.control, vertical = CasaSpace.small))

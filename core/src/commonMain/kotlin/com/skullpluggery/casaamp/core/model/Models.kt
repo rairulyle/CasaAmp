@@ -98,6 +98,7 @@ data class MediaItem(
     val favorite: Boolean = false,
     val available: Boolean = true,
     @SerialName("is_playable") val isPlayable: Boolean = true,
+    @SerialName("is_editable") val isEditable: Boolean = false,
     @Serializable(with = LenientList::class)
     @SerialName("provider_mappings") val providerMappings: List<ProviderMapping> = emptyList(),
 ) {

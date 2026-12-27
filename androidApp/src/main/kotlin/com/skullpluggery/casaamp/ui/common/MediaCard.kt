@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -356,7 +357,7 @@ fun SkeletonShelf(title: String?, modifier: Modifier = Modifier, cardWidth: Dp =
             SkeletonLine(CasaType.rowTitle, skeletonTitleWidth, CasaSpace.large * 0.75f, Modifier.padding(horizontal = CasaSpace.control))
         }
         Row(
-            modifier = Modifier.padding(CasaSpace.control),
+            modifier = Modifier.padding(CasaSpace.control).wrapContentWidth(Alignment.Start, unbounded = true),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
         ) {
             repeat(SKELETON_CARDS) {

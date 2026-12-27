@@ -373,7 +373,11 @@ private fun LinkedShelfTitle(title: String, link: ShelfLink, canFocus: () -> Boo
         modifier = Modifier
             .padding(start = CasaSpace.control - TextLinkRoom)
             .then(link.modifier)
-            .focusProperties { this.canFocus = canFocus() }
+            .focusProperties {
+                this.canFocus = canFocus()
+                start = FocusRequester.Cancel
+                end = FocusRequester.Cancel
+            }
             .onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
         colors = CasaFocus.colors(container = Color.Transparent),

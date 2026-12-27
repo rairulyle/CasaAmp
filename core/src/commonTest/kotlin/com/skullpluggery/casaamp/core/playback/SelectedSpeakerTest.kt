@@ -976,6 +976,19 @@ class SelectedSpeakerTest {
         assertEquals(listOf("players/sleep_timer/clear"), commands())
     }
 
+    @Test fun aTimerCanBeTurnedOffWhileNothingPlaysOnAServerThatRefusesTheEndOfTheTrackThen() = runTest {
+        server.helloJson = """{"server_id":"srv","server_version":"2.11.1","schema_version":133,"name":"Home"}"""
+        server.on("players/sleep_timer/set") { args ->
+            sent += "players/sleep_timer/set" to args
+            if (args?.containsKey("mode") == true) Reply.Fail(3, "needs an item playing from the player's queue") else Reply.Ok(null)
+        }
+        playersJson = players(sleeping(SERVER_TIME + 3_600, "duration"))
+        val idle = Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"idle\"")
+        queuesJson = "[$idle]"
+        speaker().cycleSleepTimer()
+        assertEquals(listOf("players/sleep_timer/clear"), commands())
+    }
+
     @Test fun aServerFrom211StopsAtTheEndOfTheTrack() = runTest {
         server.helloJson = """{"server_id":"srv","server_version":"2.11.1","schema_version":133,"name":"Home"}"""
         playersJson = players(sleeping(SERVER_TIME + 3_600, "duration"))

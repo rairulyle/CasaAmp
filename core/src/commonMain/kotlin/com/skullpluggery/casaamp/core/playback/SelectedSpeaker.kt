@@ -164,9 +164,8 @@ class SelectedSpeaker(
             player?.let { nowPlayingOf(sourceOf(it, all, queueMap), state.baseUrl) }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    /* A speaker that plays along with others stops with them: the timer is its group leader's. */
     val sleepTimer: StateFlow<SleepTimer> =
-        combine(selected, players.players) { player, all -> player?.let { groupLeaderOf(it, all) }?.reportedSleepTimer() }
+        combine(selected, players.players) { player, all -> player?.let { sleepTimerHolder(groupLeaderOf(it, all), all) }?.reportedSleepTimer() }
             .distinctUntilChanged()
             .flatMapLatest { it?.shown(clock) ?: flowOf(SleepTimer.Off) }
             .stateIn(scope, SharingStarted.Eagerly, SleepTimer.Off)
@@ -281,9 +280,12 @@ class SelectedSpeaker(
 
     suspend fun cycleSleepTimer() {
         val source = selectedSource() ?: return
-        val endOfTrack = source.transportQueue != null && (source.duration ?: 0) > 0 &&
-            (session.state.value as? SessionState.Ready)?.server?.isAtLeast(END_OF_TRACK_VERSION) == true
         val leader = source.leader
+        val holder = sleepTimerHolder(leader, players.players.value)
+        if (holder.playerId != leader.playerId) return grouping.clearFollowersSleepTimer(leader.playerId, holder.playerId)
+        /* The server refuses the end of a track that is not playing or paused, and one of unknown length. */
+        val endOfTrack = source.transportQueue?.state in setOf(PlaybackState.PLAYING, PlaybackState.PAUSED) && (source.duration ?: 0) > 0 &&
+            (session.state.value as? SessionState.Ready)?.server?.isAtLeast(END_OF_TRACK_VERSION) == true
         sleepTimers.send(leader.playerId, leader.reportedSleepTimer().at(clock.now()), { nextSleepTimer(it, endOfTrack) }) {
             players.setSleepTimer(leader.playerId, it)
         }

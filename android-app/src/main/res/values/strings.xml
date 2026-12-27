@@ -73,7 +73,7 @@
     <string name="library_failed">Couldn\'t load your library.</string>
     <string name="library_not_allowed">This account can\'t change the library.</string>
     <string name="library_liked_only">Liked only</string>
-    <string name="library_empty_liked">Nothing here is liked yet.</string>
+    <string name="library_empty_liked">No liked items here.</string>
     <string name="library_jump">Jump to</string>
     <string name="library_loading">Loading…</string>
     <string name="stats_last_7_days">Last 7 days</string>

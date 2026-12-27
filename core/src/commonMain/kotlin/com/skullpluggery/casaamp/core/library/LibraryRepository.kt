@@ -87,7 +87,7 @@ internal const val VERSION_2_11 = "2.11.0"
 private const val ARTIST_ALBUMS = "music/artists/artist_albums"
 private const val APPEARS_ON_LIMIT = 50
 private const val SIMILAR_LIMIT = 20
-private const val GENRE_SHELF_LIMIT = 25
+private const val SHELF_LIMIT = 25
 private const val FIRST_PLAYLISTS = 500
 private const val ADMIN_ROLE = "admin"
 
@@ -247,6 +247,17 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
     suspend fun albumTracks(itemId: String, provider: String): List<MediaItem> =
         children("music/albums/album_tracks", itemId, provider)
 
+    /* Both rows come together, so that neither pushes the other down under the user. One that fails is empty. */
+    suspend fun albumRows(album: MediaItem, listsArtistAlbums: (String) -> Boolean = { true }): AlbumRows = coroutineScope {
+        val versions = async { attempt { children("music/albums/album_versions", album.itemId, album.provider) } }
+        val releases = album.artistPage?.let { artist ->
+            attempt {
+                artistReleases(artist.itemId, artist.provider, { attempt { item(MediaType.ARTIST, artist.itemId, artist.provider) } }, listsArtistAlbums)
+            }
+        }
+        albumRowsOf(album, versions.await().orEmpty(), releases ?: ArtistReleases(emptyList()), SHELF_LIMIT)
+    }
+
     suspend fun artistAlbums(itemId: String, provider: String): List<MediaItem> {
         val listed = children(ARTIST_ALBUMS, itemId, provider)
         val mayHaveOlder = provider != LIBRARY && listed.size >= FEWEST_OF_A_FULL_PAGE && client.serverHas(VERSION_2_11)
@@ -337,7 +348,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
 
     /* A sample of what the library has of a genre, each kind apart. */
     suspend fun genreShelves(itemId: String, provider: String): List<GenreShelf> {
-        val reply = client.call("music/genres/overview", JsonObject(itemArgs(itemId, provider) + ("limit" to JsonPrimitive(GENRE_SHELF_LIMIT))))
+        val reply = client.call("music/genres/overview", JsonObject(itemArgs(itemId, provider) + ("limit" to JsonPrimitive(SHELF_LIMIT))))
         return decoded {
             (reply as? JsonArray).orEmpty()
                 .map { row -> decodeList<MediaItem>((row as? JsonObject)?.get("items")).filter { it.mediaType in handledTypes }.distinctUris() }

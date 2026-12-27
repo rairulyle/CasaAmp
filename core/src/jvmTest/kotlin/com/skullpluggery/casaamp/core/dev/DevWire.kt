@@ -94,9 +94,17 @@ internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int, canGrou
         put("needs_setup", false)
         put("setup_reason", JsonNull)
         put("has_setup_flow", false)
-        put("sleep_timer_expires_at", JsonNull)
+        put("sleep_timer_expires_at", sleepExpiry(player, queue))
+        put("sleep_timer_mode", if (player.sleepsAtEnd) "end_of_item" else if (player.sleeps) "duration" else null)
         put("active_source_audio", JsonNull)
     }
+}
+
+/* A timer for the end of the track has a time only while the track plays. */
+internal fun sleepExpiry(player: Speaker, queue: Queue): JsonPrimitive {
+    val left = queue.current?.media?.duration?.minus(queue.elapsed)
+    val at = if (player.sleepsAtEnd) left?.takeIf { queue.state == State.PLAYING }?.plus(queue.lastUpdated) else player.sleepsAt
+    return at?.let(::JsonPrimitive) ?: JsonNull
 }
 
 private fun currentMediaJson(queue: Queue, item: Item) = buildJsonObject {

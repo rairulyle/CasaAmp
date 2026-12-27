@@ -44,6 +44,7 @@ import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.playback.GroupChoice
 import com.skullpluggery.casaamp.core.playback.Membership
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.providers.ProviderIconRef
@@ -1027,6 +1028,33 @@ class DevServerTest {
         speaker.playMedia(listOf(album.uri), PlayOption.REPLACE)
         queues.queues.awaitFirst { it[DevWorld.KITCHEN]?.shuffleEnabled == false }
         assertEquals(tracks, queueItems(DevWorld.KITCHEN).map { it.mediaItem?.itemId })
+    }
+
+    @Test
+    fun theSleepTimerStopsTheMusicInTimeOrAtTheEndOfTheTrack() = devTest {
+        signIn()
+        selectSpeaker(DevWorld.LIVING_ROOM)
+        speaker.nowPlaying.awaitFirst { it?.isPlaying == true }
+        speaker.cycleSleepTimer()
+        speaker.sleepTimer.awaitFirst { it == SleepTimer.Minutes(15) }
+        speaker.cycleSleepTimer()
+        speaker.sleepTimer.awaitFirst { it == SleepTimer.Minutes(30) }
+        players.setSleepTimer(DevWorld.LIVING_ROOM, SleepTimer.EndOfTrack)
+        speaker.sleepTimer.awaitFirst { it == SleepTimer.EndOfTrack }
+        speaker.cycleSleepTimer()
+        speaker.sleepTimer.awaitFirst { it == SleepTimer.Off }
+
+        val title = speaker.nowPlaying.value!!.title
+        client.call("players/sleep_timer/set", buildJsonObject { put("player_id", DevWorld.LIVING_ROOM); put("seconds", 1) })
+        speaker.nowPlaying.awaitFirst { it?.isPlaying == false }
+        speaker.sleepTimer.awaitFirst { it == SleepTimer.Off }
+
+        queues.playPause(DevWorld.LIVING_ROOM)
+        speaker.nowPlaying.awaitFirst { it?.isPlaying == true }
+        players.setSleepTimer(DevWorld.LIVING_ROOM, SleepTimer.EndOfTrack)
+        queues.seek(DevWorld.LIVING_ROOM, speaker.nowPlaying.value!!.duration!! - 1)
+        val stopped = speaker.nowPlaying.awaitFirst { it?.isPlaying == false }!!
+        assertEquals(title, stopped.title)
     }
 
     @Test

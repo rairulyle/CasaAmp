@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.api.followSnapshot
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.decodeList
+import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CoroutineScope
@@ -120,6 +121,15 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
 
     suspend fun refresh() {
         reloads.send(Unit)
+    }
+
+    /* From 2.11 a player also stops at the end of what it plays; before that `mode` is ignored and `seconds` required. */
+    suspend fun setSleepTimer(playerId: String, timer: SleepTimer) {
+        when (timer) {
+            SleepTimer.Off -> client.call("players/sleep_timer/clear", playerArgs(playerId))
+            is SleepTimer.Minutes -> client.call("players/sleep_timer/set", playerArgs(playerId) { put("seconds", timer.count * 60) })
+            SleepTimer.EndOfTrack -> client.call("players/sleep_timer/set", playerArgs(playerId) { put("mode", "end_of_item") })
+        }
     }
 
     suspend fun playPause(playerId: String) {

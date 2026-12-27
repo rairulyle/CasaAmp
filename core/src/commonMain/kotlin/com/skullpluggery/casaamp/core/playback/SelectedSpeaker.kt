@@ -12,6 +12,7 @@ import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.core.session.isAtLeast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -52,6 +55,8 @@ private fun isListed(player: Player, ownId: String?) =
 private val ownPlayerWait = 8.seconds
 
 private val queueWait = 5.seconds
+
+private const val END_OF_TRACK_VERSION = "2.11.0"
 
 /* Music Assistant's QueueEmpty. */
 private const val QUEUE_EMPTY = 8
@@ -98,7 +103,7 @@ fun hasEndlessMix(mediaType: MediaType): Boolean = mediaType in setOf(MediaType.
 class SelectedSpeaker(
     private val players: PlayersRepository,
     private val queues: QueuesRepository,
-    clock: ServerClock,
+    private val clock: ServerClock,
     private val session: MaSession,
     private val settings: Settings,
     scope: CoroutineScope,
@@ -109,6 +114,7 @@ class SelectedSpeaker(
     private val transport = Transport(players, queues, clock)
     private val grouping = Grouping(players, session)
     private val mutes = InFlight<Boolean>()
+    private val sleepTimers = InFlight<SleepTimer>()
     private val moves = MutableStateFlow(0)
     @Volatile private var lastPosition: ShownPosition? = null
     @Volatile private var lastOwnPosition: ShownPosition? = null
@@ -157,6 +163,13 @@ class SelectedSpeaker(
         combine(selected, players.players, queues.queues, session.state) { player, all, queueMap, state ->
             player?.let { nowPlayingOf(sourceOf(it, all, queueMap), state.baseUrl) }
         }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /* A speaker that plays along with others stops with them: the timer is its group leader's. */
+    val sleepTimer: StateFlow<SleepTimer> =
+        combine(selected, players.players) { player, all -> player?.let { groupLeaderOf(it, all) }?.reportedSleepTimer() }
+            .distinctUntilChanged()
+            .flatMapLatest { it?.shown(clock) ?: flowOf(SleepTimer.Off) }
+            .stateIn(scope, SharingStarted.Eagerly, SleepTimer.Off)
 
     val playingStream: StateFlow<PlayingStream?> =
         combine(selected, players.players, queues.queues) { player, all, queueMap ->
@@ -264,6 +277,16 @@ class SelectedSpeaker(
 
     suspend fun cycleRepeat() {
         selectedSource()?.let { transport.cycleRepeat(it) }
+    }
+
+    suspend fun cycleSleepTimer() {
+        val source = selectedSource() ?: return
+        val endOfTrack = source.transportQueue != null && (source.duration ?: 0) > 0 &&
+            (session.state.value as? SessionState.Ready)?.server?.isAtLeast(END_OF_TRACK_VERSION) == true
+        val leader = source.leader
+        sleepTimers.send(leader.playerId, leader.reportedSleepTimer().at(clock.now()), { nextSleepTimer(it, endOfTrack) }) {
+            players.setSleepTimer(leader.playerId, it)
+        }
     }
 
     suspend fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, shuffled: Boolean = false): Boolean {

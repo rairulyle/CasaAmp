@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -54,13 +55,16 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.QualityBadge
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.PathFactRow
 import com.skullpluggery.casaamp.ui.common.PathSheet
 import com.skullpluggery.casaamp.ui.common.PathStageRows
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.QualityClass
 import com.skullpluggery.casaamp.ui.common.pathSheetOf
 import com.skullpluggery.casaamp.ui.common.rememberStrings
+import com.skullpluggery.casaamp.ui.common.tierLabel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.focusRing
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -83,7 +87,7 @@ fun AudioPathPanel(visible: Boolean, path: AudioPath?, message: PlaybackMessage?
 @Composable
 private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, visible: Boolean) {
     val scroll = rememberScrollState()
-    /* A new path can drop the block that held focus (the reasons, a stage); focus then goes back to the top. */
+    /* A new path can drop the block that held focus (the changes, a stage); focus then goes back to the top. */
     var focusInside by remember { mutableStateOf(false) }
     val heldWhenChanged = remember(sheet) { focusInside }
     LaunchedEffect(sheet) { if (visible && heldWhenChanged && !focusInside) first.tryRequestFocus() }
@@ -98,17 +102,13 @@ private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, vis
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
         Block(sheet, Modifier.focusRequester(first)) { Summary(sheet) }
-        if (sheet.reasons.isNotEmpty()) {
+        if (sheet.changes.isNotEmpty()) {
             Divider()
-            Block(sheet) { Reasons(sheet.reasons) }
+            Block(sheet) { Changes(sheet.changes) }
         }
         sheet.stages.forEach { stage ->
             Divider()
             Block(sheet) { Stage(stage) }
-        }
-        sheet.closing?.let {
-            Divider()
-            Block(sheet) { Text(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary) }
         }
     }
 }
@@ -141,13 +141,16 @@ private fun Divider() {
 
 @Composable
 private fun Summary(sheet: PathSheet) {
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         Text(text = sheet.verdict, style = CasaType.hero, color = CasaTheme.colors.text)
-        sheet.source?.let { Text(text = it, style = CasaType.rowTitle, color = CasaTheme.colors.text) }
-        sheet.summary?.let {
-            Text(text = it, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(top = CasaSpace.small))
-        }
+        sheet.source?.let { Quality(it) }
     }
+}
+
+@Composable
+private fun Quality(quality: QualityClass) = when (quality) {
+    is QualityClass.Badge -> QualityBadge(tier = quality.tier, label = stringResource(tierLabel(quality.tier)))
+    is QualityClass.Word -> Text(text = quality.text, style = CasaType.body, color = CasaTheme.colors.text)
 }
 
 @Composable
@@ -159,9 +162,9 @@ private fun Section(heading: String, content: @Composable ColumnScope.() -> Unit
 }
 
 @Composable
-private fun Reasons(reasons: List<String>) {
-    Section(stringResource(R.string.audio_path_reasons)) {
-        reasons.forEach { Text(text = it, style = CasaType.body, color = CasaTheme.colors.text) }
+private fun Changes(changes: List<String>) {
+    Section(stringResource(R.string.audio_path_changes)) {
+        changes.forEach { Text(text = it, style = CasaType.body, color = CasaTheme.colors.text) }
     }
 }
 
@@ -169,22 +172,27 @@ private fun Reasons(reasons: List<String>) {
 private fun Stage(stage: PathStageRows) {
     Section(stage.heading) {
         stage.facts.forEach { FactRow(it) }
-        stage.note?.let { Text(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary) }
     }
 }
 
 /* The value can be long: it takes what the label leaves and wraps. */
 @Composable
 private fun FactRow(row: PathFactRow) {
-    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
-        Text(text = row.label, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.alignByBaseline())
-        Text(
-            text = row.value,
-            style = CasaType.body,
-            color = CasaTheme.colors.text,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f).alignByBaseline(),
-        )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+        verticalAlignment = if (row is PathFactRow.Quality) Alignment.CenterVertically else Alignment.Top,
+    ) {
+        Text(text = row.label, style = CasaType.body, color = CasaTheme.colors.textSecondary)
+        when (row) {
+            is PathFactRow.Quality -> Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { Quality(row.value) }
+            is PathFactRow.Words -> Text(
+                text = row.value,
+                style = CasaType.body,
+                color = CasaTheme.colors.text,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

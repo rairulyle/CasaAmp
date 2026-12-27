@@ -4,10 +4,8 @@ import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.model.AudioFormat
-import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.CrossfadeMode
 import com.skullpluggery.casaamp.core.model.DspFilterType
-import com.skullpluggery.casaamp.core.model.DspState
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.NormalizationMode
@@ -56,25 +54,21 @@ class AudioTextTest {
         assertEquals("0.0", signedDecibels(0.0))
     }
 
-    @Test fun badgesAndRatingsHaveTheirWords() {
+    @Test fun badgesHaveTheirWords() {
         assertEquals("HI-RES", s.get(tierLabel(QualityTier.HI_RES)))
         assertEquals("LOSSLESS", s.get(tierLabel(QualityTier.LOSSLESS)))
-        assertEquals(
-            listOf("Not enough information", "Low quality", "High quality", "Lossless", "Hi-res lossless"),
-            AudioQuality.entries.map { s.get(ratingWords(it)) },
-        )
     }
 
     @Test fun everyTypedValueHasItsOwnWords() {
         val filters = DspFilterType.entries.map { s.get(filterText(it)) }
         assertEquals(filters.size, filters.toSet().size)
-        assertEquals("Live loudness levelling", s.get(normalisationText(NormalizationMode.DYNAMIC)!!))
+        assertEquals("Live", s.get(normalisationText(NormalizationMode.DYNAMIC)!!))
+        assertNull(normalisationText(NormalizationMode.DISABLED))
         assertNull(normalisationText(NormalizationMode.UNKNOWN))
-        assertEquals("Smart crossfade", s.get(crossfadeText(CrossfadeMode.SMART_CROSSFADE)!!))
-        assertEquals("Voice-over", s.get(crossfadeText(CrossfadeMode.VOICE_OVER)!!))
+        assertEquals("Smart", s.get(crossfadeText(CrossfadeMode.SMART_CROSSFADE)!!))
+        assertNull(crossfadeText(CrossfadeMode.DISABLED))
+        assertNull(crossfadeText(CrossfadeMode.VOICE_OVER))
         assertNull(crossfadeText(CrossfadeMode.UNKNOWN))
-        assertEquals("Off in this group", s.get(dspStateText(DspState.DISABLED_BY_UNSUPPORTED_GROUP)!!))
-        assertNull(dspStateText(DspState.UNKNOWN))
         (NormalizationMode.entries.mapNotNull(::normalisationText) + CrossfadeMode.entries.mapNotNull(::crossfadeText))
             .forEach { assertTrue(s.get(it).isNotBlank()) }
     }

@@ -31,6 +31,7 @@ data class AccountChoices(
     /* The keys of the sources lists are narrowed to; null for all. */
     val artistSource: String? = null,
     val librarySource: String? = null,
+    val searchSource: String? = null,
 ) {
     val libraryKind: LibraryKind get() = LibraryKind.entries.firstOrNull { it.path == libraryTab } ?: LibraryKind.ARTISTS
 

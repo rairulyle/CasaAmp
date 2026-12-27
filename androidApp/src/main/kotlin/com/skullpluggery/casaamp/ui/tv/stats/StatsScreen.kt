@@ -95,9 +95,7 @@ private val StatsPeriod.label: Int
 @Composable
 fun StatsScreen(ui: StatsUi, baseUrl: String, onSelect: (StatsPeriod) -> Unit, onItem: (MediaItem) -> Unit, onRetry: () -> Unit) {
     if (ui.content == StatsContent.NeedsNewerServer) {
-        ScreenMessage(stringResource(R.string.stats_needs_newer_server)) {
-            CasaPill(text = stringResource(R.string.action_retry), onClick = onRetry)
-        }
+        ScreenMessage(stringResource(R.string.stats_needs_newer_server))
         return
     }
     val memory = rememberFocusMemory()

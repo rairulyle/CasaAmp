@@ -2,7 +2,7 @@
 
 This module is a copy of the `sendspin-kmp` module of Music Assistant's official mobile app.
 
-- Upstream: https://github.com/music-assistant/mobile-app (directory `sendspin-kmp/`)
+- Upstream: https://github.com/music-assistant/mobile-app (directory `vendor/sendspin-kmp/`)
 - Commit: `21a09006ead556b2f3d912fcafdc563cb08cffc4` (upstream version `0.3.0`, not released as a package)
 - Copied: 2026-12-15
 - Licence: Apache License 2.0, in `LICENSE` (upstream's root `LICENSE`, unchanged)
@@ -15,7 +15,7 @@ This module is a copy of the `sendspin-kmp` module of Music Assistant's official
 
 ## Changes
 
-- `AudioTrackSink.resumable`, with `SinkInterruption.resumable` readable: whether the interruption of the output is temporary. Events alone do not say it, and one can be missed while a handle is replaced. `androidApp`'s `GroupSink` reads it to keep this device silent in a group while another app has the sound. Nothing else in the module uses it.
+- `AudioTrackSink.resumable`, with `SinkInterruption.resumable` readable: whether the interruption of the output is temporary. Events alone do not say it, and one can be missed while a handle is replaced. `android-app`'s `GroupSink` reads it to keep this device silent in a group while another app has the sound. Nothing else in the module uses it.
 
 ## What was left out
 
@@ -34,5 +34,5 @@ The build file keeps `explicitApi()`, the Kotlin 2.3 language and API pin, and t
 2. Replace `src/commonMain` and `src/androidMain` here with upstream's, and refresh `consumer-rules.pro`, `README.md` and `LICENSE`.
 3. Check: `diff -r <clone>/sendspin-kmp/src/commonMain src/commonMain` and the same for `src/androidMain` print nothing. Then apply "Changes" again.
 4. Compare upstream's `build.gradle.kts` with the old commit's, carry its changes into the trimmed file, and set `version` to upstream's `sendspinVersion`. Add any new catalog entry at upstream's version.
-5. Build: `./gradlew :sendspin-kmp:assemble :androidApp:assembleDebug`.
+5. Build: `./gradlew :sendspin-kmp:assemble :android-app:assembleDebug`.
 6. Update the commit and date above, and the entry in the root `NOTICE`.

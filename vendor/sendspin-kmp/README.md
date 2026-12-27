@@ -162,7 +162,7 @@ To run the consumer check on your computer, run these commands from the reposito
 
 ```bash
 ./gradlew :sendspin-kmp:publishToMavenLocal
-./gradlew -p sendspin-kmp/consumer-check :app:compileDebugKotlin :app:minifyReleaseWithR8 :app:checkReleasePermissions -PsendspinVersion=<version>
+./gradlew -p vendor/sendspin-kmp/consumer-check :app:compileDebugKotlin :app:minifyReleaseWithR8 :app:checkReleasePermissions -PsendspinVersion=<version>
 ```
 
 1. Make sure that `sendspinVersion` in the root `gradle.properties` is the version to publish.

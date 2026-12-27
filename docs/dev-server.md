@@ -79,18 +79,18 @@ Each track's stream and its listing follow its id, in a cycle of ten, so Living 
 
 | Track (id, then every tenth) | Listed (`provider_mappings`) | Stream (`streamdetails`) | Path |
 |---|---|---|---|
-| 1 | Dev Files, the album's FLAC | the same FLAC | no chain: no score |
-| 2 | SoundCloud, MP3 128 kbps | MP3 128 kbps, delivered FLAC 16/44.1 | lossy source below 256 kbps (−50) |
-| 3 | Spotify, Ogg Vorbis 320 kbps | FLAC 16/44.1 from Spotify, untouched, bit-perfect | 100: the listing says lossy, the stream is lossless |
-| 4 | Dev Files, the album's FLAC | the same, untouched, bit-perfect | 100 (Living Room starts here) |
-| 5 | Dev Files, FLAC 24/96 | the same FLAC 24/96, delivered FLAC 24/48 | resampled (−15) |
-| 6 | Dev Files, the album's FLAC | float processing, a parametric EQ and −2 dB output gain, normalisation −6.2 dB | DSP (−10), normalisation (−5) (Bedroom is paused on track 16, this case) |
-| 7 | Dev Files, the album's FLAC | float processing, standard crossfade | crossfade (−3) |
-| 8 | two mappings: Spotify Ogg 320 and Dev Files FLAC 24/96 | FLAC 24/96, untouched, bit-perfect | 100, rated hi-res; the list shows the FLAC, the better mapping |
-| 9 | Dev Files, the album's FLAC | delivered as PCM `s16le` 48 kHz 16-bit | the server's one conversion to a 48 kHz 16-bit output: resampled and/or reduced depth by the server, nothing more on a 48/16 output |
-| 10 | Spotify, Ogg Vorbis 320 kbps | Ogg Vorbis 320 kbps, delivered FLAC 16/44.1 | lossy source at 256 kbps or more (−35) |
+| 1 | Dev Files, the album's FLAC | the same FLAC | no chain: no verdict |
+| 2 | SoundCloud, MP3 128 kbps | MP3 128 kbps, delivered FLAC 16/44.1 | Poor: lossy source (128 kbps) |
+| 3 | Spotify, Ogg Vorbis 320 kbps | FLAC 16/44.1 from Spotify, untouched, bit-perfect | Bit-perfect: the listing says lossy, the stream is lossless |
+| 4 | Dev Files, the album's FLAC | the same, untouched, bit-perfect | Bit-perfect (Living Room starts here) |
+| 5 | Dev Files, FLAC 24/96 | the same FLAC 24/96, delivered FLAC 24/48 | Good: resampled |
+| 6 | Dev Files, the album's FLAC | float processing, a parametric EQ and −2 dB output gain, normalisation −6.2 dB | Good: DSP, normalisation (Bedroom is paused on track 16, this case) |
+| 7 | Dev Files, the album's FLAC | float processing, standard crossfade | Excellent: crossfade |
+| 8 | two mappings: Spotify Ogg 320 and Dev Files FLAC 24/96 | FLAC 24/96, untouched, bit-perfect | Bit-perfect, a hi-res source; the list shows the FLAC, the better mapping |
+| 9 | Dev Files, the album's FLAC | delivered as PCM `s16le` 48 kHz 16-bit | Good: the server's one conversion to a 48 kHz 16-bit output: resampled and/or reduced depth by the server, nothing more on a 48/16 output |
+| 10 | Spotify, Ogg Vorbis 320 kbps | Ogg Vorbis 320 kbps, delivered FLAC 16/44.1 | Fair: lossy source (320 kbps) |
 
-Radio stations stream MP3 at 128 kbps from RadioBrowser (−50). Albums list the album's FLAC from Dev Files; playlists, artists and radios keep their single mapping.
+Radio stations stream MP3 at 128 kbps from RadioBrowser (Poor). Albums list the album's FLAC from Dev Files; playlists, artists and radios keep their single mapping.
 
 `providers` lists Dev Files (`filesystem_local--dev`), Spotify (`spotify--dev`), SoundCloud (`soundcloud--dev`), Music Assistant (`builtin--dev`), RadioBrowser (`radiobrowser--dev`) and the two player providers, in the real `ProviderInstance` shape. `providers/manifests` names the icon files each has, and `providers/icon` serves them as the real server does (data URIs over the WebSocket), as invented shapes, none of them a real service's logo: Dev Files has a flat shape to tint (`monochrome`) and a coloured one (`default`, svg), Spotify only a coloured png (`default`), SoundCloud only colours for a dark ground (`dark`, svg), and RadioBrowser, Music Assistant and the player providers none, so the app shows its own generic source icon for them (a radio station in the queue, for example). The dev server has no Sendspin, so this device is never one of its speakers: the stages for this device's own output are seen only on a real server.
 

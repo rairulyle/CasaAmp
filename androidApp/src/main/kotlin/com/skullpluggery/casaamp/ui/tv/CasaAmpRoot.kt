@@ -62,6 +62,8 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.playback.LocalSpeaker
+import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
@@ -638,6 +640,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
     val addressCheck by viewModel.addressCheck.collectAsStateWithLifecycle()
     val servers by viewModel.servers.collectAsStateWithLifecycle()
     val speakerName by viewModel.speakerName.collectAsStateWithLifecycle()
+    val speakerStatus by koinInject<LocalSpeaker>().status.collectAsStateWithLifecycle()
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val openOnPlay by viewModel.openNowPlayingOnPlay.collectAsStateWithLifecycle()
     val whenIdle by viewModel.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
@@ -671,6 +674,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
             addressCheck = addressCheck,
             servers = servers,
             speakerName = speakerName,
+            speakerCannotConnect = speakerStatus == LocalSpeakerStatus.Unavailable(R.string.speaker_cannot_connect),
             themes = viewModel.themes,
             theme = theme,
             openNowPlayingOnPlay = openOnPlay,

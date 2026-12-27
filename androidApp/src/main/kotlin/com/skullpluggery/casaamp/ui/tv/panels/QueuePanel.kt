@@ -61,6 +61,7 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.PlayBlock
+import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.RowText
@@ -95,11 +96,19 @@ private enum class QueuePhase { Loading, Failed, Empty, Items }
 private enum class Placement { Played, Current, Upcoming }
 
 @Composable
-fun QueuePanel(visible: Boolean, queue: QueueList?, baseUrl: String, actions: QueueActions, onClose: () -> Unit) {
+fun QueuePanel(
+    visible: Boolean,
+    queue: QueueList?,
+    baseUrl: String,
+    message: PlaybackMessage?,
+    actions: QueueActions,
+    onClose: () -> Unit,
+) {
     SidePanel(
         visible = visible,
         title = stringResource(R.string.action_queue),
         subtitle = queue?.total?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.queue_count, it, it) },
+        message = message,
         onClose = onClose,
         action = { if (!queue?.items.isNullOrEmpty()) ClearButton(onClear = actions.clear) },
     ) {
@@ -378,7 +387,7 @@ private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {
 private fun QueuePanelPreview(queue: QueueList?) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
-            QueuePanel(visible = true, queue = queue, baseUrl = "https://music.example.com", actions = previewActions, onClose = {})
+            QueuePanel(visible = true, queue = queue, baseUrl = "https://music.example.com", message = null, actions = previewActions, onClose = {})
         }
     }
 }

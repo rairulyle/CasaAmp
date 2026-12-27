@@ -52,9 +52,10 @@ internal fun failureMessage(error: Exception): PlaybackMessage = PlaybackMessage
     tone = MessageTone.Error,
 )
 
-/* While the reconnect banner shows, it already says what the not-connected message would. */
-internal fun shownMessage(message: PlaybackMessage?, reconnecting: Boolean): PlaybackMessage? =
-    message?.takeUnless { reconnecting && it.text == R.string.playback_not_connected }
+/* The message on the screen itself. An open panel dims the screen and shows the message in its place; while the
+   reconnect banner shows, it already says what the not-connected message would. */
+internal fun shownMessage(message: PlaybackMessage?, reconnecting: Boolean, panelOpen: Boolean): PlaybackMessage? =
+    message?.takeUnless { panelOpen || (reconnecting && it.text == R.string.playback_not_connected) }
 
 @StringRes
 internal fun noSpeakerMessage(loaded: Boolean, noneListed: Boolean, waitingForOwn: Boolean): Int = when {

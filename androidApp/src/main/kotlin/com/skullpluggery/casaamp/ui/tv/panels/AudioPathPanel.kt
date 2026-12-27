@@ -55,6 +55,7 @@ import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.PathFactRow
 import com.skullpluggery.casaamp.ui.common.PathSheet
 import com.skullpluggery.casaamp.ui.common.PathStageRows
+import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.pathSheetOf
 import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -62,8 +63,8 @@ import com.skullpluggery.casaamp.ui.common.theme.focusRing
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 @Composable
-fun AudioPathPanel(visible: Boolean, path: AudioPath?, onClose: () -> Unit) {
-    SidePanel(visible = visible, title = stringResource(R.string.audio_path_title), onClose = onClose) {
+fun AudioPathPanel(visible: Boolean, path: AudioPath?, message: PlaybackMessage?, onClose: () -> Unit) {
+    SidePanel(visible = visible, title = stringResource(R.string.audio_path_title), message = message, onClose = onClose) {
         val first = remember { FocusRequester() }
         LaunchedEffect(path == null, visible) { if (visible) first.tryRequestFocus() }
         if (path == null) {
@@ -207,7 +208,7 @@ private fun AudioPathPreview(path: AudioPath?) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
                 ThemedBackdrop(browsing = false)
-                AudioPathPanel(visible = true, path = path, onClose = {})
+                AudioPathPanel(visible = true, path = path, message = null, onClose = {})
             }
         }
     }

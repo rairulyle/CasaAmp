@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ComposeShader
 import android.graphics.PorterDuff
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -103,32 +105,36 @@ internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: B
 
 /* The focused item's artwork behind a browse screen, fading to nothing toward the left and the bottom, baked
    into the image as the cover's fade is: one draw at rest, no layer. Each image stands at the box's top right
-   (see heroScale). `targetUrl` is loaded ahead and reported through `onLoaded`; only
+   (see heroScale). `targetUrl` is loaded ahead and reported through `onLoaded` or `onFailed`; only
    `shownUrl` is drawn, and its crossfade begins in the very frame it becomes shown, so the image changes
-   with whatever else changes with it. The first image fades in; with reduce effects every change is at once.
+   with whatever else changes with it. The first image fades in, and fades out when there is none to show; with reduce effects every change is at once.
    The bar's items carry their own backing, so the hero is not shaded under them. */
 @Composable
-fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Unit, modifier: Modifier = Modifier) {
+fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Unit, onFailed: (url: String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val motion = LocalEffects.current.motion
     val images = remember { Crossfade<HeroImage>(fadeOut = true) }
     val loaded = remember { mutableStateMapOf<String, ImageBitmap>() }
     var box by remember { mutableStateOf(IntSize.Zero) }
+    val presence = remember { Animatable(1f) }
     val reportLoaded by rememberUpdatedState(onLoaded)
+    val reportFailed by rememberUpdatedState(onFailed)
     LaunchedEffect(targetUrl, box) {
         if (targetUrl == null || box == IntSize.Zero) return@LaunchedEffect
-        if (targetUrl !in loaded) loaded[targetUrl] = loadHero(context, targetUrl, HeroFade(box.width, box.height)) ?: return@LaunchedEffect
+        if (targetUrl !in loaded) loaded[targetUrl] = loadHero(context, targetUrl, HeroFade(box.width, box.height)) ?: return@LaunchedEffect reportFailed(targetUrl)
         reportLoaded(targetUrl)
     }
     SideEffect {
         val image = shownUrl?.let(loaded::get)
-        when {
-            shownUrl == null -> images.clear()
-            image != null && images.above?.url != shownUrl -> images.begin(HeroImage(shownUrl, image), crossfade = motion, fromNothing = true)
-        }
+        if (image != null && images.above?.url != shownUrl) images.begin(HeroImage(shownUrl, image), crossfade = motion, fromNothing = true)
         loaded.keys.retainAll(setOfNotNull(targetUrl, shownUrl, images.below?.url))
     }
     LaunchedEffect(images.above) { images.above?.let { images.run(it) } }
+    LaunchedEffect(shownUrl == null, motion) {
+        val wanted = if (shownUrl == null) 0f else 1f
+        if (motion) presence.animateTo(wanted, tween(CROSSFADE_MILLIS)) else presence.snapTo(wanted)
+        if (shownUrl == null) images.clear()
+    }
     Box(
         modifier = modifier
             .onSizeChanged { box = it }
@@ -139,7 +145,7 @@ fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Un
                         hero.image,
                         dstOffset = IntOffset(placed.left.roundToInt(), 0),
                         dstSize = IntSize(placed.width.roundToInt(), placed.height.roundToInt()),
-                        alpha = alpha,
+                        alpha = alpha * presence.value,
                     )
                 }
             },
@@ -387,6 +393,6 @@ private fun CoverArtNoArtPreview() = CoverArtPreview(null)
 private fun HeroArtPreview() = CasaThemePreview(Themes.vinyl) {
     Box(modifier = Modifier.fillMaxSize()) {
         ThemedBackdrop(browsing = true)
-        HeroArt(targetUrl = "preview", shownUrl = "preview", onLoaded = {}, modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT))
+        HeroArt(targetUrl = "preview", shownUrl = "preview", onLoaded = {}, onFailed = {}, modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT))
     }
 }

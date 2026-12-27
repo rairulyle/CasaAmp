@@ -51,12 +51,13 @@ val LocalHero = staticCompositionLocalOf<() -> Hero?> { { null } }
    above the backdrop, below everything else: one image draw. Kept composed on other screens, undrawn, so
    coming back shows it at once. */
 @Composable
-fun FocusedHeroImage(target: Hero?, shown: Hero?, visible: Boolean, onLoaded: (url: String) -> Unit) {
+fun FocusedHeroImage(target: Hero?, shown: Hero?, visible: Boolean, onLoaded: (url: String) -> Unit, onFailed: (url: String) -> Unit) {
     Box(modifier = Modifier.fillMaxSize().drawWithContent { if (visible) drawContent() }) {
         HeroArt(
             targetUrl = target?.largeArt,
             shownUrl = shown?.largeArt,
             onLoaded = onLoaded,
+            onFailed = onFailed,
             modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT),
         )
     }
@@ -130,7 +131,7 @@ private fun HeroPreview(spec: ThemeSpec, hero: Hero?) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
                 ThemedBackdrop(browsing = true)
-                FocusedHeroImage(target = hero, shown = hero, visible = true, onLoaded = {})
+                FocusedHeroImage(target = hero, shown = hero, visible = true, onLoaded = {}, onFailed = {})
                 HeroText(hero = hero, height = previewTextHeight(), modifier = Modifier.padding(start = CasaSpace.edgeHorizontal))
             }
         }
@@ -151,4 +152,4 @@ private fun HeroArtistDynamicPreview() =
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun HeroNoArtworkPreview() = HeroPreview(Themes.vinyl, null)
+private fun HeroNoArtworkPreview() = HeroPreview(Themes.vinyl, previewHero.copy(largeArt = null, smallArt = null))

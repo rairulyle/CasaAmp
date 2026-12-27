@@ -202,6 +202,16 @@ class ConnectViewModelTest {
         assertEquals(false, setup.viewModel.otherDevice.value.visible)
     }
 
+    @Test fun anErrorForAnAddressCorrectedMeanwhileIsNotShown() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        setup.server.authGate = CompletableDeferred()
+        handOver("rejected-token")
+        Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("https://other.example.com") }
+        setup.server.authGate.complete(Unit)
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(ConnectViewModel.UiState(), setup.viewModel.ui.value)
+    }
+
     private fun TestScope.assertBackedOut(setup: Setup) {
         assertEquals(ConnectViewModel.UiState(), setup.viewModel.ui.value)
         advanceTimeBy(60_000); runCurrent()

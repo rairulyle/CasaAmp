@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -59,12 +63,18 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
+import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.FieldButtonIconSize
+import com.skullpluggery.casaamp.ui.common.FieldButtonSize
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.ServerPicker
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
+import com.skullpluggery.casaamp.ui.common.VoiceButton
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.rememberStrings
+import com.skullpluggery.casaamp.ui.common.rememberVoiceInput
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -345,6 +355,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
             note = if (values.speakerCannotConnect) RowNote(stringResource(R.string.settings_speaker_cannot_connect), isError = true) else null,
             refused = stringResource(R.string.settings_speaker_name_empty),
             onConfirm = actions.rename,
+            field = { text, focus, confirm -> SpeakerNameField(text, focus, confirm) },
             modifier = modifier,
         )
         Setting.MatchOutput -> toggle(R.string.settings_match_output_help, values.matchOutput, actions.setMatchOutput)
@@ -357,6 +368,25 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.SignOut -> SignOutRow(signingOut = values.signingOut, onSignOut = actions.signOut, modifier = modifier)
         Setting.Version -> shown(values.appVersion)
         Setting.Licences -> opens(actions.openLicences)
+    }
+}
+
+/* What was said only fills the field: a rename stops the music, so a misheard name must not go through by itself. */
+@Composable
+private fun SpeakerNameField(text: TextFieldState, focus: FocusRequester, onConfirm: () -> Unit) {
+    val voice = rememberVoiceInput(prompt = stringResource(R.string.settings_speaker_name_voice_prompt)) { text.setTextAndPlaceCursorAtEnd(it) }
+    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
+        CasaTextField(state = text, focusRequester = focus, onImeAction = onConfirm, modifier = Modifier.weight(1f))
+        VoiceButton(voice, contentDescription = stringResource(R.string.settings_speaker_name_by_voice), fieldFocus = focus)
+        if (voice.available) {
+            CasaIconButton(
+                icon = Icons.Rounded.Check,
+                contentDescription = stringResource(R.string.settings_speaker_name_save),
+                onClick = onConfirm,
+                size = FieldButtonSize,
+                iconSize = FieldButtonIconSize,
+            )
+        }
     }
 }
 

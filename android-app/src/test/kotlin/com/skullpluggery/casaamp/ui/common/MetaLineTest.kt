@@ -20,6 +20,14 @@ private val album = MediaItem(
 
 class MetaLineTest {
     @Test
+    fun aTrackShowsItsVersionAndItsTime() {
+        val track = tracks(212).single()
+        assertEquals("3:32", trackMetaLine(track))
+        assertEquals("Live · 3:32", trackMetaLine(track.copy(version = "Live")))
+        assertEquals("", trackMetaLine(track.copy(duration = 0)))
+    }
+
+    @Test
     fun albumShowsYearTrackCountAndTotalTime() =
         assertEquals("1983 · 3 tracks · 5:12", albumMetaLine(album, tracks(100, 112, 100), tracksLabel))
 

@@ -1,6 +1,6 @@
 # CasaAmp on a phone, tablet or foldable
 
-The same app and the same screens as on a TV, working by touch and fitted to the window. It is a first step: a native phone and tablet interface on the shared `core` comes later. One APK serves everything; on a TV nothing changes.
+The same app and the same screens as on a TV, working by touch and fitted to the window. It is a first step: a native phone and tablet interface on the shared `core` comes later. One APK serves everything; on a TV of 960 × 540 dp, which is what Android TV reports at any resolution unless a maker changes it, nothing changes.
 
 ## Install
 
@@ -28,6 +28,7 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 | under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
 | under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Library's heart, letters and order go under the tabs; Stats' figures stand two in a row |
 | under 480 dp high | Home and Library have no hero |
+| half open, as a book | the destinations at the bottom, two on each side of the fold; the compact player, the panels and Settings' two panes each keep to one side |
 | Library | as many columns as fit cards of a TV's size, at least two |
 
 Now playing, by the window's shape:
@@ -37,33 +38,34 @@ Now playing, by the window's shape:
 | wide, and at least 700 × 520 dp | as on a TV: the text over the cover, the lyrics beside it | the turntable to the window's edges where the text keeps 340 dp, else as a tile |
 | wide and lower | the cover at the left, the text beside it | the turntable at the left |
 | upright | the cover above the text | the turntable as a tile above the text |
+| half open | the cover in one half, the text and controls in the other: beside each other as a book, above and below as a laptop | the same, with the turntable as a tile |
 
-The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it.
+The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it. Where the text and the controls still lack height, the title and the names keep one line each and the line above the buttons goes; lower still they scroll. No control is squeezed below 48 dp of room.
 
 The system's bars and a camera cutout are kept clear everywhere, and the keyboard takes its room from the screen instead of covering the field. Turning, folding and resizing keep the page, an open panel and the list's place.
 
 ## What a finger does
 
-One rule covers focus: **by touch only text fields take focus** (`byTouch()` in `ui/common/Touch.kt`). No ring stays behind, and nothing opens, closes or is chosen by focus. The first key of a keyboard or remote brings focus back. A TV never counts as touched.
+One rule covers focus: **by touch only text fields take focus** (`byTouch()` in `ui/common/Touch.kt`). No ring stays behind, and nothing opens, closes or is chosen by focus. The first key of a keyboard or remote brings focus back. A TV never counts as touched. A mouse or trackpad (DeX, a Chromebook) works as with keys, and shows the buttons a finger has: the three dots, the arrow of a speaker, Play in the compact player.
 
 | On | A finger |
 |---|---|
 | a card | opens it or plays it; held: the menu a held OK opens |
 | a row | plays it; its three dots, or holding the row: its actions with their names |
 | a speaker's row | chooses it; the arrow at its end: its volume |
-| the volume bar | drags the level up or down from where it is. Touching the bar changes nothing, so no touch makes a speaker loud at once |
+| the volume bar | drags the level up or down from where it is; touching the bar changes nothing. It goes up by at most 5 at a time, about 7 times a second, and by 15 in one drag; down it follows the finger. A quick swipe to the right closes the panel and leaves the level alone. The group's bar only shows: its level has the two buttons |
 | the progress bar | drags the place, or goes to the place touched |
 | the compact player | opens now playing; its play button plays and pauses |
 | now playing | shows or hides the controls. They make way only for lyrics while music plays, after 5 seconds |
 | a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
-| Remove account, Sign out, Clear | asks first; the question goes by itself after a few seconds. Hold an account to name it for removal |
+| Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds. Hold an account to name it for removal |
 
 Back goes back a page, from Search, Library or Stats to Home, and from Home out of the app.
 
 ## Provisional
 
 - Moving a queue item is a menu entry per step; there is no dragging.
-- The crease of a half-open foldable is not detected. Fully open that costs nothing. Half open, a card, a row or a destination can lie across it.
+- Half open, shelves, grids and track rows still run across the fold: a card or a row can lie on it. The bars, panels, Settings and now playing do not.
 - Text sizes are a TV's.
 - On Home and Library the hero shows what plays, or the first item while nothing does: it cannot follow a finger as it follows focus.
 - A row's quality badge, which a TV shows under focus, is not shown; the item's page and now playing have it.
@@ -77,13 +79,13 @@ Start with the volume low. Write down what differs from "Expected".
 1. **Closed.** Open CasaAmp from the app drawer. Expected: its own icon there, then Connect with nothing under the status bar, the camera or the gesture bar. Touch the address: the keyboard opens and the field stays in view. Sign in.
 2. Home, Library, an album, Search with the keyboard open, Stats and Settings. Expected: nothing cut off, overlapping or out of reach; four destinations at the bottom, each easy to hit.
 3. Open now playing in Cover and in Vinyl (Settings, Appearance, Now playing). Expected: every button in reach of a thumb. Drag the progress bar; the music goes there once, when you let go.
-4. Speakers: open a speaker's volume. **First touch the bar at its far end without moving.** Expected: nothing changes. Then drag a little: the level moves by as much.
+4. Speakers: open a speaker's volume. **First touch the bar at its far end without moving.** Expected: nothing changes. Then drag a little: the level moves by as much. Drag far and fast: it goes up by 15 at most.
 5. **Open the phone on an album's page, on an open queue and on a Settings page.** Expected: the same page, now wide, in place. Close it again: the phone may lock, by its own setting; the page is still there after unlocking.
 6. **Open, held wide.** The steps of 2 and 3. Expected: the bar at the top on one line, two panes in Settings, the panels at the right with the screen still visible beside them. Swipe one away; close one by touching beside it.
 7. **Open, held upright.** Expected: the destinations at the bottom, artwork above the text in now playing.
 8. **Split screen**, CasaAmp in half and then a third of the open screen, and in a floating window. Expected: it fits each time, and goes on playing.
-9. Half open, as a laptop and as a book. Write down which controls lie across the crease and whether that bothers you.
-10. **Back** by the gesture from every kind of page. From the right edge it must not also swipe a panel.
+9. Half open on now playing: as a laptop the artwork stands up and the controls lie flat; as a book they are on either side. Expected: it changes as you bend it and nothing jumps back and forth at one angle. Then Home, Settings and a panel as a book. Write down whether a card on the crease bothers you.
+10. **Back** by the gesture from every kind of page. From the right edge it must not also swipe a panel. Double tap Sign out: it only asks.
 11. Turn on this phone's speaker in Speakers and play to it. Expected: the question about notifications the first time; allow it. Then:
     - lock the screen and leave it for ten minutes: the music goes on; the lock screen shows the track and its buttons work;
     - go to another app, then swipe CasaAmp away from the recent apps while music plays: it goes on;

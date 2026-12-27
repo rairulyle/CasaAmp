@@ -923,6 +923,7 @@ private fun QueuePanelRoute(
         visible = visible,
         queue = queue,
         endlessMix = nowPlaying?.ordersItself == true,
+        playingFrom = nowPlaying?.playingFrom,
         baseUrl = nowPlaying?.baseUrl.orEmpty(),
         message = message,
         actions = actions,

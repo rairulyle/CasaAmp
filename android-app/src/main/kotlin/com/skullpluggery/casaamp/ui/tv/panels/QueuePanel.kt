@@ -61,6 +61,7 @@ import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.playback.Autoplay
+import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -74,12 +75,14 @@ import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.PlayingFromLine
 import com.skullpluggery.casaamp.ui.common.PlayingMark
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.RowText
 import com.skullpluggery.casaamp.ui.common.SourcePreviewFrame
+import com.skullpluggery.casaamp.ui.common.TextLinkRoom
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.pageActions
 import com.skullpluggery.casaamp.ui.common.previewSourceInstances
@@ -123,6 +126,7 @@ fun QueuePanel(
     visible: Boolean,
     queue: QueueList?,
     endlessMix: Boolean,
+    playingFrom: PlayingFrom?,
     baseUrl: String,
     message: PlaybackMessage?,
     actions: QueueActions,
@@ -133,12 +137,15 @@ fun QueuePanel(
         title = stringResource(R.string.action_queue),
         subtitle = queue?.total?.takeIf { it > 0 }?.let { total ->
             val count = pluralStringResource(R.plurals.queue_count, total, total)
-            detailsLine(count, stringResource(R.string.action_endless_mix).takeIf { endlessMix })
+            detailsLine(count, stringResource(R.string.action_endless_mix).takeIf { endlessMix && playingFrom == null })
         },
         message = message,
         onClose = onClose,
         action = { if (!queue?.items.isNullOrEmpty()) QueueButtons(onSave = actions.save, onClear = actions.clear) },
     ) {
+        playingFrom?.takeUnless { queue?.items.isNullOrEmpty() }?.let {
+            PlayingFromLine(from = it, onOpenPage = actions.openPage, modifier = Modifier.padding(start = PanelIndent - TextLinkRoom))
+        }
         QueueContent(queue = queue, baseUrl = baseUrl, actions = actions)
     }
 }
@@ -476,7 +483,7 @@ private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {
 private fun QueuePanelPreview(queue: QueueList?) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
-            QueuePanel(visible = true, endlessMix = false, queue = queue, baseUrl = "https://music.example.com", message = null, actions = previewActions, onClose = {})
+            QueuePanel(visible = true, endlessMix = false, playingFrom = PlayingFrom("Quiet Hours", endless = false, page = null), queue = queue, baseUrl = "https://music.example.com", message = null, actions = previewActions, onClose = {})
         }
     }
 }

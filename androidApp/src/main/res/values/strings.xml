@@ -297,7 +297,7 @@
     <string name="audio_decibels">%1$s dB</string>
     <string name="audio_verdict_unknown">Not enough information</string>
     <string name="audio_verdict_stars">%1$d of %2$d, %3$s</string>
-    <string name="audio_change_stars">at most %1$d of %2$d</string>
+    <string name="audio_stars_lost">%1$d of %2$d stars lost</string>
     <string name="audio_verdict_bit_perfect">Bit-perfect</string>
     <string name="audio_verdict_excellent">Excellent</string>
     <string name="audio_verdict_good">Good</string>

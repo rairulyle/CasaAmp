@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -19,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -94,26 +97,36 @@ private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, vis
             .padding(CasaSpace.small),
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
-        Block(Modifier.focusRequester(first)) { Summary(sheet) }
+        Block(sheet, Modifier.focusRequester(first)) { Summary(sheet) }
         if (sheet.reasons.isNotEmpty()) {
             Divider()
-            Block { Reasons(sheet.reasons) }
+            Block(sheet) { Reasons(sheet.reasons) }
         }
         sheet.stages.forEach { stage ->
             Divider()
-            Block { Stage(stage) }
+            Block(sheet) { Stage(stage) }
         }
         sheet.closing?.let {
             Divider()
-            Block { Text(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary) }
+            Block(sheet) { Text(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary) }
         }
     }
 }
 
+/* What stands above the focused block can grow with a new path and push it out of view, so it is brought back once the
+   new path is laid out. */
 @Composable
-private fun Block(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun Block(sheet: PathSheet, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val view = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(sheet) {
+        withFrameNanos {}
+        if (focused) view.bringIntoView()
+    }
     Box(
         modifier = modifier
+            .bringIntoViewRequester(view)
+            .onFocusChanged { focused = it.isFocused }
             .fillMaxWidth()
             .focusRing(CasaTheme.shapes.card, focusedScale = 1f)
             .focusable()
@@ -130,7 +143,7 @@ private fun Divider() {
 private fun Summary(sheet: PathSheet) {
     Column {
         Text(text = sheet.verdict, style = CasaType.hero, color = CasaTheme.colors.text)
-        Text(text = sheet.source, style = CasaType.rowTitle, color = CasaTheme.colors.text)
+        sheet.source?.let { Text(text = it, style = CasaType.rowTitle, color = CasaTheme.colors.text) }
         sheet.summary?.let {
             Text(text = it, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(top = CasaSpace.small))
         }

@@ -28,7 +28,6 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -79,8 +78,8 @@ fun SettingToggle(label: String, on: Boolean, onToggle: (Boolean) -> Unit, modif
 }
 
 @Composable
-private fun SettingTogglePreview(spec: ThemeSpec, on: Boolean) {
-    CasaThemePreview(spec) {
+private fun SettingTogglePreview(on: Boolean) {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
                 SettingToggle(
@@ -99,16 +98,8 @@ private val previewWidth = 640.dp
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SettingToggleVinylOnPreview() = SettingTogglePreview(Themes.vinyl, on = true)
+private fun SettingToggleOnPreview() = SettingTogglePreview(on = true)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SettingToggleVinylOffPreview() = SettingTogglePreview(Themes.vinyl, on = false)
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun SettingToggleDynamicOnPreview() = SettingTogglePreview(Themes.dynamic, on = true)
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun SettingToggleDynamicOffPreview() = SettingTogglePreview(Themes.dynamic, on = false)
+private fun SettingToggleOffPreview() = SettingTogglePreview(on = false)

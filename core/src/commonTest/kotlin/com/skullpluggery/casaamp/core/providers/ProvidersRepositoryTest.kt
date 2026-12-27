@@ -88,6 +88,24 @@ class ProvidersRepositoryTest {
         assertEquals(listOf("tidal--1", "tidal--2"), sources.last().instances)
     }
 
+    @Test fun aSearchCanBeOfTheLibraryOrAServiceThatSearches() = runTest {
+        reply = Reply.Ok(
+            maJson.parseToJsonElement(
+                listOf(
+                    provider("tidal--1", "tidal", "Tidal"),
+                    provider("tidal--2", "tidal", "Tidal [Guest]"),
+                    provider("builtin", "builtin", "Music Assistant", features = emptyList()),
+                    provider("lyrics", "lyrics", "Lyrics", type = "metadata"),
+                ).joinToString(",", "[", "]"),
+            ),
+        )
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        assertEquals(listOf("library"), repository.names.value.searchSources().map { it.key })
+        runCurrent()
+        assertEquals(listOf("library", "tidal"), repository.names.value.searchSources().map { it.key })
+    }
+
     @Test fun withoutTheManifestsEverySourceHasNoIconButKeepsItsName() = runTest {
         manifests = Reply.Fail(22, "Insufficient permissions")
         val signedIn = signedIn(server)

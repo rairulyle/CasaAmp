@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.providers.ProviderNames
+import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -359,6 +360,21 @@ class LibraryRepositoryTest {
             putJsonArray("media_types") { listOf("artist", "album", "track", "playlist", "radio").forEach(::add) }
         }
         assertEquals(listOf("music/search" to expected), sent.toList())
+    }
+
+    @Test fun aSearchOfOneServiceKeepsWhatTheLibraryHasFromIt() = runTest {
+        fun album(id: String, provider: String, instance: String) =
+            """{"item_id":"$id","provider":"$provider","name":"$id","uri":"$provider://album/$id","media_type":"album",""" +
+                """"provider_mappings":[{"item_id":"$id","provider_domain":"${instance.substringBefore("--")}","provider_instance":"$instance"}]}"""
+        val found = listOf(album("1", "library", "files--1"), album("2", "library", "tidal--2"), album("3", "tidal--1", "tidal--1"), album("4", "tidal--1", "tidal--1"))
+        reply("music/search", """{"albums":${found.joinToString(",", "[", "]")}}""")
+        val repository = repository()
+        val tidal = SourceOption("tidal", ProviderSource("Tidal", null), listOf("tidal--1", "tidal--2"))
+        assertEquals(listOf("2", "3", "4"), repository.search("lan", tidal).albums.map { it.itemId })
+        assertEquals(listOf("2", "3"), repository.search("lan", tidal, limit = 2).albums.map { it.itemId })
+        repository.search("lan", librarySource)
+        assertEquals(listOf("""["library","tidal"]""", """["library","tidal"]""", """["library"]"""), sent.map { it.second?.get("providers").toString() })
+        assertEquals(listOf("20", "4", "10"), sent.map { it.second?.get("limit").toString() })
     }
 
     @Test fun searchWithNoResultsIsEmpty() = runTest {

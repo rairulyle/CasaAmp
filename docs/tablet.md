@@ -1,0 +1,94 @@
+# CasaAmp on a phone, tablet or foldable
+
+The same app and the same screens as on a TV, working by touch and fitted to the window. It is a first step: a native phone and tablet interface on the shared `core` comes later. One APK serves everything; on a TV nothing changes.
+
+## Install
+
+1. On the phone, turn on Developer options and USB debugging, connect it and accept the question on its screen.
+2. `adb devices` lists it with a serial. A TV can be listed too, so name the phone in every command.
+3. Build and install:
+
+```sh
+./gradlew :android-app:assembleDebug
+adb -s <serial> install -r android-app/build/outputs/apk/debug/android-app-debug.apk
+```
+
+The Releases page has the same APK to download on the phone itself (see `docs/releasing.md`). If it is signed with another key than this build, Android refuses one over the other until the installed copy is uninstalled, which also forgets its sign-in and its speaker's identity.
+
+CasaAmp then stands in the app drawer. Over a network at home it finds the server by itself, as on a TV.
+
+## What follows from the window
+
+All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayoutTest` checks for a TV, a foldable open and closed, turned, and in split screen. Screens ask it; none has a breakpoint of its own.
+
+| Window | What changes |
+|---|---|
+| 960 × 540 dp (a TV) | every value is the one the screens were designed with |
+| under 760 dp wide | Home, Search, Library and Stats go to a bar at the bottom, under a full-width compact player; the speaker and the account stay at the top right |
+| under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
+| under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Library's heart, letters and order go under the tabs; Stats' figures stand two in a row |
+| under 480 dp high | Home and Library have no hero |
+| Library | as many columns as fit cards of a TV's size, at least two |
+
+Now playing, by the window's shape:
+
+| Window | Cover | Vinyl |
+|---|---|---|
+| wide, and at least 700 × 520 dp | as on a TV: the text over the cover, the lyrics beside it | the turntable to the window's edges where the text keeps 340 dp, else as a tile |
+| wide and lower | the cover at the left, the text beside it | the turntable at the left |
+| upright | the cover above the text | the turntable as a tile above the text |
+
+The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it.
+
+The system's bars and a camera cutout are kept clear everywhere, and the keyboard takes its room from the screen instead of covering the field. Turning, folding and resizing keep the page, an open panel and the list's place.
+
+## What a finger does
+
+One rule covers focus: **by touch only text fields take focus** (`byTouch()` in `ui/common/Touch.kt`). No ring stays behind, and nothing opens, closes or is chosen by focus. The first key of a keyboard or remote brings focus back. A TV never counts as touched.
+
+| On | A finger |
+|---|---|
+| a card | opens it or plays it; held: the menu a held OK opens |
+| a row | plays it; its three dots, or holding the row: its actions with their names |
+| a speaker's row | chooses it; the arrow at its end: its volume |
+| the volume bar | drags the level up or down from where it is. Touching the bar changes nothing, so no touch makes a speaker loud at once |
+| the progress bar | drags the place, or goes to the place touched |
+| the compact player | opens now playing; its play button plays and pauses |
+| now playing | shows or hides the controls. They make way only for lyrics while music plays, after 5 seconds |
+| a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
+| Remove account, Sign out, Clear | asks first; the question goes by itself after a few seconds. Hold an account to name it for removal |
+
+Back goes back a page, from Search, Library or Stats to Home, and from Home out of the app.
+
+## Provisional
+
+- Moving a queue item is a menu entry per step; there is no dragging.
+- The crease of a half-open foldable is not detected. Fully open that costs nothing. Half open, a card, a row or a destination can lie across it.
+- Text sizes are a TV's.
+- On Home and Library the hero shows what plays, or the first item while nothing does: it cannot follow a finger as it follows focus.
+- A row's quality badge, which a TV shows under focus, is not shown; the item's page and now playing have it.
+- "This device" in Settings has a TV's icon, and "Show now playing after a minute" still says "no button is pressed".
+- The code's package is still `ui/tv`, and logs say "this TV".
+
+## First run on the foldable
+
+Start with the volume low. Write down what differs from "Expected".
+
+1. **Closed.** Open CasaAmp from the app drawer. Expected: its own icon there, then Connect with nothing under the status bar, the camera or the gesture bar. Touch the address: the keyboard opens and the field stays in view. Sign in.
+2. Home, Library, an album, Search with the keyboard open, Stats and Settings. Expected: nothing cut off, overlapping or out of reach; four destinations at the bottom, each easy to hit.
+3. Open now playing in Cover and in Vinyl (Settings, Appearance, Now playing). Expected: every button in reach of a thumb. Drag the progress bar; the music goes there once, when you let go.
+4. Speakers: open a speaker's volume. **First touch the bar at its far end without moving.** Expected: nothing changes. Then drag a little: the level moves by as much.
+5. **Open the phone on an album's page, on an open queue and on a Settings page.** Expected: the same page, now wide, in place. Close it again: the phone may lock, by its own setting; the page is still there after unlocking.
+6. **Open, held wide.** The steps of 2 and 3. Expected: the bar at the top on one line, two panes in Settings, the panels at the right with the screen still visible beside them. Swipe one away; close one by touching beside it.
+7. **Open, held upright.** Expected: the destinations at the bottom, artwork above the text in now playing.
+8. **Split screen**, CasaAmp in half and then a third of the open screen, and in a floating window. Expected: it fits each time, and goes on playing.
+9. Half open, as a laptop and as a book. Write down which controls lie across the crease and whether that bothers you.
+10. **Back** by the gesture from every kind of page. From the right edge it must not also swipe a panel.
+11. Turn on this phone's speaker in Speakers and play to it. Expected: the question about notifications the first time; allow it. Then:
+    - lock the screen and leave it for ten minutes: the music goes on; the lock screen shows the track and its buttons work;
+    - go to another app, then swipe CasaAmp away from the recent apps while music plays: it goes on;
+    - take a call, or play a video: the music pauses, and comes back when a call ends;
+    - connect and disconnect Bluetooth headphones: write down what happens;
+    - leave it paused overnight, then look for it in Music Assistant: write down whether the phone is still listed.
+12. If the music stops with the screen off, set the app's battery use to Unrestricted in Android's settings (Samsung also has a list of apps that never sleep) and try again. Write down which was needed.
+13. Refuse the notification question on another run. Expected: music plays all the same, without the notification.

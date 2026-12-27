@@ -49,4 +49,12 @@ tasks.register<JavaExec>("devServer") {
     val testCompilation = kotlin.jvm().compilations.getByName("test")
     classpath = files(testCompilation.output.allOutputs, testCompilation.runtimeDependencyFiles)
     mainClass.set("com.skullpluggery.casaamp.core.dev.DevServerKt")
+    /* Its own copy of the classes: a build while the server runs replaces them, and a class first needed after that
+       could not be loaded any more. */
+    doFirst {
+        val (folders, jars) = classpath.files.partition { it.isDirectory }
+        val run = temporaryDir.resolve("${System.currentTimeMillis()}")
+        val copies = folders.mapIndexed { index, folder -> run.resolve("$index").also { folder.copyRecursively(it) } }
+        classpath = files(copies, jars)
+    }
 }

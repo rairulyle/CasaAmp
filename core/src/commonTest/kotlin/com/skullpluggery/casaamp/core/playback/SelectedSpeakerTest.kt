@@ -298,7 +298,7 @@ class SelectedSpeakerTest {
         backgroundScope.launch { speaker.nowPlaying.collect { seen += it } }
         runCurrent()
         assertEquals("2" to "library", speaker.nowPlaying.value?.trackRef)
-        assertEquals(false, speaker.nowPlaying.value?.isRadio)
+        assertEquals(listOf(false, true, true), speaker.nowPlaying.value!!.run { listOf(isRadio, canSkip, canReorder) })
         event("player_updated", "living", Fixtures.LIVING_ROOM.replace("\"volume_level\":35", "\"volume_level\":40"))
         event("queue_time_updated", "living", "41.0")
         assertEquals(1, seen.size)
@@ -308,7 +308,11 @@ class SelectedSpeakerTest {
         event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace(Fixtures.CURRENT_ITEM, radioMedia))
         assertEquals("Neon Rain", speaker.nowPlaying.value?.title)
         assertNull(speaker.nowPlaying.value?.trackRef)
-        assertEquals(true, speaker.nowPlaying.value?.isRadio)
+        val radio = speaker.nowPlaying.value!!
+        assertTrue(radio.isRadio)
+        assertFalse(radio.canReorder)
+        assertTrue(radio.copy(queueItemCount = 2).canSkip)
+        assertFalse(radio.copy(queueItemCount = 1).canSkip)
     }
 
     @Test fun thePlayingItemIsKnownByAnyOfItsProviderIds() = runTest {

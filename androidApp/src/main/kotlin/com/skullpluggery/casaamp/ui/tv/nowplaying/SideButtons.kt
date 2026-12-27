@@ -59,7 +59,7 @@ fun SideButtons(
     speakerAvailable: Boolean,
     labels: SideLabels,
     modes: PlaybackModes?,
-    lyricsOn: Boolean?,
+    lyrics: LyricsShown?,
     sleepTimer: SleepTimer?,
     showQueue: Boolean,
     showAudioPath: Boolean,
@@ -69,7 +69,6 @@ fun SideButtons(
     onOpenSpeakers: () -> Unit,
     onOpenAudioPath: () -> Unit,
     onCycleSleepTimer: () -> Unit,
-    onToggleLyrics: () -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenQueue: () -> Unit,
@@ -97,13 +96,19 @@ fun SideButtons(
                 onClick = onCycleSleepTimer,
             )
         }
-        if (lyricsOn != null) {
+        if (lyrics != null) {
             SideButton(
                 icon = Icons.Rounded.Lyrics,
-                label = stringResource(if (lyricsOn) R.string.lyrics_on else R.string.lyrics_off),
-                active = lyricsOn,
+                label = stringResource(
+                    when {
+                        lyrics.on && !lyrics.present -> R.string.lyrics_none
+                        lyrics.on -> R.string.lyrics_on
+                        else -> R.string.lyrics_off
+                    },
+                ),
+                active = lyrics.on && lyrics.present,
                 labels = shown,
-                onClick = onToggleLyrics,
+                onClick = lyrics.toggle,
             )
         }
         if (modes != null) {

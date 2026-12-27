@@ -221,6 +221,7 @@ class DevServer(
                 orderBy = args.optionalText("order_by") ?: "sort_name",
                 albumArtistsOnly = args.bool("album_artists_only") ?: false,
                 liked = likedOnly(user, args),
+                providers = args.providers(),
             )
         }
     } + listOf("artists", "albums", "tracks").associate { kind ->
@@ -231,6 +232,7 @@ class DevServer(
                 descending = args.optionalText("sort_direction") == "desc",
                 albumArtistsOnly = args.bool("album_artists_only") ?: false,
                 liked = likedOnly(user, args),
+                providers = args.providers(),
             )
         }
     }
@@ -528,6 +530,9 @@ private fun JsonObject.provider(): String = when (val named = optionalText("prov
     "spotify" -> SPOTIFY
     else -> named
 }
+
+/* One instance id or a list of them. */
+private fun JsonObject.providers(): List<String> = optionalText("provider")?.let(::listOf) ?: texts("provider")
 
 private fun JsonObject.period(): String = optionalText("period") ?: "week"
 

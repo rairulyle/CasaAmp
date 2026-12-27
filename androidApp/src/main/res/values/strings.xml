@@ -279,7 +279,7 @@
     <string name="settings_off">Off</string>
     <string name="theme_glass_description">Frosted panels over the artwork</string>
     <string name="theme_vinyl_description">A spinning record on now playing</string>
-    <string name="theme_dynamic_description">Colours from the artwork</string>
+    <string name="theme_dynamic_description">A large cover on now playing</string>
     <string name="badge_hi_res">HI-RES</string>
     <string name="badge_lossless">LOSSLESS</string>
     <string name="audio_bits">%1$d-bit</string>

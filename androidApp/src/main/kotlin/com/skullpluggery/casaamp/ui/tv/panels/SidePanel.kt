@@ -61,6 +61,9 @@ private const val WIDTH_FRACTION = 0.4f
 private const val SLIDE_MILLIS = 240
 private val fadeLength = 32.dp
 
+/* Lines up a panel's own text with what its rows hold: the list's room for their focus and their own padding. */
+val PanelIndent = CasaSpace.small * 2
+
 @Composable
 fun SidePanel(
     visible: Boolean,
@@ -134,7 +137,7 @@ fun SidePanel(
 @Composable
 private fun PanelHeader(title: String, subtitle: String?, action: @Composable RowScope.() -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = CasaSpace.small),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PanelIndent),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -174,7 +177,7 @@ private fun MessageLine(message: PlaybackMessage?) {
                 text = stringResource(it.text),
                 style = CasaType.body,
                 color = it.tone.color,
-                modifier = Modifier.padding(start = CasaSpace.small, end = CasaSpace.small, top = CasaSpace.medium),
+                modifier = Modifier.padding(start = PanelIndent, end = PanelIndent, top = CasaSpace.medium),
             )
         }
     }
@@ -188,7 +191,7 @@ fun PanelMessage(text: String, focus: FocusRequester, modifier: Modifier = Modif
         style = CasaType.body,
         color = CasaTheme.colors.textSecondary,
         modifier = modifier
-            .padding(horizontal = CasaSpace.small, vertical = CasaSpace.medium)
+            .padding(horizontal = PanelIndent, vertical = CasaSpace.medium)
             .focusRequester(focus)
             .focusable(),
     )

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -62,7 +63,7 @@ fun OtherDeviceSignIn(state: DeviceSignIn.State, signingIn: Boolean, onNewCode: 
 
 @Composable
 private fun Code(url: String) {
-    QrCode(text = url, dark = CasaTheme.colors.background, light = CasaTheme.colors.text, modifier = Modifier.size(qrSize))
+    QrCode(text = url, dark = CasaTheme.colors.background, light = CasaTheme.colors.text, modifier = Modifier.size(qrSize).clip(CasaTheme.shapes.card))
     Text(text = url, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
     Text(
         text = stringResource(R.string.other_device_waiting),

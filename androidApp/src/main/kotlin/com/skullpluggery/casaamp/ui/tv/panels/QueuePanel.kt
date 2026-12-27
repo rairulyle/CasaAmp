@@ -190,7 +190,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                 text = stringResource(R.string.queue_failed),
                 style = CasaType.body,
                 color = CasaTheme.colors.textSecondary,
-                modifier = Modifier.padding(horizontal = CasaSpace.small, vertical = CasaSpace.medium),
+                modifier = Modifier.padding(horizontal = PanelIndent, vertical = CasaSpace.medium),
             )
             RetryButton(onRetry = actions.retry, modifier = Modifier.focusRequester(messageFocus))
         }

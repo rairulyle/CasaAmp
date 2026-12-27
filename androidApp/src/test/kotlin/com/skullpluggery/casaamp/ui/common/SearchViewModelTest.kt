@@ -167,6 +167,42 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun anAnswerForTextThatHasChangedIsNeverShownAsCurrent() = runTest(dispatcher) {
+        answer = { query ->
+            delay(100)
+            resultsFor(query)
+        }
+        val viewModel = viewModel()
+        type(viewModel, "que")
+        advanceTimeBy(450)
+        type(viewModel, "quee")
+        advanceTimeBy(399)
+        assertEquals(Loadable.Loading, viewModel.results.value)
+        assertNull(viewModel.shown.value)
+        advanceUntilIdle()
+        assertEquals(answered("quee"), viewModel.results.value)
+        type(viewModel, "queen")
+        assertEquals(Loadable.Loading, viewModel.results.value)
+    }
+
+    @Test
+    fun typingAwayFromAndBackToAFailedQueryTriesAgainButToAnAnsweredOneDoesNot() = runTest(dispatcher) {
+        answer = { throw MaException(1, null) }
+        val viewModel = viewModel()
+        type(viewModel, "lan")
+        advanceUntilIdle()
+        answer = { resultsFor(it) }
+        repeat(2) {
+            type(viewModel, "lant")
+            advanceTimeBy(100)
+            type(viewModel, "lan")
+            advanceUntilIdle()
+            assertEquals(answered("lan"), viewModel.results.value)
+        }
+        assertEquals(listOf("lan", "lan"), calls)
+    }
+
+    @Test
     fun failureShowsFailedAndRetrySearchesAgain() = runTest(dispatcher) {
         answer = { throw MaException(1, null) }
         val viewModel = viewModel()

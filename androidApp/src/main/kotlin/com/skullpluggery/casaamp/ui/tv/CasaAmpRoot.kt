@@ -559,6 +559,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val actions = remember(playback, viewModel, trackActions) {
         ItemActions(
             play = { playback.playMedia(listOf(uri), PlayOption.REPLACE) },
+            shuffle = { playback.playMedia(listOf(uri), PlayOption.REPLACE, shuffled = true) },
             playNext = { playback.playMedia(listOf(uri), PlayOption.NEXT, done = R.string.playback_playing_next) },
             addToQueue = { playback.playMedia(listOf(uri), PlayOption.ADD, done = R.string.playback_added_to_queue) },
             playTrack = { track ->

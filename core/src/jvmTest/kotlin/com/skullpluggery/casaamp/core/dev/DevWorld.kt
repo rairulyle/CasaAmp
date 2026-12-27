@@ -104,11 +104,23 @@ class DevWorld(
 
     internal fun cover(proxyId: String): Cover = library.cover(proxyId)
 
-    fun playMedia(queueId: String, media: JsonElement, option: String?, startItem: String?) = synchronized(lock) {
+    /* As the real server: a play that starts now settles the queue's shuffle, where `shuffle` wins and an album keeps
+       its own order without it; a shuffled play starts anywhere, or at the chosen item. */
+    fun playMedia(queueId: String, media: JsonElement, option: String?, startItem: String?, shuffle: Boolean? = null) = synchronized(lock) {
         val queue = controllable(queueId)
-        val playables = mediaUris(media).flatMap(library::resolve)
-        if (playables.isEmpty()) throw DevError(2, "No playable items found")
-        val start = playables.indexOfFirst { it.itemId == startItem || it.uri == startItem }.coerceAtLeast(0)
+        val uris = mediaUris(media)
+        val listed = uris.flatMap(library::resolve)
+        if (listed.isEmpty()) throw DevError(2, "No playable items found")
+        val startsNow = option == null || option == "play" || option == "replace"
+        if (startsNow) queue.shuffle = shuffle ?: (queue.shuffle && "://album/" !in uris.first())
+        val chosen = listed.indexOfFirst { it.itemId == startItem || it.uri == startItem }
+        val shuffles = startsNow && queue.shuffle
+        val playables = when {
+            !shuffles -> listed
+            chosen < 0 -> listed.shuffled(Random(listed.size))
+            else -> listOf(listed[chosen]) + listed.filterIndexed { i, _ -> i != chosen }.shuffled(Random(listed.size))
+        }
+        val start = if (shuffles) 0 else chosen.coerceAtLeast(0)
         val items = playables.map(::newItem)
         val afterCurrent = (queue.currentIndex ?: -1) + 1
         when (option ?: "play") {

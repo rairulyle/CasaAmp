@@ -115,11 +115,13 @@ class QueuesRepository(
 
     suspend fun clear(queueId: String) = command("clear", queueId)
 
-    suspend fun playMedia(queueId: String, uris: List<String>, option: PlayOption, startItem: String?) =
+    /* `shuffled` also turns the queue's own shuffle on; without it the server settles that itself. */
+    suspend fun playMedia(queueId: String, uris: List<String>, option: PlayOption, startItem: String?, shuffled: Boolean = false) =
         command("play_media", queueId) {
             put("media", uris.singleOrNull()?.let(::JsonPrimitive) ?: JsonArray(uris.map(::JsonPrimitive)))
             put("option", option.wire)
             startItem?.let { put("start_item", it) }
+            if (shuffled) put("shuffle", true)
         }
 
     suspend fun transfer(sourceQueueId: String, targetQueueId: String) {

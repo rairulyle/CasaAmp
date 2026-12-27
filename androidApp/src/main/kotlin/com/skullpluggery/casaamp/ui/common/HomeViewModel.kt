@@ -9,14 +9,17 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -35,34 +38,37 @@ private fun visible(all: Loadable<List<HomeShelf>>): Loadable<List<HomeShelf>> {
     return if (shown.isEmpty() && all.value.any { it.items == Loadable.Failed }) Loadable.Failed else Loadable.Ready(shown)
 }
 
+private enum class Reload { Connected, Retry, Layout }
+
 class HomeViewModel(
     private val loadRows: suspend () -> List<HomeRow>,
     private val loadItems: suspend (HomeRow) -> List<MediaItem>,
     sessionState: StateFlow<SessionState>,
+    layoutChanges: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
-    constructor(library: LibraryRepository, session: MaSession) : this(library::homeRows, library::rowItems, session.state)
+    constructor(library: LibraryRepository, session: MaSession) :
+        this(library::homeRows, library::rowItems, session.state, library.homeLayoutChanges)
 
     private val shelves = MutableStateFlow<Loadable<List<HomeShelf>>>(Loadable.Loading)
-    private val retries = MutableStateFlow(0)
+    private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     val rows: StateFlow<Loadable<List<HomeShelf>>> =
         shelves.map(::visible).stateIn(viewModelScope, SharingStarted.Eagerly, Loadable.Loading)
 
     init {
-        val loadKey = sessionState.mapNotNull { (it as? SessionState.Ready)?.seq }.distinctUntilChanged()
+        val connections = sessionState.mapNotNull { (it as? SessionState.Ready)?.seq }.distinctUntilChanged()
         viewModelScope.launch {
-            var lastRetry = retries.value
-            combine(loadKey, retries, ::Pair).collectLatest { (_, retry) ->
-                val retrying = retry != lastRetry
-                lastRetry = retry
-                load(keepShown = !retrying)
-            }
+            merge(connections.map { Reload.Connected }, retries.map { Reload.Retry }, layoutChanges.map { Reload.Layout }).collectLatest(::load)
         }
     }
 
-    fun retry() = retries.update { it + 1 }
+    fun retry() {
+        retries.tryEmit(Unit)
+    }
 
-    private suspend fun load(keepShown: Boolean) = coroutineScope {
+    /* A changed layout moves the shelves and loads only those that were not there. */
+    private suspend fun load(reload: Reload) = coroutineScope {
+        val keepShown = reload != Reload.Retry
         if (!keepShown) shelves.value = Loadable.Loading
         val rows = attempt { loadRows() }
         if (rows == null) {
@@ -71,7 +77,7 @@ class HomeViewModel(
         }
         val shown = (shelves.value as? Loadable.Ready)?.value.orEmpty().associate { it.row to it.items }
         shelves.value = Loadable.Ready(rows.map { HomeShelf(it, shown[it] ?: Loadable.Loading) })
-        rows.forEach { row ->
+        rows.filter { reload != Reload.Layout || shown[it] !is Loadable.Ready }.forEach { row ->
             launch {
                 val items = attempt { loadItems(row) }
                 val result = items?.let { Loadable.Ready(it) } ?: Loadable.Failed

@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.library
 import com.skullpluggery.casaamp.core.api.INVALID_DATA
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -13,9 +14,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -58,15 +60,6 @@ internal fun LibraryKind.orderBy(order: SortOrder): String = when {
     else -> "album_artist_name"
 }
 
-@Serializable
-private data class RecommendationFolder(
-    @SerialName("item_id") val itemId: String,
-    val provider: String = "",
-    val name: String = "",
-    val subtitle: String? = null,
-    @SerialName("enabled_by_default") val enabledByDefault: Boolean = true,
-)
-
 /* From 2.11 the server cuts the lists of an artist, album or playlist at 500 unless asked for 0, which means all.
    Before that they took no limit and ignore one. */
 private const val NO_LIMIT = 0
@@ -90,15 +83,17 @@ private fun typePath(mediaType: MediaType): String? = when (mediaType) {
 }
 
 class LibraryRepository(private val client: MaClient, private val decoding: CoroutineDispatcher = Dispatchers.Default) {
-    /* A client hides the rows that are off by default until the user turns them on, which CasaAmp has no choice for. */
-    suspend fun homeRows(): List<HomeRow> {
+    /* Told by 2.11 when anything about the signed-in user changes, the home layout included. */
+    val homeLayoutChanges: Flow<Unit> = client.events.filter { it.event == "user_updated" }.map {}
+
+    suspend fun homeRows(): List<HomeRow> = coroutineScope {
+        val layout = async { homeLayout() }
         val reply = client.call("music/recommendations")
-        return decoded {
-            decodeList<RecommendationFolder>(reply)
-                .filter { it.enabledByDefault }
-                .map { HomeRow(it.itemId, it.provider, it.name, it.subtitle) }
-        }
+        val chosen = layout.await()
+        decoded { chosen.arrange(decodeList(reply)).map { HomeRow(it.itemId, it.provider, it.name, it.subtitle) } }
     }
+
+    private suspend fun homeLayout(): HomeLayout = attempt { homeLayoutOf(client.call("auth/me")) } ?: HomeLayout()
 
     suspend fun rowItems(row: HomeRow): List<MediaItem> {
         val reply = client.call(

@@ -778,6 +778,32 @@ class MaSessionTest {
         assertEquals(2, server.received.count { it["command"]!!.jsonPrimitive.content == "players/cmd/pause" })
     }
 
+    /* The first connection to the new address is the check's, the second the session's own. */
+    private fun answerAtOther(second: () -> Unit) {
+        var auths = 0
+        server.onAt(OTHER_WS, "auth") {
+            if (++auths == 1) second()
+            Reply.Ok(buildJsonObject { put("authenticated", true) })
+        }
+    }
+
+    @Test fun aNewAddressTheSessionItselfCannotReachIsGivenUp() = runTest {
+        val session = signedInSession()
+        answerAtOther { server.refusedUrls += OTHER_WS }
+        assertEquals(ChangeAddressResult.Failed(ChangeAddressError.UNREACHABLE), session.changeAddress(OTHER)); runCurrent()
+        assertEquals(URL, assertIs<SessionState.Ready>(session.state.value).baseUrl)
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
+        assertEquals(1, server.openSocketCount)
+    }
+
+    @Test fun aNewAddressThatThenLeadsToAnotherServerIsNoSuccess() = runTest {
+        val session = signedInSession()
+        answerAtOther { server.helloAt[OTHER_WS] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}""" }
+        assertEquals(ChangeAddressResult.Failed(ChangeAddressError.NOT_ACCEPTED), session.changeAddress(OTHER))
+        assertEquals(1, authsAt(OTHER_WS).size)
+        assertIs<SessionState.SignedOut>(session.state.value)
+    }
+
     @Test fun aServerWithABlankIdCanBeSignedInToAndReconnectedTo() = runTest {
         server.helloJson = """{"server_id":"","server_version":"2.10.16","schema_version":65}"""
         val session = signedInSession(); runCurrent()

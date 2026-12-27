@@ -9,6 +9,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -34,7 +35,8 @@ class LyricsViewModelTest {
     private val showLyrics = MutableStateFlow(true)
     private val calls = mutableListOf<String>()
     private val cancelled = mutableListOf<String>()
-    private val pending = mutableMapOf<String, CompletableDeferred<Lyrics>>()
+    private val pending = mutableMapOf<String, CompletableDeferred<Lyrics?>>()
+    private val connection = MutableStateFlow(1)
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -46,6 +48,7 @@ class LyricsViewModelTest {
         nowPlaying = nowPlaying,
         server = server,
         showLyrics = showLyrics,
+        newConnections = { connection.value.let { current -> connection.filter { it != current } } },
         fetch = { itemId, _ ->
             calls += itemId
             try {
@@ -158,6 +161,43 @@ class LyricsViewModelTest {
         assertEquals(listOf("a"), cancelled)
         assertEquals(Lyrics.None, viewModel.lyrics.value)
         assertFalse(viewModel.hasLyrics.value)
+    }
+
+    @Test
+    fun lyricsThatCouldNotBeAskedForAreAskedForOnTheNextConnection() = runTest(dispatcher) {
+        val viewModel = viewModel(answerAtOnce = false)
+        play("a")
+        pending.remove("a")!!.complete(null)
+        runCurrent()
+        assertEquals(Lyrics.None, viewModel.lyrics.value)
+        assertEquals(listOf("a"), calls)
+        connection.value = 2
+        runCurrent()
+        pending.getValue("a").complete(syncedFor("a"))
+        runCurrent()
+        assertEquals(syncedFor("a"), viewModel.lyrics.value)
+        assertTrue(viewModel.hasLyrics.value)
+    }
+
+    @Test
+    fun aConnectionMadeBeforeTheFetchFailedIsUsedAtOnce() = runTest(dispatcher) {
+        viewModel(answerAtOnce = false)
+        play("a")
+        connection.value = 2
+        runCurrent()
+        pending.remove("a")!!.complete(null)
+        runCurrent()
+        assertEquals(listOf("a", "a"), calls)
+    }
+
+    @Test
+    fun aTrackWithoutLyricsIsNotAskedForAgain() = runTest(dispatcher) {
+        viewModel(answerAtOnce = false)
+        play("a")
+        pending.getValue("a").complete(Lyrics.None)
+        connection.value = 2
+        runCurrent()
+        assertEquals(listOf("a"), calls)
     }
 
     @Test

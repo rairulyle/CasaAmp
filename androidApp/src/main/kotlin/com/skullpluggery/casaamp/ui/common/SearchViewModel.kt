@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 private const val TYPING_PAUSE_MILLIS = 400L
@@ -25,7 +24,7 @@ private const val MIN_QUERY_LENGTH = 2
 data class SearchAnswer(val query: String, val results: SearchResults)
 
 // `attempt` makes a retry of the same text a new value.
-private data class Wanted(val text: String, val attempt: Int)
+private data class Wanted(val text: String, val attempt: Int, val typing: Boolean)
 
 class SearchViewModel(private val search: suspend (String) -> SearchResults, sessionState: StateFlow<SessionState>) : ViewModel() {
     constructor(library: LibraryRepository, session: MaSession) : this({ library.search(it) }, session.state)
@@ -44,14 +43,7 @@ class SearchViewModel(private val search: suspend (String) -> SearchResults, ses
 
     init {
         viewModelScope.launch {
-            snapshotFlow { typed() }.distinctUntilChanged().collectLatest { text ->
-                if (text.length < MIN_QUERY_LENGTH) {
-                    wanted.value = null
-                    return@collectLatest
-                }
-                delay(TYPING_PAUSE_MILLIS)
-                if (wanted.value?.text != text) wanted.value = Wanted(text, ++attempts)
-            }
+            snapshotFlow { typed() }.collect { text -> if (wanted.value?.text != text) want(text, typing = true) }
         }
         viewModelScope.launch {
             wanted.collectLatest { wanted ->
@@ -60,6 +52,14 @@ class SearchViewModel(private val search: suspend (String) -> SearchResults, ses
                     _shown.value = null
                     return@collectLatest
                 }
+                val known = _shown.value?.takeIf { wanted.typing && it.query == wanted.text }
+                if (known != null) {
+                    _results.value = Loadable.Ready(known)
+                    return@collectLatest
+                }
+                /* What is shown stops being current at the first changed letter; the search itself waits for a pause. */
+                if (_results.value != null) _results.value = Loadable.Loading
+                if (wanted.typing) delay(TYPING_PAUSE_MILLIS)
                 _results.value = Loadable.Loading
                 val answer = attempt { search(wanted.text) }?.let { SearchAnswer(wanted.text, it) }
                 answer?.let { _shown.value = it }
@@ -71,12 +71,13 @@ class SearchViewModel(private val search: suspend (String) -> SearchResults, ses
         }
     }
 
-    fun searchNow() {
-        val text = typed()
-        wanted.value = if (text.length < MIN_QUERY_LENGTH) null else Wanted(text, ++attempts)
-    }
+    fun searchNow() = want(typed(), typing = false)
 
     fun retry() = searchNow()
+
+    private fun want(text: String, typing: Boolean) {
+        wanted.value = if (text.length < MIN_QUERY_LENGTH) null else Wanted(text, ++attempts, typing)
+    }
 
     private fun typed() = query.text.toString().trim()
 

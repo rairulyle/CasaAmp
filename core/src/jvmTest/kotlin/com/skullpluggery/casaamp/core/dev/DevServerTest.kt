@@ -1011,6 +1011,23 @@ class DevServerTest {
     }
 
     @Test
+    fun aShuffledAlbumPlaysAllItsTracksInAnotherOrderUntilItIsPlayedPlain() = devTest {
+        signIn()
+        selectSpeaker(DevWorld.KITCHEN)
+        val album = library.library(LibraryKind.ALBUMS, 0, 100).items[3]
+        val tracks = library.albumTracks(album.itemId, album.provider).map { it.itemId }
+        speaker.playMedia(listOf(album.uri), PlayOption.REPLACE, shuffled = true)
+        queues.queues.awaitFirst { it[DevWorld.KITCHEN]?.run { shuffleEnabled && state == PlaybackState.PLAYING } == true }
+        val shuffled = queueItems(DevWorld.KITCHEN).map { it.mediaItem?.itemId }
+        assertEquals(tracks.toSet(), shuffled.toSet())
+        assertNotEquals(tracks, shuffled)
+
+        speaker.playMedia(listOf(album.uri), PlayOption.REPLACE)
+        queues.queues.awaitFirst { it[DevWorld.KITCHEN]?.shuffleEnabled == false }
+        assertEquals(tracks, queueItems(DevWorld.KITCHEN).map { it.mediaItem?.itemId })
+    }
+
+    @Test
     fun playTrackFromAlbumStartsAtThatTrack() = devTest {
         signIn()
         selectSpeaker(DevWorld.LIVING_ROOM)

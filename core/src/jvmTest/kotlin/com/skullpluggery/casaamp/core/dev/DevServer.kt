@@ -140,7 +140,7 @@ class DevServer(
                 else -> args.optionalText("start_item")
             }
             val media = args["media"] ?: throw missing("media")
-            world.playMedia(args.text("queue_id"), media, args.optionalText("option"), startItem)
+            world.playMedia(args.text("queue_id"), media, args.optionalText("option"), startItem, args.bool("shuffle"))
         },
         "music/recommendations" to { _ -> library.recommendations() },
         "music/recommendations/items" to { args ->

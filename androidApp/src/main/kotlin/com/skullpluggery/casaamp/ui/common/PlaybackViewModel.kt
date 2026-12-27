@@ -162,12 +162,12 @@ class PlaybackViewModel(
         }
     }
 
-    fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, @StringRes done: Int? = null) = act {
+    fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, shuffled: Boolean = false, @StringRes done: Int? = null) = act {
         startPlay(
             option = option,
             done = done,
             connecting = { !speakersLoaded.value || waitingForOwn.value },
-            play = { playMedia(uris, option, startItem) },
+            play = { playMedia(uris, option, startItem, shuffled) },
             show = ::show,
             played = { _played.tryEmit(it) },
         )

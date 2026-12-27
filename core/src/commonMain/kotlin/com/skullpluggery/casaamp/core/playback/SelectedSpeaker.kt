@@ -260,12 +260,12 @@ class SelectedSpeaker(
         selectedSource()?.let { transport.cycleRepeat(it) }
     }
 
-    suspend fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null): Boolean {
+    suspend fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, shuffled: Boolean = false): Boolean {
         val chosen = selected.value ?: return false
         val all = players.players.value
         val player = all.firstOrNull { it.playerId == chosen.playerId } ?: chosen
         if (!player.available) return false
-        queues.playMedia(groupLeaderOf(player, all).playerId, uris, option, startItem)
+        queues.playMedia(groupLeaderOf(player, all).playerId, uris, option, startItem, shuffled)
         return true
     }
 

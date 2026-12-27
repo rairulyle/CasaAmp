@@ -89,6 +89,7 @@
     <string name="stats_failed">Couldn\'t load your listening stats.</string>
     <string name="stats_needs_newer_server">Listening stats need Music Assistant 2.11 or newer.</string>
     <string name="action_retry">Retry</string>
+    <string name="action_shuffle">Shuffle</string>
     <string name="action_play_next">Play next</string>
     <string name="action_add_to_queue">Add to queue</string>
     <string name="action_go_to_album">Go to album</string>

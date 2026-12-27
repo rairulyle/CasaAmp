@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -127,6 +128,7 @@ internal fun artistTracksTitleOf(kind: ArtistTracksKind?, tracks: Loadable<List<
 
 data class ItemActions(
     val play: () -> Unit,
+    val shuffle: () -> Unit,
     val playNext: () -> Unit,
     val addToQueue: () -> Unit,
     val playTrack: (MediaItem) -> Unit,
@@ -138,6 +140,7 @@ data class ItemActions(
 
 internal fun ItemActions.heldBy(block: PlayBlock): ItemActions = copy(
     play = { block.unlessBlocked(play) },
+    shuffle = { block.unlessBlocked(shuffle) },
     playNext = { block.unlessBlocked(playNext) },
     addToQueue = { block.unlessBlocked(addToQueue) },
 )
@@ -396,6 +399,7 @@ private fun Header(
                     icon = Icons.Rounded.PlayArrow,
                     modifier = Modifier.focusRequester(playFocus),
                 )
+                CasaPill(text = stringResource(R.string.action_shuffle), onClick = actions.shuffle, icon = Icons.Rounded.Shuffle)
                 CasaPill(text = stringResource(R.string.action_play_next), onClick = actions.playNext, icon = Icons.AutoMirrored.Rounded.PlaylistPlay)
                 CasaPill(text = stringResource(R.string.action_add_to_queue), onClick = actions.addToQueue, icon = Icons.AutoMirrored.Rounded.PlaylistAdd)
             }
@@ -436,7 +440,7 @@ private fun SectionMessage(text: String, modifier: Modifier = Modifier, onRetry:
     }
 }
 
-private val previewActions = ItemActions({}, {}, {}, {}, {}, { _, _ -> }, {}, previewTrackActions)
+private val previewActions = ItemActions({}, {}, {}, {}, {}, {}, { _, _ -> }, {}, previewTrackActions)
 
 private val previewAlbum = previewItem(MediaType.ALBUM, "Quiet Hours", "The Example Band", year = 1983)
 

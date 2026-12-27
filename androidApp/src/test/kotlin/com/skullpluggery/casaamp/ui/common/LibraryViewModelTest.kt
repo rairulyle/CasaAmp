@@ -4,9 +4,11 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.Page
+import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.session.SessionState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +23,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private const val PAGE = 100
@@ -37,10 +40,14 @@ private fun itemsOf(kind: LibraryKind, offset: Int, count: Int) = (offset until 
 private class FakeLibraryPages {
     val sizes = mutableMapOf(LibraryKind.ARTISTS to 24, LibraryKind.ALBUMS to 60, LibraryKind.TRACKS to 250)
     val calls = mutableListOf<Triple<LibraryKind, Int, Int>>()
+    val orders = mutableListOf<SortOrder>()
     var failNext = false
+    var hold: CompletableDeferred<Unit>? = null
 
-    suspend fun library(kind: LibraryKind, offset: Int, limit: Int): Page<MediaItem> {
+    suspend fun library(kind: LibraryKind, offset: Int, limit: Int, order: SortOrder): Page<MediaItem> {
         calls += Triple(kind, offset, limit)
+        orders += order
+        hold?.await()
         if (failNext) {
             failNext = false
             throw MaException(1, null)
@@ -56,6 +63,7 @@ class LibraryViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val library = FakeLibraryPages()
     private val session = MutableStateFlow<SessionState>(ready(1))
+    private val stored = mutableMapOf<LibraryKind, SortOrder>()
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -63,7 +71,7 @@ class LibraryViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel() = LibraryViewModel(library::library, session).also { runCurrent() }
+    private fun TestScope.viewModel() = LibraryViewModel(library::library, { stored[it] ?: it.sorts.default }, { kind, order -> stored[kind] = order }, session).also { runCurrent() }
 
     @Test
     fun eachKindHasItsOwnList() = runTest(dispatcher) {
@@ -180,6 +188,65 @@ class LibraryViewModelTest {
         assertTab(LibraryKind.ALBUMS, itemsOf(LibraryKind.ALBUMS, 0, 60), viewModel.tab.value)
         advanceTimeBy(TAB_REST)
         assertEquals(2, library.calls.size)
+    }
+
+    @Test
+    fun aNewOrderKeepsTheOldItemsUntilItsOwnArrive() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        val hold = CompletableDeferred<Unit>()
+        library.hold = hold
+        viewModel.sort(SortOrder.MOST_PLAYED)
+        runCurrent()
+        assertTab(LibraryKind.ARTISTS, itemsOf(LibraryKind.ARTISTS, 0, 24), viewModel.tab.value)
+        assertTrue(viewModel.tab.value.reloading)
+        assertTrue(viewModel.tab.value.page.endReached)
+        assertEquals(SortOrder.MOST_PLAYED, viewModel.tab.value.order)
+        assertEquals(0, viewModel.tab.value.load)
+
+        hold.complete(Unit)
+        runCurrent()
+        assertFalse(viewModel.tab.value.reloading)
+        assertEquals(1, viewModel.tab.value.load)
+        assertEquals(listOf(SortOrder.NAME_A_TO_Z, SortOrder.MOST_PLAYED), library.orders)
+        assertEquals(mapOf(LibraryKind.ARTISTS to SortOrder.MOST_PLAYED), stored)
+    }
+
+    @Test
+    fun aPageOfTheOrderBeforeNeverLandsInTheNewList() = runTest(dispatcher) {
+        library.sizes[LibraryKind.ARTISTS] = 250
+        val viewModel = viewModel()
+        val hold = CompletableDeferred<Unit>()
+        library.hold = hold
+        viewModel.loadMore()
+        library.hold = null
+        viewModel.sort(SortOrder.RECENTLY_ADDED)
+        runCurrent()
+        hold.complete(Unit)
+        runCurrent()
+        assertTab(LibraryKind.ARTISTS, itemsOf(LibraryKind.ARTISTS, 0, 100), viewModel.tab.value)
+    }
+
+    @Test
+    fun eachTabKeepsItsOwnOrder() = runTest(dispatcher) {
+        stored[LibraryKind.ALBUMS] = SortOrder.NEWEST_FIRST
+        val viewModel = viewModel()
+        viewModel.open(LibraryKind.ALBUMS)
+        runCurrent()
+        assertEquals(SortOrder.NEWEST_FIRST, viewModel.tab.value.order)
+        assertEquals(listOf(SortOrder.NAME_A_TO_Z, SortOrder.NEWEST_FIRST), library.orders)
+        viewModel.sort(SortOrder.NEWEST_FIRST)
+        runCurrent()
+        assertEquals(2, library.calls.size)
+    }
+
+    @Test
+    fun aNewOrderThatFailsSaysSo() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        library.failNext = true
+        viewModel.sort(SortOrder.MOST_PLAYED)
+        runCurrent()
+        assertTrue(viewModel.tab.value.page.failed)
+        assertEquals(emptyList(), viewModel.tab.value.page.items)
     }
 }
 

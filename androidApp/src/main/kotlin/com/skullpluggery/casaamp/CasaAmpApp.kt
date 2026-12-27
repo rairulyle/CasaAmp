@@ -24,9 +24,11 @@ import com.skullpluggery.casaamp.ui.common.ProviderIconKeyer
 import com.skullpluggery.casaamp.ui.common.forgetProviderIcons
 import com.skullpluggery.casaamp.ui.common.isAcceptableSvgIcon
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.plus
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -41,13 +43,16 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
             androidContext(this@CasaAmpApp)
             modules(appModule)
         }
-        get<MaSession>().start(autoSignIn = get<Preferences>().autoSignIn.value)
+        val preferences = get<Preferences>()
+        val session = get<MaSession>()
+        session.start(autoSignIn = preferences.autoSignIn.value)
         val scope = get<CoroutineScope>()
+        /* Only now are the accounts loaded; at once and on the main thread, where every choice is made. */
+        session.accounts.onEach(preferences.accounts::accountsChanged).launchIn(scope + Dispatchers.Main.immediate)
         val speaker = get<LocalSpeaker>()
         val selected = get<SelectedSpeaker>()
         get<PresenceDriver>().presence.onEach { speaker.setWanted(it.wanted) }.launchIn(scope)
         speaker.status.map { it is LocalSpeakerStatus.Unavailable }.onEach(selected::setOwnSpeakerGaveUp).launchIn(scope)
-        val session = get<MaSession>()
         accountEnds(session.state, session.accounts)
             .onEach { forgetProviderIcons(SingletonImageLoader.get(this)) }.launchIn(scope)
         selected.waitingForOwn.onEach { playbackLog("Selection").i { "default speaker waits for this TV: $it" } }.launchIn(scope)

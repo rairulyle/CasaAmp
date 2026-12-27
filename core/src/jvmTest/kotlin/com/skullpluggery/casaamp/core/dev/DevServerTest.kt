@@ -18,7 +18,6 @@ import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.audio.qualityLineOf
-import com.skullpluggery.casaamp.core.library.AlbumSort
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
@@ -887,7 +886,7 @@ class DevServerTest {
         val artist = library.item(MediaType.ARTIST, summary.itemId, summary.provider)
         val releases = library.artistReleases(artist.itemId, artist.provider, { artist })
         assertEquals(releases.size, releases.map { it.name to it.albumType }.distinct().size)
-        val sections = releaseSections(releases, AlbumSort.NEWEST_FIRST).associate { it.kind to it.items }
+        val sections = releaseSections(releases).associate { it.kind to it.items }
         assertEquals(setOf(ReleaseKind.ALBUM, ReleaseKind.EP, ReleaseKind.SINGLE), sections.keys)
         val spotifyOnly = releases.filter { it.provider == "spotify--dev" }.map { it.name }
         assertEquals(setOf("Lantern Weather", "Quiet Harbour", "Folded Maps", "Weather for Two"), spotifyOnly.toSet())

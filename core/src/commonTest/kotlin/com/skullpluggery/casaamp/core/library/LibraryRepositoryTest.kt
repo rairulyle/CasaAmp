@@ -154,6 +154,12 @@ class LibraryRepositoryTest {
         )
     }
 
+    @Test fun libraryAsksForTheChosenOrder() = runTest {
+        reply("music/tracks/library_items", "[]")
+        repository().library(LibraryKind.TRACKS, 0, 100, SortOrder.ARTIST)
+        assertEquals("track_artist_name", sent.single().second?.get("order_by")?.jsonPrimitive?.content)
+    }
+
     @Test fun libraryCountsItemsItCouldNotDecode() = runTest {
         reply("music/albums/library_items", """[${Fixtures.ALBUM_SUMMARY},{"name":"no id"},42]""")
         val page = repository().library(LibraryKind.ALBUMS, 0, 3)

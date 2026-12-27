@@ -612,6 +612,7 @@ private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Desti
         startMix = { playback.startMix(it.uri) },
         openPage = { openPage(it, onNavigate) },
         toggleLike = playback::toggleLike,
+        toggleDislike = playback::toggleDislike,
         refreshLike = playback::refreshLike,
         playlists = playback.playlists,
         page = page,

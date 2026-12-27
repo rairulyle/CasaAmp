@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.library.KnownLikes
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.canBeLiked
@@ -44,6 +45,7 @@ class MediaActions(
     val startMix: (MediaItem) -> Unit,
     val openPage: (MediaItem) -> Unit,
     val toggleLike: (MediaItem) -> Unit,
+    val toggleDislike: (MediaItem) -> Unit,
     val refreshLike: suspend (MediaItem) -> Unit,
     val playlists: PlaylistChoice,
     val page: MediaItem? = null,
@@ -61,6 +63,9 @@ internal fun shuffleAction(onClick: () -> Unit) = RowAction(Icons.Rounded.Shuffl
 internal fun mixAction(onClick: () -> Unit) = RowAction(Icons.Rounded.AllInclusive, R.string.action_endless_mix, onClick)
 
 private fun likeAction(liked: Boolean, onClick: () -> Unit) = RowAction(likeIcon(liked), likeLabel(liked), onClick, staysOpen = true)
+
+private fun dislikeAction(disliked: Boolean, onClick: () -> Unit) =
+    RowAction(dislikeIcon(disliked), if (disliked) R.string.action_remove_dislike else R.string.action_dislike, onClick, staysOpen = true)
 
 private fun addToPlaylistAction(track: MediaItem, playlists: PlaylistChoice) = RowAction(
     icon = Icons.Rounded.LibraryAdd,
@@ -85,7 +90,7 @@ internal fun pageActions(track: MediaItem, page: MediaItem?, open: (MediaItem) -
 /* In a track's row and in a card's menu. `act` runs what plays or queues, `open` what leaves the page. */
 internal fun actionsFor(
     item: MediaItem,
-    liked: Boolean,
+    likes: KnownLikes,
     actions: MediaActions,
     act: ((MediaItem) -> Unit) -> () -> Unit = { action -> { action(item) } },
     open: (MediaItem) -> Unit = actions.openPage,
@@ -98,7 +103,8 @@ internal fun actionsFor(
         shuffleAction(act(actions.shuffle)).takeIf { queues && !isTrack },
     ) + (if (isTrack) pageActions(item, actions.page, open) else emptyList()) + listOfNotNull(
         mixAction(act(actions.startMix)).takeIf { hasEndlessMix(item.mediaType) },
-        likeAction(liked) { actions.toggleLike(item) }.takeIf { item.canBeLiked },
+        likeAction(likes.isLiked(item)) { actions.toggleLike(item) }.takeIf { item.canBeLiked },
+        dislikeAction(likes.isDisliked(item)) { actions.toggleDislike(item) }.takeIf { item.canBeLiked && likes.canDislike },
         addToPlaylistAction(item, actions.playlists).takeIf { isTrack && item.canBeLiked },
     )
 }
@@ -109,7 +115,7 @@ private val menuIconSize = 18.dp
 @Composable
 internal fun ColumnScope.ItemMenu(item: MediaItem, actions: MediaActions, close: () -> Unit) {
     RefreshLike(item, actions.refreshLike)
-    ActionMenu(actionsFor(item, LocalLikes.current.isLiked(item), actions), close)
+    ActionMenu(actionsFor(item, LocalLikes.current, actions), close)
 }
 
 @Composable

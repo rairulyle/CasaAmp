@@ -87,7 +87,7 @@ fun TrackRow(
         actions = {
             RefreshLike(track, actions.refreshLike)
             RowActions(
-                actions = actionsFor(track, LocalLikes.current.isLiked(track), actions, act, open),
+                actions = actionsFor(track, LocalLikes.current, actions, act, open),
                 firstFocus = firstActionFocus,
                 rowFocus = rowFocus,
             )
@@ -170,7 +170,7 @@ internal val previewTracks = listOf(
 
 internal val previewPlaylists = PlaylistChoice({ emptyList() }) { _, _ -> }
 
-internal val previewMediaActions = MediaActions({}, {}, {}, {}, {}, {}, {}, previewPlaylists)
+internal val previewMediaActions = MediaActions({}, {}, {}, {}, {}, {}, {}, {}, previewPlaylists)
 
 @Preview(device = "id:tv_1080p")
 @Composable

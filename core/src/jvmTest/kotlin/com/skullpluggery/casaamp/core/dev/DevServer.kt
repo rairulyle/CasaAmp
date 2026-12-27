@@ -199,21 +199,21 @@ class DevServer(
 
     private val likes = DevLikes(library, perUser = !is210) { event, user -> tell(event) { user == null || it === user } }
 
-    private fun likedOnly(user: DevUser, args: JsonObject) = likes.of(user).takeIf { args.bool("favorite") == true }
+    private fun likedOnly(user: DevUser, args: JsonObject) = args.bool("favorite")?.let { likes.of(user, it) }
 
     /* These depend on the user who asks too. */
     private val userCommands: Map<String, (DevUser, JsonObject) -> JsonElement?> = mapOf(
         "music/get_library_item" to { _: DevUser, args: JsonObject -> likes.libraryItem(args.text("media_type"), args.text("item_id"), args.provider()) },
         "music/favorites/set_item" to { user, args ->
-            likes.set(user, args.text("item"), liked = args.bool("favorite") == true)
+            likes.set(user, args.text("item"), args.bool("favorite"))
             null
         },
         "music/favorites/add_item" to { user, args ->
-            likes.set(user, args.text("item"), liked = true)
+            likes.set(user, args.text("item"), true)
             null
         },
         "music/favorites/remove_item" to { user, args ->
-            likes.set(user, "$LIBRARY://${args.text("media_type")}/${args.text("library_item_id")}", liked = false)
+            likes.set(user, "$LIBRARY://${args.text("media_type")}/${args.text("library_item_id")}", null)
             null
         },
     ) + libraryKinds.associate { kind ->

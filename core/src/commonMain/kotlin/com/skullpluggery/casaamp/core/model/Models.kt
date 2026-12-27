@@ -100,7 +100,8 @@ data class MediaItem(
     val owner: String = "",
     @SerialName("track_number") val trackNumber: Int = 0,
     @SerialName("disc_number") val discNumber: Int = 0,
-    val favorite: Boolean = false,
+    /* False is a dislike from 2.11, and only "not liked" before. */
+    val favorite: Boolean? = null,
     val available: Boolean = true,
     @SerialName("is_playable") val isPlayable: Boolean = true,
     @SerialName("is_editable") val isEditable: Boolean = false,

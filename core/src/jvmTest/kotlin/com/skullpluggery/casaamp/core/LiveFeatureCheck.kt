@@ -422,7 +422,7 @@ class LiveFeatureCheck : LiveServerTest("casaamp-feature-check", ::readOnly) {
             val stored = read(listOf(Label.LIKES)) { listOf(client.libraryItemOf(track)) }?.single() ?: return@mapNotNull null
             saw(listOf(stored))
             likes.refresh(track)
-            likes.known.value.isLiked(track) to stored.favorite
+            likes.known.value.isLiked(track) to (stored.favorite == true)
         }
         report.line(
             listOf(Label.LIKES),

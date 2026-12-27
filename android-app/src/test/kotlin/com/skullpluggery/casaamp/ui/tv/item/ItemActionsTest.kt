@@ -22,7 +22,7 @@ class ItemActionsTest {
         sort = { _, _ -> },
         showSource = {},
         retry = {},
-        track = MediaActions({}, {}, {}, {}, {}, {}, {}, PlaylistChoice({ null }) { _, _ -> }),
+        track = MediaActions({}, {}, {}, {}, {}, {}, {}, {}, PlaylistChoice({ null }) { _, _ -> }),
     )
 
     @Test fun aPageJustOpenedIgnoresOnlyItsPlayButtons() {

@@ -101,8 +101,7 @@ import com.skullpluggery.casaamp.ui.common.hasFormat
 import com.skullpluggery.casaamp.ui.common.playlistArtOf
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
 import com.skullpluggery.casaamp.ui.common.addToQueueAction
-import com.skullpluggery.casaamp.ui.common.likeIcon
-import com.skullpluggery.casaamp.ui.common.likeLabel
+import com.skullpluggery.casaamp.ui.common.markOf
 import com.skullpluggery.casaamp.ui.common.mixAction
 import com.skullpluggery.casaamp.ui.common.playNextAction
 import com.skullpluggery.casaamp.ui.common.previewItem
@@ -559,14 +558,14 @@ private fun Header(
                     mixAction(actions.startMix).takeIf { hasEndlessMix(header.mediaType) },
                 ).forEach { CasaPill(text = stringResource(it.label), onClick = it.onClick, icon = it.icon) }
                 if (header.canBeLiked) {
-                    val liked = LocalLikes.current.isLiked(header)
+                    val mark = LocalLikes.current.markOf(header)
                     CasaIconButton(
-                        icon = likeIcon(liked),
-                        contentDescription = stringResource(likeLabel(liked)),
+                        icon = mark.icon,
+                        contentDescription = stringResource(mark.label),
                         onClick = actions.toggleLike,
                         size = likeButtonSize,
                         iconSize = likeIconSize,
-                        tint = if (liked) CasaTheme.colors.accent else null,
+                        tint = if (mark.liked) CasaTheme.colors.accent else null,
                     )
                 }
             }

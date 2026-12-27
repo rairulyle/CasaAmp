@@ -83,6 +83,7 @@ import com.skullpluggery.casaamp.core.library.canBeLiked
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
@@ -107,6 +108,7 @@ import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.textOf
+import com.skullpluggery.casaamp.ui.common.PlayingFromLine
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
@@ -231,9 +233,9 @@ fun NowPlayingScreen(
             null -> Unit
         }
     }
-    /* The next track can have no page behind the name that had focus, which then has none to give back. */
+    /* The next track can have no page behind the line or name that had focus, which then has none to give back. */
     val controlFocused = remember { AtomicBoolean() }
-    LaunchedEffect(track?.artistPage != null, track?.albumPage != null) {
+    LaunchedEffect(track?.artistPage != null, track?.albumPage != null, track?.playingFrom?.page != null) {
         withFrameNanos { }
         if (controls.visible && !panelOpen && !controlFocused.get()) firstControlFocus.tryRequestFocus()
     }
@@ -382,6 +384,7 @@ private fun TrackView.CoverLayout() {
                 Modifier.align(Alignment.BottomStart).width(detailsWidth).padding(start = start, bottom = bottom)
             },
         ) {
+            Source(centred)
             Title(centred)
             Quality(centred, below = barFocus.takeIf { seekable })
             Spacer(modifier = Modifier.height(CasaSpace.medium))
@@ -480,6 +483,7 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook) {
         val layout = LocalWindowLayout.current
         val scrolls = layout.columnScrolls
         Column(modifier = if (scrolls) modifier.verticalScroll(rememberScrollState()) else modifier) {
+            if (layout.columnHoldsSource) Source()
             Title(short = layout.columnShort)
             Quality(below = speakerFocus)
             Box(modifier = (if (scrolls) Modifier.height(layout.columnMiddle) else Modifier.weight(1f)).fillMaxWidth()) {
@@ -498,6 +502,20 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook) {
             Playback(aboveBar = speakerFocus)
         }
     }
+}
+
+/* Down goes past the names where neither opens anything: a side button can be nearer than the quality. */
+@Composable
+private fun TrackView.Source(centred: Boolean = false) {
+    val from = track.playingFrom ?: return
+    PlayingFromLine(
+        from = from,
+        onOpenPage = actions.openPage,
+        focusable = controlsVisible,
+        modifier = Modifier
+            .then(if (centred) Modifier else Modifier.offset(x = -TextLinkRoom))
+            .focusProperties { if (track.artistPage == null && track.albumPage == null) down = quality.focus },
+    )
 }
 
 /* The title and the names under it share three lines. The artist and the album stand on one line; when they do not
@@ -749,6 +767,7 @@ private val previewTrack = previewNowPlaying.copy(
     shuffle = true,
     repeat = RepeatMode.ALL,
     imageUrl = "https://music.example.com/cover.png",
+    playingFrom = PlayingFrom("Night Drive", endless = false, page = null),
 )
 
 private val previewQuality = QualityLine(QualityTier.HI_RES, FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 48000), ProviderSource("Qobuz", null))

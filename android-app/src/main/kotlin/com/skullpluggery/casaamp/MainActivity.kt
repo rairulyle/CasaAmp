@@ -4,11 +4,15 @@ import android.Manifest
 import android.app.SearchManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -21,6 +25,7 @@ import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.di.speakerSettings
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
+import com.skullpluggery.casaamp.ui.common.isTelevision
 import com.skullpluggery.casaamp.ui.tv.CasaAmpRoot
 import com.skullpluggery.casaamp.ui.tv.nowplaying.SKIP_SECONDS
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
@@ -61,6 +66,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!isTelevision(packageManager)) drawBehindSystemBars()
         if (savedInstanceState == null) takeSearch(intent)
         setContent { CasaAmpRoot() }
         lifecycleScope.launch {
@@ -69,6 +75,14 @@ class MainActivity : ComponentActivity() {
                 askForNotificationsOnce()
             }
         }
+    }
+
+    /* The keyboard then takes its room from the screen, which keeps the field in view. A TV's keyboard goes on moving the
+       whole window. */
+    private fun drawBehindSystemBars() {
+        val bars = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
 
     override fun onNewIntent(intent: Intent) {

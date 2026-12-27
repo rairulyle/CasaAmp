@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -16,6 +17,9 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,13 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -41,20 +41,23 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.overArtCurrent
-import kotlin.math.roundToInt
 
 private val buttonSize = 52.dp
-private val smallestButton = 40.dp
 private val iconSize = 26.dp
 private val labelMaxWidth = 280.dp
 
 class PlaybackModes(val shuffle: Boolean, val repeat: RepeatMode)
 
+/* How the buttons stand and where their names show: stacked with the names at their left; stacked beside the lyrics,
+   where only the focused button's name shows, on a backing; or in a row, with one line above it for the focused
+   button's name, or the speaker's. */
+enum class SideLabels { Beside, OverLyrics, AboveRow }
+
 @Composable
 fun SideButtons(
     speakerName: String,
     speakerAvailable: Boolean,
-    labelsOverLyrics: Boolean,
+    labels: SideLabels,
     modes: PlaybackModes?,
     lyricsOn: Boolean?,
     sleepTimer: SleepTimer?,
@@ -72,12 +75,14 @@ fun SideButtons(
     onOpenQueue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FittedColumn(spacing = CasaSpace.small, modifier = modifier) {
+    val focusedLabel = remember { mutableStateOf<String?>(null) }
+    val shown = remember(labels) { LabelPlace(labels, focusedLabel) }
+    Arranged(labels, line = focusedLabel.value ?: speakerName, named = focusedLabel.value != null, modifier = modifier) {
         SideButton(
             icon = Icons.Rounded.Speaker,
             label = speakerName,
-            alwaysLabelled = !labelsOverLyrics,
-            backed = labelsOverLyrics,
+            labels = shown,
+            alwaysLabelled = true,
             dimmed = !speakerAvailable,
             onClick = onOpenSpeakers,
             modifier = Modifier.focusRequester(speakerFocus),
@@ -87,8 +92,8 @@ fun SideButtons(
                 icon = Icons.Rounded.Bedtime,
                 label = labelOf(sleepTimer),
                 active = sleepTimer != SleepTimer.Off,
-                alwaysLabelled = sleepTimer != SleepTimer.Off && !labelsOverLyrics,
-                backed = labelsOverLyrics,
+                labels = shown,
+                alwaysLabelled = sleepTimer != SleepTimer.Off,
                 onClick = onCycleSleepTimer,
             )
         }
@@ -97,7 +102,7 @@ fun SideButtons(
                 icon = Icons.Rounded.Lyrics,
                 label = stringResource(if (lyricsOn) R.string.lyrics_on else R.string.lyrics_off),
                 active = lyricsOn,
-                backed = labelsOverLyrics,
+                labels = shown,
                 onClick = onToggleLyrics,
             )
         }
@@ -106,14 +111,14 @@ fun SideButtons(
                 icon = Icons.Rounded.Shuffle,
                 label = stringResource(if (modes.shuffle) R.string.shuffle_on else R.string.shuffle_off),
                 active = modes.shuffle,
-                backed = labelsOverLyrics,
+                labels = shown,
                 onClick = onToggleShuffle,
             )
             SideButton(
                 icon = if (modes.repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                 label = stringResource(modes.repeat.label()),
                 active = modes.repeat == RepeatMode.ALL || modes.repeat == RepeatMode.ONE,
-                backed = labelsOverLyrics,
+                labels = shown,
                 onClick = onCycleRepeat,
             )
         }
@@ -121,7 +126,7 @@ fun SideButtons(
             SideButton(
                 icon = Icons.Rounded.Timeline,
                 label = stringResource(R.string.audio_path_title),
-                backed = labelsOverLyrics,
+                labels = shown,
                 onClick = onOpenAudioPath,
                 modifier = Modifier.focusRequester(pathFocus),
             )
@@ -130,8 +135,8 @@ fun SideButtons(
             SideButton(
                 icon = Icons.AutoMirrored.Rounded.QueueMusic,
                 label = stringResource(R.string.action_queue),
-                alwaysLabelled = !labelsOverLyrics,
-                backed = labelsOverLyrics,
+                labels = shown,
+                alwaysLabelled = true,
                 onClick = onOpenQueue,
                 modifier = Modifier.focusRequester(queueFocus),
             )
@@ -139,39 +144,23 @@ fun SideButtons(
     }
 }
 
-/* Shrinks a stack taller than its space to fit, but never so far that a button is smaller than 40 dp: a
-   smaller one is hard to read from the sofa. */
-internal fun sideButtonsScale(contentHeight: Int, available: Int): Float =
-    if (contentHeight <= available) 1f else (available.toFloat() / contentHeight).coerceAtLeast(smallestButton / buttonSize)
+@Stable
+private class LabelPlace(val place: SideLabels, val focused: MutableState<String?>)
 
-/* Stacks the buttons right-aligned. When the space it gets is short (vinyl mode's right column at a large
-   font scale), the gaps close first, then the whole stack shrinks, so it does not cross the title above or
-   the progress bar below unless that would shrink a button below 40 dp. */
 @Composable
-private fun FittedColumn(spacing: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Layout(content = content, modifier = modifier) { measurables, constraints ->
-        val rows = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)) }
-        val total = rows.sumOf { it.height }
-        val available = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
-        val gaps = (rows.size - 1).coerceAtLeast(0)
-        val gap = if (gaps == 0) 0 else ((available - total) / gaps).coerceIn(0, spacing.roundToPx())
-        val scale = sideButtonsScale(total, available)
-        val width = rows.maxOfOrNull { it.width } ?: 0
-        layout(width, if (scale < 1f) (total * scale).roundToInt() else total + gap * gaps) {
-            var y = 0f
-            rows.forEach { row ->
-                val x = width - row.width
-                if (scale < 1f) {
-                    row.placeWithLayer(x, y.roundToInt()) {
-                        scaleX = scale
-                        scaleY = scale
-                        transformOrigin = TransformOrigin(1f, 0f)
-                    }
-                } else {
-                    row.place(x, y.roundToInt())
-                }
-                y += row.height * scale + gap
-            }
+private fun Arranged(labels: SideLabels, line: String, named: Boolean, modifier: Modifier, buttons: @Composable () -> Unit) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small), horizontalAlignment = Alignment.End) {
+        if (labels == SideLabels.AboveRow) {
+            Text(
+                text = line,
+                style = CasaType.body,
+                color = if (named) CasaTheme.colors.text else CasaTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small / 2)) { buttons() }
+        } else {
+            buttons()
         }
     }
 }
@@ -200,19 +189,30 @@ private fun RepeatMode.label() = when (this) {
 private fun SideButton(
     icon: ImageVector,
     label: String,
+    labels: LabelPlace,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean? = null,
     alwaysLabelled: Boolean = false,
-    backed: Boolean = false,
     dimmed: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
+    if (labels.place == SideLabels.AboveRow) {
+        DisposableEffect(focused, label) {
+            if (focused) labels.focused.value = label
+            onDispose { if (labels.focused.value == label) labels.focused.value = null }
+        }
+    }
     Row(
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (alwaysLabelled || focused) {
+        val labelled = when (labels.place) {
+            SideLabels.Beside -> alwaysLabelled || focused
+            SideLabels.OverLyrics -> focused
+            SideLabels.AboveRow -> false
+        }
+        if (labelled) {
             Text(
                 text = label,
                 style = CasaType.body,
@@ -223,7 +223,7 @@ private fun SideButton(
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = labelMaxWidth).then(if (backed) Modifier.labelBacking() else Modifier),
+                modifier = Modifier.widthIn(max = labelMaxWidth).then(if (labels.place == SideLabels.OverLyrics) Modifier.labelBacking() else Modifier),
             )
         }
         ControlIconButton(

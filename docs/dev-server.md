@@ -168,7 +168,7 @@ adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesRecei
 ```
 
 - `now_playing_look`: how now playing looks, `cover` or `vinyl` (`NowPlayingLook`, see `docs/theming.md`).
-- `reduce_effects`: no motion: the lyrics and the title do not ease, the backdrop, the hero and the cover switch without a crossfade, and the tonearm moves at once.
+- `reduce_effects`: no motion: the lyrics and the title do not ease, the backdrop, the hero and the cover switch without a crossfade, the tonearm moves at once, and the record stands still.
 - `show_lyrics`: the lyrics on now playing, as the lyrics button sets them.
 - `open_now_playing_on_play` and `now_playing_when_idle` (both default true): the "Open now playing when music starts" and "Show now playing after a minute" rows in Settings.
 - `own_player`: the id of a speaker to treat as this device (`--es own_player dev-kitchen`; an empty value clears it). The dev server has no Sendspin, so this is the only way to see this device's own part of the audio path (the Output stage, with the emulator's real output, and its changes) against it. For the dev server only: against a real server this device names itself when its speaker connects.

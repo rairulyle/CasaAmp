@@ -14,6 +14,7 @@ class DevError(val code: Int, details: String) : Exception(details)
 
 private const val SPEAKERS_PROVIDER = "dev_speakers"
 private const val WEB_PROVIDER = "dev_web"
+private const val LIGHTS_PROVIDER = "dev_lights"
 
 private val speakerFeatures = listOf("pause", "seek", "next_previous", "play_media", "set_members", "volume_set", "volume_mute")
 private val webFeatures = speakerFeatures - "set_members"
@@ -26,6 +27,7 @@ internal class Speaker(
     val playerId: String,
     val name: String,
     val provider: String = SPEAKERS_PROVIDER,
+    val type: String = "player",
     val available: Boolean = true,
     val hideInUi: Boolean = false,
     val private: Boolean = false,
@@ -67,6 +69,7 @@ class DevWorld(
         Speaker(GARAGE, "Garage Subwoofer", hideInUi = true, volume = 50),
         Speaker(WEB_PLAYER, "Lobby Web Player", provider = WEB_PROVIDER, hideInUi = true, private = true, features = webFeatures, volume = 100),
         Speaker(SHOWN_WEB_PLAYER, "Study Web Player", provider = WEB_PROVIDER, private = true, features = webFeatures, volume = 60),
+        Speaker(LIGHT, "Alcove Light", provider = LIGHTS_PROVIDER, type = "light", features = listOf("set_members"), volume = 100),
     ).associateBy { it.playerId }
 
     private val queues = speakers.keys.associateWith { Queue(it) }
@@ -485,5 +488,6 @@ class DevWorld(
         const val GARAGE = "dev-garage"
         const val WEB_PLAYER = "dev-web-player"
         const val SHOWN_WEB_PLAYER = "dev-shown-web-player"
+        const val LIGHT = "dev-alcove-light"
     }
 }

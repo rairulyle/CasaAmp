@@ -150,6 +150,21 @@ class SelectedSpeakerTest {
         assertFalse(speaker.speakers.value.last().available)
     }
 
+    @Test fun playersWithoutAudioAreNeitherListedNorSelected() = runTest {
+        fun ofType(type: String) = """{"player_id":"a-$type","name":"A $type","type":"$type"}"""
+        val silent = listOf("light", "display", "visualizer", "controller", "source", "unknown").map(::ofType)
+        val audible = listOf("player", "multi_channel", "stereo_pair", "group").map(::ofType)
+        playersJson = players(*silent.toTypedArray())
+        val withoutSpeakers = stack(MapSettings("selected_player" to "a-light")).speaker
+        assertEquals(emptyList(), withoutSpeakers.speakers.value)
+        assertNull(withoutSpeakers.selected.value)
+
+        playersJson = players(*silent.toTypedArray(), *audible.toTypedArray())
+        val speaker = stack(MapSettings("selected_player" to "a-light")).speaker
+        assertEquals(listOf("a-group", "a-multi_channel", "a-player", "a-stereo_pair"), speaker.speakers.value.map { it.playerId })
+        assertEquals("a-group", speaker.selectedId())
+    }
+
     @Test fun aPrivatePlayerThatIsNotHiddenIsListed() = runTest {
         playersJson = players(Fixtures.PLAYERS.removeSurrounding("[", "]"), STUDIO_PRIVATE_SHOWN)
         val speaker = speaker()

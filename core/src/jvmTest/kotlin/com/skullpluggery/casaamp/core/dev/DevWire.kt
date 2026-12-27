@@ -25,7 +25,7 @@ internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int, canGrou
     return buildJsonObject {
         put("player_id", player.playerId)
         put("provider", player.provider)
-        put("type", "player")
+        put("type", player.type)
         put("name", player.name)
         put("display_name", player.name)
         put("available", player.available)

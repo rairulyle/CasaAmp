@@ -37,6 +37,7 @@ All names are invented.
 | Garage Subwoofer | `hide_in_ui`, so the app does not list it |
 | Lobby Web Player | `private` and `hide_in_ui`, so the app does not list it |
 | Study Web Player | `private` but not hidden, so the app lists it; cannot group with any speaker |
+| Alcove Light | type `light`, not hidden, as Music Assistant 2.11 shows a client without audio; the app does not list it, though it is first by name |
 
 The queues hold library tracks. Tracks are 25 to 40 s long, so track changes can be watched. The one exception is track 16, Bedroom's current item: it is 4 minutes long, with dense synced lyrics, for watching the lyrics scroll.
 

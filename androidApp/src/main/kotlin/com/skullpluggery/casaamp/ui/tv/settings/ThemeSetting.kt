@@ -9,14 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,9 +42,8 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
-import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
+import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
@@ -81,14 +77,20 @@ fun ThemeSetting(
     }
     Column(
         modifier = modifier
-            .background(if (open) CasaTheme.colors.fill else Color.Transparent, CasaTheme.shapes.card)
             .onFocusChanged {
                 if (closesOnFocusChange(hadFocus, it.hasFocus)) onOpenChange(false)
                 hadFocus = it.hasFocus
             }
             .focusGroup(),
     ) {
-        ThemeRow(name = Themes.byId(current).name, open = open, onClick = { onOpenChange(!open) }, focus = rowFocus)
+        SettingRow(
+            icon = Setting.Theme.icon,
+            label = stringResource(R.string.settings_theme),
+            detail = Themes.byId(current).name,
+            onClick = { onOpenChange(!open) },
+            modifier = Modifier.focusRequester(rowFocus),
+            end = { OpensInPlace(open) },
+        )
         if (open) {
             Column(modifier = Modifier.padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
                 themes.forEach { theme ->
@@ -100,32 +102,6 @@ fun ThemeSetting(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ThemeRow(name: String, open: Boolean, onClick: () -> Unit, focus: FocusRequester) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(ExpandableRowHeight).focusRequester(focus),
-        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
-        colors = CasaFocus.colors(container = if (open) Color.Transparent else CasaTheme.colors.fill),
-        border = CasaFocus.border(CasaTheme.shapes.card),
-        scale = CasaFocus.wideScale,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.large),
-            horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(text = stringResource(R.string.settings_theme), style = CasaType.body, modifier = Modifier.weight(1f))
-            Text(text = name, style = CasaType.body, color = CasaTheme.colors.textSecondary, maxLines = 1)
-            Icon(
-                imageVector = if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                contentDescription = null,
-                modifier = Modifier.size(iconSize),
-            )
         }
     }
 }
@@ -173,20 +149,15 @@ private fun ThemeSettingPreview(spec: ThemeSpec, open: Boolean) {
     CasaThemePreview(spec) {
         CasaAmpTheme {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-                ThemeSetting(
-                    themes = Themes.all,
-                    current = spec.id,
-                    onChoose = {},
-                    open = open,
-                    onOpenChange = {},
-                    modifier = Modifier.width(previewWidth),
-                )
+                SettingRowGroup(modifier = Modifier.width(previewWidth)) {
+                    ThemeSetting(themes = Themes.all, current = spec.id, onChoose = {}, open = open, onOpenChange = {})
+                }
             }
         }
     }
 }
 
-private val previewWidth = 640.dp
+private val previewWidth = 536.dp
 
 @Preview(device = "id:tv_1080p")
 @Composable

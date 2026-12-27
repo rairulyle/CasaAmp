@@ -1,0 +1,67 @@
+package com.skullpluggery.casaamp.ui.tv.settings
+
+import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.server.ServerPickerState
+import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.ui.common.EnglishStrings
+import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class SettingsSummaryTest {
+    private val server = ServerInfo(serverId = "test", serverVersion = "2.10.16", schemaVersion = 65, name = "Living Room Server")
+    private val values = SettingsValues(
+        session = SessionState.Ready(server, username = "listener", seq = 1, baseUrl = "https://music.example.com"),
+        displayName = "Quiet Listener",
+        signingOut = false,
+        addressCheck = AddressCheck.Idle,
+        servers = ServerPickerState.Ui(),
+        speakerName = "Den",
+        themes = Themes.all,
+        theme = Themes.dynamic.id,
+        openNowPlayingOnPlay = true,
+        showNowPlayingWhenIdle = false,
+        showLyrics = true,
+        reduceEffects = false,
+        matchOutput = true,
+        autoSignIn = true,
+        appVersion = "0.1.0",
+    )
+
+    private fun SettingsCategory.says(values: SettingsValues) = summary(values, EnglishStrings)
+
+    @Test
+    fun playbackSaysWhetherNowPlayingOpensAndLyricsShow() {
+        assertEquals("Opens now playing · Lyrics on", SettingsCategory.Playback.says(values))
+        assertEquals(
+            "Opens now playing · Lyrics off",
+            SettingsCategory.Playback.says(values.copy(openNowPlayingOnPlay = false, showNowPlayingWhenIdle = true, showLyrics = false)),
+        )
+        assertEquals("Lyrics on", SettingsCategory.Playback.says(values.copy(openNowPlayingOnPlay = false)))
+    }
+
+    @Test
+    fun appearanceNamesTheThemeAndReducedEffects() {
+        assertEquals("Dynamic", SettingsCategory.Appearance.says(values))
+        assertEquals("Vinyl · Effects reduced", SettingsCategory.Appearance.says(values.copy(theme = Themes.vinyl.id, reduceEffects = true)))
+    }
+
+    @Test
+    fun thisDeviceNamesTheSpeaker() {
+        assertEquals("Den", SettingsCategory.ThisDevice.says(values))
+    }
+
+    @Test
+    fun accountNamesThePersonAndTheServer() {
+        assertEquals("Quiet Listener · Living Room Server", SettingsCategory.Account.says(values))
+        assertEquals("listener · Living Room Server", SettingsCategory.Account.says(values.copy(displayName = null)))
+        val connecting = SessionState.Connecting("https://music.example.com", "listener", null)
+        assertEquals("Quiet Listener", SettingsCategory.Account.says(values.copy(session = connecting)))
+    }
+
+    @Test
+    fun aboutSaysTheVersion() {
+        assertEquals("Version 0.1.0", SettingsCategory.About.says(values))
+    }
+}

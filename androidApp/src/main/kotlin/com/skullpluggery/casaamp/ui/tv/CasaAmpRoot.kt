@@ -633,6 +633,7 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
 private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
     val viewModel = koinViewModel<SettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val displayName by viewModel.displayName.collectAsStateWithLifecycle()
     val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
     val addressCheck by viewModel.addressCheck.collectAsStateWithLifecycle()
     val servers by viewModel.servers.collectAsStateWithLifecycle()
@@ -665,6 +666,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
     SettingsScreen(
         values = SettingsValues(
             session = state,
+            displayName = displayName,
             signingOut = signingOut,
             addressCheck = addressCheck,
             servers = servers,

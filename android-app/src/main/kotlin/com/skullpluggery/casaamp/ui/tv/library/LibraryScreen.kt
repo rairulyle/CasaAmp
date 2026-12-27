@@ -338,7 +338,7 @@ private fun TabsAndChips(modifier: Modifier, content: @Composable (tabsModifier:
     }
 }
 
-private class Paging(val more: () -> Unit, val before: () -> Unit, val toTop: () -> Unit)
+internal class Paging(val more: () -> Unit, val before: () -> Unit, val toTop: () -> Unit)
 
 @Composable
 private fun TabContent(
@@ -357,7 +357,7 @@ private fun TabContent(
             if (tab.kind == LibraryKind.TRACKS) {
                 TrackList(tab, baseUrl, paging, onItem, trackActions, sortFocus)
             } else {
-                CardGrid(tab, baseUrl, paging, onItem, tabsFocus, sortFocus)
+                CardGrid(tab.page, tab.openAt, baseUrl, paging, onItem, tabsFocus, sortFocus)
             }
         page.failed -> ScreenMessage(stringResource(R.string.library_failed)) {
             CasaPill(text = stringResource(R.string.action_retry), onClick = onRetryFirstPage)
@@ -399,7 +399,7 @@ private class PagedItems(
     }
 
     /* Where Up goes from the first row there is: to `top` only once that is the list's real first row. */
-    fun above(top: FocusRequester): FocusRequester = when {
+    fun above(top: FocusRequester?): FocusRequester? = when {
         page.start == 0 -> top
         page.failedBefore -> retryBeforeFocus
         else -> FocusRequester.Cancel
@@ -445,13 +445,13 @@ private class PagedItems(
 
 @Composable
 private fun rememberPagedItems(
-    tab: LibraryTab,
+    page: PagedList.State<MediaItem>,
+    openAt: Int,
     visibleKeys: () -> List<Any>,
     lastVisible: () -> Int,
     onItem: (MediaItem) -> Unit,
     paging: Paging,
 ): PagedItems {
-    val page = tab.page
     val memory = rememberFocusMemory()
     val itemFocus = remember { mutableMapOf<String, FocusRequester>() }
     val retryBeforeFocus = remember { FocusRequester() }
@@ -469,7 +469,7 @@ private fun rememberPagedItems(
         snapshotFlow(visibleKeys).first { keys -> keys.any { it in nearStart } }
         paging.before()
     }
-    val restoreKey = memory.savedKey { key -> page.items.any { it.uri == key } } ?: page.items[tab.openAt].uri
+    val restoreKey = memory.savedKey { key -> page.items.any { it.uri == key } } ?: page.items[openAt].uri
     return PagedItems(page, memory, restoreKey, itemFocus, retryBeforeFocus, retryMoreFocus, onItem, paging)
 }
 
@@ -507,18 +507,19 @@ private fun Modifier.groupLeadsUp(to: FocusRequester?): Modifier =
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CardGrid(
-    tab: LibraryTab,
+internal fun CardGrid(
+    page: PagedList.State<MediaItem>,
+    openAt: Int,
     baseUrl: String,
     paging: Paging,
     onItem: (MediaItem) -> Unit,
-    tabsFocus: FocusRequester,
-    sortFocus: FocusRequester,
+    tabsFocus: FocusRequester? = null,
+    sortFocus: FocusRequester? = null,
 ) {
-    val page = tab.page
-    val state = rememberLazyGridState(initialFirstVisibleItemIndex = tab.openAt)
+    val state = rememberLazyGridState(initialFirstVisibleItemIndex = openAt)
     val paged = rememberPagedItems(
-        tab = tab,
+        page = page,
+        openAt = openAt,
         visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } },
         lastVisible = { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 },
         onItem = onItem,
@@ -591,7 +592,8 @@ private fun TrackList(
     val page = tab.page
     val state = rememberLazyListState(initialFirstVisibleItemIndex = tab.openAt)
     val paged = rememberPagedItems(
-        tab = tab,
+        page = page,
+        openAt = tab.openAt,
         visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } },
         lastVisible = { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 },
         onItem = onItem,
@@ -657,7 +659,7 @@ private fun GenreTile(genre: MediaItem, onClick: () -> Unit, modifier: Modifier)
 }
 
 @Composable
-private fun SkeletonGrid(shape: Shape, aspect: Float = 1f, named: Boolean = true) {
+internal fun SkeletonGrid(shape: Shape, aspect: Float = 1f, named: Boolean = true) {
     val pulse by rememberSkeletonPulse()
     Column(
         modifier = Modifier.skeletonOverflow().padding(CasaSpace.control).graphicsLayer {

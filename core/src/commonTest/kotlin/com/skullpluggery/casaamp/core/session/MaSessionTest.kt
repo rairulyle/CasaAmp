@@ -219,6 +219,17 @@ class MaSessionTest {
         advanceTimeBy(60_000); assertEquals(1, server.openCount)
     }
 
+    @Test fun signingInRightAfterASignOutWorks() = runTest {
+        val session = signedInSession(); runCurrent()
+        server.on("auth/logout") { Reply.Ok(null) }
+        session.signOut()
+        assertEquals(SignInResult.Success, session.signIn(OTHER, "dev", "pw"))
+        assertEquals(OTHER, assertIs<SessionState.Ready>(session.state.value).baseUrl)
+        advanceTimeBy(60_000)
+        assertIs<SessionState.Ready>(session.state.value)
+        assertEquals(1, server.openSocketCount)
+    }
+
     @Test fun accessTokenFollowsSignInAndSignOut() = runTest {
         val session = newSession()
         server.acceptLogin(); server.on("auth/logout") { Reply.Ok(null) }; session.start()

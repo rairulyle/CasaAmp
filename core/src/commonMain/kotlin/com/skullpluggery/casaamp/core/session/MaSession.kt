@@ -200,6 +200,7 @@ class MaSession(
     private var addressChange: Job? = null
 
     init {
+        client.guard()
         scope.launch {
             combine(client.state, current, ::Pair).collectLatest { (connection, session) ->
                 if (session?.token != null) follow(connection, session)
@@ -429,6 +430,7 @@ class MaSession(
                 // Before the state: whoever sees Ready may ask for the token at once.
                 current.value = session
                 _state.value = if (granted.authenticated && client.state.value == connection) {
+                    client.clear(connection)
                     SessionState.Ready(connection.server, session.username, connection.seq, session.baseUrl)
                 } else {
                     SessionState.Connecting(session.baseUrl, session.username)
@@ -600,6 +602,7 @@ class MaSession(
     private suspend fun accept(session: StoredSession, learned: StoredSession, connection: ConnectionState.Connected) = lock.withLock {
         if (current.value === session) {
             if (learned != session) save(store.load().updating(session, learned))
+            client.clear(connection)
             _state.value = SessionState.Ready(connection.server, learned.username, connection.seq, learned.baseUrl)
             current.value = learned
         }

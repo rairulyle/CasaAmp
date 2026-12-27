@@ -4,6 +4,7 @@ import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.api.ConnectionState
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.server.ServerAddress
@@ -24,6 +25,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -757,6 +759,23 @@ class MaSessionTest {
         keep(StoredSession(URL, "dev", "tok-1", "srv")); session.start(); runCurrent()
         assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
         assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "srv", HANDED_TOKEN))
+    }
+
+    @Test fun commandsWaitForTheServerToBeCheckedOnAReconnect() = runTest {
+        val client = MaClient(server, backgroundScope)
+        val session = newSession(client)
+        server.acceptLogin(); session.start(); session.signIn(URL, "dev", "pw")
+        server.on("players/cmd/pause") { Reply.Ok(null) }
+        client.call("players/cmd/pause")
+        server.on("auth") { Reply.Silent }
+        server.drop(); advanceTimeBy(1_001); runCurrent()
+        assertIs<ConnectionState.Connected>(client.state.value)
+        assertFailsWith<NotConnectedException> { client.call("players/cmd/pause") }
+        server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        advanceTimeBy(32_000); runCurrent()
+        assertIs<SessionState.Ready>(session.state.value)
+        client.call("players/cmd/pause")
+        assertEquals(2, server.received.count { it["command"]!!.jsonPrimitive.content == "players/cmd/pause" })
     }
 
     @Test fun aServerWithABlankIdCanBeSignedInToAndReconnectedTo() = runTest {

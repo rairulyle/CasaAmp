@@ -23,6 +23,7 @@ import com.skullpluggery.casaamp.core.audio.pathFixesOf
 import com.skullpluggery.casaamp.core.audio.albumQualityOf
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.audio.qualityLineOf
+import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
@@ -1034,14 +1035,14 @@ class DevServerTest {
         val summary = library.library(LibraryKind.ARTISTS, 0, 100).items.single { it.name == "Hollin Vey" }
         val artist = library.item(MediaType.ARTIST, summary.itemId, summary.provider)
         val releases = library.artistReleases(artist.itemId, artist.provider, { artist }).all
-        assertEquals(releases.size, releases.map { it.name to it.albumType }.distinct().size)
+        assertEquals(releases.size, releases.map { Triple(it.name, it.albumType, it.version) }.distinct().size)
         val sections = releaseSections(releases).associate { it.kind to it.items }
         assertEquals(setOf(ReleaseKind.ALBUM, ReleaseKind.EP, ReleaseKind.SINGLE), sections.keys)
         val spotifyOnly = releases.filter { it.provider == "spotify--dev" }.map { it.name }
         assertEquals(setOf("Lantern Weather", "Quiet Harbour", "Folded Maps", "Weather for Two"), spotifyOnly.toSet())
         assertTrue(sections.getValue(ReleaseKind.ALBUM).size >= 10)
         assertTrue(sections.getValue(ReleaseKind.SINGLE).any { it.name == "Weather for Two" })
-        assertEquals("library", releases.single { it.name == "Weather for Two" && it.albumType == "album" }.provider)
+        assertEquals("library", releases.single { it.name == "Weather for Two" && it.albumType == "album" && it.version.isEmpty() }.provider)
         assertEquals("Compass Without a Needle", sections.getValue(ReleaseKind.ALBUM).last().name)
         val notOwned = releases.single { it.name == "Lantern Weather" }
         assertEquals(notOwned.name, library.item(MediaType.ALBUM, notOwned.itemId, notOwned.provider).name)
@@ -1064,9 +1065,29 @@ class DevServerTest {
         assertEquals(listOf("library", "soundcloud", "spotify"), sources.map { it.key })
         val (own, soundcloud, spotify) = sources.map(releases::from)
         assertTrue(own.all { it.provider == "library" })
-        assertEquals(listOf("Kitchen Demos", "Harbour Lights, Rough Mix"), soundcloud.map { it.name })
+        assertEquals(listOf("Kitchen Demos", "Harbour Lights, Rough Mix", "Borrowed Staircase"), soundcloud.map { it.name })
         assertTrue(spotify.all { it.provider == "spotify--dev" } && spotify.any { it.name == "Attic Light" })
         assertEquals("soundcloud--dev", library.albumTracks(soundcloud.first().itemId, "soundcloud--dev").first().provider)
+    }
+
+    @Test
+    fun anAlbumHasItsVersionsAndMoreFromItsArtistOrNeither() = devTest {
+        signIn()
+        val albums = library.library(LibraryKind.ALBUMS, 0, 100).items
+        suspend fun rowsOf(name: String) = albums.single { it.name == name }.let { library.albumRows(library.item(MediaType.ALBUM, it.itemId, it.provider)) }
+
+        val rows = rowsOf("Weather for Two")
+        assertEquals(setOf("" to 2021, "Deluxe Edition" to 2022, "Live in Ostrel" to 2023), rows.versions.map { it.version to it.year }.toSet())
+        assertEquals("Lantern Weather", rows.moreFromArtist.first().name)
+        assertFalse(rows.moreFromArtist.any { it.name == "Weather for Two" })
+        assertEquals(listOf("soundcloud--dev"), rowsOf("Borrowed Staircase").versions.map { it.provider })
+
+        val deluxe = rows.versions.single { it.version == "Deluxe Edition" }
+        val fromDeluxe = library.albumRows(library.item(MediaType.ALBUM, deluxe.itemId, deluxe.provider))
+        assertEquals(1, fromDeluxe.versions.count { it.provider == "library" })
+
+        val alone = library.item(MediaType.ALBUM, "23", "library")
+        assertEquals(AlbumRows(), library.albumRows(alone))
     }
 
     @Test
@@ -1087,7 +1108,7 @@ class DevServerTest {
         val releases = library.artistReleases("sp-artist-2", "spotify--dev", { artist }).all
         assertTrue(releases.any { it.name == "Tram Lines" && it.provider == "library" })
         assertTrue(releases.any { it.name == "Lantern Weather" })
-        assertEquals(releases.size, releases.map { it.name to it.albumType }.distinct().size)
+        assertEquals(releases.size, releases.map { Triple(it.name, it.albumType, it.version) }.distinct().size)
         val other = library.library(LibraryKind.ARTISTS, 0, 100).items.first { it.name != "Hollin Vey" }
         val own = library.artistTopTracks(other.itemId, other.provider)
         assertEquals(ArtistTracksKind.ARTIST, own.kind)
@@ -1162,7 +1183,7 @@ class DevServerTest {
             }
             return releases
         }
-        assertEquals(457, releases("2.11.2").size)
+        assertEquals(459, releases("2.11.2").size)
         assertEquals(100, releases("2.10.16").size)
     }
 

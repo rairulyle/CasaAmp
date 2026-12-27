@@ -261,7 +261,7 @@ private fun JsonObjectBuilder.putIdentity(item: LibraryItem) {
     put("item_id", item.itemId)
     put("provider", item.provider)
     put("name", item.name)
-    put("version", "")
+    put("version", (item as? Album)?.version.orEmpty())
     put("sort_name", item.sortName)
     put("uri", item.uri)
     putJsonArray("external_ids") {}

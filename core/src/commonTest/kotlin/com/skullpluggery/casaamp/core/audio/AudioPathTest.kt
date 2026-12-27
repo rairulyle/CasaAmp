@@ -12,6 +12,7 @@ import com.skullpluggery.casaamp.core.audio.DeductionReason.OUTPUT_RESAMPLED
 import com.skullpluggery.casaamp.core.audio.DeductionReason.PLAYBACK_SPEED
 import com.skullpluggery.casaamp.core.audio.DeductionReason.REDUCED_DEPTH
 import com.skullpluggery.casaamp.core.audio.DeductionReason.RESAMPLED
+import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason as Reason
 import com.skullpluggery.casaamp.core.model.AudioFidelity
 import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.AudioProcessing
@@ -72,6 +73,11 @@ private fun path(stream: StreamDetails, local: LocalStage? = null, speaker: Stri
     audioPathOf(stream, speaker, leader, local, NAMES)!!
 
 private fun AudioPath.reasons() = deductions.map { it.reason }
+
+private fun assertVerdict(verdict: PathVerdict, path: AudioPath, vararg reasons: Reason) {
+    assertEquals(reasons.toList(), path.reasons)
+    assertEquals(verdict, path.verdict)
+}
 
 private fun AudioPath.outputStage() = stages.filterIsInstance<PathStage.Output>().single()
 
@@ -430,5 +436,145 @@ class AudioPathTest {
         val output = path(stream(FLAC_24_44, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(48000, 16, fromDevice = true))).outputStage()
         assertEquals(44100, output.reachingRate)
         assertEquals(24, output.carriedDepth)
+    }
+
+    @Test fun aLosslessPathWithNothingAgainstItIsBitPerfect() {
+        assertEquals(PathVerdict.BIT_PERFECT, path(stream()).verdict)
+        assertEquals(emptyList(), path(stream()).reasons)
+        assertEquals(PathVerdict.BIT_PERFECT, path(stream(), local()).verdict)
+        assertEquals(AudioQuality.LOSSLESS, path(stream()).sourceQuality)
+        val cdIntoUnreportedDepth = local(output = OutputFormat(44100, null, fromDevice = false))
+        assertEquals(PathVerdict.BIT_PERFECT, path(stream(), cdIntoUnreportedDepth).verdict)
+        assertEquals(PathVerdict.BIT_PERFECT, path(stream(delivered = AudioFormat("f32le", 44100, 32)), cdIntoUnreportedDepth).verdict)
+    }
+
+    @Test fun levelChangesAreExcellent() {
+        val gain = Normalization(NormalizationMode.MEASUREMENT_ONLY, appliedGainDb = -5.8)
+        val live = Normalization(NormalizationMode.DYNAMIC, appliedGainDb = null)
+        assertVerdict(PathVerdict.EXCELLENT, path(stream(queue = UNTOUCHED.copy(normalization = gain), bitPerfect = false)), Reason.Normalisation)
+        assertVerdict(PathVerdict.EXCELLENT, path(stream(queue = UNTOUCHED.copy(normalization = live), bitPerfect = false)), Reason.Normalisation)
+        listOf(CrossfadeMode.STANDARD_CROSSFADE, CrossfadeMode.SMART_CROSSFADE).forEach {
+            assertVerdict(PathVerdict.EXCELLENT, path(stream(queue = UNTOUCHED.copy(crossfadeMode = it), bitPerfect = false)), Reason.Crossfade)
+        }
+        assertVerdict(PathVerdict.EXCELLENT, path(stream(), local(volume = 80)), Reason.InAppVolume(80))
+        assertVerdict(PathVerdict.EXCELLENT, path(stream(), local(muted = true)), Reason.Muted)
+    }
+
+    @Test fun aLastStepThatCannotBeConfirmedIsExcellent() {
+        assertVerdict(PathVerdict.EXCELLENT, path(stream(), local(output = null)), Reason.OutputNotDetected)
+        assertVerdict(
+            PathVerdict.EXCELLENT,
+            path(stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(48000, null, fromDevice = false))),
+            Reason.OutputDepthUnreported,
+        )
+        listOf(null, false).forEach { assertVerdict(PathVerdict.EXCELLENT, path(stream(bitPerfect = it)), Reason.ServerUnconfirmed) }
+    }
+
+    @Test fun whatReshapesTheSamplesIsGood() {
+        val hiRes = { delivered: AudioFormat -> path(stream(FLAC_24_96, delivered = delivered, inputQuality = AudioQuality.HI_RES, bitPerfect = false)) }
+        assertVerdict(PathVerdict.GOOD, hiRes(FLAC_24_48), Reason.Resampled(96000, 48000))
+        assertVerdict(PathVerdict.GOOD, hiRes(AudioFormat("flac", 96000, 16)), Reason.ReducedDepth(24, 16))
+        val surround = AudioFormat("flac", 44100, 16, channels = 6)
+        assertVerdict(PathVerdict.GOOD, path(stream(surround, delivered = FLAC_16_44, bitPerfect = false)), Reason.ChannelsChanged(6, 2))
+        val equaliser = DspDetails(DspState.ENABLED, filters = listOf(DspFilter(DspFilterType.PARAMETRIC_EQ)))
+        listOf(equaliser, DspDetails(DspState.ENABLED, outputGain = -1.5)).forEach {
+            assertVerdict(PathVerdict.GOOD, path(stream(dsp = it, bitPerfect = false)), Reason.Dsp)
+        }
+        assertVerdict(PathVerdict.GOOD, path(stream(queue = UNTOUCHED.copy(playbackSpeed = 1.25), bitPerfect = false)), Reason.PlaybackSpeed(1.25))
+        assertVerdict(PathVerdict.GOOD, path(stream(queue = UNTOUCHED.copy(overlayActive = true), bitPerfect = false)), Reason.Overlay)
+    }
+
+    @Test fun anOutputThatReshapesTheSamplesIsGood() {
+        val output = OutputFormat(48000, 16, fromDevice = true)
+        assertVerdict(PathVerdict.GOOD, path(stream(), local(output)), Reason.OutputResampled(44100, 48000))
+        val deep = stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES)
+        assertVerdict(PathVerdict.GOOD, path(deep, local(output)), Reason.OutputReducedDepth(24, 16))
+        val asFloat = stream(FLAC_24_44, delivered = AudioFormat("f32le", 44100, 32), inputQuality = AudioQuality.HI_RES)
+        assertVerdict(PathVerdict.GOOD, path(asFloat, local()), Reason.OutputReducedDepth(24, 16))
+    }
+
+    @Test fun lossyAudioIsFairAndALowBitRateSourceIsPoor() {
+        val mp3 = { rate: Int, quality: AudioQuality -> path(stream(AudioFormat("mp3", 44100, 16, bitRate = rate), FLAC_16_44, quality, bitPerfect = false)) }
+        assertVerdict(PathVerdict.FAIR, mp3(320, AudioQuality.STANDARD), Reason.LossySource(320, PathVerdict.FAIR))
+        assertVerdict(PathVerdict.FAIR, mp3(256, AudioQuality.UNKNOWN), Reason.LossySource(256, PathVerdict.FAIR))
+        assertVerdict(PathVerdict.POOR, mp3(255, AudioQuality.UNKNOWN), Reason.LossySource(255, PathVerdict.POOR))
+        assertVerdict(PathVerdict.POOR, mp3(0, AudioQuality.LOW), Reason.LossySource(null, PathVerdict.POOR))
+        assertVerdict(
+            PathVerdict.FAIR,
+            path(stream(delivered = AudioFormat("aac", 44100, 16, bitRate = 256), outputQuality = AudioQuality.STANDARD, bitPerfect = false)),
+            Reason.LossyDelivery(FormatParts("AAC", lossless = false, sampleRate = 44100, bitRate = 256)),
+        )
+    }
+
+    @Test fun whatLeavesTheSamplesAloneIsNoReason() {
+        val untouched = listOf(
+            stream(queue = UNTOUCHED.copy(normalization = Normalization(NormalizationMode.SOURCE))),
+            stream(queue = UNTOUCHED.copy(crossfadeMode = CrossfadeMode.SOURCE)),
+            stream(queue = UNTOUCHED.copy(playbackSpeed = null)),
+            stream(dsp = DspDetails(DspState.DISABLED, filters = listOf(DspFilter(DspFilterType.PARAMETRIC_EQ)))),
+            stream(dsp = DspDetails(DspState.ENABLED)),
+            stream(dsp = DspDetails(DspState.DISABLED_BY_UNSUPPORTED_GROUP, outputGain = -2.0)),
+            stream(dsp = null),
+        )
+        untouched.forEach { assertEquals(PathVerdict.BIT_PERFECT, path(it).verdict) }
+    }
+
+    @Test fun theWorstReasonDecidesHoweverManyThereAre() {
+        val levels = listOf(Reason.Normalisation, Reason.Crossfade, Reason.InAppVolume(10), Reason.Muted, Reason.OutputNotDetected)
+        assertEquals(PathVerdict.BIT_PERFECT, verdictOf(emptyList()))
+        assertEquals(PathVerdict.EXCELLENT, verdictOf(levels))
+        assertEquals(PathVerdict.GOOD, verdictOf(levels + Reason.Dsp + Reason.Resampled(96000, 48000)))
+        assertEquals(PathVerdict.FAIR, verdictOf(levels + Reason.Dsp + Reason.LossySource(320, PathVerdict.FAIR)))
+        assertEquals(PathVerdict.POOR, verdictOf(listOf(Reason.LossySource(96, PathVerdict.POOR)) + levels))
+    }
+
+    @Test fun theReasonsComeMostSignificantFirstThenInTheOrderOfThePath() {
+        val busy = UNTOUCHED.copy(
+            normalization = Normalization(NormalizationMode.FIXED_GAIN, appliedGainDb = 3.0),
+            crossfadeMode = CrossfadeMode.STANDARD_CROSSFADE,
+            playbackSpeed = 1.5,
+        )
+        val path = path(
+            stream(
+                AudioFormat("mp3", 48000, 16, bitRate = 96),
+                delivered = FLAC_16_44,
+                inputQuality = AudioQuality.LOW,
+                bitPerfect = false,
+                queue = busy,
+                dsp = DspDetails(DspState.ENABLED, inputGain = 2.0),
+            ),
+            local(output = OutputFormat(48000, 16, fromDevice = false), volume = 40),
+        )
+        assertVerdict(
+            PathVerdict.POOR,
+            path,
+            Reason.LossySource(96, PathVerdict.POOR),
+            Reason.Resampled(48000, 44100),
+            Reason.Dsp,
+            Reason.PlaybackSpeed(1.5),
+            Reason.OutputResampled(44100, 48000),
+            Reason.Normalisation,
+            Reason.Crossfade,
+            Reason.InAppVolume(40),
+        )
+    }
+
+    @Test fun aPathThatCannotBeJudgedHasNoVerdictAndNoReasons() {
+        val dtsHd = AudioFormat("dtshd", 48000, 24)
+        val unjudged = listOf(
+            stream(withChain = false),
+            stream(playerIds = listOf("patio")),
+            stream(delivered = null),
+            stream(delivered = AudioFormat("?", 44100, 16)),
+            stream(source = null),
+            stream(AudioFormat("mp3", 44100, 16, bitRate = 0), delivered = FLAC_16_44, inputQuality = AudioQuality.UNKNOWN),
+            stream(queue = null),
+            stream(dtsHd, delivered = FLAC_24_48, inputQuality = AudioQuality.UNKNOWN),
+            stream(FLAC_24_48, delivered = dtsHd),
+        )
+        unjudged.map { path(it, local(volume = 50)) }.forEach {
+            assertNull(it.verdict)
+            assertEquals(emptyList(), it.reasons)
+        }
     }
 }

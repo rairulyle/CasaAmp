@@ -177,7 +177,7 @@ internal fun queueJson(queue: Queue, owner: Speaker, processing: Processing): Js
         put("state", queue.state.wire)
         put("current_item", current?.let { itemJson(queue.queueId, it, queue.currentIndex!!, outputPlayerIds(owner), processing) } ?: JsonNull)
         put("next_item", next?.let { itemJson(queue.queueId, it, nextIndex) } ?: JsonNull)
-        putJsonArray("sources") {}
+        putJsonArray("sources") { queue.sources.forEach { add(mappingJson(it)) } }
         put("flow_mode", false)
         put("resume_pos", 0)
         put("is_dynamic", queue.dynamic)

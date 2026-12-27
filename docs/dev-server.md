@@ -33,7 +33,7 @@ All names are invented.
 
 | Speaker | State |
 |---|---|
-| Living Room | playing item 4 of 14; can group with Kitchen and Bedroom |
+| Living Room | playing item 4 of 14, from the first album; can group with Kitchen and Bedroom |
 | Kitchen | idle, empty queue (or the big queue); can group with Living Room and Bedroom |
 | Bedroom | paused at 12 s in item 2 of 6, Autoplay on and the last 2 items added by it; can group with Living Room and Kitchen |
 | Office | unavailable |
@@ -42,7 +42,7 @@ All names are invented.
 | Study Web Player | `private` but not hidden, so the app lists it; cannot group with any speaker |
 | Alcove Light | type `light`, not hidden, as Music Assistant 2.11 shows a client without audio; the app does not list it, though it is first by name |
 
-The queues hold library tracks. Tracks are 25 to 40 s long, so track changes can be watched. The one exception is track 16, Bedroom's current item: it is 4 minutes long, with dense synced lyrics, for watching the lyrics scroll.
+The queues hold library tracks. As on the real server, a queue's `sources` name the artists, albums, playlists and endless mixes that were played or added to it; Bedroom and the big queue start without any, for checks of a server that names none. Tracks are 25 to 40 s long, so track changes can be watched. The one exception is track 16, Bedroom's current item: it is 4 minutes long, with dense synced lyrics, for watching the lyrics scroll.
 
 ### The library
 

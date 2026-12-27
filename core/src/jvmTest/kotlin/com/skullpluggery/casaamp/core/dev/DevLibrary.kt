@@ -97,8 +97,8 @@ internal class Radio(itemId: String, name: String, art: Art?) : Playable(itemId,
     override val format: Format = radioFormat
 }
 
-internal class Playlist(itemId: String, name: String, art: Art?, tracks: List<Track>, val editable: Boolean = true) :
-    LibraryItem(itemId, name, "playlist", art) {
+internal class Playlist(itemId: String, name: String, art: Art?, tracks: List<Track>, val editable: Boolean = true, provider: String = LIBRARY) :
+    LibraryItem(itemId, name, "playlist", art, provider) {
     val tracks: MutableList<Track> = CopyOnWriteArrayList(tracks)
 }
 
@@ -235,6 +235,7 @@ private val podcast = Podcast("1", "The Kettle Hour Podcast")
 internal const val ENDLESS_MIX = "radio_playlist://playlist/"
 private const val ENDLESS_MIX_OWN = 5
 private const val ENDLESS_MIX_SIMILAR = 20
+private val sourceTypes = setOf("artist", "album", "playlist")
 private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
 
 class DevLibrary(big: Boolean = false) {
@@ -537,6 +538,15 @@ class DevLibrary(big: Boolean = false) {
         val order = Random(seed.hashCode())
         val own = resolve(seed).shuffled(order).take(ENDLESS_MIX_OWN)
         return own + tracks.filter { it !in own }.shuffled(order).take(ENDLESS_MIX_SIMILAR)
+    }
+
+    /* As the real server's `sources`: only what holds other items, and a mix under the name and id its provider makes up. */
+    internal fun sourceOf(uri: String): LibraryItem? {
+        val seed = uri.removePrefix(ENDLESS_MIX)
+        val (provider, mediaType, itemId) = partsOf(seed)
+        if (seed == uri && mediaType !in sourceTypes) return null
+        val item = find("${mediaType}s", itemId, provider)
+        return if (seed == uri) item else Playlist(seed, "${item.name} Endless Mix", item.art, emptyList(), editable = false, provider = ENDLESS_MIX.substringBefore("://"))
     }
 
     internal fun resolve(uri: String): List<Playable> {

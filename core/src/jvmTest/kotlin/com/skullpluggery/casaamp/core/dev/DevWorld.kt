@@ -57,6 +57,7 @@ internal class Speaker(
 }
 
 internal class Queue(val queueId: String, val items: MutableList<Item> = mutableListOf()) {
+    val sources = mutableListOf<LibraryItem>()
     var currentIndex: Int? = null
     var state = State.IDLE
     var elapsed = 0.0
@@ -111,6 +112,7 @@ class DevWorld(
         val started = now()
         queues.getValue(LIVING_ROOM).apply {
             items += library.tracks.take(14).map(::newItem)
+            sources += library.tracks.first().album
             currentIndex = 3
             state = State.PLAYING
             lastUpdated = started
@@ -162,6 +164,8 @@ class DevWorld(
             chosen < 0 -> listed.shuffled(Random(listed.size))
             else -> listOf(listed[chosen]) + listed.filterIndexed { i, _ -> i != chosen }.shuffled(Random(listed.size))
         }
+        if (option != "add" && option != "next") queue.sources.clear()
+        queue.sources += uris.mapNotNull(library::sourceOf).filter { added -> queue.sources.none { it.uri == added.uri } }
         val start = if (shuffles) 0 else chosen.coerceAtLeast(0)
         val items = playables.map(::newItem)
         val afterCurrent = (queue.currentIndex ?: -1) + 1
@@ -470,6 +474,8 @@ class DevWorld(
         val at = now()
         target.items.clear()
         target.items += source.items
+        target.sources.clear()
+        target.sources += source.sources
         target.currentIndex = source.currentIndex
         target.elapsed = source.position(at)
         target.lastUpdated = at
@@ -647,6 +653,7 @@ class DevWorld(
 
     private fun clear(queue: Queue) {
         queue.items.clear()
+        queue.sources.clear()
         queue.currentIndex = null
         queue.state = State.IDLE
         queue.elapsed = 0.0

@@ -1,7 +1,10 @@
 package com.skullpluggery.casaamp.playback
 
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import com.skullpluggery.casaamp.core.audio.OutputDevice
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.OutputRoute
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -43,6 +46,29 @@ class OutputDetectorTest {
         assertNull(outputFormatOf(null, hdmi))
         assertNull(outputFormatOf("", hdmi))
         assertNull(outputFormatOf("0", hdmi))
+    }
+
+    private fun device(name: String? = "AV Receiver", type: Int = AudioDeviceInfo.TYPE_HDMI, rates: IntArray = intArrayOf(), encodings: IntArray = hdmi) =
+        outputDeviceOf(name, type, rates, encodings, model = "TV Box")
+
+    @Test
+    fun theDeviceIsWhatAndroidSaysOfIt() {
+        val rates = intArrayOf(192_000, 44_100, 48_000)
+        assertEquals(OutputDevice("AV Receiver", OutputRoute.HDMI, 192_000, 24), device(rates = rates, encodings = hdmi + AudioFormat.ENCODING_PCM_24BIT_PACKED))
+        assertEquals(OutputDevice("AV Receiver", OutputRoute.HDMI, null, 16), device())
+        assertEquals(OutputRoute.HDMI_EARC, device(type = AudioDeviceInfo.TYPE_HDMI_EARC).route)
+        assertNull(device(type = AudioDeviceInfo.TYPE_BUS).route)
+    }
+
+    @Test
+    fun aDeviceThatOnlyCarriesThisOnesModelHasNoName() {
+        listOf("TV Box", " ", null).forEach { assertNull(device(name = it).name) }
+    }
+
+    @Test
+    fun theDepthADeviceTakesIsLeftOutWhenItIsNotSaid() {
+        assertNull(device(encodings = intArrayOf()).maxBitDepth)
+        assertNull(device(encodings = hdmi + AudioFormat.ENCODING_PCM_FLOAT).maxBitDepth)
     }
 
     @Test

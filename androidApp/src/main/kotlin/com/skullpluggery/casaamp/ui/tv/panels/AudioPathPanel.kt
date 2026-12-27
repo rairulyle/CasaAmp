@@ -57,7 +57,9 @@ import com.skullpluggery.casaamp.core.audio.AudioPath
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.MAX_STARS
 import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
+import com.skullpluggery.casaamp.core.audio.OutputDevice
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.OutputRoute
 import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.audio.audioPathOf
@@ -71,6 +73,8 @@ import com.skullpluggery.casaamp.core.model.DspState
 import com.skullpluggery.casaamp.core.model.Normalization
 import com.skullpluggery.casaamp.core.model.NormalizationMode
 import com.skullpluggery.casaamp.core.model.OutputDetails
+import com.skullpluggery.casaamp.core.model.OutputProtocol
+import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.QueueProcessing
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
@@ -375,6 +379,10 @@ private fun previewStream(
 
 private val cd = AudioFormat("flac", 44100, 16)
 
+private val previewReceiver = OutputDevice("AV Receiver", OutputRoute.HDMI, maxSampleRate = 192000, maxBitDepth = 24)
+
+private val previewSpeaker = Player("living", name = "Living Room", outputProtocols = listOf(OutputProtocol("a", "AirPlay")), activeOutputProtocol = "a")
+
 private val previewFixes = mapOf<NotBitPerfectReason, PathFix>(
     NotBitPerfectReason.Normalisation to PathFix.Server(ServerSetting.NORMALISATION, "living", "Living Room", allowed = true),
 )
@@ -396,7 +404,7 @@ private fun AudioPathPreview(path: AudioPath?) {
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun AudioPathBitPerfectPreview() = AudioPathPreview(
-    audioPathOf(previewStream(cd), "living", "living", previewDevice(OutputFormat(44100, 16, fromDevice = true)), previewNames),
+    audioPathOf(previewStream(cd), "living", "living", previewDevice(OutputFormat(44100, 16, fromDevice = true, previewReceiver)), previewNames),
 )
 
 @Preview(device = "id:tv_1080p")
@@ -414,6 +422,7 @@ private fun AudioPathGoodPreview() = AudioPathPreview(
         "living",
         null,
         previewNames,
+        previewSpeaker,
     ),
 )
 

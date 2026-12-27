@@ -57,7 +57,7 @@ class AudioPathViewModel(
             AudioView()
         } else {
             val shown = local.takeIf { own }
-            val path = audioPathOf(playing.details, playing.speakerId, playing.leaderId, shown, names)
+            val path = audioPathOf(playing.details, playing.speakerId, playing.leaderId, shown, names, inputs.players.firstOrNull { it.playerId == playing.speakerId })
             AudioView(
                 qualityLineOf(playing.details, playing.speakerId, playing.leaderId, shown, names),
                 path,

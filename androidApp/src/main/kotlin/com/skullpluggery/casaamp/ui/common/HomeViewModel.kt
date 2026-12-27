@@ -47,7 +47,7 @@ class HomeViewModel(
     layoutChanges: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
     constructor(library: LibraryRepository, session: MaSession) :
-        this(library::homeRows, library::rowItems, session.state, library.homeLayoutChanges)
+        this(library.homeRowsReader(), library::rowItems, session.state, library.homeLayoutChanges)
 
     private val shelves = MutableStateFlow<Loadable<List<HomeShelf>>>(Loadable.Loading)
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -66,8 +66,18 @@ class HomeViewModel(
         retries.tryEmit(Unit)
     }
 
-    /* A changed layout moves the shelves and loads only those that were not there. */
-    private suspend fun load(reload: Reload) = coroutineScope {
+    /* False while a load runs, and after one that another cut short. */
+    private var settled = false
+
+    /* A changed layout moves the shelves and loads only those that were not there, unless it cut a load short. */
+    private suspend fun load(reload: Reload) {
+        val onlyNew = reload == Reload.Layout && settled
+        settled = false
+        load(reload, onlyNew)
+        settled = true
+    }
+
+    private suspend fun load(reload: Reload, onlyNew: Boolean) = coroutineScope {
         val keepShown = reload != Reload.Retry
         if (!keepShown) shelves.value = Loadable.Loading
         val rows = attempt { loadRows() }
@@ -77,7 +87,7 @@ class HomeViewModel(
         }
         val shown = (shelves.value as? Loadable.Ready)?.value.orEmpty().associate { it.row to it.items }
         shelves.value = Loadable.Ready(rows.map { HomeShelf(it, shown[it] ?: Loadable.Loading) })
-        rows.filter { reload != Reload.Layout || shown[it] !is Loadable.Ready }.forEach { row ->
+        rows.filter { !onlyNew || shown[it] !is Loadable.Ready }.forEach { row ->
             launch {
                 val items = attempt { loadItems(row) }
                 val result = items?.let { Loadable.Ready(it) } ?: Loadable.Failed

@@ -69,7 +69,7 @@ class LibraryRepositoryTest {
 
     @Test fun homeRowsLeaveOutRowsThatAreOffByDefault() = runTest {
         reply("music/recommendations", Fixtures.RECOMMENDATIONS)
-        val rows = repository().homeRows()
+        val rows = repository().homeRowsReader()()
         assertEquals(
             listOf(
                 HomeRow("recently_played", "recommendations", "Recently played", null),
@@ -83,7 +83,7 @@ class LibraryRepositoryTest {
     private suspend fun TestScope.homeIds(discoverRows: String): List<String> {
         reply("music/recommendations", Fixtures.RECOMMENDATIONS)
         reply("auth/me", """{"user_id":"u","username":"dev","preferences":{"theme":"dark","discover.rows":$discoverRows}}""")
-        return repository().homeRows().map { it.itemId }
+        return repository().homeRowsReader()().map { it.itemId }
     }
 
     @Test fun homeRowsFollowTheUsersDiscoverLayout() = runTest {
@@ -93,6 +93,27 @@ class LibraryRepositoryTest {
         )
         assertEquals(listOf("made_for_you", "forgotten_albums"), rows)
         assertEquals(listOf("auth/me", "music/recommendations"), sent.map { it.first }.sorted())
+    }
+
+    @Test fun aLayoutThatCannotBeReadAgainStands() = runTest {
+        reply("music/recommendations", Fixtures.RECOMMENDATIONS)
+        reply("auth/me", """{"preferences":{"discover.rows":{"hidden":["recommendations://recently_played"]}}}""")
+        val repository = repository()
+        val read = repository.homeRowsReader()
+        assertEquals(listOf("made_for_you"), read().map { it.itemId })
+        answer("auth/me") { Reply.Fail(999, "busy") }
+        assertEquals(listOf("made_for_you"), read().map { it.itemId })
+        assertEquals(2, repository.homeRowsReader()().size, "another user's layout is not this one's")
+    }
+
+    @Test fun theLayoutOfAnOlderWebAppCounts() = runTest {
+        reply("music/recommendations", Fixtures.RECOMMENDATIONS)
+        reply(
+            "auth/me",
+            """{"preferences":{"discoverRowSettings":{"recommendations://recently_played":{"position":4,"enabled":true},""" +
+                """"spotify--abc://made_for_you":{"position":1,"enabled":true},"recommendations://gone":{"position":0,"enabled":false},"bad":7}}}""",
+        )
+        assertEquals(listOf("made_for_you", "recently_played"), repository().homeRowsReader()().map { it.itemId })
     }
 
     @Test fun anUnreadableDiscoverLayoutLeavesHomeAsItIs() = runTest {
@@ -450,7 +471,7 @@ class LibraryRepositoryTest {
         val repository = repository()
         val counter = decoding!!
         val calls = listOf<suspend () -> Unit>(
-            { repository.homeRows() },
+            { repository.homeRowsReader()() },
             { repository.library(LibraryKind.ALBUMS, 0, 100) },
             { repository.item(MediaType.ALBUM, "21", "library") },
             { repository.albumTracks("21", "library") },

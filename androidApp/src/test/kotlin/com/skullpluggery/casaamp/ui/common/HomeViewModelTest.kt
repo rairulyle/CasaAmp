@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -64,8 +65,25 @@ class HomeViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
+    private val layoutChanges = MutableSharedFlow<Unit>()
+
     private fun TestScope.viewModel() =
-        HomeViewModel(library::homeRows, library::rowItems, session).also { runCurrent() }
+        HomeViewModel(library::homeRows, library::rowItems, session, layoutChanges).also { runCurrent() }
+
+    @Test
+    fun aChangedLayoutLoadsOnlyTheRowsThatWereNotThere() = runTest(dispatcher) {
+        library.rows = { listOf(played) }
+        val viewModel = viewModel()
+        library.rows = { listOf(added, played) }
+        library.items[played] = { listOf(album("other")) }
+        layoutChanges.emit(Unit)
+        runCurrent()
+
+        assertEquals(
+            Loadable.Ready(listOf(HomeShelf(added, Loadable.Ready(listOf(album("b1")))), HomeShelf(played, Loadable.Ready(listOf(album("a1")))))),
+            viewModel.rows.value,
+        )
+    }
 
     @Test
     fun rowsLoadIndependently() = runTest(dispatcher) {

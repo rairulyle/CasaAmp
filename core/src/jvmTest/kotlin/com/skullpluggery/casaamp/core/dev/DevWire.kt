@@ -385,13 +385,15 @@ internal fun dateAdded(item: LibraryItem): String {
     return "${day}T09:30:00+00:00"
 }
 
+internal fun rowUri(itemId: String) = "library://folder/$itemId"
+
 internal fun rowJson(row: Row) = buildJsonObject {
     put("item_id", row.itemId)
     put("provider", RECOMMENDATIONS)
     put("name", row.name)
     put("version", "")
     put("sort_name", row.name.lowercase())
-    put("uri", "$RECOMMENDATIONS://${row.itemId}")
+    put("uri", rowUri(row.itemId))
     putJsonArray("external_ids") {}
     put("is_playable", false)
     put("media_type", "folder")

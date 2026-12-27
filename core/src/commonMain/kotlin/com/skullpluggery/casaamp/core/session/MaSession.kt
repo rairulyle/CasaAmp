@@ -150,7 +150,7 @@ private fun userOf(json: JsonObject) = User(json.text("username"), json.text("di
 
 private fun JsonElement?.user(): User? = ((this as? JsonObject)?.get("user") as? JsonObject)?.let(::userOf)
 
-private class Accepted(val connection: ConnectionState.Connected, val user: User?)
+private class Accepted(val server: ServerInfo, val user: User?)
 
 private class ChangeAddressFailure(val error: ChangeAddressError) : Exception()
 
@@ -190,17 +190,13 @@ class MaSession(
     private val lock = Mutex()
     private val busy = Mutex()
 
-    /* While a new address is checked, the session keeps showing the old server and nothing but
-       the check talks to the new one: its token goes out only once, in the check's own `auth`. */
-    private val checkingAddress = MutableStateFlow(false)
-
     /* The running address change; set under `lock` together with taking `busy`, so a sign-out always finds it. */
     private var addressChange: Job? = null
 
     init {
         scope.launch {
-            combine(client.state, current, checkingAddress, ::Triple).collectLatest { (connection, session, checking) ->
-                if (!checking && session?.token != null) follow(connection, session)
+            combine(client.state, current, ::Pair).collectLatest { (connection, session) ->
+                if (session?.token != null) follow(connection, session)
             }
         }
     }
@@ -288,9 +284,9 @@ class MaSession(
     }
 
     /* Removes the account in use. A sign-out never waits for a sign-in, but it ends a running address change first,
-       so the change reverts to the old server and the logout revokes the token where it is valid. With the change
-       ended another account can be switched to before the logout is sent: that session is then left alone, and the
-       token is revoked on a connection of its own. */
+       so the logout revokes the token at the address the session is left with. With the change ended another account
+       can be switched to before the logout is sent: that session is then left alone, and the token is revoked on a
+       connection of its own. */
     suspend fun signOut() {
         val account = current.value ?: return lock.withLock { endSession(store.load().prefill) }
         interrupting { change ->
@@ -326,8 +322,10 @@ class MaSession(
 
     /* The connection `account` is signed in on, once it is; null when another account took its place. */
     private suspend fun connectionOf(account: StoredSession): ConnectionState.Connected? =
-        combine(state, client.state, current) { session, connection, _ -> session to connection }
-            .first { (session, connection) -> !isInUse(account) || isReadyOn(session, connection) }
+        combine(state, client.state, current, ::Triple)
+            .first { (state, connection, session) ->
+                !isInUse(account) || (isReadyOn(state, connection) && state.baseUrl == session?.baseUrl)
+            }
             .let { (_, connection) -> (connection as? ConnectionState.Connected)?.takeIf { isInUse(account) } }
 
     private fun isReadyOn(session: SessionState, connection: ConnectionState) =
@@ -508,44 +506,33 @@ class MaSession(
 
     private suspend fun abandon() = withContext(NonCancellable) { lock.withLock { client.disconnect() } }
 
+    /* The new address is tried on a connection of its own, so the session keeps the old one, and commands never reach a
+       server that has not been checked; only an address whose server accepted the token becomes the session's. */
     private suspend fun switchTo(address: ServerAddress, session: StoredSession): ChangeAddressResult {
-        val previous = checkNotNull(ServerAddress.parse(session.baseUrl))
-        val started = lock.withLock {
-            (current.value === session).also { signedIn ->
-                if (signedIn) {
-                    checkingAddress.value = true
-                    client.connect(address)
-                }
-            }
-        }
-        if (!started) return failed(ChangeAddressError.NOT_SIGNED_IN)
         val accepted = try {
-            withTimeoutOrNull(connectTimeout) { tryAddress(address, checkNotNull(session.token), session.serverId) }
-                ?: throw ChangeAddressFailure(ChangeAddressError.UNREACHABLE)
+            withTimeoutOrNull(connectTimeout) {
+                client.withSecondClient { second -> tryAddress(second, address, checkNotNull(session.token), session.serverId) }
+            } ?: return failed(ChangeAddressError.UNREACHABLE)
         } catch (e: ChangeAddressFailure) {
-            return revert(session, previous, e.error)
-        } catch (e: Throwable) {
-            revert(session, previous, ChangeAddressError.UNREACHABLE)
-            throw e
+            return failed(e.error)
         }
-        return withContext(NonCancellable) {
-            lock.withLock {
-                val signedIn = current.value === session
-                if (signedIn) {
-                    val connection = accepted.connection
-                    val moved = session.copy(baseUrl = address.baseUrl).learned(accepted.user, connection.server)
-                    save(store.load().updating(session, moved))
-                    current.value = moved
-                    _state.value = SessionState.Ready(connection.server, moved.username, connection.seq, moved.baseUrl)
-                }
-                checkingAddress.value = false
-                if (signedIn) ChangeAddressResult.Success else failed(ChangeAddressError.NOT_SIGNED_IN)
+        val moved = lock.withLock {
+            val running = current.value?.takeIf { isInUse(session) } ?: return failed(ChangeAddressError.NOT_SIGNED_IN)
+            running.copy(baseUrl = address.baseUrl).learned(accepted.user, accepted.server).also {
+                save(store.load().updating(running, it))
+                current.value = it
+                client.connect(address)
             }
         }
+        withTimeoutOrNull(readyTimeout) {
+            state.first { it is SessionState.SignedOut || (it is SessionState.Ready && it.baseUrl == moved.baseUrl) }
+        }
+        return ChangeAddressResult.Success
     }
 
-    private suspend fun tryAddress(address: ServerAddress, token: String, serverId: String?): Accepted {
-        val connected = client.state.filterIsInstance<ConnectionState.Connected>().first { it.baseUrl == address.baseUrl }
+    private suspend fun tryAddress(client: MaClient, address: ServerAddress, token: String, serverId: String?): Accepted {
+        client.connect(address)
+        val connected = client.state.filterIsInstance<ConnectionState.Connected>().first()
         if (!isServerSupported(connected.server)) throw ChangeAddressFailure(ChangeAddressError.SERVER_TOO_OLD)
         if (!isServer(serverId, connected.server)) throw ChangeAddressFailure(ChangeAddressError.DIFFERENT_SERVER)
         val reply = try {
@@ -555,18 +542,8 @@ class MaSession(
         } catch (_: NotConnectedException) {
             throw ChangeAddressFailure(ChangeAddressError.UNREACHABLE)
         }
-        return Accepted(connected, reply.user())
+        return Accepted(connected.server, reply.user())
     }
-
-    private suspend fun revert(session: StoredSession, previous: ServerAddress, error: ChangeAddressError) =
-        withContext(NonCancellable) {
-            lock.withLock {
-                val signedIn = current.value === session
-                if (signedIn) client.connect(previous)
-                checkingAddress.value = false
-                failed(if (signedIn) error else ChangeAddressError.NOT_SIGNED_IN)
-            }
-        }
 
     private fun authArgs(token: String?) = buildJsonObject {
         put("token", token)

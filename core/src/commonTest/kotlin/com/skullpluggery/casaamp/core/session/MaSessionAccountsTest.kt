@@ -258,7 +258,7 @@ class MaSessionAccountsTest {
             session.signOut()
         }
         session.changeAddress(OTHER); runCurrent()
-        assertEquals(listOf("auth", "auth/logout"), commandsAt(OTHER_WS))
+        assertEquals(listOf("auth", "auth", "auth/logout"), commandsAt(OTHER_WS))
         assertEquals(emptyList(), store.load().accounts)
         assertIs<SessionState.SignedOut>(session.state.value)
     }

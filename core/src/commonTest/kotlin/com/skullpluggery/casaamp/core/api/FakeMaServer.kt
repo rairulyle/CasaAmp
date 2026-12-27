@@ -50,6 +50,8 @@ class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
         current?.frames?.close()
     }
 
+    fun dropAt(url: String) = sockets.filter { it.url == url }.forEach { it.frames.close() }
+
     fun drop(cause: CancellationException) {
         current?.frames?.cancel(cause)
     }
@@ -65,7 +67,7 @@ class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
         }
     }
 
-    private inner class FakeSocket(private val url: String) : MaSocket {
+    private inner class FakeSocket(val url: String) : MaSocket {
         val frames = Channel<String>(Channel.UNLIMITED)
         var closed = false
         override val incoming: Flow<String> = frames.receiveAsFlow()

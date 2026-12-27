@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,7 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -59,6 +62,8 @@ import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SearchAnswer
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
+import com.skullpluggery.casaamp.ui.common.VoiceButton
+import com.skullpluggery.casaamp.ui.common.VoiceInput
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.bottomCut
@@ -69,7 +74,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.launch
 
-private val fieldMaxWidth = 720.dp
+private val fieldMaxWidth = 704.dp
 private val recentMaxWidth = 360.dp
 private val searchCardWidth = 116.dp
 private val shelfSpacing = CasaSpace.small
@@ -99,8 +104,9 @@ fun SearchScreen(
     shown: SearchAnswer?,
     recent: List<String>,
     baseUrl: String,
+    voice: VoiceInput,
     onItem: (MediaItem) -> Unit,
-    onRecent: (String) -> Unit,
+    onSearchFor: (String) -> Unit,
     onClearRecent: () -> Unit,
     onSearchNow: () -> Unit,
     onRetry: () -> Unit,
@@ -142,21 +148,14 @@ fun SearchScreen(
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
         ) {
             item(key = FIELD_KEY, contentType = FIELD_KEY) {
-                CasaTextField(
-                    state = query,
-                    focusRequester = fieldFocus,
-                    placeholder = stringResource(R.string.search_placeholder),
-                    leadingIcon = Icons.Rounded.Search,
-                    imeAction = ImeAction.Search,
-                    onImeAction = onSearchNow,
+                SearchField(
+                    query = query,
+                    fieldFocus = fieldFocus,
+                    voice = voice,
+                    downBlocked = stale,
+                    onSearchNow = onSearchNow,
                     modifier = Modifier
                         .padding(start = CasaSpace.control, end = CasaSpace.control, bottom = CasaSpace.medium)
-                        .widthIn(max = fieldMaxWidth)
-                        .fillMaxWidth()
-                        .focusProperties {
-                            down = if (stale) FocusRequester.Cancel else FocusRequester.Default
-                            right = FocusRequester.Cancel
-                        }
                         .onFocusChanged {
                             if (!it.hasFocus) return@onFocusChanged
                             lastArea = SearchArea.Field
@@ -205,7 +204,7 @@ fun SearchScreen(
                         recent = recent,
                         onRecent = {
                             fieldFocus.tryRequestFocus()
-                            onRecent(it)
+                            onSearchFor(it)
                         },
                         onClear = {
                             fieldFocus.tryRequestFocus()
@@ -218,6 +217,44 @@ fun SearchScreen(
                 }
             }
         }
+    }
+}
+
+/* Up from the results lands on the field whichever card it comes from, not on the button above that card. */
+@Composable
+private fun SearchField(
+    query: TextFieldState,
+    fieldFocus: FocusRequester,
+    voice: VoiceInput,
+    downBlocked: Boolean,
+    onSearchNow: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val down = if (downBlocked) FocusRequester.Cancel else FocusRequester.Default
+    Row(
+        modifier = modifier
+            .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Up) fieldFocus.tryRequestFocus() } }
+            .focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CasaTextField(
+            state = query,
+            focusRequester = fieldFocus,
+            placeholder = stringResource(R.string.search_placeholder),
+            leadingIcon = Icons.Rounded.Search,
+            imeAction = ImeAction.Search,
+            onImeAction = onSearchNow,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .widthIn(max = fieldMaxWidth)
+                .fillMaxWidth()
+                .focusProperties {
+                    this.down = down
+                    right = if (voice.available) FocusRequester.Default else FocusRequester.Cancel
+                },
+        )
+        VoiceButton(voice, contentDescription = stringResource(R.string.search_by_voice), fieldFocus = fieldFocus, modifier = Modifier.focusProperties { this.down = down })
     }
 }
 
@@ -254,7 +291,7 @@ private val previewResults = SearchResults(
 )
 
 @Composable
-private fun SearchPreview(text: String, results: Loadable<SearchAnswer>?, recent: List<String> = emptyList()) {
+private fun SearchPreview(text: String, results: Loadable<SearchAnswer>?, recent: List<String> = emptyList(), voice: Boolean = true) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
             SearchScreen(
@@ -263,8 +300,9 @@ private fun SearchPreview(text: String, results: Loadable<SearchAnswer>?, recent
                 shown = null,
                 recent = recent,
                 baseUrl = "",
+                voice = VoiceInput(available = voice),
                 onItem = {},
-                onRecent = {},
+                onSearchFor = {},
                 onClearRecent = {},
                 onSearchNow = {},
                 onRetry = {},
@@ -276,6 +314,10 @@ private fun SearchPreview(text: String, results: Loadable<SearchAnswer>?, recent
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SearchEmptyPreview() = SearchPreview("", null)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun SearchWithoutRecogniserPreview() = SearchPreview("", null, voice = false)
 
 @Preview(device = "id:tv_1080p")
 @Composable

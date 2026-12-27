@@ -35,6 +35,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.Lifecycle
@@ -92,6 +93,7 @@ import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.heroScreens
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
+import com.skullpluggery.casaamp.ui.common.rememberVoiceInput
 import com.skullpluggery.casaamp.ui.common.shownMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -618,17 +620,19 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
     val results by viewModel.results.collectAsStateWithLifecycle()
     val shown by viewModel.shown.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val voice = rememberVoiceInput(prompt = stringResource(R.string.search_voice_prompt), onHeard = viewModel::searchFor)
     SearchScreen(
         query = viewModel.query,
         results = results,
         shown = shown,
         recent = recent,
         baseUrl = rememberBaseUrl(),
+        voice = voice,
         onItem = { item ->
             viewModel.resultOpened()
             openOrPlay(item, playback, onNavigate)
         },
-        onRecent = viewModel::searchFor,
+        onSearchFor = viewModel::searchFor,
         onClearRecent = viewModel::clearRecent,
         onSearchNow = viewModel::searchNow,
         onRetry = viewModel::retry,

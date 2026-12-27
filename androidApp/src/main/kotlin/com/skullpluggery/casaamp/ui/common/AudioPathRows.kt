@@ -5,6 +5,8 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.AudioPath
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
+import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.OutputRoute
 import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathPlace
 import com.skullpluggery.casaamp.core.audio.PathStage
@@ -22,6 +24,7 @@ import com.skullpluggery.casaamp.core.model.NormalizationMode
 import java.util.Locale
 
 private const val ARROW = " \u2192 "
+private const val STEREO = 2
 
 /* What kind of quality something has: a tier shows as its badge, lossy as its word. */
 sealed interface QualityClass {
@@ -144,11 +147,14 @@ private fun stageRows(stage: PathStage, path: AudioPath, s: Strings): PathStageR
     val formatRow = { format: FormatParts? ->
         format?.let { PathFactRow.Words(s.get(R.string.audio_fact_format), formatText(if (path.verdict == null) it else it.copy(bitRate = null), s)) }
     }
+    val words = { label: Int, value: String -> PathFactRow.Words(s.get(label), value) }
     return when (stage) {
         is PathStage.Source -> PathStageRows(
             s.get(R.string.audio_stage_source),
             listOfNotNull(
                 formatRow(stage.format),
+                stage.channels?.takeUnless { channels -> channels == STEREO || path.reasons.any { it is NotBitPerfectReason.ChannelsChanged } }
+                    ?.let { words(R.string.audio_fact_channels, if (it == 1) s.get(R.string.audio_reason_mono) else it.toString()) },
                 stage.providerName?.let { PathFactRow.Words(s.get(R.string.audio_fact_from), it) },
                 qualityRow(stage.quality, s),
             ),
@@ -162,23 +168,48 @@ private fun stageRows(stage: PathStage, path: AudioPath, s: Strings): PathStageR
                 dsp(stage.dsp, s)?.let { PathFactRow.Words(s.get(R.string.audio_dsp), it) },
             ),
         )
-        is PathStage.Delivery -> PathStageRows(s.get(R.string.audio_stage_delivery), listOfNotNull(formatRow(stage.format), qualityRow(stage.quality, s)))
+        is PathStage.Delivery -> PathStageRows(
+            s.get(R.string.audio_stage_delivery),
+            listOfNotNull(formatRow(stage.format), stage.via?.let { words(R.string.audio_fact_via, it) }, qualityRow(stage.quality, s)),
+        )
         is PathStage.Decoder -> PathStageRows(
             s.get(R.string.audio_stage_decoder),
             listOfNotNull(formatRow(stage.decoded.takeUnless { decoded -> path.stages.any { it is PathStage.Delivery && it.format == decoded } })),
         )
         /* Any volume but the full one is among the changes. */
         is PathStage.Volume -> PathStageRows(s.get(R.string.audio_stage_volume), emptyList())
-        is PathStage.Output -> PathStageRows(
-            s.get(R.string.audio_stage_output),
-            listOfNotNull(
-                stage.output?.let { output ->
-                    val text = listOfNotNull(output.bitDepth?.let { s.get(R.string.audio_bits, it) }, s.get(R.string.audio_khz, kiloHertz(output.sampleRate)))
-                    PathFactRow.Words(s.get(R.string.audio_fact_format), text.joinToString(DETAIL_SEPARATOR))
-                },
-            ),
-        )
+        is PathStage.Output -> PathStageRows(s.get(R.string.audio_stage_output), stage.output?.let { outputRows(it, s) }.orEmpty())
+        is PathStage.Speaker -> PathStageRows(s.get(R.string.audio_stage_output), listOf(words(R.string.audio_fact_speaker, stage.name)))
     }
+}
+
+/* Some systems name the device after its connection. */
+private fun outputRows(output: OutputFormat, s: Strings): List<PathFactRow> {
+    val device = output.device
+    val route = device?.route?.let { s.get(routeText(it)) }
+    return listOfNotNull(
+        device?.name?.takeUnless { it.equals(route, ignoreCase = true) }?.let { R.string.audio_fact_device to it },
+        route?.let { R.string.audio_fact_connection to it },
+        depthAndRate(output.bitDepth, output.sampleRate, s)?.let { R.string.audio_fact_running_at to it },
+        depthAndRate(device?.maxBitDepth, device?.maxSampleRate, s)?.let { R.string.audio_fact_supports to it },
+    ).map { (label, value) -> PathFactRow.Words(s.get(label), value) }
+}
+
+private fun depthAndRate(bitDepth: Int?, sampleRate: Int?, s: Strings): String? =
+    listOfNotNull(bitDepth?.let { s.get(R.string.audio_bits, it) }, sampleRate?.let { s.get(R.string.audio_khz, kiloHertz(it)) })
+        .joinToString(DETAIL_SEPARATOR).ifEmpty { null }
+
+@StringRes
+private fun routeText(route: OutputRoute): Int = when (route) {
+    OutputRoute.HDMI -> R.string.audio_route_hdmi
+    OutputRoute.HDMI_ARC -> R.string.audio_route_hdmi_arc
+    OutputRoute.HDMI_EARC -> R.string.audio_route_hdmi_earc
+    OutputRoute.USB -> R.string.audio_route_usb
+    OutputRoute.BLUETOOTH -> R.string.audio_route_bluetooth
+    OutputRoute.DIGITAL -> R.string.audio_route_digital
+    OutputRoute.ANALOG -> R.string.audio_route_analog
+    OutputRoute.HEADPHONES -> R.string.audio_route_headphones
+    OutputRoute.BUILT_IN -> R.string.audio_route_built_in
 }
 
 private fun qualityRow(quality: AudioQuality, s: Strings): PathFactRow? =

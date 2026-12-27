@@ -8,8 +8,14 @@ private const val HI_RES_DEPTH = 24
  * What this device reports about its audio output. [bitDepth] is null when the device does not say;
  * [fromDevice] is true when the depth comes from the capabilities that the device media is routed to
  * reports. The rate is always the primary mixer's. Neither value is measured on the audio that plays.
+ * [device] is null when the system does not say which device media goes to.
  */
-data class OutputFormat(val sampleRate: Int, val bitDepth: Int?, val fromDevice: Boolean)
+data class OutputFormat(val sampleRate: Int, val bitDepth: Int?, val fromDevice: Boolean, val device: OutputDevice? = null)
+
+enum class OutputRoute { HDMI, HDMI_ARC, HDMI_EARC, USB, BLUETOOTH, DIGITAL, ANALOG, HEADPHONES, BUILT_IN }
+
+/** What the system says of the device media goes to; what it can take at most is not what it is running at. */
+data class OutputDevice(val name: String?, val route: OutputRoute?, val maxSampleRate: Int?, val maxBitDepth: Int?)
 
 /** [PCM] is the uncompressed 16-bit 48 kHz stream every Sendspin server must produce; FLAC is offered at 48 and 44.1 kHz. */
 enum class SpeakerCodec { FLAC, PCM }

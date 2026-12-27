@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.model.DspState
 import com.skullpluggery.casaamp.core.model.Normalization
 import com.skullpluggery.casaamp.core.model.NormalizationMode
 import com.skullpluggery.casaamp.core.model.OutputDetails
+import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.QueueProcessing
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
@@ -21,7 +22,7 @@ private const val NORMAL_SPEED = 1.0
 data class LocalStage(val decoded: StreamQualityInfo?, val output: OutputFormat?, val volumeLevel: Int, val muted: Boolean)
 
 sealed interface PathStage {
-    data class Source(val format: FormatParts?, val providerId: String, val providerName: String?, val quality: AudioQuality) : PathStage
+    data class Source(val format: FormatParts?, val channels: Int?, val providerId: String, val providerName: String?, val quality: AudioQuality) : PathStage
 
     data class Server(
         val pcm: FormatParts?,
@@ -40,6 +41,7 @@ sealed interface PathStage {
         val bitPerfect: Boolean?,
         val resampledFrom: Int? = null,
         val depthReducedFrom: Int? = null,
+        val via: String? = null,
     ) : PathStage
 
     data class Decoder(val decoded: FormatParts?) : PathStage
@@ -55,6 +57,9 @@ sealed interface PathStage {
         val reachingRate: Int? = null,
         val carriedDepth: Int? = null,
     ) : PathStage
+
+    /* The end of the path on another speaker, whose own output nothing describes. */
+    data class Speaker(val name: String) : PathStage
 }
 
 /* How intact the audio reaches the output, best first. */
@@ -219,11 +224,12 @@ fun audioPathOf(
     leaderId: String,
     local: LocalStage?,
     providers: ProviderNames,
+    speaker: Player? = null,
 ): AudioPath? {
     stream ?: return null
     val chain = stream.audioProcessing
     val sourceQuality = sourceQualityOf(stream.audioFormat, chain?.inputFidelity?.quality ?: AudioQuality.UNKNOWN)
-    val source = PathStage.Source(stream.audioFormat?.let(::partsOf), stream.provider, providers.nameOf(stream.provider), sourceQuality)
+    val source = PathStage.Source(stream.audioFormat?.let(::partsOf), stream.audioFormat?.channels?.takeIf { it > 0 }, stream.provider, providers.nameOf(stream.provider), sourceQuality)
     val output = outputFor(chain, speakerId, leaderId)
         ?: return AudioPath(judged = false, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null)
 
@@ -231,14 +237,14 @@ fun audioPathOf(
     val delivered = output.outputFormat
     val reaching = delivered ?: local?.decoded?.asFormat()
     val outputStage = local?.let { outputStageOf(it, stream.audioFormat, reaching) }
-    val delivery = deliveryStageOf(stream.audioFormat, delivered, output)
+    val delivery = deliveryStageOf(stream.audioFormat, delivered, output, speaker?.reachedVia)
     val stages = listOfNotNull(
         source,
         queue?.let { PathStage.Server(it.pcmFormat?.let(::partsOf), it.normalization, it.playbackSpeed, it.crossfadeMode, it.overlayActive, output.dsp, output.sourceChannel) },
         delivery,
         local?.let { PathStage.Decoder(it.decoded?.asFormat()?.let(::partsOf)) },
         local?.let { PathStage.Volume(it.volumeLevel, it.muted) },
-        outputStage,
+        outputStage ?: speaker?.name?.takeIf { it.isNotBlank() }?.let(PathStage::Speaker),
     )
     val reasons = reasonsOf(stream.audioFormat, sourceQuality, queue, output, delivery, local, outputStage)
     return AudioPath(
@@ -259,7 +265,7 @@ private fun sourceQualityOf(source: AudioFormat?, rated: AudioQuality): AudioQua
 
 private fun StreamQualityInfo.asFormat() = AudioFormat(contentType = codec.lowercase(), sampleRate = sampleRate, bitDepth = bitDepth)
 
-private fun deliveryStageOf(source: AudioFormat?, delivered: AudioFormat?, output: OutputDetails): PathStage.Delivery {
+private fun deliveryStageOf(source: AudioFormat?, delivered: AudioFormat?, output: OutputDetails, via: String?): PathStage.Delivery {
     val resampled = source != null && delivered != null && delivered.sampleRate != source.sampleRate
     val reduced = source != null && delivered != null && source.family == CodecFamily.LOSSLESS &&
         delivered.family == CodecFamily.LOSSLESS && delivered.bitDepth < source.bitDepth
@@ -269,6 +275,7 @@ private fun deliveryStageOf(source: AudioFormat?, delivered: AudioFormat?, outpu
         bitPerfect = output.fidelity.bitPerfect,
         resampledFrom = source?.sampleRate?.takeIf { resampled && it > 0 },
         depthReducedFrom = source?.bitDepth?.takeIf { reduced && it > 0 },
+        via = via,
     )
 }
 

@@ -3,7 +3,9 @@ package com.skullpluggery.casaamp.ui.common
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
+import com.skullpluggery.casaamp.core.audio.OutputDevice
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.OutputRoute
 import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.QualityTier
@@ -21,6 +23,8 @@ import com.skullpluggery.casaamp.core.model.DspState
 import com.skullpluggery.casaamp.core.model.Normalization
 import com.skullpluggery.casaamp.core.model.NormalizationMode
 import com.skullpluggery.casaamp.core.model.OutputDetails
+import com.skullpluggery.casaamp.core.model.OutputProtocol
+import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.QueueProcessing
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
@@ -52,7 +56,8 @@ private fun stream(
 
 private fun thisDevice(output: OutputFormat?, volume: Int = 100) = LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, volume, muted = false)
 
-private fun sheet(stream: StreamDetails, local: LocalStage? = null) = pathSheetOf(audioPathOf(stream, "living", "living", local, names)!!, EnglishStrings)
+private fun sheet(stream: StreamDetails, local: LocalStage? = null, speaker: Player? = null) =
+    pathSheetOf(audioPathOf(stream, "living", "living", local, names, speaker)!!, EnglishStrings)
 
 private fun PathSheet.facts(heading: String) = stages.single { it.heading == heading }.facts.associate { row ->
     row.label to when (row) {
@@ -118,13 +123,45 @@ class AudioPathRowsTest {
     @Test fun onThisDeviceTheOutputIsAddedAndADecoderOnlyWhenItDiffers() {
         val sheet = sheet(stream(), thisDevice(OutputFormat(48000, 16, fromDevice = true)))
         assertEquals(listOf("Source", "Music Assistant", "Delivery", "Output"), sheet.stages.map { it.heading })
-        assertEquals(mapOf<String, Any>("Format" to "16-bit · 48\u00A0kHz"), sheet.facts("Output"))
+        assertEquals(mapOf<String, Any>("Running at" to "16-bit · 48\u00A0kHz"), sheet.facts("Output"))
         assertEquals("Good", sheet.verdict)
         assertEquals(listOf("Output 44.1 \u2192 48\u00A0kHz"), sheet.changes.map { it.text })
         val deep = sheet(stream(FLAC_24_96, quality = AudioQuality.HI_RES), thisDevice(OutputFormat(96000, null, fromDevice = false)))
         assertEquals(mapOf<String, Any>("Format" to "FLAC · 16-bit · 44.1\u00A0kHz"), deep.facts("Decoder"))
-        assertEquals(mapOf<String, Any>("Format" to "96\u00A0kHz"), deep.facts("Output"))
+        assertEquals(mapOf<String, Any>("Running at" to "96\u00A0kHz"), deep.facts("Output"))
         assertEquals(listOf("Output depth unknown"), deep.changes.map { it.text })
+    }
+
+    @Test fun theOutputSaysItsDeviceAndWhatThatSupports() {
+        fun output(device: OutputDevice?) = sheet(stream(), thisDevice(OutputFormat(48000, 16, fromDevice = true, device))).facts("Output")
+        assertEquals(
+            mapOf<String, Any>(
+                "Device" to "AV Receiver",
+                "Connection" to "HDMI",
+                "Running at" to "16-bit · 48\u00A0kHz",
+                "Supports" to "24-bit · 192\u00A0kHz",
+            ),
+            output(OutputDevice("AV Receiver", OutputRoute.HDMI, 192000, 24)),
+        )
+        assertEquals(setOf("Connection", "Running at"), output(OutputDevice("hdmi", OutputRoute.HDMI, null, null)).keys)
+        assertEquals(setOf("Running at"), output(OutputDevice(null, null, null, null)).keys)
+    }
+
+    @Test fun anotherSpeakerIsNamedWithHowItIsReached() {
+        val speaker = Player("living", name = "Living Room", outputProtocols = listOf(OutputProtocol("a", "AirPlay")), activeOutputProtocol = "a")
+        val sheet = sheet(stream(), speaker = speaker)
+        assertEquals("AirPlay", sheet.facts("Delivery")["Via"])
+        assertEquals(mapOf<String, Any>("Speaker" to "Living Room"), sheet.facts("Output"))
+        assertNull(sheet(stream(), speaker = speaker.copy(activeOutputProtocol = null)).facts("Delivery")["Via"])
+        assertEquals(setOf("Running at"), sheet(stream(), thisDevice(OutputFormat(44100, 16, fromDevice = true)), speaker).facts("Output").keys)
+    }
+
+    @Test fun onlyChannelsOtherThanStereoAreListedAndOnlyOnce() {
+        val surround = FLAC_16_44.copy(channels = 6)
+        assertNull(sheet(stream()).facts("Source")["Channels"])
+        assertEquals("6", sheet(stream(surround)).facts("Source")["Channels"])
+        assertEquals("Mono", sheet(stream(FLAC_16_44.copy(channels = 1))).facts("Source")["Channels"])
+        assertNull(sheet(stream(surround, delivered = FLAC_16_44)).facts("Source")["Channels"])
     }
 
     @Test fun onThisDeviceAnUnseenOutputIsNeverCalledBitPerfect() {

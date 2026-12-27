@@ -198,4 +198,21 @@ data class Player(
     val icon: String = "speaker",
     @SerialName("sleep_timer_expires_at") val sleepTimerExpiresAt: Double? = null,
     @SerialName("sleep_timer_mode") val sleepTimerMode: String? = null,
+    @SerialName("output_protocols") val outputProtocols: List<OutputProtocol> = emptyList(),
+    @SerialName("active_output_protocol") val activeOutputProtocol: String? = null,
+) {
+    /* The server names one only while the player plays; a player that a native group carries along has none. */
+    val reachedVia: String?
+        get() = outputProtocols
+            .firstOrNull { it.id == activeOutputProtocol || (it.isNative && activeOutputProtocol == NATIVE_PROTOCOL) }
+            ?.name?.takeIf { it.isNotBlank() }
+}
+
+private const val NATIVE_PROTOCOL = "native"
+
+@Serializable
+data class OutputProtocol(
+    @SerialName("output_protocol_id") val id: String = "",
+    val name: String = "",
+    @SerialName("is_native") val isNative: Boolean = false,
 )

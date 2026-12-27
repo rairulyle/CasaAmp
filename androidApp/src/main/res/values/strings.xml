@@ -200,6 +200,9 @@
     <string name="speaker_paused_starved">This device\'s audio connection fell behind. Paused.</string>
     <string name="speaker_paused_sink_failed">This device\'s audio output stopped. Paused.</string>
     <string name="speaker_paused_decoder_failed">This device had trouble playing this stream. Paused.</string>
+    <string name="speaker_stopped_starved">This device\'s audio connection fell behind.</string>
+    <string name="speaker_stopped_sink_failed">This device\'s audio output stopped.</string>
+    <string name="speaker_stopped_decoder_failed">This device had trouble playing this stream.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_category_playback">Playback</string>
     <string name="settings_category_appearance">Appearance</string>

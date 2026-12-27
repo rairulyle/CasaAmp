@@ -420,41 +420,37 @@ private fun TrackView.Lyrics(lyrics: Lyrics, arrangement: LyricsArrangement, mod
     )
 }
 
-/* The artwork's place in the column arrangement: at the left, or above in an upright window. A turntable fills the left
-   half of a wide window from edge to edge, and is a tile elsewhere; a cover reaches the window's edges and melts away
-   toward the text. */
+/* The artwork's place in the column arrangement: at the left, or above in an upright window. A turntable fills
+   its place from edge to edge, under the system's bars too; a cover reaches the window's edges and melts away toward the
+   text. */
 @Composable
-private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (tile: Boolean, Modifier) -> Unit, margins: Boolean = true, column: @Composable (Modifier) -> Unit) {
+private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (fills: Boolean, Modifier) -> Unit, margins: Boolean = true, column: @Composable (Modifier) -> Unit) {
     val layout = LocalWindowLayout.current
     val (start, top, end, bottom) = layout.textEdges
     val vinyl = look == NowPlayingLook.VINYL
     when {
         layout.laptop != null -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(modifier = Modifier.height(layout.laptop.start), contentAlignment = Alignment.Center) {
-                if (vinyl) art(true, Modifier.padding(top = top, bottom = CasaSpace.large)) else art(false, Modifier.fillMaxHeight().aspectRatio(1f))
+                if (vinyl) art(true, Modifier.fillMaxSize()) else art(false, Modifier.fillMaxHeight().aspectRatio(1f))
             }
             column(Modifier.weight(1f).fillMaxWidth().padding(start = start, end = end, top = layout.laptop.end - layout.laptop.start + CasaSpace.medium, bottom = bottom))
         }
         layout.book != null -> Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.width(layout.book.start).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                if (vinyl) art(true, Modifier.padding(start = start, end = CasaSpace.large)) else art(false, Modifier.fillMaxSize())
+                art(vinyl, Modifier.fillMaxSize())
             }
             column(Modifier.weight(1f).fillMaxHeight().padding(start = layout.book.end - layout.book.start + CasaSpace.large, end = end, top = top, bottom = bottom))
         }
         !layout.artShown -> column(Modifier.fillMaxSize().padding(start = start, end = end, top = top, bottom = bottom))
         layout.artAbove -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (vinyl) {
-                art(true, Modifier.padding(start = start, end = end, top = top).heightIn(max = layout.artMaxHeight))
-            } else {
-                art(false, Modifier.heightIn(max = layout.artMaxHeight + top).aspectRatio(1f))
-            }
+            val room = Modifier.heightIn(max = layout.artMaxHeight + top)
+            art(vinyl, if (vinyl) room.fillMaxSize() else room.aspectRatio(1f))
             column(Modifier.weight(1f).fillMaxWidth().padding(start = start, end = end, top = CasaSpace.medium, bottom = bottom))
         }
         else -> Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             when {
                 vinyl && layout.deckToEdges -> art(false, Modifier.fillMaxHeight())
-                vinyl -> art(true, Modifier.padding(start = start).widthIn(max = layout.artMaxWidth))
-                else -> art(false, Modifier.fillMaxHeight().widthIn(max = layout.artMaxWidth))
+                else -> art(vinyl, Modifier.fillMaxHeight().widthIn(max = layout.artMaxWidth))
             }
             column(Modifier.weight(1f).fillMaxHeight().then(if (margins) Modifier.padding(start = CasaSpace.large, end = end, top = top, bottom = bottom) else Modifier))
         }
@@ -468,13 +464,13 @@ private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (tile: Boolean, 
 private fun TrackView.ColumnLayout(look: NowPlayingLook) {
     ArtAndColumn(
         look = look,
-        art = { tile, modifier ->
+        art = { fills, modifier ->
             NowPlayingArt(
                 look = look,
                 artUrl = track.artUrl(ArtSize.S1024),
                 playing = track.isPlaying,
                 centred = LocalWindowLayout.current.artAbove,
-                tile = tile,
+                fills = fills,
                 progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
                 names = listOf(track.title, track.artist).filter { it.isNotEmpty() },
                 modifier = modifier,
@@ -726,7 +722,7 @@ private fun NothingPlaying(title: String, vinyl: Boolean, onBrowse: () -> Unit, 
     if (vinyl) {
         ArtAndColumn(
             look = NowPlayingLook.VINYL,
-            art = { tile, modifier -> NowPlayingArt(look = NowPlayingLook.VINYL, artUrl = null, playing = false, tile = tile, modifier = modifier) },
+            art = { fills, modifier -> NowPlayingArt(look = NowPlayingLook.VINYL, artUrl = null, playing = false, fills = fills, modifier = modifier) },
             margins = false,
         ) { modifier ->
             Column(

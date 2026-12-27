@@ -247,7 +247,7 @@ fun NowPlayingScreen(
                     modifier = fadeWithoutLayer(),
                     speakerName = state?.let { speakerLabel(it) } ?: stringResource(R.string.action_speakers),
                     speakerAvailable = state?.speakerAvailable != false,
-                    modes = track?.takeIf { it.hasQueue }?.let { PlaybackModes(it.shuffle, it.repeat) },
+                    modes = track?.takeIf { it.hasQueue && !it.ordersItself }?.let { PlaybackModes(it.shuffle, it.repeat) },
                     lyricsOn = track?.let { lyrics.on },
                     showQueue = track == null || track.hasQueue,
                     showAudioPath = track?.hasQueue == true,

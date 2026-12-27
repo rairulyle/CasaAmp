@@ -927,6 +927,18 @@ class SelectedSpeakerTest {
         assertEquals(emptyList(), sent.toList())
     }
 
+    @Test fun anEndlessMixIsAPlaylistMadeFromTheItemsUri() {
+        assertEquals("radio_playlist://playlist/library://artist/5", endlessMixOf("library://artist/5"))
+        assertEquals(setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.TRACK), MediaType.entries.filter(::hasEndlessMix).toSet())
+    }
+
+    @Test fun aQueueThatOrdersItselfSaysSo() = runTest {
+        val speaker = speaker()
+        assertFalse(speaker.nowPlaying.value!!.ordersItself)
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"is_dynamic\":false", "\"is_dynamic\":true"))
+        assertTrue(speaker.nowPlaying.value!!.ordersItself)
+    }
+
     @Test fun defaultPlayOptionByType() {
         assertEquals(PlayOption.PLAY, defaultPlayOption(MediaType.TRACK))
         listOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.RADIO).forEach {

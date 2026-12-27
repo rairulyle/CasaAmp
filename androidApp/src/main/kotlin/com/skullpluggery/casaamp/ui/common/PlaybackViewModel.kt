@@ -14,6 +14,7 @@ import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SpeakerGroup
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
+import com.skullpluggery.casaamp.core.playback.endlessMixOf
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import kotlinx.coroutines.Job
@@ -172,6 +173,8 @@ class PlaybackViewModel(
             played = { _played.tryEmit(it) },
         )
     }
+
+    fun startMix(itemUri: String) = playMedia(listOf(endlessMixOf(itemUri)), PlayOption.REPLACE)
 
     private fun show(message: PlaybackMessage) {
         messageTimer?.cancel()

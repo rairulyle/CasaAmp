@@ -48,6 +48,7 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
     var lastUpdated = 0.0
     var shuffle = false
     var repeat = "off"
+    var dynamic = false
     val current: Item? get() = currentIndex?.let(items::getOrNull)
 
     fun position(at: Double) = if (state == State.PLAYING) elapsed + (at - lastUpdated) else elapsed
@@ -112,7 +113,12 @@ class DevWorld(
         val listed = uris.flatMap(library::resolve)
         if (listed.isEmpty()) throw DevError(2, "No playable items found")
         val startsNow = option == null || option == "play" || option == "replace"
-        if (startsNow) queue.shuffle = shuffle ?: (queue.shuffle && "://album/" !in uris.first())
+        if (startsNow) {
+            val ordered = queue.dynamic || "://album/" in uris.first()
+            queue.dynamic = uris.any { it.startsWith(ENDLESS_MIX) }
+            queue.shuffle = queue.dynamic || shuffle ?: (queue.shuffle && !ordered)
+            if (queue.dynamic) queue.repeat = "off"
+        }
         val chosen = listed.indexOfFirst { it.itemId == startItem || it.uri == startItem }
         val shuffles = startsNow && queue.shuffle
         val playables = when {
@@ -149,6 +155,9 @@ class DevWorld(
             else -> throw DevError(3, "Invalid option: $option")
         }
     }
+
+    /* What the deprecated `radio_mode` stands for. */
+    fun asMixes(media: JsonElement) = JsonArray(mediaUris(media).map { JsonPrimitive(if (it.startsWith(ENDLESS_MIX)) it else ENDLESS_MIX + it) })
 
     private fun loadAndStart(queue: Queue, index: Int) {
         queue.currentIndex = index
@@ -253,6 +262,7 @@ class DevWorld(
 
     fun queueShuffle(queueId: String, enabled: Boolean) = synchronized(lock) {
         val queue = controllable(queueId)
+        if (queue.dynamic && enabled != queue.shuffle) throw DevError(12, "Cannot change shuffle while the queue is in dynamic mode")
         val reorder = enabled && !queue.shuffle
         queue.shuffle = enabled
         if (reorder) {
@@ -270,6 +280,7 @@ class DevWorld(
     fun queueRepeat(queueId: String, mode: String) = synchronized(lock) {
         val queue = controllable(queueId)
         if (mode !in setOf("off", "one", "all")) throw DevError(3, "Invalid repeat mode: $mode")
+        if (queue.dynamic && mode != queue.repeat) throw DevError(12, "Cannot change repeat while the queue is in dynamic mode")
         queue.repeat = mode
         queueUpdated(queue)
     }
@@ -308,6 +319,7 @@ class DevWorld(
         target.elapsed = source.position(at)
         target.lastUpdated = at
         target.shuffle = source.shuffle
+        target.dynamic = source.dynamic
         target.repeat = source.repeat
         target.state = when {
             playing -> State.PLAYING
@@ -458,6 +470,7 @@ class DevWorld(
         queue.elapsed = 0.0
         queue.lastUpdated = now()
         queue.shuffle = false
+        queue.dynamic = false
         queueItemsUpdated(queue)
         playersOf(queue).forEach(::playerUpdated)
     }

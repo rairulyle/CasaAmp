@@ -508,6 +508,7 @@ private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Desti
     TrackActions(
         playNext = { playback.playMedia(listOf(it.uri), PlayOption.NEXT, done = R.string.playback_playing_next) },
         addToQueue = { playback.playMedia(listOf(it.uri), PlayOption.ADD, done = R.string.playback_added_to_queue) },
+        startMix = { playback.startMix(it.uri) },
         openPage = { openOrPlay(it, playback, onNavigate) },
         page = page,
     )
@@ -562,6 +563,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
             shuffle = { playback.playMedia(listOf(uri), PlayOption.REPLACE, shuffled = true) },
             playNext = { playback.playMedia(listOf(uri), PlayOption.NEXT, done = R.string.playback_playing_next) },
             addToQueue = { playback.playMedia(listOf(uri), PlayOption.ADD, done = R.string.playback_added_to_queue) },
+            startMix = { playback.startMix(uri) },
             playTrack = { track ->
                 if (destination.mediaType == MediaType.ARTIST) {
                     playback.playMedia(listOf(track.uri), PlayOption.PLAY)

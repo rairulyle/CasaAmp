@@ -14,11 +14,12 @@ class ItemActionsTest {
         shuffle = { done += "shuffle" },
         playNext = { done += "next" },
         addToQueue = { done += "queue" },
+        startMix = { done += "mix" },
         playTrack = {},
         openPage = { done += "open" },
         sort = { _, _ -> },
         retry = {},
-        track = TrackActions({}, {}, {}),
+        track = TrackActions({}, {}, {}, {}),
     )
 
     @Test fun aPageJustOpenedIgnoresOnlyItsPlayButtons() {
@@ -28,6 +29,7 @@ class ItemActionsTest {
             held.shuffle()
             held.playNext()
             held.addToQueue()
+            held.startMix()
         }
         pressAll()
         now += 499
@@ -37,6 +39,6 @@ class ItemActionsTest {
         assertEquals(listOf("open"), done)
         now += 1
         pressAll()
-        assertEquals(listOf("open", "play", "shuffle", "next", "queue"), done)
+        assertEquals(listOf("open", "play", "shuffle", "next", "queue", "mix"), done)
     }
 }

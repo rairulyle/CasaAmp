@@ -13,7 +13,7 @@ private const val FILL_FOCUSED_ALPHA = 0.16f
 private const val PANEL_TINT_ALPHA = 0.40f
 private const val CONTROL_FILL_ALPHA = 0.22f
 private const val OVER_ART_ALPHA = 0.7f
-private const val OVER_ART_CURRENT_LIGHTENING = 0.1f
+private const val OVER_ART_CURRENT_LIGHTENING = 0.14f
 private const val BACKDROP_SHADE_DARKENING = 0.3f
 private const val NEUTRAL_TOP_LIGHTENING = 0.025f
 private const val FOCUSED_TONE_STEP = 7.0
@@ -85,7 +85,7 @@ internal val CasaColors.neutralTop: Color get() = mix(surface, text.copy(alpha =
    artwork lies under them. The current destination is opaque, so it stands apart in every theme; the
    focused item steps up from it. */
 val CasaColors.overArt: Color get() = shade.copy(alpha = OVER_ART_ALPHA)
-val CasaColors.overArtCurrent: Color get() = mix(surfaceFocused, text.copy(alpha = 1f), OVER_ART_CURRENT_LIGHTENING)
+val CasaColors.overArtCurrent: Color get() = mix(surfaceFocused, accent, OVER_ART_CURRENT_LIGHTENING)
 val CasaColors.overArtFocused: Color get() = fillFocused.compositeOver(overArtCurrent)
 
 /* The top of a tonal backdrop: dark, in the accent's hue, so the music's colour reaches the whole screen. */

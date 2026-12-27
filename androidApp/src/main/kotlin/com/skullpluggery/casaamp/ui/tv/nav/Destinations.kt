@@ -9,6 +9,7 @@ sealed interface Destination : NavKey {
     @Serializable data object Home : Destination
     @Serializable data object Search : Destination
     @Serializable data object Library : Destination
+    @Serializable data object Stats : Destination
     @Serializable data object Settings : Destination
     @Serializable data object Accounts : Destination
     @Serializable data object NowPlaying : Destination

@@ -4,7 +4,7 @@ import com.skullpluggery.casaamp.ui.tv.nav.Destination
 
 /* The top bar, left to right. The compact player shows only while something is queued; the speaker button
    stays so a speaker can be chosen before anything plays. */
-enum class BarItem { Player, Home, Search, Library, Speakers, Profile }
+enum class BarItem { Player, Home, Search, Library, Stats, Speakers, Profile }
 
 enum class BarKey { Up, Down, Left, Right }
 
@@ -28,6 +28,7 @@ fun barItems(hasPlayer: Boolean): List<BarItem> = BarItem.entries.filter { it !=
 fun barEntry(section: Destination): BarItem = when (section) {
     Destination.Search -> BarItem.Search
     Destination.Library -> BarItem.Library
+    Destination.Stats -> BarItem.Stats
     Destination.Settings -> BarItem.Profile
     else -> BarItem.Home
 }
@@ -53,6 +54,7 @@ fun barPress(item: BarItem): BarAction = when (item) {
     BarItem.Home -> BarAction.Navigate(Destination.Home)
     BarItem.Search -> BarAction.Navigate(Destination.Search)
     BarItem.Library -> BarAction.Navigate(Destination.Library)
+    BarItem.Stats -> BarAction.Navigate(Destination.Stats)
     BarItem.Profile -> BarAction.Navigate(Destination.Settings)
 }
 
@@ -76,7 +78,7 @@ enum class BackAction {
     GoBack,
 }
 
-private val topLevel = setOf(Destination.Home, Destination.Search, Destination.Library)
+private val topLevel = setOf(Destination.Home, Destination.Search, Destination.Library, Destination.Stats)
 
 fun backAction(screen: Destination, onBar: Boolean, scrolled: Boolean): BackAction = when {
     screen !in topLevel -> if (scrolled && !onBar) BackAction.ToTopAndBar else BackAction.GoBack

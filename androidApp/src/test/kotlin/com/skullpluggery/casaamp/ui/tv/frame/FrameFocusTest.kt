@@ -15,6 +15,7 @@ class FrameFocusTest {
         assertEquals(BarItem.Home, barEntry(Destination.Home))
         assertEquals(BarItem.Search, barEntry(Destination.Search))
         assertEquals(BarItem.Library, barEntry(Destination.Library))
+        assertEquals(BarItem.Stats, barEntry(Destination.Stats))
         assertEquals(BarItem.Profile, barEntry(Destination.Settings))
     }
 
@@ -28,7 +29,8 @@ class FrameFocusTest {
         assertEquals(BarMove.To(BarItem.Home), barMove(withPlayer, BarItem.Player, BarKey.Right))
         assertEquals(BarMove.To(BarItem.Search), barMove(withPlayer, BarItem.Home, BarKey.Right))
         assertEquals(BarMove.To(BarItem.Player), barMove(withPlayer, BarItem.Home, BarKey.Left))
-        assertEquals(BarMove.To(BarItem.Speakers), barMove(withPlayer, BarItem.Library, BarKey.Right))
+        assertEquals(BarMove.To(BarItem.Stats), barMove(withPlayer, BarItem.Library, BarKey.Right))
+        assertEquals(BarMove.To(BarItem.Speakers), barMove(withPlayer, BarItem.Stats, BarKey.Right))
         assertEquals(BarMove.To(BarItem.Profile), barMove(withPlayer, BarItem.Speakers, BarKey.Right))
         assertEquals(BarMove.Stay, barMove(withPlayer, BarItem.Profile, BarKey.Right))
     }
@@ -37,6 +39,7 @@ class FrameFocusTest {
         assertEquals(BarAction.Navigate(Destination.Home), barPress(BarItem.Home))
         assertEquals(BarAction.Navigate(Destination.Search), barPress(BarItem.Search))
         assertEquals(BarAction.Navigate(Destination.Library), barPress(BarItem.Library))
+        assertEquals(BarAction.Navigate(Destination.Stats), barPress(BarItem.Stats))
         assertEquals(BarAction.OpenNowPlaying, barPress(BarItem.Player))
         assertEquals(BarAction.OpenSpeakers, barPress(BarItem.Speakers))
     }
@@ -44,19 +47,19 @@ class FrameFocusTest {
     @Test fun theProfileOpensSettings() = assertEquals(BarAction.Navigate(Destination.Settings), barPress(BarItem.Profile))
 
     @Test fun thePlayerIsSkippedWhenNothingIsQueued() {
-        assertEquals(listOf(BarItem.Home, BarItem.Search, BarItem.Library, BarItem.Speakers, BarItem.Profile), withoutPlayer)
+        assertEquals(listOf(BarItem.Home, BarItem.Search, BarItem.Library, BarItem.Stats, BarItem.Speakers, BarItem.Profile), withoutPlayer)
         assertEquals(listOf(BarItem.Player) + withoutPlayer, withPlayer)
         assertEquals(BarMove.Stay, barMove(withoutPlayer, BarItem.Home, BarKey.Left))
     }
 
     @Test fun backFromScrolledContentGoesToTheTopAndTheBar() {
-        listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Settings, album).forEach {
+        listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Stats, Destination.Settings, album).forEach {
             assertEquals(BackAction.ToTopAndBar, backAction(it, onBar = false, scrolled = true))
         }
     }
 
     @Test fun backAtTheTopOfATopLevelScreenFocusesTheBar() {
-        listOf(Destination.Home, Destination.Search, Destination.Library).forEach {
+        listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Stats).forEach {
             assertEquals(BackAction.FocusBar, backAction(it, onBar = false, scrolled = false))
         }
     }

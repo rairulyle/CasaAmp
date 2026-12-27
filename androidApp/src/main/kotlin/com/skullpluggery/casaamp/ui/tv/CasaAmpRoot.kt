@@ -78,9 +78,11 @@ import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalTextFieldFocus
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
+import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
+import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.heroScreens
@@ -122,6 +124,7 @@ import com.skullpluggery.casaamp.ui.tv.settings.LicencesRoute
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsActions
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsValues
+import com.skullpluggery.casaamp.ui.tv.stats.StatsScreen
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -220,7 +223,7 @@ private fun NavBackStack<NavKey>.sectionOf(destination: Destination): Destinatio
     return stack.take(stack.indexOf(destination) + 1).lastOrNull { it in sections } ?: Destination.Home
 }
 
-private val sections = listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Settings)
+private val sections = listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Stats, Destination.Settings)
 
 /* Screens that fill the whole frame, without the top bar. */
 private val fullScreens = setOf<NavKey>(Destination.NowPlaying, Destination.Accounts)
@@ -254,6 +257,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         heroes.focused.setHeroOnTop(top in heroScreens)
     }
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val message by playback.message.collectAsStateWithLifecycle()
     val whenIdle by preferences.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     /* Back from now playing comes back to the screen, and to the bar item that had focus if one had, also after a page was
@@ -333,15 +337,16 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
             FocusedHeroImage(target = if (heroOnTop) heroTarget else heroShown, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready)
             SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, panelOpen = panel != null, openPanel = openPanel, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying)
-            if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), playback, audio, frame, onPress)
+            if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), playback, audio, frame, panelOpen = panel != null, onPress)
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
                 playback = playback,
+                message = message,
                 onNavigate = openFromNowPlaying,
                 onClose = closePanel,
             )
-            SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, onClose = closePanel)
-            AudioPathPanelRoute(visible = panel == Panel.AudioPath, audio = audio, onClose = closePanel)
+            SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, message = message, onClose = closePanel)
+            AudioPathPanelRoute(visible = panel == Panel.AudioPath, audio = audio, message = message, onClose = closePanel)
         }
     }
 }
@@ -349,7 +354,14 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
 internal fun backdropBrowsing(top: NavKey?): Boolean = top != Destination.NowPlaying
 
 @Composable
-private fun BarArea(section: Destination, playback: PlaybackViewModel, audio: AudioPathViewModel, frame: FrameState, onPress: (BarItem) -> Unit) {
+private fun BarArea(
+    section: Destination,
+    playback: PlaybackViewModel,
+    audio: AudioPathViewModel,
+    frame: FrameState,
+    panelOpen: Boolean,
+    onPress: (BarItem) -> Unit,
+) {
     val line by audio.line.collectAsStateWithLifecycle()
     val session = koinInject<MaSession>()
     val state by session.state.collectAsStateWithLifecycle()
@@ -374,7 +386,7 @@ private fun BarArea(section: Destination, playback: PlaybackViewModel, audio: Au
             )
         }
         MessageChip(
-            message = shownMessage(message, reconnecting = state is SessionState.Connecting),
+            message = shownMessage(message, reconnecting = state is SessionState.Connecting, panelOpen),
             modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = CasaSpace.edgeHorizontal, vertical = CasaSpace.edgeVertical),
         )
     }
@@ -423,6 +435,7 @@ private fun SignedInNavigation(
                 }
             }
             entry<Destination.Library> { framed(Destination.Library) { withHero { LibraryRoute(playback, navigate) } } }
+            entry<Destination.Stats> { framed(Destination.Stats) { StatsRoute(playback, navigate) } }
             entry<Destination.Item> { framed(it) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate) } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(navigate) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
@@ -505,6 +518,19 @@ private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) 
         onLoadMore = viewModel::loadMore,
         onItem = { item -> openOrPlay(item, playback, onNavigate) },
         trackActions = rememberTrackActions(playback, onNavigate),
+    )
+}
+
+@Composable
+private fun StatsRoute(playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
+    val viewModel = koinViewModel<StatsViewModel>()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    StatsScreen(
+        ui = ui,
+        baseUrl = rememberBaseUrl(),
+        onSelect = viewModel::select,
+        onItem = { item -> openOrPlay(item, playback, onNavigate) },
+        onRetry = viewModel::retry,
     )
 }
 
@@ -659,7 +685,7 @@ private fun NowPlayingRoute(
         state = nowPlaying,
         quality = quality,
         noSpeaker = noSpeaker,
-        message = shownMessage(message, reconnecting = state is SessionState.Connecting),
+        message = shownMessage(message, reconnecting = state is SessionState.Connecting, panelOpen),
         reconnecting = state is SessionState.Connecting,
         position = position,
         lyrics = lyricsShown,
@@ -673,13 +699,19 @@ private fun NowPlayingRoute(
 }
 
 @Composable
-private fun AudioPathPanelRoute(visible: Boolean, audio: AudioPathViewModel, onClose: () -> Unit) {
+private fun AudioPathPanelRoute(visible: Boolean, audio: AudioPathViewModel, message: PlaybackMessage?, onClose: () -> Unit) {
     val path by audio.path.collectAsStateWithLifecycle()
-    AudioPathPanel(visible = visible, path = path, onClose = onClose)
+    AudioPathPanel(visible = visible, path = path, message = message, onClose = onClose)
 }
 
 @Composable
-private fun QueuePanelRoute(visible: Boolean, playback: PlaybackViewModel, onNavigate: (Destination) -> Unit, onClose: () -> Unit) {
+private fun QueuePanelRoute(
+    visible: Boolean,
+    playback: PlaybackViewModel,
+    message: PlaybackMessage?,
+    onNavigate: (Destination) -> Unit,
+    onClose: () -> Unit,
+) {
     val queue by playback.queueList.collectAsStateWithLifecycle()
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val actions = remember(playback) {
@@ -699,13 +731,14 @@ private fun QueuePanelRoute(visible: Boolean, playback: PlaybackViewModel, onNav
         visible = visible,
         queue = queue,
         baseUrl = nowPlaying?.baseUrl.orEmpty(),
+        message = message,
         actions = actions,
         onClose = onClose,
     )
 }
 
 @Composable
-private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, onClose: () -> Unit) {
+private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, message: PlaybackMessage?, onClose: () -> Unit) {
     val speakers by playback.speakers.collectAsStateWithLifecycle()
     val loaded by playback.speakersLoaded.collectAsStateWithLifecycle()
     val group by playback.speakerGroup.collectAsStateWithLifecycle()
@@ -725,6 +758,7 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, on
         speakers = speakers.rows,
         thisTv = speakers.thisTv,
         group = group,
+        message = message,
         actions = actions,
         onClose = onClose,
     )

@@ -132,6 +132,7 @@ import com.skullpluggery.casaamp.ui.tv.search.SearchScreen
 import com.skullpluggery.casaamp.ui.tv.search.searchKeyUse
 import com.skullpluggery.casaamp.ui.tv.settings.GplRoute
 import com.skullpluggery.casaamp.ui.tv.settings.LicencesRoute
+import com.skullpluggery.casaamp.ui.tv.settings.Setting
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsActions
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsValues
@@ -267,8 +268,11 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             returnFocus = emptyList()
         }
     }
+    val backOnPicker = remember { accounts.takeReturnToPicker() }
+    /* Settings under that picker is new, so it is told where it was left. */
+    var settingsStart by remember { mutableStateOf(Setting.SwitchAccount.takeIf { backOnPicker }) }
     val start = remember {
-        if (accounts.takeReturnToPicker()) arrayOf(Destination.Home, Destination.Settings, Destination.Accounts) else arrayOf(Destination.Home)
+        if (backOnPicker) arrayOf(Destination.Home, Destination.Settings, Destination.Accounts) else arrayOf(Destination.Home)
     }
     val backStack = rememberNavBackStack(*start)
     val top = backStack.lastOrNull()
@@ -382,7 +386,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
             val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
             FocusedHeroImage(target = if (heroOnTop) heroTarget else heroShown, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
-            SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, reconnecting, panelOpen = panel != null, openPanel = openPanel, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying)
+            SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, reconnecting, panelOpen = panel != null, openPanel = openPanel, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
             if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), playback, audio, frame, reconnecting, panelOpen = panel != null, onPress)
             ReconnectPill(visible = reconnecting, modifier = Modifier.align(Alignment.TopCenter))
             QueuePanelRoute(
@@ -451,6 +455,8 @@ private fun SignedInNavigation(
     openPanel: (Panel, List<FocusRequester>) -> Unit,
     openFromNowPlaying: (Destination) -> Unit,
     closeNowPlaying: () -> Unit,
+    settingsStart: Setting?,
+    onSettingsStarted: () -> Unit,
 ) {
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
@@ -484,7 +490,7 @@ private fun SignedInNavigation(
             entry<Destination.Library> { framed(Destination.Library) { withHero { LibraryRoute(playback, navigate) } } }
             entry<Destination.Stats> { framed(Destination.Stats) { StatsRoute(playback, navigate) } }
             entry<Destination.Item> { framed(it) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate) } }
-            entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(navigate) } }
+            entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(navigate, settingsStart, onSettingsStarted) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
             entry<Destination.Accounts> {
@@ -658,7 +664,8 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
 }
 
 @Composable
-private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
+private fun SettingsRoute(onNavigate: (Destination) -> Unit, startAt: Setting?, onStarted: () -> Unit) {
+    LaunchedEffect(Unit) { onStarted() }
     val viewModel = koinViewModel<SettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val displayName by viewModel.displayName.collectAsStateWithLifecycle()
@@ -712,6 +719,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
             appVersion = BuildConfig.VERSION_NAME,
         ),
         actions = actions,
+        startAt = startAt,
     )
 }
 

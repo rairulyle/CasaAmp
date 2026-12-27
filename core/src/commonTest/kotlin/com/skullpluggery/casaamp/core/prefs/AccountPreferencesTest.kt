@@ -35,6 +35,13 @@ class AccountPreferencesTest {
         assertEquals(SortOrder.NAME_A_TO_Z, again.of(guest.id).sort(SortSection.LIBRARY_ALBUMS))
     }
 
+    @Test fun aSourceBelongsToOneAccountAndIsStored() {
+        preferences.update(demo.id) { it.copy(artistSource = "spotify") }
+        val again = AccountPreferences(settings)
+        assertEquals("spotify", again.of(demo.id).artistSource)
+        assertEquals(AccountChoices(), again.of(guest.id))
+    }
+
     @Test fun choosingTheDefaultKeepsNothing() {
         preferences.sort(demo, SortSection.LIBRARY_ALBUMS, SortOrder.NEWEST_FIRST)
         preferences.sort(demo, SortSection.LIBRARY_ALBUMS, SortOrder.NAME_A_TO_Z)

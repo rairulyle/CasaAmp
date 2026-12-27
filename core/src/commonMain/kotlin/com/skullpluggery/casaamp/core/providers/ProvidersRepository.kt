@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.reconnectDelay
+import com.skullpluggery.casaamp.core.library.SourceOption
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -61,6 +62,12 @@ data class ProviderNames(
         val domain = domains[instanceOrDomain] ?: instanceOrDomain
         return ProviderSource(name, preferredIcon(serverId, domain, iconVariants[domain].orEmpty()))
     }
+
+    /* The accounts of one streaming service are one source, named as the first of them. */
+    fun sourcesOf(instances: Collection<String>): List<SourceOption> = instances
+        .groupBy { if (isNonStreaming(it)) it else domains[it] ?: it }
+        .mapNotNull { (key, accounts) -> sourceOf(accounts.min())?.let { SourceOption(key, it, accounts) } }
+        .sortedBy { it.provider?.name?.lowercase() }
 
     internal fun isNonStreaming(instanceId: String): Boolean = instanceId in nonStreaming
 

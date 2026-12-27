@@ -7,22 +7,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.SortChoice
 import com.skullpluggery.casaamp.core.library.SortOrder
@@ -30,10 +19,6 @@ import com.skullpluggery.casaamp.core.library.SortSection
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
-import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
-
-private val checkSize = 18.dp
 
 /* A library holds albums by release and by the day they were added, so there "newest" says which. */
 @StringRes
@@ -62,26 +47,8 @@ fun SortControl(sort: SortChoice, onChoose: (SortOrder) -> Unit, modifier: Modif
 }
 
 @Composable
-private fun SortMenu(sort: SortChoice, onChoose: (SortOrder) -> Unit) {
-    val currentFocus = remember { FocusRequester() }
-    InitialFocusEffect { currentFocus.tryRequestFocus() }
-    sort.options.forEach { order ->
-        val chosen = order == sort.order
-        MenuRow(
-            text = stringResource(labelOf(sort.section, order)),
-            onClick = { onChoose(order) },
-            modifier = Modifier.then(if (chosen) Modifier.focusRequester(currentFocus) else Modifier).semantics { selected = chosen },
-            chosen = chosen,
-            icon = {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(checkSize).alpha(if (chosen) 1f else 0f),
-                )
-            },
-        )
-    }
-}
+private fun SortMenu(sort: SortChoice, onChoose: (SortOrder) -> Unit) =
+    ChoiceRows(options = sort.options, current = sort.order, label = { stringResource(labelOf(sort.section, it)) }, onChoose = onChoose)
 
 @Composable
 private fun SortPreview(content: @Composable () -> Unit) {

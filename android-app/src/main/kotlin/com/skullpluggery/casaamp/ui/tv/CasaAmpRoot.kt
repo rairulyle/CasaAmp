@@ -659,6 +659,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     }
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
+    val source by viewModel.source.collectAsStateWithLifecycle()
     val tracksSort by viewModel.tracksSort.collectAsStateWithLifecycle()
     val tracksKind by viewModel.tracksKind.collectAsStateWithLifecycle()
     val guestOn by viewModel.guestOn.collectAsStateWithLifecycle()
@@ -684,6 +685,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
             openPage = { openOrPlay(it, playback, onNavigate) },
             toggleLike = { playback.toggleLike(viewModel.header.value) },
             sort = viewModel::sort,
+            showSource = viewModel::showSource,
             retry = viewModel::retry,
             track = trackActions,
         )
@@ -692,6 +694,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
         header = header,
         tracks = tracks,
         releases = releases,
+        source = source,
         baseUrl = rememberBaseUrl(),
         actions = actions,
         tracksKind = tracksKind,

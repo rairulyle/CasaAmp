@@ -174,23 +174,51 @@ class ArtworkPaletteTest {
     fun rolesFollowTheDarkTonalScheme() {
         val seed = Hct.from(250.0, 48.0, 50.0).toInt()
         val scheme = SchemeTonalSpot(Hct.fromInt(seed), isDark = true, contrastLevel = 0.0)
+        val palette = artworkPalette(seed)
         assertEquals(
             ThemeColors(
                 background = scheme.surface,
-                surface = scheme.surfaceContainer,
-                surfaceFocused = scheme.surfaceContainerHigh,
+                surface = palette.surface,
+                surfaceFocused = palette.surfaceFocused,
                 text = scheme.onSurface,
                 textSecondary = scheme.onSurfaceVariant,
                 textTertiary = scheme.neutralVariantPalette.tone(70),
-                accent = scheme.primary,
-                focus = scheme.primary,
+                accent = palette.accent,
+                focus = palette.accent,
                 outline = scheme.outlineVariant,
                 track = scheme.onSurface and 0xFFFFFF or (0x40 shl 24),
                 error = scheme.error,
                 scrim = scheme.scrim and 0xFFFFFF or (0x8C shl 24),
             ),
-            artworkPalette(seed),
+            palette,
         )
+    }
+
+    /* At Material's own chroma a fill looks grey, or tinted the opposite way, on the tinted backdrop. */
+    @Test
+    fun surfacesAndTheAccentCarryTheSeedsHue() {
+        (0 until 24).map { it * 15.0 }.forEach { hue ->
+            val palette = artworkPalette(Hct.from(hue, 48.0, 50.0).toInt())
+            listOf(palette.surface to 10.0, palette.surfaceFocused to 13.0, palette.accent to 28.0).forEach { (role, chroma) ->
+                val colour = Hct.fromInt(role)
+                assertTrue(colour.chroma >= chroma, "hue $hue: ${hex(role)} has chroma ${colour.chroma}")
+                assertTrue(hueDistance(colour.hue, hue) < 12.0, "hue $hue: ${hex(role)} has hue ${colour.hue}")
+            }
+        }
+    }
+
+    @Test
+    fun aFaintColourGivesAFaintAccent() {
+        val chroma = { seed: Double -> Hct.fromInt(artworkPalette(Hct.from(300.0, seed, 85.0).toInt()).accent).chroma }
+        assertTrue(chroma(9.0) < 20.0, "a pale tint became chroma ${chroma(9.0)}")
+        assertTrue(chroma(20.0) > 30.0, "a clear colour was dulled to ${chroma(20.0)}")
+    }
+
+    @Test
+    fun aBackdropWithoutAHueIsDarker() {
+        val tone = { seed: Long -> Hct.fromInt(casaColors(artworkPalette(seed.toInt()), SurfaceStyle.TONAL).tonalTop.argb()).tone }
+        listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080).forEach { assertEquals(11.0, tone(it), 0.6) }
+        assertEquals(16.0, tone(0xFF1565C0), 0.6)
     }
 
     @Test

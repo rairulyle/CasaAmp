@@ -60,6 +60,7 @@ import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
@@ -130,6 +131,7 @@ val appModule = module {
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
     single { LibraryRepository(get()) }
+    single { SearchRequests() }
     single { StatisticsRepository(get(), get(), timeZone = ::zoneName) }
     single { ProvidersRepository(get(), get(), get()) }
     single { LyricsRepository(get(), baseUrl = { get<MaSession>().state.value.baseUrl }) }

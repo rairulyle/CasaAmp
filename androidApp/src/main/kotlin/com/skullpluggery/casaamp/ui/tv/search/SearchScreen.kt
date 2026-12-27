@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,6 +110,8 @@ fun SearchScreen(
     recent: List<String>,
     baseUrl: String,
     voice: VoiceInput,
+    request: SearchRequest?,
+    onRequestTaken: () -> Unit,
     onItem: (MediaItem) -> Unit,
     onSearchFor: (String) -> Unit,
     onClearRecent: () -> Unit,
@@ -134,6 +137,15 @@ fun SearchScreen(
         scope.launch {
             state.animateScrollToItem(0)
             fieldFocus.tryRequestFocus()
+        }
+    }
+    LaunchedEffect(request) {
+        if (request == null) return@LaunchedEffect
+        onRequestTaken()
+        focusField()
+        when (request) {
+            SearchRequest.Field -> Unit
+            SearchRequest.Voice -> voice.start()
         }
     }
     ReportScroll(state)
@@ -320,6 +332,8 @@ private fun SearchPreview(text: String, results: Loadable<SearchAnswer>?, recent
                 recent = recent,
                 baseUrl = "",
                 voice = VoiceInput(available = voice),
+                request = null,
+                onRequestTaken = {},
                 onItem = {},
                 onSearchFor = {},
                 onClearRecent = {},

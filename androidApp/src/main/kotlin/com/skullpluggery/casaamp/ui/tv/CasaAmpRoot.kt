@@ -125,7 +125,11 @@ import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
 import com.skullpluggery.casaamp.ui.tv.panels.QueuePanel
 import com.skullpluggery.casaamp.ui.tv.panels.SpeakerActions
 import com.skullpluggery.casaamp.ui.tv.panels.SpeakersPanel
+import com.skullpluggery.casaamp.ui.tv.search.SearchKeyUse
+import com.skullpluggery.casaamp.ui.tv.search.SearchRequest
+import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
 import com.skullpluggery.casaamp.ui.tv.search.SearchScreen
+import com.skullpluggery.casaamp.ui.tv.search.searchKeyUse
 import com.skullpluggery.casaamp.ui.tv.settings.GplRoute
 import com.skullpluggery.casaamp.ui.tv.settings.LicencesRoute
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsActions
@@ -312,11 +316,20 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         closePanel()
         backStack.navigate(destination)
     }
+    val searches = koinInject<SearchRequests>()
+    val search = searches.pending
+    LaunchedEffect(search) {
+        if (search == null) return@LaunchedEffect
+        if (top == Destination.Accounts) accounts.closed()
+        openFromNowPlaying(Destination.Search)
+    }
     val onPress = { item: BarItem ->
         when (val action = barPress(item)) {
             is BarAction.Navigate -> if (backStack.navigate(action.destination)) {
                 frame.pendingBarFocus = item
                 heroes.focused.openedFromBar()
+            } else if (item == BarItem.Search) {
+                searches.pending = SearchRequest.Field
             }
             BarAction.OpenNowPlaying -> openNowPlaying()
             BarAction.OpenSpeakers -> openPanel(Panel.Speakers, listOf(frame.requesters.getValue(BarItem.Speakers)))
@@ -353,7 +366,9 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                         }
                         KeyEventType.KeyUp -> frame.movingByKey = false
                     }
-                    false
+                    val use = searchKeyUse(event.key, event.type, event.nativeKeyEvent.repeatCount)
+                    if (use == SearchKeyUse.Open) searches.pending = SearchRequest.Voice
+                    use != SearchKeyUse.NotOurs
                 },
         ) {
             ThemedBackdrop(browsing = backdropBrowsing(top))
@@ -620,6 +635,7 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
     val results by viewModel.results.collectAsStateWithLifecycle()
     val shown by viewModel.shown.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val searches = koinInject<SearchRequests>()
     val voice = rememberVoiceInput(prompt = stringResource(R.string.search_voice_prompt), onHeard = viewModel::searchFor)
     SearchScreen(
         query = viewModel.query,
@@ -628,6 +644,8 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
         recent = recent,
         baseUrl = rememberBaseUrl(),
         voice = voice,
+        request = searches.pending,
+        onRequestTaken = { searches.pending = null },
         onItem = { item ->
             viewModel.resultOpened()
             openOrPlay(item, playback, onNavigate)

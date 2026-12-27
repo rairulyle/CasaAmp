@@ -7,6 +7,8 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.PlayOption
+import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.Membership.FIXED
 import com.skullpluggery.casaamp.core.playback.Membership.IN
@@ -22,6 +24,7 @@ import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -109,7 +112,41 @@ class SpeakerGroupTest {
         update(LIVING_WITH_KITCHEN); update(KITCHEN_ALONG)
         assertTrue(speaker.ownGrouped.value)
         update(LIVING_WITH_KITCHEN.copy(available = false))
+        advanceTimeBy(2_001)
         assertFalse(speaker.ownGrouped.value)
+    }
+
+    @Test fun aMomentAloneWhileTheLeaderChangesIsNotLeavingTheGroup() = runTest {
+        val speaker = speaker(LIVING, KITCHEN, DEN, ownId = "kitchen")
+        update(LIVING.copy(groupMembers = listOf("living", "kitchen", "den"))); update(KITCHEN_ALONG); update(DEN.copy(syncedTo = "living"))
+        assertTrue(speaker.ownGrouped.value)
+        val seen = mutableListOf<Boolean>()
+        backgroundScope.launch { speaker.ownGrouped.collect { seen += it } }
+        update(LIVING); update(KITCHEN); update(DEN)
+        advanceTimeBy(1_500)
+        update(DEN.copy(groupMembers = listOf("den", "kitchen"))); update(KITCHEN.copy(syncedTo = "den"))
+        advanceTimeBy(10_000)
+        assertEquals(listOf(true), seen)
+    }
+
+    @Test fun onlyMusicAskedForOnThisDeviceThatItPlaysTooCounts() = runTest {
+        val speaker = speaker(LIVING_WITH_KITCHEN, KITCHEN_ALONG, DEN, ownId = "kitchen")
+        listOf("players/cmd/play", "players/cmd/play_pause", "player_queues/play_media").forEach { server.on(it) { Reply.Ok(null) } }
+        assertTrue(speaker.selectedPlaysHere.value)
+        speaker.resumeOwn()
+        speaker.playMedia(listOf("library://track/1"), PlayOption.ADD)
+        assertEquals(0, speaker.playsAskedHere.value)
+        speaker.playPause()
+        speaker.playOwn()
+        speaker.playMedia(listOf("library://track/1"), PlayOption.PLAY)
+        assertEquals(3, speaker.playsAskedHere.value)
+        update(LIVING_WITH_KITCHEN.copy(playbackState = PlaybackState.PLAYING))
+        speaker.playPause()
+        assertEquals(3, speaker.playsAskedHere.value)
+        speaker.select("den"); runCurrent()
+        assertFalse(speaker.selectedPlaysHere.value)
+        speaker.playPause()
+        assertEquals(3, speaker.playsAskedHere.value)
     }
 
     @Test fun aLeaderPlaysWithItsMembersAndAGroupPlayerIsNoSpeakerItself() {

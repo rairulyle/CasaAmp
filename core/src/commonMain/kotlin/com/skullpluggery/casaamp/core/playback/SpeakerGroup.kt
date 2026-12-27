@@ -66,6 +66,11 @@ internal fun playsWithOthers(playerId: String?, all: List<Player>): Boolean {
     return all.any { it.playerId in members && it.playerId != playerId && it.available }
 }
 
+internal fun playTogether(playerId: String?, otherId: String?, all: List<Player>): Boolean {
+    val leaders = listOf(playerId, otherId).map { id -> all.firstOrNull { it.playerId == id }?.let { groupLeaderOf(it, all).playerId } }
+    return leaders[0] != null && leaders[0] == leaders[1]
+}
+
 private fun isOthersPrivate(player: Player, ownId: String?) = player.private && player.playerId != ownId
 
 private fun canJoin(leader: Player, player: Player): Boolean =

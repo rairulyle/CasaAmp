@@ -16,6 +16,7 @@ import io.music_assistant.sendspin.api.DeviceInfo
 import io.music_assistant.sendspin.api.LocalPlayerConfig
 import io.music_assistant.sendspin.api.SendspinDeps
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -45,13 +46,23 @@ fun sendspinPlayerFactory(
     volume: GainVolumeControl,
     probe: QualityProbe,
     grouped: StateFlow<Boolean>,
+    playsAskedHere: StateFlow<Int>,
+    silent: MutableStateFlow<Boolean>,
     reduceTo16Bit: () -> Boolean,
 ): (StateFlow<LocalPlayerConfig?>, CoroutineScope) -> SendspinPlayerApi = { config, scope ->
     val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    val output = AudioTrackSink(context, ElapsedRealtimeClock)
     SendspinPlayer(
         config = config,
         deps = SendspinDeps(
-            sink = GroupSink(GainSink(AudioTrackSink(context, ElapsedRealtimeClock), volume.gain, reduceTo16Bit), grouped, wanted = { config.value != null }),
+            sink = GroupSink(
+                delegate = GainSink(output, volume.gain, reduceTo16Bit),
+                resumable = output::resumable,
+                grouped = grouped,
+                playsAskedHere = playsAskedHere,
+                wanted = { config.value != null },
+                silent = silent,
+            ),
             decoders = probe,
             keyStore = SharedPreferencesSendspinKeyStore(context),
             httpClient = httpClient,

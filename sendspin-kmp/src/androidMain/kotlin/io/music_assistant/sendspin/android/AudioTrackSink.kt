@@ -62,6 +62,14 @@ public class AudioTrackSink(
     /** Main thread only: the track that gets the focus changes; null between a close and the next open. */
     private var current: Handle? = null
 
+    /**
+     * CasaAmp's addition (see VENDORED.md): what interrupts the newest handle. Null while nothing does, true while
+     * [SinkEvent.FocusRegained] will follow, false when it will not, which includes a refused focus request.
+     */
+    @Volatile
+    public var resumable: Boolean? = null
+        private set
+
     private val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(MEDIA_ATTRIBUTES)
         .setOnAudioFocusChangeListener({ change -> current?.onFocusChange(change) }, mainHandler)
@@ -111,6 +119,7 @@ public class AudioTrackSink(
             runCatching { track.setStartThresholdInFrames(1) }
         }
         track.play()
+        resumable = null
         logger.i {
             "AudioTrack opened: ${format.sampleRate}Hz ${format.channels}ch ${format.bitDepth}bit, " +
                 "buffer ${minBuffer * BUFFER_MULTIPLIER}, performanceMode=${track.performanceMode}"
@@ -134,7 +143,9 @@ public class AudioTrackSink(
             when (change) {
                 AudioManager.AUDIOFOCUS_GAIN -> {
                     runCatching { track.setVolume(1f) }
-                    if (interruption.focusGained()) sinkEvents.tryEmit(SinkEvent.FocusRegained)
+                    val over = interruption.focusGained()
+                    report()
+                    if (over) sinkEvents.tryEmit(SinkEvent.FocusRegained)
                 }
 
                 AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
@@ -166,8 +177,10 @@ public class AudioTrackSink(
                         silence()
                     }
 
-                    AudioManager.MODE_NORMAL -> if (interruption.callEnded()) {
-                        sinkEvents.tryEmit(SinkEvent.FocusRegained)
+                    AudioManager.MODE_NORMAL -> {
+                        val over = interruption.callEnded()
+                        report()
+                        if (over) sinkEvents.tryEmit(SinkEvent.FocusRegained)
                     }
                 }
             }
@@ -195,7 +208,13 @@ public class AudioTrackSink(
         // and the audio thread must stay free to end the stream and apply the app's hold.
         private fun silence() {
             runCatching { track.setVolume(0f) }
+            report()
             sinkEvents.tryEmit(SinkEvent.FocusLost)
+        }
+
+        /** Only the handle that gets the focus changes speaks for the sink. */
+        fun report(granted: Boolean = true) {
+            if (current === this) resumable = if (granted) interruption.resumable else false
         }
 
         override fun write(pcm: ByteArray, offset: Int, length: Int): Int {
@@ -259,6 +278,7 @@ public class AudioTrackSink(
         current = handle
         val granted = audioManager.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         if (!granted) logger.w { "Audio focus not granted; playing anyway" }
+        handle.report(granted)
     }
 
     /** Main thread: gives the focus back after the grace period, unless a newer track holds it. */

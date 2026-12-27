@@ -10,7 +10,8 @@ internal class SinkInterruption {
     private var inCall = false
 
     /** Null while not interrupted; false once any cause cannot resume. */
-    private var resumable: Boolean? = null
+    var resumable: Boolean? = null
+        private set
 
     fun focusLost(transient: Boolean) {
         focusHeld = false

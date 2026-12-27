@@ -110,7 +110,7 @@ class MaSessionPlayer(
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> =
-        send(SettableFuture.create()) { if (playWhenReady) speaker.resumeOwn() else speaker.pauseOwn() }
+        send(SettableFuture.create()) { if (playWhenReady) speaker.playOwn() else speaker.pauseOwn() }
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> = when (seekCommand) {
         Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> send { speaker.nextOwn() }

@@ -166,6 +166,7 @@ val appModule = module {
         val probe = get<QualityProbe>()
         val output = get<OutputDetector>().output
         val matchOutput = get<Preferences>().matchOutput
+        val silent = MutableStateFlow(false)
         LocalSpeaker(
             session = session.state,
             token = session::accessToken,
@@ -185,8 +186,9 @@ val appModule = module {
             name = { speakerName(context, get(speakerSettings)) },
             saveName = { saveSpeakerName(get(speakerSettings), it) },
             sdkInt = Build.VERSION.SDK_INT,
+            silent = silent,
             scope = get(),
-            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), volume, probe, selected.ownGrouped) {
+            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), volume, probe, selected.ownGrouped, selected.playsAskedHere, silent) {
                 matchOutput.value && output.value?.bitDepth == 16
             },
         )

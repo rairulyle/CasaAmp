@@ -38,11 +38,12 @@ private fun stream(
     bitPerfect: Boolean? = true,
     queue: QueueProcessing = untouched,
     dsp: DspDetails = DspDetails(DspState.DISABLED),
+    channel: String? = null,
     chain: Boolean = true,
 ) = StreamDetails(
     provider = "qobuz--a",
     audioFormat = source,
-    audioProcessing = if (chain) AudioProcessing(AudioFidelity(quality, null), queue, listOf(OutputDetails(listOf("living"), dsp, delivered, AudioFidelity(quality, bitPerfect)))) else null,
+    audioProcessing = if (chain) AudioProcessing(AudioFidelity(quality, null), queue, listOf(OutputDetails(listOf("living"), dsp, delivered, AudioFidelity(quality, bitPerfect), channel))) else null,
 )
 
 private fun thisDevice(output: OutputFormat?, volume: Int = 100) = LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, volume, muted = false)
@@ -137,6 +138,12 @@ class AudioPathRowsTest {
         assertEquals(listOf("This device's output doesn't report its bit depth"), deep.reasons)
     }
 
+    @Test fun theServerStageNamesTheChannelsASpeakerPlays() {
+        assertNull(sheet(stream()).facts("Music Assistant")["Channels"])
+        val words = mapOf("FL" to "Left only", "FR" to "Right only", "ALL" to "Mixed to mono", "LFE" to "LFE")
+        words.forEach { (channel, text) -> assertEquals(text, sheet(stream(channel = channel, bitPerfect = false)).facts("Music Assistant")["Channels"]) }
+    }
+
     @Test fun aMatchedOutputSaysTheServerMadeTheOneConversion() {
         val pcm = AudioFormat("s16le", 48000, 16)
         val sheet = sheet(stream(delivered = pcm, bitPerfect = false), thisDevice(OutputFormat(48000, 16, fromDevice = true)))
@@ -163,6 +170,10 @@ class AudioPathRowsTest {
             NotBitPerfectReason.Resampled(96000, 48000) to "Resampled 96\u00A0kHz \u2192 48\u00A0kHz by Music Assistant",
             NotBitPerfectReason.ReducedDepth(24, 16) to "Bit depth reduced 24-bit \u2192 16-bit by Music Assistant",
             NotBitPerfectReason.ChannelsChanged(6, 2) to "Channels changed 6 \u2192 2 by Music Assistant",
+            NotBitPerfectReason.ChannelRouting("FL") to "Only the left channel plays on this speaker",
+            NotBitPerfectReason.ChannelRouting("FR") to "Only the right channel plays on this speaker",
+            NotBitPerfectReason.ChannelRouting("ALL") to "Both channels mixed to mono by Music Assistant",
+            NotBitPerfectReason.ChannelRouting("LFE") to "Only channel LFE plays on this speaker",
             NotBitPerfectReason.Dsp to "DSP in Music Assistant",
             NotBitPerfectReason.PlaybackSpeed(1.25) to "Playback speed 1.25× in Music Assistant",
             NotBitPerfectReason.Overlay to "Ambient sound mixed in by Music Assistant",

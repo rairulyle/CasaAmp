@@ -314,6 +314,10 @@
     <string name="audio_reason_resampled">Resampled %1$s by Music Assistant</string>
     <string name="audio_reason_reduced_depth">Bit depth reduced %1$s by Music Assistant</string>
     <string name="audio_reason_channels">Channels changed %1$s by Music Assistant</string>
+    <string name="audio_reason_left_only">Only the left channel plays on this speaker</string>
+    <string name="audio_reason_right_only">Only the right channel plays on this speaker</string>
+    <string name="audio_reason_mono">Both channels mixed to mono by Music Assistant</string>
+    <string name="audio_reason_one_channel">Only channel %1$s plays on this speaker</string>
     <string name="audio_reason_dsp">DSP in Music Assistant</string>
     <string name="audio_reason_speed">Playback speed %1$s in Music Assistant</string>
     <string name="audio_reason_overlay">Ambient sound mixed in by Music Assistant</string>
@@ -367,6 +371,10 @@
     <string name="audio_fact_from">From</string>
     <string name="audio_fact_quality">Quality</string>
     <string name="audio_fact_processing">Processing</string>
+    <string name="audio_fact_channels">Channels</string>
+    <string name="audio_channels_left">Left only</string>
+    <string name="audio_channels_right">Right only</string>
+    <string name="audio_channels_mono">Mixed to mono</string>
     <string name="audio_fact_normalisation">Normalisation</string>
     <string name="audio_fact_crossfade">Crossfade</string>
     <string name="audio_fact_speed">Speed</string>

@@ -29,6 +29,7 @@ sealed interface PathStage {
         val crossfade: CrossfadeMode,
         val overlay: Boolean,
         val dsp: DspDetails?,
+        val sourceChannel: String? = null,
     ) : PathStage
 
     /* `resampledFrom` and `depthReducedFrom` are the source's rate and depth where Music Assistant changed them. */
@@ -77,6 +78,11 @@ sealed interface NotBitPerfectReason {
     }
 
     data class ChannelsChanged(val from: Int, val to: Int) : NotBitPerfectReason {
+        override val cap get() = PathVerdict.GOOD
+    }
+
+    /* `channel` as the server names it: FL, FR or ALL. */
+    data class ChannelRouting(val channel: String) : NotBitPerfectReason {
         override val cap get() = PathVerdict.GOOD
     }
 
@@ -183,7 +189,7 @@ fun audioPathOf(
     val delivery = deliveryStageOf(stream.audioFormat, delivered, output)
     val stages = listOfNotNull(
         source,
-        queue?.let { PathStage.Server(it.pcmFormat?.let(::partsOf), it.normalization, it.playbackSpeed, it.crossfadeMode, it.overlayActive, output.dsp) },
+        queue?.let { PathStage.Server(it.pcmFormat?.let(::partsOf), it.normalization, it.playbackSpeed, it.crossfadeMode, it.overlayActive, output.dsp, output.sourceChannel) },
         delivery,
         local?.let { PathStage.Decoder(it.decoded?.asFormat()?.let(::partsOf)) },
         local?.let { PathStage.Volume(it.volumeLevel, it.muted) },
@@ -251,7 +257,8 @@ private fun reasonsOf(
         NotBitPerfectReason.LossyDelivery(delivery.format).takeIf { source.family == CodecFamily.LOSSLESS && delivered.family == CodecFamily.LOSSY },
         change(delivery.resampledFrom, delivery.format?.sampleRate, NotBitPerfectReason::Resampled),
         change(delivery.depthReducedFrom, delivery.format?.bitDepth, NotBitPerfectReason::ReducedDepth),
-        NotBitPerfectReason.ChannelsChanged(source.channels, delivered.channels).takeIf { source.channels != delivered.channels },
+        output.sourceChannel?.let(NotBitPerfectReason::ChannelRouting)
+            ?: NotBitPerfectReason.ChannelsChanged(source.channels, delivered.channels).takeIf { source.channels != delivered.channels },
         NotBitPerfectReason.Dsp.takeIf { output.dsp?.isActive == true },
         NotBitPerfectReason.PlaybackSpeed(speed).takeIf { speed != NORMAL_SPEED },
         NotBitPerfectReason.Overlay.takeIf { queue.overlayActive },

@@ -3,7 +3,7 @@ package com.skullpluggery.casaamp.ui.tv.item
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
-import com.skullpluggery.casaamp.ui.common.TrackActions
+import com.skullpluggery.casaamp.ui.common.MediaActions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -21,7 +21,7 @@ class ItemActionsTest {
         toggleLike = {},
         sort = { _, _ -> },
         retry = {},
-        track = TrackActions({}, {}, {}, {}, {}, PlaylistChoice({ null }) { _, _ -> }),
+        track = MediaActions({}, {}, {}, {}, {}, {}, {}, PlaylistChoice({ null }) { _, _ -> }),
     )
 
     @Test fun aPageJustOpenedIgnoresOnlyItsPlayButtons() {

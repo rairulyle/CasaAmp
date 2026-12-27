@@ -23,11 +23,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -80,7 +76,7 @@ import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.SortControl
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
-import com.skullpluggery.casaamp.ui.common.TrackActions
+import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.albumKindOf
 import com.skullpluggery.casaamp.ui.common.albumMetaLine
@@ -91,16 +87,20 @@ import com.skullpluggery.casaamp.ui.common.discStarts
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.playlistArtOf
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
+import com.skullpluggery.casaamp.ui.common.addToQueueAction
 import com.skullpluggery.casaamp.ui.common.likeIcon
 import com.skullpluggery.casaamp.ui.common.likeLabel
+import com.skullpluggery.casaamp.ui.common.mixAction
+import com.skullpluggery.casaamp.ui.common.playNextAction
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
-import com.skullpluggery.casaamp.ui.common.previewTrackActions
+import com.skullpluggery.casaamp.ui.common.previewMediaActions
 import com.skullpluggery.casaamp.ui.common.previewTracks
 import com.skullpluggery.casaamp.ui.common.releaseCardLine
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
+import com.skullpluggery.casaamp.ui.common.shuffleAction
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.launch
@@ -153,7 +153,7 @@ data class ItemActions(
     val toggleLike: () -> Unit,
     val sort: (SortSection, SortOrder) -> Unit,
     val retry: () -> Unit,
-    val track: TrackActions,
+    val track: MediaActions,
 )
 
 internal fun ItemActions.heldBy(block: PlayBlock): ItemActions = copy(
@@ -449,12 +449,12 @@ private fun Header(
                     icon = Icons.Rounded.PlayArrow,
                     modifier = Modifier.focusRequester(playFocus),
                 )
-                CasaPill(text = stringResource(R.string.action_shuffle), onClick = actions.shuffle, icon = Icons.Rounded.Shuffle)
-                CasaPill(text = stringResource(R.string.action_play_next), onClick = actions.playNext, icon = Icons.AutoMirrored.Rounded.PlaylistPlay)
-                CasaPill(text = stringResource(R.string.action_add_to_queue), onClick = actions.addToQueue, icon = Icons.AutoMirrored.Rounded.PlaylistAdd)
-                if (hasEndlessMix(header.mediaType)) {
-                    CasaPill(text = stringResource(R.string.action_endless_mix), onClick = actions.startMix, icon = Icons.Rounded.AllInclusive)
-                }
+                listOfNotNull(
+                    shuffleAction(actions.shuffle),
+                    playNextAction(actions.playNext),
+                    addToQueueAction(actions.addToQueue),
+                    mixAction(actions.startMix).takeIf { hasEndlessMix(header.mediaType) },
+                ).forEach { CasaPill(text = stringResource(it.label), onClick = it.onClick, icon = it.icon) }
                 if (header.canBeLiked) {
                     val liked = LocalLikes.current.isLiked(header)
                     CasaIconButton(
@@ -504,7 +504,7 @@ private fun SectionMessage(text: String, modifier: Modifier = Modifier, onRetry:
     }
 }
 
-private val previewActions = ItemActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, previewTrackActions)
+private val previewActions = ItemActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, previewMediaActions)
 
 private val previewAlbum = previewItem(MediaType.ALBUM, "Quiet Hours", "The Example Band", year = 1983)
 

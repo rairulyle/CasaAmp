@@ -9,13 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.AllInclusive
-import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
@@ -31,11 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
-import com.skullpluggery.casaamp.core.library.albumPage
-import com.skullpluggery.casaamp.core.library.artistPage
-import com.skullpluggery.casaamp.core.library.canBeLiked
 import com.skullpluggery.casaamp.core.library.isSameItemAs
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -54,42 +43,13 @@ val LocalPlayingItem = compositionLocalOf<MediaItem?> { null }
 @ReadOnlyComposable
 internal fun isPlayingItem(item: MediaItem): Boolean = LocalPlayingItem.current?.let { item.isSameItemAs(it) || it.isSameItemAs(item) } == true
 
-/* `page` is the item whose page the rows are on: they do not offer to open it again. */
-class TrackActions(
-    val playNext: (MediaItem) -> Unit,
-    val addToQueue: (MediaItem) -> Unit,
-    val startMix: (MediaItem) -> Unit,
-    val openPage: (MediaItem) -> Unit,
-    val toggleLike: (MediaItem) -> Unit,
-    val playlists: PlaylistChoice,
-    val page: MediaItem? = null,
-)
-
-internal fun pageActions(track: MediaItem, page: MediaItem?, open: (MediaItem) -> Unit): List<RowAction> = listOfNotNull(
-    track.albumPage?.takeUnless { page?.mediaType == MediaType.ALBUM }
-        ?.let { RowAction(Icons.Rounded.Album, R.string.action_go_to_album, onClick = { open(it) }) },
-    track.artistPage?.takeUnless { page?.isSameItemAs(it) == true }
-        ?.let { RowAction(Icons.Rounded.Person, R.string.action_go_to_artist, onClick = { open(it) }) },
-)
-
-private fun addToPlaylistAction(track: MediaItem, playlists: PlaylistChoice) = RowAction(
-    icon = Icons.Rounded.LibraryAdd,
-    label = R.string.action_add_to_playlist,
-    menu = { close ->
-        PlaylistMenu(playlists) {
-            close()
-            playlists.add(track, it)
-        }
-    },
-)
-
 @Composable
 fun TrackRow(
     track: MediaItem,
     artUrl: String?,
     number: Int?,
     onClick: () -> Unit,
-    actions: TrackActions,
+    actions: MediaActions,
     modifier: Modifier = Modifier,
     secondLine: String = track.artistNames,
 ) {
@@ -119,17 +79,8 @@ fun TrackRow(
         firstActionFocus = firstActionFocus,
         modifier = modifier.reportsFocus(track, showsQuality = true),
         actions = {
-            val liked = LocalLikes.current.isLiked(track)
             RowActions(
-                actions = listOf(
-                    RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.action_play_next, act(actions.playNext)),
-                    RowAction(Icons.AutoMirrored.Rounded.PlaylistAdd, R.string.action_add_to_queue, act(actions.addToQueue)),
-                ) + pageActions(track, actions.page, open) +
-                    listOfNotNull(
-                        RowAction(Icons.Rounded.AllInclusive, R.string.action_endless_mix, act(actions.startMix)),
-                        RowAction(likeIcon(liked), likeLabel(liked), { actions.toggleLike(track) }).takeIf { track.canBeLiked },
-                        addToPlaylistAction(track, actions.playlists).takeIf { track.canBeLiked },
-                    ),
+                actions = actionsFor(track, LocalLikes.current.isLiked(track), actions, act, open),
                 firstFocus = firstActionFocus,
                 rowFocus = rowFocus,
             )
@@ -212,7 +163,7 @@ internal val previewTracks = listOf(
 
 internal val previewPlaylists = PlaylistChoice({ emptyList() }) { _, _ -> }
 
-internal val previewTrackActions = TrackActions({}, {}, {}, {}, {}, previewPlaylists)
+internal val previewMediaActions = MediaActions({}, {}, {}, {}, {}, {}, {}, previewPlaylists)
 
 @Preview(device = "id:tv_1080p")
 @Composable
@@ -223,7 +174,7 @@ private fun TrackRowPreview() {
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
             previewTracks.forEachIndexed { index, track ->
-                TrackRow(track = track, artUrl = null, number = (index + 1).takeIf { index < 2 }, onClick = {}, actions = previewTrackActions)
+                TrackRow(track = track, artUrl = null, number = (index + 1).takeIf { index < 2 }, onClick = {}, actions = previewMediaActions)
             }
             SkeletonTrackRows()
         }

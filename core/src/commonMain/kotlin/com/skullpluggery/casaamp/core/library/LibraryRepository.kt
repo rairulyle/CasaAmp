@@ -8,7 +8,6 @@ import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
-import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.isAtLeast
 import kotlinx.coroutines.CoroutineDispatcher

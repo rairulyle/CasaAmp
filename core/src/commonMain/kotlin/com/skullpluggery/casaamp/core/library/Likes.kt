@@ -3,10 +3,8 @@ package com.skullpluggery.casaamp.core.library
 import com.skullpluggery.casaamp.core.api.Incoming
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.attempt
-import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
-import com.skullpluggery.casaamp.core.playback.InFlight
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.accountEnds
 import kotlinx.coroutines.CoroutineScope
@@ -14,7 +12,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -38,63 +39,111 @@ data class KnownLikes(private val liked: Map<String, Boolean> = emptyMap(), priv
     internal fun standingFor(item: MediaItem, libraryUri: String) = copy(libraryUris = libraryUris + (item.uri to libraryUri))
 }
 
+sealed interface LikeOutcome {
+    data object Done : LikeOutcome
+
+    /** The like also put the item in the library. */
+    data object AddedToLibrary : LikeOutcome
+
+    /** Nothing was sent: this server would tell `service` that the item is disliked. */
+    data class WouldDislike(val service: String) : LikeOutcome
+}
+
+private class Service(val name: String, val rates: Set<MediaType>)
+
+/* Before 2.11 the server passes a like that is taken back on as `set_favorite(False)`, which these two of its providers
+   send as a dislike or a low rating, and nothing makes it neutral again. OpenSubsonic, the only other one that hears of
+   likes there, takes its star off. */
+private val dislikesInstead = mapOf(
+    "apple_music" to Service("Apple Music", setOf(MediaType.ALBUM, MediaType.TRACK, MediaType.PLAYLIST)),
+    "plex" to Service("Plex", setOf(MediaType.ALBUM, MediaType.TRACK)),
+)
+
 /* Likes are Music Assistant's favourites: each user's own from 2.11, one set for the whole server before. Liking an item
    puts it in the library and tells the service it comes from; taking the like back leaves it in the library. */
 class Likes(private val client: MaClient, session: MaSession, scope: CoroutineScope) {
     private val _known = MutableStateFlow(KnownLikes())
     val known: StateFlow<KnownLikes> = _known.asStateFlow()
-    private val changes = InFlight<Boolean>()
+
+    /* What the last press on an item asked for, until it is so. */
+    private val wanted = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    private val changing = MutableStateFlow<Map<String, Mutex>>(emptyMap())
 
     init {
         scope.launch { client.events.collect(::apply) }
         scope.launch { accountEnds(session.state, session.accounts).collect { _known.value = KnownLikes() } }
     }
 
-    /** True when the like also put the item in the library. */
-    suspend fun toggle(item: MediaItem): Boolean {
-        var added = false
-        changes.send(item.uri, known.value.isLiked(item), Boolean::not) { like ->
-            val before = if (item.provider == LIBRARY) item else libraryItem(item)
-            when {
-                client.serverHas(VERSION_2_11) -> client.call(
-                    "music/favorites/set_item",
-                    buildJsonObject {
-                        put("item", item.uri)
-                        put("favorite", if (like) JsonPrimitive(true) else JsonNull)
-                    },
-                )
-                like -> client.call("music/favorites/add_item", buildJsonObject { put("item", item.uri) })
-                before != null -> client.call(
-                    "music/favorites/remove_item",
-                    buildJsonObject {
-                        put("media_type", item.mediaType.name.lowercase())
-                        put("library_item_id", before.itemId)
-                    },
-                )
+    /* The server runs commands at the same time, so a press waits for the one before it on the same item, and only the
+       last one's wish is then carried out. */
+    suspend fun toggle(item: MediaItem): LikeOutcome {
+        val uri = item.uri
+        wanted.update { it + (uri to !(it[uri] ?: known.value.isLiked(item))) }
+        return changing.updateAndGet { if (uri in it) it else it + (uri to Mutex()) }.getValue(uri).withLock {
+            val like = wanted.value[uri] ?: return@withLock LikeOutcome.Done
+            try {
+                set(item, like)
+            } finally {
+                wanted.update { if (it[uri] == like) it - uri else it }
             }
-            added = like && before == null
-            refresh(item)
         }
-        return added
+    }
+
+    private suspend fun set(item: MediaItem, like: Boolean): LikeOutcome {
+        val stored = client.libraryItemOf(item)
+        val isNew = stored == null && item.provider != LIBRARY
+        val outcome = when {
+            (stored?.favorite ?: false) == like -> LikeOutcome.Done
+            like -> {
+                sendLike(item)
+                if (isNew) LikeOutcome.AddedToLibrary else LikeOutcome.Done
+            }
+            else -> takeBack(checkNotNull(stored))
+        }
+        refresh(item)
+        return outcome
+    }
+
+    private suspend fun sendLike(item: MediaItem) {
+        if (client.serverHas(VERSION_2_11)) {
+            setFavorite(item, JsonPrimitive(true))
+        } else {
+            client.call("music/favorites/add_item", buildJsonObject { put("item", item.uri) })
+        }
+    }
+
+    private suspend fun takeBack(stored: MediaItem): LikeOutcome {
+        if (client.serverHas(VERSION_2_11)) {
+            setFavorite(stored, JsonNull)
+            return LikeOutcome.Done
+        }
+        stored.providerMappings.firstNotNullOfOrNull { dislikesInstead[it.providerDomain]?.takeIf { service -> stored.mediaType in service.rates } }
+            ?.let { return LikeOutcome.WouldDislike(it.name) }
+        client.call(
+            "music/favorites/remove_item",
+            buildJsonObject {
+                put("media_type", stored.mediaType.name.lowercase())
+                put("library_item_id", stored.itemId)
+            },
+        )
+        return LikeOutcome.Done
+    }
+
+    private suspend fun setFavorite(item: MediaItem, favorite: JsonPrimitive) {
+        client.call(
+            "music/favorites/set_item",
+            buildJsonObject {
+                put("item", item.uri)
+                put("favorite", favorite)
+            },
+        )
     }
 
     /* For an item whose own `favorite` may be old or missing: one in a queue, or one that only names an item. */
     suspend fun refresh(item: MediaItem) {
         if (!item.canBeLiked) return
-        val found = attempt { libraryItem(item) } ?: return
+        val found = attempt { client.libraryItemOf(item) } ?: return
         _known.update { it.with(found.uri, found.favorite).standingFor(item, found.uri) }
-    }
-
-    private suspend fun libraryItem(item: MediaItem): MediaItem? {
-        val reply = client.call(
-            "music/get_library_item",
-            buildJsonObject {
-                put("media_type", item.mediaType.name.lowercase())
-                put("item_id", item.itemId)
-                put("provider_instance_id_or_domain", item.provider)
-            },
-        ) as? JsonObject ?: return null
-        return runCatching { maJson.decodeFromJsonElement(MediaItem.serializer(), reply) }.getOrNull()
     }
 
     /* From 2.11 a changed item no longer says who likes it. Before, every change to an item sends it whole, a library

@@ -53,6 +53,7 @@ import com.skullpluggery.casaamp.theme.ThemedSurface
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import kotlin.math.roundToInt
@@ -174,7 +175,7 @@ private fun MessageLine(message: PlaybackMessage?) {
     Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         message?.let {
             Text(
-                text = stringResource(it.text),
+                text = textOf(it),
                 style = CasaType.body,
                 color = it.tone.color,
                 modifier = Modifier.padding(start = PanelIndent, end = PanelIndent, top = CasaSpace.medium),

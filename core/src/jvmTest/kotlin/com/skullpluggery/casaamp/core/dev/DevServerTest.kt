@@ -25,6 +25,7 @@ import com.skullpluggery.casaamp.core.audio.qualityLineOf
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.LikeOutcome
 import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.POPULAR_TRACK_LIMIT
 import com.skullpluggery.casaamp.core.library.PagedList
@@ -1269,7 +1270,7 @@ class DevServerTest {
         assertTrue(liked.all { it.favorite })
 
         val album = library.library(LibraryKind.ALBUMS, 0, 100).items.first { !it.favorite }
-        assertFalse(likes.toggle(album))
+        assertEquals(LikeOutcome.Done, likes.toggle(album))
         assertTrue(likes.known.value.isLiked(album))
         assertTrue(library.item(MediaType.ALBUM, album.itemId, "library").favorite)
         assertEquals(3, library.library(LibraryKind.ALBUMS, 0, 100, likedOnly = true).rawSize)
@@ -1277,9 +1278,9 @@ class DevServerTest {
         assertEquals(2, library.library(LibraryKind.ALBUMS, 0, 100, likedOnly = true).rawSize)
 
         val onlyOnSpotify = library.artistReleases("2", "library", { library.item(MediaType.ARTIST, "2", "library") }).first { it.provider != "library" }
-        assertTrue(likes.toggle(onlyOnSpotify), "it was not in the library")
-        assertFalse(likes.toggle(onlyOnSpotify))
-        assertFalse(likes.toggle(onlyOnSpotify), "it stayed in the library")
+        assertEquals(LikeOutcome.AddedToLibrary, likes.toggle(onlyOnSpotify))
+        likes.toggle(onlyOnSpotify)
+        assertEquals(LikeOutcome.Done, likes.toggle(onlyOnSpotify), "it stayed in the library")
 
         session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
         assertEquals(22, errorCodeOf { likes.toggle(album) })

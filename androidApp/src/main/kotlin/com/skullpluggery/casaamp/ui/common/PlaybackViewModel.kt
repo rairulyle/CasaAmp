@@ -1,6 +1,8 @@
 package com.skullpluggery.casaamp.ui.common
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.R
@@ -13,6 +15,7 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.KnownLikes
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.LikeOutcome
 import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.PlayOption
@@ -45,7 +48,12 @@ private val messageDuration = 4.seconds
 
 enum class MessageTone { Error, Info }
 
-data class PlaybackMessage(@StringRes val text: Int, val tone: MessageTone)
+/* `name` goes in the text. */
+data class PlaybackMessage(@StringRes val text: Int, val tone: MessageTone, val name: String? = null)
+
+@Composable
+internal fun textOf(message: PlaybackMessage): String =
+    if (message.name == null) stringResource(message.text) else stringResource(message.text, message.name)
 
 /* `connecting` is while it is still open which speaker is selected: the list is on its way, or this device's own player. */
 internal fun playMediaMessage(started: Boolean, connecting: Boolean, @StringRes done: Int?): PlaybackMessage? = when {
@@ -185,7 +193,11 @@ class PlaybackViewModel(
     }
 
     fun toggleLike(item: MediaItem) = attempt(::libraryFailureMessage) {
-        if (likes.toggle(item)) show(PlaybackMessage(R.string.playback_liked_and_added, MessageTone.Info))
+        when (val outcome = likes.toggle(item)) {
+            LikeOutcome.Done -> Unit
+            LikeOutcome.AddedToLibrary -> show(PlaybackMessage(R.string.playback_liked_and_added, MessageTone.Info))
+            is LikeOutcome.WouldDislike -> show(PlaybackMessage(R.string.playback_would_dislike, MessageTone.Info, outcome.service))
+        }
     }
 
     suspend fun refreshLike(item: MediaItem) = likes.refresh(item)

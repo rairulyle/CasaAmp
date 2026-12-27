@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -42,6 +43,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -245,7 +247,7 @@ private fun TabContent(
         }
         page.endReached -> ScreenMessage(stringResource(tab.kind.empty))
         tab.kind == LibraryKind.TRACKS -> SkeletonTrackRows(modifier = Modifier.padding(CasaSpace.control))
-        else -> SkeletonGrid()
+        else -> SkeletonGrid(if (tab.kind == LibraryKind.ARTISTS) CircleShape else CasaTheme.shapes.card)
     }
 }
 
@@ -394,7 +396,7 @@ private fun TrackList(
 }
 
 @Composable
-private fun SkeletonGrid() {
+private fun SkeletonGrid(shape: Shape) {
     val pulse by rememberSkeletonPulse()
     Column(
         modifier = Modifier.skeletonOverflow().padding(CasaSpace.control).graphicsLayer {
@@ -407,7 +409,7 @@ private fun SkeletonGrid() {
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
                 repeat(COLUMNS) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
+                        Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f).background(CasaTheme.colors.fill, shape))
                         Spacer(modifier = Modifier.height(CasaSpace.control))
                         Box(modifier = Modifier.fillMaxWidth(0.75f).height(CasaSpace.medium).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
                     }

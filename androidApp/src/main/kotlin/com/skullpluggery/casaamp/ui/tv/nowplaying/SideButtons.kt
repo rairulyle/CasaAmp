@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.RepeatMode
+import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -49,8 +50,8 @@ private val labelMaxWidth = 280.dp
 class PlaybackModes(val shuffle: Boolean, val repeat: RepeatMode)
 
 /* How the buttons stand and where their names show: stacked with the names at their left; stacked beside the lyrics,
-   where only the focused button's name shows, on a backing; or in a row, with one line above it for the focused
-   button's name, or the speaker's. */
+   where only the focused button's name and a running sleep timer show, on a backing; or in a row, with one line above
+   it for the focused button's name, or the speaker's and the timer's. */
 enum class SideLabels { Beside, OverLyrics, AboveRow }
 
 @Composable
@@ -76,7 +77,9 @@ fun SideButtons(
 ) {
     val focusedLabel = remember { mutableStateOf<String?>(null) }
     val shown = remember(labels) { LabelPlace(labels, focusedLabel) }
-    Arranged(labels, line = focusedLabel.value ?: speakerName, named = focusedLabel.value != null, modifier = modifier) {
+    val timerLabel = sleepTimer?.let { labelOf(it) }
+    val timerRuns = sleepTimer != null && sleepTimer != SleepTimer.Off
+    Arranged(labels, line = focusedLabel.value ?: detailsLine(speakerName, timerLabel.takeIf { timerRuns }), named = focusedLabel.value != null, modifier = modifier) {
         SideButton(
             icon = Icons.Rounded.Speaker,
             label = speakerName,
@@ -86,13 +89,14 @@ fun SideButtons(
             onClick = onOpenSpeakers,
             modifier = Modifier.focusRequester(speakerFocus),
         )
-        if (sleepTimer != null) {
+        if (timerLabel != null) {
             SideButton(
                 icon = Icons.Rounded.Bedtime,
-                label = labelOf(sleepTimer),
-                active = sleepTimer != SleepTimer.Off,
+                label = timerLabel,
+                active = timerRuns,
                 labels = shown,
-                alwaysLabelled = sleepTimer != SleepTimer.Off,
+                alwaysLabelled = timerRuns,
+                labelledOverLyrics = timerRuns,
                 onClick = onCycleSleepTimer,
             )
         }
@@ -199,6 +203,7 @@ private fun SideButton(
     modifier: Modifier = Modifier,
     active: Boolean? = null,
     alwaysLabelled: Boolean = false,
+    labelledOverLyrics: Boolean = false,
     dimmed: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -214,7 +219,7 @@ private fun SideButton(
     ) {
         val labelled = when (labels.place) {
             SideLabels.Beside -> alwaysLabelled || focused
-            SideLabels.OverLyrics -> focused
+            SideLabels.OverLyrics -> labelledOverLyrics || focused
             SideLabels.AboveRow -> false
         }
         if (labelled) {

@@ -210,7 +210,7 @@
     <string name="speaker_not_accepted">Music Assistant didn\'t accept this device as a speaker.</string>
     <string name="speaker_server_incompatible">This server\'s version doesn\'t work with this device\'s speaker.</string>
     <string name="speaker_not_listed">Music Assistant hasn\'t listed this device as a speaker.</string>
-    <string name="speaker_cannot_connect">This device can\'t open its audio connection to the server. Check that the server\'s address passes /sendspin.</string>
+    <string name="speaker_cannot_connect">Can\'t play on this device right now.</string>
     <string name="playback_channel_name">Playing on this device</string>
     <string name="speaker_audio_failed">This device\'s audio couldn\'t be set up.</string>
     <string name="speaker_paused_starved">This device\'s audio connection fell behind. Paused.</string>
@@ -266,6 +266,7 @@
     <string name="settings_speaker_name">Speaker name</string>
     <string name="settings_speaker_name_help">Changing it reconnects this speaker, which stops music playing on it. A name set in Music Assistant still wins there.</string>
     <string name="settings_speaker_name_empty">Type a name.</string>
+    <string name="settings_speaker_cannot_connect">This device can\'t open its audio connection to the server. Check that the server\'s address passes /sendspin.</string>
     <string name="settings_show_lyrics">Show lyrics</string>
     <string name="settings_show_lyrics_help">On now playing, for tracks that have them</string>
     <string name="settings_reduce_effects">Reduce effects</string>

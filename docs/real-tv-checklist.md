@@ -381,7 +381,15 @@ Sign in with an account that has a filled library; a second account helps for st
 11. In now playing go to the moon beside the lyrics button and press OK a few times. Expected: "Stops in 15 min", 30, 45, 60, then "Stops after this track" (from 2.11, and not for radio), then "Sleep timer off". While it runs its label stays beside the button whenever the controls show. In Vinyl nothing covers the title or the progress bar, also with a two-line title.
 12. Set 15 minutes and leave the app with Home. Expected: the music stops after 15 minutes, on this TV and, in a second run, on another speaker. With "Stops after this track" it stops when the track ends and does not start the next one.
 
-## 35. Wrap up
+## 35. Settings
+
+1. Open Settings and press Down through the categories without OK. Expected: the rows on the right change with the category, and each category's second line says what it is set to. From your seat you can read those lines and tell a switch that is on from one that is off.
+2. Under Playback, press Right, switch "Show lyrics" Off with OK. Expected: the switch slides, and Playback's line changes to "Lyrics off". Switch it back On.
+3. Under Appearance, switch "Reduce effects" On, then switch another setting. Expected: the switch jumps instead of sliding, and Appearance's line ends in "Effects reduced". Switch it back Off.
+4. Under Account, press Down to the last row. Expected: the list scrolls to "Sign out", which stands apart. OK once: "Sign out?" with "Press OK again to sign out, or Back to stay signed in." Back: it is "Sign out" again. Back again: focus is on Account.
+5. Open "Switch account" and press Back. Expected: focus is on "Switch account".
+
+## 36. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`

@@ -308,7 +308,16 @@ class LocalSpeaker(
 
     private suspend fun announce(playerId: String) {
         setOwnPlayerId(playerId)
-        log.i { "connected; refreshing the player list (refresh 1)" }
+        log.i { "connected" }
+        while (true) {
+            awaitListed(playerId)
+            listedIds.first { playerId !in it }
+            log.i { "own player left the list while connected" }
+        }
+    }
+
+    private suspend fun awaitListed(playerId: String) {
+        log.i { "refreshing the player list (refresh 1)" }
         attempt("refresh", refreshPlayers)
         try {
             listingRetryDelays.forEachIndexed { index, wait ->

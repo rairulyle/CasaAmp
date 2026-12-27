@@ -119,12 +119,11 @@ abstract class LicencesTask : DefaultTask() {
 
     @TaskAction
     fun write() {
-        val file = outputDir.file("raw/licences.txt").get().asFile
-        file.parentFile.mkdirs()
-        val notice = notice.get().asFile.readText().trimEnd()
-        val list = libraries.get().joinToString("\n\n")
-        file.writeText("$notice\n\n\nLibraries CasaAmp includes, with their licences\n\n$list\n")
-        licence.get().asFile.copyTo(outputDir.file("raw/gpl.txt").get().asFile, overwrite = true)
+        val raw = outputDir.dir("raw").get().asFile
+        raw.mkdirs()
+        notice.get().asFile.copyTo(raw.resolve("notice.txt"), overwrite = true)
+        raw.resolve("libraries.txt").writeText(libraries.get().joinToString("\n\n", postfix = "\n"))
+        licence.get().asFile.copyTo(raw.resolve("gpl.txt"), overwrite = true)
     }
 }
 

@@ -59,9 +59,12 @@ internal fun paragraphsOf(text: String): List<String> =
 
 @Composable
 fun LicencesRoute(onOpenGpl: () -> Unit) {
+    val notice = rememberParagraphs(R.raw.notice)
+    val libraries = rememberParagraphs(R.raw.libraries)
+    val heading = stringResource(R.string.licences_libraries)
     TextPage(
         title = stringResource(R.string.licences_title),
-        paragraphs = rememberParagraphs(R.raw.licences),
+        paragraphs = if (notice.isEmpty() || libraries.isEmpty()) emptyList() else notice + heading + libraries,
         action = { modifier ->
             SettingRow(label = stringResource(R.string.licences_gpl_title), value = null, onClick = onOpenGpl, modifier = modifier)
         },

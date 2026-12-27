@@ -104,8 +104,8 @@ class SelectedSpeaker(
     private val grouping = Grouping(players, session)
     private val mutes = InFlight<Boolean>()
     private val moves = MutableStateFlow(0)
-    @Volatile private var lastPosition = 0.0
-    @Volatile private var lastOwnPosition = 0.0
+    @Volatile private var lastPosition: ShownPosition? = null
+    @Volatile private var lastOwnPosition: ShownPosition? = null
 
     val ownPlayerId: StateFlow<String?> = _ownPlayerId.asStateFlow()
 
@@ -197,13 +197,20 @@ class SelectedSpeaker(
         _ownPlayerId.value = id
     }
 
-    fun position(): Double = positionOf(selectedSource(), lastPosition).also { lastPosition = it }
+    fun position(): Double = positionOf(selectedSource(), lastPosition).also { lastPosition = it }?.seconds ?: 0.0
 
-    fun ownPosition(): Double = positionOf(ownSource(), lastOwnPosition).also { lastOwnPosition = it }
+    fun ownPosition(): Double = positionOf(ownSource(), lastOwnPosition).also { lastOwnPosition = it }?.seconds ?: 0.0
 
-    /* Without a connection nothing reports a pause or a track change, so the position stops where it was last shown. */
-    private fun positionOf(source: PlaybackSource?, last: Double): Double =
-        if (session.state.value !is SessionState.Ready) last else source?.let(transport::position) ?: 0.0
+    private data class ShownPosition(val playerId: String, val seconds: Double)
+
+    /* Without a connection nothing reports a pause or a track change, so until the queues are read on the next one a
+       speaker's position stops where it was last shown, or where it should be when it is first shown. */
+    private fun positionOf(source: PlaybackSource?, last: ShownPosition?): ShownPosition? {
+        val player = source?.player ?: return null
+        val connection = (session.state.value as? SessionState.Ready)?.seq
+        val live = connection != null && queues.readOn == connection
+        return last?.takeIf { !live && it.playerId == player.playerId } ?: ShownPosition(player.playerId, transport.position(source))
+    }
 
     fun watchQueue(watching: Boolean) = queueWatcher.watch(watching)
 

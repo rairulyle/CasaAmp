@@ -39,9 +39,13 @@ private const val OWN_PLAYER_KEY = "own_player_id"
 
 private val byName = compareBy(String.CASE_INSENSITIVE_ORDER, Player::name)
 
+/* The player types Music Assistant plays to; it refuses lights, displays, controllers and other clients without
+   audio. `stereo_pair` is what servers before 2.11 call `multi_channel`; empty is a player without a type. */
+private val audioPlayerTypes = setOf("", "player", "multi_channel", "stereo_pair", "group")
+
 // The server registers this device's own player as hidden, so it is listed in spite of that.
 private fun isListed(player: Player, ownId: String?) =
-    player.enabled && player.type != "protocol" && (player.playerId == ownId || !player.hideInUi)
+    player.enabled && player.type in audioPlayerTypes && (player.playerId == ownId || !player.hideInUi)
 
 /* On a cold start this TV's own player takes a few seconds to connect and be listed; until then, or
    until the local speaker gives up, the default is not another room. */

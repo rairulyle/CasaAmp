@@ -43,7 +43,7 @@ import kotlin.test.Test
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-private val playerTypes = setOf("player", "stereo_pair", "group", "protocol", "display", "visualizer", "light", "source", "unknown")
+private val playerTypes = setOf("player", "multi_channel", "stereo_pair", "group", "protocol", "display", "visualizer", "light", "source", "controller", "unknown")
 private val playbackStates = setOf("playing", "paused", "idle", "unknown")
 private val pathPattern = Regex("""at (?:path|element): (\$[A-Za-z0-9_.\[\]]*)""")
 

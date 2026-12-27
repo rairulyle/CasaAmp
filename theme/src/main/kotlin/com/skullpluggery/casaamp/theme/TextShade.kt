@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.theme
 import android.graphics.ComposeShader
 import android.graphics.PorterDuff
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -19,16 +20,16 @@ import kotlin.math.pow
 
 private const val MIN_CONTRAST = 4.5
 private const val SEARCH_STEPS = 20
-private const val EASE_MILLIS = 600
 private val channelWeights = doubleArrayOf(0.2126, 0.7152, 0.0722)
 
 /* Where now playing's title block sits, in fractions of the screen: the details column and the lower half.
-   The shade is full over it and fades out within SHADE_FALLOFF around it. The column is at the left, or
+   The shade is full over it and fades out within SHADE_RISE above it and SHADE_FALLOFF beside it. The column is at the left, or
    centred when nothing stands beside it. */
 private const val TEXT_RIGHT = 0.46f
 private const val TEXT_HALF_WIDTH_CENTRED = 0.23f
 internal const val TEXT_TOP = 0.54f
 private const val SHADE_FALLOFF = 0.12f
+private const val SHADE_RISE = 0.24f
 
 /* The least shade that gives `text` (the dimmer of the title block's colours) at least 4.5:1 against
    artwork whose brightest part has this relative luminance. */
@@ -81,7 +82,7 @@ fun TextShade(modifier: Modifier = Modifier, centred: Boolean = false) {
     val colors = CasaTheme.colors
     val backdrop = CasaTheme.spec.backdrop
     val shade = textShadeColor(backdrop, colors)
-    val strength by animateFloatAsState(textShadeOf(LocalArtwork.current, colors.textSecondary, shade, centred), tween(EASE_MILLIS), label = "textShade")
+    val strength by animateFloatAsState(textShadeOf(LocalArtwork.current, colors.textSecondary, shade, centred), if (LocalEffects.current.motion) tween(CROSSFADE_MILLIS) else snap(), label = "textShade")
     val tones = when (backdrop) {
         BackdropStyle.ARTWORK -> null
         BackdropStyle.TONAL -> tonalTones(colors)
@@ -89,39 +90,42 @@ fun TextShade(modifier: Modifier = Modifier, centred: Boolean = false) {
     Box(modifier = modifier.textShade(shade, tones, centred) { strength })
 }
 
+/* The shade's opacity on its way in, as (position, alpha). */
+private val rising = easedStops(solid = 1f, gone = 0f).reversed()
+
 /* One fill: the two falloffs multiplied by the shader. Over a tonal backdrop the downward falloff also carries
    the backdrop's gradient, so the shade has the backdrop's colour at every height. */
 private fun Modifier.textShade(shade: Color, tones: TonalTones?, centred: Boolean, strength: () -> Float) = drawWithCache {
-    val top = size.height * (TEXT_TOP - SHADE_FALLOFF)
+    val start = TEXT_TOP - SHADE_RISE
+    val top = size.height * start
     val left = if (centred) size.width * (0.5f - TEXT_HALF_WIDTH_CENTRED - SHADE_FALLOFF) else 0f
     val right = size.width * if (centred) 0.5f + TEXT_HALF_WIDTH_CENTRED + SHADE_FALLOFF else TEXT_RIGHT + SHADE_FALLOFF
     val down = if (tones == null) {
         LinearGradientShader(
             from = Offset(0f, top),
             to = Offset(0f, size.height * TEXT_TOP),
-            colors = listOf(Color.Transparent, shade),
+            colors = rising.map { (_, alpha) -> shade.copy(alpha = alpha) },
         )
     } else {
-        val start = TEXT_TOP - SHADE_FALLOFF
         LinearGradientShader(
             from = Offset(0f, top),
             to = Offset(0f, size.height),
-            colors = listOf(tones.at(start).copy(alpha = 0f), tones.at(TEXT_TOP), tones.bottom),
-            colorStops = listOf(0f, SHADE_FALLOFF / (1 - start), 1f),
+            colors = rising.map { (at, alpha) -> tones.at(start + SHADE_RISE * at).copy(alpha = alpha) } + tones.bottom,
+            colorStops = rising.map { (at, _) -> at * SHADE_RISE / (1 - start) } + 1f,
         )
     }
     val across = if (centred) {
         LinearGradientShader(
             from = Offset(left, 0f),
             to = Offset(right, 0f),
-            colors = listOf(Color.Transparent, shade, shade, Color.Transparent),
-            colorStops = listOf(0f, SHADE_FALLOFF / (right / size.width - left / size.width), 1 - SHADE_FALLOFF / (right / size.width - left / size.width), 1f),
+            colors = (rising + rising.reversed()).map { (_, alpha) -> shade.copy(alpha = alpha) },
+            colorStops = (SHADE_FALLOFF * size.width / (right - left)).let { side -> rising.map { it.first * side } + rising.reversed().map { 1 - it.first * side } },
         )
     } else {
         LinearGradientShader(
             from = Offset(size.width * TEXT_RIGHT, 0f),
             to = Offset(right, 0f),
-            colors = listOf(shade, Color.Transparent),
+            colors = rising.reversed().map { (_, alpha) -> shade.copy(alpha = alpha) },
         )
     }
     val brush = ShaderBrush(ComposeShader(down, across, PorterDuff.Mode.DST_IN))

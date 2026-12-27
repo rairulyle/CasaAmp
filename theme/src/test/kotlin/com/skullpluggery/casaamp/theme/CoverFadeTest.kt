@@ -1,13 +1,34 @@
 package com.skullpluggery.casaamp.theme
 
-import kotlin.math.roundToInt
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CoverFadeTest {
-    /* The eased fade at a quarter of its way: one of the stops the gradient used to draw. */
-    private val quarter = 1 - 0.25f * 0.25f * (3 - 2 * 0.25f)
+    private val quarter = 1 - eased(0.25f)
+
+    private fun assertDithered(expected: Float, alpha: Int, where: String) =
+        assertTrue(alpha in floor(expected - 1e-3f).toInt()..ceil(expected + 1e-3f).toInt(), "$where: $alpha for $expected")
+
+    @Test
+    fun aFadeHasNoCornerAtEitherEnd() {
+        assertEquals(listOf(0f, 0.5f, 1f), listOf(eased(0f), eased(0.5f), eased(1f)))
+        assertTrue(eased(0.05f) < 0.002f && eased(0.95f) > 0.998f)
+        val steps = (0..100).map { eased(it / 100f) }
+        assertEquals(steps.sorted(), steps)
+    }
+
+    /* Rounded alike, a whole column of a fade would take one value and show as a stripe. */
+    @Test
+    fun aFadesRoundingVariesDownAColumnAndKeepsItsAverage() {
+        val column = (0 until 1000).map { y -> dithered(100.3f, x = 7, y = y) }
+        assertEquals(setOf(100, 101), column.toSet())
+        assertEquals(100.3, column.average(), 0.05)
+        assertEquals(setOf(255), (0 until 1024 * 1024).map { dithered(255f, it % 1024, it / 1024) }.toSet())
+        assertEquals(setOf(0), (0 until 1024).map { dithered(0f, it, 3) }.toSet())
+    }
 
     @Test
     fun besideTheLyricsTheCoverIsSolidUpToTheMiddleAndGoneAtTheRightAndBottom() {
@@ -38,9 +59,9 @@ class CoverFadeTest {
         val faded = fadeCover(Pixels(IntArray(width * height) { 0xFFFFFFFF.toInt() }, width, height), FadeShape.SIDE)
         (0 until height).forEach { y ->
             (0 until width).forEach { x ->
-                val expected = (255 * coverFadeAlpha((x + 0.5f) / width, (y + 0.5f) / height, FadeShape.SIDE)).roundToInt()
+                val expected = 255 * coverFadeAlpha((x + 0.5f) / width, (y + 0.5f) / height, FadeShape.SIDE)
                 val pixel = faded.argb[y * width + x]
-                assertEquals(expected, pixel ushr 24, "alpha at $x, $y")
+                assertDithered(expected, pixel ushr 24, "alpha at $x, $y")
                 assertEquals(0xFFFFFF, pixel and 0xFFFFFF, "colour at $x, $y")
             }
         }
@@ -49,7 +70,7 @@ class CoverFadeTest {
     @Test
     fun aTranslucentPixelKeepsItsOwnAlphaUnderTheFade() {
         val faded = fadeCover(Pixels(IntArray(4 * 4) { 0x80123456.toInt() }, 4, 4), FadeShape.CENTRED)
-        assertEquals((0x80 * coverFadeAlpha(0.375f, 0.375f, FadeShape.CENTRED)).roundToInt(), faded.argb[1 * 4 + 1] ushr 24)
+        assertDithered(0x80 * coverFadeAlpha(0.375f, 0.375f, FadeShape.CENTRED), faded.argb[1 * 4 + 1] ushr 24, "alpha")
     }
 
     /* How much of the hero shows at a point of a 1920 x 1080 screen, through the draw's and the bake's own
@@ -98,7 +119,7 @@ class CoverFadeTest {
         (0 until 20).forEach { y ->
             (0 until 40).forEach { x ->
                 val expected = 255 * heroAlphaAcross(placed.left + (x + 0.5f) * scale, placed) * heroAlphaDown((y + 0.5f) * scale, placed, 50f)
-                assertEquals(expected.roundToInt(), faded.argb[y * 40 + x] ushr 24, "alpha at $x, $y")
+                assertDithered(expected, faded.argb[y * 40 + x] ushr 24, "alpha at $x, $y")
             }
         }
     }

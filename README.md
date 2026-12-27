@@ -1,8 +1,9 @@
 # CasaAmp
 
-A Music Assistant client for the living room. Built for Android TV and a remote, with big artwork, colours taken from the cover, a turntable, and an honest look at how your music reaches the speaker.
+A Music Assistant client for every screen you listen on. Big artwork, colours taken from the cover, a turntable, and an honest look at how your music reaches the speaker.
 
 <p>
+  <a href="#platforms">Platforms</a> ·
   <a href="#download">Download</a> ·
   <a href="#features">Features</a> ·
   <a href="#requirements">Requirements</a> ·
@@ -22,17 +23,30 @@ A Music Assistant client for the living room. Built for Android TV and a remote,
   <img src="docs/readme/stats.jpg" alt="Listening stats" width="49%" />
   <img src="docs/readme/speakers.jpg" alt="The speakers panel" width="49%" />
 </p>
+<p align="center"><sub>Screenshots from Android TV.</sub></p>
+
+## Platforms
+
+One shared core (Kotlin Multiplatform) with an interface made for each kind of device.
+
+| Platform | Status |
+| --- | --- |
+| Android TV, Google TV | Available |
+| Android phone, tablet, foldable | Early: works by touch, with a layout of its own to come |
+| iOS, iPadOS | Planned |
+| Web | Planned |
+| Windows, macOS, Linux | Planned |
 
 ## Download
 
-Builds are on the [Releases](../../releases) page, one APK for TV and tablet.
+Builds are on the [Releases](../../releases) page. Today that is one APK for Android TV, phones and tablets.
 
 | Device | How |
 | --- | --- |
 | Android TV, Google TV | `adb install -r casaamp-<version>.apk`, or a downloader app on the TV |
 | Phone, tablet | Open the Releases page in the browser, download the APK and open it |
 
-The first sign-in can be done with a code or QR from another device, so you never type a password with a remote.
+The first sign-in can be done with a code or QR from another device, so you never have to type a password with a remote.
 
 ## Features
 
@@ -41,16 +55,16 @@ The first sign-in can be done with a code or QR from another device, so you neve
 - Library by artist, album, playlist, track, radio and genre, each with its own sort order and a jump to any letter
 - Artist pages with popular tracks, albums, EPs and singles, the albums an artist appears on, and similar artists
 - The whole screen takes its colours from the artwork in view
-- Hold OK on any card for play next, add to queue, shuffle, endless mix, like and add to playlist
+- Hold any card for play next, add to queue, shuffle, endless mix, like and add to playlist
 
 ### Search
-- Search by voice or with the keyboard, with your recent searches a press away
+- Search by voice or with the keyboard, with your recent searches one step away
 - Results across artists, albums, tracks, playlists and radio
 
 ### Now playing
 - Two looks: a full cover, or a turntable with the cover as the record's label
 - Lyrics that follow the song
-- Like, add to playlist, sleep timer, and the artist and album one press away
+- Like, add to playlist, sleep timer, and the artist and album one step away
 - Shows by itself after a minute of music, if you want it to
 
 ### Audio quality
@@ -62,7 +76,7 @@ The first sign-in can be done with a code or QR from another device, so you neve
 ### Speakers
 - Play to any Music Assistant speaker, and move the queue between them
 - Group speakers on the fly, with one volume for the group
-- The TV is a synchronised speaker itself, and steps aside when a video or the Assistant needs the sound
+- The device you hold is a synchronised speaker itself, and steps aside when another app needs the sound
 
 ### Queue
 - Play next, add to queue, shuffle and endless mix from any track, album, artist or playlist
@@ -79,7 +93,7 @@ The first sign-in can be done with a code or QR from another device, so you neve
 ## Requirements
 
 - Music Assistant 2.10.7 or newer. Stats, jump to a letter and a few other features need 2.11.
-- Android 9 or newer.
+- On Android: Android 9 or newer.
 
 ## Building
 
@@ -93,9 +107,9 @@ Set `JAVA_HOME` to Android Studio's `jbr` folder, then:
 | --- | --- |
 | `core` | The server connection, session and playback logic, shared by every platform (Kotlin Multiplatform) |
 | `theme` | Colours from artwork, shapes, type and the turntable |
-| `android-app` | The Android app |
+| `android-app` | The Android app: TV, phone, tablet and foldable |
 | `vendor/sendspin-kmp` | The Sendspin audio client from Music Assistant's mobile app |
-| `docs` | Design notes, the fake development server, and the checklist for a real TV |
+| `docs` | Design notes, the fake development server, and the checklist for a real device |
 
 `docs/dev-server.md` describes a fake Music Assistant server for development without a real one. `docs/releasing.md` describes how builds are published. `docs/tablet.md` describes the app on a phone, tablet or foldable.
 

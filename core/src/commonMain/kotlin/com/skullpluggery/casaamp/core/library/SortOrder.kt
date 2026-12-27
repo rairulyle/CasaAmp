@@ -16,6 +16,9 @@ enum class SortOrder(val key: String, internal val orderBy: String? = null) {
     MOST_POPULAR("most_popular"),
 }
 
+/* Playing something moves it in these, so a list read page by page can miss what moved up past the pages it has. */
+val SortOrder.changesWithPlayback: Boolean get() = this == SortOrder.MOST_PLAYED || this == SortOrder.RECENTLY_PLAYED
+
 /* Every list with an order of its own; the first of its `options` is the default. */
 enum class SortSection(val key: String, vararg orders: SortOrder) {
     LIBRARY_ARTISTS(

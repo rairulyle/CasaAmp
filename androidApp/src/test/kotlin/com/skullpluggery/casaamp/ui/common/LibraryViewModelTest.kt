@@ -260,6 +260,27 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun aTabInAnOrderThatPlaybackChangesIsReadAgainWhenComeBackTo() = runTest(dispatcher) {
+        stored[LibraryKind.ALBUMS] = SortOrder.RECENTLY_PLAYED
+        val viewModel = viewModel()
+        fun rest(kind: LibraryKind) {
+            viewModel.select(kind)
+            advanceTimeBy(TAB_REST)
+        }
+        rest(LibraryKind.ALBUMS)
+        rest(LibraryKind.ALBUMS)
+        assertEquals(2, library.calls.size)
+        rest(LibraryKind.ARTISTS)
+        viewModel.select(LibraryKind.ALBUMS)
+        runCurrent()
+        assertTrue(viewModel.tab.value.reloading)
+        advanceTimeBy(TAB_REST)
+        assertFalse(viewModel.tab.value.reloading)
+        assertTab(LibraryKind.ALBUMS, itemsOf(LibraryKind.ALBUMS, 0, 60), viewModel.tab.value)
+        assertEquals(listOf(LibraryKind.ARTISTS, LibraryKind.ALBUMS, LibraryKind.ALBUMS), library.calls.map { it.first })
+    }
+
+    @Test
     fun aNewOrderThatFailsSaysSo() = runTest(dispatcher) {
         val viewModel = viewModel()
         library.failNext = true

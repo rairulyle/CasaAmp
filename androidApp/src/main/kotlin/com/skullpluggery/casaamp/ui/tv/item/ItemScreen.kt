@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +89,7 @@ import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.discStarts
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
+import com.skullpluggery.casaamp.ui.common.playlistArtOf
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
@@ -210,6 +213,9 @@ fun ItemScreen(
         actions.retry()
     }
 
+    /* The same artwork the hero shows for such a playlist. */
+    val art = header.art ?: (tracks as? Loadable.Ready)?.value?.takeIf { header.mediaType == MediaType.PLAYLIST }?.let(::playlistArtOf)
+
     ReportScroll(state)
     AlignedScrolling(state) { endRoom ->
         LazyColumn(
@@ -226,7 +232,7 @@ fun ItemScreen(
                 Header(
                     header = header,
                     metaLine = metaLineOf(header, tracks, releases),
-                    artUrl = remember(baseUrl, header.art) { artworkUrl(baseUrl, header.art, ArtSize.S512) },
+                    artUrl = remember(baseUrl, art) { artworkUrl(baseUrl, art, ArtSize.S512) },
                     actions = headerActions,
                     playFocus = playFocus,
                     artistModifier = remembered(ARTIST_KEY),
@@ -346,7 +352,7 @@ private fun LazyListScope.tracksSection(
                         onClick = { onTrack(index, track) },
                         actions = actions.track,
                         modifier = rowModifier(trackKey(index)).then(inFrame).padding(horizontal = CasaSpace.control),
-                        secondLine = if (header.mediaType == MediaType.ARTIST) track.album?.name.orEmpty() else track.artistNames,
+                        secondLine = if (header.mediaType == MediaType.ARTIST) track.album?.name.orEmpty() else track.artistNames.takeUnless { numbered && it == header.artistNames }.orEmpty(),
                     )
                 }
             }
@@ -370,7 +376,10 @@ private fun Header(
         else -> albumKindOf(header.albumType)
     }
     Row(
-        modifier = inFrame.padding(horizontal = CasaSpace.control).focusGroup(),
+        modifier = inFrame
+            .padding(horizontal = CasaSpace.control)
+            .padding(bottom = if (header.mediaType == MediaType.ARTIST) 0.dp else CasaSpace.medium)
+            .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -383,7 +392,9 @@ private fun Header(
             Text(text = stringResource(kind).uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary)
             Spacer(modifier = Modifier.height(CasaSpace.small))
             FittedText(text = header.name, fits = HeroNameFits, color = CasaTheme.colors.text)
-            Row(modifier = Modifier.padding(top = CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+            /* As tall as the artist's name with its ring, so the title does not move when the line comes. */
+            val lineHeight = with(LocalDensity.current) { CasaType.body.lineHeight.toDp() } + CasaSpace.focusRingWidth * 2
+            Row(modifier = Modifier.padding(top = CasaSpace.small).heightIn(min = lineHeight), verticalAlignment = Alignment.CenterVertically) {
                 val artist = header.artistNames.takeIf { header.mediaType == MediaType.ALBUM && it.isNotEmpty() }
                 if (artist != null) {
                     TextLink(

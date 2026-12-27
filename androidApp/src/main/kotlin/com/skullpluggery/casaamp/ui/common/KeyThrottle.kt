@@ -9,7 +9,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import java.util.concurrent.atomic.AtomicBoolean
 
 private val confirmKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
@@ -70,13 +69,21 @@ fun Modifier.clickOrHold(onClick: () -> Unit, onHold: () -> Unit): Modifier {
     }
 }
 
-/* For a window that a held OK opened: the rest of that press, its repeats and its release, is not the window's. */
+/* For what a press opened, a window or a list that takes focus in one: the rest of that press, its repeats and its
+   release, is not its own. A Surface clicks on a release alone. */
 @Composable
 fun Modifier.ignoresPressFromBefore(): Modifier {
-    val began = remember { AtomicBoolean() }
+    val presses = remember { OwnPresses() }
     return onPreviewKeyEvent { event ->
-        if (event.key !in confirmKeys) return@onPreviewKeyEvent false
-        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) began.set(true)
-        !began.get()
+        event.key in confirmKeys && !presses.own(down = event.type == KeyEventType.KeyDown, repeat = event.nativeKeyEvent.repeatCount)
+    }
+}
+
+class OwnPresses {
+    private var began = false
+
+    fun own(down: Boolean, repeat: Int): Boolean {
+        if (down && repeat == 0) began = true
+        return began
     }
 }

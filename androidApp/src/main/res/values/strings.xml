@@ -153,7 +153,7 @@
     <string name="card_radio">Radio</string>
     <string name="playback_playing_next">Plays next</string>
     <string name="playback_added_to_queue">Added to queue</string>
-    <string name="playback_added_to_playlist">Added to the playlist</string>
+    <string name="playback_adding_to_playlist">Adding to %1$s…</string>
     <string name="playlists_none_editable">No playlist you can add to.</string>
     <string name="playback_would_dislike">That would be a dislike in %1$s. You can still do it in Music Assistant.</string>
     <string name="playback_liked_and_added">Liked and added to your library</string>
@@ -193,7 +193,7 @@
     </plurals>
     <string name="queue_save">Save</string>
     <string name="queue_save_description">Save the queue as a playlist</string>
-    <string name="queue_saved">Saved as a playlist</string>
+    <string name="queue_saving">Saving the queue as a playlist…</string>
     <string name="queue_saved_name">Queue · %1$s</string>
     <string name="queue_clear">Clear</string>
     <string name="queue_clear_confirm">Press again to clear</string>

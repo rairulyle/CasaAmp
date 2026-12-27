@@ -76,6 +76,10 @@ data class Metadata(
     val description: String? = null,
 )
 
+/* Who may change a playlist of Music Assistant's own, from 2.11. */
+@Serializable
+data class PlaylistAccess(val owner: String? = null, val collaborative: Boolean = false)
+
 /* One class for full items, summary items and item mappings: they differ only in which keys are present. */
 @Serializable
 data class MediaItem(
@@ -100,6 +104,7 @@ data class MediaItem(
     val available: Boolean = true,
     @SerialName("is_playable") val isPlayable: Boolean = true,
     @SerialName("is_editable") val isEditable: Boolean = false,
+    val access: PlaylistAccess? = null,
     @Serializable(with = LenientList::class)
     @SerialName("provider_mappings") val providerMappings: List<ProviderMapping> = emptyList(),
 ) {

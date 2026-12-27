@@ -267,6 +267,27 @@ class LibraryRepositoryTest {
         assertEquals(args { put("item_id", "4"); put("provider_instance_id_or_domain", "library"); put("limit", 25) }, sent.single().second)
     }
 
+    @Test fun anotherUsersPlaylistIsOfferedOnlyWhenItMayBeChanged() = runTest {
+        fun playlist(id: String, access: String) =
+            """{"item_id":"$id","provider":"library","name":"$id","uri":"library://playlist/$id","media_type":"playlist","is_editable":true,"access":$access}"""
+        val all = listOf("open" to "null", "mine" to """{"owner":"me"}""", "theirs" to """{"owner":"you"}""", "shared" to """{"owner":"you","collaborative":true}""")
+        reply("music/playlists/library_items", all.joinToString(",", "[", "]") { (id, access) -> playlist(id, access) })
+        reply("auth/me", """{"user_id":"me","role":"user"}""")
+        val repository = repository()
+        assertEquals(listOf("open", "mine", "shared"), repository.editablePlaylists().map { it.itemId })
+        reply("auth/me", """{"user_id":"me","role":"admin"}""")
+        assertEquals(4, repository.editablePlaylists().size)
+        answer("auth/me") { Reply.Fail(999, "busy") }
+        assertEquals(4, repository.editablePlaylists().size)
+    }
+
+    @Test fun aServicesTrackGoesInAsTheLibrarysWhenThereIsOne() = runTest {
+        reply("music/get_library_item", Fixtures.TRACK_WITHOUT_ALBUM)
+        reply("music/playlists/add_playlist_tracks", "{}")
+        repository().addToPlaylist(MediaItem("2", "library"), MediaItem("t1", "spotify--x", uri = "spotify--x://track/t1", mediaType = MediaType.TRACK))
+        assertEquals(args { put("db_playlist_id", "2"); putJsonArray("uris") { add("library://track/31") } }, sent.last().second)
+    }
+
     @Test fun libraryCountsItemsItCouldNotDecode() = runTest {
         reply("music/albums/library_items", """[${Fixtures.ALBUM_SUMMARY},{"name":"no id"},42]""")
         val page = repository().library(LibraryKind.ALBUMS, 0, 3)

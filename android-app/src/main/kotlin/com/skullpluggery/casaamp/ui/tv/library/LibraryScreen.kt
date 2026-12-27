@@ -147,6 +147,8 @@ private val LibraryKind.empty: Int
         LibraryKind.GENRES -> R.string.library_empty_genres
     }
 
+private val LibraryTab.likesNothing: Boolean get() = likedOnly && page.endReached && page.items.isEmpty()
+
 private enum class LibraryArea { Tabs, Content }
 
 private suspend fun FocusRequester.requestOnceLaidOut() {
@@ -178,6 +180,9 @@ fun LibraryScreen(
     val contentFocus = remember { FocusRequester() }
     val tabStates = rememberSaveableStateHolder()
     val jumpFocus = remember { FocusRequester() }
+    val likedOnlyFocus = remember { FocusRequester() }
+    /* Nothing there takes focus, so focus goes to the heart that brings the rest back. */
+    val listFocus = if (tab.likesNothing) likedOnlyFocus else contentFocus
     val shownTab by rememberUpdatedState(tab)
     val window = LocalWindowInfo.current
     val frame = LocalFrame.current
@@ -196,7 +201,7 @@ fun LibraryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .focusRestorer(if (lastArea == LibraryArea.Content && !entersFirstRow()) contentFocus else tabsFocus)
+            .focusRestorer(if (lastArea == LibraryArea.Content && !entersFirstRow()) listFocus else tabsFocus)
             .focusGroup(),
     ) {
         HeroText(hero = hero(), height = heroHeight)
@@ -205,7 +210,7 @@ fun LibraryScreen(
             onSelect = onSelect,
             onOpen = {
                 onOpen(it)
-                contentFocus.tryRequestFocus()
+                listFocus.tryRequestFocus()
             },
             onSort = {
                 jumpedFrom = null
@@ -219,6 +224,7 @@ fun LibraryScreen(
             onChips = { if (!it && frame.movingByKey) jumpedFrom = null },
             tabsFocus = tabsFocus,
             jumpFocus = jumpFocus,
+            likedOnlyFocus = likedOnlyFocus,
             sortFocus = sortFocus,
             modifier = Modifier.onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Tabs },
         )
@@ -255,6 +261,7 @@ private fun LibraryTabs(
     onChips: (Boolean) -> Unit,
     tabsFocus: FocusRequester,
     jumpFocus: FocusRequester,
+    likedOnlyFocus: FocusRequester,
     sortFocus: FocusRequester,
     modifier: Modifier,
 ) {
@@ -282,7 +289,8 @@ private fun LibraryTabs(
                     onClick = { onOpen(kind) },
                     modifier = Modifier
                         .onFocusChanged { if (it.isFocused) onSelect(kind) }
-                        .then(if (kind == tab.kind) Modifier.focusRequester(selectedFocus) else Modifier),
+                        .then(if (kind == tab.kind) Modifier.focusRequester(selectedFocus) else Modifier)
+                        .then(if (tab.likesNothing) Modifier.focusProperties { down = likedOnlyFocus } else Modifier),
                 )
             }
         }
@@ -299,7 +307,7 @@ private fun LibraryTabs(
                 size = likedOnlySize,
                 iconSize = likedOnlyIconSize,
                 tint = if (tab.likedOnly) CasaTheme.colors.accent else null,
-                modifier = Modifier.semantics { selected = tab.likedOnly },
+                modifier = Modifier.focusRequester(likedOnlyFocus).semantics { selected = tab.likedOnly },
             )
             SortControl(sort = SortChoice(tab.kind.sorts, tab.order), onChoose = onSort, modifier = Modifier.focusRequester(sortFocus).focusGroup())
         }
@@ -453,7 +461,8 @@ private fun ReportTop(page: PagedList.State<MediaItem>, paging: Paging, whole: @
     if (page.start > 0) ReportScroll(restart = paging.toTop) else whole()
 }
 
-/* Up from the first row: to the tabs, or from its right half to the order above it. A track's row is as wide as the list
+/* Up from the first row: to the tabs, or from its right half to the order above it, as from the last card of a list that
+   ends before that half: what is liked can be one card, and nothing else leads to the chips of a middle tab. A track's row is as wide as the list
    and leads to the order, with the tabs at its left. Set by hand: while the content still scrolls the first row stands
    over the tabs, and a second quick Up would look past them. */
 private fun Modifier.leadsUp(to: FocusRequester?): Modifier = if (to != null) focusProperties { up = to } else this
@@ -528,7 +537,7 @@ private fun CardGrid(
                 val modifier = Modifier
                     .fillMaxWidth()
                     .then(paged.item(item))
-                    .leadsUp(if (place < COLUMNS) paged.above(if (place < COLUMNS / 2) tabsFocus else sortFocus) else null)
+                    .leadsUp(if (place < COLUMNS) paged.above(if (place < COLUMNS / 2 && index < page.items.lastIndex) tabsFocus else sortFocus) else null)
                     .stepsRows { up -> step(index, up) }
                 if (item.mediaType == MediaType.GENRE) {
                     GenreTile(item, onClick = { paged.open(item) }, modifier = modifier)

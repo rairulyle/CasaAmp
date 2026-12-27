@@ -32,6 +32,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -99,6 +100,27 @@ class SpeakerGroupTest {
         val speaker = speaker(LIVING, KITCHEN, DEN, PATIO)
         assertEquals("living", speaker.group.value?.leader?.playerId)
         assertEquals(mapOf("den" to OUT, "kitchen" to OUT), speaker.choices())
+    }
+
+    @Test fun thisDeviceIsGroupedOnlyWhileAnotherAvailableSpeakerPlaysAlong() = runTest {
+        val speaker = speaker(LIVING, KITCHEN, ownId = "kitchen")
+        assertFalse(speaker.ownGrouped.value)
+        update(LIVING_WITH_KITCHEN); update(KITCHEN_ALONG)
+        assertTrue(speaker.ownGrouped.value)
+        update(LIVING_WITH_KITCHEN.copy(available = false))
+        assertFalse(speaker.ownGrouped.value)
+    }
+
+    @Test fun aLeaderPlaysWithItsMembersAndAGroupPlayerIsNoSpeakerItself() {
+        val all = listOf(LIVING_WITH_KITCHEN, KITCHEN_ALONG, DEN)
+        assertTrue(playsWithOthers("living", all))
+        assertFalse(playsWithOthers("den", all))
+        assertFalse(playsWithOthers("gone", all))
+        assertFalse(playsWithOthers(null, all))
+        val group = Player("group", type = "group", groupMembers = listOf("den"))
+        val member = DEN.copy(activeGroup = "group")
+        assertFalse(playsWithOthers("den", listOf(group, member)))
+        assertTrue(playsWithOthers("den", listOf(group.copy(groupMembers = listOf("den", "patio")), member, PATIO)))
     }
 
     @Test fun aProviderIdOffersAllItsSpeakers() = runTest {

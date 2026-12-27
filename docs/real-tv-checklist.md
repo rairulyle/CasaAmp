@@ -129,6 +129,18 @@ Grouped with another room:
 4. Expected: the music pauses when the other app starts and does **not** resume by itself; play resumes it.
 5. Failure: the music keeps playing over the other app (focus is not followed), or it resumes on its own after a pause you made yourself.
 
+Grouped with another room (nothing but the real TV can show this: stand where you can hear both):
+
+6. Play on this TV and add another room under "Play together" (step 10). Use an album whose tracks differ in sample rate if you have one. Press the remote's Assistant or voice button, wait about five seconds and let it close.
+7. Expected: only this TV goes silent; the other room plays on without a gap. When the Assistant closes, this TV is heard again within about a second, at the same place in the song as the other room. The log shows `silent in the group: focus loss` then `heard again in the group: focus regained`, and no `pausing this TV: focus loss`.
+8. Listen for a minute. Expected: both rooms stay in time. An echo that does not go away means this TV came back out of step: note the time.
+9. Press Next in CasaAmp on another device, or in Music Assistant, while the Assistant is open. Expected: the other room skips, the Assistant is not cut off, and this TV comes back on the new song.
+10. Start a YouTube video on this TV and let the other room play through at least one track change. Expected: this TV plays only the video, the video never pauses by itself, and the other room plays on, also after more than a minute away from CasaAmp.
+11. Go back to CasaAmp. Expected: this TV stays silent although the group plays, as another app took the sound for good. Pause and play: every room, with this TV, is heard.
+12. Repeat step 6 with the other room as the one that leads (select it, play there, then add this TV). Expected: the same.
+13. With the video playing again and this TV silent in the group, take the other room out of the group from Music Assistant. Expected: this TV, now alone, pauses, and play resumes it.
+14. Failure: the other room pauses (this TV was not seen as grouped), this TV is heard over the Assistant, or it stays silent after the Assistant closed.
+
 ## 12. The notification and the system's now-playing card
 
 1. With music playing on this TV, press Home, then open the system's notifications or now-playing card (on Google TV: hold Home, or the notification panel in Settings).

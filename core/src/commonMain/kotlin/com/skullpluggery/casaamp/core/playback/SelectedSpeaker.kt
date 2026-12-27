@@ -188,6 +188,8 @@ class SelectedSpeaker(
             all.firstOrNull { it.playerId == ownId }?.let { nowPlayingOf(sourceOf(it, all, queueMap), state.baseUrl) }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    val ownGrouped: StateFlow<Boolean> = combine(ownPlayerId, players.players, ::playsWithOthers).stateIn(scope, SharingStarted.Eagerly, false)
+
     private val queueWatcher = QueueWatcher(
         queues = queues,
         queueId = nowPlaying.map { it?.queueId }.distinctUntilChanged(),

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.RowItems
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -24,7 +25,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class HomeShelf(val row: HomeRow, val items: Loadable<List<MediaItem>>)
+data class HomeShelf(val row: HomeRow, val items: Loadable<List<MediaItem>>, val hasMore: Boolean = false)
 
 private fun isShown(shelf: HomeShelf) = when (val items = shelf.items) {
     Loadable.Loading -> true
@@ -42,7 +43,7 @@ private enum class Reload { Connected, Retry, Layout }
 
 class HomeViewModel(
     private val loadRows: suspend () -> List<HomeRow>,
-    private val loadItems: suspend (HomeRow) -> List<MediaItem>,
+    private val loadItems: suspend (HomeRow) -> RowItems,
     sessionState: StateFlow<SessionState>,
     layoutChanges: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
@@ -85,15 +86,15 @@ class HomeViewModel(
             if (!keepShown || !hasShownRows()) shelves.value = Loadable.Failed
             return@coroutineScope
         }
-        val shown = (shelves.value as? Loadable.Ready)?.value.orEmpty().associate { it.row to it.items }
-        shelves.value = Loadable.Ready(rows.map { HomeShelf(it, shown[it] ?: Loadable.Loading) })
-        rows.filter { !onlyNew || shown[it] !is Loadable.Ready }.forEach { row ->
+        val shown = (shelves.value as? Loadable.Ready)?.value.orEmpty().associateBy { it.row }
+        shelves.value = Loadable.Ready(rows.map { shown[it] ?: HomeShelf(it, Loadable.Loading) })
+        rows.filter { !onlyNew || shown[it]?.items !is Loadable.Ready }.forEach { row ->
             launch {
-                val items = attempt { loadItems(row) }
-                val result = items?.let { Loadable.Ready(it) } ?: Loadable.Failed
+                val loaded = attempt { loadItems(row) }
+                val shelf = HomeShelf(row, loaded?.let { Loadable.Ready(it.items) } ?: Loadable.Failed, hasMore = loaded?.hasMore == true)
                 shelves.update { current ->
                     if (current !is Loadable.Ready) return@update current
-                    Loadable.Ready(current.value.map { if (it.row == row) it.copy(items = result) else it })
+                    Loadable.Ready(current.value.map { if (it.row == row) shelf else it })
                 }
             }
         }

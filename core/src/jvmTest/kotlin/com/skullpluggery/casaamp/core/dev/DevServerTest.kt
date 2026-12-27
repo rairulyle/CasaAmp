@@ -719,7 +719,7 @@ class DevServerTest {
             rows.map { it.name },
         )
         assertTrue(rows.all { it.provider == "recommendations" })
-        val items = rows.associate { it.name to library.rowItems(it) }
+        val items = rows.associate { it.name to library.rowItems(it).items }
         assertEquals(emptyList(), items.getValue("Recently favorited tracks"))
         val played = items.getValue("Recently played")
         val rawPlayed = client.call(
@@ -804,7 +804,7 @@ class DevServerTest {
         )!!.jsonArray.map { it.jsonObject }
         assertTrue(raw.all { "image" !in it && "provider_mappings" in it && "metadata" in it })
         assertTrue(raw.any { "images" in it.getValue("metadata").jsonObject })
-        val albums = library.rowItems(row)
+        val albums = library.rowItems(row).items
         assertTrue(albums.all { it.artistNames.isNotEmpty() })
         assertTrue(albums.any { it.art != null })
         val played = client.call(
@@ -815,6 +815,24 @@ class DevServerTest {
             },
         )!!.jsonArray.map { it.jsonObject }
         assertTrue(played.all { "image" in it && "artists" !in it })
+    }
+
+    @Test
+    fun aNewServerCutsItsRowsAndListsThemWhole() = devTest {
+        signIn()
+        val row = library.homeRowsReader()().first { it.itemId == "recently_added_albums" }
+        assertEquals(false, library.rowItems(row).hasMore, "the dev server says it is 2.10")
+        withServer(DevServer(0, serverVersion = "2.11.1")) { client ->
+            val newer = LibraryRepository(client)
+            val shelf = newer.rowItems(row)
+            assertTrue(shelf.hasMore)
+            assertEquals(10, shelf.items.size)
+            val whole = PagedList(24, MediaItem::uri) { offset, limit -> newer.fullRow(row, offset, limit) }
+            while (!whole.state.value.endReached) whole.loadMore()
+            assertEquals(60, whole.state.value.items.size)
+            assertEquals(shelf.items, whole.state.value.items.take(10))
+            assertTrue(newer.rowItems(row.copy(itemId = "favorite_radio")).let { !it.hasMore && it.items.isNotEmpty() })
+        }
     }
 
     @Test
@@ -829,9 +847,9 @@ class DevServerTest {
         withServer(DevServer(0, flaky = true)) { client ->
             val flakyLibrary = LibraryRepository(client)
             val rows = flakyLibrary.homeRowsReader()()
-            assertTrue(flakyLibrary.rowItems(rows[0]).isNotEmpty())
+            assertTrue(flakyLibrary.rowItems(rows[0]).items.isNotEmpty())
             assertEquals(1, errorCodeOf { flakyLibrary.rowItems(rows[1]) })
-            assertTrue(flakyLibrary.rowItems(rows[2]).isNotEmpty())
+            assertTrue(flakyLibrary.rowItems(rows[2]).items.isNotEmpty())
         }
     }
 

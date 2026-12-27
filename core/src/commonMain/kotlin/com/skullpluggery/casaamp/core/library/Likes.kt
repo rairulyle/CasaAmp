@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.library
 
+import com.skullpluggery.casaamp.core.api.ConnectionState
 import com.skullpluggery.casaamp.core.api.Incoming
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.attempt
@@ -7,6 +8,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.accountEnds
+import com.skullpluggery.casaamp.core.session.newConnections
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,9 +29,13 @@ import kotlinx.serialization.json.put
 val MediaItem.canBeLiked: Boolean
     get() = uri.isNotEmpty() && provider != EXTERNAL && mediaType != MediaType.FOLDER && mediaType != MediaType.UNKNOWN
 
-/* What the server has said about likes since the lists that hold the items were loaded: by the uri of the library's
-   item, and which of those stands for an item of a service. */
-data class KnownLikes(private val liked: Map<String, Boolean> = emptyMap(), private val libraryUris: Map<String, String> = emptyMap()) {
+/* What the server has said about likes on one connection, over what the lists that hold the items said: by the uri of
+   the library's item, and which of those stands for an item of a service. */
+data class KnownLikes(
+    internal val connection: Int? = null,
+    private val liked: Map<String, Boolean> = emptyMap(),
+    private val libraryUris: Map<String, String> = emptyMap(),
+) {
     fun isLiked(item: MediaItem): Boolean = liked[libraryUris[item.uri] ?: item.uri] ?: item.favorite
 
     internal fun knows(libraryUri: String) = libraryUri in liked
@@ -72,6 +78,13 @@ class Likes(private val client: MaClient, session: MaSession, scope: CoroutineSc
     init {
         scope.launch { client.events.collect(::apply) }
         scope.launch { accountEnds(session.state, session.accounts).collect { _known.value = KnownLikes() } }
+        /* A change made while there was no connection was never heard of. */
+        scope.launch { session.state.newConnections().collect { learn { this } } }
+    }
+
+    private fun learn(what: KnownLikes.() -> KnownLikes) {
+        val connection = (client.state.value as? ConnectionState.Connected)?.seq
+        _known.update { (if (it.connection == connection) it else KnownLikes(connection)).what() }
     }
 
     /* The server runs commands at the same time, so a press waits for the one before it on the same item, and only the
@@ -142,8 +155,8 @@ class Likes(private val client: MaClient, session: MaSession, scope: CoroutineSc
     /* For an item whose own `favorite` may be old or missing: one in a queue, or one that only names an item. */
     suspend fun refresh(item: MediaItem) {
         if (!item.canBeLiked) return
-        val found = attempt { client.libraryItemOf(item) } ?: return
-        _known.update { it.with(found.uri, found.favorite).standingFor(item, found.uri) }
+        val found = attempt { listOf(client.libraryItemOf(item)) } ?: return
+        learn { found.single()?.let { with(it.uri, it.favorite).standingFor(item, it.uri) } ?: with(item.uri, false) }
     }
 
     /* From 2.11 a changed item no longer says who likes it. Before, every change to an item sends it whole, a library
@@ -153,9 +166,9 @@ class Likes(private val client: MaClient, session: MaSession, scope: CoroutineSc
         val uri = (data["uri"] as? JsonPrimitive)?.contentOrNull ?: return
         val isLiked = (data["favorite"] as? JsonPrimitive)?.booleanOrNull == true
         when (event.event) {
-            "favorite_updated" -> _known.update { it.with(uri, isLiked) }
+            "favorite_updated" -> learn { with(uri, isLiked) }
             "media_item_updated" ->
-                if (!client.serverHas(VERSION_2_11)) _known.update { if (isLiked || it.knows(uri)) it.with(uri, isLiked) else it }
+                if (!client.serverHas(VERSION_2_11)) learn { if (isLiked || knows(uri)) with(uri, isLiked) else this }
         }
     }
 }

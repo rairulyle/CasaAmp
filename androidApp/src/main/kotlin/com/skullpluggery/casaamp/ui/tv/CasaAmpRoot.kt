@@ -93,6 +93,7 @@ import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.common.MediaActions
+import com.skullpluggery.casaamp.ui.common.RefreshLike
 import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.heroScreens
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
@@ -628,6 +629,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val guestOn by viewModel.guestOn.collectAsStateWithLifecycle()
     val similar by viewModel.similar.collectAsStateWithLifecycle()
     val genre by viewModel.genre.collectAsStateWithLifecycle()
+    RefreshLike(header, playback::refreshLike)
     val trackActions = rememberTrackActions(playback, onNavigate, page = header)
     val uri = destination.uri
     val actions = remember(playback, viewModel, trackActions) {
@@ -799,7 +801,7 @@ private fun NowPlayingRoute(
         )
     }
     val playingItem = nowPlaying?.playingItem
-    LaunchedEffect(playback, playingItem?.uri) { playingItem?.let { playback.refreshLike(it) } }
+    playingItem?.let { RefreshLike(it, playback::refreshLike) }
     val position = remember(playback) { playback::position }
     val look by preferences.nowPlayingLook.collectAsStateWithLifecycle()
     val toggleLyrics = remember(preferences) { { preferences.setShowLyrics(!preferences.showLyrics.value) } }

@@ -85,10 +85,10 @@ private fun SourceMenu(source: SourceChoice, onChoose: (SourceOption?) -> Unit) 
     },
 )
 
-private val previewOptions = listOf(SourceOption("library", provider = null)) + previewProviderNames.sourcesOf(previewSourceInstances)
+internal val previewSourceOptions = listOf(SourceOption("library", provider = null)) + previewProviderNames.sourcesOf(previewSourceInstances)
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SourceMenuPreview() = SourcePreviewFrame {
-    Column(modifier = Modifier.width(IntrinsicSize.Max)) { SourceMenu(SourceChoice(previewOptions, previewOptions.last()), onChoose = {}) }
+    Column(modifier = Modifier.width(IntrinsicSize.Max)) { SourceMenu(SourceChoice(previewSourceOptions, previewSourceOptions.last()), onChoose = {}) }
 }

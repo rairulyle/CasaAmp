@@ -134,7 +134,7 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
                 Text(text = number.toString(), style = CasaType.timecode, color = CasaTheme.colors.textTertiary)
             }
         } else {
-            Artwork(url = artUrl, modifier = Modifier.size(leadSize), shape = CasaTheme.shapes.card)
+            Artwork(url = artUrl, modifier = Modifier.size(leadSize), shape = CasaTheme.shapes.thumb)
         }
         RowText(
             line = quality,
@@ -169,7 +169,7 @@ fun SkeletonTrackRows(modifier: Modifier = Modifier, numbered: Boolean = false) 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(modifier = Modifier.size(leadSize), contentAlignment = Alignment.Center) {
-                    Box(modifier = Modifier.size(if (numbered) CasaSpace.medium else leadSize).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
+                    Box(modifier = Modifier.size(if (numbered) CasaSpace.medium else leadSize).background(CasaTheme.colors.fill, CasaTheme.shapes.thumb))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
                     Box(modifier = Modifier.size(MediaCardWidth * 1.5f, CasaSpace.medium).background(CasaTheme.colors.fill, CasaTheme.shapes.card))

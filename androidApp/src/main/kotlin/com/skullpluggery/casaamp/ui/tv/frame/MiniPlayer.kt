@@ -94,7 +94,7 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, onOpen: () -> Unit, modifi
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize), shape = CasaTheme.shapes.card)
+            Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize), shape = CasaTheme.shapes.thumb)
             Column(modifier = Modifier.weight(1f)) {
                 MarqueeText(text = track.title, style = CasaType.body, group = marquee)
                 Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
@@ -125,7 +125,7 @@ fun NothingPlayingChip(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(url = null, modifier = Modifier.size(artSize), shape = shape)
+        Artwork(url = null, modifier = Modifier.size(artSize), shape = CasaTheme.shapes.thumb)
         Text(text = stringResource(R.string.mini_nothing_playing), style = CasaType.body, color = CasaTheme.colors.textSecondary, maxLines = 1)
     }
 }

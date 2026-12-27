@@ -132,14 +132,17 @@ Grouped with another room:
 Grouped with another room (nothing but the real TV can show this: stand where you can hear both):
 
 6. Play on this TV and add another room under "Play together" (step 10). Use an album whose tracks differ in sample rate if you have one. Press the remote's Assistant or voice button, wait about five seconds and let it close.
-7. Expected: only this TV goes silent; the other room plays on without a gap. When the Assistant closes, this TV is heard again within about a second, at the same place in the song as the other room. The log shows `silent in the group: focus loss` then `heard again in the group: focus regained`, and no `pausing this TV: focus loss`.
+7. Expected: only this TV goes silent; the other room plays on without a gap. While it is silent, now playing and the Speakers panel's "This device" row say "Silent here". When the Assistant closes, this TV is heard again within about a second, at the same place in the song as the other room, and the words go. The log shows `silent in the group: focus loss` then `heard again in the group: the interruption is over`, and no `pausing this TV: focus loss`.
 8. Listen for a minute. Expected: both rooms stay in time. An echo that does not go away means this TV came back out of step: note the time.
-9. Press Next in CasaAmp on another device, or in Music Assistant, while the Assistant is open. Expected: the other room skips, the Assistant is not cut off, and this TV comes back on the new song.
+9. With the Assistant open, press Next in Music Assistant on another device; then again with Pause and Play there. Expected: the other room follows, nothing is heard over the Assistant, and this TV comes back on the right song.
 10. Start a YouTube video on this TV and let the other room play through at least one track change. Expected: this TV plays only the video, the video never pauses by itself, and the other room plays on, also after more than a minute away from CasaAmp.
-11. Go back to CasaAmp. Expected: this TV stays silent although the group plays, as another app took the sound for good. Pause and play: every room, with this TV, is heard.
-12. Repeat step 6 with the other room as the one that leads (select it, play there, then add this TV). Expected: the same.
-13. With the video playing again and this TV silent in the group, take the other room out of the group from Music Assistant. Expected: this TV, now alone, pauses, and play resumes it.
-14. Failure: the other room pauses (this TV was not seen as grouped), this TV is heard over the Assistant, or it stays silent after the Assistant closed.
+11. With the video still playing here, pause the group from the other room's side (Music Assistant on a phone) and play it again within a minute. Expected: the video goes on without a stop and without music over it; only the other room plays.
+12. Go back to CasaAmp. Expected: the group plays, this TV is silent and says "Silent here", as another app took the sound for good. Pause and play **on this TV**: every room, with this TV, is heard and the words go. Do steps 10 and 12 again, but choose another album on this TV instead: it is heard here too.
+13. Repeat step 6 with the other room as the one that leads (select it, play there, then add this TV). Expected: the same.
+14. With the video playing again and this TV silent in the group, take the other room out of the group from Music Assistant. Expected: the video goes on without a stop and no music is heard; about two seconds later the log shows `focus loss passed on` and `pausing this TV: focus loss`. Play resumes it.
+15. Group three rooms with another room as the leader and this TV silent behind a video. Take the **leading** room out of the group from Music Assistant. Expected: the remaining room plays on, and so does the video. If the remaining room stops, note the time: the log then shows `pausing this TV: focus loss`.
+16. On a phone or foldable: do step 10, turn the screen off for ten minutes, then ask for music on it. Expected: the other room never stopped, and this device plays again at once.
+17. Failure: the other room pauses, this device is heard over the Assistant, a video or a call, or it stays silent after the Assistant closed.
 
 ## 12. The notification and the system's now-playing card
 
@@ -412,7 +415,7 @@ Sign in with an account that has a filled library; a second account helps for st
 4. Under Appearance, switch "Reduce effects" On, then switch another setting. Expected: the switch jumps instead of sliding, and Appearance's line ends in "Effects reduced". With the look Vinyl, open now playing: the record stands still while music plays with the tonearm on it, and on pause the arm is on its rest at once. Switch it back Off.
 5. Under Account, press Down to the last row. Expected: the list scrolls to "Sign out", which stands apart. OK once: "Sign out?" with "Press OK again to sign out, or Back to stay signed in." Back: it is "Sign out" again. Back again: focus is on Account.
 6. Open "Switch account" and press Back. Expected: focus is on "Switch account".
-7. With two accounts on two servers, stop the other server (or take it off the network), then choose its account under "Switch account". Expected: "Signing in…" for up to ten seconds, then the same picker with the reason, signed in to the account you came from; Back leads to Settings. Now playing and the speakers work again.
+7. With two accounts on two servers, stop the other server (or take it off the network), then choose its account under "Switch account". Expected: "Signing in…" for up to ten seconds, then the reason, with "Signing in…" moving to the account you came from until it is back (ten seconds at most); Back leads to Settings. Now playing and the speakers work again.
 
 ## 36. Voice search and the search key
 

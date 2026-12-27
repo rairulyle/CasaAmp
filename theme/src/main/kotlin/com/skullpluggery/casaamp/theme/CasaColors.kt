@@ -18,6 +18,10 @@ private const val BACKDROP_SHADE_DARKENING = 0.3f
 private const val NEUTRAL_TOP_LIGHTENING = 0.025f
 private const val FOCUSED_TONE_STEP = 7.0
 private const val TONAL_TOP_TONE = 16.0
+
+/* Without a hue the same tone is plain grey, and a black cover on it looks like a hole. */
+private const val GREY_TOP_TONE = 11.0
+private const val GREY_CHROMA = 5.0
 private const val TINT_MAX_CHROMA = 24.0
 
 /* The palette's roles as Compose colours. `fill` and `fillFocused` are the resting and focused fill of
@@ -85,7 +89,8 @@ val CasaColors.overArtCurrent: Color get() = mix(surfaceFocused, text.copy(alpha
 val CasaColors.overArtFocused: Color get() = fillFocused.compositeOver(overArtCurrent)
 
 /* The top of a tonal backdrop: dark, in the accent's hue, so the music's colour reaches the whole screen. */
-internal val CasaColors.tonalTop: Color get() = inAccentHue(accent.toArgb(), TONAL_TOP_TONE)
+internal val CasaColors.tonalTop: Color
+    get() = accent.toArgb().let { inAccentHue(it, if (Hct.fromInt(it).chroma < GREY_CHROMA) GREY_TOP_TONE else TONAL_TOP_TONE) }
 
 /* Calm: a dark tone at the accent's full chroma would glow. */
 private fun inAccentHue(accent: Int, tone: Double): Color =

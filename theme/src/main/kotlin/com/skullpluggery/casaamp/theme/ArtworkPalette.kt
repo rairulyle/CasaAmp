@@ -31,6 +31,16 @@ private const val LIGHTEST_COLOURFUL_TONE = 97.0
 
 /* Past this chroma a colour counts no more, so a small vivid logo cannot outweigh a large area of a softer colour. */
 private const val CHROMA_CAP = 40.0
+
+/* Material's primary has chroma 36 and its neutrals 6, whatever the seed. A cover of faint colour would get a louder
+   accent than anything on it, and grey fills on the tinted backdrop look like its opposite hue. */
+private const val ACCENT_CHROMA = 36.0
+private const val ACCENT_TO_SEED = 2.0
+private const val ACCENT_TONE = 80.0
+private const val SURFACE_CHROMA = 12.0
+private const val SURFACE_TONE = 12.0
+private const val RAISED_CHROMA = 16.0
+private const val RAISED_TONE = 17.0
 private const val HUE_REACH = 15.0
 private const val MEANINGFUL_SHARE = 0.02
 private const val NEUTRAL_SEED = 0xFF808080.toInt()
@@ -66,24 +76,28 @@ private fun colourfulChroma(tone: Double): Double {
 
 private fun hueDistance(a: Double, b: Double) = abs(a - b).let { minOf(it, 360 - it) }
 
-/* The Material 3 dark scheme for `seed`, in the app's roles. A grey seed gets the monochrome scheme: a tonal
-   one would invent a hue the artwork does not have. */
+/* The Material 3 dark scheme for `seed`, in the app's roles, with the accent and the surfaces in the seed's hue and no
+   louder than it. A grey seed gets the monochrome scheme: a tonal one would invent a hue the artwork does not have. */
 internal fun artworkPalette(seed: Int): ThemeColors {
     val source = Hct.fromInt(seed)
-    val scheme: DynamicScheme = if (source.chroma < NEUTRAL_CHROMA) {
+    val grey = source.chroma < NEUTRAL_CHROMA
+    val scheme: DynamicScheme = if (grey) {
         SchemeMonochrome(source, isDark = true, contrastLevel = 0.0)
     } else {
         SchemeTonalSpot(source, isDark = true, contrastLevel = 0.0)
     }
+    val loudest = source.chroma * ACCENT_TO_SEED
+    val inHue = { chroma: Double, tone: Double -> Hct.from(source.hue, chroma.coerceAtMost(loudest), tone).toInt() }
+    val accent = if (grey) scheme.primary else inHue(ACCENT_CHROMA, ACCENT_TONE)
     return ThemeColors(
         background = scheme.surface,
-        surface = scheme.surfaceContainer,
-        surfaceFocused = scheme.surfaceContainerHigh,
+        surface = if (grey) scheme.surfaceContainer else inHue(SURFACE_CHROMA, SURFACE_TONE),
+        surfaceFocused = if (grey) scheme.surfaceContainerHigh else inHue(RAISED_CHROMA, RAISED_TONE),
         text = scheme.onSurface,
         textSecondary = scheme.onSurfaceVariant,
         textTertiary = scheme.neutralVariantPalette.tone(TERTIARY_TEXT_TONE),
-        accent = scheme.primary,
-        focus = scheme.primary,
+        accent = accent,
+        focus = accent,
         outline = scheme.outlineVariant,
         track = scheme.onSurface.withAlpha(TRACK_ALPHA),
         error = scheme.error,

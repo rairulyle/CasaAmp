@@ -61,6 +61,7 @@ internal class Album(
     art: Art?,
     provider: String = LIBRARY,
     val spotifyId: String? = null,
+    val version: String = "",
 ) : LibraryItem(itemId, name, "album", art, provider) {
     val tracks = mutableListOf<Track>()
     val listsNoFormat: Boolean get() = itemId == ALBUM_WITH_FORMATS_ON_TRACKS || itemId == ALBUM_WITHOUT_FORMATS
@@ -173,7 +174,7 @@ private const val RELEASES_ARTIST = "2"
 private const val RELEASES_ARTIST_SPOTIFY_ID = "sp-artist-2"
 private const val RELEASES_ARTIST_SOUNDCLOUD_ID = "sc-artist-2"
 
-private class ExtraRelease(val title: String, val albumType: String, val year: Int?, val onSpotify: Boolean = false)
+private class ExtraRelease(val title: String, val albumType: String, val year: Int?, val onSpotify: Boolean = false, val version: String = "")
 
 private val libraryReleases = listOf(
     ExtraRelease("Weather for Two", "album", 2021, onSpotify = true),
@@ -196,12 +197,15 @@ private val spotifyOnlyReleases = listOf(
     ExtraRelease("Quiet Harbour", "single", 2025),
     ExtraRelease("Folded Maps", "ep", 2020),
     ExtraRelease("Weather for Two", "single", 2021),
+    ExtraRelease("Weather for Two", "album", 2022, version = "Deluxe Edition"),
+    ExtraRelease("Weather for Two", "live", 2023, version = "Live in Ostrel"),
 )
 
 /* No album among them, so the first section of her page is another one with SoundCloud alone. */
 private val soundcloudReleases = listOf(
     ExtraRelease("Kitchen Demos", "ep", 2018),
     ExtraRelease("Harbour Lights, Rough Mix", "single", 2017),
+    ExtraRelease("Borrowed Staircase", "ep", 2023),
 )
 private const val MANY_ALBUMS = 500
 private const val MANY_ALBUMS_ID = 1_000
@@ -460,6 +464,14 @@ class DevLibrary(big: Boolean = false) {
         }.map { fullJson(it) },
     )
 
+    /* As the real server: what each service has under the same name by the same artist, less the album's own copies. */
+    fun albumVersions(itemId: String, provider: String = LIBRARY): JsonArray {
+        val album = find("albums", itemId, provider) as Album
+        val own = mappingsOf(album).map { it.instance to (it.itemId ?: album.itemId) }
+        val listed = albums.filter { it.spotifyId != null }.map(::spotifyCopy) + spotifyAlbums + soundcloudAlbums
+        return JsonArray(listed.filter { it.name == album.name && it.artist === album.artist && it.provider to it.itemId !in own }.map { fullJson(it) })
+    }
+
     /* What the server's top tracks of a library artist give: Spotify's ranking, each resolved to its library track
        where there is one, so one track here is only on Spotify. Artists Spotify does not know have none, except the
        one with ListenBrainz's ranking. */
@@ -594,6 +606,7 @@ class DevLibrary(big: Boolean = false) {
         art = Art(if (provider == LIBRARY) "albums/$id.png" else "${provider.removeSuffix("--dev")}/albums/$id.png"),
         provider = provider,
         spotifyId = spotifyId,
+        version = release.version,
     )
 
     /* Across the letters, with a few that start with a digit. */

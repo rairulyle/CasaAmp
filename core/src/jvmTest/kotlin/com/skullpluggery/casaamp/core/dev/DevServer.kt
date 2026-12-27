@@ -179,6 +179,7 @@ class DevServer(
         },
         "music/genres/overview" to { args -> library.genreOverview(args.text("item_id"), args.number("limit", 25)) },
         "music/albums/album_tracks" to { args -> library.albumTracks(args.text("item_id"), args.provider()).childList(args) },
+        "music/albums/album_versions" to { args -> library.albumVersions(args.text("item_id"), args.provider()).childList(args) },
         "music/artists/artist_albums" to { args -> artistAlbums(args) },
         "music/artists/top_tracks" to { args -> library.topTracks(args.text("item_id"), args.provider()).childList(args) },
         "music/artists/artist_appears_on" to { args -> library.appearsOn(args.text("item_id"), args.provider()).limited(args) },

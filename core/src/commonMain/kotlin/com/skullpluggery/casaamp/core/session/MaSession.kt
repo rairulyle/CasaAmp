@@ -427,7 +427,10 @@ class MaSession(
                 /* A stored account that was removed while it was being switched to stays removed. */
                 if (granted.resumed != null && stored.find(granted.resumed.id) == null) return@withLock false
                 save(stored.activating(session))
-                stored.sameAs(session)?.takeIf { it.token != session.token }?.let { replaced -> scope.launch { revoke(replaced) } }
+                /* It is the same server, at an address that works now; the replaced sign-in's own may be why it was replaced. */
+                stored.sameAs(session)?.takeIf { it.token != session.token }?.let { replaced ->
+                    scope.launch { revoke(session.copy(token = replaced.token)) }
+                }
                 // Before the state: whoever sees Ready may ask for the token at once.
                 current.value = session
                 _state.value = if (granted.authenticated && client.state.value == connection) {

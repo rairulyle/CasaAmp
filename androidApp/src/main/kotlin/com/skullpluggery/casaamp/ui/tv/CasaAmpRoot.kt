@@ -620,6 +620,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit) {
         SettingsActions(
             signOut = viewModel::signOut,
             changeAddress = viewModel::changeAddress,
+            forgetAddressFailure = viewModel::forgetAddressFailure,
             findServers = viewModel::findServers,
             rename = viewModel::rename,
             chooseTheme = viewModel::chooseTheme,

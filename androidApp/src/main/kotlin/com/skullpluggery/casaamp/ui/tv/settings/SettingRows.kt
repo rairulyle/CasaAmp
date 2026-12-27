@@ -114,6 +114,7 @@ fun SettingEditRow(
     note: RowNote? = null,
     refused: String? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
+    onOpen: () -> Unit = {},
     field: (@Composable (text: TextFieldState, focus: FocusRequester, confirm: () -> Unit) -> Unit)? = null,
 ) {
     var editing by remember { mutableStateOf(false) }
@@ -148,6 +149,7 @@ fun SettingEditRow(
                 if (!editing) {
                     text.setTextAndPlaceCursorAtEnd(value)
                     openedWith = value
+                    onOpen()
                 }
                 editing = !editing
             },

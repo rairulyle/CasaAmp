@@ -59,6 +59,11 @@ private val queueWait = 5.seconds
 
 private const val END_OF_TRACK_VERSION = "2.11.0"
 
+/* The speakers report a new level some time after the command, so quick presses build on the level last asked for. */
+private data class GroupLevel(val leaderId: String, val level: Int, val sentAt: Double)
+
+private const val LEVEL_BUILD_WINDOW = 2.0
+
 /* This device's player for one account: what was seen of another one says nothing about it. */
 private data class OwnPlayer(val id: String?, val accountId: String?)
 
@@ -119,6 +124,7 @@ class SelectedSpeaker(
     private val grouping = Grouping(players, session)
     private val mutes = InFlight<Boolean>()
     private val sleepTimers = InFlight<SleepTimer>()
+    private val groupLevel = MutableStateFlow<GroupLevel?>(null)
     private val moves = MutableStateFlow(0)
     @Volatile private var lastPosition: ShownPosition? = null
     @Volatile private var lastOwnPosition: ShownPosition? = null
@@ -349,7 +355,25 @@ class SelectedSpeaker(
     suspend fun changeVolume(playerId: String, delta: Int) {
         if (selected.value == null) return
         val level = player(playerId)?.volumeLevel ?: return
+        groupLevel.value = null
         players.setVolume(playerId, level + delta)
+    }
+
+    suspend fun changeGroupVolume(delta: Int) {
+        val shown = group.value ?: return
+        val reported = shown.volume ?: return
+        val leaderId = shown.leader.playerId
+        val now = clock.now()
+        val next = groupLevel.updateAndGet { last ->
+            val base = last?.takeIf { it.leaderId == leaderId && now - it.sentAt in 0.0..LEVEL_BUILD_WINDOW }?.level ?: reported
+            GroupLevel(leaderId, (base + delta).coerceIn(0, 100), now)
+        }!!
+        try {
+            players.setGroupVolume(leaderId, next.level)
+        } catch (e: Exception) {
+            groupLevel.compareAndSet(next, null)
+            throw e
+        }
     }
 
     suspend fun toggleMuted(playerId: String) {

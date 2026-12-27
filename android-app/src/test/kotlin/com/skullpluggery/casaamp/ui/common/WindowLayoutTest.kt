@@ -1,0 +1,104 @@
+package com.skullpluggery.casaamp.ui.common
+
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.TURNTABLE_ASPECT
+import com.skullpluggery.casaamp.theme.TURNTABLE_TILE_ASPECT
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class WindowLayoutTest {
+    private val tv = WindowLayout(960.dp, 540.dp, television = true)
+    private val unfoldedLandscape = touched(823.dp, 707.dp)
+    private val unfoldedPortrait = touched(707.dp, 823.dp)
+    private val cover = touched(369.dp, 905.dp)
+    private val coverSideways = touched(905.dp, 369.dp)
+    private val halfBeside = touched(405.dp, 707.dp)
+    private val halfBelow = touched(823.dp, 345.dp)
+    private val phones = listOf(unfoldedLandscape, unfoldedPortrait, cover, coverSideways, halfBeside, halfBelow)
+
+    private fun touched(width: Dp, height: Dp) = WindowLayout(width, height, television = false, insets = Edges(top = 24.dp, bottom = 24.dp))
+
+    @Test fun aTvKeepsTheSizesItsScreensWereDesignedWith() {
+        assertEquals(Edges(CasaSpace.edgeHorizontal, CasaSpace.edgeVertical, CasaSpace.edgeHorizontal, CasaSpace.edgeVertical), tv.edges)
+        assertEquals(tv.edges, tv.textEdges)
+        assertEquals(270.dp, tv.heroBottom)
+        assertEquals(270.dp, tv.heroArtBottom)
+        assertEquals(LIBRARY_COLUMNS, tv.libraryColumns)
+        assertEquals(384.dp, tv.panelWidth)
+        assertEquals(256.dp, tv.itemArtSize)
+        assertEquals(MenuRowHeight, tv.menuRowHeight)
+        assertEquals(36.dp, tv.letterSize)
+        assertEquals(Int.MAX_VALUE, tv.sideButtonsPerRow)
+        assertFalse(tv.compact || tv.sectionsBelow || tv.artAbove)
+        assertTrue(tv.settingsPanes && tv.connectBeside && tv.coverBehindText && tv.deckToEdges && tv.artShown)
+    }
+
+    @Test fun contentStaysClearOfTheSystemsBarsAndTheCutout() {
+        phones.forEach { layout ->
+            assertTrue(layout.edges.top >= layout.insets.top && layout.edges.bottom >= layout.insets.bottom, "$layout")
+        }
+        val cutoutAtTheLeft = WindowLayout(905.dp, 369.dp, television = false, insets = Edges(start = 60.dp))
+        assertEquals(60.dp + CasaSpace.small, cutoutAtTheLeft.edges.start)
+        assertEquals(CasaSpace.edgeHorizontal, cutoutAtTheLeft.edges.end)
+    }
+
+    @Test fun theDestinationsStandAtTheTopOnlyWhereTheyFit() {
+        assertEquals(listOf(false, true, true, false, true, false), phones.map { it.sectionsBelow })
+    }
+
+    @Test fun columnsFollowTheWidth() {
+        assertEquals(listOf(5, 4, 2, 5, 2, 5), phones.map { it.libraryColumns })
+        assertEquals(2, touched(220.dp, 400.dp).libraryColumns)
+    }
+
+    @Test fun theHeroLeavesRoomForAShelfOrGoes() {
+        assertEquals(270.dp, assertNotNull(unfoldedLandscape.heroBottom))
+        assertNull(coverSideways.heroBottom)
+        assertNull(halfBelow.heroBottom)
+    }
+
+    @Test fun panelsFillACompactWindowAndLeaveSomethingBesideThemElsewhere() {
+        phones.forEach { if (it.compact) assertEquals(it.width, it.panelWidth) else assertTrue(it.panelWidth < it.width * 0.6f, "$it") }
+    }
+
+    @Test fun nowPlayingStacksOnlyInAnUprightWindow() {
+        assertEquals(listOf(false, true, true, false, true, false), phones.map { it.artAbove })
+        assertTrue(unfoldedLandscape.coverBehindText)
+        assertFalse(unfoldedLandscape.deckToEdges, "a turntable as high as this window would leave its text no room")
+        assertTrue(coverSideways.deckToEdges)
+        assertFalse(coverSideways.coverBehindText)
+    }
+
+    @Test fun theTextBesideOrUnderTheArtworkKeepsItsRoom() {
+        phones.forEach { layout ->
+            val left = when {
+                layout.artAbove -> layout.height - minOf(layout.artMaxHeight, layout.width / TURNTABLE_TILE_ASPECT) - layout.edges.top - layout.edges.bottom
+                layout.deckToEdges -> layout.width - layout.height * TURNTABLE_ASPECT - layout.textEdges.end
+                else -> layout.width - layout.artMaxWidth - layout.textEdges.start - layout.textEdges.end
+            }
+            assertTrue(left >= 290.dp, "$left left in $layout")
+        }
+    }
+
+    @Test fun theArtworkAboveLeavesTheControlsTheirRoomOrGoes() {
+        phones.filter { it.artAbove }.forEach { layout ->
+            assertTrue(layout.artShown, "$layout")
+            assertTrue(layout.height - layout.artMaxHeight - layout.edges.top - layout.edges.bottom >= 400.dp, "$layout")
+        }
+        assertFalse(touched(369.dp, 500.dp).artShown)
+    }
+
+    @Test fun theSideButtonsStandInOneRowOnlyWhereAllEightFit() {
+        assertEquals(listOf(Int.MAX_VALUE, Int.MAX_VALUE, 4, Int.MAX_VALUE, 4, Int.MAX_VALUE), phones.map { it.sideButtonsPerRow })
+    }
+
+    @Test fun whatAFingerPressesIsLargeEnough() {
+        phones.forEach { assertTrue(it.menuRowHeight >= 48.dp) }
+    }
+}

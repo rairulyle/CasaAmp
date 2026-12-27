@@ -581,10 +581,13 @@ private fun SignedInNavigation(
 private fun HomeRoute(playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
     val viewModel = koinViewModel<HomeViewModel>()
     val rows by viewModel.rows.collectAsStateWithLifecycle()
+    val topArtists by viewModel.topArtists.collectAsStateWithLifecycle()
     HomeScreen(
         rows = rows,
+        topArtists = topArtists,
         baseUrl = rememberBaseUrl(),
         onItem = { item -> openOrPlay(item, playback, onNavigate) },
+        onStats = { onNavigate(Destination.Stats) },
         onRow = { onNavigate(Destination.Row(it.itemId, it.provider, it.name)) },
         onRetry = viewModel::retry,
     )

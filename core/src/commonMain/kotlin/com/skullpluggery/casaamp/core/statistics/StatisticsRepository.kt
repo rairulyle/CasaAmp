@@ -11,6 +11,8 @@ import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.WholeNumber
 import com.skullpluggery.casaamp.core.model.decodeList
+import com.skullpluggery.casaamp.core.session.GUEST_ROLE
+import com.skullpluggery.casaamp.core.session.userRole
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -60,6 +62,10 @@ class StatisticsRepository(
     } catch (e: MaException) {
         throw if (e.errorCode == INVALID_COMMAND) StatisticsUnsupportedException() else e
     }
+
+    /* The artists of the last 30 days for a shelf of Home, the most listened to first. A guest gets none. */
+    suspend fun homeArtists(): List<MediaItem> =
+        if (client.userRole() == GUEST_ROLE) emptyList() else topArtists(StatsPeriod.LAST_30_DAYS).map { it.artist }.filter { it.available }
 
     /* The day of the first play the server knows, null when there is none. Its history starts with its upgrade to 2.11. */
     suspend fun firstDay(): String? = playsOverTime(StatsPeriod.ALL_TIME, daily = true).firstOrNull()?.date

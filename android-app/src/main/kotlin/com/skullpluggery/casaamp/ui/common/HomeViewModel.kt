@@ -9,15 +9,18 @@ import com.skullpluggery.casaamp.core.library.RowItems
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.statistics.StatisticsRepository
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
@@ -33,6 +36,8 @@ private fun isShown(shelf: HomeShelf) = when (val items = shelf.items) {
     is Loadable.Ready -> items.value.isNotEmpty()
 }
 
+private fun isLoaded(rows: Loadable<List<HomeShelf>>) = rows is Loadable.Ready && rows.value.none { it.items == Loadable.Loading }
+
 private fun visible(all: Loadable<List<HomeShelf>>): Loadable<List<HomeShelf>> {
     if (all !is Loadable.Ready) return all
     val shown = all.value.filter(::isShown)
@@ -44,11 +49,12 @@ private enum class Reload { Connected, Retry, Layout }
 class HomeViewModel(
     private val loadRows: suspend () -> List<HomeRow>,
     private val loadItems: suspend (HomeRow) -> RowItems,
+    private val loadTopArtists: suspend () -> List<MediaItem>,
     sessionState: StateFlow<SessionState>,
     layoutChanges: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
-    constructor(library: LibraryRepository, session: MaSession) :
-        this(library.homeRowsReader(), library::rowItems, session.state, library.homeLayoutChanges)
+    constructor(library: LibraryRepository, statistics: StatisticsRepository, session: MaSession) :
+        this(library.homeRowsReader(), library::rowItems, statistics::homeArtists, session.state, library.homeLayoutChanges)
 
     private val shelves = MutableStateFlow<Loadable<List<HomeShelf>>>(Loadable.Loading)
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -56,8 +62,17 @@ class HomeViewModel(
     val rows: StateFlow<Loadable<List<HomeShelf>>> =
         shelves.map(::visible).stateIn(viewModelScope, SharingStarted.Eagerly, Loadable.Loading)
 
+    private val _topArtists = MutableStateFlow(emptyList<MediaItem>())
+    val topArtists: StateFlow<List<MediaItem>> = _topArtists.asStateFlow()
+
     init {
         val connections = sessionState.mapNotNull { (it as? SessionState.Ready)?.seq }.distinctUntilChanged()
+        viewModelScope.launch {
+            connections.collectLatest {
+                rows.first(::isLoaded)
+                attempt { loadTopArtists() }?.let { _topArtists.value = it }
+            }
+        }
         viewModelScope.launch {
             merge(connections.map { Reload.Connected }, retries.map { Reload.Retry }, layoutChanges.map { Reload.Layout }).collectLatest(::load)
         }

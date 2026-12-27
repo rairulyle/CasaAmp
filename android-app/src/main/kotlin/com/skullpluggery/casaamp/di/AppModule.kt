@@ -268,7 +268,7 @@ val appModule = module {
             confirmServer = { http.confirmServer(it) },
         )
     }
-    viewModel { HomeViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
+    viewModel { HomeViewModel(library = get<LibraryRepository>(), statistics = get<StatisticsRepository>(), session = get<MaSession>()) }
     viewModel { (destination: Destination.Row) ->
         RowViewModel(HomeRow(destination.itemId, destination.provider, destination.name, subtitle = null), get<LibraryRepository>(), get<MaSession>())
     }

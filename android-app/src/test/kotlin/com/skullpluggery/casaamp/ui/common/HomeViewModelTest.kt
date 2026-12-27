@@ -35,6 +35,7 @@ private fun row(id: String) = HomeRow(itemId = id, provider = "recommendations",
 
 private fun album(id: String) = MediaItem(itemId = id, provider = "library", name = id, mediaType = MediaType.ALBUM)
 
+private val artist = MediaItem(itemId = "5", provider = "library", name = "The Example Band", mediaType = MediaType.ARTIST)
 private val played = row("recently_played")
 private val added = row("recently_added")
 
@@ -52,6 +53,7 @@ private class FakeLibrary {
     }
 
     var cut: HomeRow? = null
+    var topArtists: suspend () -> List<MediaItem> = { emptyList() }
 
     suspend fun rowItems(row: HomeRow) = RowItems(items.getValue(row)(), hasMore = row == cut)
 }
@@ -71,7 +73,7 @@ class HomeViewModelTest {
     private val layoutChanges = MutableSharedFlow<Unit>()
 
     private fun TestScope.viewModel() =
-        HomeViewModel(library::homeRows, library::rowItems, session, layoutChanges).also { runCurrent() }
+        HomeViewModel(library::homeRows, library::rowItems, { library.topArtists() }, session, layoutChanges).also { runCurrent() }
 
     @Test
     fun aLayoutChangeDuringAReloadStillReloadsEveryRow() = runTest(dispatcher) {
@@ -135,6 +137,40 @@ class HomeViewModelTest {
         val shelves = (viewModel().rows.value as Loadable.Ready).value
 
         assertEquals(listOf(played to false, added to true), shelves.map { it.row to it.hasMore })
+    }
+
+    @Test
+    fun theTopArtistsLoadAfterEveryRow() = runTest(dispatcher) {
+        library.items[played] = {
+            delay(5_000)
+            listOf(album("a1"))
+        }
+        var asked = false
+        library.topArtists = {
+            asked = true
+            listOf(artist)
+        }
+        val viewModel = viewModel()
+        assertEquals(false, asked)
+
+        advanceUntilIdle()
+        assertEquals(listOf(artist), viewModel.topArtists.value)
+    }
+
+    @Test
+    fun topArtistsThatFailLeaveHomeAsItIsAndLoadAfterAReconnect() = runTest(dispatcher) {
+        library.topArtists = { throw MaException(12, "Invalid command") }
+        val viewModel = viewModel()
+        assertEquals(emptyList(), viewModel.topArtists.value)
+        assertEquals(2, (viewModel.rows.value as Loadable.Ready).value.size)
+
+        library.topArtists = { listOf(artist) }
+        session.value = ready(2)
+        runCurrent()
+        library.topArtists = { throw NotConnectedException() }
+        session.value = ready(3)
+        runCurrent()
+        assertEquals(listOf(artist), viewModel.topArtists.value)
     }
 
     @Test

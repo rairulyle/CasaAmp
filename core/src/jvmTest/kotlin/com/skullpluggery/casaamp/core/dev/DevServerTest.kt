@@ -1608,6 +1608,7 @@ class DevServerTest {
         assertEquals(10, month.topArtists.size)
         assertEquals(10, month.topAlbums.size)
         assertEquals(month.topTracks.sortedByDescending { it.plays }, month.topTracks)
+        assertEquals(month.topArtists.map { it.artist }, statistics.homeArtists())
         assertTrue(statistics.withArtists(month.topTracks).all { it.item.artistNames.isNotEmpty() })
         val all = statistics.listening(StatsPeriod.ALL_TIME)
         assertTrue(all.totalPlays > month.totalPlays)

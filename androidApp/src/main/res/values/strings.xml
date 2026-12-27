@@ -26,7 +26,7 @@
     <string name="other_device_page_done">Signed in. Go back to CasaAmp.</string>
     <string name="other_device_page_unreachable">This device can\'t reach %1$s. It has to be on the same network as CasaAmp.</string>
     <string name="other_device_page_expired">This code has expired. Show a new one in CasaAmp.</string>
-    <string name="other_device_page_orphaned">The code expired before the sign-in reached CasaAmp. The server still created a sign-in for this device; you can remove it in Music Assistant\'s settings. Show a new code in CasaAmp to try again.</string>
+    <string name="other_device_page_orphaned">CasaAmp didn\'t confirm the sign-in. If it isn\'t signed in, show a new code there. The server may keep an unused sign-in, which you can remove in Music Assistant\'s settings.</string>
     <string name="other_device_page_setup">This Music Assistant server isn\'t set up yet. Finish its setup, then try again.</string>
     <string name="accounts_title">Who\'s listening?</string>
     <string name="accounts_add">Add account</string>

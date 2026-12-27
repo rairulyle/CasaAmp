@@ -163,7 +163,7 @@ class SelectedSpeakerTest {
         assertNull(withoutSpeakers.selected.value)
 
         playersJson = players(*silent.toTypedArray(), *audible.toTypedArray())
-        val speaker = stack(MapSettings("selected_player" to "a-light")).speaker
+        val speaker = stack(MapSettings()).speaker
         assertEquals(listOf("a-group", "a-multi_channel", "a-player", "a-stereo_pair"), speaker.speakers.value.map { it.playerId })
         assertEquals("a-group", speaker.selectedId())
     }
@@ -178,8 +178,11 @@ class SelectedSpeakerTest {
         val stored = stack(MapSettings("selected_player" to "kitchen")).speaker
         assertEquals("kitchen", stored.selectedId())
 
-        val playing = stack(MapSettings("selected_player" to "office")).speaker
+        val playing = stack(MapSettings()).speaker
         assertEquals("living", playing.selectedId())
+
+        val hidden = stack(MapSettings("selected_player" to "office")).speaker
+        assertNull(hidden.selected.value)
 
         playersJson = players(LIVING_IDLE, Fixtures.KITCHEN, CELLAR_UNAVAILABLE)
         val firstAvailable = stack(MapSettings()).speaker
@@ -205,16 +208,52 @@ class SelectedSpeakerTest {
         assertEquals("kitchen", again.selectedId())
     }
 
-    @Test fun movesOffASpeakerThatDisappears() = runTest {
+    @Test fun aChosenSpeakerThatDisappearsIsWaitedForAndCommandsGoNowhere() = runTest {
         playersJson = players(Fixtures.LIVING_ROOM, Fixtures.KITCHEN, DEN)
         val speaker = speaker()
         speaker.select("kitchen"); runCurrent()
         event("player_removed", "kitchen", "null")
-        assertEquals("living", speaker.selectedId())
-        assertEquals("living", speaker.nowPlaying.value?.speakerId)
+        assertNull(speaker.selected.value)
+        assertNull(speaker.nowPlaying.value)
+        speaker.playPause(); speaker.next(); speaker.clearQueue(); speaker.changeVolume("living", 5)
+        assertFalse(speaker.playMedia(listOf("library://album/21"), PlayOption.REPLACE))
+        assertEquals(emptyList(), commands())
 
-        event("player_updated", "living", LIVING_IDLE)
+        event("player_added", "kitchen", Fixtures.KITCHEN)
+        assertEquals("kitchen", speaker.selectedId())
+    }
+
+    @Test fun anotherSpeakerCanBePickedWhileTheChosenOneIsGone() = runTest {
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        event("player_removed", "kitchen", "null")
+        speaker.select("living"); runCurrent()
         assertEquals("living", speaker.selectedId())
+        event("player_added", "kitchen", Fixtures.KITCHEN)
+        assertEquals("living", speaker.selectedId())
+    }
+
+    @Test fun aReconnectWithoutTheChosenSpeakerDoesNotMoveToARoomThatPlays() = runTest {
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        val seen = mutableListOf<String?>()
+        backgroundScope.launch { speaker.selected.collect { seen += it?.playerId } }
+        playersJson = players(Fixtures.LIVING_ROOM)
+        server.drop(); advanceTimeBy(20_000); runCurrent()
+        speaker.playPause()
+        assertEquals(emptyList(), commands())
+        event("player_added", "kitchen", Fixtures.KITCHEN)
+        assertEquals(listOf("kitchen", null, "kitchen"), seen)
+    }
+
+    @Test fun aDefaultSpeakerThatDisappearsIsReplacedAndTheNextOneStays() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, Fixtures.KITCHEN, DEN)
+        val speaker = speaker()
+        event("player_removed", "living", "null")
+        assertEquals("den", speaker.selectedId())
+        event("player_added", "living", Fixtures.LIVING_ROOM)
+        assertEquals("den", speaker.selectedId())
+        assertNull(settings.getStringOrNull("selected_player"))
     }
 
     @Test fun keepsAnUnavailableSelectedSpeakerButNowPlayingSaysSo() = runTest {
@@ -1198,7 +1237,7 @@ class SelectedSpeakerTest {
     @Test fun anOwnPlayerDisabledOnTheServerIsNotWaitedFor() = runTest {
         playersJson = PLAYERS_WITH_OWN
         server.on("config/players/get") { Reply.Ok(buildJsonObject { put("enabled", false) }) }
-        val speaker = stack(ownSettings("selected_player" to OWN_ID)).speaker
+        val speaker = stack(ownSettings()).speaker
         event("player_removed", OWN_ID, "null")
         assertFalse(speaker.waitingForOwn.value)
         assertEquals("living", speaker.selectedId())
@@ -1209,10 +1248,47 @@ class SelectedSpeakerTest {
         assertNull(speaker.selected.value)
         assertTrue(speaker.waitingForOwn.value)
         advanceTimeBy(8_001); runCurrent()
-        assertEquals("living", speaker.selectedId())
+        assertFalse(speaker.waitingForOwn.value)
+        assertNull(speaker.selected.value)
         event("player_added", OWN_ID, OWN_TV)
         assertEquals(OWN_ID, speaker.selectedId())
     }
+
+    @Test fun aChosenOwnPlayerThatGivesUpIsNotReplacedByAnotherRoom() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        val speaker = stack(ownSettings("selected_player" to OWN_ID)).speaker
+        event("player_removed", OWN_ID, "null")
+        speaker.setOwnSpeakerGaveUp(true); runCurrent()
+        assertFalse(speaker.waitingForOwn.value)
+        assertNull(speaker.selected.value)
+        event("player_added", OWN_ID, OWN_TV)
+        assertEquals(OWN_ID, speaker.selectedId())
+    }
+
+    @Test fun aNewOwnIdKeepsTheChoiceOfThisDeviceAndIsWaitedForOnlyEightSeconds() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        val settings = ownSettings("selected_player" to OWN_ID)
+        val speaker = stack(settings).speaker
+        advanceTimeBy(8_001); runCurrent()
+        speaker.setOwnPlayerId("new-own"); runCurrent()
+        assertEquals("new-own", settings.getStringOrNull("selected_player"))
+        assertNull(speaker.selected.value)
+        assertFalse(speaker.waitingForOwn.value)
+    }
+
+    @Test fun anotherAccountIsNotKeptWaitingForAnOwnPlayerOnlyTheLastOneHad() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        val stack = stack(ownSettings())
+        assertEquals(OWN_ID, stack.speaker.selectedId())
+        playersJson = Fixtures.PLAYERS
+        stack.session.leave()
+        stack.session.signIn("https://music.example.com", "guest", "pw"); runCurrent()
+        assertTrue(stack.speaker.waitingForOwn.value)
+        advanceTimeBy(8_001); runCurrent()
+        assertFalse(stack.speaker.waitingForOwn.value)
+        assertEquals("living", stack.speaker.selectedId())
+    }
+
 
     @Test fun coldStartWaitsForTheOwnPlayerBeforeFallingBack() = runTest {
         val speaker = stack(ownSettings()).speaker

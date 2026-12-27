@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.model.Player
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -46,10 +47,12 @@ class PlaybackMessageTest {
 
     @Test
     fun waitingForThisTvShowsConnecting() {
-        assertEquals(R.string.speakers_connecting, noSpeakerMessage(loaded = true, noneListed = false, waitingForOwn = true))
-        assertEquals(R.string.speakers_connecting, noSpeakerMessage(loaded = false, noneListed = true, waitingForOwn = false))
-        assertEquals(R.string.mini_no_speakers, noSpeakerMessage(loaded = true, noneListed = true, waitingForOwn = false))
-        assertEquals(R.string.mini_no_speaker_available, noSpeakerMessage(loaded = true, noneListed = false, waitingForOwn = false))
+        val room = Player(playerId = "kitchen", name = "Kitchen")
+        assertEquals(R.string.speakers_connecting, noSpeakerMessage(loaded = true, listOf(room), waitingForOwn = true))
+        assertEquals(R.string.speakers_connecting, noSpeakerMessage(loaded = false, emptyList(), waitingForOwn = false))
+        assertEquals(R.string.mini_no_speakers, noSpeakerMessage(loaded = true, emptyList(), waitingForOwn = false))
+        assertEquals(R.string.mini_no_speaker_available, noSpeakerMessage(loaded = true, listOf(room.copy(available = false)), waitingForOwn = false))
+        assertEquals(R.string.mini_speaker_not_here, noSpeakerMessage(loaded = true, listOf(room), waitingForOwn = false))
     }
 
     @Test

@@ -1100,8 +1100,34 @@ class DevServerTest {
         assertEquals(1_300, tracks.size)
         assertTrue(tracks.all { it.mediaType == MediaType.TRACK })
         assertEquals(listOf(500, 500, 300), playlistTrackFrames(big.itemId, limit = 0))
-        assertEquals(listOf(500, 0), playlistTrackFrames(big.itemId, limit = null))
+        assertEquals(listOf(500, 500, 300), playlistTrackFrames(big.itemId, limit = null))
         assertEquals(500, library.firstPlaylistTracks(big.itemId, big.provider).size)
+    }
+
+    @Test
+    fun aNewerServerCutsAPlaylistUnlessAskedForAllOfIt() = devTest {
+        val newer = DevServer(0, serverVersion = "2.11.2")
+        withServer(newer) { other ->
+            val library = LibraryRepository(other)
+            val big = library.library(LibraryKind.PLAYLISTS, 0, 10).items.single { it.name == "The Very Long Drive North" }
+            assertEquals(1_300, library.playlistTracks(big.itemId, big.provider).size)
+            assertEquals(listOf(1_300), playlistTrackFrames(big.itemId, limit = 0, on = newer))
+            assertEquals(listOf(500), playlistTrackFrames(big.itemId, limit = null, on = newer))
+            assertEquals(500, library.firstPlaylistTracks(big.itemId, big.provider).size)
+        }
+    }
+
+    @Test
+    fun aServicesOlderReleasesAreReadWhereTheServerHasThem() = devTest {
+        suspend fun releases(version: String): List<MediaItem> {
+            lateinit var releases: List<MediaItem>
+            withServer(DevServer(0, bigLibrary = true, serverVersion = version)) { other ->
+                releases = LibraryRepository(other).artistAlbums("sp-artist-2", "spotify--dev")
+            }
+            return releases
+        }
+        assertEquals(457, releases("2.11.2").size)
+        assertEquals(100, releases("2.10.16").size)
     }
 
     @Test
@@ -1492,9 +1518,9 @@ class DevServerTest {
         }
     }
 
-    private suspend fun playlistTrackFrames(playlistId: String, limit: Int?): List<Int> {
+    private suspend fun playlistTrackFrames(playlistId: String, limit: Int?, on: DevServer = server): List<Int> {
         val sizes = mutableListOf<Int>()
-        http.webSocket("ws://127.0.0.1:${server.boundPort}/ws") {
+        http.webSocket("ws://127.0.0.1:${on.boundPort}/ws") {
             suspend fun request(messageId: String, command: String, args: JsonObjectBuilder.() -> Unit) {
                 val message = buildJsonObject {
                     put("message_id", messageId)

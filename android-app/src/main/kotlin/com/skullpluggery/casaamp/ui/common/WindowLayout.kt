@@ -143,8 +143,8 @@ data class WindowLayout(
     val letterSize = if (television) 36.dp else 44.dp
 
     /* Now playing. The cover fills the window's side or middle, with the text over it, only in a wide enough window; else
-       the artwork stands beside the text or, in an upright window, above it. The turntable reaches from edge to edge
-       where that leaves the text its room, and is a tile elsewhere. At a fold the artwork takes one half and the text and the
+       the artwork stands beside the text or, in an upright window, above it. The turntable is as high as the window
+       where that leaves the text its room, and elsewhere fills the artwork's place. At a fold the artwork takes one half and the text and the
        controls the other. */
     val artAbove = if (hinge != null) laptop != null else width < height
     val coverBehindText = hinge == null && !artAbove && width >= coverFrom && height - edges.top - edges.bottom >= sideColumnHeight

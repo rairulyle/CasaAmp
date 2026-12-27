@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.theme
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,4 +39,17 @@ class TurntableGeometryTest {
         assertTrue(RECORD_RADIUS < PLATTER_RADIUS)
         assertTrue(SPINDLE_RADIUS < RECORD_RADIUS * 0.1f)
     }
+
+    @Test
+    fun inAnAreaOfAnyShapeTheTurntableStandsWholeAtTheRight() =
+        listOf(IntSize(1080, 1856), IntSize(1856, 1080), IntSize(969, 1053), IntSize(950, 1856), IntSize(960, 1080)).forEach { area ->
+            val deck = deckPlaceIn(area)
+            assertEquals(area.width.toFloat(), deck.left + PLINTH_RIGHT * deck.height, 1f, "right edge in $area")
+            assertTrue(deck.left >= 0f && deck.top >= 0f && deck.bottom <= area.height + 1f, "$deck in $area")
+            assertTrue(deck.left <= 1f || deck.top <= 1f, "$deck could be larger in $area")
+        }
+
+    @Test
+    fun inHalfATvsScreenTheTurntableStandsAsOnATv() =
+        assertEquals(Rect(0f, 0f, 1080 * TURNTABLE_ASPECT, 1080f), deckPlaceIn(IntSize(960, 1080)))
 }

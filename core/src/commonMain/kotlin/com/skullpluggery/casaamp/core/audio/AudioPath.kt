@@ -14,30 +14,10 @@ import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 
-private const val FULL_SCORE = 100
 private const val FULL_VOLUME = 100
 private const val NORMAL_SPEED = 1.0
 
 data class LocalStage(val decoded: StreamQualityInfo?, val output: OutputFormat?, val volumeLevel: Int, val muted: Boolean)
-
-enum class DeductionReason(val points: Int) {
-    LOSSY_SOURCE_LOW(50),
-    LOSSY_SOURCE(35),
-    LOSSY_DELIVERY(35),
-    RESAMPLED(15),
-    REDUCED_DEPTH(10),
-    DSP(10),
-    PLAYBACK_SPEED(10),
-    NORMALISATION(5),
-    CROSSFADE(3),
-    IN_APP_VOLUME(5),
-    OUTPUT_RESAMPLED(15),
-    OUTPUT_REDUCED_DEPTH(10),
-}
-
-data class Deduction(val reason: DeductionReason) {
-    val points: Int get() = reason.points
-}
 
 sealed interface PathStage {
     data class Source(val format: FormatParts?, val providerId: String, val providerName: String?, val quality: AudioQuality) : PathStage
@@ -70,14 +50,10 @@ sealed interface PathStage {
         val resampled: Boolean,
         val depthReduced: Boolean,
         val matchedByServer: Boolean,
-        val deliveredBitPerfect: Boolean,
         val reachingRate: Int? = null,
         val carriedDepth: Int? = null,
     ) : PathStage
 }
-
-/* Why the samples are not known to reach this device's output untouched. */
-enum class BitPerfectBreak { OUTPUT_NOT_DETECTED, OUTPUT_RESAMPLES, OUTPUT_REDUCES_DEPTH, OUTPUT_DEPTH_UNREPORTED, VOLUME_BELOW_FULL, MUTED }
 
 /* How intact the audio reaches the output, best first. */
 enum class PathVerdict { BIT_PERFECT, EXCELLENT, GOOD, FAIR, POOR }
@@ -158,16 +134,11 @@ fun verdictOf(reasons: List<NotBitPerfectReason>): PathVerdict = reasons.maxOfOr
 
 /* Without a verdict the path cannot be judged, and `reasons` is empty; otherwise they come most significant first. */
 data class AudioPath(
-    val score: Int?,
-    val rating: AudioQuality,
-    val bitPerfect: Boolean,
+    val verdict: PathVerdict?,
+    val sourceQuality: AudioQuality,
     val stages: List<PathStage>,
-    val deductions: List<Deduction>,
+    val reasons: List<NotBitPerfectReason>,
     val onThisDevice: Boolean,
-    val bitPerfectBreaks: List<BitPerfectBreak> = emptyList(),
-    val verdict: PathVerdict? = null,
-    val sourceQuality: AudioQuality = AudioQuality.UNKNOWN,
-    val reasons: List<NotBitPerfectReason> = emptyList(),
 )
 
 internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: String): OutputDetails? {
@@ -199,13 +170,12 @@ fun audioPathOf(
         ?: AudioQuality.UNKNOWN
     val source = PathStage.Source(stream.audioFormat?.let(::partsOf), stream.provider, providers.nameOf(stream.provider), sourceQuality)
     val output = outputFor(chain, speakerId, leaderId)
-        ?: return AudioPath(null, AudioQuality.UNKNOWN, bitPerfect = false, listOf(source), emptyList(), local != null)
+        ?: return AudioPath(verdict = null, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null)
 
     val queue = chain?.queueProcessing
     val delivered = output.outputFormat
-    val serverBitPerfect = output.fidelity.bitPerfect == true
     val reaching = delivered ?: local?.decoded?.asFormat()
-    val outputStage = local?.let { outputStageOf(it, stream.audioFormat, reaching, serverBitPerfect) }
+    val outputStage = local?.let { outputStageOf(it, stream.audioFormat, reaching) }
     val delivery = deliveryStageOf(stream.audioFormat, delivered, output)
     val stages = listOfNotNull(
         source,
@@ -215,20 +185,13 @@ fun audioPathOf(
         local?.let { PathStage.Volume(it.volumeLevel, it.muted) },
         outputStage,
     )
-    val deductions = deductionsOf(stream.audioFormat, sourceQuality, queue, output, local, outputStage)
     val reasons = reasonsOf(stream.audioFormat, sourceQuality, queue, output, delivery, local, outputStage)
-    val breaks = local?.breaksOf(outputStage).orEmpty()
     return AudioPath(
-        score = deductions?.let { found -> (FULL_SCORE - found.sumOf { it.points }).coerceAtLeast(0) },
-        rating = capForThisDevice(output.fidelity.quality, local, stream.audioFormat, delivered),
-        bitPerfect = serverBitPerfect && breaks.isEmpty(),
-        stages = stages,
-        deductions = deductions.orEmpty(),
-        onThisDevice = local != null,
-        bitPerfectBreaks = breaks,
         verdict = reasons?.let(::verdictOf),
         sourceQuality = sourceQuality,
+        stages = stages,
         reasons = reasons.orEmpty(),
+        onThisDevice = local != null,
     )
 }
 
@@ -247,64 +210,18 @@ private fun deliveryStageOf(source: AudioFormat?, delivered: AudioFormat?, outpu
     )
 }
 
-/* An output that is not seen, or whose depth is not reported under a deeper stream, is not known to keep the samples. */
-private fun LocalStage.breaksOf(stage: PathStage.Output?): List<BitPerfectBreak> {
-    val output = stage?.output
-    return listOfNotNull(
-        BitPerfectBreak.OUTPUT_NOT_DETECTED.takeIf { output == null },
-        BitPerfectBreak.OUTPUT_RESAMPLES.takeIf { stage?.resampled == true },
-        BitPerfectBreak.OUTPUT_REDUCES_DEPTH.takeIf { stage?.depthReduced == true },
-        BitPerfectBreak.OUTPUT_DEPTH_UNREPORTED.takeIf { output != null && output.bitDepth == null && (stage.carriedDepth ?: 0) > CD_DEPTH },
-        BitPerfectBreak.VOLUME_BELOW_FULL.takeIf { volumeLevel < FULL_VOLUME },
-        BitPerfectBreak.MUTED.takeIf { muted },
-    )
-}
-
-private fun outputStageOf(local: LocalStage, source: AudioFormat?, delivered: AudioFormat?, deliveredBitPerfect: Boolean): PathStage.Output {
+private fun outputStageOf(local: LocalStage, source: AudioFormat?, delivered: AudioFormat?): PathStage.Output {
     val output = local.output
     val reachingRate = delivered?.sampleRate?.takeIf { it > 0 }
     val carried = delivered?.let { carriedDepth(source, it) }?.takeIf { it > 0 }
     if (output == null || delivered == null) {
-        return PathStage.Output(output, resampled = false, depthReduced = false, matchedByServer = false, deliveredBitPerfect, reachingRate, carried)
+        return PathStage.Output(output, resampled = false, depthReduced = false, matchedByServer = false, reachingRate, carried)
     }
     val resampled = output.sampleRate != delivered.sampleRate
     val outputDepth = output.bitDepth
     val depthReduced = carried != null && outputDepth != null && outputDepth < carried
     val matched = delivered.isPcm && !resampled && outputDepth == delivered.bitDepth
-    return PathStage.Output(output, resampled, depthReduced, matched, deliveredBitPerfect, reachingRate, carried)
-}
-
-private fun deductionsOf(
-    source: AudioFormat?,
-    sourceQuality: AudioQuality,
-    queue: QueueProcessing?,
-    output: OutputDetails,
-    local: LocalStage?,
-    outputStage: PathStage.Output?,
-): List<Deduction>? {
-    val delivered = output.outputFormat
-    if (source == null || queue == null || delivered == null || delivered.family == CodecFamily.UNKNOWN) return null
-    val sourceLossless = source.family == CodecFamily.LOSSLESS
-    val sourceDeduction = when (sourceQuality) {
-        AudioQuality.LOW -> DeductionReason.LOSSY_SOURCE_LOW
-        AudioQuality.STANDARD -> DeductionReason.LOSSY_SOURCE
-        AudioQuality.LOSSLESS, AudioQuality.HI_RES -> null
-        AudioQuality.UNKNOWN -> return null
-    }
-    val deliveredLossless = delivered.family == CodecFamily.LOSSLESS
-    return listOfNotNull(
-        sourceDeduction,
-        DeductionReason.LOSSY_DELIVERY.takeIf { sourceLossless && !deliveredLossless },
-        DeductionReason.RESAMPLED.takeIf { delivered.sampleRate != source.sampleRate },
-        DeductionReason.REDUCED_DEPTH.takeIf { sourceLossless && deliveredLossless && delivered.bitDepth < source.bitDepth },
-        DeductionReason.DSP.takeIf { output.dsp?.isActive == true },
-        DeductionReason.PLAYBACK_SPEED.takeIf { (queue.playbackSpeed ?: NORMAL_SPEED) != NORMAL_SPEED },
-        DeductionReason.NORMALISATION.takeIf { queue.normalization?.isApplied == true },
-        DeductionReason.CROSSFADE.takeIf { queue.crossfadeMode in activeCrossfades },
-        DeductionReason.IN_APP_VOLUME.takeIf { local != null && local.volumeLevel < FULL_VOLUME },
-        DeductionReason.OUTPUT_RESAMPLED.takeIf { outputStage?.resampled == true },
-        DeductionReason.OUTPUT_REDUCED_DEPTH.takeIf { outputStage?.depthReduced == true },
-    ).map(::Deduction)
+    return PathStage.Output(output, resampled, depthReduced, matched, reachingRate, carried)
 }
 
 private fun reasonsOf(

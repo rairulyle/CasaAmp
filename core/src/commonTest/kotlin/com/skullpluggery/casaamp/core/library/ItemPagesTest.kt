@@ -22,6 +22,11 @@ class ItemPagesTest {
         assertEquals(album, track.albumPage)
     }
 
+    @Test fun onlyATrackHasATrackPage() {
+        assertEquals(track.copy(artists = emptyList(), album = null), track.trackPage)
+        assertNull(album.trackPage)
+    }
+
     @Test fun aReferenceKeepsTheArtworkAndNothingElse() {
         val image = MediaImage(path = "cover.jpg", proxyId = "abc")
         val full = album.copy(metadata = Metadata(images = listOf(image)), favorite = true, year = 1983, artists = listOf(artist))
@@ -46,6 +51,7 @@ class ItemPagesTest {
         )
         assertEquals(artist, external.artistPage)
         assertNull(external.albumPage)
+        assertNull(external.trackPage)
         assertNull(external.copy(artists = external.artists.drop(1)).artistPage)
     }
 

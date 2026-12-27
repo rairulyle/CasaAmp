@@ -111,6 +111,7 @@
     <string name="action_liked">Liked</string>
     <string name="action_go_to_album">Go to album</string>
     <string name="action_go_to_artist">Go to artist</string>
+    <string name="action_go_to_track">Go to track</string>
     <string name="item_kind_artist">Artist</string>
     <string name="item_kind_album">Album</string>
     <string name="item_kind_single">Single</string>

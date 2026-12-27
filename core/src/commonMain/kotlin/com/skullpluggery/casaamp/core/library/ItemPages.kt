@@ -7,11 +7,13 @@ import com.skullpluggery.casaamp.core.model.MediaType
    track that is on none of the user's services. It can play such a track, but not list what an album or artist holds. */
 internal const val EXTERNAL = "external"
 
-/* The first artist and the album of an item, when they have a page: only what opening it needs, so nothing else that
+/* The first artist and the album of an item, and a track itself, when they have a page: only what opening it needs, so nothing else that
    changes in them counts as a change. */
 val MediaItem.artistPage: MediaItem? get() = artists.firstOrNull()?.pageOf(MediaType.ARTIST)
 
 val MediaItem.albumPage: MediaItem? get() = album?.pageOf(MediaType.ALBUM)
+
+val MediaItem.trackPage: MediaItem? get() = pageOf(MediaType.TRACK)
 
 private val pageTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.GENRE)
 

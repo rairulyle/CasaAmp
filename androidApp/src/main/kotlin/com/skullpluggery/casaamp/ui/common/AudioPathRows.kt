@@ -35,26 +35,19 @@ sealed interface PathFactRow {
 
 data class PathStageRows(val heading: String, val facts: List<PathFactRow>)
 
-/* `stars` is the most the path can have with this change; `limits` whether it is what holds the verdict down. */
-data class PathChange(val text: String, val stars: Int, val limits: Boolean)
+/* `limits` is whether this change is what holds the verdict down. */
+data class PathChange(val text: String, val limits: Boolean)
 
 /* `stars` is null where the path cannot be judged. */
-data class PathSheet(val verdict: String, val stars: Int?, val heard: QualityClass?, val changes: List<PathChange>, val stages: List<PathStageRows>)
+data class PathSheet(val verdict: String, val stars: Int?, val changes: List<PathChange>, val stages: List<PathStageRows>)
 
 /* A stage says only what neither `changes` nor another stage says, and is left out when that is nothing. */
 fun pathSheetOf(path: AudioPath, s: Strings): PathSheet = PathSheet(
     verdict = s.get(path.verdict?.let(::verdictText) ?: R.string.audio_verdict_unknown),
     stars = path.verdict?.stars,
-    heard = path.verdict?.let { qualityClass(heardQuality(path), s) },
-    changes = path.reasons.map { PathChange(reasonText(it, s), it.cap.stars, limits = path.isLimitedBy(it)) },
+    changes = path.reasons.map { PathChange(reasonText(it, s), limits = path.isLimitedBy(it)) },
     stages = path.stages.map { stageRows(it, path, s) }.filter { it.facts.isNotEmpty() },
 )
-
-/* The badge under the verdict is the one now playing shows: what reaches the speaker, never better than the source. */
-private fun heardQuality(path: AudioPath): AudioQuality {
-    val delivered = path.stages.filterIsInstance<PathStage.Delivery>().firstOrNull()?.quality
-    return listOfNotNull(path.sourceQuality, delivered?.takeUnless { it == AudioQuality.UNKNOWN }).minBy { it.ordinal }
-}
 
 /* Music Assistant's AudioChannel. */
 private const val LEFT = "FL"

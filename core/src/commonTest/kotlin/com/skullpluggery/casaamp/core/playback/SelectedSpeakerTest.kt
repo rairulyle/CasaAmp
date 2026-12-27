@@ -1289,6 +1289,11 @@ class SelectedSpeakerTest {
         assertEquals("living", stack.speaker.selectedId())
     }
 
+    @Test fun pausingThisDeviceSaysWhetherItIsListed() = runTest {
+        assertFalse(stack(ownSettings()).speaker.pauseOwn())
+        playersJson = PLAYERS_WITH_OWN
+        assertTrue(stack(ownSettings()).speaker.pauseOwn())
+    }
 
     @Test fun coldStartWaitsForTheOwnPlayerBeforeFallingBack() = runTest {
         val speaker = stack(ownSettings()).speaker

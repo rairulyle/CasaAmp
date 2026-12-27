@@ -44,6 +44,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -303,6 +304,9 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                         AutoplayRow(on = autoplay.enabled, onToggle = actions.toggleAutoplay, modifier = Modifier.animateItem().onFocusChanged { focusedRow.changed(AUTOPLAY_KEY, autoplayAt, it.hasFocus) })
                     }
                 }
+                if (queue.autoplayedFrom != null) {
+                    item(key = AUTOPLAYED_KEY, contentType = AUTOPLAYED_KEY) { AutoplayedHeading(Modifier.animateItem()) }
+                }
                 rows(autoplayAt until items.size)
                 if (queue.failed) {
                     item(key = MORE_KEY) { RetryButton(onRetry = actions.retry) }
@@ -333,6 +337,15 @@ private data class FocusedRow(var id: String = "", var index: Int = 0, var focus
 
 private const val MORE_KEY = "more"
 private const val AUTOPLAY_KEY = "autoplay"
+private const val AUTOPLAYED_KEY = "autoplayed"
+
+@Composable
+private fun AutoplayedHeading(modifier: Modifier = Modifier) = Text(
+    text = stringResource(R.string.queue_autoplayed),
+    style = CasaType.caption,
+    color = CasaTheme.colors.textSecondary,
+    modifier = modifier.padding(horizontal = CasaSpace.small).semantics { heading() },
+)
 
 @Composable
 private fun AutoplayRow(on: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {

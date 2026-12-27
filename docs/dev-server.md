@@ -90,7 +90,7 @@ Each track's stream and its listing follow its id, in a cycle of ten, so Living 
 | 3 | Spotify, Ogg Vorbis 320 kbps | FLAC 16/44.1 from Spotify, untouched, bit-perfect | Bit-perfect: the listing says lossy, the stream is lossless |
 | 4 | Dev Files, the album's FLAC | the same, untouched, bit-perfect | Bit-perfect (Living Room starts here) |
 | 5 | Dev Files, FLAC 24/96 | the same FLAC 24/96, delivered FLAC 24/48 | Good: resampled |
-| 6 | Dev Files, the album's FLAC | float processing, a parametric EQ and −2 dB output gain, normalisation −6.2 dB | Good: DSP, normalisation (Bedroom is paused on track 16, this case, there also at speed 1.25× and with ambient sound) |
+| 6 | Dev Files, the album's FLAC | float processing, a parametric EQ and −2 dB output gain, normalisation −6.2 dB | Good, 2.5 stars: DSP, normalisation (Bedroom is paused on track 16, this case, there also at speed 1.25× and with ambient sound: Fair, 2 stars) |
 | 7 | Dev Files, the album's FLAC | float processing, standard crossfade | Excellent: crossfade |
 | 8 | two mappings: Spotify Ogg 320 and Dev Files FLAC 24/96 | FLAC 24/96, untouched, bit-perfect | Bit-perfect, a hi-res source; the list shows the FLAC, the better mapping |
 | 9 | Dev Files, the album's FLAC | delivered as PCM `s16le` 48 kHz 16-bit | Good: the server's one conversion to a 48 kHz 16-bit output: resampled and/or reduced depth by the server, nothing more on a 48/16 output |

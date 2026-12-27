@@ -715,6 +715,22 @@ class DevServerTest {
     }
 
     @Test
+    fun theGuestsHomeFollowsItsDiscoverLayout() = devTest {
+        session.use(DEV_GUEST_USERNAME, DEV_GUEST_PASSWORD)
+        assertEquals(
+            listOf(
+                "Favorite radio stations",
+                "Most played tracks",
+                "Recently favorited tracks",
+                "Recently played",
+                "Recently added albums",
+                "Favorite playlists",
+            ),
+            library.homeRows().map { it.name },
+        )
+    }
+
+    @Test
     fun wholeNumbersSentAsFloatsKeepEveryItemAndItsQuality() = devTest {
         signIn()
         val args = buildJsonObject {

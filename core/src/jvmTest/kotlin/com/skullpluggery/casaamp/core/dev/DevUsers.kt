@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
@@ -46,6 +47,7 @@ internal class DevUser(
     private val avatarId: String? = null,
     private val tokenMark: String = "",
     private val players: List<String> = emptyList(),
+    private val discoverRows: JsonObject? = null,
 ) {
     fun accepts(username: String?, password: String?) = username == this.username && password == this.password
 
@@ -80,9 +82,18 @@ internal class DevUser(
         put("created_at", "2026-01-01T00:00:00+00:00")
         put("display_name", displayName)
         put("avatar_url", avatarId?.let { "$serverUrl/imageproxy/$it" })
-        putJsonObject("preferences") {}
+        putJsonObject("preferences") { discoverRows?.let { put("discover.rows", it) } }
         put("provider_filter", JsonArray(emptyList()))
         putJsonArray("player_filter") { players.forEach { add(JsonPrimitive(it)) } }
+    }
+}
+
+/* As the web app's Discover page saves it, with ids of its own that are no rows of the server. */
+private val guestDiscoverRows = buildJsonObject {
+    putJsonArray("hidden") { listOf("top_picks", rowUri("random_artists")).forEach(::add) }
+    putJsonArray("shown") { add(rowUri("most_played_tracks")) }
+    putJsonArray("order") {
+        listOf("players", "top_picks", rowUri("favorite_radio"), rowUri("most_played_tracks"), rowUri("recently_played")).forEach(::add)
     }
 }
 
@@ -97,6 +108,7 @@ internal val devUsers = listOf(
         avatarId = GUEST_AVATAR_ID,
         tokenMark = "guest-",
         players = listOf(DevWorld.BEDROOM, DevWorld.KITCHEN),
+        discoverRows = guestDiscoverRows,
     ),
     DevUser(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD, displayName = "Wren Calloway", role = GUEST_ROLE, tokenMark = "visitor-"),
     DevUser(DEV_USERNAME, DEV_PASSWORD, displayName = "Demo Listener", role = ADMIN_ROLE),

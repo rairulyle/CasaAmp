@@ -79,6 +79,25 @@ class LibraryRepositoryTest {
         assertEquals(listOf("music/recommendations" to null), sent.toList())
     }
 
+    private suspend fun TestScope.homeIds(discoverRows: String): List<String> {
+        reply("music/recommendations", Fixtures.RECOMMENDATIONS)
+        reply("auth/me", """{"user_id":"u","username":"dev","preferences":{"theme":"dark","discover.rows":$discoverRows}}""")
+        return repository().homeRows().map { it.itemId }
+    }
+
+    @Test fun homeRowsFollowTheUsersDiscoverLayout() = runTest {
+        val rows = homeIds(
+            """{"hidden":["recommendations://recently_played"],"shown":["recommendations://forgotten_albums"],""" +
+                """"order":["top_picks","spotify--abc://made_for_you","recommendations://forgotten_albums"]}""",
+        )
+        assertEquals(listOf("made_for_you", "forgotten_albums"), rows)
+        assertEquals(listOf("auth/me", "music/recommendations"), sent.map { it.first }.sorted())
+    }
+
+    @Test fun anUnreadableDiscoverLayoutLeavesHomeAsItIs() = runTest {
+        assertEquals(listOf("recently_played", "made_for_you"), homeIds("""{"hidden":"all","order":[{}]}"""))
+    }
+
     @Test fun rowItemsSendsProviderAndItemIdAndDropsFolders() = runTest {
         reply(
             "music/recommendations/items",

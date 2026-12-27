@@ -982,8 +982,10 @@ class SelectedSpeakerTest {
         assertEquals(OWN_ID, speaker.selectedId())
 
         event("player_removed", OWN_ID, "null")
+        speaker.setOwnSpeakerGaveUp(true); runCurrent()
         assertEquals("living", speaker.selectedId())
         assertFalse(speaker.isOwnSelected.value)
+        speaker.setOwnSpeakerGaveUp(false)
         event("player_added", OWN_ID, OWN_TV)
         assertEquals(OWN_ID, speaker.selectedId())
 
@@ -991,6 +993,68 @@ class SelectedSpeakerTest {
         speaker.select("kitchen"); runCurrent()
         event("player_added", OWN_ID, OWN_TV)
         assertEquals("kitchen", speaker.selectedId())
+    }
+
+    @Test fun anOwnPlayerRemovedWhileDisconnectedKeepsTheSelection() = runTest {
+        listOf(ownSettings(), ownSettings("selected_player" to OWN_ID)).forEach { settings ->
+            playersJson = PLAYERS_WITH_OWN
+            val speaker = stack(settings).speaker
+            advanceTimeBy(8_001); runCurrent()
+            val seen = mutableListOf<String?>()
+            backgroundScope.launch { speaker.selected.collect { seen += it?.playerId } }
+            runCurrent()
+
+            playersJson = Fixtures.PLAYERS
+            event("player_removed", OWN_ID, "null")
+            advanceTimeBy(600_000); runCurrent()
+            assertTrue(speaker.waitingForOwn.value)
+            speaker.playPause(); speaker.next(); speaker.toggleShuffle(); speaker.clearQueue()
+            assertFalse(speaker.playMedia(listOf("library://track/1"), PlayOption.PLAY))
+            assertEquals(emptyList(), commands())
+
+            event("player_added", OWN_ID, OWN_TV)
+            assertFalse(speaker.waitingForOwn.value)
+            assertEquals(listOf(OWN_ID, null, OWN_ID), seen)
+        }
+    }
+
+    @Test fun aReconnectWithoutTheOwnPlayerKeepsTheSelection() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        val speaker = stack(ownSettings()).speaker
+        assertEquals(OWN_ID, speaker.selectedId())
+        playersJson = Fixtures.PLAYERS
+        server.drop(); advanceTimeBy(20_000); runCurrent()
+        assertEquals(listOf("kitchen", "living", "patio"), speaker.speakers.value.map { it.playerId })
+        assertNull(speaker.selected.value)
+        assertTrue(speaker.waitingForOwn.value)
+    }
+
+    @Test fun anotherSpeakerCanBeChosenWhileWaitingForTheOwnPlayer() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        val speaker = stack(ownSettings()).speaker
+        event("player_removed", OWN_ID, "null")
+        speaker.select("kitchen"); runCurrent()
+        assertEquals("kitchen", speaker.selectedId())
+        assertFalse(speaker.waitingForOwn.value)
+    }
+
+    @Test fun anOwnPlayerDisabledOnTheServerIsNotWaitedFor() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        server.on("config/players/get") { Reply.Ok(buildJsonObject { put("enabled", false) }) }
+        val speaker = stack(ownSettings("selected_player" to OWN_ID)).speaker
+        event("player_removed", OWN_ID, "null")
+        assertFalse(speaker.waitingForOwn.value)
+        assertEquals("living", speaker.selectedId())
+    }
+
+    @Test fun aChosenOwnPlayerIsWaitedForOnAColdStart() = runTest {
+        val speaker = stack(ownSettings("selected_player" to OWN_ID)).speaker
+        assertNull(speaker.selected.value)
+        assertTrue(speaker.waitingForOwn.value)
+        advanceTimeBy(8_001); runCurrent()
+        assertEquals("living", speaker.selectedId())
+        event("player_added", OWN_ID, OWN_TV)
+        assertEquals(OWN_ID, speaker.selectedId())
     }
 
     @Test fun coldStartWaitsForTheOwnPlayerBeforeFallingBack() = runTest {

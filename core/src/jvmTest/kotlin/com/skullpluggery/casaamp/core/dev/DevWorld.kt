@@ -276,7 +276,7 @@ class DevWorld(
     fun queueDeleteItem(queueId: String, itemIdOrIndex: JsonPrimitive) = synchronized(lock) {
         val queue = controllable(queueId)
         val index = indexOf(queue, itemIdOrIndex) ?: return@synchronized
-        if (index <= (queue.currentIndex ?: -1)) return@synchronized
+        if (index <= (queue.currentIndex ?: -1)) throw DevError(12, "An item that was already played or is playing can not be removed")
         queue.items.removeAt(index)
         queueItemsUpdated(queue)
     }

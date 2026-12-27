@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.queues
 import com.skullpluggery.casaamp.core.Fixtures
 import com.skullpluggery.casaamp.core.SignedIn
 import com.skullpluggery.casaamp.core.api.FakeMaServer
+import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
@@ -23,6 +24,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -74,6 +76,17 @@ class QueuesRepositoryTest {
         server.drop(); advanceTimeBy(1_001); runCurrent()
         assertEquals(2, allCalls())
         assertEquals(setOf("kitchen"), repository.queues.value.keys)
+    }
+
+    @Test fun removingAnItemTheSpeakerHoldsDoesNothing() = runTest {
+        var code = 12
+        server.on("player_queues/delete_item") { Reply.Fail(code, "refused") }
+        val repository = ready().repository
+        repository.deleteItem("living", "qi-3")
+        listOf(3, 10, 22).forEach {
+            code = it
+            assertEquals(it, assertFailsWith<MaException> { repository.deleteItem("living", "qi-3") }.errorCode)
+        }
     }
 
     @Test fun queueUpdatedReplacesQueue() = runTest {

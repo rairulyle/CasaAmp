@@ -188,6 +188,7 @@ private val spotifyOnlyReleases = listOf(
     ExtraRelease("Weather for Two", "single", 2021),
 )
 private const val TOP_TRACK_COUNT = 11
+private const val SIMILAR_ARTISTS = 12
 
 /* The artist whose top tracks are ListenBrainz's, as Music Assistant 2.11 lists them when no provider of the artist
    has any: library tracks, and one known only by its MusicBrainz id, on an album known only by its own. */
@@ -372,6 +373,21 @@ class DevLibrary {
         val ranked = tracksBy(artist).sortedBy { (it.itemId.toInt() * 7_919) % 1_009 }.take(TOP_TRACK_COUNT).toMutableList<Playable>()
         spotifyTracks.firstOrNull { it.artist === artist }?.let { ranked.add(SPOTIFY_TOP_TRACK_AT, it) }
         return JsonArray(ranked.map { fullJson(it) })
+    }
+
+    fun appearsOn(itemId: String, provider: String): JsonArray = JsonArray(
+        if (provider != LIBRARY) {
+            emptyList()
+        } else {
+            tracksBy(artist(itemId)).map { it.album }.distinct().filter { it.artist !== artist(itemId) }.sortedByDescending { it.year ?: 0 }.map(::summaryJson)
+        },
+    )
+
+    /* Half of the artists have some, as if only theirs were known to a music service. */
+    fun similarArtists(itemId: String, provider: String): JsonArray {
+        val known = provider == LIBRARY && itemId.toInt() % 2 == 0
+        val similar = if (known) (artists - artist(itemId) + spotifyArtist).shuffled(Random(itemId.toInt())).take(SIMILAR_ARTISTS) else emptyList()
+        return JsonArray(similar.map { fullJson(it) })
     }
 
     fun artistTracks(itemId: String): JsonArray = JsonArray(tracksBy(artist(itemId)).map { fullJson(it) })

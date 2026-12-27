@@ -12,6 +12,7 @@ import com.skullpluggery.casaamp.core.library.SortChoice
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
 import com.skullpluggery.casaamp.core.library.artistTracksInOrder
+import com.skullpluggery.casaamp.core.library.guestAlbums
 import com.skullpluggery.casaamp.core.library.releaseSections
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -30,6 +31,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -54,6 +57,8 @@ class ItemViewModel(
     private val artistReleases: Releases,
     private val artistTopTracks: suspend (itemId: String, provider: String) -> ArtistTracks,
     private val playlistTracks: Children,
+    private val appearsOn: Children,
+    private val similarArtists: Children,
     private val listsArtistAlbums: (String) -> Boolean,
     choices: Flow<AccountChoices>,
     private val storeOrder: (SortSection, SortOrder) -> Unit,
@@ -73,6 +78,8 @@ class ItemViewModel(
         artistReleases = library::artistReleases,
         artistTopTracks = library::artistTopTracks,
         playlistTracks = library::playlistTracks,
+        appearsOn = library::appearsOn,
+        similarArtists = library::similarArtists,
         listsArtistAlbums = { providers.names.value.listsArtistAlbums(it) },
         choices = preferences.choices(accountId),
         storeOrder = { section, order -> preferences.update(accountId) { it.withSort(section, order) } },
@@ -124,6 +131,16 @@ class ItemViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, if (isArtist) Loadable.Loading else Loadable.Ready(emptyList()))
 
+    /* Null until they are known: the page shows nothing for them, and a new connection asks again. */
+    private val _appearsOn = MutableStateFlow<List<MediaItem>?>(null)
+    private val _similarArtists = MutableStateFlow<List<MediaItem>?>(null)
+
+    val guestOn: StateFlow<List<MediaItem>> = combine(_appearsOn, _albums) { found, albums ->
+        guestAlbums(found.orEmpty(), (albums as? Loadable.Ready)?.value.orEmpty())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val similar: StateFlow<List<MediaItem>> = _similarArtists.map { it.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     private val loadTracks: Children? = when (destination.mediaType) {
         MediaType.ALBUM -> albumTracks
         MediaType.ARTIST -> { itemId, provider ->
@@ -134,13 +151,17 @@ class ItemViewModel(
     }
 
     private var headerJob: Job? = null
+    private var extrasJob: Job? = null
     private var headerLoaded = false
     private var albumsWithoutHeader = false
 
     init {
         loadHeader()
         loadTracks?.let { loadInto(_tracks, it) } ?: run { _tracks.value = Loadable.Ready(emptyList()) }
-        if (isArtist) loadAlbums()
+        if (isArtist) {
+            loadAlbums()
+            loadExtras()
+        }
         viewModelScope.launch { sessionState.newConnections().collect { retry() } }
     }
 
@@ -150,6 +171,21 @@ class ItemViewModel(
         if (!headerLoaded && headerJob?.isActive != true) loadHeader()
         if (_tracks.value == Loadable.Failed) loadTracks?.let { loadInto(_tracks, it) }
         if (_albums.value == Loadable.Failed) loadAlbums()
+        if (isArtist) loadExtras()
+    }
+
+    /* After everything else on the page: the server may have to ask music services. The header is the library's own
+       artist where there is one. */
+    private fun loadExtras() {
+        if (extrasJob?.isActive == true) return
+        extrasJob = viewModelScope.launch {
+            combine(_tracks, _albums) { tracks, albums -> tracks != Loadable.Loading && albums != Loadable.Loading }.first { it }
+            headerJob?.join()
+            val artist = _header.value
+            listOf(_appearsOn to appearsOn, _similarArtists to similarArtists).filter { (shown) -> shown.value == null }.forEach { (shown, load) ->
+                launch { shown.value = attempt { load(artist.itemId, artist.provider) } }
+            }
+        }
     }
 
     private fun loadHeader() {

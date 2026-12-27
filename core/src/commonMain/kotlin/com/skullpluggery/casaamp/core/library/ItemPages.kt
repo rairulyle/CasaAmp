@@ -5,7 +5,7 @@ import com.skullpluggery.casaamp.core.model.MediaType
 
 /* The provider Music Assistant 2.11 gives an item it knows only by an id from MusicBrainz, such as the album of a top
    track that is on none of the user's services. It can play such a track, but not list what an album or artist holds. */
-private const val EXTERNAL = "external"
+internal const val EXTERNAL = "external"
 
 /* The first artist and the album of an item, when they have a page: only what opening it needs, so nothing else that
    changes in them counts as a change. */

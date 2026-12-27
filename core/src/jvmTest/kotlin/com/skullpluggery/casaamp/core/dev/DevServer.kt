@@ -174,6 +174,8 @@ class DevServer(
         "music/albums/album_tracks" to { args -> library.albumTracks(args.text("item_id"), args.provider()).limited(args) },
         "music/artists/artist_albums" to { args -> library.artistAlbums(args.text("item_id"), args.provider()).limited(args) },
         "music/artists/top_tracks" to { args -> library.topTracks(args.text("item_id"), args.provider()).limited(args) },
+        "music/artists/artist_appears_on" to { args -> library.appearsOn(args.text("item_id"), args.provider()).limited(args) },
+        "music/artists/similar_artists" to { args -> library.similarArtists(args.text("item_id"), args.provider()).limited(args) },
         "music/artists/artist_tracks" to { args -> library.artistTracks(args.text("item_id")).limited(args) },
         "music/playlists/playlist_tracks" to { args -> library.playlistTracks(args.text("item_id")).limited(args) },
         "metadata/get_track_lyrics" to { args -> library.trackLyrics(args["track"] as? JsonObject ?: throw missing("track")) },

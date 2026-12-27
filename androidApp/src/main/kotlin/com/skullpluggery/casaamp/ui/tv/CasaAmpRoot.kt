@@ -612,6 +612,8 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val releases by viewModel.releases.collectAsStateWithLifecycle()
     val tracksSort by viewModel.tracksSort.collectAsStateWithLifecycle()
     val tracksKind by viewModel.tracksKind.collectAsStateWithLifecycle()
+    val guestOn by viewModel.guestOn.collectAsStateWithLifecycle()
+    val similar by viewModel.similar.collectAsStateWithLifecycle()
     val trackActions = rememberTrackActions(playback, onNavigate, page = header)
     val uri = destination.uri
     val actions = remember(playback, viewModel, trackActions) {
@@ -642,6 +644,8 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
         actions = actions,
         tracksKind = tracksKind,
         tracksSort = tracksSort,
+        guestOn = guestOn,
+        similar = similar,
     )
 }
 

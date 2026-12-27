@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.library
 
+import com.skullpluggery.casaamp.core.api.ConnectionState
 import com.skullpluggery.casaamp.core.api.INVALID_DATA
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
@@ -9,6 +10,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.decodeList
+import com.skullpluggery.casaamp.core.session.isAtLeast
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -64,6 +66,10 @@ internal fun LibraryKind.orderBy(order: SortOrder): String = when {
    Before that they took no limit and ignore one. */
 private const val NO_LIMIT = 0
 internal const val LIBRARY = "library"
+
+private const val APPEARS_ON_VERSION = "2.11.0"
+private const val APPEARS_ON_LIMIT = 50
+private const val SIMILAR_LIMIT = 20
 
 private val handledTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO)
 
@@ -191,6 +197,22 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
     suspend fun artistTracks(itemId: String, provider: String): List<MediaItem> =
         children("music/artists/artist_tracks", itemId, provider)
 
+    /* Newest first. The server knows them only for an artist in the library. */
+    suspend fun appearsOn(itemId: String, provider: String): List<MediaItem> =
+        if (provider == LIBRARY && serverHas(APPEARS_ON_VERSION)) {
+            children("music/artists/artist_appears_on", itemId, provider, APPEARS_ON_LIMIT).distinctUris()
+        } else {
+            emptyList()
+        }
+
+    /* Empty unless one of the artist's services, or a plugin, knows any. */
+    suspend fun similarArtists(itemId: String, provider: String): List<MediaItem> =
+        children("music/artists/similar_artists", itemId, provider, SIMILAR_LIMIT)
+            .filter { it.provider != EXTERNAL && !(it.itemId == itemId && it.provider == provider) }
+            .distinctUris()
+
+    private fun serverHas(version: String) = (client.state.value as? ConnectionState.Connected)?.server?.isAtLeast(version) == true
+
     suspend fun playlistTracks(itemId: String, provider: String): List<MediaItem> =
         children("music/playlists/playlist_tracks", itemId, provider)
 
@@ -201,8 +223,8 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         return decoded { decodeList(reply) }
     }
 
-    private suspend fun children(command: String, itemId: String, provider: String): List<MediaItem> {
-        val reply = client.call(command, JsonObject(itemArgs(itemId, provider) + ("limit" to JsonPrimitive(NO_LIMIT))))
+    private suspend fun children(command: String, itemId: String, provider: String, limit: Int = NO_LIMIT): List<MediaItem> {
+        val reply = client.call(command, JsonObject(itemArgs(itemId, provider) + ("limit" to JsonPrimitive(limit))))
         return decoded { decodeList(reply) }
     }
 

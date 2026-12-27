@@ -15,7 +15,7 @@ class MessagesTest {
     @Test fun parsesServerHello() {
         val hello = parseIncoming(
             """{"server_id":"abc","server_version":"2.10.16","schema_version":65,
-               "min_supported_schema_version":28,"name":"Home","base_url":"http://192.168.1.10:8095"}"""
+               "min_supported_schema_version":28,"name":"Home","base_url":"http://192.0.2.10:8095"}"""
         ) as Incoming.Hello
         assertEquals(ServerInfo("abc", "2.10.16", 65, "Home"), hello.server)
     }

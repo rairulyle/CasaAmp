@@ -38,7 +38,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
 @Composable
-fun SettingToggle(label: String, on: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier, help: String? = null) {
+fun SettingToggle(label: String, on: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val state = stringResource(if (on) R.string.settings_on else R.string.settings_off)
     var focused by remember { mutableStateOf(false) }
     Surface(
@@ -60,10 +60,7 @@ fun SettingToggle(label: String, on: Boolean, onToggle: (Boolean) -> Unit, modif
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = label, style = CasaType.body)
-                help?.let { Text(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary) }
-            }
+            Text(text = label, style = CasaType.body, modifier = Modifier.weight(1f))
             Text(
                 text = state,
                 style = CasaType.body,
@@ -84,7 +81,6 @@ private fun SettingTogglePreview(on: Boolean) {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
                 SettingToggle(
                     label = stringResource(R.string.settings_match_output),
-                    help = stringResource(R.string.settings_match_output_help),
                     on = on,
                     onToggle = {},
                     modifier = Modifier.width(previewWidth).fillMaxWidth(),

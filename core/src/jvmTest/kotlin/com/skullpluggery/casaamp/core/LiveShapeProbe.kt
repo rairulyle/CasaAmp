@@ -1,23 +1,12 @@
 package com.skullpluggery.casaamp.core
 
-import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.api.Incoming
 import com.skullpluggery.casaamp.core.api.KtorSocketFactory
-import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.server.ServerAddress
-import com.skullpluggery.casaamp.core.session.MaSession
-import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.session.SignInResult
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.websocket.WebSockets
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -33,11 +22,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
-import org.junit.After
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import java.io.File
-import java.util.Properties
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.minutes
@@ -149,37 +134,13 @@ private class Shape {
 /* Opt-in recon against a real server. Every command sent is a pure read; replies are reduced to
    key and type shapes before anything touches disk, and each file is checked for the entered host
    and username so library content and server identity never leave the run. */
-class LiveShapeProbe {
-    private val live = System.getenv("CASAAMP_LIVE") == "1"
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val http = HttpClient(OkHttp) { install(WebSockets) }
-    private val store = SettingsSessionStore(MapSettings())
-    private val client = MaClient(KtorSocketFactory(http), scope)
-    private val session = MaSession(client, store, "casaamp-shape-probe", scope)
-    private val properties by lazy { Properties().apply { File("../local.properties").reader().use(::load) } }
-    private val url by lazy { properties.getProperty("ma.url") }
-    private val username by lazy { properties.getProperty("ma.username") }
-    private val password by lazy { properties.getProperty("ma.password") }
+class LiveShapeProbe : LiveServerTest("casaamp-shape-probe") {
     private val address by lazy { ServerAddress.parse(url)!! }
-    private val host by lazy { hostOf(address.baseUrl) }
     private val outDir = File("../.superpowers/recon/shapes")
     private val commands = mutableListOf<String>()
     private val events = ConcurrentLinkedQueue<Incoming.Event>()
     private var serverBaseHost: String? = null
     private var stage = "setup"
-
-    @Before
-    fun requireLive() = assumeTrue(live)
-
-    @After
-    fun tearDown() {
-        try {
-            if (live) runBlocking { withTimeout(30.seconds) { session.signOut() } }
-        } finally {
-            scope.cancel()
-            http.close()
-        }
-    }
 
     @Test
     fun recordsReplyShapes() = runBlocking {
@@ -465,8 +426,7 @@ class LiveShapeProbe {
     }
 
     private fun write(file: String, text: String) {
-        val lower = text.lowercase()
-        check(host.lowercase() !in lower && username.lowercase() !in lower) { "privacy check failed" }
+        requirePrivate(text)
         File(outDir, file).writeText(text)
     }
 
@@ -483,8 +443,5 @@ class LiveShapeProbe {
 
     private companion object {
         const val REF_ARGS = "item_id, provider_instance_id_or_domain"
-
-        fun hostOf(url: String) =
-            url.substringAfter("://").takeWhile { it !in "/?#" }.substringAfterLast('@').substringBeforeLast(':').lowercase()
     }
 }

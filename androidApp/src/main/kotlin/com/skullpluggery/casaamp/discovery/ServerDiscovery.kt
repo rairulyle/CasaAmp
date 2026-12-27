@@ -14,6 +14,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
@@ -32,12 +33,20 @@ private val log = playbackLog("Discovery")
 internal class Resolution(val server: DiscoveredServer?, val errorCode: Int? = null)
 
 /* A stale announcement never resolves, so each gets a short time of its own, or it would hold back the servers after it.
-   Before Android 14 a resolve cannot be ended, and until it ends by itself the next one fails as already active. */
-internal suspend fun resolvedInTime(resolve: suspend () -> Resolution): Resolution? = withTimeoutOrNull(resolveTime) {
-    val first = resolve()
-    if (first.errorCode != NsdManager.FAILURE_ALREADY_ACTIVE) return@withTimeoutOrNull first
-    delay(busyRetryDelay)
-    resolve()
+   Before Android 14 a resolve cannot be ended, and until it ends by itself every other one fails as already active:
+   those go back in the queue, for as long as the scan runs. */
+internal fun <T> resolvedServers(seen: Channel<T>, resolve: suspend (T) -> Resolution): Flow<DiscoveredServer> = flow {
+    for (service in seen) {
+        val resolution = withTimeoutOrNull(resolveTime) { resolve(service) }
+        when (val error = resolution?.errorCode) {
+            NsdManager.FAILURE_ALREADY_ACTIVE -> {
+                delay(busyRetryDelay)
+                seen.trySend(service)
+            }
+            null -> if (resolution == null) log.w { "a service did not resolve in time" } else resolution.server?.let { emit(it) }
+            else -> log.w { "a service did not resolve: error $error" }
+        }
+    }
 }
 
 /* Music Assistant announces itself as _mass._tcp with its server info as the TXT properties
@@ -65,19 +74,12 @@ class ServerDiscovery(context: Context, private val duration: Duration = scanTim
         nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         try {
             withTimeoutOrNull(duration) {
-                for (info in seen) serverFrom(info)?.let { send(it) }
+                resolvedServers(seen, ::resolve).collect(::send)
             }
         } finally {
             runCatching { nsd.stopServiceDiscovery(listener) }
             seen.close()
         }
-    }
-
-    private suspend fun serverFrom(info: NsdServiceInfo): DiscoveredServer? {
-        val resolution = resolvedInTime { resolve(info) }
-        if (resolution == null) log.w { "a service did not resolve in time" }
-        resolution?.errorCode?.let { log.w { "a service did not resolve: error $it" } }
-        return resolution?.server
     }
 
     @Suppress("DEPRECATION")

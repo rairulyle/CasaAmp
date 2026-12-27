@@ -64,6 +64,7 @@ class LibraryViewModelTest {
     private val library = FakeLibraryPages()
     private val session = MutableStateFlow<SessionState>(ready(1))
     private val stored = mutableMapOf<LibraryKind, SortOrder>()
+    private var lastTab = LibraryKind.ARTISTS
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -71,7 +72,14 @@ class LibraryViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel() = LibraryViewModel(library::library, { stored[it] ?: it.sorts.default }, { kind, order -> stored[kind] = order }, session).also { runCurrent() }
+    private fun TestScope.viewModel() = LibraryViewModel(
+        fetch = library::library,
+        storedOrder = { stored[it] ?: it.sorts.default },
+        storeOrder = { kind, order -> stored[kind] = order },
+        storedKind = lastTab,
+        storeKind = { lastTab = it },
+        sessionState = session,
+    ).also { runCurrent() }
 
     @Test
     fun eachKindHasItsOwnList() = runTest(dispatcher) {
@@ -177,6 +185,18 @@ class LibraryViewModelTest {
         }
         advanceTimeBy(TAB_REST)
         assertEquals(listOf(LibraryKind.ARTISTS, LibraryKind.TRACKS), library.calls.map { it.first })
+    }
+
+    @Test
+    fun theTabFocusRestedOnIsOpenedNextTime() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.select(LibraryKind.ALBUMS)
+        advanceTimeBy(100)
+        assertEquals(LibraryKind.ARTISTS, lastTab)
+        viewModel.select(LibraryKind.TRACKS)
+        advanceTimeBy(TAB_REST)
+        assertEquals(LibraryKind.TRACKS, lastTab)
+        assertEquals(LibraryKind.TRACKS, viewModel().tab.value.kind)
     }
 
     @Test

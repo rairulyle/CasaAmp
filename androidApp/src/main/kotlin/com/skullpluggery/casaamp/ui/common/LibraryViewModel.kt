@@ -56,17 +56,21 @@ class LibraryViewModel(
     private val fetch: suspend (LibraryKind, Int, Int, SortOrder) -> Page<MediaItem>,
     private val storedOrder: (LibraryKind) -> SortOrder,
     private val storeOrder: (LibraryKind, SortOrder) -> Unit,
+    storedKind: LibraryKind,
+    private val storeKind: (LibraryKind) -> Unit,
     sessionState: StateFlow<SessionState>,
 ) : ViewModel() {
     constructor(library: LibraryRepository, preferences: AccountPreferences, session: MaSession, accountId: String = session.accountId) : this(
         fetch = library::library,
         storedOrder = { preferences.of(accountId).sort(it.sorts) },
         storeOrder = { kind, order -> preferences.update(accountId) { it.withSort(kind.sorts, order) } },
+        storedKind = preferences.of(accountId).libraryKind,
+        storeKind = { kind -> preferences.update(accountId) { it.withLibraryKind(kind) } },
         sessionState = session.state,
     )
 
     private val lists = MutableStateFlow(LibraryKind.entries.associateWith { newList(it, storedOrder(it)) })
-    private val selectedKind = MutableStateFlow(LibraryKind.ARTISTS)
+    private val selectedKind = MutableStateFlow(storedKind)
     private var pendingLoad: Job? = null
 
     val tab: StateFlow<LibraryTab> = combine(selectedKind, lists) { kind, lists -> kind to lists.getValue(kind) }
@@ -84,7 +88,7 @@ class LibraryViewModel(
     }
 
     /* Moving across the tabs passes through some on the way to another: a tab's first page is asked
-       for only once focus has rested on it. */
+       for, and it is remembered, only once focus has rested on it. */
     fun select(kind: LibraryKind) {
         selectedKind.value = kind
         pendingLoad?.cancel()
@@ -112,6 +116,7 @@ class LibraryViewModel(
     }
 
     private fun loadFirstPage() {
+        storeKind(selectedKind.value)
         val page = selected().pages.state.value
         if (page.items.isEmpty() && !page.loading && !page.failed && !page.endReached) loadMore()
     }

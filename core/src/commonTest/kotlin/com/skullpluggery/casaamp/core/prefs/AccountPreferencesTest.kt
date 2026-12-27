@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
 import com.skullpluggery.casaamp.core.session.Account
@@ -92,6 +93,13 @@ class AccountPreferencesTest {
         preferences.update(demo.id) { it.withSearch("quill") }
         assertEquals(listOf("quill"), AccountPreferences(settings).of(demo.id).recentSearches)
         assertEquals(emptyList(), AccountPreferences(settings).of(guest.id).recentSearches)
+    }
+
+    @Test fun theLibraryTabIsStoredPerAccount() {
+        assertEquals(LibraryKind.ARTISTS, preferences.of(demo.id).libraryKind)
+        preferences.update(demo.id) { it.withLibraryKind(LibraryKind.RADIO) }
+        assertEquals(LibraryKind.RADIO, AccountPreferences(settings).of(demo.id).libraryKind)
+        assertEquals(LibraryKind.ARTISTS, AccountPreferences(settings).of(guest.id).libraryKind)
     }
 
     @Test fun aStoredTextThatCannotBeReadGivesTheDefaults() {

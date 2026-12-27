@@ -13,7 +13,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /** A typed address that answers as a Music Assistant server CasaAmp supports, with the name to show for it. */
-data class CheckedServer(val baseUrl: String, val name: String)
+data class CheckedServer(val baseUrl: String, val name: String, val serverId: String)
 
 /** `checking` from a change of the address until it is known whether the new one is such a server. */
 data class ServerCheck(val server: CheckedServer? = null, val checking: Boolean = false)
@@ -31,6 +31,6 @@ fun Flow<String>.checkedServers(info: suspend (baseUrl: String) -> ServerInfo?, 
             if (baseUrl == null) return@transformLatest
             delay(settle)
             val server = info(baseUrl)?.takeIf(::isServerSupported)
-            emit(ServerCheck(server?.let { CheckedServer(baseUrl, cleanText(it.name, MAX_SERVER_NAME_LENGTH) ?: Url(baseUrl).host) }))
+            emit(ServerCheck(server?.let { CheckedServer(baseUrl, cleanText(it.name, MAX_SERVER_NAME_LENGTH) ?: Url(baseUrl).host, it.serverId) }))
         }
         .distinctUntilChanged()

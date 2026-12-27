@@ -112,7 +112,7 @@ class ConnectViewModel(
                     server, isShown, signedOut, signingIn, renewal ->
                 server.takeIf { isShown && signedOut && !signingIn } to renewal
             }.distinctUntilChanged().collect { (server, _) ->
-                if (server == null) deviceSignIn.stop() else deviceSignIn.start(server.baseUrl, server.name, deviceName)
+                if (server == null) deviceSignIn.stop() else deviceSignIn.start(server, deviceName)
             }
         }
         viewModelScope.launch { deviceSignIn.tokens.collect(::signInWith) }
@@ -156,7 +156,7 @@ class ConnectViewModel(
 
     private suspend fun signInWith(handover: Handover) {
         if (_ui.value.signingIn || backedOut) return
-        runSignIn { session.signInWithToken(handover.serverBaseUrl, handover.token) }.join()
+        runSignIn { session.signInWithToken(handover.server.baseUrl, handover.server.serverId, handover.token) }.join()
     }
 
     private fun texts() = listOf(address, username, password).map { it.text.toString() }

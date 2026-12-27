@@ -689,7 +689,7 @@ class MaSessionTest {
     @Test fun signInWithTokenSignsInAndStoresTheServersUsername() = runTest {
         val session = newSession()
         server.acceptToken(); session.start()
-        assertEquals(SignInResult.Success, session.signInWithToken(" music.example.com/ ", HANDED_TOKEN))
+        assertEquals(SignInResult.Success, session.signInWithToken(" music.example.com/ ", "srv", HANDED_TOKEN))
         assertEquals(StoredSession(URL, "listener", HANDED_TOKEN, "srv"), stored())
         val ready = session.state.value as SessionState.Ready
         assertEquals(Triple("listener", URL, HOME), Triple(ready.username, ready.baseUrl, ready.server))
@@ -704,7 +704,7 @@ class MaSessionTest {
         server.acceptToken(user = null)
         server.on("auth/me") { Reply.Ok(buildJsonObject { put("user_id", "u1"); put("username", "from-me") }) }
         session.start()
-        assertEquals(SignInResult.Success, session.signInWithToken(URL, HANDED_TOKEN))
+        assertEquals(SignInResult.Success, session.signInWithToken(URL, "srv", HANDED_TOKEN))
         assertEquals("from-me", stored()?.username)
         assertEquals(listOf("auth", "auth/me"), commands())
     }
@@ -714,7 +714,7 @@ class MaSessionTest {
         server.acceptToken(user = null)
         server.on("auth/me") { Reply.Ok(buildJsonObject { put("user_id", "u1") }) }
         session.start()
-        assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, HANDED_TOKEN))
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "srv", HANDED_TOKEN))
         assertNull(stored())
         assertEquals(SessionState.SignedOut(), session.state.value)
     }
@@ -722,7 +722,7 @@ class MaSessionTest {
     @Test fun signInWithTokenRejectedStaysSignedOutAndStoresNothing() = runTest {
         val session = newSession()
         server.acceptToken(); session.start()
-        assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "not-the-token"))
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "srv", "not-the-token"))
         assertNull(stored())
         assertEquals(SessionState.SignedOut(), session.state.value)
         assertNull(session.accessToken(URL))
@@ -732,11 +732,36 @@ class MaSessionTest {
         assertEquals(1, server.openCount)
     }
 
+    @Test fun signInWithTokenNeverSendsItToAnotherServerThanWasChecked() = runTest {
+        val session = newSession()
+        server.acceptToken(); session.start()
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "checked-before", HANDED_TOKEN))
+        assertTrue(authsAt(URL_WS).isEmpty())
+        assertNull(stored())
+    }
+
+    @Test fun anAuthReplyThatSaysNotAuthenticatedIsARejection() = runTest {
+        val session = newSession()
+        server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", false); putJsonObject("user") { put("username", "dev") } }) }
+        keep(StoredSession(URL, "dev", "tok-1", "srv")); session.start(); runCurrent()
+        assertEquals(SessionState.SignedOut(Prefill(URL, "dev")), session.state.value)
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "srv", HANDED_TOKEN))
+    }
+
+    @Test fun aServerWithABlankIdCanBeSignedInToAndReconnectedTo() = runTest {
+        server.helloJson = """{"server_id":"","server_version":"2.10.16","schema_version":65}"""
+        val session = signedInSession(); runCurrent()
+        assertIs<SessionState.Ready>(session.state.value)
+        assertEquals(StoredSession(URL, "dev", "tok-1"), stored())
+        server.drop(); advanceTimeBy(2_000); runCurrent()
+        assertIs<SessionState.Ready>(session.state.value)
+    }
+
     @Test fun signInWithTokenRejectedKeepsAnEarlierPrefill() = runTest {
         val session = newSession()
         keep(StoredSession(OTHER, "earlier", null))
         server.acceptToken(); session.start()
-        assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "not-the-token"))
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "srv", "not-the-token"))
         assertEquals(StoredSession(OTHER, "earlier", null), stored())
         assertEquals(SessionState.SignedOut(Prefill(OTHER, "earlier")), session.state.value)
     }
@@ -744,7 +769,7 @@ class MaSessionTest {
     @Test fun signInWithTokenIsBusyUnlessSignedOut() = runTest {
         val session = signedInSession()
         val opens = server.openCount
-        assertEquals(SignInResult.Failed(SignInError.BUSY), session.signInWithToken(OTHER, HANDED_TOKEN))
+        assertEquals(SignInResult.Failed(SignInError.BUSY), session.signInWithToken(OTHER, "srv", HANDED_TOKEN))
         assertEquals(opens, server.openCount)
         assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
 
@@ -752,7 +777,7 @@ class MaSessionTest {
         val signingIn = MaSession(MaClient(other, backgroundScope), SettingsSessionStore(MapSettings()), "CasaAmp test", backgroundScope)
         signingIn.start()
         val first = async { signingIn.signIn(URL, "dev", "pw") }; runCurrent()
-        assertEquals(SignInResult.Failed(SignInError.BUSY), signingIn.signInWithToken(URL, HANDED_TOKEN))
+        assertEquals(SignInResult.Failed(SignInError.BUSY), signingIn.signInWithToken(URL, "srv", HANDED_TOKEN))
         first.cancel()
     }
 
@@ -760,7 +785,7 @@ class MaSessionTest {
         val session = newSession()
         keep(StoredSession(OTHER, "earlier", null))
         server.acceptToken(); session.start()
-        session.signInWithToken(URL, HANDED_TOKEN)
+        session.signInWithToken(URL, "srv", HANDED_TOKEN)
         assertEquals(listOf(URL_WS), server.openedUrls)
         assertEquals(listOf(HANDED_TOKEN), authsAt(URL_WS).map { it["token"]!!.jsonPrimitive.content })
         assertTrue(server.receivedAt.none { (at, _) -> at != URL_WS })
@@ -770,7 +795,7 @@ class MaSessionTest {
         val session = newSession()
         server.helloJson = """{"server_id":"srv","server_version":"2.9.0","schema_version":44}"""
         server.acceptToken(); session.start()
-        assertEquals(SignInResult.Failed(SignInError.SERVER_TOO_OLD), session.signInWithToken(URL, HANDED_TOKEN))
+        assertEquals(SignInResult.Failed(SignInError.SERVER_TOO_OLD), session.signInWithToken(URL, "srv", HANDED_TOKEN))
         assertTrue(server.received.isEmpty())
         assertNull(stored())
     }
@@ -778,14 +803,14 @@ class MaSessionTest {
     @Test fun signInWithTokenUnreachable() = runTest {
         val session = newSession()
         server.refuse = true; session.start()
-        assertEquals(SignInResult.Failed(SignInError.UNREACHABLE), session.signInWithToken(URL, HANDED_TOKEN))
+        assertEquals(SignInResult.Failed(SignInError.UNREACHABLE), session.signInWithToken(URL, "srv", HANDED_TOKEN))
         assertNull(stored())
     }
 
     @Test fun signInWithTokenInvalidAddressNeverConnects() = runTest {
         val session = newSession()
         session.start()
-        assertEquals(SignInResult.Failed(SignInError.INVALID_ADDRESS), session.signInWithToken("ftp://x", HANDED_TOKEN))
+        assertEquals(SignInResult.Failed(SignInError.INVALID_ADDRESS), session.signInWithToken("ftp://x", "srv", HANDED_TOKEN))
         assertEquals(0, server.openCount)
     }
 
@@ -793,7 +818,7 @@ class MaSessionTest {
         val session = newSession()
         session.start()
         listOf("", "   ", "a".repeat(MAX_TOKEN_LENGTH + 1), "tok en", "tok\nen", "tök").forEach { token ->
-            assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, token))
+            assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "srv", token))
         }
         assertEquals(0, server.openCount)
     }
@@ -801,7 +826,7 @@ class MaSessionTest {
     @Test fun signInWithTokenRecordsTheServerThatAcceptedIt() = runTest {
         val session = newSession()
         server.acceptToken(); session.start()
-        session.signInWithToken(URL, HANDED_TOKEN)
+        session.signInWithToken(URL, "srv", HANDED_TOKEN)
         assertEquals("srv", stored()?.serverId)
         server.helloAt[URL_WS] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}"""
         server.drop(); advanceTimeBy(60_000)
@@ -813,7 +838,7 @@ class MaSessionTest {
     @Test fun signInWithTokenThenChangeAddressChecksTheSameServer() = runTest {
         val session = newSession()
         server.acceptToken(); session.start()
-        session.signInWithToken(URL, HANDED_TOKEN)
+        session.signInWithToken(URL, "srv", HANDED_TOKEN)
         server.helloAt[OTHER_WS] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}"""
         assertEquals(ChangeAddressResult.Failed(ChangeAddressError.DIFFERENT_SERVER), session.changeAddress(OTHER))
         assertTrue(authsAt(OTHER_WS).isEmpty())

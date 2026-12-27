@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.signin
 
+import com.skullpluggery.casaamp.core.server.CheckedServer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,9 +15,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A token another device obtained by signing in to [serverBaseUrl]. */
-class Handover(val serverBaseUrl: String, val token: String) {
-    override fun toString() = "Handover($serverBaseUrl, …)"
+/** A token another device obtained by signing in to [server]. */
+class Handover(val server: CheckedServer, val token: String) {
+    override fun toString() = "Handover(${server.baseUrl}, …)"
 }
 
 /*
@@ -39,12 +40,12 @@ class DeviceSignIn(
         data object Expired : State
     }
 
-    private data class Request(val serverBaseUrl: String, val serverName: String, val deviceName: String)
+    private data class Request(val server: CheckedServer, val deviceName: String)
 
     private sealed interface Command {
         data class Start(val request: Request) : Command
         data object Stop : Command
-        class Ended(val run: Int, val serverBaseUrl: String, val outcome: SignInPortal.Outcome) : Command
+        class Ended(val run: Int, val server: CheckedServer, val outcome: SignInPortal.Outcome) : Command
         class TimedOut(val run: Int) : Command
     }
 
@@ -70,8 +71,8 @@ class DeviceSignIn(
     }
 
     /** Shows the page for this server; the same arguments while a code is waiting change nothing. */
-    fun start(serverBaseUrl: String, serverName: String, deviceName: String) {
-        commands.trySend(Command.Start(Request(serverBaseUrl, serverName, deviceName)))
+    fun start(server: CheckedServer, deviceName: String) {
+        commands.trySend(Command.Start(Request(server, deviceName)))
     }
 
     fun stop() {
@@ -88,7 +89,7 @@ class DeviceSignIn(
                 when (val outcome = command.outcome) {
                     is SignInPortal.Outcome.Token -> {
                         _state.value = State.Received
-                        handovers.send(Handover(command.serverBaseUrl, outcome.token))
+                        handovers.send(Handover(command.server, outcome.token))
                     }
                     SignInPortal.Outcome.Expired -> _state.value = State.Expired
                 }
@@ -101,9 +102,10 @@ class DeviceSignIn(
         close(State.Off)
         val host = lanAddress() ?: return run { _state.value = State.Unavailable }
         val current = ++generation
+        val (server, deviceName) = next
         val opened = withContext(io) {
-            portal.open(host, { code -> deviceSignInPage(next.serverName, next.serverBaseUrl, next.deviceName, code, texts(next.serverBaseUrl)) }) { outcome ->
-                commands.trySend(Command.Ended(current, next.serverBaseUrl, outcome))
+            portal.open(host, { code -> deviceSignInPage(server.name, server.baseUrl, deviceName, code, texts(server.baseUrl)) }) { outcome ->
+                commands.trySend(Command.Ended(current, server, outcome))
             }
         } ?: return run { _state.value = State.Unavailable }
         request = next

@@ -1,0 +1,40 @@
+package com.skullpluggery.casaamp.ui.tv.item
+
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.ui.common.PlayBlock
+import com.skullpluggery.casaamp.ui.common.TrackActions
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class ItemActionsTest {
+    private var now = 10_000L
+    private val done = mutableListOf<String>()
+    private val actions = ItemActions(
+        play = { done += "play" },
+        playNext = { done += "next" },
+        addToQueue = { done += "queue" },
+        playTrack = {},
+        openPage = { done += "open" },
+        sortReleases = {},
+        retry = {},
+        track = TrackActions({}, {}, {}),
+    )
+
+    @Test fun aPageJustOpenedIgnoresOnlyItsPlayButtons() {
+        val held = actions.heldBy(PlayBlock { now }.apply { start() })
+        val pressAll = {
+            held.play()
+            held.playNext()
+            held.addToQueue()
+        }
+        pressAll()
+        now += 499
+        pressAll()
+        assertEquals(emptyList(), done)
+        held.openPage(MediaItem(itemId = "a", name = "The Example Band"))
+        assertEquals(listOf("open"), done)
+        now += 1
+        pressAll()
+        assertEquals(listOf("open", "play", "next", "queue"), done)
+    }
+}

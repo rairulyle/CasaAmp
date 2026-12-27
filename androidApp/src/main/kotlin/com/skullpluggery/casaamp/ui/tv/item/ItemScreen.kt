@@ -62,6 +62,7 @@ import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.MediaShelf
+import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
@@ -121,7 +122,7 @@ internal fun artistTracksTitleOf(kind: ArtistTracksKind?, tracks: Loadable<List<
     }
 }
 
-class ItemActions(
+data class ItemActions(
     val play: () -> Unit,
     val playNext: () -> Unit,
     val addToQueue: () -> Unit,
@@ -130,6 +131,12 @@ class ItemActions(
     val sortReleases: (AlbumSort) -> Unit,
     val retry: () -> Unit,
     val track: TrackActions,
+)
+
+internal fun ItemActions.heldBy(block: PlayBlock): ItemActions = copy(
+    play = { block.unlessBlocked(play) },
+    playNext = { block.unlessBlocked(playNext) },
+    addToQueue = { block.unlessBlocked(addToQueue) },
 )
 
 @Composable
@@ -160,6 +167,8 @@ fun ItemScreen(
 ) {
     val memory = rememberFocusMemory()
     val playFocus = remember { FocusRequester() }
+    val playBlock = remember { PlayBlock().apply { start() } }
+    val headerActions = remember(actions) { actions.heldBy(playBlock) }
     val state = rememberLazyListState()
     val restoreKey = memory.savedKey { it != HEADER_KEY && (it != ARTIST_KEY || header.artistPage != null) }
     val remembered = { key: String -> memory.child(key, restoreKey) }
@@ -193,7 +202,7 @@ fun ItemScreen(
                     header = header,
                     metaLine = metaLineOf(header, tracks, releases),
                     artUrl = remember(baseUrl, header.art) { artworkUrl(baseUrl, header.art, ArtSize.S512) },
-                    actions = actions,
+                    actions = headerActions,
                     playFocus = playFocus,
                     artistModifier = remembered(ARTIST_KEY),
                     buttonsModifier = remembered(HEADER_KEY),

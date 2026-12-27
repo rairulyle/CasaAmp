@@ -26,6 +26,7 @@ import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.SpeakerGroup
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
+import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
@@ -128,6 +129,13 @@ internal fun thisTvRow(rows: List<SpeakerRow>, status: LocalSpeakerStatus, name:
 internal fun speakersBeside(rows: List<SpeakerRow>, thisTv: ThisTvRow?): List<SpeakerRow> =
     if (thisTv == null) rows else rows.filterNot { it.isOwn }
 
+/* This device's row says that it is silent rather than whom it plays with. */
+internal fun List<SpeakerRow>.withSilence(silentHere: Boolean): List<SpeakerRow> =
+    if (silentHere) map { if (it.isOwn) it.copy(status = SpeakerStatus.SilentHere) else it } else this
+
+internal fun SpeakerGroup.withSilence(silentHere: Boolean): SpeakerGroup =
+    if (silentHere) copy(choices = choices.map { if (it.isOwn) it.copy(status = SpeakerStatus.SilentHere) else it }) else this
+
 data class SpeakersView(val rows: List<SpeakerRow>, val thisTv: ThisTvRow?)
 
 class PlaybackViewModel(
@@ -144,13 +152,21 @@ class PlaybackViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val selected: StateFlow<Player?> = speaker.selected
     val sleepTimer: StateFlow<SleepTimer> = speaker.sleepTimer
+    private val silentHere: StateFlow<Boolean> =
+        combine(localSpeaker.silent, speaker.ownNowPlaying) { silent, now -> silent && now?.isPlaying == true }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /* The music that shows is also this device's, and is not heard here. */
+    val shownIsSilentHere: StateFlow<Boolean> = combine(silentHere, speaker.selectedPlaysHere, Boolean::and)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val speakers: StateFlow<SpeakersView> =
-        combine(speaker.speakerRows, localSpeaker.status, localSpeaker.name, speaker.ownDisabled) { rows, status, name, disabled ->
+        combine(speaker.speakerRows, localSpeaker.status, localSpeaker.name, speaker.ownDisabled, silentHere) { rows, status, name, disabled, silent ->
             val thisTv = thisTvRow(rows, status, name, disabled)
-            SpeakersView(speakersBeside(rows, thisTv), thisTv)
+            SpeakersView(speakersBeside(rows, thisTv).withSilence(silent), thisTv)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SpeakersView(speaker.speakerRows.value, null))
     val speakersLoaded: StateFlow<Boolean> = speaker.speakersLoaded
-    val speakerGroup: StateFlow<SpeakerGroup?> = speaker.group
+    val speakerGroup: StateFlow<SpeakerGroup?> = combine(speaker.group, silentHere) { group, silent -> group?.withSilence(silent) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val queueList: StateFlow<QueueList?> = speaker.queueList
 
     val noSpeakerMessage: StateFlow<Int> =

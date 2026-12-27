@@ -8,6 +8,8 @@ sealed interface SpeakerStatus {
     data object Paused : SpeakerStatus
     data object Idle : SpeakerStatus
     data object Unavailable : SpeakerStatus
+    /* This device, while its group plays and another app has the sound. */
+    data object SilentHere : SpeakerStatus
     data class Grouped(val leaderName: String) : SpeakerStatus
 }
 

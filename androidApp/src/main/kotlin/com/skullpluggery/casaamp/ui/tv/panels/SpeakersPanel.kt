@@ -329,7 +329,7 @@ private fun membershipText(choice: GroupChoice, leaderName: String): String = wh
     Membership.JOINING -> stringResource(R.string.speaker_group_adding)
     Membership.LEAVING -> stringResource(R.string.speaker_group_removing)
     Membership.FIXED -> stringResource(R.string.speaker_group_fixed)
-    Membership.IN -> if (choice.player.available) stringResource(R.string.speaker_grouped_with, leaderName) else speakerStatus(choice.status)
+    Membership.IN -> if (choice.player.available && choice.status != SpeakerStatus.SilentHere) stringResource(R.string.speaker_grouped_with, leaderName) else speakerStatus(choice.status)
     Membership.OUT -> speakerStatus(choice.status)
 }
 
@@ -476,6 +476,7 @@ private fun speakerStatus(status: SpeakerStatus): String = when (status) {
     SpeakerStatus.Paused -> stringResource(R.string.speaker_paused)
     SpeakerStatus.Idle -> stringResource(R.string.speaker_idle)
     SpeakerStatus.Unavailable -> stringResource(R.string.speaker_unavailable)
+    SpeakerStatus.SilentHere -> stringResource(R.string.speaker_silent_here)
     is SpeakerStatus.Grouped -> stringResource(R.string.speaker_grouped_with, status.leaderName)
 }
 

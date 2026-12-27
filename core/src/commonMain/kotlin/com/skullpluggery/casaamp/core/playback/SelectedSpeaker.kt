@@ -290,6 +290,10 @@ class SelectedSpeaker(
         selectedSource()?.let { transport.toggleShuffle(it) }
     }
 
+    suspend fun toggleAutoplay() {
+        selectedSource()?.let { transport.toggleAutoplay(it) }
+    }
+
     suspend fun cycleRepeat() {
         selectedSource()?.let { transport.cycleRepeat(it) }
     }

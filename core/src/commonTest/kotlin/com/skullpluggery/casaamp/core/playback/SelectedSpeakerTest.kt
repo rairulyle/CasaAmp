@@ -31,6 +31,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
@@ -599,7 +600,7 @@ class SelectedSpeakerTest {
         speaker.loadMoreQueue(); speaker.retryQueue(); runCurrent()
 
         speaker.playPause(); speaker.next(); speaker.previous(); speaker.skip(10); speaker.seek(10)
-        speaker.toggleShuffle(); speaker.cycleRepeat()
+        speaker.toggleShuffle(); speaker.cycleRepeat(); speaker.toggleAutoplay()
         speaker.play("qi-1"); speaker.playNext("qi-1"); speaker.move("qi-1", 1); speaker.remove("qi-1")
         speaker.clearQueue()
         speaker.changeVolume("office", 5); speaker.toggleMuted("office")
@@ -622,7 +623,7 @@ class SelectedSpeakerTest {
     }
 
     @Test fun quickTogglesBuildOnTheValueInFlight() = runTest {
-        listOf("player_queues/shuffle", "player_queues/repeat", "players/cmd/volume_mute").forEach { command ->
+        listOf("player_queues/shuffle", "player_queues/repeat", "player_queues/autoplay", "players/cmd/volume_mute").forEach { command ->
             server.on(command) { args ->
                 sent += command to args
                 Reply.Silent
@@ -630,12 +631,36 @@ class SelectedSpeakerTest {
         }
         val speaker = speaker()
         repeat(2) { backgroundScope.launch { speaker.toggleShuffle() } }
+        repeat(2) { backgroundScope.launch { speaker.toggleAutoplay() } }
         repeat(3) { backgroundScope.launch { speaker.cycleRepeat() } }
         repeat(2) { backgroundScope.launch { speaker.toggleMuted("kitchen") } }
         runCurrent()
         assertEquals(listOf("true", "false"), sentArgs("player_queues/shuffle").map { it.string("shuffle_enabled") })
+        assertEquals(listOf("false", "true"), sentArgs("player_queues/autoplay").map { it.string("autoplay_enabled") })
         assertEquals(listOf("one", "off", "all"), sentArgs("player_queues/repeat").map { it.string("repeat_mode") })
         assertEquals(listOf("false", "true"), sentArgs("players/cmd/volume_mute").map { it.string("muted") })
+    }
+
+    @Test fun autoplayIsTheGroupLeadersAndFollowsItsQueue() = runTest {
+        playersJson = players(LIVING_LEADING_KITCHEN, KITCHEN_SYNCED)
+        queuesJson = "[${playingQueueRepeating("off")},${Fixtures.EMPTY_QUEUE}]"
+        itemsJson = { _, _ ->
+            maJson.parseToJsonElement(Fixtures.QUEUE_ITEMS).jsonArray.take(5)
+                .mapIndexed { i, item -> if (i > 2) JsonObject(item.jsonObject + ("added_by_autoplay" to JsonPrimitive(true))) else item }
+                .joinToString(",", "[", "]")
+        }
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        speaker.watchQueue(true); runCurrent()
+        assertEquals(Autoplay(enabled = true, at = 3), speaker.queueList.value?.autoplay)
+
+        speaker.toggleAutoplay()
+        assertEquals("living", sentArgs("player_queues/autoplay").single().string("queue_id"))
+        assertEquals("false", sentArgs("player_queues/autoplay").single().string("autoplay_enabled"))
+        event("queue_updated", "living", playingQueueRepeating("off").replace("\"autoplay_enabled\":true", "\"autoplay_enabled\":false"))
+        assertEquals(Autoplay(enabled = false, at = 3), speaker.queueList.value?.autoplay)
+        event("queue_updated", "living", playingQueueRepeating("all"))
+        assertNull(speaker.queueList.value?.autoplay)
     }
 
     @Test fun positionAdvancesWithTheClock() = runTest {
@@ -1420,7 +1445,7 @@ class SelectedSpeakerTest {
     private companion object {
         val COMMANDS = listOf(
             "pause", "resume", "play_pause", "next", "previous", "skip", "seek", "play_index", "shuffle", "repeat",
-            "move_item", "delete_item", "clear", "transfer", "play_media",
+            "move_item", "delete_item", "clear", "transfer", "play_media", "autoplay",
         ).map { "player_queues/$it" } +
             listOf("play_pause", "pause", "play", "volume_set", "volume_mute", "set_members").map { "players/cmd/$it" } +
             listOf("players/sleep_timer/set", "players/sleep_timer/clear")

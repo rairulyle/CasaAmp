@@ -844,6 +844,7 @@ private fun QueuePanelRoute(
             move = { id, shift -> playback.act { move(id, shift) } },
             remove = { id -> playback.act { remove(id) } },
             clear = { playback.act { clearQueue() } },
+            toggleAutoplay = { playback.act { toggleAutoplay() } },
             openPage = { openOrPlay(it, playback, onNavigate) },
         )
     }

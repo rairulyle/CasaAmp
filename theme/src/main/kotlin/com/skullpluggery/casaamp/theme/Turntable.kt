@@ -42,8 +42,11 @@ import kotlin.math.sin
 /* The turntable seen from above and close by, in fractions of its height, which is the screen's: the plinth fills the
    left half of a 16:9 screen, the record runs off it on three sides, and the plinth's shadow falls a little past the
    middle. */
-internal const val TURNTABLE_ASPECT = 0.915f
+const val TURNTABLE_ASPECT = 0.915f
 internal const val PLINTH_RIGHT = 8f / 9f
+
+/* The plinth alone, without its shadow. */
+const val TURNTABLE_TILE_ASPECT = PLINTH_RIGHT
 private const val PLINTH_SHADOW_STEPS = 5
 private const val PLINTH_SHADOW_GROW = 0.004f
 private const val PLINTH_SHADOW_SHIFT = 0.004f

@@ -6,7 +6,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 /* The viewer's override for a slow device, on top of any theme: "reduce effects" stops everything that moves
    by itself. */
 @Immutable
-data class Effects(val motion: Boolean)
+data class Effects(val motion: Boolean) {
+    internal fun turnsRecord(playing: Boolean): Boolean = playing && motion
+}
 
 internal fun effectsFor(reduceEffects: Boolean) = Effects(motion = !reduceEffects)
 

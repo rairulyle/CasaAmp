@@ -155,8 +155,9 @@ class ConnectViewModel(
     }
 
     private suspend fun signInWith(handover: Handover) {
-        if (_ui.value.signingIn || backedOut) return
-        runSignIn { session.signInWithToken(handover.server.baseUrl, handover.server.serverId, handover.token) }.join()
+        val (baseUrl, _, serverId) = handover.server
+        if (_ui.value.signingIn || backedOut) return session.discardToken(baseUrl, serverId, handover.token)
+        runSignIn { session.signInWithToken(baseUrl, serverId, handover.token) }.join()
     }
 
     private fun texts() = listOf(address, username, password).map { it.text.toString() }

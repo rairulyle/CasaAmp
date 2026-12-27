@@ -241,7 +241,19 @@ class MaSession(
     /* For a token another device obtained by signing in to this address: it is sent only on a connection
        opened for that address, to the server `serverId` that was found there before, and the username is the
        server's, never the caller's. */
-    suspend fun signInWithToken(addressInput: String, serverId: String, token: String): SignInResult {
+    suspend fun signInWithToken(addressInput: String, serverId: String, token: String): SignInResult = try {
+        acceptedToken(addressInput, serverId, token)
+    } finally {
+        if (store.load().accounts.none { it.token == token }) discardToken(addressInput, serverId, token)
+    }
+
+    /* Ends a sign-in another device made for this one and that is not used here: nobody else could end it. */
+    fun discardToken(addressInput: String, serverId: String, token: String) {
+        val address = ServerAddress.parse(addressInput) ?: return
+        if (isPlausibleToken(token)) scope.launch { revoke(StoredSession(address.baseUrl, username = "", token, serverId)) }
+    }
+
+    private suspend fun acceptedToken(addressInput: String, serverId: String, token: String): SignInResult {
         if (!busy.tryLock()) return SignInResult.Failed(SignInError.BUSY)
         try {
             if (!isSignedOut()) return SignInResult.Failed(SignInError.BUSY)

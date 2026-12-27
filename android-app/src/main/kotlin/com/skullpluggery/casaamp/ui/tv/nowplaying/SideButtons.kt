@@ -52,8 +52,7 @@ import com.skullpluggery.casaamp.ui.common.MenuAnchor
 import com.skullpluggery.casaamp.ui.common.MenuContent
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.PlaylistMenu
-import com.skullpluggery.casaamp.ui.common.likeIcon
-import com.skullpluggery.casaamp.ui.common.likeLabel
+import com.skullpluggery.casaamp.ui.common.markOf
 
 private val buttonSize = 52.dp
 
@@ -148,11 +147,11 @@ fun SideButtons(
             )
         }
         if (playingItem != null) {
-            val liked = LocalLikes.current.isLiked(playingItem)
+            val mark = LocalLikes.current.markOf(playingItem)
             SideButton(
-                icon = likeIcon(liked),
-                label = stringResource(likeLabel(liked)),
-                active = liked,
+                icon = mark.icon,
+                label = stringResource(mark.label),
+                active = mark.liked,
                 labels = shown,
                 onClick = { onToggleLike(playingItem) },
             )

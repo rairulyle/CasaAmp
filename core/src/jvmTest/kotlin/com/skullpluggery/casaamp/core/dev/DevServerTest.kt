@@ -1405,12 +1405,12 @@ class DevServerTest {
         val likes = Likes(client, session, scope)
         val liked = library.library(LibraryKind.ALBUMS, 0, 100, likedOnly = true).items
         assertEquals(setOf("3", "12"), liked.map { it.itemId }.toSet())
-        assertTrue(liked.all { it.favorite })
+        assertTrue(liked.all { it.favorite == true })
 
-        val album = library.library(LibraryKind.ALBUMS, 0, 100).items.first { !it.favorite }
+        val album = library.library(LibraryKind.ALBUMS, 0, 100).items.first { it.favorite != true }
         assertEquals(LikeOutcome.Done, likes.toggle(album))
         assertTrue(likes.known.value.isLiked(album))
-        assertTrue(library.item(MediaType.ALBUM, album.itemId, "library").favorite)
+        assertTrue(library.item(MediaType.ALBUM, album.itemId, "library").favorite == true)
         assertEquals(3, library.library(LibraryKind.ALBUMS, 0, 100, likedOnly = true).rawSize)
         likes.toggle(album)
         assertEquals(2, library.library(LibraryKind.ALBUMS, 0, 100, likedOnly = true).rawSize)
@@ -1431,6 +1431,8 @@ class DevServerTest {
             val event = scope.async(start = CoroutineStart.UNDISPATCHED) { other.events.first { it.event == "favorite_updated" } }
             other.call("music/favorites/set_item", buildJsonObject { put("item", track.uri); put("favorite", JsonNull) })
             assertEquals(track.uri, event.await().objectId)
+            assertNull(LibraryRepository(other).item(MediaType.TRACK, track.itemId, "library").favorite)
+            other.call("music/favorites/set_item", buildJsonObject { put("item", track.uri); put("favorite", false) })
             assertEquals(false, LibraryRepository(other).item(MediaType.TRACK, track.itemId, "library").favorite)
         }
     }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,7 +30,8 @@ class LikesTest {
     private val server = FakeMaServer()
     private val sent = mutableListOf<Pair<String, JsonObject?>>()
 
-    /* The library's item 7, which stands for the service's t1; null while it is not in the library. */
+    /* The library's item 7, which stands for the service's t1, and what the user thinks of it. */
+    private var isStored = true
     private var stored: Boolean? = false
     private var mappings = "[]"
 
@@ -41,13 +43,14 @@ class LikesTest {
 
     private suspend fun TestScope.likes(hello: String = FakeMaServer.HELLO_2_11_1): Pair<Likes, SignedIn> {
         server.helloJson = hello
-        server.on("music/get_library_item") { Reply.Ok(stored?.let { maJson.parseToJsonElement(json(it)) }) }
-        fun change(command: String, favorite: (JsonObject) -> Boolean) = server.on(command) { args ->
+        server.on("music/get_library_item") { Reply.Ok(if (isStored) maJson.parseToJsonElement(json(stored)) else null) }
+        fun change(command: String, favorite: (JsonObject) -> Boolean?) = server.on(command) { args ->
             sent += command to args
             stored = favorite(args!!)
+            isStored = true
             Reply.Ok(null)
         }
-        change("music/favorites/set_item") { it["favorite"] == JsonPrimitive(true) }
+        change("music/favorites/set_item") { it["favorite"]?.jsonPrimitive?.booleanOrNull }
         change("music/favorites/add_item") { true }
         change("music/favorites/remove_item") { false }
         val signedIn = signedIn(server)
@@ -84,7 +87,7 @@ class LikesTest {
     }
 
     @Test fun aLikeSaysWhenItPutTheItemInTheLibrary() = runTest {
-        stored = null
+        isStored = false
         val likes = likes().first
         assertEquals(LikeOutcome.AddedToLibrary, likes.toggle(ofService))
         assertTrue(likes.known.value.isLiked(ofService))
@@ -126,7 +129,7 @@ class LikesTest {
     }
 
     @Test fun pressesOnOneItemFollowEachOtherAndTheLastOneCounts() = runTest {
-        stored = null
+        isStored = false
         val likes = likes().first
         server.on("music/favorites/set_item") { args ->
             sent += "music/favorites/set_item" to args
@@ -135,6 +138,7 @@ class LikesTest {
         val presses = (1..2).map { backgroundScope.launch { likes.toggle(ofService) } }
         runCurrent()
         assertEquals(1, sent.size, "the second waits for the first")
+        isStored = true
         stored = true
         server.on("music/favorites/set_item") { args ->
             sent += "music/favorites/set_item" to args
@@ -183,6 +187,39 @@ class LikesTest {
         assertTrue(likes.known.value.isLiked(inLibrary), "from 2.11 a changed item says nothing about likes")
         event("favorite_updated", """{"uri":"library://track/7","favorite":false}""")
         assertFalse(likes.known.value.isLiked(inLibrary), "a dislike is not a like")
+        assertTrue(likes.known.value.isDisliked(ofService))
+        event("favorite_updated", """{"uri":"library://track/7","favorite":null}""")
+        assertFalse(likes.known.value.isDisliked(inLibrary.copy(favorite = false)))
+    }
+
+    private fun sentFavorites() = sent.map { (_, args) -> args?.get("favorite") }
+
+    @Test fun aDislikeIsSetAndTakenBack() = runTest {
+        isStored = false
+        val likes = likes().first
+        assertTrue(likes.known.value.canDislike)
+        assertEquals(LikeOutcome.Done, likes.toggleDislike(ofService), "it does not join the library")
+        assertTrue(likes.known.value.isDisliked(ofService))
+        likes.toggleDislike(ofService)
+        assertFalse(likes.known.value.isDisliked(ofService))
+        assertEquals(listOf<Any?>(JsonPrimitive(false), JsonNull), sentFavorites())
+    }
+
+    @Test fun aLikeTakesThePlaceOfADislikeAndTheOtherWayRound() = runTest {
+        val likes = likes().first
+        likes.toggle(inLibrary.copy(favorite = false))
+        assertTrue(likes.known.value.isLiked(inLibrary))
+        likes.toggleDislike(inLibrary)
+        assertTrue(likes.known.value.isDisliked(inLibrary))
+        assertFalse(likes.known.value.isLiked(inLibrary))
+        assertEquals(listOf<Any?>(JsonPrimitive(true), JsonPrimitive(false)), sentFavorites())
+    }
+
+    @Test fun before211NotLikedIsNoDislike() = runTest {
+        val likes = likes(FakeMaServer.HELLO_2_10_16).first
+        likes.refresh(inLibrary)
+        assertFalse(likes.known.value.canDislike)
+        assertFalse(likes.known.value.isDisliked(inLibrary.copy(favorite = false)))
     }
 
     @Test fun before211TheChangedItemTells() = runTest {
@@ -212,7 +249,7 @@ class LikesTest {
     }
 
     @Test fun anItemTheLibraryNoLongerHasIsNotLiked() = runTest {
-        stored = null
+        isStored = false
         val likes = likes().first
         likes.refresh(inLibrary)
         assertFalse(likes.known.value.isLiked(inLibrary.copy(favorite = true)))

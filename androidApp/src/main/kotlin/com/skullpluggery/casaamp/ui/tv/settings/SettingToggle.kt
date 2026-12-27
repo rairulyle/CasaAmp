@@ -57,7 +57,7 @@ fun SettingToggle(icon: ImageVector, label: String, help: String, on: Boolean, o
 }
 
 @Composable
-private fun SettingSwitch(on: Boolean) {
+fun SettingSwitch(on: Boolean) {
     val colors = CasaTheme.colors
     val place by animateFloatAsState(if (on) 1f else 0f, if (LocalEffects.current.motion) spring() else snap(), label = "switch")
     Canvas(modifier = Modifier.size(switchWidth, switchHeight)) {

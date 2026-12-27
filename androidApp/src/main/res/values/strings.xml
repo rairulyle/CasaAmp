@@ -185,6 +185,7 @@
     <string name="queue_move_up">Move up</string>
     <string name="queue_move_down">Move down</string>
     <string name="queue_remove">Remove</string>
+    <string name="queue_autoplay">Autoplay when queue ends</string>
     <string name="speakers_none">No speakers found. Check Music Assistant.</string>
     <string name="speaker_selected">Selected</string>
     <string name="speaker_playing">Playing</string>

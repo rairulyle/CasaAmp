@@ -161,8 +161,8 @@ internal fun queueJson(queue: Queue, owner: Speaker, processing: Processing): Js
         put("shuffle_enabled", queue.shuffle)
         put("repeat_mode", queue.repeat)
         put("crossfade_enabled", queue.crossfade)
-        put("autoplay_enabled", false)
-        put("dont_stop_the_music_enabled", false)
+        put("autoplay_enabled", queue.autoplays)
+        put("dont_stop_the_music_enabled", queue.autoplays)
         put("overlay_enabled", queue.ambientSound)
         put("overlay_source", JsonNull)
         put("overlay_volume", 100)
@@ -207,6 +207,7 @@ internal fun itemJson(
     put("image", media.art?.let(::artJson) ?: JsonNull)
     put("index", index)
     put("available", true)
+    put("added_by_autoplay", item.addedByAutoplay)
     putJsonObject("extra_attributes") {}
 }
 

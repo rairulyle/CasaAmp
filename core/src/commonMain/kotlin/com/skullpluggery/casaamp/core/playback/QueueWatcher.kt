@@ -30,6 +30,7 @@ data class QueueList(
     val total: Int,
     val currentItemId: String?,
     val failed: Boolean = false,
+    val autoplay: Autoplay? = null,
 )
 
 private data class LoadedQueue(val queueId: String?, val items: List<QueueItem>, val failed: Boolean = false)
@@ -48,7 +49,7 @@ internal class QueueWatcher(
     val list: StateFlow<QueueList?> = combine(loaded, queues.queues) { page, queueMap ->
         page?.let {
             val queue = it.queueId?.let(queueMap::get)
-            QueueList(it.queueId, it.items, queue?.itemCount ?: it.items.size, queue?.currentItem?.queueItemId, it.failed)
+            QueueList(it.queueId, it.items, queue?.itemCount ?: it.items.size, queue?.currentItem?.queueItemId, it.failed, autoplayOf(queue, it.items))
         }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 

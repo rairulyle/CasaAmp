@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
@@ -39,8 +39,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
@@ -51,6 +57,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.QueueItem
+import com.skullpluggery.casaamp.core.playback.Autoplay
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -58,6 +65,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
+import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
@@ -71,6 +79,8 @@ import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.pageActions
 import com.skullpluggery.casaamp.ui.common.previewSourceInstances
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.tv.settings.SettingSwitch
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -88,6 +98,7 @@ class QueueActions(
     val move: (String, Int) -> Unit,
     val remove: (String) -> Unit,
     val clear: () -> Unit,
+    val toggleAutoplay: () -> Unit,
     val openPage: (MediaItem) -> Unit,
 )
 
@@ -204,16 +215,10 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
             val current = items.indexOfFirst { it.queueItemId == queue.currentItemId }
             val neighbourOf = { index: Int -> (items.getOrNull(index + 1) ?: items.getOrNull(index - 1))?.queueItemId }
             val playBlock = remember { PlayBlock() }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .fadingEdges(top = listState.canScrollBackward, bottom = listState.canScrollForward),
-                contentPadding = PaddingValues(CasaSpace.small),
-                verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-            ) {
-                itemsIndexed(items, key = { _, item -> item.queueItemId }) { index, item ->
+            val rows: LazyListScope.(IntRange) -> Unit = { range ->
+                items(count = range.count(), key = { items[range.first + it].queueItemId }, contentType = { "track" }) { place ->
+                    val index = range.first + place
+                    val item = items[index]
                     val id = item.queueItemId
                     QueueRow(
                         item = item,
@@ -241,6 +246,25 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                         modifier = Modifier.animateItem(),
                     )
                 }
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .fadingEdges(top = listState.canScrollBackward, bottom = listState.canScrollForward),
+                contentPadding = PaddingValues(CasaSpace.small),
+                verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+            ) {
+                val autoplay = queue.autoplay
+                val autoplayAt = autoplay?.at ?: items.size
+                rows(0 until autoplayAt)
+                if (autoplay != null) {
+                    item(key = AUTOPLAY_KEY, contentType = AUTOPLAY_KEY) {
+                        AutoplayRow(on = autoplay.enabled, onToggle = actions.toggleAutoplay, modifier = Modifier.animateItem())
+                    }
+                }
+                rows(autoplayAt until items.size)
                 if (queue.failed) {
                     item(key = MORE_KEY) { RetryButton(onRetry = actions.retry) }
                 } else if (items.size < queue.total) {
@@ -259,6 +283,32 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
 }
 
 private const val MORE_KEY = "more"
+private const val AUTOPLAY_KEY = "autoplay"
+
+@Composable
+private fun AutoplayRow(on: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val state = stringResource(if (on) R.string.settings_on else R.string.settings_off)
+    Surface(
+        onClick = onToggle,
+        modifier = modifier.fillMaxWidth().height(ExpandableRowHeight).semantics {
+            role = Role.Switch
+            stateDescription = state
+        },
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
+        colors = CasaFocus.colors(container = Color.Transparent),
+        border = CasaFocus.border(CasaTheme.shapes.card),
+        scale = CasaFocus.wideScale,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = stringResource(R.string.queue_autoplay), style = CasaType.body, modifier = Modifier.weight(1f))
+            SettingSwitch(on)
+        }
+    }
+}
 
 @Composable
 private fun RetryButton(onRetry: () -> Unit, modifier: Modifier = Modifier) =
@@ -368,7 +418,7 @@ private val previewItems = (1..14).map { n ->
     )
 }
 
-private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {})
+private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {})
 
 @Composable
 private fun QueuePanelPreview(queue: QueueList?) {
@@ -383,6 +433,11 @@ private fun QueuePanelPreview(queue: QueueList?) {
 @Composable
 private fun QueuePanelCurrentPreview() =
     QueuePanelPreview(QueueList(queueId = "living", items = previewItems, total = previewItems.size, currentItemId = "item-4"))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun QueuePanelAutoplayPreview() =
+    QueuePanelPreview(QueueList("living", previewItems, previewItems.size, "item-4", autoplay = Autoplay(enabled = true, at = 6)))
 
 @Preview(device = "id:tv_1080p")
 @Composable

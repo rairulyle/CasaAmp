@@ -22,7 +22,11 @@ private val webFeatures = speakerFeatures - "set_members"
 
 internal enum class State(val wire: String) { IDLE("idle"), PAUSED("paused"), PLAYING("playing") }
 
-internal class Item(val queueItemId: String, val media: Playable) {
+/* A queue with fewer items left than this is filled up by Autoplay, as on the real server. */
+private const val RUNNING_LOW = 5
+private const val AUTOPLAY_BATCH = 5
+
+internal class Item(val queueItemId: String, val media: Playable, var addedByAutoplay: Boolean = false) {
     var speed = 1.0
 
     /* The queue's crossfade when this item started, which it keeps. */
@@ -63,7 +67,11 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
     var normalisation = true
     var crossfade = true
     var ambientSound = false
+    var autoplay = false
     val current: Item? get() = currentIndex?.let(items::getOrNull)
+
+    /* As 2.11: repeat only masks the choice. */
+    val autoplays: Boolean get() = autoplay && repeat == "off"
     private val speed: Double get() = current?.speed ?: 1.0
 
     fun position(at: Double) = if (state == State.PLAYING) elapsed + (at - lastUpdated) * speed else elapsed
@@ -114,6 +122,8 @@ class DevWorld(
             lastUpdated = started
             ambientSound = true
             items[1].speed = 1.25
+            autoplay = true
+            items.takeLast(2).forEach { it.addedByAutoplay = true }
         }
         if (bigQueue) {
             queues.getValue(KITCHEN).apply {
@@ -174,7 +184,8 @@ class DevWorld(
                 queueItemsUpdated(queue)
             }
             "add" -> {
-                queue.items += items
+                val autoplayed = queue.items.withIndex().firstOrNull { (i, item) -> i >= afterCurrent && item.addedByAutoplay }?.index
+                queue.items.addAll(autoplayed ?: queue.items.size, items)
                 queueItemsUpdated(queue)
             }
             else -> throw DevError(3, "Invalid option: $option")
@@ -251,6 +262,7 @@ class DevWorld(
             changed = true
         }
         if (changed) {
+            fillAutoplay(queue)
             queueUpdated(queue)
             queueTimeUpdated(queue)
             playersOf(queue).forEach(::playerUpdated)
@@ -353,6 +365,27 @@ class DevWorld(
         queueUpdated(queue)
     }
 
+    /* As 2.11: refused while the queue repeats, and turning it off takes out what it added that is still to play. */
+    fun queueAutoplay(queueId: String, enabled: Boolean) = synchronized(lock) {
+        val queue = controllable(queueId)
+        if (enabled && queue.repeat != "off") throw DevError(12, "Cannot enable autoplay while repeat is on")
+        queue.autoplay = enabled
+        if (enabled) {
+            fillAutoplay(queue)
+        } else {
+            val upcoming = queue.items.drop((queue.currentIndex ?: -1) + 1).filter { it.addedByAutoplay }.toSet()
+            if (queue.items.removeAll(upcoming)) queueItemsUpdated(queue)
+        }
+        queueUpdated(queue)
+    }
+
+    private fun fillAutoplay(queue: Queue) {
+        val index = queue.currentIndex ?: return
+        if (!queue.autoplays || queue.dynamic || queue.items.last().media is Radio || queue.items.size - index >= RUNNING_LOW) return
+        queue.items += library.tracks.shuffled(Random(queue.items.size)).take(AUTOPLAY_BATCH).map { newItem(it).apply { addedByAutoplay = true } }
+        queueItemsUpdated(queue)
+    }
+
     /* As the real server, the track that plays keeps the crossfade it started with; the queue says at once. */
     fun queueCrossfade(queueId: String, enabled: Boolean) = synchronized(lock) {
         val queue = controllable(queueId)
@@ -406,7 +439,7 @@ class DevWorld(
         val firstUpcoming = (queue.currentIndex ?: -1) + 1
         if (from < firstUpcoming) throw DevError(999, "Cannot move an item that is already played or buffered")
         val to = (if (shift == 0) firstUpcoming else from + shift).coerceIn(firstUpcoming, queue.items.size - 1)
-        queue.items.add(to, queue.items.removeAt(from))
+        queue.items.add(to, queue.items.removeAt(from).apply { addedByAutoplay = false })
         queueItemsUpdated(queue)
     }
 
@@ -554,6 +587,7 @@ class DevWorld(
         queue.begin(index, position)
         queue.lastUpdated = now()
         queue.state = State.PLAYING
+        fillAutoplay(queue)
         queueUpdated(queue)
         queueTimeUpdated(queue)
         playersOf(queue).forEach(::playerUpdated)

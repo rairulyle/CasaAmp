@@ -131,6 +131,7 @@ class DevServer(
         },
         "player_queues/shuffle" to action { args -> world.queueShuffle(args.text("queue_id"), args.flag("shuffle_enabled")) },
         "player_queues/repeat" to action { args -> world.queueRepeat(args.text("queue_id"), args.text("repeat_mode")) },
+        "player_queues/autoplay" to action { args -> world.queueAutoplay(args.text("queue_id"), args.flag("autoplay_enabled")) },
         "player_queues/crossfade" to action { args -> world.queueCrossfade(args.text("queue_id"), args.flag("crossfade_enabled")) },
         "player_queues/set_playback_speed" to action { args ->
             world.queueSpeed(args.text("queue_id"), args.primitive("speed").doubleOrNull ?: throw missing("speed"))

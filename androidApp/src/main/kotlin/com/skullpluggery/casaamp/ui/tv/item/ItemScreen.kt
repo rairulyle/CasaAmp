@@ -7,6 +7,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
@@ -54,6 +56,7 @@ import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.releaseSourceOf
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.playback.hasEndlessMix
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -131,6 +134,7 @@ data class ItemActions(
     val shuffle: () -> Unit,
     val playNext: () -> Unit,
     val addToQueue: () -> Unit,
+    val startMix: () -> Unit,
     val playTrack: (MediaItem) -> Unit,
     val openPage: (MediaItem) -> Unit,
     val sort: (SortSection, SortOrder) -> Unit,
@@ -143,6 +147,7 @@ internal fun ItemActions.heldBy(block: PlayBlock): ItemActions = copy(
     shuffle = { block.unlessBlocked(shuffle) },
     playNext = { block.unlessBlocked(playNext) },
     addToQueue = { block.unlessBlocked(addToQueue) },
+    startMix = { block.unlessBlocked(startMix) },
 )
 
 @Composable
@@ -392,7 +397,12 @@ private fun Header(
                 )
             }
             Spacer(modifier = Modifier.height(CasaSpace.large))
-            Row(modifier = buttonsModifier, horizontalArrangement = Arrangement.spacedBy(CasaSpace.control)) {
+            /* The mix does not fit beside the other four next to the artwork, and goes under them. */
+            FlowRow(
+                modifier = buttonsModifier,
+                horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
+                verticalArrangement = Arrangement.spacedBy(CasaSpace.control),
+            ) {
                 CasaPill(
                     text = stringResource(R.string.action_play),
                     onClick = actions.play,
@@ -402,6 +412,9 @@ private fun Header(
                 CasaPill(text = stringResource(R.string.action_shuffle), onClick = actions.shuffle, icon = Icons.Rounded.Shuffle)
                 CasaPill(text = stringResource(R.string.action_play_next), onClick = actions.playNext, icon = Icons.AutoMirrored.Rounded.PlaylistPlay)
                 CasaPill(text = stringResource(R.string.action_add_to_queue), onClick = actions.addToQueue, icon = Icons.AutoMirrored.Rounded.PlaylistAdd)
+                if (hasEndlessMix(header.mediaType)) {
+                    CasaPill(text = stringResource(R.string.action_endless_mix), onClick = actions.startMix, icon = Icons.Rounded.AllInclusive)
+                }
             }
         }
     }
@@ -440,7 +453,7 @@ private fun SectionMessage(text: String, modifier: Modifier = Modifier, onRetry:
     }
 }
 
-private val previewActions = ItemActions({}, {}, {}, {}, {}, {}, { _, _ -> }, {}, previewTrackActions)
+private val previewActions = ItemActions({}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, previewTrackActions)
 
 private val previewAlbum = previewItem(MediaType.ALBUM, "Quiet Hours", "The Example Band", year = 1983)
 

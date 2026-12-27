@@ -153,6 +153,7 @@ data class PlayerQueue(
     val state: PlaybackState = PlaybackState.UNKNOWN,
     @SerialName("current_item") val currentItem: QueueItem? = null,
     @SerialName("next_item") val nextItem: QueueItem? = null,
+    @SerialName("is_dynamic") val isDynamic: Boolean = false,
 ) {
     fun positionAt(serverNow: Double): Double {
         val sinceUpdate = if (state == PlaybackState.PLAYING) (serverNow - elapsedTimeLastUpdated).coerceAtLeast(0.0) else 0.0

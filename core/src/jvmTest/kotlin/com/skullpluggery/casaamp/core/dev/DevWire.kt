@@ -158,7 +158,7 @@ internal fun queueJson(queue: Queue, owner: Speaker): JsonObject {
         putJsonArray("sources") {}
         put("flow_mode", false)
         put("resume_pos", 0)
-        put("is_dynamic", false)
+        put("is_dynamic", queue.dynamic)
         putJsonObject("extra_attributes") {}
         putJsonArray("radio_source") {}
     }

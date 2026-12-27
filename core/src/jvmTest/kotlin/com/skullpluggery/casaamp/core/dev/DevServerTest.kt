@@ -38,11 +38,13 @@ import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.QueueItem
+import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.playback.GroupChoice
 import com.skullpluggery.casaamp.core.playback.Membership
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.endlessMixOf
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.providers.ProviderIconRef
 import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
@@ -1025,6 +1027,25 @@ class DevServerTest {
         speaker.playMedia(listOf(album.uri), PlayOption.REPLACE)
         queues.queues.awaitFirst { it[DevWorld.KITCHEN]?.shuffleEnabled == false }
         assertEquals(tracks, queueItems(DevWorld.KITCHEN).map { it.mediaItem?.itemId })
+    }
+
+    @Test
+    fun anEndlessMixPlaysAndOrdersItselfUntilSomethingElsePlays() = devTest {
+        signIn()
+        selectSpeaker(DevWorld.KITCHEN)
+        val artist = library.library(LibraryKind.ARTISTS, 0, 100).items.first()
+        val track = library.library(LibraryKind.TRACKS, 0, 100).items.first()
+        val album = library.library(LibraryKind.ALBUMS, 0, 100).items[3]
+        listOf(artist, track, album).forEach { seed ->
+            speaker.playMedia(listOf(endlessMixOf(seed.uri)), PlayOption.REPLACE)
+            speaker.nowPlaying.awaitFirst { it?.isPlaying == true && it.ordersItself }
+            assertTrue(queueItems(DevWorld.KITCHEN).size > 20)
+        }
+        assertEquals(12, errorCodeOf { queues.setShuffle(DevWorld.KITCHEN, false) })
+        assertEquals(12, errorCodeOf { queues.setRepeat(DevWorld.KITCHEN, RepeatMode.ALL) })
+        speaker.playMedia(listOf(album.uri), PlayOption.REPLACE)
+        val plain = speaker.nowPlaying.awaitFirst { it?.ordersItself == false }!!
+        assertFalse(plain.shuffle)
     }
 
     @Test

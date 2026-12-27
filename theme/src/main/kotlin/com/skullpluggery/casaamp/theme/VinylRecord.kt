@@ -55,7 +55,9 @@ private const val SHEEN_STOPS = 180
 private const val SHEEN_TURN = 0.11f
 
 private val vinyl = Color(0xFF09090A)
-private val plainLabel = Color(0xFF2B2B32)
+
+/* The label under the same light as the record: at full strength a white cover glares out of it. */
+private const val LABEL_ALPHA = 0.9f
 
 internal fun advanceRecordAngle(angle: Float, elapsedNanos: Long, speed: Float): Float =
     (angle + elapsedNanos / NANOS_PER_SECOND / SECONDS_PER_TURN * 360f * speed) % 360f
@@ -65,10 +67,11 @@ internal fun advanceRecordAngle(angle: Float, elapsedNanos: Long, speed: Float):
 @Composable
 internal fun VinylRecord(artUrl: String?, names: List<String>, spinning: Boolean, modifier: Modifier = Modifier) {
     val angle = rememberRecordAngle(spinning)
+    val plainLabel = CasaTheme.colors.fill
     Box(modifier = modifier.graphicsLayer { rotationZ = angle.floatValue }, contentAlignment = Alignment.Center) {
         RecordLettering(names, Modifier.fillMaxSize())
         val label = Modifier.fillMaxSize(LABEL_RADIUS).clip(CircleShape)
-        if (artUrl != null) HeldArtwork(artUrl, label) else Box(modifier = label.drawBehind { drawPlainLabel() })
+        if (artUrl != null) HeldArtwork(artUrl, label, alpha = LABEL_ALPHA) else Box(modifier = label.drawBehind { drawPlainLabel(plainLabel) })
     }
 }
 
@@ -92,7 +95,7 @@ private fun rememberRecordAngle(spinning: Boolean): FloatState {
     return angle
 }
 
-private fun DrawScope.drawPlainLabel() {
+private fun DrawScope.drawPlainLabel(plainLabel: Color) {
     val radius = size.minDimension / 2
     val hairline = 1.dp.toPx()
     drawCircle(plainLabel, radius)
@@ -146,6 +149,8 @@ internal fun DrawScope.drawVinyl(centre: Offset, radius: Float) {
     }
 
     drawCircle(sheen(centre, peak = 0.06f, power = 90f), (LABEL_RADIUS + RUN_OUT) / 2 * radius, centre, style = Stroke((RUN_OUT - LABEL_RADIUS) * radius))
+    /* The label's own edge: without it a black cover cannot be told from the vinyl. */
+    drawCircle(Color.White.copy(alpha = 0.16f), LABEL_RADIUS * radius + 1f, centre, style = Stroke(max(2f, radius * 0.004f)))
     drawCircle(Color.Black.copy(alpha = 0.45f), RUN_OUT * radius, centre, style = Stroke(max(1f, radius * 0.003f)))
 
     drawCircle(sheen(centre, peak = 0.07f, power = 5f), (LIP + 1f) / 2 * radius, centre, style = Stroke((1f - LIP) * radius))

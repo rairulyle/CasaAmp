@@ -91,6 +91,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 private const val VOLUME_STEP = 5
 private const val VOLUME_REPEAT_MILLIS = 150L
 private const val MAX_VOLUME = 100f
+private const val GROUP_VOLUME = "group-volume"
 private val speakerIconSize = 28.dp
 private val controlSize = 40.dp
 private val controlIconSize = 20.dp
@@ -101,6 +102,7 @@ private val levelNumberWidth = 32.dp
 class SpeakerActions(
     val select: (String) -> Unit,
     val changeVolume: (String, Int) -> Unit,
+    val changeGroupVolume: (Int) -> Unit,
     val toggleMuted: (String) -> Unit,
     val toggleGroup: (leaderId: String, choice: GroupChoice) -> Unit,
     val moveQueueTo: (String) -> Unit,
@@ -151,7 +153,7 @@ private fun ColumnScope.SpeakersContent(
     LaunchedEffect(empty) { focusSelected() }
 
     // A choice leaves the section when the selected speaker takes itself out of the group or another app regroups.
-    val choiceIds = group?.choices.orEmpty().map { it.player.playerId }
+    val choiceIds = group?.choices.orEmpty().map { it.player.playerId } + listOfNotNull(GROUP_VOLUME.takeIf { group?.volume != null })
     LaunchedEffect(choiceIds) {
         if (focusedChoice != null && focusedChoice !in choiceIds) focusSelected()
     }
@@ -190,6 +192,13 @@ private fun ColumnScope.SpeakersContent(
             }
             group?.let { shown ->
                 GroupTitle(leaderName = shown.leader.name)
+                shown.volume?.let { level ->
+                    GroupVolume(
+                        level = level,
+                        onChange = actions.changeGroupVolume,
+                        modifier = Modifier.onFocusChanged { if (it.hasFocus) focusedChoice = GROUP_VOLUME },
+                    )
+                }
                 shown.choices.forEach { choice ->
                     val id = choice.player.playerId
                     key(id) {
@@ -233,11 +242,11 @@ private fun SpeakerCard(
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
             ) {
                 VolumeControls(
-                    player = player,
-                    firstFocus = volumeDownFocus,
-                    rowFocus = rowFocus,
+                    level = player.volumeLevel,
+                    muted = player.volumeMuted == true,
                     onChange = { delta -> actions.changeVolume(id, delta) },
                     onToggleMuted = { actions.toggleMuted(id) },
+                    firstModifier = Modifier.focusRequester(volumeDownFocus).focusProperties { left = rowFocus },
                 )
                 if (entry.canReceiveQueue) {
                     CasaPill(
@@ -269,6 +278,14 @@ private fun GroupTitle(leaderName: String) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun GroupVolume(level: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+        Text(text = stringResource(R.string.speaker_group_volume), style = CasaType.body, color = CasaTheme.colors.text)
+        VolumeControls(level = level, muted = false, onChange = onChange)
     }
 }
 
@@ -464,13 +481,12 @@ private fun speakerStatus(status: SpeakerStatus): String = when (status) {
 
 @Composable
 private fun VolumeControls(
-    player: Player,
-    firstFocus: FocusRequester,
-    rowFocus: FocusRequester,
+    level: Int?,
+    muted: Boolean,
     onChange: (Int) -> Unit,
-    onToggleMuted: () -> Unit,
+    onToggleMuted: (() -> Unit)? = null,
+    firstModifier: Modifier = Modifier,
 ) {
-    val muted = player.volumeMuted == true
     Row(
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
         verticalAlignment = Alignment.CenterVertically,
@@ -480,21 +496,23 @@ private fun VolumeControls(
             label = R.string.speaker_volume_down,
             onClick = { onChange(-VOLUME_STEP) },
             repeats = true,
-            modifier = Modifier.focusRequester(firstFocus).focusProperties { left = rowFocus },
+            modifier = firstModifier,
         )
-        VolumeLevel(level = player.volumeLevel, muted = muted, modifier = Modifier.weight(1f))
+        VolumeLevel(level = level, muted = muted, modifier = Modifier.weight(1f))
         ControlButton(
             icon = Icons.Rounded.Add,
             label = R.string.speaker_volume_up,
             onClick = { onChange(VOLUME_STEP) },
             repeats = true,
         )
-        ControlButton(
-            icon = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-            label = if (muted) R.string.speaker_unmute else R.string.speaker_mute,
-            onClick = onToggleMuted,
-            tint = if (muted) CasaTheme.colors.error else null,
-        )
+        onToggleMuted?.let {
+            ControlButton(
+                icon = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                label = if (muted) R.string.speaker_unmute else R.string.speaker_mute,
+                onClick = it,
+                tint = if (muted) CasaTheme.colors.error else null,
+            )
+        }
     }
 }
 
@@ -606,7 +624,7 @@ private val previewSpeakers = listOf(
     ),
 )
 
-private val previewActions = SpeakerActions({}, { _, _ -> }, {}, { _, _ -> }, {}, {})
+private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, { _, _ -> }, {}, {})
 
 @Composable
 private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null, group: SpeakerGroup? = null) {
@@ -622,7 +640,7 @@ private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? 
 private fun SpeakersPanelGroupedPreview() = SpeakersPanelPreview(
     speakers = previewSpeakers.drop(1),
     group = SpeakerGroup(
-        leader = previewSpeakers[2].player,
+        leader = previewSpeakers[2].player.let { it.copy(groupMembers = listOf(it.playerId, previewSpeakers[1].player.playerId), groupVolume = 35) },
         choices = listOf(Membership.OUT, Membership.IN).zip(previewSpeakers) { membership, row -> GroupChoice(row.player, membership, row.status, row.isOwn) },
     ),
 )

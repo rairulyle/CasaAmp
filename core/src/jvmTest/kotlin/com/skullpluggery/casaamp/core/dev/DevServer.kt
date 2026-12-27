@@ -109,6 +109,7 @@ class DevServer(
         "providers/icon" to { args -> providerIconJson(args.text("provider"), args.optionalText("variant") ?: "default") },
         "players/cmd/play_pause" to action { args -> world.playerPlayPause(args.text("player_id")) },
         "players/cmd/volume_set" to action { args -> world.volumeSet(args.text("player_id"), args.number("volume_level")) },
+        "players/cmd/group_volume" to action { args -> world.groupVolumeSet(args.text("player_id"), args.number("volume_level")) },
         "players/cmd/volume_mute" to action { args -> world.volumeMute(args.text("player_id"), args.flag("muted")) },
         "players/cmd/set_members" to action { args ->
             world.setMembers(args.text("target_player"), args.texts("player_ids_to_add"), args.texts("player_ids_to_remove"))

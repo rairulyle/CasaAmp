@@ -37,7 +37,10 @@ enum class Membership { OUT, JOINING, IN, LEAVING, FIXED }
 data class GroupChoice(val player: Player, val membership: Membership, val status: SpeakerStatus, val isOwn: Boolean)
 
 /** The speakers that play, or could play, together with `leader`: the selected speaker, or the one it plays along with. */
-data class SpeakerGroup(val leader: Player, val choices: List<GroupChoice>)
+data class SpeakerGroup(val leader: Player, val choices: List<GroupChoice>) {
+    /** Null while the leader plays alone. */
+    val volume: Int? get() = leader.groupVolume?.takeIf { followersOf(leader).isNotEmpty() }
+}
 
 internal data class GroupChange(val leaderId: String, val playerId: String)
 

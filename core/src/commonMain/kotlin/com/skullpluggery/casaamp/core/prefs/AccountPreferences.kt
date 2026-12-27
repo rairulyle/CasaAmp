@@ -87,10 +87,13 @@ class AccountPreferences(private val settings: Settings) {
         ?.let { runCatching { maJson.decodeFromString(storedChoices, it) }.getOrNull() }
         .orEmpty()
 
-    /* Called from more than one thread. */
+    /* Called from more than one thread, so the write is made again when another change came in between. */
     private fun save(change: (Map<String, AccountChoices>) -> Map<String, AccountChoices>) {
         val before = all.getAndUpdate(change)
-        val now = all.value
-        if (now != before) settings.putString(ACCOUNT_CHOICES_KEY, maJson.encodeToString(storedChoices, now))
+        var written = before
+        while (written != all.value) {
+            written = all.value
+            settings.putString(ACCOUNT_CHOICES_KEY, maJson.encodeToString(storedChoices, written))
+        }
     }
 }

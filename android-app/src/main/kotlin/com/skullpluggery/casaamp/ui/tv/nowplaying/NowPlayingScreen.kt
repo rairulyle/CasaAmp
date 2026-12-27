@@ -275,7 +275,7 @@ fun NowPlayingScreen(
                     lyrics = track?.takeUnless { it.isRadio }?.let { lyrics },
                     sleepTimer = sleepTimer.takeIf { track != null || timerSeen },
                     showQueue = track == null || track.hasQueue,
-                    trackItem = track?.playingItem?.takeIf { !track.isRadio && it.canBeLiked },
+                    playingItem = track?.playingItem?.takeIf { it.canBeLiked },
                     speakerFocus = speakerFocus,
                     queueFocus = queueFocus,
                     onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },

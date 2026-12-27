@@ -38,6 +38,8 @@ private val artUrl = { image: MediaImage, size: ArtSize -> "${image.path}@${size
 
 private val playingHero = Hero(name = "Now", details = HeroDetails(null, listOf("Band")), largeArt = "now@1024", smallArt = "now@80")
 
+private val line = QualityLine(QualityTier.LOSSLESS, FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), ProviderSource("Dev Files", null))
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class FocusedItemTest {
     private val asked = mutableListOf<String>()
@@ -77,7 +79,6 @@ class FocusedItemTest {
     }
 
     @Test fun theHeroCarriesTheFocusedItemsListedQuality() = runTest {
-        val line = QualityLine(QualityTier.LOSSLESS, FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), ProviderSource("Dev Files", null))
         val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { if (it.mediaType == MediaType.ALBUM) line else null })
         hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
         settle()
@@ -85,6 +86,18 @@ class FocusedItemTest {
         hero.focused(item(MediaType.ARTIST, "The Example Band"))
         settle()
         assertNull(hero.target.value?.quality)
+    }
+
+    @Test fun theHeroLeavesOutTheQualityARowAlreadyShows() = runTest {
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { line })
+        val track = item(MediaType.TRACK, "Song")
+        hero.focused(track, owner = "row", showsQuality = true)
+        settle()
+        assertEquals("Song", hero.target.value?.name)
+        assertNull(hero.target.value?.quality)
+        hero.focused(track, owner = "card")
+        settle()
+        assertEquals(line, hero.target.value?.quality)
     }
 
     @Test fun fastMovementLoadsNothing() = runTest {

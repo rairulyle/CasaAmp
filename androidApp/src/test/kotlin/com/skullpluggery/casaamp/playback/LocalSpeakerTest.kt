@@ -97,6 +97,8 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
     val calls = mutableListOf<String>()
     val saved = mutableListOf<String>()
     var failPause = false
+    var pauseTakes = 0L
+    var pauseSent = true
     val probe = QualityProbe(FakeDecoders())
     val output = MutableStateFlow<OutputFormat?>(null)
     val matchOutput = MutableStateFlow(true)
@@ -115,7 +117,9 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
         pauseOwn = {
             calls += "pause"
             if (failPause) throw NotConnectedException()
-            onPause()
+            delay(pauseTakes)
+            if (pauseSent) onPause()
+            pauseSent
         },
         resumeOwn = {
             calls += "resume"
@@ -534,6 +538,46 @@ class LocalSpeakerTest {
         h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
         assertEquals(listOf("pause"), h.calls)
         assertEquals(listOf(R.string.speaker_stopped_decoder_failed), said)
+    }
+
+    private suspend fun TestScope.saidAfterStarving(h: Harness): List<Int> {
+        val said = mutableListOf<Int>()
+        backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.Starved))
+        return said
+    }
+
+    @Test
+    fun aPauseWithoutAReplyIsGivenUpAfterFiveSeconds() = test { h ->
+        h.pauseTakes = 30_000
+        val said = saidAfterStarving(h)
+        advanceTimeBy(4_999)
+        assertEquals(emptyList(), said)
+        advanceTimeBy(2)
+        assertEquals(listOf(R.string.speaker_stopped_starved), said)
+    }
+
+    @Test
+    fun aPauseThatHadNothingToPauseDoesNotSayPaused() = test { h ->
+        h.pauseSent = false
+        assertEquals(listOf(R.string.speaker_stopped_starved), saidAfterStarving(h))
+    }
+
+    @Test
+    fun aRestartGivesItsPauseUpAfterFiveSeconds() = test { h ->
+        val said = mutableListOf<Int>()
+        backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.pauseTakes = 30_000
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        advanceTimeBy(5_001)
+        assertEquals(listOf(R.string.speaker_stopped_decoder_failed), said)
+        assertFalse("resume" in h.calls)
     }
 
     @Test

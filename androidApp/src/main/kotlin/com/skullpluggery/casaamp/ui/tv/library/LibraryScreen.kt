@@ -35,15 +35,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -53,6 +53,8 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.PagedList
+import com.skullpluggery.casaamp.core.library.SortChoice
+import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -68,6 +70,7 @@ import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
+import com.skullpluggery.casaamp.ui.common.SortControl
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.bottomCut
@@ -93,6 +96,7 @@ private const val LOAD_MORE_ROWS = 2
 private const val LOAD_AHEAD = LOAD_MORE_ROWS * COLUMNS
 private const val FOOTER_KEY = "footer"
 private const val SKELETON_GRID_ROWS = 2
+private const val RELOADING_ALPHA = 0.4f
 private val tabsHeight = 56.dp
 
 private val LibraryKind.label: Int
@@ -122,6 +126,7 @@ fun LibraryScreen(
     onSelect: (LibraryKind) -> Unit,
     onOpen: (LibraryKind) -> Unit,
     onLoadMore: () -> Unit,
+    onSort: (SortOrder) -> Unit,
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
 ) {
@@ -141,10 +146,12 @@ fun LibraryScreen(
         HeroText(hero = hero(), height = heroHeight, nameLines = 1)
         LibraryTabs(
             selected = tab.kind,
-            contentFocusable = tab.page.items.isNotEmpty() || tab.page.failed,
+            sort = SortChoice(tab.kind.sorts, tab.order),
             onSelect = onSelect,
             onOpen = onOpen,
-            modifier = Modifier.onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Tabs }.focusRequester(tabsFocus),
+            onSort = onSort,
+            tabsFocus = tabsFocus,
+            modifier = Modifier.onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Tabs },
         )
         Box(
             modifier = Modifier
@@ -152,9 +159,11 @@ fun LibraryScreen(
                 .fillMaxWidth()
                 .onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Content }
                 .focusRequester(contentFocus)
-                .focusGroup(),
+                .then(if (tab.reloading) Modifier.focusProperties { onEnter = { cancelFocusChange() } } else Modifier)
+                .focusGroup()
+                .alpha(if (tab.reloading) RELOADING_ALPHA else 1f),
         ) {
-            tabStates.SaveableStateProvider(tab.kind.name) {
+            tabStates.SaveableStateProvider("${tab.kind}/${tab.load}") {
                 TabContent(tab, baseUrl, onLoadMore, onItem, trackActions) {
                     tabsFocus.tryRequestFocus()
                     onLoadMore()
@@ -164,38 +173,53 @@ fun LibraryScreen(
     }
 }
 
+/* The selected tab's order stands at the end of the row, and its choices open over the tabs. Focus selects a tab, so
+   going there along the row would select the last one on the way: OK on a tab, which has focus and so is already
+   selected, goes straight to its order. */
 @Composable
 private fun LibraryTabs(
     selected: LibraryKind,
-    contentFocusable: Boolean,
+    sort: SortChoice,
     onSelect: (LibraryKind) -> Unit,
     onOpen: (LibraryKind) -> Unit,
+    onSort: (SortOrder) -> Unit,
+    tabsFocus: FocusRequester,
     modifier: Modifier,
 ) {
     val selectedFocus = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    Row(
-        modifier = modifier
-            .focusRestorer(selectedFocus)
-            .focusGroup()
-            .height(tabsHeight)
-            .padding(horizontal = CasaSpace.control),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-    ) {
-        LibraryKind.entries.forEach { kind ->
-            CasaPill(
-                text = stringResource(kind.label),
-                selected = kind == selected,
-                onClick = {
-                    onOpen(kind)
-                    if (contentFocusable) focusManager.moveFocus(FocusDirection.Down)
-                },
-                modifier = Modifier
-                    .onFocusChanged { if (it.isFocused) onSelect(kind) }
-                    .then(if (kind == selected) Modifier.focusRequester(selectedFocus) else Modifier),
-            )
+    val sortFocus = remember { FocusRequester() }
+    var sortOpen by remember { mutableStateOf(false) }
+    Box(modifier = modifier.fillMaxWidth().height(tabsHeight).padding(horizontal = CasaSpace.control)) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .alpha(if (sortOpen) 0f else 1f)
+                .focusRequester(tabsFocus)
+                .focusRestorer(selectedFocus)
+                .focusGroup(),
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+        ) {
+            LibraryKind.entries.forEach { kind ->
+                CasaPill(
+                    text = stringResource(kind.label),
+                    selected = kind == selected,
+                    onClick = {
+                        onOpen(kind)
+                        sortFocus.tryRequestFocus()
+                    },
+                    modifier = Modifier
+                        .onFocusChanged { if (it.isFocused) onSelect(kind) }
+                        .then(if (kind == selected) Modifier.focusRequester(selectedFocus) else Modifier),
+                )
+            }
         }
+        SortControl(
+            sort = sort,
+            onChoose = onSort,
+            open = sortOpen,
+            onOpenChange = { sortOpen = it },
+            modifier = Modifier.align(Alignment.CenterEnd).focusRequester(sortFocus),
+        )
     }
 }
 
@@ -404,7 +428,7 @@ private fun previewTab(kind: LibraryKind, items: List<MediaItem>, loading: Boole
 private fun LibraryPreview(tab: LibraryTab) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onItem = {}, trackActions = previewTrackActions)
+            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onSort = {}, onItem = {}, trackActions = previewTrackActions)
         }
     }
 }
@@ -428,6 +452,11 @@ private fun LibraryTracksPreview() = LibraryPreview(previewTab(LibraryKind.TRACK
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun LibraryRadioPreview() = LibraryPreview(previewTab(LibraryKind.RADIO, previewCards(MediaType.RADIO, 5)))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun LibraryReloadingPreview() =
+    LibraryPreview(LibraryTab(LibraryKind.ALBUMS, PagedList.State(previewCards(MediaType.ALBUM, 14), endReached = true), SortOrder.RECENTLY_PLAYED, reloading = true))
 
 @Preview(device = "id:tv_1080p")
 @Composable

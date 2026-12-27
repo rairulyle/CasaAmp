@@ -523,6 +523,7 @@ private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) 
         onSelect = viewModel::select,
         onOpen = viewModel::open,
         onLoadMore = viewModel::loadMore,
+        onSort = viewModel::sort,
         onItem = { item -> openOrPlay(item, playback, onNavigate) },
         trackActions = rememberTrackActions(playback, onNavigate),
     )
@@ -551,7 +552,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     }
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
-    val albumSort by viewModel.albumSort.collectAsStateWithLifecycle()
+    val tracksSort by viewModel.tracksSort.collectAsStateWithLifecycle()
     val tracksKind by viewModel.tracksKind.collectAsStateWithLifecycle()
     val trackActions = rememberTrackActions(playback, onNavigate, page = header)
     val uri = destination.uri
@@ -568,7 +569,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
                 }
             },
             openPage = { openOrPlay(it, playback, onNavigate) },
-            sortReleases = viewModel::setAlbumSort,
+            sort = viewModel::sort,
             retry = viewModel::retry,
             track = trackActions,
         )
@@ -577,10 +578,10 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
         header = header,
         tracks = tracks,
         releases = releases,
-        albumSort = albumSort,
         baseUrl = rememberBaseUrl(),
         actions = actions,
         tracksKind = tracksKind,
+        tracksSort = tracksSort,
     )
 }
 

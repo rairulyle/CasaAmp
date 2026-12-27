@@ -37,7 +37,6 @@ class ArtistReleasesTest {
     @Test fun albumsEpsAndSinglesAreSeparated() {
         val sections = releaseSections(
             listOf(release("Long Player", "album"), release("Short Player", "ep"), release("One Song", "single"), release("Second Song", "single", 2021)),
-            AlbumSort.NEWEST_FIRST,
         )
         assertEquals(
             listOf(
@@ -55,16 +54,45 @@ class ArtistReleasesTest {
     }
 
     @Test fun anEmptySectionIsLeftOut() {
-        assertEquals(listOf(ReleaseKind.SINGLE), releaseSections(listOf(release("One Song", "single")), AlbumSort.NEWEST_FIRST).map { it.kind })
-        assertEquals(emptyList(), releaseSections(emptyList(), AlbumSort.NEWEST_FIRST))
+        assertEquals(listOf(ReleaseKind.SINGLE), releaseSections(listOf(release("One Song", "single"))).map { it.kind })
+        assertEquals(emptyList(), releaseSections(emptyList()))
     }
 
-    @Test fun everySectionFollowsTheSameSort() {
+    @Test fun everySectionFollowsItsOwnSort() {
         val sections = releaseSections(
             listOf(release("Beta Album", "album", 2001), release("Alpha Album", "album", 2002), release("Beta EP", "ep", 2001), release("Alpha EP", "ep", 2002)),
-            AlbumSort.NAME_A_TO_Z,
-        )
-        assertEquals(listOf(listOf("Alpha Album", "Beta Album"), listOf("Alpha EP", "Beta EP")), sections.map { s -> s.items.map { it.name } })
+        ) { if (it == SortSection.ARTIST_EPS) SortOrder.OLDEST_FIRST else SortOrder.NAME_A_TO_Z }
+        assertEquals(listOf(listOf("Alpha Album", "Beta Album"), listOf("Beta EP", "Alpha EP")), sections.map { s -> s.items.map { it.name } })
+        assertEquals(listOf(SortOrder.NAME_A_TO_Z, SortOrder.OLDEST_FIRST), sections.map { it.sort.order })
+    }
+
+    private fun trackOn(album: MediaItem) = MediaItem(itemId = "on ${album.name}", name = "Song", mediaType = MediaType.TRACK, album = album)
+
+    @Test fun mostPopularPutsReleasesWithMoreTopTracksFirstThenTheNewest() {
+        val releases = listOf(release("Newest", "album", 2024), release("Newer", "album", 2020), release("One Hit", "album", 2010), release("Two Hits", "album", 1999))
+        val popular = listOf(releases[3], releases[2], releases[3]).map { trackOn(it.copy(albumType = null)) }
+        val section = releaseSections(releases, popular) { SortOrder.MOST_POPULAR }.single()
+        assertEquals(listOf("Two Hits", "One Hit", "Newest", "Newer"), section.items.map { it.name })
+        assertEquals(SortSection.ARTIST_ALBUMS.options, section.sort.options)
+    }
+
+    @Test fun mostPopularIsNotOfferedWithoutATopTrackOnAnyRelease() {
+        val releases = listOf(release("Old", "album", 1999), release("New", "album", 2024))
+        val elsewhere = trackOn(release("Somebody Else's Compilation", null, 2001))
+        listOf(emptyList(), listOf(elsewhere)).forEach { popular ->
+            val section = releaseSections(releases, popular) { SortOrder.MOST_POPULAR }.single()
+            assertEquals(SortChoice(SortSection.ARTIST_ALBUMS, SortOrder.NEWEST_FIRST, SortSection.ARTIST_ALBUMS.options - SortOrder.MOST_POPULAR), section.sort)
+            assertEquals(listOf("New", "Old"), section.items.map { it.name })
+        }
+    }
+
+    @Test fun aTopTrackCountsForTheReleaseItNamesNotForItsNamesake() {
+        val album = release("Weather for Two", "album", 2021, mappings = listOf(mapping("spotify--x", "sp7")))
+        val single = release("Weather for Two", "single", 2021, provider = "spotify--x", itemId = "sp1")
+        val other = release("Later Single", "single", 2024)
+        val fromAlbum = trackOn(release("Weather for Two", null, 2021, provider = "spotify--x", itemId = "sp7"))
+        val sections = releaseSections(listOf(album, single, other), listOf(fromAlbum)) { SortOrder.MOST_POPULAR }
+        assertEquals(listOf(other, single), sections.last().items)
     }
 
     @Test fun aProviderAlbumAlreadyInTheLibraryIsShownOnceAsTheLibraryItem() {
@@ -95,7 +123,7 @@ class ArtistReleasesTest {
         assertEquals(listOf(album, single), merged)
         assertEquals(
             listOf(ReleaseKind.ALBUM to listOf("library"), ReleaseKind.SINGLE to listOf("spotify--x")),
-            releaseSections(merged, AlbumSort.NEWEST_FIRST).map { s -> s.kind to s.items.map { it.provider } },
+            releaseSections(merged).map { s -> s.kind to s.items.map { it.provider } },
         )
     }
 

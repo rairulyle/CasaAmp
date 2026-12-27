@@ -4,22 +4,27 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
-import com.skullpluggery.casaamp.core.library.AlbumSort
 import com.skullpluggery.casaamp.core.library.ArtistTracks
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.ReleaseSection
+import com.skullpluggery.casaamp.core.library.SortChoice
+import com.skullpluggery.casaamp.core.library.SortOrder
+import com.skullpluggery.casaamp.core.library.SortSection
+import com.skullpluggery.casaamp.core.library.artistTracksInOrder
 import com.skullpluggery.casaamp.core.library.releaseSections
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
-import com.skullpluggery.casaamp.core.prefs.Preferences
+import com.skullpluggery.casaamp.core.prefs.AccountChoices
+import com.skullpluggery.casaamp.core.prefs.AccountPreferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -49,16 +54,17 @@ class ItemViewModel(
     private val artistTopTracks: suspend (itemId: String, provider: String) -> ArtistTracks,
     private val playlistTracks: Children,
     private val listsArtistAlbums: (String) -> Boolean,
-    val albumSort: StateFlow<AlbumSort>,
-    private val chooseAlbumSort: (AlbumSort) -> Unit,
+    choices: Flow<AccountChoices>,
+    private val storeOrder: (SortSection, SortOrder) -> Unit,
     sessionState: StateFlow<SessionState>,
 ) : ViewModel() {
     constructor(
         destination: Destination.Item,
         library: LibraryRepository,
         providers: ProvidersRepository,
-        preferences: Preferences,
+        preferences: AccountPreferences,
         session: MaSession,
+        accountId: String = session.accountId,
     ) : this(
         destination = destination,
         loadItem = library::item,
@@ -67,8 +73,8 @@ class ItemViewModel(
         artistTopTracks = library::artistTopTracks,
         playlistTracks = library::playlistTracks,
         listsArtistAlbums = { providers.names.value.listsArtistAlbums(it) },
-        albumSort = preferences.albumSort,
-        chooseAlbumSort = preferences::setAlbumSort,
+        choices = preferences.choices(accountId),
+        storeOrder = { section, order -> preferences.update(accountId) { it.withSort(section, order) } },
         sessionState = session.state,
     )
 
@@ -77,20 +83,32 @@ class ItemViewModel(
     private val _header = MutableStateFlow(destination.toMediaItem())
     val header: StateFlow<MediaItem> = _header.asStateFlow()
 
-    private val _tracks = MutableStateFlow<Loadable<List<MediaItem>>>(Loadable.Loading)
-    val tracks: StateFlow<Loadable<List<MediaItem>>> = _tracks.asStateFlow()
-
     /* An artist's tracks are its top tracks, or its own when the server has none; null until a load says which. */
     private val _tracksKind = MutableStateFlow<ArtistTracksKind?>(null)
     val tracksKind: StateFlow<ArtistTracksKind?> = _tracksKind.asStateFlow()
 
+    /* As the server sent them. */
+    private val _tracks = MutableStateFlow<Loadable<List<MediaItem>>>(Loadable.Loading)
+
+    val tracksSort: StateFlow<SortChoice?> = combine(_tracksKind, choices) { kind, chosen ->
+        kind?.let { SortChoice(it.sorts, chosen.sort(it.sorts)) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val tracks: StateFlow<Loadable<List<MediaItem>>> = combine(_tracks, tracksSort) { tracks, sort ->
+        if (tracks is Loadable.Ready && sort != null) Loadable.Ready(tracks.value.artistTracksInOrder(sort.order)) else tracks
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, Loadable.Loading)
+
     private val _albums = MutableStateFlow<Loadable<List<MediaItem>>>(if (isArtist) Loadable.Loading else Loadable.Ready(emptyList()))
     val albums: StateFlow<Loadable<List<MediaItem>>> = _albums.asStateFlow()
 
+    private val popularTracks = combine(_tracks, _tracksKind) { tracks, kind ->
+        (tracks as? Loadable.Ready)?.value?.takeIf { kind == ArtistTracksKind.POPULAR }.orEmpty()
+    }
+
     /* Re-sorting never asks the server again. */
-    val releases: StateFlow<Loadable<List<ReleaseSection>>> = combine(_albums, albumSort) { albums, sort ->
+    val releases: StateFlow<Loadable<List<ReleaseSection>>> = combine(_albums, popularTracks, choices) { albums, popular, chosen ->
         when (albums) {
-            is Loadable.Ready -> Loadable.Ready(releaseSections(albums.value, sort))
+            is Loadable.Ready -> Loadable.Ready(releaseSections(albums.value, popular, chosen::sort))
             Loadable.Loading -> Loadable.Loading
             Loadable.Failed -> Loadable.Failed
         }
@@ -116,7 +134,7 @@ class ItemViewModel(
         viewModelScope.launch { sessionState.newConnections().collect { retry() } }
     }
 
-    fun setAlbumSort(sort: AlbumSort) = chooseAlbumSort(sort)
+    fun sort(section: SortSection, order: SortOrder) = storeOrder(section, order)
 
     fun retry() {
         if (!headerLoaded && headerJob?.isActive != true) loadHeader()

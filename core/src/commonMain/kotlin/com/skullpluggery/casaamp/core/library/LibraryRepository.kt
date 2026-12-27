@@ -42,12 +42,19 @@ data class SearchResults(
         get() = artists.isEmpty() && albums.isEmpty() && tracks.isEmpty() && playlists.isEmpty() && radio.isEmpty()
 }
 
-enum class LibraryKind(val path: String) {
-    ARTISTS("artists"),
-    ALBUMS("albums"),
-    PLAYLISTS("playlists"),
-    TRACKS("tracks"),
-    RADIO("radios"),
+enum class LibraryKind(val path: String, val sorts: SortSection) {
+    ARTISTS("artists", SortSection.LIBRARY_ARTISTS),
+    ALBUMS("albums", SortSection.LIBRARY_ALBUMS),
+    PLAYLISTS("playlists", SortSection.LIBRARY_PLAYLISTS),
+    TRACKS("tracks", SortSection.LIBRARY_TRACKS),
+    RADIO("radios", SortSection.LIBRARY_RADIO),
+}
+
+/* 2.10 has a sort key of its own for the artist of an album and of a track. */
+internal fun LibraryKind.orderBy(order: SortOrder): String = when {
+    order != SortOrder.ARTIST -> checkNotNull(order.orderBy) { "$path has no order $order" }
+    this == LibraryKind.TRACKS -> "track_artist_name"
+    else -> "album_artist_name"
 }
 
 @Serializable
@@ -105,13 +112,13 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         return decoded { decodeList<MediaItem>(reply).filter { it.mediaType in handledTypes }.distinctUris() }
     }
 
-    suspend fun library(kind: LibraryKind, offset: Int, limit: Int): Page<MediaItem> {
+    suspend fun library(kind: LibraryKind, offset: Int, limit: Int, order: SortOrder = kind.sorts.default): Page<MediaItem> {
         val reply = client.call(
             "music/${kind.path}/library_items",
             buildJsonObject {
                 put("limit", limit)
                 put("offset", offset)
-                put("order_by", "sort_name")
+                put("order_by", kind.orderBy(order))
                 if (kind == LibraryKind.ARTISTS) put("album_artists_only", true)
             },
         )

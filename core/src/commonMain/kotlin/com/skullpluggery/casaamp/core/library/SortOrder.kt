@@ -1,0 +1,110 @@
+package com.skullpluggery.casaamp.core.library
+
+import com.skullpluggery.casaamp.core.model.MediaItem
+
+/* `key` is how a choice is stored; `orderBy` is Music Assistant's own sort key, null for an order only the app makes.
+   2.11 prefers `sort_field` with `sort_direction`, but still takes these keys, the only ones 2.10 knows. */
+enum class SortOrder(val key: String, internal val orderBy: String? = null) {
+    NAME_A_TO_Z("name_a_to_z", "sort_name"),
+    NAME_Z_TO_A("name_z_to_a", "sort_name_desc"),
+    NEWEST_FIRST("newest_first", "year_desc"),
+    OLDEST_FIRST("oldest_first"),
+    RECENTLY_ADDED("recently_added", "timestamp_added_desc"),
+    MOST_PLAYED("most_played", "play_count_desc"),
+    RECENTLY_PLAYED("recently_played", "last_played_desc"),
+    ARTIST("artist"),
+    MOST_POPULAR("most_popular"),
+}
+
+/* Every list with an order of its own; the first of its `options` is the default. */
+enum class SortSection(val key: String, vararg orders: SortOrder) {
+    LIBRARY_ARTISTS(
+        "library.artists",
+        SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED,
+    ),
+    LIBRARY_ALBUMS(
+        "library.albums",
+        SortOrder.NAME_A_TO_Z, SortOrder.NEWEST_FIRST, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED, SortOrder.ARTIST,
+    ),
+    LIBRARY_TRACKS(
+        "library.tracks",
+        SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED, SortOrder.ARTIST,
+    ),
+    LIBRARY_PLAYLISTS(
+        "library.playlists",
+        SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED,
+    ),
+    LIBRARY_RADIO("library.radio", SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.RECENTLY_PLAYED),
+    ARTIST_POPULAR("artist.popular", SortOrder.MOST_POPULAR, SortOrder.NEWEST_FIRST, SortOrder.NAME_A_TO_Z),
+    ARTIST_TRACKS("artist.tracks", SortOrder.NEWEST_FIRST, SortOrder.NAME_A_TO_Z),
+    ARTIST_ALBUMS("artist.albums", *releaseOrders),
+    ARTIST_EPS("artist.eps", *releaseOrders),
+    ARTIST_SINGLES("artist.singles", *releaseOrders);
+
+    val options: List<SortOrder> = orders.toList()
+    val default: SortOrder get() = options.first()
+
+    fun orderOf(key: String?): SortOrder = options.firstOrNull { it.key == key } ?: default
+}
+
+private val releaseOrders = arrayOf(
+    SortOrder.NEWEST_FIRST, SortOrder.OLDEST_FIRST, SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A, SortOrder.MOST_POPULAR,
+)
+
+/* A section as its control shows it: the order in use and those that can be chosen now. */
+data class SortChoice(val section: SortSection, val order: SortOrder, val options: List<SortOrder> = section.options)
+
+private const val LEADING_PUNCTUATION = ",.:!?([{<>)]}/`'\""
+private val leadingArticles = listOf("the ", "de ", "les ", "dj ", "las ", "los ", "le ", "la ", "el ", "a ", "an ")
+
+private val accented = mapOf(
+    'a' to "àáâãäåāăą", 'c' to "çćĉċč", 'd' to "ďđ", 'e' to "èéêëēĕėęě", 'g' to "ĝğġģ", 'h' to "ĥħ",
+    'i' to "ìíîïĩīĭįı", 'j' to "ĵ", 'k' to "ķ", 'l' to "ĺļľŀł", 'n' to "ñńņňŉ", 'o' to "òóôõöøōŏő",
+    'r' to "ŕŗř", 's' to "śŝşšș", 't' to "ţťŧț", 'u' to "ùúûüũūŭůűų", 'w' to "ŵ", 'y' to "ýÿŷ", 'z' to "źżž",
+).flatMap { (plain, marked) -> marked.map { it to plain } }.toMap()
+
+/* Lower-case Latin letters with their accents taken off: common Kotlin has no Unicode normaliser. */
+internal fun foldAccents(lower: String): String = buildString(lower.length) {
+    lower.forEach { c ->
+        when (c) {
+            'æ' -> append("ae")
+            'œ' -> append("oe")
+            'ß' -> append("ss")
+            else -> append(accented[c] ?: c)
+        }
+    }
+}
+
+/* Music Assistant's own `create_sort_name`, for an item that arrives without its `sort_name`. */
+internal fun sortNameOf(name: String): String {
+    val plain = foldAccents(name.trim().lowercase()).trimStart { it in LEADING_PUNCTUATION }
+    val article = leadingArticles.firstOrNull { plain.startsWith(it) } ?: return plain.trim()
+    return "${plain.removePrefix(article)}, $article".trim()
+}
+
+private val MediaItem.nameKey: String get() = sortName?.takeIf { it.isNotBlank() } ?: sortNameOf(name)
+
+private val byName = compareBy<MediaItem> { it.nameKey }
+
+private val undatedLast = compareBy<MediaItem> { it.year == null }
+
+private val byNewest = undatedLast.thenByDescending { it.year }
+
+fun List<MediaItem>.releasesInOrder(order: SortOrder, popularTracks: (MediaItem) -> Int = { 0 }): List<MediaItem> = sortedWith(
+    when (order) {
+        SortOrder.OLDEST_FIRST -> undatedLast.thenBy { it.year }.then(byName)
+        SortOrder.NAME_A_TO_Z -> byName.thenByDescending { it.year }
+        SortOrder.NAME_Z_TO_A -> byName.reversed().thenByDescending { it.year }
+        SortOrder.MOST_POPULAR -> compareByDescending(popularTracks).then(byNewest).then(byName)
+        else -> byNewest.then(byName)
+    },
+)
+
+private val releaseYear: (MediaItem) -> Int? = { it.year ?: it.album?.year }
+
+/* Tracks of one year stay as the server ranks them. */
+fun List<MediaItem>.artistTracksInOrder(order: SortOrder): List<MediaItem> = when (order) {
+    SortOrder.NEWEST_FIRST -> sortedWith(compareBy<MediaItem> { releaseYear(it) == null }.thenByDescending(releaseYear))
+    SortOrder.NAME_A_TO_Z -> sortedWith(byName)
+    else -> this
+}

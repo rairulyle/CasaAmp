@@ -33,10 +33,15 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -46,7 +51,10 @@ import com.skullpluggery.casaamp.theme.SurfaceKind
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.ThemedSurface
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
+import com.skullpluggery.casaamp.ui.common.MessageTone
+import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.tv.frame.color
 import kotlin.math.roundToInt
 
 private const val WIDTH_FRACTION = 0.4f
@@ -60,6 +68,7 @@ fun SidePanel(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    message: PlaybackMessage? = null,
     action: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -115,6 +124,7 @@ fun SidePanel(
                     PanelHeader(title = title, subtitle = subtitle, action = action)
                     Spacer(modifier = Modifier.height(CasaSpace.medium))
                     content()
+                    MessageLine(message.takeIf { visible })
                 }
             }
         }
@@ -156,6 +166,20 @@ fun Modifier.fadingEdges(top: Boolean, bottom: Boolean): Modifier =
         }
     }
 
+@Composable
+private fun MessageLine(message: PlaybackMessage?) {
+    Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        message?.let {
+            Text(
+                text = stringResource(it.text),
+                style = CasaType.body,
+                color = it.tone.color,
+                modifier = Modifier.padding(start = CasaSpace.small, end = CasaSpace.small, top = CasaSpace.medium),
+            )
+        }
+    }
+}
+
 /* The only focusable thing in a panel with nothing listed, so focus stays inside the panel. */
 @Composable
 fun PanelMessage(text: String, focus: FocusRequester, modifier: Modifier = Modifier) {
@@ -177,7 +201,13 @@ private fun SidePanelPreview() {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
                 ThemedBackdrop(browsing = false)
-                SidePanel(visible = true, title = "Queue", subtitle = "14 items", onClose = {}) {
+                SidePanel(
+                    visible = true,
+                    title = "Queue",
+                    subtitle = "14 items",
+                    message = PlaybackMessage(R.string.playback_failed, MessageTone.Error),
+                    onClose = {},
+                ) {
                     PanelMessage(text = "The queue is empty.", focus = remember { FocusRequester() })
                 }
             }

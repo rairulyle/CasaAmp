@@ -83,6 +83,7 @@ import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.ThisTvRow
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -113,10 +114,11 @@ fun SpeakersPanel(
     speakers: List<SpeakerRow>,
     thisTv: ThisTvRow?,
     group: SpeakerGroup?,
+    message: PlaybackMessage?,
     actions: SpeakerActions,
     onClose: () -> Unit,
 ) {
-    SidePanel(visible = visible, title = stringResource(R.string.action_speakers), onClose = onClose) {
+    SidePanel(visible = visible, title = stringResource(R.string.action_speakers), message = message, onClose = onClose) {
         SpeakersContent(loaded = loaded, speakers = speakers, thisTv = thisTv, group = group, actions = actions)
     }
 }
@@ -615,7 +617,7 @@ private val previewActions = SpeakerActions({}, { _, _ -> }, {}, { _, _ -> }, {}
 private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null, group: SpeakerGroup? = null) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
-            SpeakersPanel(visible = true, loaded = true, speakers = speakers, thisTv = thisTv, group = group, actions = previewActions, onClose = {})
+            SpeakersPanel(visible = true, loaded = true, speakers = speakers, thisTv = thisTv, group = group, message = null, actions = previewActions, onClose = {})
         }
     }
 }

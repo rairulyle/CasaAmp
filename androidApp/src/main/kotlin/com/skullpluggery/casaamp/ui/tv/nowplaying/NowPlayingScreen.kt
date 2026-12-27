@@ -7,7 +7,6 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
@@ -35,7 +34,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -53,7 +51,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -85,7 +82,6 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.NowPlayingArt
 import com.skullpluggery.casaamp.theme.TextShade
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
@@ -113,15 +109,11 @@ private const val COVER_WIDTH_FRACTION = 0.52f
 private const val DETAILS_WIDTH_FRACTION = 0.46f
 private const val LYRICS_START_FRACTION = 0.54f
 private const val LYRICS_WIDTH_FRACTION = 0.345f
-private const val VINYL_MESSAGE_WIDTH_FRACTION = 0.6f
 private const val TITLE_MAX_LINES = 2
 private const val TITLE_BLOCK_MAX_LINES = 3
 private val messageMaxWidth = 480.dp
 private val placeholderArtSize = 200.dp
 private val qualityLineHeight = 36.dp
-
-/* A focused control grows past its bounds and draws its ring outside them, so neighbours keep this apart. */
-private val focusClearance = CasaSpace.focusRingWidth * 2
 
 private val revealOnlyKeys = setOf(
     Key.DirectionUp,
@@ -248,7 +240,11 @@ fun NowPlayingScreen(
                     modifier = fadeWithoutLayer(),
                     speakerName = state?.let { speakerLabel(it) } ?: stringResource(R.string.action_speakers),
                     speakerAvailable = state?.speakerAvailable != false,
-                    labelsOverLyrics = !vinyl && pane != null,
+                    labels = when {
+                        vinyl && track != null -> SideLabels.AboveRow
+                        pane != null -> SideLabels.OverLyrics
+                        else -> SideLabels.Beside
+                    },
                     modes = track?.takeIf { it.hasQueue && !it.ordersItself }?.let { PlaybackModes(it.shuffle, it.repeat) },
                     lyricsOn = track?.let { lyrics.on },
                     sleepTimer = track?.let { sleepTimer },
@@ -270,7 +266,7 @@ fun NowPlayingScreen(
         if (track != null) {
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus, firstControlFocus, screenFocus)) }
-            val view = TrackView(track, qualityLine, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons, pane, controlsShown, barFocus)
+            val view = TrackView(track, qualityLine, position, actions, controls.visible, firstControlFocus, speakerFocus, sideFocus, message, sideButtons, pane, controlsShown, barFocus)
             if (vinyl) view.VinylLayout() else view.CoverLayout()
         }
         if (track == null || !vinyl) {
@@ -299,6 +295,7 @@ private class TrackView(
     val actions: NowPlayingActions,
     val controlsVisible: Boolean,
     val playPauseFocus: FocusRequester,
+    val speakerFocus: FocusRequester,
     val sideFocus: FocusRequester,
     val message: PlaybackMessage?,
     val sideButtons: @Composable (Modifier) -> Unit,
@@ -337,9 +334,9 @@ private fun TrackView.CoverLayout() {
             },
         ) {
             Title(centred)
-            Quality(centred)
+            Quality(centred, below = barFocus.takeIf { seekable })
             Spacer(modifier = Modifier.height(CasaSpace.medium))
-            Playback()
+            Playback(aboveBar = quality.focus.takeIf { track.hasQueue })
         }
         if (pane != null) {
             Row(modifier = Modifier.fillMaxSize()) {
@@ -374,16 +371,12 @@ private fun TrackView.Lyrics(lyrics: Lyrics, arrangement: LyricsArrangement, mod
     )
 }
 
-/* The turntable fills the left half, from edge to edge. The right column is title, then the middle (the
-   lyrics, and the side buttons at its bottom right while the controls show), then the progress bar and
-   transport. Without lyrics, the title moves down to the middle of the space above the progress bar while the
-   controls are hidden; it moves by its layer, so the column is not laid out again. The column takes the
-   screen's height within its margins, so the side buttons fit under the quality line at their smallest. The
-   message stands at the middle's bottom left, clear of the side buttons; the lyrics step aside for it. */
+/* The turntable fills the left half, from edge to edge. The right column is title, then the middle (the lyrics, and
+   the side buttons in a row at its bottom while the controls show), then the progress bar and transport. The title
+   stays at the top with the controls and without. The message stands at the middle's top, clear of the side buttons;
+   the lyrics step aside for it. */
 @Composable
 private fun TrackView.VinylLayout() {
-    val middleHeight = remember { mutableIntStateOf(0) }
-    val lowered = rememberLowered(pane == null && !controlsVisible)
     Row(modifier = Modifier.fillMaxSize()) {
         NowPlayingArt(
             artUrl = track.artUrl(ArtSize.S1024),
@@ -398,28 +391,24 @@ private fun TrackView.VinylLayout() {
                 .fillMaxHeight()
                 .padding(start = CasaSpace.large, end = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical, bottom = CasaSpace.edgeVertical),
         ) {
-            Column(modifier = Modifier.graphicsLayer { translationY = lowered.value * middleHeight.intValue / 2 }) {
-                Title()
-                Quality()
-            }
-            Box(modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { middleHeight.intValue = it.height }) {
+            Title()
+            Quality(below = speakerFocus)
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 if (pane != null) Lyrics(pane, LyricsArrangement.UnderControls, Modifier.fillMaxSize().graphicsLayer { alpha = if (message == null) 1f else 0f })
-                Message(modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(VINYL_MESSAGE_WIDTH_FRACTION).padding(vertical = focusClearance))
-                sideButtons(Modifier.align(Alignment.BottomEnd).padding(vertical = focusClearance))
+                Message(modifier = Modifier.align(Alignment.TopStart).padding(vertical = CasaSpace.medium))
+                sideButtons(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(vertical = CasaSpace.small)
+                        .focusProperties {
+                            if (track.hasQueue) up = quality.focus
+                            down = if (seekable) barFocus else playPauseFocus
+                        },
+                )
             }
-            Playback()
+            Playback(aboveBar = speakerFocus)
         }
     }
-}
-
-@Composable
-private fun rememberLowered(lowered: Boolean): State<Float> {
-    val motion = LocalEffects.current.motion
-    val shift = remember { Animatable(if (lowered) 1f else 0f) }
-    LaunchedEffect(lowered, motion) {
-        if (motion) shift.animateTo(if (lowered) 1f else 0f) else shift.snapTo(if (lowered) 1f else 0f)
-    }
-    return shift.asState()
 }
 
 /* The title and the names under it share three lines. The artist and the album stand on one line; when they do not
@@ -485,7 +474,7 @@ class QualityLineShown(val line: QualityLine?, val focus: FocusRequester, val op
 /* What really plays, under the title, shown at rest and never moving. With the controls shown it takes focus and OK
    opens the audio path. For a queue its room is kept while the next stream is not known yet, so the title stays put. */
 @Composable
-private fun TrackView.Quality(centred: Boolean = false) {
+private fun TrackView.Quality(centred: Boolean = false, below: FocusRequester?) {
     val line = quality.line
     if (line == null && !track.hasQueue) return
     Surface(
@@ -497,7 +486,7 @@ private fun TrackView.Quality(centred: Boolean = false) {
             .focusRequester(quality.focus)
             .focusProperties {
                 canFocus = controlsVisible && (line != null || track.hasQueue)
-                if (seekable) down = barFocus
+                below?.let { down = it }
             },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
         colors = CasaFocus.colors(container = Color.Transparent),
@@ -525,7 +514,7 @@ private fun TrackView.Message(modifier: Modifier = Modifier, overLyrics: Boolean
 }
 
 @Composable
-private fun TrackView.Playback() {
+private fun TrackView.Playback(aboveBar: FocusRequester?) {
     val duration = track.duration?.takeIf { it > 0 }
     val elapsed = rememberPosition(position)
     if (duration != null) {
@@ -535,8 +524,7 @@ private fun TrackView.Playback() {
             seekable = seekable,
             onSkip = actions.skip,
             down = playPauseFocus,
-            /* The vinyl arrangement's side buttons stand between the bar and the quality line, and are nearer. */
-            modifier = Modifier.focusRequester(barFocus).focusProperties { if (track.hasQueue) up = quality.focus },
+            modifier = Modifier.focusRequester(barFocus).focusProperties { aboveBar?.let { up = it } },
         )
         Spacer(modifier = Modifier.height(CasaSpace.small))
     }

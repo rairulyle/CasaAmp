@@ -64,7 +64,7 @@ fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content:
     val density = LocalDensity.current
     val position = remember(density) { UnderAnchor(density, onCovers) }
     Popup(popupPositionProvider = position, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
-        Box(modifier = Modifier.onPreviewKeyEvent { it.key !in menuKeys && activity?.dispatchKeyEvent(it.nativeKeyEvent) == true }) {
+        Box(modifier = Modifier.ignoresPressFromBefore().onPreviewKeyEvent { it.key !in menuKeys && activity?.dispatchKeyEvent(it.nativeKeyEvent) == true }) {
             Column(
                 modifier = Modifier
                     .background(CasaTheme.colors.surface, CasaTheme.shapes.card)
@@ -79,10 +79,16 @@ fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content:
 
 typealias MenuContent = @Composable ColumnScope.(close: () -> Unit) -> Unit
 
-/* A control that drops a menu under it; `menu` is given what closes it. A menu that covers the control hides it: its
-   focus ring would show around the menu's corners. */
+/* A control that drops a menu under it; `menu` is given what closes it. A menu that covers the control hides it unless
+   `staysVisible`: a small one's focus ring would show around the menu's corners. */
 @Composable
-fun MenuAnchor(menu: MenuContent, modifier: Modifier = Modifier, onOpen: (Boolean) -> Unit = {}, control: @Composable (open: () -> Unit) -> Unit) {
+fun MenuAnchor(
+    menu: MenuContent,
+    modifier: Modifier = Modifier,
+    staysVisible: Boolean = false,
+    onOpen: (Boolean) -> Unit = {},
+    control: @Composable (open: () -> Unit) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     var covered by remember { mutableStateOf(false) }
     if (open) {
@@ -92,7 +98,7 @@ fun MenuAnchor(menu: MenuContent, modifier: Modifier = Modifier, onOpen: (Boolea
         }
     }
     Box(modifier = modifier) {
-        Box(modifier = Modifier.alpha(if (open && covered) 0f else 1f)) { control { open = true } }
+        Box(modifier = Modifier.alpha(if (open && covered && !staysVisible) 0f else 1f)) { control { open = true } }
         if (open) AnchoredMenu(onClose = { open = false }, onCovers = { covered = it }) { menu { open = false } }
     }
 }

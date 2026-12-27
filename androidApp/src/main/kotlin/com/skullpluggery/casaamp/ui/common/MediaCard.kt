@@ -106,10 +106,11 @@ fun MediaCard(
     val centred = item.mediaType == MediaType.ARTIST
     val playing = item.playsOnClick && isPlayingItem(item)
     val focused = remember { mutableStateOf(false) }
-    Column(modifier = modifier) {
+    val cardActions = LocalCardActions.current
+    val picture: @Composable (Modifier) -> Unit = { presses ->
         Surface(
             onClick = onClick,
-            modifier = Modifier
+            modifier = presses
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .onFocusChanged { focused.value = it.isFocused }
@@ -121,6 +122,15 @@ fun MediaCard(
         ) {
             Artwork(url = artUrl, modifier = Modifier.fillMaxSize(), shape = shape)
             if (item.playsOnClick) PlayGlyph(playing, modifier = Modifier.align(Alignment.BottomEnd).padding(CasaSpace.small))
+        }
+    }
+    Column(modifier = modifier) {
+        if (cardActions == null) {
+            picture(Modifier)
+        } else {
+            MenuAnchor(menu = { close -> ItemMenu(item, cardActions, close) }, staysVisible = true) { open ->
+                picture(Modifier.clickOrHold(onClick = onClick, onHold = open))
+            }
         }
         Spacer(modifier = Modifier.height(CasaSpace.control))
         CardName(item.name, if (playing) CasaTheme.colors.accent else CasaTheme.colors.text, centred, focused)

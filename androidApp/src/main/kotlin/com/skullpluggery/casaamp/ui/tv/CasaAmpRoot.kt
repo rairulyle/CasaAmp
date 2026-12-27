@@ -81,6 +81,7 @@ import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.LocalConnection
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
+import com.skullpluggery.casaamp.ui.common.LocalCardActions
 import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.LocalPlayingItem
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
@@ -91,7 +92,7 @@ import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
-import com.skullpluggery.casaamp.ui.common.TrackActions
+import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.heroScreens
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
@@ -472,6 +473,7 @@ private fun SignedInNavigation(
     onSettingsStarted: () -> Unit,
 ) {
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
+    val cardActions = rememberTrackActions(playback, navigate)
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
         val section = remember(destination) { backStack.sectionOf(destination) }
         BrowseFrame(
@@ -479,7 +481,7 @@ private fun SignedInNavigation(
             section = section,
             onGoHome = { backStack.navigate(Destination.Home) },
             onTop = { backStack.lastOrNull() == destination },
-            content = content,
+            content = { CompositionLocalProvider(LocalCardActions provides cardActions, content = content) },
         )
     }
     val withHero: @Composable (@Composable () -> Unit) -> Unit = { content ->
@@ -565,12 +567,14 @@ private fun rememberBaseUrl(): String {
 
 @Composable
 private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Destination) -> Unit, page: MediaItem? = null) = remember(playback, page) {
-    TrackActions(
+    MediaActions(
         playNext = { playback.playMedia(listOf(it.uri), PlayOption.NEXT, done = R.string.playback_playing_next) },
         addToQueue = { playback.playMedia(listOf(it.uri), PlayOption.ADD, done = R.string.playback_added_to_queue) },
+        shuffle = { playback.playMedia(listOf(it.uri), PlayOption.REPLACE, shuffled = true) },
         startMix = { playback.startMix(it.uri) },
         openPage = { openOrPlay(it, playback, onNavigate) },
         toggleLike = playback::toggleLike,
+        refreshLike = playback::refreshLike,
         playlists = playback.playlists,
         page = page,
     )

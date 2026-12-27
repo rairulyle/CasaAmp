@@ -81,12 +81,12 @@ import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.SortControl
-import com.skullpluggery.casaamp.ui.common.TrackActions
+import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.likeIcon
 import com.skullpluggery.casaamp.ui.common.previewItem
-import com.skullpluggery.casaamp.ui.common.previewTrackActions
+import com.skullpluggery.casaamp.ui.common.previewMediaActions
 import com.skullpluggery.casaamp.ui.common.previewTracks
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.rememberSkeletonPulse
@@ -147,7 +147,7 @@ fun LibraryScreen(
     onJump: (String) -> Unit,
     onToTop: () -> Unit,
     onItem: (MediaItem) -> Unit,
-    trackActions: TrackActions,
+    trackActions: MediaActions,
 ) {
     // Focus coming back to the screen (from the top bar or an item page) returns to the area it left.
     var lastArea by rememberSaveable { mutableStateOf(LibraryArea.Tabs) }
@@ -280,7 +280,7 @@ private fun TabContent(
     baseUrl: String,
     paging: Paging,
     onItem: (MediaItem) -> Unit,
-    trackActions: TrackActions,
+    trackActions: MediaActions,
     tabsFocus: FocusRequester,
     sortFocus: FocusRequester,
     onRetryFirstPage: () -> Unit,
@@ -487,7 +487,7 @@ private fun TrackList(
     baseUrl: String,
     paging: Paging,
     onItem: (MediaItem) -> Unit,
-    trackActions: TrackActions,
+    trackActions: MediaActions,
     sortFocus: FocusRequester,
 ) {
     val page = tab.page
@@ -571,7 +571,7 @@ private fun previewTab(kind: LibraryKind, items: List<MediaItem>, loading: Boole
 private fun LibraryPreview(tab: LibraryTab) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onLoadBefore = {}, onSort = {}, onLikedOnly = {}, onJump = {}, onToTop = {}, onItem = {}, trackActions = previewTrackActions)
+            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onLoadBefore = {}, onSort = {}, onLikedOnly = {}, onJump = {}, onToTop = {}, onItem = {}, trackActions = previewMediaActions)
         }
     }
 }

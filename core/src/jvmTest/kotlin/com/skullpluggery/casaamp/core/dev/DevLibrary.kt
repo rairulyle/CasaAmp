@@ -195,6 +195,7 @@ private val spotifyOnlyReleases = listOf(
 )
 private const val MANY_ALBUMS = 500
 private const val MANY_ALBUMS_ID = 1_000
+private const val MANY_SPOTIFY_RELEASES = 450
 private val genreNames = listOf("Harbour jazz", "Folk", "Shanties", "Music for lighthouses and other tall buildings", "Pop", "Unheard of")
 private const val TOP_TRACK_COUNT = 11
 private const val SIMILAR_ARTISTS = 12
@@ -244,7 +245,10 @@ class DevLibrary(big: Boolean = false) {
     /* Spotify's own item for the releases artist, as a provider row or search would show it. */
     private val spotifyArtist = Artist(RELEASES_ARTIST_SPOTIFY_ID, artist(RELEASES_ARTIST).name, Art("spotify/artists/$RELEASES_ARTIST_SPOTIFY_ID.png"), provider = SPOTIFY)
 
-    internal val spotifyAlbums: List<Album> = spotifyOnlyReleases.mapIndexed { i, release ->
+    private val manySpotifyReleases: List<ExtraRelease> =
+        if (big) (1..MANY_SPOTIFY_RELEASES).map { ExtraRelease("Harbour Session $it", "single", 1971 + it % 30) } else emptyList()
+
+    internal val spotifyAlbums: List<Album> = (spotifyOnlyReleases + manySpotifyReleases).mapIndexed { i, release ->
         val id = "sp-album-${901 + i}"
         extraAlbum(id, release, SPOTIFY, spotifyId = id)
     }
@@ -430,7 +434,8 @@ class DevLibrary(big: Boolean = false) {
         when (provider) {
             LIBRARY -> artist(itemId).let { artist -> albums.filter { it.artist === artist } }
             SPOTIFY -> artists.firstOrNull { it.spotifyId == itemId }?.let { artist ->
-                albums.filter { it.artist === artist && it.spotifyId != null }.map(::spotifyCopy) + spotifyAlbums.filter { it.artist === artist }
+                (albums.filter { it.artist === artist && it.spotifyId != null }.map(::spotifyCopy) + spotifyAlbums.filter { it.artist === artist })
+                    .sortedByDescending { it.year }
             }.orEmpty()
             else -> emptyList()
         }.map { fullJson(it) },

@@ -58,8 +58,8 @@ private val imageSizes = setOf(0, 80, 160, 256, 512, 1024)
 private const val ORIGINAL_IMAGE_SIZE = 600
 private val hexId = Regex("[0-9a-f]{64}")
 private val libraryKinds = listOf("artists", "albums", "tracks", "playlists", "radios", "genres")
-private val chunkedCommands = setOf("music/playlists/playlist_tracks")
 private const val CHUNK_SIZE = 500
+private const val RELEASES_PAGE = 100
 private const val SLOW_MUSIC_MILLIS = 1_500L
 
 private class Connection {
@@ -82,6 +82,7 @@ class DevServer(
     private val serverId: String = DEV_SERVER_ID,
     private val serverVersion: String = DEV_SERVER_VERSION,
 ) {
+    private val is210 = serverVersion.startsWith("2.10")
     private val tokenPrefix = TOKEN_PREFIX + tokenEpoch.let { if (it.isEmpty()) it else "$it-" }
 
     private val subscribers = ConcurrentHashMap.newKeySet<Connection>()
@@ -177,13 +178,13 @@ class DevServer(
             library.search(args.text("search_query"), mediaTypes, args.number("limit", 25))
         },
         "music/genres/overview" to { args -> library.genreOverview(args.text("item_id"), args.number("limit", 25)) },
-        "music/albums/album_tracks" to { args -> library.albumTracks(args.text("item_id"), args.provider()).limited(args) },
-        "music/artists/artist_albums" to { args -> library.artistAlbums(args.text("item_id"), args.provider()).limited(args) },
-        "music/artists/top_tracks" to { args -> library.topTracks(args.text("item_id"), args.provider()).limited(args) },
+        "music/albums/album_tracks" to { args -> library.albumTracks(args.text("item_id"), args.provider()).childList(args) },
+        "music/artists/artist_albums" to { args -> artistAlbums(args) },
+        "music/artists/top_tracks" to { args -> library.topTracks(args.text("item_id"), args.provider()).childList(args) },
         "music/artists/artist_appears_on" to { args -> library.appearsOn(args.text("item_id"), args.provider()).limited(args) },
         "music/artists/similar_artists" to { args -> library.similarArtists(args.text("item_id"), args.provider()).limited(args) },
-        "music/artists/artist_tracks" to { args -> library.artistTracks(args.text("item_id")).limited(args) },
-        "music/playlists/playlist_tracks" to { args -> library.playlistTracks(args.text("item_id")).limited(args) },
+        "music/artists/artist_tracks" to { args -> library.artistTracks(args.text("item_id")).childList(args) },
+        "music/playlists/playlist_tracks" to { args -> library.playlistTracks(args.text("item_id")).childList(args) },
         "metadata/get_track_lyrics" to { args -> library.trackLyrics(args["track"] as? JsonObject ?: throw missing("track")) },
     ) + libraryKinds.flatMap { kind ->
         listOf(
@@ -192,7 +193,7 @@ class DevServer(
         )
     }
 
-    private val likes = DevLikes(library, perUser = !serverVersion.startsWith("2.10")) { event, user -> tell(event) { user == null || it === user } }
+    private val likes = DevLikes(library, perUser = !is210) { event, user -> tell(event) { user == null || it === user } }
 
     private fun likedOnly(user: DevUser, args: JsonObject) = likes.of(user).takeIf { args.bool("favorite") == true }
 
@@ -405,15 +406,29 @@ class DevServer(
         if (command == "auth/logout" && "result" in replies.last()) disconnectToken(connection.token)
     }
 
-    /* Like the real server, a generator command's list goes out in partial replies of 500,
-       always followed by a final reply with the rest (possibly empty). */
+    /* 2.10 takes no limit for these lists and ignores one. */
+    private fun JsonArray.childList(args: JsonObject): JsonArray = if (is210) this else limited(args)
+
+    /* A service lists the newest releases first, a page of them at a time. 2.10 stops after the first; 2.11 loads up to
+       two more for a request past the ones it has, and only for one sorted newest first. */
+    private fun artistAlbums(args: JsonObject): JsonArray {
+        val all = library.artistAlbums(args.text("item_id"), args.provider())
+        if (args.provider() == LIBRARY) return all.childList(args)
+        val offset = args.number("offset", 0)
+        val newestFirst = args.optionalText("sort_field") == "release_date" && args.optionalText("sort_direction") == "desc"
+        val loaded = if (is210 || offset == 0 || !newestFirst) RELEASES_PAGE else offset + 2 * RELEASES_PAGE
+        return JsonArray(all.take(loaded)).childList(args)
+    }
+
+    /* As the real server: `playlist_tracks` is a generator in 2.10, whose list goes out in partial replies of 500,
+       always followed by a final reply with the rest (possibly empty). 2.11 sends one reply. */
     private fun results(messageId: String, command: String, result: JsonElement?): List<JsonObject> {
         fun reply(value: JsonElement?, partial: Boolean) = buildJsonObject {
             put("message_id", messageId)
             put("result", value ?: JsonNull)
             put("partial", partial)
         }
-        if (command !in chunkedCommands || result !is JsonArray) return listOf(reply(result, partial = false))
+        if (!is210 || command != "music/playlists/playlist_tracks" || result !is JsonArray) return listOf(reply(result, partial = false))
         val full = result.size / CHUNK_SIZE
         val partials = (0 until full).map { chunk ->
             reply(JsonArray(result.subList(chunk * CHUNK_SIZE, (chunk + 1) * CHUNK_SIZE)), partial = true)
@@ -532,8 +547,11 @@ private fun JsonObject.number(name: String, default: Int? = null): Int =
     (this[name] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull ?: default ?: throw missing(name)
 
 /* As Music Assistant 2.11: 500 items unless the limit says otherwise, and 0 is all of them. */
-private fun JsonArray.limited(args: JsonObject): JsonArray =
-    args.number("limit", CHUNK_SIZE).let { limit -> if (limit == 0) this else JsonArray(take(limit)) }
+private fun JsonArray.limited(args: JsonObject): JsonArray {
+    val rest = drop(args.number("offset", 0))
+    val limit = args.number("limit", CHUNK_SIZE)
+    return JsonArray(if (limit == 0) rest else rest.take(limit))
+}
 
 const val DEV_SERVER_ID = "casaamp-dev-0000000000000001"
 private const val DEV_SERVER_VERSION = "2.10.16"

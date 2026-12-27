@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.model
 import com.skullpluggery.casaamp.core.AudioFixtures
 import com.skullpluggery.casaamp.core.Fixtures
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.library.artistPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -222,6 +223,27 @@ class ModelsTest {
         assertEquals(thumb("/a.jpg"), item.art)
         assertEquals("la", item.metadata?.lyrics)
         assertEquals(emptyList(), maJson.decodeFromString<MediaItem>("""{"item_id":"1","artists":null}""").artists)
+    }
+
+    @Test fun theArtistAfterAnUnreadableOneIsNotTakenForTheMainArtist() {
+        val second = """{"item_id":"5","provider":"library","name":"The Lanterns","media_type":"artist"}"""
+        val item = maJson.decodeFromString<MediaItem>("""{"item_id":"1","artists":[{"name":"No id"},$second]}""")
+        assertEquals("The Lanterns", item.artistNames)
+        assertNull(item.artistPage)
+        assertEquals("5", maJson.decodeFromString<MediaItem>("""{"item_id":"1","artists":[$second,7]}""").artistPage?.itemId)
+    }
+
+    @Test fun aListThatIsNoneIsCountedAndNullIsNot() {
+        val seen = mutableListOf<Pair<String, Int>>()
+        onUnreadable = { type, count -> seen += type to count }
+        try {
+            assertEquals(emptyList(), decodeList<MediaItem>(parse("""{"item_id":"1"}""")))
+            assertEquals(emptyList(), decodeList<MediaItem>(parse("null")))
+            assertEquals(emptyList(), decodeList<MediaItem>(null))
+        } finally {
+            onUnreadable = null
+        }
+        assertEquals(listOf("MediaItem" to 1), seen)
     }
 
     @Test fun unreadableElementsAreCounted() {

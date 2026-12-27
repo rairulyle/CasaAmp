@@ -87,7 +87,7 @@ data class MediaItem(
     @SerialName("media_type") val mediaType: MediaType = MediaType.UNKNOWN,
     val image: MediaImage? = null,
     val metadata: Metadata? = null,
-    @Serializable(with = LenientList::class) val artists: List<MediaItem> = emptyList(),
+    @Serializable(with = CreditedArtists::class) val artists: List<MediaItem> = emptyList(),
     val album: MediaItem? = null,
     val duration: Int = 0,
     val year: Int? = null,
@@ -107,7 +107,7 @@ data class MediaItem(
             ?: metadata?.images?.firstOrNull()
             ?: album?.art
 
-    val artistNames: String get() = artists.joinToString(", ") { it.name }
+    val artistNames: String get() = artists.map { it.name }.filter { it.isNotEmpty() }.joinToString(", ")
 }
 
 @Serializable

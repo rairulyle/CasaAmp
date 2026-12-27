@@ -1211,6 +1211,18 @@ class DevServerTest {
     }
 
     @Test
+    fun someArtistsHaveSimilarOnesAndAppearOnOthersAlbums() = devTest {
+        signIn()
+        assertEquals(12, library.similarArtists("2", "library").size)
+        assertEquals(emptyList(), library.similarArtists("3", "library"))
+        assertEquals(emptyList(), library.appearsOn("25", "library"), "the dev server says it is 2.10")
+        withServer(DevServer(0, serverVersion = "2.11.1")) { other ->
+            val albums = LibraryRepository(other).appearsOn("25", "library")
+            assertTrue(albums.isNotEmpty() && albums.all { it.artistNames != "Tamsin Gale-Ferrow" && it.artistNames.isNotEmpty() })
+        }
+    }
+
+    @Test
     fun playRadioPlaysTheStation() = devTest {
         signIn()
         selectSpeaker(DevWorld.LIVING_ROOM)

@@ -109,6 +109,8 @@ private const val ARTIST_KEY = "artist"
 private const val RELEASES_STATE_KEY = "releases-state"
 private const val TRACKS_TITLE_KEY = "tracks-title"
 private const val TRACKS_STATE_KEY = "tracks-state"
+private const val APPEARS_ON_KEY = "appears-on"
+private const val SIMILAR_KEY = "similar"
 
 private fun trackKey(index: Int) = "track:$index"
 
@@ -177,6 +179,8 @@ fun ItemScreen(
     actions: ItemActions,
     tracksKind: ArtistTracksKind? = null,
     tracksSort: SortChoice? = null,
+    guestOn: List<MediaItem> = emptyList(),
+    similar: List<MediaItem> = emptyList(),
 ) {
     val memory = rememberFocusMemory()
     val playFocus = remember { FocusRequester() }
@@ -260,6 +264,23 @@ fun ItemScreen(
                     onRetry = retry,
                     sectionModifier = remembered,
                 )
+                listOf(Triple(APPEARS_ON_KEY, R.string.item_appears_on, guestOn), Triple(SIMILAR_KEY, R.string.item_similar_artists, similar))
+                    .filter { (_, _, items) -> items.isNotEmpty() }
+                    .forEach { (key, title, items) ->
+                        item(key = key, contentType = "shelf") {
+                            MediaShelf(
+                                title = stringResource(title),
+                                items = items,
+                                baseUrl = baseUrl,
+                                onItem = {
+                                    memory.opened(key)
+                                    actions.openPage(it)
+                                },
+                                modifier = Modifier.padding(top = CasaSpace.medium),
+                                rowModifier = remembered(key),
+                            )
+                        }
+                    }
             }
         }
     }
@@ -472,10 +493,12 @@ private fun ItemPreview(
     tracks: Loadable<List<MediaItem>>,
     releases: Loadable<List<ReleaseSection>> = Loadable.Ready(emptyList()),
     tracksKind: ArtistTracksKind? = null,
+    guestOn: List<MediaItem> = emptyList(),
+    similar: List<MediaItem> = emptyList(),
 ) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            ItemScreen(header = header, tracks = tracks, releases = releases, baseUrl = "", actions = previewActions, tracksKind = tracksKind, tracksSort = tracksKind?.let { SortChoice(it.sorts, it.sorts.default) })
+            ItemScreen(header = header, tracks = tracks, releases = releases, baseUrl = "", actions = previewActions, tracksKind = tracksKind, tracksSort = tracksKind?.let { SortChoice(it.sorts, it.sorts.default) }, guestOn = guestOn, similar = similar)
         }
     }
 }
@@ -502,6 +525,15 @@ private fun ItemArtistPreview() = ItemPreview(
         ),
     ),
     ArtistTracksKind.POPULAR,
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ItemArtistShelvesPreview() = ItemPreview(
+    previewItem(MediaType.ARTIST, "The Example Band"),
+    Loadable.Ready(emptyList()),
+    guestOn = previewShelfItems.filter { it.mediaType == MediaType.ALBUM },
+    similar = listOf("The Lanterns", "Harbour Choir", "The Extraordinarily Patient Lighthouse Keepers of Wenmouth").map { previewItem(MediaType.ARTIST, it) },
 )
 
 @Preview(device = "id:tv_1080p")

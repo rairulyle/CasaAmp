@@ -98,6 +98,36 @@ class LibraryRepositoryTest {
         assertEquals(listOf("recently_played", "made_for_you"), homeIds("""{"hidden":"all","order":[{}]}"""))
     }
 
+    private fun artistJson(id: String, provider: String = "library") =
+        """{"item_id":"$id","provider":"$provider","name":"$id","uri":"$provider://artist/$id","media_type":"artist"}"""
+
+    @Test fun similarArtistsLeaveOutTheArtistItselfAndThoseWithoutAPage() = runTest {
+        reply("music/artists/similar_artists", "[${artistJson("5")},${artistJson("6")},${artistJson("6")},${artistJson("mb", "external")}]")
+        assertEquals(listOf("6"), repository().similarArtists("5", "library").map { it.itemId })
+        assertEquals(
+            listOf("music/artists/similar_artists" to args { put("item_id", "5"); put("provider_instance_id_or_domain", "library"); put("limit", 20) }),
+            sent.toList(),
+        )
+    }
+
+    @Test fun appearsOnIsAskedOfNewServersForLibraryArtistsOnly() = runTest {
+        reply("music/artists/artist_appears_on", "[${Fixtures.ALBUM_SUMMARY}]")
+        assertEquals(emptyList(), repository().appearsOn("5", "library"))
+        assertEquals(emptyList(), sent.toList())
+    }
+
+    @Test fun appearsOnFrom211() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_11_1
+        reply("music/artists/artist_appears_on", "[${Fixtures.ALBUM_SUMMARY}]")
+        val repository = repository()
+        assertEquals(emptyList(), repository.appearsOn("5", "spotify--x"))
+        assertEquals(listOf("21"), repository.appearsOn("5", "library").map { it.itemId })
+        assertEquals(
+            listOf("music/artists/artist_appears_on" to args { put("item_id", "5"); put("provider_instance_id_or_domain", "library"); put("limit", 50) }),
+            sent.toList(),
+        )
+    }
+
     @Test fun rowItemsSendsProviderAndItemIdAndDropsFolders() = runTest {
         reply(
             "music/recommendations/items",

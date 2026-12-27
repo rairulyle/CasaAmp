@@ -112,6 +112,8 @@
     <string name="item_albums">Albums</string>
     <string name="item_eps">EPs</string>
     <string name="item_singles">Singles</string>
+    <string name="item_appears_on">Appears on</string>
+    <string name="item_similar_artists">Similar artists</string>
     <string name="item_popular">Popular</string>
     <string name="item_tracks">Tracks</string>
     <string name="sort_by">Sort by: %1$s</string>

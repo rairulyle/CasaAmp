@@ -111,6 +111,9 @@ class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
     }.toString()
 
     companion object {
+        const val HELLO_2_11_1 =
+            """{"server_id":"srv","server_version":"2.11.1","schema_version":70,"name":"Home"}"""
+
         const val HELLO_2_10_16 =
             """{"server_id":"srv","server_version":"2.10.16","schema_version":65,"name":"Home"}"""
     }

@@ -62,7 +62,9 @@ import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.FittedQualityMark
 import com.skullpluggery.casaamp.ui.common.FittedText
+import com.skullpluggery.casaamp.ui.common.FormatLevel
 import com.skullpluggery.casaamp.ui.common.HeroNameFits
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.Loadable
@@ -87,6 +89,7 @@ import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.discStarts
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
+import com.skullpluggery.casaamp.ui.common.heroQualityOf
 import com.skullpluggery.casaamp.ui.common.playlistArtOf
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
 import com.skullpluggery.casaamp.ui.common.addToQueueAction
@@ -467,6 +470,9 @@ private fun Header(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            heroQualityOf(header, LocalProviderNames.current)?.let { quality ->
+                Box(modifier = Modifier.padding(top = CasaSpace.small)) { FittedQualityMark(quality, style = CasaType.body, from = FormatLevel.SHORT) }
             }
             Spacer(modifier = Modifier.height(CasaSpace.large))
             /* The mix does not fit beside the other four next to the artwork, and goes under them. */

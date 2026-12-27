@@ -77,6 +77,7 @@ import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
+import com.skullpluggery.casaamp.core.library.canBeLiked
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
@@ -144,6 +145,7 @@ class NowPlayingActions(
     val cycleRepeat: () -> Unit,
     val cycleSleepTimer: () -> Unit,
     val openPage: (MediaItem) -> Unit,
+    val toggleLike: (MediaItem) -> Unit,
     val browse: () -> Unit,
 )
 
@@ -183,7 +185,6 @@ fun NowPlayingScreen(
     val speakerFocus = remember { FocusRequester() }
     val browseFocus = remember { FocusRequester() }
     val queueFocus = remember { FocusRequester() }
-    val pathFocus = remember { FocusRequester() }
     val qualityFocus = remember { FocusRequester() }
     val barFocus = remember { FocusRequester() }
     val swallowed = remember { mutableSetOf<Key>() }
@@ -269,12 +270,11 @@ fun NowPlayingScreen(
                     lyrics = track?.takeUnless { it.isRadio }?.let { lyrics },
                     sleepTimer = sleepTimer.takeIf { track != null || timerSeen },
                     showQueue = track == null || track.hasQueue,
-                    showAudioPath = track?.hasQueue == true,
+                    likeable = track?.playingItem?.takeIf { !track.isRadio && it.canBeLiked },
                     speakerFocus = speakerFocus,
                     queueFocus = queueFocus,
-                    pathFocus = pathFocus,
                     onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },
-                    onOpenAudioPath = { onOpenAudioPath(listOf(pathFocus, speakerFocus, screenFocus)) },
+                    onToggleLike = actions.toggleLike,
                     onCycleSleepTimer = actions.cycleSleepTimer,
                     onToggleShuffle = actions.toggleShuffle,
                     onCycleRepeat = actions.cycleRepeat,
@@ -664,7 +664,7 @@ private fun NothingPlaying(title: String, vinyl: Boolean, onBrowse: () -> Unit, 
     }
 }
 
-private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {})
+private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
 
 private val previewTrack = previewNowPlaying.copy(
     shuffle = true,

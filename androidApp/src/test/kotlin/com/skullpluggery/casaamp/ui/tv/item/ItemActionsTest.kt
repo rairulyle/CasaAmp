@@ -17,9 +17,10 @@ class ItemActionsTest {
         startMix = { done += "mix" },
         playTrack = {},
         openPage = { done += "open" },
+        toggleLike = {},
         sort = { _, _ -> },
         retry = {},
-        track = TrackActions({}, {}, {}, {}),
+        track = TrackActions({}, {}, {}, {}, {}),
     )
 
     @Test fun aPageJustOpenedIgnoresOnlyItsPlayButtons() {

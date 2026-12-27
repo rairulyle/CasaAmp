@@ -100,9 +100,9 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
     )
 }
 
-/* Only what tells whether an item listed somewhere is this one. */
+/* Only what tells whether an item listed somewhere is this one, and whether it is liked. */
 private val MediaItem.identity: MediaItem
-    get() = MediaItem(itemId = itemId, provider = provider, name = name, uri = uri, mediaType = mediaType, providerMappings = providerMappings)
+    get() = MediaItem(itemId = itemId, provider = provider, name = name, uri = uri, mediaType = mediaType, providerMappings = providerMappings, favorite = favorite)
 
 internal fun playingStreamOf(source: PlaybackSource): PlayingStream? =
     source.transportQueue?.let { queue ->

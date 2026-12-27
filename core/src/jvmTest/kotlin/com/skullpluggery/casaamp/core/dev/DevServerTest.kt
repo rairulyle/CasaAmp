@@ -25,6 +25,7 @@ import com.skullpluggery.casaamp.core.audio.qualityLineOf
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.POPULAR_TRACK_LIMIT
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.library.ReleaseKind
@@ -86,6 +87,7 @@ import io.ktor.http.contentType
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -1241,6 +1243,42 @@ class DevServerTest {
         withServer(DevServer(0, serverVersion = "2.11.1")) { other ->
             val albums = LibraryRepository(other).appearsOn("25", "library")
             assertTrue(albums.isNotEmpty() && albums.all { it.artistNames != "Tamsin Gale-Ferrow" && it.artistNames.isNotEmpty() })
+        }
+    }
+
+    @Test
+    fun likesFollowTheServerAndFilterTheLibrary() = devTest {
+        signIn()
+        val likes = Likes(client, session, scope)
+        val liked = library.library(LibraryKind.ALBUMS, 0, 100, likedOnly = true).items
+        assertEquals(setOf("3", "12"), liked.map { it.itemId }.toSet())
+        assertTrue(liked.all { it.favorite })
+
+        val album = library.library(LibraryKind.ALBUMS, 0, 100).items.first { !it.favorite }
+        assertFalse(likes.toggle(album))
+        assertTrue(likes.known.value.isLiked(album))
+        assertTrue(library.item(MediaType.ALBUM, album.itemId, "library").favorite)
+        assertEquals(3, library.library(LibraryKind.ALBUMS, 0, 100, likedOnly = true).rawSize)
+        likes.toggle(album)
+        assertEquals(2, library.library(LibraryKind.ALBUMS, 0, 100, likedOnly = true).rawSize)
+
+        val onlyOnSpotify = library.artistReleases("2", "library", { library.item(MediaType.ARTIST, "2", "library") }).first { it.provider != "library" }
+        assertTrue(likes.toggle(onlyOnSpotify), "it was not in the library")
+        assertFalse(likes.toggle(onlyOnSpotify))
+        assertFalse(likes.toggle(onlyOnSpotify), "it stayed in the library")
+
+        session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
+        assertEquals(22, errorCodeOf { likes.toggle(album) })
+    }
+
+    @Test
+    fun from211EachUserHasLikesOfTheirOwn() = devTest {
+        withServer(DevServer(0, serverVersion = "2.11.1")) { other ->
+            val track = LibraryRepository(other).library(LibraryKind.TRACKS, 0, 1, likedOnly = true).items.single()
+            val event = scope.async(start = CoroutineStart.UNDISPATCHED) { other.events.first { it.event == "favorite_updated" } }
+            other.call("music/favorites/set_item", buildJsonObject { put("item", track.uri); put("favorite", JsonNull) })
+            assertEquals(track.uri, event.await().objectId)
+            assertEquals(false, LibraryRepository(other).item(MediaType.TRACK, track.itemId, "library").favorite)
         }
     }
 

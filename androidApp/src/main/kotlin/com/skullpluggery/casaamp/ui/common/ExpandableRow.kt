@@ -125,11 +125,11 @@ fun PlayingMark() = Icon(
    Left from the first goes back to the row. */
 @Composable
 fun RowActions(actions: List<RowAction>, firstFocus: FocusRequester, rowFocus: FocusRequester, labelBelow: Boolean = false) {
-    var focusedLabel by remember { mutableStateOf<Int?>(null) }
+    var focused by remember { mutableStateOf<Int?>(null) }
     val firstEnabled = actions.indexOfFirst { it.enabled }
     val label: @Composable () -> Unit = {
         Text(
-            text = focusedLabel?.let { stringResource(it) }.orEmpty(),
+            text = focused?.let(actions::getOrNull)?.let { stringResource(it.label) }.orEmpty(),
             style = CasaType.caption,
             color = CasaTheme.colors.textSecondary,
             maxLines = 1,
@@ -140,7 +140,7 @@ fun RowActions(actions: List<RowAction>, firstFocus: FocusRequester, rowFocus: F
     Column(
         modifier = Modifier
             .padding(start = CasaSpace.small, top = CasaSpace.small, bottom = CasaSpace.small)
-            .onFocusChanged { if (!it.hasFocus) focusedLabel = null },
+            .onFocusChanged { if (!it.hasFocus) focused = null },
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small / 2),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
@@ -155,7 +155,7 @@ fun RowActions(actions: List<RowAction>, firstFocus: FocusRequester, rowFocus: F
                     enabled = action.enabled,
                     modifier = entry
                         .then(if (index == firstEnabled) Modifier.focusRequester(firstFocus) else Modifier)
-                        .onFocusChanged { if (it.isFocused) focusedLabel = action.label },
+                        .onFocusChanged { if (it.isFocused) focused = index },
                 )
             }
             if (!labelBelow) label()

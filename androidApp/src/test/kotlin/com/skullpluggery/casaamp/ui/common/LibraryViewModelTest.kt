@@ -46,16 +46,19 @@ private class FakeLibraryPages {
     var letterCalls = 0
     var failNext = false
 
-    suspend fun letterIndex(kind: LibraryKind, order: SortOrder): List<LetterStart> {
+    suspend fun letterIndex(kind: LibraryKind, order: SortOrder, liked: Boolean): List<LetterStart> {
         letterCalls++
         return letters.takeIf { kind == LibraryKind.TRACKS && order == SortOrder.NAME_A_TO_Z }.orEmpty()
     }
 
     var hold: CompletableDeferred<Unit>? = null
 
-    suspend fun library(kind: LibraryKind, offset: Int, limit: Int, order: SortOrder): Page<MediaItem> {
+    val likedOnly = mutableListOf<Boolean>()
+
+    suspend fun library(kind: LibraryKind, offset: Int, limit: Int, order: SortOrder, liked: Boolean): Page<MediaItem> {
         calls += Triple(kind, offset, limit)
         orders += order
+        likedOnly += liked
         hold?.await()
         if (failNext) {
             failNext = false
@@ -338,6 +341,20 @@ class LibraryViewModelTest {
         runCurrent()
         assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 0, PAGE), viewModel.tab.value)
         assertEquals(emptyList(), viewModel.tab.value.letters)
+    }
+
+    @Test
+    fun theLikedOnesOfATabStayChosenInAnotherOrder() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.showLikedOnly(true)
+        runCurrent()
+        assertTrue(viewModel.tab.value.likedOnly)
+        viewModel.sort(SortOrder.RECENTLY_ADDED)
+        runCurrent()
+        viewModel.open(LibraryKind.ALBUMS)
+        runCurrent()
+        assertFalse(viewModel.tab.value.likedOnly)
+        assertEquals(listOf(false, true, true, false), library.likedOnly)
     }
 
     @Test

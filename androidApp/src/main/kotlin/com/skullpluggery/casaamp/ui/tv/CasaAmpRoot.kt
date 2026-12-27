@@ -81,6 +81,7 @@ import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.LocalConnection
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
+import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.LocalPlayingItem
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalTextFieldFocus
@@ -342,6 +343,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val reportTyping = remember(frame) { { typing: Boolean -> frame.typing = typing } }
     val providerNames by koinInject<ProvidersRepository>().names.collectAsStateWithLifecycle()
     val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
+    val likes by playback.knownLikes.collectAsStateWithLifecycle()
     val connecting = state is SessionState.Connecting
     val reconnecting by produceState(false, connecting) {
         value = false
@@ -356,6 +358,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalProviderNames provides providerNames,
         LocalConnection provides (state as? SessionState.Ready)?.seq,
         LocalPlayingItem provides nowPlaying?.playingItem,
+        LocalLikes provides likes,
     ) {
         // The one backdrop behind every signed-in screen: the bar, frames and screens draw none of their own.
         Box(
@@ -567,6 +570,7 @@ private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Desti
         addToQueue = { playback.playMedia(listOf(it.uri), PlayOption.ADD, done = R.string.playback_added_to_queue) },
         startMix = { playback.startMix(it.uri) },
         openPage = { openOrPlay(it, playback, onNavigate) },
+        toggleLike = playback::toggleLike,
         page = page,
     )
 }
@@ -583,6 +587,7 @@ private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) 
         onLoadMore = viewModel::loadMore,
         onLoadBefore = viewModel::loadBefore,
         onSort = viewModel::sort,
+        onLikedOnly = viewModel::showLikedOnly,
         onJump = viewModel::jumpTo,
         onToTop = viewModel::toTop,
         onItem = { item -> openOrPlay(item, playback, onNavigate) },
@@ -634,6 +639,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
                 }
             },
             openPage = { openOrPlay(it, playback, onNavigate) },
+            toggleLike = { playback.toggleLike(viewModel.header.value) },
             sort = viewModel::sort,
             retry = viewModel::retry,
             track = trackActions,
@@ -780,9 +786,12 @@ private fun NowPlayingRoute(
             cycleRepeat = { playback.act { cycleRepeat() } },
             cycleSleepTimer = { playback.act { cycleSleepTimer() } },
             openPage = { openOrPlay(it, playback, onNavigate) },
+            toggleLike = playback::toggleLike,
             browse = { onNavigate(Destination.Home) },
         )
     }
+    val playingItem = nowPlaying?.playingItem
+    LaunchedEffect(playback, playingItem?.uri) { playingItem?.let { playback.refreshLike(it) } }
     val position = remember(playback) { playback::position }
     val look by preferences.nowPlayingLook.collectAsStateWithLifecycle()
     val toggleLyrics = remember(preferences) { { preferences.setShowLyrics(!preferences.showLyrics.value) } }

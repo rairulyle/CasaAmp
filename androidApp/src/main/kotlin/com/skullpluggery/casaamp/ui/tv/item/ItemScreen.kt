@@ -52,6 +52,7 @@ import com.skullpluggery.casaamp.core.library.SortChoice
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
 import com.skullpluggery.casaamp.core.library.artistPage
+import com.skullpluggery.casaamp.core.library.canBeLiked
 import com.skullpluggery.casaamp.core.library.releaseSourceOf
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -61,12 +62,14 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.Artwork
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FittedText
 import com.skullpluggery.casaamp.ui.common.HeroNameFits
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.Loadable
+import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.PlayBlock
@@ -88,6 +91,8 @@ import com.skullpluggery.casaamp.ui.common.discStarts
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.playlistArtOf
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
+import com.skullpluggery.casaamp.ui.common.likeIcon
+import com.skullpluggery.casaamp.ui.common.likeLabel
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.previewTrackActions
@@ -101,6 +106,10 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.launch
 
 private val headerArtSize = 256.dp
+
+/* As tall as the pills beside it. */
+private val likeButtonSize = 40.dp
+private val likeIconSize = 20.dp
 
 /* The list runs on to the screen's right edge so a shelf's last card does; everything else stays in the frame. */
 private val inFrame = Modifier.padding(end = CasaSpace.edgeHorizontal)
@@ -141,6 +150,7 @@ data class ItemActions(
     val startMix: () -> Unit,
     val playTrack: (MediaItem) -> Unit,
     val openPage: (MediaItem) -> Unit,
+    val toggleLike: () -> Unit,
     val sort: (SortSection, SortOrder) -> Unit,
     val retry: () -> Unit,
     val track: TrackActions,
@@ -445,6 +455,17 @@ private fun Header(
                 if (hasEndlessMix(header.mediaType)) {
                     CasaPill(text = stringResource(R.string.action_endless_mix), onClick = actions.startMix, icon = Icons.Rounded.AllInclusive)
                 }
+                if (header.canBeLiked) {
+                    val liked = LocalLikes.current.isLiked(header)
+                    CasaIconButton(
+                        icon = likeIcon(liked),
+                        contentDescription = stringResource(likeLabel(liked)),
+                        onClick = actions.toggleLike,
+                        size = likeButtonSize,
+                        iconSize = likeIconSize,
+                        tint = if (liked) CasaTheme.colors.accent else null,
+                    )
+                }
             }
         }
     }
@@ -483,7 +504,7 @@ private fun SectionMessage(text: String, modifier: Modifier = Modifier, onRetry:
     }
 }
 
-private val previewActions = ItemActions({}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, previewTrackActions)
+private val previewActions = ItemActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, previewTrackActions)
 
 private val previewAlbum = previewItem(MediaType.ALBUM, "Quiet Hours", "The Example Band", year = 1983)
 

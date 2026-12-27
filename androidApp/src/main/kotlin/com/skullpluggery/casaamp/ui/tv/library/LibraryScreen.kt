@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
@@ -66,6 +68,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FocusMemory
@@ -81,6 +84,7 @@ import com.skullpluggery.casaamp.ui.common.SortControl
 import com.skullpluggery.casaamp.ui.common.TrackActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.bottomCut
+import com.skullpluggery.casaamp.ui.common.likeIcon
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewTrackActions
 import com.skullpluggery.casaamp.ui.common.previewTracks
@@ -107,6 +111,8 @@ private const val JUMP_FOCUS_FRAMES = 30
 private const val SKELETON_GRID_ROWS = 2
 private const val RELOADING_ALPHA = 0.4f
 private val tabsHeight = 56.dp
+private val likedOnlySize = 40.dp
+private val likedOnlyIconSize = 20.dp
 
 private val LibraryKind.label: Int
     @StringRes get() = when (this) {
@@ -137,6 +143,7 @@ fun LibraryScreen(
     onLoadMore: () -> Unit,
     onLoadBefore: () -> Unit,
     onSort: (SortOrder) -> Unit,
+    onLikedOnly: (Boolean) -> Unit,
     onJump: (String) -> Unit,
     onToTop: () -> Unit,
     onItem: (MediaItem) -> Unit,
@@ -179,6 +186,7 @@ fun LibraryScreen(
                 jumpedFrom = null
                 onSort(it)
             },
+            onLikedOnly = onLikedOnly,
             onJump = {
                 jumpedFrom = tab.load
                 onJump(it)
@@ -216,6 +224,7 @@ private fun LibraryTabs(
     onSelect: (LibraryKind) -> Unit,
     onOpen: (LibraryKind) -> Unit,
     onSort: (SortOrder) -> Unit,
+    onLikedOnly: (Boolean) -> Unit,
     onJump: (String) -> Unit,
     onChips: (Boolean) -> Unit,
     tabsFocus: FocusRequester,
@@ -246,8 +255,18 @@ private fun LibraryTabs(
         Row(
             modifier = Modifier.align(Alignment.CenterEnd).onFocusChanged { onChips(it.hasFocus) },
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             if (tab.letters.isNotEmpty()) JumpControl(letters = tab.letters, from = tab.from, onJump = onJump)
+            CasaIconButton(
+                icon = likeIcon(tab.likedOnly),
+                contentDescription = stringResource(R.string.library_liked_only),
+                onClick = { onLikedOnly(!tab.likedOnly) },
+                size = likedOnlySize,
+                iconSize = likedOnlyIconSize,
+                tint = if (tab.likedOnly) CasaTheme.colors.accent else null,
+                modifier = Modifier.semantics { selected = tab.likedOnly },
+            )
             SortControl(sort = SortChoice(tab.kind.sorts, tab.order), onChoose = onSort, modifier = Modifier.focusRequester(sortFocus).focusGroup())
         }
     }
@@ -277,7 +296,7 @@ private fun TabContent(
         page.failed -> ScreenMessage(stringResource(R.string.library_failed)) {
             CasaPill(text = stringResource(R.string.action_retry), onClick = onRetryFirstPage)
         }
-        page.endReached -> ScreenMessage(stringResource(tab.kind.empty))
+        page.endReached -> ScreenMessage(stringResource(if (tab.likedOnly) R.string.library_empty_liked else tab.kind.empty))
         tab.kind == LibraryKind.TRACKS -> SkeletonTrackRows(modifier = Modifier.padding(CasaSpace.control))
         else -> SkeletonGrid(if (tab.kind == LibraryKind.ARTISTS) CircleShape else CasaTheme.shapes.card)
     }
@@ -552,7 +571,7 @@ private fun previewTab(kind: LibraryKind, items: List<MediaItem>, loading: Boole
 private fun LibraryPreview(tab: LibraryTab) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onLoadBefore = {}, onSort = {}, onJump = {}, onToTop = {}, onItem = {}, trackActions = previewTrackActions)
+            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onLoadBefore = {}, onSort = {}, onLikedOnly = {}, onJump = {}, onToTop = {}, onItem = {}, trackActions = previewTrackActions)
         }
     }
 }

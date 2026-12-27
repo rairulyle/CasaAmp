@@ -15,7 +15,6 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
@@ -35,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.playback.SleepTimer
@@ -42,6 +42,9 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.overArtCurrent
+import com.skullpluggery.casaamp.ui.common.LocalLikes
+import com.skullpluggery.casaamp.ui.common.likeIcon
+import com.skullpluggery.casaamp.ui.common.likeLabel
 
 private val buttonSize = 52.dp
 private val iconSize = 26.dp
@@ -63,12 +66,11 @@ fun SideButtons(
     lyrics: LyricsShown?,
     sleepTimer: SleepTimer?,
     showQueue: Boolean,
-    showAudioPath: Boolean,
+    likeable: MediaItem?,
     speakerFocus: FocusRequester,
     queueFocus: FocusRequester,
-    pathFocus: FocusRequester,
     onOpenSpeakers: () -> Unit,
-    onOpenAudioPath: () -> Unit,
+    onToggleLike: (MediaItem) -> Unit,
     onCycleSleepTimer: () -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
@@ -131,13 +133,14 @@ fun SideButtons(
                 onClick = onCycleRepeat,
             )
         }
-        if (showAudioPath) {
+        if (likeable != null) {
+            val liked = LocalLikes.current.isLiked(likeable)
             SideButton(
-                icon = Icons.Rounded.Timeline,
-                label = stringResource(R.string.audio_path_title),
+                icon = likeIcon(liked),
+                label = stringResource(likeLabel(liked)),
+                active = liked,
                 labels = shown,
-                onClick = onOpenAudioPath,
-                modifier = Modifier.focusRequester(pathFocus),
+                onClick = { onToggleLike(likeable) },
             )
         }
         if (showQueue) {

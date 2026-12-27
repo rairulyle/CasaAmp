@@ -111,6 +111,22 @@ class StatisticsRepositoryTest {
         assertNull(repository.firstDay())
     }
 
+    @Test fun homeGetsTheAvailableArtistsOfTheLast30Days() = runTest {
+        reply("auth/me", """{"role":"user"}""")
+        reply(
+            "statistics/listening_time",
+            """[{"minutes":75.4,"item":${mapping("artist", "5", "The Example Band")}},{"minutes":9.0,"item":${mapping("artist", "6", "Gone Band", available = false)}}]""",
+        )
+        assertEquals(listOf("The Example Band"), repository().homeArtists().map { it.name })
+        assertEquals("""{"period":"month","timezone":"Europe/Amsterdam","group_by":"artist","limit":10}""", sent.toMap()["statistics/listening_time"])
+    }
+
+    @Test fun homeAsksNothingForAGuest() = runTest {
+        reply("auth/me", """{"role":"guest"}""")
+        assertEquals(emptyList(), repository().homeArtists())
+        assertEquals(listOf("auth/me"), sent.map { it.first })
+    }
+
     @Test fun theFirstDayIsTheFirstBucketOfAllTime() = runTest {
         history()
         assertEquals("2026-12-25", repository().firstDay())

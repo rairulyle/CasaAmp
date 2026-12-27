@@ -101,7 +101,7 @@ class AudioPathTest {
         val kitchen = path(stream(outputs = outputs), speaker = "kitchen", leader = "living")
         val delivered = kitchen.stages.filterIsInstance<PathStage.Delivery>().single().format
         assertEquals(FormatParts("MP3", lossless = false, sampleRate = 44100, bitRate = 320), delivered)
-        assertVerdict(PathVerdict.FAIR, kitchen, Reason.LossyDelivery(delivered))
+        assertVerdict(PathVerdict.FAIR, kitchen, Reason.LossyDelivery(delivered, PathVerdict.FAIR))
         val notListed = path(stream(outputs = outputs.take(1)), speaker = "kitchen", leader = "living")
         assertEquals(PathVerdict.BIT_PERFECT, notListed.verdict)
     }
@@ -255,7 +255,7 @@ class AudioPathTest {
         assertVerdict(
             PathVerdict.FAIR,
             path(stream(delivered = AudioFormat("aac", 44100, 16, bitRate = 256), outputQuality = AudioQuality.STANDARD, bitPerfect = false)),
-            Reason.LossyDelivery(FormatParts("AAC", lossless = false, sampleRate = 44100, bitRate = 256)),
+            Reason.LossyDelivery(FormatParts("AAC", lossless = false, sampleRate = 44100, bitRate = 256), PathVerdict.FAIR),
         )
     }
 
@@ -272,6 +272,42 @@ class AudioPathTest {
         val levelled = UNTOUCHED.copy(normalization = Normalization(NormalizationMode.FIXED_GAIN, appliedGainDb = 3.0))
         assertVerdict(PathVerdict.GOOD, path(stream(outputs = onlyOutput("FL"), queue = levelled)), Reason.ChannelRouting("FL"), Reason.Normalisation)
         assertVerdict(PathVerdict.EXCELLENT, path(stream(outputs = onlyOutput(null))), Reason.ServerUnconfirmed)
+    }
+
+    @Test fun aLossyDeliveryIsListedAndRatedByItsOwnQuality() {
+        fun mp3(rate: Int) = AudioFormat("mp3", 44100, 16, bitRate = rate)
+        fun delivered(rate: Int) = FormatParts("MP3", lossless = false, sampleRate = 44100, bitRate = rate)
+        fun to(source: AudioFormat, input: AudioQuality, delivered: AudioFormat, output: AudioQuality) =
+            path(stream(source, delivered, input, output, bitPerfect = false))
+        val wma = AudioFormat("wma", 44100, 16, codecType = "wmalossless")
+        assertVerdict(PathVerdict.FAIR, to(wma, AudioQuality.LOSSLESS, mp3(320), AudioQuality.STANDARD), Reason.LossyDelivery(delivered(320), PathVerdict.FAIR))
+        assertVerdict(PathVerdict.POOR, to(FLAC_16_44, AudioQuality.LOSSLESS, mp3(128), AudioQuality.LOW), Reason.LossyDelivery(delivered(128), PathVerdict.POOR))
+        assertVerdict(PathVerdict.POOR, to(FLAC_16_44, AudioQuality.LOSSLESS, mp3(128), AudioQuality.UNKNOWN), Reason.LossyDelivery(delivered(128), PathVerdict.POOR))
+
+        val aac = AudioFormat("aac", 44100, 16, bitRate = 256)
+        val source = Reason.LossySource(256, PathVerdict.FAIR)
+        assertVerdict(PathVerdict.FAIR, to(aac, AudioQuality.STANDARD, mp3(320), AudioQuality.STANDARD), source, Reason.LossyDelivery(delivered(320), PathVerdict.FAIR))
+        assertVerdict(PathVerdict.FAIR, to(aac, AudioQuality.STANDARD, aac, AudioQuality.STANDARD), source)
+        assertVerdict(
+            PathVerdict.POOR,
+            to(mp3(320), AudioQuality.STANDARD, mp3(128), AudioQuality.LOW),
+            Reason.LossyDelivery(delivered(128), PathVerdict.POOR),
+            Reason.LossySource(320, PathVerdict.FAIR),
+        )
+    }
+
+    @Test fun aTelephoneCodecIsLossyWhateverTheServerSays() {
+        listOf("alaw", "mulaw").forEach { codec ->
+            val path = path(stream(AudioFormat(codec, 44100, 16), FLAC_16_44, AudioQuality.LOSSLESS, bitPerfect = false))
+            assertVerdict(PathVerdict.POOR, path, Reason.LossySource(null, PathVerdict.POOR))
+            assertEquals(AudioQuality.LOW, path.sourceQuality)
+        }
+    }
+
+    @Test fun aBitRateInBitsPerSecondReadsAsKilobits() {
+        val path = path(stream(AudioFormat("mp3", 44100, 16, bitRate = 96_000), FLAC_16_44, AudioQuality.UNKNOWN, bitPerfect = false))
+        assertVerdict(PathVerdict.POOR, path, Reason.LossySource(96, PathVerdict.POOR))
+        assertEquals(9_999, partsOf(AudioFormat("mp3", 44100, 16, bitRate = 9_999))?.bitRate)
     }
 
     @Test fun whatLeavesTheSamplesAloneIsNoReason() {

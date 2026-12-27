@@ -89,6 +89,7 @@ class QualityLineTest {
         val line = qualityLineOf(stream(aac, inputQuality = AudioQuality.STANDARD), "living", "living", null, PROVIDERS)!!
         assertNull(line.tier)
         assertEquals(FormatParts("AAC", lossless = false, bitRate = 256), line.format)
+        assertNull(qualityLineOf(stream(AudioFormat("mulaw", 8000, 16), delivered = FLAC_16_44), "living", "living", null, PROVIDERS)!!.tier)
     }
 
     @Test fun onThisDeviceTheTierIsNeverHiResWithoutAHiResOutput() {

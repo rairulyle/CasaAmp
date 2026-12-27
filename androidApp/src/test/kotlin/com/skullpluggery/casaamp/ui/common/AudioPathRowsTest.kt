@@ -164,9 +164,9 @@ class AudioPathRowsTest {
         val words = mapOf(
             NotBitPerfectReason.LossySource(320, PathVerdict.FAIR) to "Lossy source (320\u00A0kbps)",
             NotBitPerfectReason.LossySource(null, PathVerdict.POOR) to "Lossy source",
-            NotBitPerfectReason.LossyDelivery(FormatParts("AAC", lossless = false, sampleRate = 44100, bitRate = 256)) to
+            NotBitPerfectReason.LossyDelivery(FormatParts("AAC", lossless = false, sampleRate = 44100, bitRate = 256), PathVerdict.FAIR) to
                 "Sent to the speaker in a lossy format (AAC · 44.1\u00A0kHz · 256\u00A0kbps)",
-            NotBitPerfectReason.LossyDelivery(null) to "Sent to the speaker in a lossy format",
+            NotBitPerfectReason.LossyDelivery(null, PathVerdict.FAIR) to "Sent to the speaker in a lossy format",
             NotBitPerfectReason.Resampled(96000, 48000) to "Resampled 96\u00A0kHz \u2192 48\u00A0kHz by Music Assistant",
             NotBitPerfectReason.ReducedDepth(24, 16) to "Bit depth reduced 24-bit \u2192 16-bit by Music Assistant",
             NotBitPerfectReason.ChannelsChanged(6, 2) to "Channels changed 6 \u2192 2 by Music Assistant",

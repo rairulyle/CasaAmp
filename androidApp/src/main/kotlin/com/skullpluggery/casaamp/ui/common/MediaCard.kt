@@ -105,12 +105,14 @@ fun MediaCard(
     val shape = shapeOf(item)
     val centred = item.mediaType == MediaType.ARTIST
     val playing = item.playsOnClick && isPlayingItem(item)
+    val focused = remember { mutableStateOf(false) }
     Column(modifier = modifier) {
         Surface(
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .onFocusChanged { focused.value = it.isFocused }
                 .reportsFocus(item),
             shape = ClickableSurfaceDefaults.shape(shape),
             colors = CasaFocus.colors(container = Color.Transparent),
@@ -121,13 +123,26 @@ fun MediaCard(
             if (item.playsOnClick) PlayGlyph(playing, modifier = Modifier.align(Alignment.BottomEnd).padding(CasaSpace.small))
         }
         Spacer(modifier = Modifier.height(CasaSpace.control))
-        CardText(item.name, CasaType.body, if (playing) CasaTheme.colors.accent else CasaTheme.colors.text, centred)
+        CardName(item.name, if (playing) CasaTheme.colors.accent else CasaTheme.colors.text, centred, focused)
         if (source == null) {
             CardText(secondLine ?: secondLineOf(item), CasaType.caption, CasaTheme.colors.textSecondary, centred)
         } else {
             CardLineWithSource(secondLine ?: secondLineOf(item), source)
         }
     }
+}
+
+/* Reads the focus itself, so moving along a shelf recomposes only names. */
+@Composable
+private fun CardName(name: String, color: Color, centred: Boolean, focused: State<Boolean>) {
+    MarqueeText(
+        text = name,
+        style = CasaType.body,
+        group = rememberMarqueeGroup(round = name.takeIf { focused.value }),
+        color = color,
+        textAlign = if (centred) TextAlign.Center else TextAlign.Start,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

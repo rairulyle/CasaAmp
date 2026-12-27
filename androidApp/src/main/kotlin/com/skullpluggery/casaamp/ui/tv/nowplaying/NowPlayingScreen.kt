@@ -64,7 +64,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -94,10 +93,12 @@ import com.skullpluggery.casaamp.theme.TextShade
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.FittedQualityMark
+import com.skullpluggery.casaamp.ui.common.FittedText
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
+import com.skullpluggery.casaamp.ui.common.TrackTitleFits
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.sharedWidths
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -427,12 +428,10 @@ private fun TrackView.Title(centred: Boolean = false) {
     val names = listOf(track.artist to track.artistPage, track.album to track.albumPage).filter { (name, _) -> name.isNotEmpty() }
     Layout(
         content = {
-            Text(
+            FittedText(
                 text = track.title,
-                style = CasaType.trackTitle,
+                fits = TrackTitleFits,
                 color = CasaTheme.colors.text,
-                maxLines = TITLE_MAX_LINES,
-                overflow = TextOverflow.Ellipsis,
                 textAlign = if (centred) TextAlign.Center else TextAlign.Start,
             )
             LinkSeparator(CasaType.rowTitle)

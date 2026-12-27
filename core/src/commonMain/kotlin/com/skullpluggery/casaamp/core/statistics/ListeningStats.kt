@@ -34,4 +34,10 @@ data class ListeningStats(
     val busiestDay: PlayBucket? get() = plays.maxByOrNull { it.plays }?.takeIf { period.daily && it.plays > 0 }
 }
 
-data class LibraryTotals(val artists: Int, val albums: Int, val tracks: Int, val playlists: Int)
+/* A total that could not be read is null. */
+data class LibraryTotals(val artists: Int?, val albums: Int?, val tracks: Int?, val playlists: Int?) {
+    val isComplete: Boolean get() = artists != null && albums != null && tracks != null && playlists != null
+
+    fun filledFrom(earlier: LibraryTotals?): LibraryTotals =
+        LibraryTotals(artists ?: earlier?.artists, albums ?: earlier?.albums, tracks ?: earlier?.tracks, playlists ?: earlier?.playlists)
+}

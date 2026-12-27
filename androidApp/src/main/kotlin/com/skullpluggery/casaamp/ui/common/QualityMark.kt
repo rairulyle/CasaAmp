@@ -50,11 +50,20 @@ fun QualityMark(
 /* A row shows its quality only under focus, so a list stays calm. */
 fun rowQualityShown(line: QualityLine?, focused: Boolean): Boolean = line != null && focused
 
-/* The fullest form of the mark that fits the width it is given; where not even the shortest fits, nothing. */
+/* The fullest form of the mark that fits the width it is given, down to the tier's glyph; where not even that fits, nothing. */
 @Composable
 fun FittedQualityMark(line: QualityLine, style: TextStyle, from: FormatLevel = FormatLevel.FULL) {
     val forms = qualityForms(line, from)
-    Layout(content = { forms.forEach { QualityMark(line, style = style, form = it) } }) { measurables, constraints ->
+    val content: @Composable () -> Unit = {
+        forms.forEach { QualityMark(line, style = style, form = it) }
+        line.tier?.let { tier ->
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+                QualityIcon(tier = tier, label = stringResource(tierLabel(tier)))
+                line.source?.let { SourceIcon(it, sourceIconSize(style), CasaTheme.colors.textSecondary) }
+            }
+        }
+    }
+    Layout(content) { measurables, constraints ->
         val natural = measurables.map { it.measure(Constraints(maxHeight = constraints.maxHeight)) }
         val room = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
         val chosen = chooseForm(natural.map { it.width }, free = room, room = room)?.let(natural::get)

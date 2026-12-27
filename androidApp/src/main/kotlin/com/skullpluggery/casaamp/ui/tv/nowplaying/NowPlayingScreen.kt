@@ -122,6 +122,9 @@ private val placeholderArtSize = 200.dp
 private val qualityLineHeight = 36.dp
 private val pausedIconSize = 28.dp
 
+/* A focused name's ring and growth stay clear of the title's descenders. */
+private val titleGap = CasaSpace.small / 2
+
 private val revealOnlyKeys = setOf(
     Key.DirectionUp,
     Key.DirectionDown,
@@ -468,9 +471,10 @@ private fun TrackView.Title(centred: Boolean = false) {
         val placed = links.zip(shares) { name, share -> name.measure(loose.copy(maxWidth = share)) }
         val lines = if (stacked) placed.map { listOf(it) } else listOf(if (placed.size == 2) listOf(placed[0], dot, placed[1]) else placed).filter { it.isNotEmpty() }
         val width = maxOf(title.width, lines.maxOfOrNull { line -> line.sumOf { it.width } - ringRoom } ?: 0).coerceAtMost(loose.maxWidth)
-        layout(width, title.height + lines.sumOf { line -> line.maxOf { it.height } }) {
+        val namesTop = title.height + titleGap.roundToPx()
+        layout(width, namesTop + lines.sumOf { line -> line.maxOf { it.height } }) {
             title.place(if (centred) (width - title.width) / 2 else 0, 0)
-            lines.fold(title.height) { y, line ->
+            lines.fold(namesTop) { y, line ->
                 val height = line.maxOf { it.height }
                 line.fold(if (centred) (width - line.sumOf { it.width }) / 2 else -ringRoom) { x, part ->
                     part.place(x, y + (height - part.height) / 2)

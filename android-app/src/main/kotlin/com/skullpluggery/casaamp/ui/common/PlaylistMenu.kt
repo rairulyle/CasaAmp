@@ -62,7 +62,7 @@ private fun Playlists(playlists: List<MediaItem>, onPick: (MediaItem) -> Unit) {
     val scrolling = with(LocalDensity.current) { remember(this) { ScrollOnlyAsNeeded(margin = ringRoom.toPx()) } }
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrolling) {
         LazyColumn(
-            modifier = Modifier.size(menuWidth, (MenuRowHeight * playlists.size + ringRoom * 2).coerceAtMost(menuMaxHeight)).ignoresPressFromBefore(),
+            modifier = Modifier.size(menuWidth, (LocalWindowLayout.current.menuRowHeight * playlists.size + ringRoom * 2).coerceAtMost(menuMaxHeight)).ignoresPressFromBefore(),
             contentPadding = PaddingValues(vertical = ringRoom),
         ) {
             itemsIndexed(playlists, key = { _, playlist -> playlist.uri }) { index, playlist ->

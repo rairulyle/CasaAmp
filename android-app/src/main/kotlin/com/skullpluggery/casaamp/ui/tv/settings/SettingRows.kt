@@ -44,7 +44,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.theme.Themes
@@ -53,10 +52,12 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
+import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FieldButtonIconSize
 import com.skullpluggery.casaamp.ui.common.FieldButtonSize
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -98,7 +99,8 @@ fun SettingRow(
     note: RowNote? = null,
     end: @Composable () -> Unit = {},
 ) {
-    Surface(
+    val lines = if (LocalWindowLayout.current.television) 1 else 3
+    CasaSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().heightIn(min = ExpandableRowHeight),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
@@ -113,13 +115,13 @@ fun SettingRow(
         ) {
             SettingIcon(icon)
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = label, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text = label, style = CasaType.body, maxLines = lines, overflow = TextOverflow.Ellipsis)
                 detail?.let {
                     Text(
                         text = it,
                         style = CasaType.caption,
                         color = CasaTheme.colors.textSecondary,
-                        maxLines = 1,
+                        maxLines = lines,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

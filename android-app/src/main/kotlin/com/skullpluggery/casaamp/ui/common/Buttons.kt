@@ -19,7 +19,6 @@ import androidx.tv.material3.ClickableSurfaceColors
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -43,7 +42,7 @@ fun CasaIconButton(
     iconModifier: Modifier = Modifier,
 ) {
     val repeats = repeatIntervalMillis?.let { Modifier.repeatingClick(rememberKeyThrottle(it), onClick) } ?: Modifier
-    Surface(
+    CasaSurface(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.then(repeats).size(size),
@@ -74,7 +73,7 @@ fun CasaPill(
     selected: Boolean? = null,
     colors: ClickableSurfaceColors? = null,
 ) {
-    Surface(
+    CasaSurface(
         onClick = onClick,
         modifier = if (selected == null) modifier else modifier.semantics { this.selected = selected },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),

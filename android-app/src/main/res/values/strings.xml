@@ -101,6 +101,8 @@
     <string name="stats_needs_newer_server">Listening stats need Music Assistant 2.11 or newer.</string>
     <string name="action_retry">Retry</string>
     <string name="action_shuffle">Shuffle</string>
+    <string name="panel_close">Close</string>
+    <string name="action_more">More</string>
     <string name="action_play_next">Play next</string>
     <string name="action_add_to_queue">Add to queue</string>
     <string name="action_endless_mix">Endless mix</string>
@@ -276,7 +278,7 @@
     <string name="settings_signed_in_as">Signed in as</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_sign_out_confirm">Sign out?</string>
-    <string name="settings_sign_out_confirm_help">Press OK again to sign out, or Back to stay signed in.</string>
+    <string name="settings_sign_out_confirm_help">Press again to sign out, or Back to stay signed in.</string>
     <string name="settings_signing_out">Signing out…</string>
     <string name="settings_colours">Colours</string>
     <string name="settings_look_current">Current choice</string>
@@ -293,7 +295,7 @@
     <string name="settings_address_different_server">That address is a different Music Assistant server. Sign out and sign in there instead.</string>
     <string name="settings_address_busy">Couldn\'t change the address right now. Try again.</string>
     <string name="settings_save">Save</string>
-    <string name="settings_not_saved">Not saved: “%1$s”. Press OK to go on editing it.</string>
+    <string name="settings_not_saved">Not saved: “%1$s”. Press to go on editing it.</string>
     <string name="settings_speaker_name">Speaker name</string>
     <string name="settings_speaker_name_help">Changing it reconnects this speaker, which stops music playing on it. A name set in Music Assistant still wins there.</string>
     <string name="settings_speaker_name_empty">Type a name.</string>

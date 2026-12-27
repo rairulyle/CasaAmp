@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
 import kotlin.math.abs
@@ -149,10 +150,13 @@ private fun LazyGridState.rowSpans(spans: Spans) {
 private fun AlignedScrolling(items: (Spans) -> Unit, key: Any, pinned: Boolean, content: @Composable (endRoom: (lastItem: Dp) -> Dp) -> Unit) {
     val room = with(LocalDensity.current) { ScrollRoom.toPx() }
     val spec = remember(key, room, pinned) { AlignedSpec(room, pinned, items) }
+    val layout = LocalWindowLayout.current
     BoxWithConstraints {
-        val viewport = maxHeight
+        /* Only focus moves by whole items: a list moved by a finger ends with its last one, clear of the system's bar. */
+        val viewport = if (layout.television) maxHeight else 0.dp
+        val least = if (layout.television) ScrollRoom else maxOf(ScrollRoom, layout.edges.bottom)
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
-            content { lastItem -> (viewport - ScrollRoom - lastItem).coerceAtLeast(ScrollRoom) }
+            content { lastItem -> (viewport - ScrollRoom - lastItem).coerceAtLeast(least) }
         }
     }
 }
@@ -192,13 +196,20 @@ fun LazyGridState.bottomCut(): Float {
 
 /* Fades out exactly the part of an item cut by the bottom edge, so a cut reads as "more below". Above the
    top item's room the previous item's last few pixels would show when items are spaced closer than that
-   room, so that strip is hidden. Nothing outside the list is drawn. */
-fun Modifier.scrollEdges(spacing: Dp, bottomCut: () -> Float): Modifier = fadingIntoBackground {
-    val hidden = (ScrollRoom - spacing).toPx().coerceAtLeast(0f)
-    clipRect(top = hidden) { this@fadingIntoBackground.drawContent() }
-    val height = bottomCut().coerceIn(0f, size.height)
-    fadeBand(size.height - height, size.height, topAlpha = 0f, bottomAlpha = 1f)
+   room, so that strip is hidden. Nothing outside the list is drawn. A list moved by a finger rests anywhere, so there
+   only its last strip fades. */
+@Composable
+fun Modifier.scrollEdges(spacing: Dp, bottomCut: () -> Float): Modifier {
+    val longestFade = if (LocalWindowLayout.current.television) Dp.Infinity else touchedFade
+    return fadingIntoBackground {
+        val hidden = (ScrollRoom - spacing).toPx().coerceAtLeast(0f)
+        clipRect(top = hidden) { this@fadingIntoBackground.drawContent() }
+        val height = bottomCut().coerceIn(0f, minOf(size.height, longestFade.toPx()))
+        fadeBand(size.height - height, size.height, topAlpha = 0f, bottomAlpha = 1f)
+    }
 }
+
+private val touchedFade = 48.dp
 
 private const val TO_TOP_MILLIS = 300
 private const val TO_TOP_ITEMS = 2

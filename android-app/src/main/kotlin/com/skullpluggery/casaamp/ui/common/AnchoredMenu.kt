@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
@@ -45,7 +48,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -71,7 +73,8 @@ val LocalMessageShown = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
 fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     val activity = LocalActivity.current
     val density = LocalDensity.current
-    val position = remember(density) { UnderAnchor(density, onCovers) }
+    val layout = LocalWindowLayout.current
+    val position = remember(density, layout) { UnderAnchor(density, layout.edges, onCovers) }
     val messageShown = LocalMessageShown.current
     val close by rememberUpdatedState(onClose)
     LaunchedEffect(messageShown) { messageShown.collect { close() } }
@@ -82,6 +85,7 @@ fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content:
                     .background(CasaTheme.colors.surface, CasaTheme.shapes.card)
                     .border(CasaSpace.hairline, CasaTheme.colors.outline, CasaTheme.shapes.card)
                     .padding(CasaSpace.small)
+                    .then(if (layout.television) Modifier else Modifier.heightIn(max = layout.height - layout.edges.top - layout.edges.bottom - CasaSpace.medium).verticalScroll(rememberScrollState()))
                     .width(IntrinsicSize.Max),
                 content = content,
             )
@@ -122,9 +126,9 @@ fun MenuChip(text: String, modifier: Modifier = Modifier, description: String = 
     }
 }
 
-private class UnderAnchor(density: Density, private val onCovers: (Boolean) -> Unit) : PopupPositionProvider {
+private class UnderAnchor(density: Density, edges: Edges, private val onCovers: (Boolean) -> Unit) : PopupPositionProvider {
     private val gap = with(density) { CasaSpace.small.roundToPx() }
-    private val margin = with(density) { IntOffset(CasaSpace.edgeHorizontal.roundToPx(), CasaSpace.edgeVertical.roundToPx()) }
+    private val margin = with(density) { IntOffset(maxOf(edges.start, edges.end).roundToPx(), maxOf(edges.top, edges.bottom).roundToPx()) }
 
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset =
         menuPosition(anchorBounds, windowSize, popupContentSize, gap, margin).also { onCovers(it.y < anchorBounds.bottom) }
@@ -139,16 +143,17 @@ internal fun menuPosition(anchor: IntRect, window: IntSize, menu: IntSize, gap: 
 
 @Composable
 fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, chosen: Boolean = false, icon: @Composable () -> Unit = {}) {
-    Surface(
+    val height = LocalWindowLayout.current.menuRowHeight
+    CasaSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(MenuRowHeight),
+        modifier = modifier.fillMaxWidth().height(height),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(container = if (chosen) CasaTheme.colors.fill else Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.card),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Row(
-            modifier = Modifier.height(MenuRowHeight).padding(start = CasaSpace.control, end = CasaSpace.large),
+            modifier = Modifier.height(height).padding(start = CasaSpace.control, end = CasaSpace.large),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ClickableSurfaceScale
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.theme.overArt
 import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.theme.overArtFocused
@@ -120,9 +122,10 @@ fun FocusRequester.tryRequestFocus(): Boolean = runCatching { requestFocus() }.g
 @Composable
 fun InitialFocusEffect(request: () -> Unit) {
     val window = LocalWindowInfo.current
+    val touch by rememberUpdatedState(byTouch())
     LaunchedEffect(Unit) {
         // Focus given before the window has focus is replaced by the default focus when it gets it.
         snapshotFlow { window.isWindowFocused }.first { it }
-        request()
+        if (!touch) request()
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -42,6 +43,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
@@ -77,6 +79,7 @@ import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val fieldMaxWidth = 704.dp
@@ -139,8 +142,11 @@ fun SearchScreen(
             fieldFocus.tryRequestFocus()
         }
     }
+    val window = LocalWindowInfo.current
     LaunchedEffect(request) {
         if (request == null) return@LaunchedEffect
+        // Focus given before the window has focus (a menu still closing) is replaced by the default focus when it gets it.
+        snapshotFlow { window.isWindowFocused }.first { it }
         onRequestTaken()
         focusField()
         when (request) {

@@ -41,10 +41,11 @@ private fun stream(
     dsp: DspDetails = DspDetails(DspState.DISABLED),
     channel: String? = null,
     chain: Boolean = true,
+    sourceQuality: AudioQuality = quality,
 ) = StreamDetails(
     provider = "qobuz--a",
     audioFormat = source,
-    audioProcessing = if (chain) AudioProcessing(AudioFidelity(quality, null), queue, listOf(OutputDetails(listOf("living"), dsp, delivered, AudioFidelity(quality, bitPerfect), channel))) else null,
+    audioProcessing = if (chain) AudioProcessing(AudioFidelity(sourceQuality, null), queue, listOf(OutputDetails(listOf("living"), dsp, delivered, AudioFidelity(quality, bitPerfect), channel))) else null,
 )
 
 private fun thisDevice(output: OutputFormat?, volume: Int = 100) = LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, volume, muted = false)
@@ -66,7 +67,7 @@ class AudioPathRowsTest {
     @Test fun anUntouchedLosslessStreamToAnotherSpeaker() {
         val sheet = sheet(stream())
         assertEquals("Bit-perfect", sheet.verdict)
-        assertEquals(lossless, sheet.source)
+        assertEquals(lossless, sheet.heard)
         assertEquals(emptyList(), sheet.changes)
         assertEquals(listOf("Source", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
         assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to lossless), sheet.facts("Source"))
@@ -74,10 +75,17 @@ class AudioPathRowsTest {
         assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "Quality" to lossless), sheet.facts("Delivery"))
     }
 
+    @Test fun theBadgeUnderTheVerdictIsWhatReachesTheSpeakerNotTheSource() {
+        val sheet = sheet(stream(FLAC_24_96, delivered = AudioFormat("flac", 48000, 16), quality = AudioQuality.LOSSLESS, bitPerfect = false, sourceQuality = AudioQuality.HI_RES))
+        assertEquals("Good", sheet.verdict)
+        assertEquals(lossless, sheet.heard)
+        assertEquals(hiRes, sheet.facts("Source")["Quality"])
+    }
+
     @Test fun withoutAChainTheHeadingSaysSoAndOnlyTheSourceIsListed() {
         val sheet = sheet(stream(chain = false))
         assertEquals("Not enough information", sheet.verdict)
-        assertNull(sheet.source)
+        assertNull(sheet.heard)
         assertEquals(emptyList(), sheet.changes)
         assertEquals(listOf("Source"), sheet.stages.map { it.heading })
     }
@@ -93,7 +101,7 @@ class AudioPathRowsTest {
         val dsp = DspDetails(DspState.ENABLED, outputGain = -2.0, filters = listOf(DspFilter(DspFilterType.PARAMETRIC_EQ)))
         val sheet = sheet(stream(FLAC_24_96, delivered = AudioFormat("flac", 48000, 24), quality = AudioQuality.HI_RES, bitPerfect = false, queue = queue, dsp = dsp, channel = "FL"))
         assertEquals("Good", sheet.verdict)
-        assertEquals(hiRes, sheet.source)
+        assertEquals(hiRes, sheet.heard)
         assertEquals(
             listOf("96 \u2192 48\u00A0kHz", "Left channel only", "DSP", "Speed 1.25×", "Ambient sound", "Normalisation", "Crossfade"),
             sheet.changes,
@@ -136,11 +144,11 @@ class AudioPathRowsTest {
 
     @Test fun lossyHasNoBadgeAndKeepsItsWord() {
         val poor = sheet(stream(AudioFormat("mp3", 44100, 16, bitRate = 128), delivered = FLAC_16_44, quality = AudioQuality.LOW, bitPerfect = false))
-        assertEquals("Poor" to lossy, poor.verdict to poor.source)
+        assertEquals("Poor" to lossy, poor.verdict to poor.heard)
         assertEquals(listOf("Lossy source · 128\u00A0kbps"), poor.changes)
         assertEquals(mapOf("Format" to "MP3 · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to lossy), poor.facts("Source"))
         val fair = sheet(stream(AudioFormat("ogg", 44100, 16, bitRate = 320), delivered = FLAC_16_44, quality = AudioQuality.STANDARD, bitPerfect = false))
-        assertEquals("Fair" to lossy, fair.verdict to fair.source)
+        assertEquals("Fair" to lossy, fair.verdict to fair.heard)
     }
 
     @Test fun everyReasonHasItsOwnWords() {

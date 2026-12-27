@@ -34,15 +34,21 @@ sealed interface PathFactRow {
 
 data class PathStageRows(val heading: String, val facts: List<PathFactRow>)
 
-data class PathSheet(val verdict: String, val source: QualityClass?, val changes: List<String>, val stages: List<PathStageRows>)
+data class PathSheet(val verdict: String, val heard: QualityClass?, val changes: List<String>, val stages: List<PathStageRows>)
 
 /* A stage says only what neither `changes` nor another stage says, and is left out when that is nothing. */
 fun pathSheetOf(path: AudioPath, s: Strings): PathSheet = PathSheet(
     verdict = s.get(path.verdict?.let(::verdictText) ?: R.string.audio_verdict_unknown),
-    source = path.verdict?.let { qualityClass(path.sourceQuality, s) },
+    heard = path.verdict?.let { qualityClass(heardQuality(path), s) },
     changes = path.reasons.map { reasonText(it, s) },
     stages = path.stages.map { stageRows(it, path, s) }.filter { it.facts.isNotEmpty() },
 )
+
+/* The badge under the verdict is the one now playing shows: what reaches the speaker, never better than the source. */
+private fun heardQuality(path: AudioPath): AudioQuality {
+    val delivered = path.stages.filterIsInstance<PathStage.Delivery>().firstOrNull()?.quality
+    return listOfNotNull(path.sourceQuality, delivered?.takeUnless { it == AudioQuality.UNKNOWN }).minBy { it.ordinal }
+}
 
 /* Music Assistant's AudioChannel. */
 private const val LEFT = "FL"

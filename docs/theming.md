@@ -1,29 +1,46 @@
 # Theming CasaAmp
 
-This guide is for someone who wants to add a theme to CasaAmp without reading the app's code first. It describes what a theme is, every choice a theme makes, the themes it defines (Dynamic and Vinyl offered, Glass defined but not offered for now), and the rules a theme must keep.
+This guide describes how CasaAmp gets its appearance, for someone who has not read the code. There are two parts to it:
+
+- **One theme for the whole app**: its colours, surfaces, backdrop and corner sizes. Today that is **Dynamic**, whose colours come from the artwork in view.
+- **A look for each part of the app**, chosen apart in Settings, Appearance, Look: Home, Now playing and Library. They all wear the one theme. Home and Library have one look, Dynamic; now playing has two, **Dynamic** (a large cover) and **Vinyl** (a record on a turntable).
+
+## Looks
+
+A look is an entry of `HomeLook`, `NowPlayingLook` or `LibraryLook` in `core/.../core/theme/Looks.kt`. The choice is stored on the device, not per account, in the preferences `home_look`, `now_playing_look` and `library_look` as the entry's name in lower case; a stored value the app does not know shows Dynamic. `NowPlayingScreen` and `NowPlayingArt` take the look as a parameter. Nothing branches on Home's or Library's look, as each has one.
+
+A single stored `theme` used to cover the whole app. `Preferences` splits it once: `vinyl` becomes the Vinyl look of now playing, anything else leaves every look Dynamic, and the old key is removed.
+
+- **Dynamic**: the large artwork fills the left of the screen at full height and fades into the backdrop to the right and the bottom. The title, details, progress bar and buttons sit over its lower part, and the lyrics take the right half. When there are no lyrics, or they are switched off, the artwork stands in the middle, fading away on both sides, with the details centred under it. A shade behind the title, as strong as the part of the artwork under it needs, keeps the secondary text at 4.5:1. Over an artwork backdrop the shade is black; over a tonal backdrop it has the backdrop's own colour at each height, so it melts into the gradient, and its strength is worked out against the lightest point of the gradient under the text.
+- **Vinyl**: a turntable drawn in code, seen from above and close by, filling the left half of a 16:9 screen from edge to edge: a plinth in the theme's surface tones, a platter, and a black record on it, larger than the screen is tall, so it runs off the left, top and bottom edges. The artwork is the record's label, with the title and artist lettered around it. The label and lettering turn once every five seconds while music plays (slower than a real record, which looked too fast on a TV). A tonearm with a counterweight, a headshell and a cartridge comes down from a round base at the top right of the plinth, with an armrest and a cue lever beside it; the rest of the plinth is bare. When music plays it swings onto the record, its stylus in the outer grooves, and creeps inward with the track in steps of a quarter of a degree, stopping short of the label; when it stops the arm returns to an armrest beside the platter (at once with "reduce effects"). In fractions of the screen's height, the record's diameter is 1.2, its centre is 0.16 from the left and 0.49 from the top, and the label is 0.526 of the record. The record, its label's size, the lettering, the arm and the plinth's finish are adapted from Mochy Music's turntable drawing (GPLv3, credited in the files and in `NOTICE`). The title, details, progress bar and buttons sit in the right half, with the lyrics between the title and the progress bar, smaller than in Dynamic and hidden while the buttons or a message show. Without lyrics the title moves to the middle of the column while the buttons are hidden.
+
+A change of look keeps the screen, the back stack, open panels and the loaded artwork. Focus stays where it was, with one exception: on now playing with the controls shown, the new arrangement replaces the old one, so focus moves to its play button. With a panel open, focus stays in the panel, and closing it returns focus to the button that opened it, in whichever arrangement is shown.
+
+### Add a look
+
+1. Add an entry to that part's enum in `Looks.kt`.
+2. The compiler then points at each `when` to complete: its words in `LookSetting.kt` (`words`, with a line saying how it differs, for the picker) and, for now playing, what `NowPlayingArt` draws. The arrangement around it is in `NowPlayingScreen`. Home's or Library's second look is where their screens start to take the look as a parameter.
+3. The row in Settings needs nothing: with one look it only shows its name, and with two or more it opens a list.
 
 ## What a theme is
 
-Glass is defined but not offered for now: `Themes.all` lists Dynamic and Vinyl, and a stored choice of Glass shows Dynamic. Its Settings description (`theme_glass_description`) is kept with it, so offering it again is one line in `Themes.all`.
+A theme is data. It is one `ThemeSpec` value in `core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/theme/Themes.kt`. It picks from what the app already knows how to draw: a palette, a surface style, a backdrop style and corner sizes. The app draws `Themes.dynamic`. A second theme, Glass, is defined and tested but not used for now.
 
-A theme is data. It is one `ThemeSpec` value in `core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/theme/Themes.kt`, listed in `Themes.all`. It names the theme and picks from what the app already knows how to draw: a palette, a surface style, a backdrop style, a now-playing style and corner sizes.
-
-The `theme` module (`theme/src/main/kotlin/com/skullpluggery/casaamp/theme/`) turns a spec into what Compose draws. Screens never ask which theme is active. They ask the theme for a colour, a shape, a surface, the backdrop or the artwork on now playing, and they branch on a spec's fields, never on its id.
-
-So a new theme is a new `ThemeSpec` and nothing else. It needs no change to a screen.
+The `theme` module (`theme/src/main/kotlin/com/skullpluggery/casaamp/theme/`) turns a spec into what Compose draws. Screens ask the theme for a colour, a shape, a surface or the backdrop, and never hold a colour of their own.
 
 ## How a theme is applied
 
 ```mermaid
 flowchart LR
-    spec["ThemeSpec<br/>(core, Themes.all)"] --> theme["CasaTheme<br/>(theme module)"]
+    spec["ThemeSpec<br/>(core, Themes.dynamic)"] --> theme["CasaTheme<br/>(theme module)"]
     art["Artwork in view<br/>(the focused item's while browsing,<br/>the item's own on its page,<br/>the playing track's elsewhere;<br/>one small load per change)"] --> theme
     effects["Reduce effects<br/>(the viewer's setting)"] --> theme
     theme --> colors["CasaTheme.colors<br/>roles + derived fills"]
     theme --> shapes["CasaTheme.shapes"]
     theme --> backdrop["ThemedBackdrop<br/>ARTWORK or TONAL"]
     theme --> surfaces["ThemedSurface<br/>GLASS or TONAL"]
-    theme --> nowplaying["NowPlayingArt<br/>COVER or VINYL"]
+    look["NowPlayingLook<br/>(the viewer's choice)"] --> nowplaying["NowPlayingArt<br/>cover or turntable"]
+    theme --> nowplaying
     colors --> screens["Screens"]
     shapes --> screens
     backdrop --> screens
@@ -33,18 +50,13 @@ flowchart LR
 
 `CasaTheme` wraps the whole app. It loads the artwork in view once per change at 80 px, off the main thread. On Home and Library that is the hero's, the item focus has rested on (see `docs/superpowers/specs/2026-12-15-tv-browse-layout.md`), and on Search the focused result's. The page of an album, artist or playlist uses that item's own. Everywhere else, while nothing is focused, and on the page of an item without artwork, it is the playing track's. That one load gives the soft image behind the screens, the brightness behind now playing's title, and, for a theme whose palette follows the artwork, that palette itself.
 
-The viewer chooses a theme in Settings, on the Theme row: OK opens the list of `Themes.all` in place, and choosing one applies it at once. The choice is stored as the theme's id in the preference `theme`. An id the app does not know, or no choice yet, draws the default theme, Dynamic, and Settings shows Dynamic as current. For scripted runs, debug builds can also set the id from a computer: `adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme dynamic` (see "Debug switches" in `docs/dev-server.md`). Changing the theme keeps the screen, the back stack, open panels and the loaded artwork. Focus stays where it was, with one exception: on now playing with the controls shown, a change between the cover and the record replaces the arrangement, so focus moves to the new arrangement's play button. With a panel open, focus stays in the panel, and closing it returns focus to the button that opened it, in whichever arrangement is shown.
-
 ## The fields of a theme
 
 | Field | Allowed values | What it changes on screen |
 |---|---|---|
-| `id` | lower-case text, unique in `Themes.all` | Nothing visible. It is what the app stores to remember the choice. |
-| `name` | text | The theme's name for people, on the Theme row in Settings and in its list of themes. |
 | `palette` | `ThemePalette.Fixed(colors)` or `ThemePalette.FromArtwork(fallbackSeed)` | Every colour role (see "Colour roles"). |
 | `surface` | `SurfaceStyle.GLASS`, `SurfaceStyle.TONAL` | Side panels, the top bar's compact player and the now-playing buttons, and the fill of every button, chip and placeholder. |
 | `backdrop` | `BackdropStyle.ARTWORK`, `BackdropStyle.TONAL` | What sits behind every signed-in screen. |
-| `nowPlaying` | `NowPlayingStyle.COVER`, `NowPlayingStyle.VINYL` | How the artwork is shown on now playing, and the arrangement that goes with it. |
 | `shapes` | `ThemeShapes(cardDp, artDp, panelDp)`, whole dp | How round things are. |
 
 ### Palette
@@ -72,11 +84,6 @@ The fills of buttons, chips, the text field, skeleton placeholders and the top b
 
 - **`ARTWORK`**: the artwork in view, softened on the CPU once per track and scaled up, under a left-to-right shade. It is darker while browsing than on now playing. It does not move: on the TV box every frame of a drifting backdrop took longer than a frame lasts. It crossfades over 600 ms when the artwork in view changes (with "reduce effects" it switches at once). With no artwork it is a neutral gradient of the palette.
 - **`TONAL`**: a vertical gradient from a dark tone in the accent's hue at the top (tone 16, chroma at most 24) to `background` at the bottom, so the music's colour reaches the whole screen. It never moves. It fades to the new gradient over 600 ms when the palette changes.
-
-### Now-playing style
-
-- **`COVER`**: the large artwork fills the left of the screen at full height and fades into the backdrop to the right and the bottom. The title, details, progress bar and buttons sit over its lower part, and the lyrics take the right half. When there are no lyrics, or they are switched off, the artwork stands in the middle, fading away on both sides, with the details centred under it. A shade behind the title, as strong as the part of the artwork under it needs, keeps the secondary text at 4.5:1. Over an artwork backdrop the shade is black; over a tonal backdrop it has the backdrop's own colour at each height, so it melts into the gradient, and its strength is worked out against the lightest point of the gradient under the text.
-- **`VINYL`**: a turntable drawn in code, seen from above and close by, filling the left half of a 16:9 screen from edge to edge: a plinth in the theme's surface tones, a platter, and a black record on it, larger than the screen is tall, so it runs off the left, top and bottom edges. The artwork is the record's label, with the title and artist lettered around it. The label and lettering turn once every five seconds while music plays (slower than a real record, which looked too fast on a TV). A tonearm with a counterweight, a headshell and a cartridge comes down from a round base at the top right of the plinth, with an armrest and a cue lever beside it; the rest of the plinth is bare. When music plays it swings onto the record, its stylus in the outer grooves, and creeps inward with the track in steps of a quarter of a degree, stopping short of the label; when it stops the arm returns to an armrest beside the platter (at once with "reduce effects"). In fractions of the screen's height, the record's diameter is 1.2, its centre is 0.16 from the left and 0.49 from the top, and the label is 0.526 of the record. The record, its label's size, the lettering, the arm and the plinth's finish are adapted from Mochy Music's turntable drawing (GPLv3, credited in the files and in `NOTICE`). The title, details, progress bar and buttons sit in the right half, with the lyrics between the title and the progress bar, smaller than in `COVER` and hidden while the buttons or a message show. Without lyrics the title moves to the middle of the column while the buttons are hidden.
 
 ### Shapes
 
@@ -127,9 +134,7 @@ The top of a tonal backdrop is the accent's hue at tone 16, its chroma capped at
 
 ## The themes
 
-### Glass (defined, not offered for now)
-
-It stays defined and tested, so it can be offered again.
+### Glass (defined, not used for now)
 
 ```kotlin
 private val dark = ThemeColors(
@@ -148,62 +153,46 @@ private val dark = ThemeColors(
 )
 
 val glass = ThemeSpec(
-    id = "glass",
-    name = "Glass",
     palette = ThemePalette.Fixed(dark),
     surface = SurfaceStyle.GLASS,
     backdrop = BackdropStyle.ARTWORK,
-    nowPlaying = NowPlayingStyle.COVER,
     shapes = ThemeShapes(cardDp = 8, artDp = 16, panelDp = 24),
 )
 ```
 
-Fixed dark colours, frosted glass over the artwork, and the cover melting into it. On its own background, `textTertiary` is 4.5:1 and `textSecondary` 9.7:1.
+Fixed dark colours and frosted glass over the artwork. On its own background, `textTertiary` is 4.5:1 and `textSecondary` 9.7:1.
 
-### Dynamic (the default)
+### Dynamic
 
 ```kotlin
 val dynamic = ThemeSpec(
-    id = "dynamic",
-    name = "Dynamic",
     palette = ThemePalette.FromArtwork(fallbackSeed = 0xFF6750A4.toInt()),
     surface = SurfaceStyle.TONAL,
     backdrop = BackdropStyle.TONAL,
-    nowPlaying = NowPlayingStyle.COVER,
     shapes = ThemeShapes(cardDp = 16, artDp = 28, panelDp = 28),
 )
 ```
 
 Android TV has no wallpaper colours to follow, so the palette follows the music, as a Material 3 tonal scheme built from the artwork: dark surfaces in the artwork's hue, solid tonal panels, filled tonal buttons, the artwork's primary colour for focus and "playing", a static gradient behind everything that starts dark in the artwork's hue at the top, and rounder corners. The fallback seed is Material 3's baseline purple. "Material You", a theme that follows the system's own colours, is not built yet.
 
-### Vinyl
+## Change or add a theme
 
-```kotlin
-val vinyl = dynamic.copy(id = "vinyl", name = "Vinyl", nowPlaying = NowPlayingStyle.VINYL)
-```
+1. Open `core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/theme/Themes.kt` and change `Themes.dynamic`, or write another `ThemeSpec` with one value for each field and give it to `CasaTheme` in `CasaAmpRoot`. There is no choice of theme in Settings, only of looks.
+2. With a fixed palette, write a `ThemeColors` and check its contrast (see "Contrast"). With `FromArtwork`, choose a fallback seed; the contrast of artwork palettes is already tested.
+3. Run `./gradlew :core:jvmTest :theme:testDebugUnitTest`.
+4. Look at it on the emulator: Home, an album page, now playing in both looks with the controls shown, a side panel, the top bar, and Home with an item under focus (the hero), over a very bright, a very dark and a missing artwork.
 
-Dynamic with the turning record on now playing. Everywhere else it looks exactly like Dynamic, and anything changed in Dynamic reaches it.
-
-## Add a theme
-
-1. Open `core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/theme/Themes.kt`.
-2. Write a `ThemeSpec` with a new lower-case `id`, a `name`, and one value for each field. To change one thing about an existing theme, start from it with `copy`, as Vinyl does.
-3. With a fixed palette, write a `ThemeColors` and check its contrast (see "Contrast"). With `FromArtwork`, choose a fallback seed; the contrast of artwork palettes is already tested.
-4. Add the spec to `Themes.all`. It then renders everywhere, and is listed in Settings, with no other change. Its line in that list shows only the name until a description is added in `themeDescription` (`androidApp/.../ui/tv/settings/ThemeSetting.kt`) and `strings.xml`.
-5. Run `./gradlew :core:jvmTest :theme:testDebugUnitTest`. `ThemesTest` checks that ids are unique and lower case and that fixed palettes keep the opaque roles opaque.
-6. Look at it on the emulator, choosing it in Settings (or with the debug switch, `--es theme <id>`): Home, an album page, now playing with the controls shown, a side panel, the top bar, and Home with an item under focus (the hero), over a very bright, a very dark and a missing artwork.
-
-Any combination of the field values works. The test `ThemeMappingTest.aFourthThemeNeedsOnlyASpec` maps a theme that combines a palette from the artwork with glass surfaces, the artwork backdrop and the record, and every role comes out set.
+Any combination of the field values works. The test `ThemeMappingTest.anotherThemeNeedsOnlyASpec` maps a theme that combines a palette from the artwork with glass surfaces and the artwork backdrop, and every role comes out set.
 
 ## What a theme cannot change
 
 These are app code, not theme choices, so that every theme stays usable from a sofa with a remote:
 
-- **Layouts.** Where things sit on each screen, and the two now-playing arrangements, belong to the screens. A theme picks between the arrangements; it cannot invent one.
+- **Layouts.** Where things sit on each screen belongs to the screens and to the look chosen for them (see "Looks").
 - **Type sizes and spacing** (`CasaType`, `CasaSpace`). They are sized for reading at TV distance.
 - **D-pad behaviour**: what is focusable, where focus goes, what each key does, how far a focused item grows (5%, 2% for wide rows) and the focus ring's width (3 dp).
 - **The quality badges.** The gold `HI-RES` and silver `LOSSLESS` badges (`theme/.../QualityBadge.kt`) keep fixed colours in every theme, drawn in code in CasaAmp's own shape; `QualityBadgeTest` checks the gold lettering on its fill, the gold fill and edge against every theme's fills and the brightest art, and that the silver lettering reads wherever secondary text does.
-- **New artwork presentations, surface styles or backdrops.** Adding a value to `SurfaceStyle`, `BackdropStyle` or `NowPlayingStyle` is code in the theme module, done once, which every theme can then use.
+- **New surface styles or backdrops.** Adding a value to `SurfaceStyle` or `BackdropStyle` is code in the theme module, done once, which every theme can then use.
 - **"Reduce effects".** It belongs to the viewer, not the theme: a person on a slow box turns it on, and it applies on top of any theme. It means no motion: the lyrics and the title do not ease, and the backdrop and the hero switch without a crossfade. Nothing is blurred live in any case.
 
 ## Contrast

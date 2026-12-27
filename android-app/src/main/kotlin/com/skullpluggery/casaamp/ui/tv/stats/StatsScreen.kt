@@ -4,11 +4,13 @@ import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -49,6 +52,7 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
@@ -81,7 +85,8 @@ private val skeletonValueWidth = 120.dp
 private val skeletonLabelWidth = 80.dp
 
 /* The list runs on to the screen's right edge so a shelf's last card does; everything else stays in the frame. */
-private val inFrame = Modifier.padding(start = CasaSpace.control, end = CasaSpace.edgeHorizontal + CasaSpace.control)
+private val inFrame: Modifier
+    @Composable get() = Modifier.padding(start = CasaSpace.control, end = LocalWindowLayout.current.edges.end + CasaSpace.control)
 
 private val StatsPeriod.label: Int
     @StringRes get() = when (this) {
@@ -107,7 +112,7 @@ fun StatsScreen(ui: StatsUi, baseUrl: String, onSelect: (StatsPeriod) -> Unit, o
         LazyColumn(
             state = state,
             modifier = Modifier
-                .bleedToEnd(CasaSpace.edgeHorizontal)
+                .bleedToEnd(LocalWindowLayout.current.edges.end)
                 .fillMaxSize()
                 .scrollEdges(CasaSpace.medium, state::bottomCut)
                 .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),
@@ -162,7 +167,12 @@ fun StatsScreen(ui: StatsUi, baseUrl: String, onSelect: (StatsPeriod) -> Unit, o
 @Composable
 private fun Periods(selected: StatsPeriod, selectedFocus: FocusRequester, onSelect: (StatsPeriod) -> Unit, modifier: Modifier) {
     Row(
-        modifier = modifier.fillMaxWidth().then(inFrame).focusRestorer(selectedFocus).focusGroup(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (LocalWindowLayout.current.compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+            .then(inFrame)
+            .focusRestorer(selectedFocus)
+            .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
         StatsPeriod.entries.forEach { period ->
@@ -185,7 +195,7 @@ private fun LazyListScope.listened(stats: ListeningStats, since: String?) {
                 stats.busiestDay?.let { Figure(dates.day(it.date), stringResource(R.string.stats_busiest_day, playsText(it.plays))) },
                 since?.let { Figure(dates.fullDay(it), stringResource(R.string.stats_since)) },
             ),
-            valueStyle = CasaType.screenTitle,
+            valueStyle = if (LocalWindowLayout.current.compact) CasaType.rowTitle else CasaType.screenTitle,
         )
     }
     item(key = CHART_KEY, contentType = CHART_KEY) {
@@ -203,11 +213,17 @@ private class Figure(val value: String, val label: String)
 
 @Composable
 private fun Figures(figures: List<Figure>, valueStyle: TextStyle) {
-    Row(modifier = inFrame.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CasaSpace.large)) {
-        figures.forEach { figure ->
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = figure.value, style = valueStyle, color = CasaTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(text = figure.label, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val perRow = if (LocalWindowLayout.current.compact) 2 else figures.size
+    Column(modifier = inFrame.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
+        figures.chunked(perRow).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.large)) {
+                row.forEach { figure ->
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = figure.value, style = valueStyle, color = CasaTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(text = figure.label, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                repeat(perRow - row.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
         }
     }

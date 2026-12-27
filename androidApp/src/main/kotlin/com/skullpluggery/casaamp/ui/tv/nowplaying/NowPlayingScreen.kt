@@ -414,7 +414,7 @@ private fun TrackView.VinylLayout() {
             Title()
             Quality(below = speakerFocus)
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                if (pane != null) Lyrics(pane, LyricsArrangement.UnderControls, Modifier.fillMaxSize().graphicsLayer { alpha = if (message == null) 1f else 0f })
+                if (pane != null) Lyrics(pane, LyricsArrangement.UnderControls, Modifier.fillMaxSize().padding(top = CasaSpace.medium).graphicsLayer { alpha = if (message == null) 1f else 0f })
                 Message(modifier = Modifier.align(Alignment.TopStart).padding(vertical = CasaSpace.medium))
                 sideButtons(
                     Modifier

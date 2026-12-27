@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.History
@@ -53,8 +54,11 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaTextField
+import com.skullpluggery.casaamp.ui.common.FieldButtonIconSize
+import com.skullpluggery.casaamp.ui.common.FieldButtonSize
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ReportScroll
@@ -230,7 +234,9 @@ private fun SearchField(
     onSearchNow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val clearable = query.text.isNotEmpty()
     val down = if (downBlocked) FocusRequester.Cancel else FocusRequester.Default
+    val button = Modifier.focusProperties { this.down = down }
     Row(
         modifier = modifier
             .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Up) fieldFocus.tryRequestFocus() } }
@@ -251,10 +257,23 @@ private fun SearchField(
                 .fillMaxWidth()
                 .focusProperties {
                     this.down = down
-                    right = if (voice.available) FocusRequester.Default else FocusRequester.Cancel
+                    right = if (voice.available || clearable) FocusRequester.Default else FocusRequester.Cancel
                 },
         )
-        VoiceButton(voice, contentDescription = stringResource(R.string.search_by_voice), fieldFocus = fieldFocus, modifier = Modifier.focusProperties { this.down = down })
+        VoiceButton(voice, contentDescription = stringResource(R.string.search_by_voice), fieldFocus = fieldFocus, modifier = button)
+        if (clearable) {
+            CasaIconButton(
+                icon = Icons.Rounded.Clear,
+                contentDescription = stringResource(R.string.search_clear_field),
+                onClick = {
+                    fieldFocus.tryRequestFocus()
+                    query.clearText()
+                },
+                size = FieldButtonSize,
+                iconSize = FieldButtonIconSize,
+                modifier = button,
+            )
+        }
     }
 }
 

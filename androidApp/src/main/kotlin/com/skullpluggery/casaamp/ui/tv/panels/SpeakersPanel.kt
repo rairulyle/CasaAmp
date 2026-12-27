@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Input
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
@@ -84,6 +83,7 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.ThisTvRow
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -426,11 +426,7 @@ private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron:
             tint = CasaTheme.colors.accent,
             modifier = Modifier.size(controlIconSize).alpha(if (entry.selected) 1f else 0f),
         )
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            modifier = Modifier.size(controlIconSize).alpha(if (showChevron) 1f else 0f),
-        )
+        RowChevron(visible = showChevron)
     }
 }
 

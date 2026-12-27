@@ -21,7 +21,6 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,10 +39,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
@@ -63,22 +60,23 @@ import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.PlayingMark
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowActions
+import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.RowText
 import com.skullpluggery.casaamp.ui.common.SourcePreviewFrame
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.pageActions
 import com.skullpluggery.casaamp.ui.common.previewSourceInstances
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlin.time.Duration.Companion.seconds
 
 private const val LOAD_MORE_AHEAD = 40
 private val clearConfirmWindow = 3.seconds
 private val artSize = 48.dp
-private val markerSize = 20.dp
 
 class QueueActions(
     val watch: (Boolean) -> Unit,
@@ -328,41 +326,22 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
         RowText(
             line = quality,
             focused = focused,
+            title = item.title,
+            details = item.subtitle,
             modifier = Modifier.weight(1f),
-            title = {
-                Text(
-                    text = item.title,
-                    style = CasaType.body,
-                    color = when (placement) {
-                        Placement.Current -> CasaTheme.colors.accent
-                        Placement.Played -> CasaTheme.colors.textSecondary
-                        Placement.Upcoming -> CasaTheme.colors.text
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            titleColor = when (placement) {
+                Placement.Current -> CasaTheme.colors.accent
+                Placement.Played -> CasaTheme.colors.textSecondary
+                Placement.Upcoming -> CasaTheme.colors.text
             },
-            details = item.subtitle.takeIf { it.isNotEmpty() }?.let { subtitle ->
-                {
-                    Text(
-                        text = subtitle,
-                        style = CasaType.caption,
-                        color = if (placement == Placement.Played) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            },
+            detailsColor = if (placement == Placement.Played) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
+            compact = true,
         )
-        if (placement == Placement.Current) {
-            Icon(
-                imageVector = Icons.Rounded.GraphicEq,
-                contentDescription = stringResource(R.string.queue_now_playing),
-                tint = CasaTheme.colors.accent,
-                modifier = Modifier.size(markerSize),
-            )
-        } else {
-            item.duration?.takeIf { it > 0 }?.let {
+        /* The narrow panel has room for one of them: the duration, or under focus the sign that Right opens actions. */
+        when {
+            placement == Placement.Current -> PlayingMark()
+            focused && placement == Placement.Upcoming -> RowChevron(visible = true)
+            else -> item.duration?.takeIf { it > 0 }?.let {
                 Text(text = formatTime(it.toDouble()), style = CasaType.caption, color = CasaTheme.colors.textTertiary)
             }
         }

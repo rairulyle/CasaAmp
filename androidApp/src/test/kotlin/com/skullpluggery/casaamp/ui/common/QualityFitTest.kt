@@ -49,22 +49,6 @@ class QualityFitTest {
         assertNull(chooseForm(emptyList(), free = 900, room = 900))
     }
 
-    @Test fun theDetailsLineFadesUnderTheMarkOnlyWhereItReachesIt() {
-        assertEquals(RowFade(details = 284), rowFade(titleWidth = 500, detailsWidth = 400, markStart = 300, markWidth = 120, gap = 16))
-        assertEquals(RowFade(), rowFade(titleWidth = 500, detailsWidth = 200, markStart = 300, markWidth = 120, gap = 16))
-        assertEquals(RowFade(), rowFade(titleWidth = 500, detailsWidth = 400, markStart = null, markWidth = 0, gap = 16))
-    }
-
-    @Test fun aRowWithoutDetailsFadesItsTitleUnderTheMark() {
-        assertEquals(RowFade(title = 284), rowFade(titleWidth = 500, detailsWidth = null, markStart = 300, markWidth = 120, gap = 16))
-        assertEquals(RowFade(), rowFade(titleWidth = 200, detailsWidth = null, markStart = 300, markWidth = 120, gap = 16))
-    }
-
-    @Test fun aMarkWithNothingToShowFadesNothing() {
-        assertEquals(RowFade(), rowFade(titleWidth = 500, detailsWidth = 400, markStart = 500, markWidth = 0, gap = 16))
-        assertEquals(RowFade(), rowFade(titleWidth = 500, detailsWidth = null, markStart = 500, markWidth = 0, gap = 16))
-    }
-
     @Test fun onlyTheFocusedRowShowsItsQuality() {
         assertEquals(true, rowQualityShown(hiRes, focused = true))
         assertEquals(false, rowQualityShown(hiRes, focused = false))

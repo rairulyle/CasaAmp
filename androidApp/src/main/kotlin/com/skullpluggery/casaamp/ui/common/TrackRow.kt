@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
@@ -130,15 +129,14 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
         RowText(
             line = quality,
             focused = focused,
+            title = track.name,
+            details = secondLine,
             modifier = Modifier.weight(1f),
-            title = { Text(text = track.name, style = CasaType.body, color = CasaTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            details = secondLine.takeIf { it.isNotEmpty() }?.let { line ->
-                { Text(text = line, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            },
         )
         if (track.duration > 0) {
             Text(text = formatTime(track.duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textTertiary)
         }
+        RowChevron(visible = focused)
     }
 }
 

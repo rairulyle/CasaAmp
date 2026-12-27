@@ -53,8 +53,6 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.playback.QueueList
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
-import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -404,9 +402,10 @@ private fun QueuePanelLoadingPreview() = QueuePanelPreview(queue = null)
 private fun QueuePanelFailedPreview() =
     QueuePanelPreview(QueueList(queueId = "living", items = emptyList(), total = 14, currentItemId = null, failed = true))
 
+@Preview(device = "id:tv_1080p")
 @Composable
-private fun QueueRowSourcesPreview(spec: ThemeSpec) {
-    SourcePreviewFrame(spec) {
+private fun QueueRowSourcesPreview() {
+    SourcePreviewFrame {
         Column(modifier = Modifier.width(panelPreviewWidth), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
             previewSourceInstances.forEachIndexed { index, instance ->
                 val item = previewItems[index].let { queued ->
@@ -426,11 +425,3 @@ private fun QueueRowSourcesPreview(spec: ThemeSpec) {
 
 private val panelPreviewWidth = 560.dp
 private val rowPreviewHeight = 72.dp
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun QueueRowSourcesDynamicPreview() = QueueRowSourcesPreview(Themes.dynamic)
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun QueueRowSourcesVinylPreview() = QueueRowSourcesPreview(Themes.vinyl)

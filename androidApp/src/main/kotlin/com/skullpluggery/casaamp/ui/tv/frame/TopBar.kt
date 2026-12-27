@@ -320,14 +320,5 @@ private fun TopBarLongSpeakerDynamicPreview() = TopBarPreview(Themes.dynamic, De
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarLongSpeakerVinylPreview() = TopBarPreview(Themes.vinyl, Destination.Library, previewNowPlaying, speaker = longSpeaker)
-
-@Preview(widthDp = 960)
-@Composable
 private fun TopBarNoSpeakerAvailableDynamicPreview() =
     TopBarPreview(Themes.dynamic, Destination.Library, previewNowPlaying, speaker = null, noSpeaker = R.string.mini_no_speaker_available)
-
-@Preview(widthDp = 960)
-@Composable
-private fun TopBarNoSpeakerAvailableVinylPreview() =
-    TopBarPreview(Themes.vinyl, Destination.Library, previewNowPlaying, speaker = null, noSpeaker = R.string.mini_no_speaker_available)

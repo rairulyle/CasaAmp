@@ -214,10 +214,6 @@ private fun AccountPickerDynamicPreview() = AccountPickerPreview(AccountsViewMod
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun AccountPickerVinylPreview() = AccountPickerPreview(AccountsViewModel.Ui(previewAccounts), Themes.vinyl)
-
-@Preview(device = "id:tv_1080p")
-@Composable
 private fun AccountPickerSeveralServersFailedPreview() = AccountPickerPreview(
     (previewAccounts + previewAccount("Marlo Quist", baseUrl = "https://other.example.com", signedIn = false))
         .let { AccountsViewModel.Ui(it, failure = AccountsViewModel.Failure(it[1].id, SignInError.UNREACHABLE)) },

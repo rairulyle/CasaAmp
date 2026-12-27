@@ -47,7 +47,6 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.ServerPickerState
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -217,8 +216,8 @@ private val previewLongName = DiscoveredServer(
 )
 
 @Composable
-private fun ServerPickerPreview(ui: ServerPickerState.Ui, spec: ThemeSpec = Themes.dynamic) {
-    CasaThemePreview(spec) {
+private fun ServerPickerPreview(ui: ServerPickerState.Ui) {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
                 ServerPicker(
@@ -243,11 +242,6 @@ private fun ServerPickerScanningPreview() = ServerPickerPreview(ServerPickerStat
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun ServerPickerFoundPreview() = ServerPickerPreview(ServerPickerState.Ui(servers = previewServers, searched = true))
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun ServerPickerFoundVinylPreview() =
-    ServerPickerPreview(ServerPickerState.Ui(servers = previewServers, searched = true), Themes.vinyl)
 
 @Preview(device = "id:tv_1080p")
 @Composable

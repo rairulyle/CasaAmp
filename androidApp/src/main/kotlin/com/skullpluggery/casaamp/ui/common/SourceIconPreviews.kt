@@ -31,7 +31,6 @@ import com.skullpluggery.casaamp.core.providers.ProviderIconRef
 import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.providers.ProviderSource
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -92,8 +91,8 @@ internal fun PreviewProviderIcons(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun SourcePreviewFrame(spec: ThemeSpec, content: @Composable () -> Unit) {
-    CasaThemePreview(spec) {
+internal fun SourcePreviewFrame(content: @Composable () -> Unit) {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             PreviewProviderIcons {
                 Box(modifier = Modifier.background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) { content() }
@@ -106,9 +105,10 @@ private val previewFormat = FormatParts("FLAC", lossless = true, bitDepth = 24, 
 
 private fun previewLine(source: ProviderSource) = QualityLine(QualityTier.HI_RES, previewFormat, source)
 
+@Preview(device = "id:tv_1080p")
 @Composable
-private fun SourceIconsPreview(spec: ThemeSpec) {
-    SourcePreviewFrame(spec) {
+private fun SourceIconsPreview() {
+    SourcePreviewFrame {
         Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.large)) {
             previewSources.forEach { source ->
                 val line = previewLine(source)
@@ -147,11 +147,3 @@ private fun SourceIconsPreview(spec: ThemeSpec) {
         }
     }
 }
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun SourceIconsDynamicPreview() = SourceIconsPreview(Themes.dynamic)
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun SourceIconsVinylPreview() = SourceIconsPreview(Themes.vinyl)

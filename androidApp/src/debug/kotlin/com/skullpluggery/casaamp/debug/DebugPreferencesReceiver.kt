@@ -6,19 +6,20 @@ import android.content.Intent
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.server.ServerSource
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 
-// adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es theme vinyl (docs/dev-server.md)
+// adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es now_playing_look vinyl (docs/dev-server.md)
 class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
     private val preferences: Preferences by inject()
     private val speaker: SelectedSpeaker by inject()
 
     override fun onReceive(context: Context, intent: Intent) {
-        intent.getStringExtra("theme")?.let(preferences::setTheme)
+        intent.getStringExtra("now_playing_look")?.let { name -> preferences.setNowPlayingLook(NowPlayingLook.valueOf(name.uppercase())) }
         if (intent.hasExtra("reduce_effects")) preferences.setReduceEffects(intent.getBooleanExtra("reduce_effects", false))
         if (intent.hasExtra("show_lyrics")) preferences.setShowLyrics(intent.getBooleanExtra("show_lyrics", true))
         if (intent.hasExtra("match_output")) preferences.setMatchOutput(intent.getBooleanExtra("match_output", true))

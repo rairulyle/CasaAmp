@@ -3,7 +3,9 @@ package com.skullpluggery.casaamp.ui.tv.settings
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.SessionState
-import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.core.theme.HomeLook
+import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.EnglishStrings
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
 import kotlin.test.Test
@@ -19,8 +21,9 @@ class SettingsSummaryTest {
         servers = ServerPickerState.Ui(),
         speakerName = "Den",
         speakerCannotConnect = false,
-        themes = Themes.all,
-        theme = Themes.dynamic.id,
+        homeLook = HomeLook.DYNAMIC,
+        nowPlayingLook = NowPlayingLook.DYNAMIC,
+        libraryLook = LibraryLook.DYNAMIC,
         openNowPlayingOnPlay = true,
         showNowPlayingWhenIdle = false,
         showLyrics = true,
@@ -43,9 +46,10 @@ class SettingsSummaryTest {
     }
 
     @Test
-    fun appearanceNamesTheThemeAndReducedEffects() {
+    fun appearanceNamesTheLooksAndReducedEffects() {
         assertEquals("Dynamic", SettingsCategory.Appearance.says(values))
-        assertEquals("Vinyl · Effects reduced", SettingsCategory.Appearance.says(values.copy(theme = Themes.vinyl.id, reduceEffects = true)))
+        assertEquals("Dynamic · Vinyl player", SettingsCategory.Appearance.says(values.copy(nowPlayingLook = NowPlayingLook.VINYL)))
+        assertEquals("Dynamic · Effects reduced", SettingsCategory.Appearance.says(values.copy(reduceEffects = true)))
     }
 
     @Test

@@ -2,14 +2,30 @@ package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.statistics.StatsPeriod
-import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.core.theme.HomeLook
+import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-private const val THEME_KEY = "theme"
+private const val OLD_THEME_KEY = "theme"
+private const val NOW_PLAYING_LOOK_KEY = "now_playing_look"
+
+private val Enum<*>.stored: String get() = name.lowercase()
+
+/* One theme used to be chosen for the whole app. Only Vinyl differed from the rest, and only on now playing. */
+private fun Settings.splitOldTheme() {
+    val theme = getStringOrNull(OLD_THEME_KEY) ?: return
+    if (theme == "vinyl") putString(NOW_PLAYING_LOOK_KEY, NowPlayingLook.VINYL.stored)
+    remove(OLD_THEME_KEY)
+}
 
 class Preferences(private val settings: Settings) {
+    init {
+        settings.splitOldTheme()
+    }
+
     private inner class Flag(private val key: String, default: Boolean) {
         private val state = MutableStateFlow(settings.getBoolean(key, default))
         val value: StateFlow<Boolean> = state.asStateFlow()
@@ -20,6 +36,17 @@ class Preferences(private val settings: Settings) {
         }
     }
 
+    /* A stored value this version does not know shows the default, and is kept until something is chosen. */
+    private inner class Choice<T : Enum<T>>(private val key: String, entries: List<T>, default: T) {
+        private val state = MutableStateFlow(settings.getStringOrNull(key).let { stored -> entries.firstOrNull { it.stored == stored } } ?: default)
+        val value: StateFlow<T> = state.asStateFlow()
+
+        fun set(choice: T) {
+            settings.putString(key, choice.stored)
+            state.value = choice
+        }
+    }
+
     private val lyrics = Flag("show_lyrics", default = true)
     private val effects = Flag("reduce_effects", default = false)
     private val matchOutputFlag = Flag("match_output", default = true)
@@ -27,21 +54,19 @@ class Preferences(private val settings: Settings) {
     private val nowPlayingWhenIdle = Flag("now_playing_when_idle", default = true)
     private val signInOnStart = Flag("auto_sign_in", default = true)
 
-    private val chosenTheme = MutableStateFlow(settings.getString(THEME_KEY, Themes.default.id))
+    private val home = Choice("home_look", HomeLook.entries, HomeLook.DYNAMIC)
+    private val nowPlaying = Choice(NOW_PLAYING_LOOK_KEY, NowPlayingLook.entries, NowPlayingLook.DYNAMIC)
+    private val library = Choice("library_look", LibraryLook.entries, LibraryLook.DYNAMIC)
 
-    /* Stored as chosen: an id this version does not know falls back in `Themes.byId`, and is kept. */
-    val theme: StateFlow<String> = chosenTheme.asStateFlow()
+    val homeLook: StateFlow<HomeLook> = home.value
+    val nowPlayingLook: StateFlow<NowPlayingLook> = nowPlaying.value
+    val libraryLook: StateFlow<LibraryLook> = library.value
     val showLyrics: StateFlow<Boolean> = lyrics.value
     val reduceEffects: StateFlow<Boolean> = effects.value
     val matchOutput: StateFlow<Boolean> = matchOutputFlag.value
     val openNowPlayingOnPlay: StateFlow<Boolean> = openOnPlay.value
     val showNowPlayingWhenIdle: StateFlow<Boolean> = nowPlayingWhenIdle.value
     val autoSignIn: StateFlow<Boolean> = signInOnStart.value
-
-    fun setTheme(id: String) {
-        settings.putString(THEME_KEY, id)
-        chosenTheme.value = id
-    }
 
     val accounts = AccountPreferences(settings)
 
@@ -50,6 +75,9 @@ class Preferences(private val settings: Settings) {
 
     fun setStatsPeriod(accountId: String, period: StatsPeriod) = accounts.update(accountId) { it.copy(statsPeriod = period.key) }
 
+    fun setHomeLook(look: HomeLook) = home.set(look)
+    fun setNowPlayingLook(look: NowPlayingLook) = nowPlaying.set(look)
+    fun setLibraryLook(look: LibraryLook) = library.set(look)
     fun setShowLyrics(on: Boolean) = lyrics.set(on)
     fun setReduceEffects(on: Boolean) = effects.set(on)
     fun setMatchOutput(on: Boolean) = matchOutputFlag.set(on)

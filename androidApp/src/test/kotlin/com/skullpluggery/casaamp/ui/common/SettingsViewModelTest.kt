@@ -6,7 +6,7 @@ import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
-import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,36 +50,12 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun showsTheStoredTheme() = runTest(dispatcher) {
-        preferences.setTheme("vinyl")
-        assertEquals("vinyl", viewModel().theme.value)
-    }
-
-    @Test
-    fun choosingAThemeStoresItAndUpdatesTheState() = runTest(dispatcher) {
+    fun choosingALookStoresItAndUpdatesTheState() = runTest(dispatcher) {
         val viewModel = viewModel()
-        viewModel.chooseTheme("dynamic")
-        runCurrent()
-        assertEquals("dynamic", viewModel.theme.value)
-        assertEquals("dynamic", preferences.theme.value)
-        assertEquals("dynamic", Preferences(settings).theme.value)
-    }
-
-    @Test
-    fun anUnknownStoredThemeShowsTheDefault() = runTest(dispatcher) {
-        preferences.setTheme("sepia")
-        assertEquals(Themes.default.id, viewModel().theme.value)
-    }
-
-    @Test
-    fun listsOnlyDynamicAndVinyl() = runTest(dispatcher) {
-        assertEquals(listOf("dynamic", "vinyl"), viewModel().themes.map { it.id })
-    }
-
-    @Test
-    fun aStoredGlassShowsDynamic() = runTest(dispatcher) {
-        preferences.setTheme("glass")
-        assertEquals("dynamic", viewModel().theme.value)
+        assertEquals(NowPlayingLook.DYNAMIC, viewModel.nowPlayingLook.value)
+        viewModel.setNowPlayingLook(NowPlayingLook.VINYL)
+        assertEquals(NowPlayingLook.VINYL, viewModel.nowPlayingLook.value)
+        assertEquals(NowPlayingLook.VINYL, Preferences(settings).nowPlayingLook.value)
     }
 
     @Test

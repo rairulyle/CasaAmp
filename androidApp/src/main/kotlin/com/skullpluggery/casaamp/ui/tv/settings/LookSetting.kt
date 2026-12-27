@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -36,7 +37,9 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
+import com.skullpluggery.casaamp.core.theme.HomeLook
+import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -49,56 +52,74 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val iconSize = 24.dp
 
-private val themeDescriptions = mapOf(
-    Themes.glass.id to R.string.theme_glass_description,
-    Themes.vinyl.id to R.string.theme_vinyl_description,
-    Themes.dynamic.id to R.string.theme_dynamic_description,
-)
+/* What a look is called and, where there is more than one to choose from, how it differs. */
+internal class LookWords(@StringRes val name: Int, @StringRes val description: Int? = null)
 
-@StringRes
-internal fun themeDescription(id: String): Int? = themeDescriptions[id]
+internal val HomeLook.words: LookWords
+    get() = when (this) {
+        HomeLook.DYNAMIC -> LookWords(R.string.look_dynamic)
+    }
 
+internal val NowPlayingLook.words: LookWords
+    get() = when (this) {
+        NowPlayingLook.DYNAMIC -> LookWords(R.string.look_dynamic, R.string.look_now_playing_dynamic_description)
+        NowPlayingLook.VINYL -> LookWords(R.string.look_vinyl, R.string.look_now_playing_vinyl_description)
+    }
+
+internal val LibraryLook.words: LookWords
+    get() = when (this) {
+        LibraryLook.DYNAMIC -> LookWords(R.string.look_dynamic)
+    }
+
+/* With a single look there is nothing to open: the row then only shows it, as Version does. */
 @Composable
-fun ThemeSetting(
-    themes: List<ThemeSpec>,
-    current: String,
-    onChoose: (String) -> Unit,
-    open: Boolean,
-    onOpenChange: (Boolean) -> Unit,
+internal fun <T : Any> LookSetting(
+    icon: ImageVector,
+    label: String,
+    looks: List<T>,
+    current: T,
+    words: (T) -> LookWords,
+    onChoose: (T) -> Unit,
     modifier: Modifier = Modifier,
+    initiallyOpen: Boolean = false,
 ) {
+    if (looks.size == 1) {
+        SettingRow(icon = icon, label = label, detail = stringResource(words(current).name), onClick = {}, modifier = modifier)
+        return
+    }
+    var open by remember { mutableStateOf(initiallyOpen) }
     val rowFocus = remember { FocusRequester() }
-    val choiceFocus = remember(themes) { themes.associate { it.id to FocusRequester() } }
+    val choiceFocus = remember(looks) { looks.associateWith { FocusRequester() } }
     var hadFocus by remember { mutableStateOf(false) }
     LaunchedEffect(open) { if (open) choiceFocus[current]?.tryRequestFocus() }
     BackHandler(enabled = open) {
         rowFocus.tryRequestFocus()
-        onOpenChange(false)
+        open = false
     }
     Column(
         modifier = modifier
             .onFocusChanged {
-                if (closesOnFocusChange(hadFocus, it.hasFocus)) onOpenChange(false)
+                if (closesOnFocusChange(hadFocus, it.hasFocus)) open = false
                 hadFocus = it.hasFocus
             }
             .focusGroup(),
     ) {
         SettingRow(
-            icon = Setting.Theme.icon,
-            label = stringResource(R.string.settings_theme),
-            detail = Themes.byId(current).name,
-            onClick = { onOpenChange(!open) },
+            icon = icon,
+            label = label,
+            detail = stringResource(words(current).name),
+            onClick = { open = !open },
             modifier = Modifier.focusRequester(rowFocus),
             end = { OpensInPlace(open) },
         )
         if (open) {
             Column(modifier = Modifier.padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-                themes.forEach { theme ->
-                    ThemeChoice(
-                        theme = theme,
-                        current = theme.id == current,
-                        onClick = { onChoose(theme.id) },
-                        focus = choiceFocus.getValue(theme.id),
+                looks.forEach { look ->
+                    LookOption(
+                        words = words(look),
+                        current = look == current,
+                        onClick = { onChoose(look) },
+                        focus = choiceFocus.getValue(look),
                     )
                 }
             }
@@ -107,7 +128,7 @@ fun ThemeSetting(
 }
 
 @Composable
-private fun ThemeChoice(theme: ThemeSpec, current: Boolean, onClick: () -> Unit, focus: FocusRequester) {
+private fun LookOption(words: LookWords, current: Boolean, onClick: () -> Unit, focus: FocusRequester) {
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
@@ -123,8 +144,8 @@ private fun ThemeChoice(theme: ThemeSpec, current: Boolean, onClick: () -> Unit,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = theme.name, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                themeDescription(theme.id)?.let {
+                Text(text = stringResource(words.name), style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                words.description?.let {
                     Text(
                         text = stringResource(it),
                         style = CasaType.caption,
@@ -136,7 +157,7 @@ private fun ThemeChoice(theme: ThemeSpec, current: Boolean, onClick: () -> Unit,
             }
             Icon(
                 imageVector = Icons.Rounded.Check,
-                contentDescription = if (current) stringResource(R.string.settings_theme_current) else null,
+                contentDescription = if (current) stringResource(R.string.settings_look_current) else null,
                 tint = if (focused) CasaTheme.colors.text else CasaTheme.colors.accent,
                 modifier = Modifier.size(iconSize).alpha(if (current) 1f else 0f),
             )
@@ -145,12 +166,20 @@ private fun ThemeChoice(theme: ThemeSpec, current: Boolean, onClick: () -> Unit,
 }
 
 @Composable
-private fun ThemeSettingPreview(spec: ThemeSpec, open: Boolean) {
-    CasaThemePreview(spec) {
+private fun LookSettingPreview(current: NowPlayingLook, open: Boolean) {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
                 SettingRowGroup(modifier = Modifier.width(previewWidth)) {
-                    ThemeSetting(themes = Themes.all, current = spec.id, onChoose = {}, open = open, onOpenChange = {})
+                    LookSetting(
+                        icon = Setting.NowPlayingLook.icon,
+                        label = stringResource(Setting.NowPlayingLook.label),
+                        looks = NowPlayingLook.entries,
+                        current = current,
+                        words = { it.words },
+                        onChoose = {},
+                        initiallyOpen = open,
+                    )
                 }
             }
         }
@@ -161,12 +190,8 @@ private val previewWidth = 536.dp
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ThemeSettingClosedPreview() = ThemeSettingPreview(Themes.dynamic, open = false)
+private fun LookSettingClosedPreview() = LookSettingPreview(NowPlayingLook.DYNAMIC, open = false)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ThemeSettingOpenVinylPreview() = ThemeSettingPreview(Themes.vinyl, open = true)
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun ThemeSettingOpenDynamicPreview() = ThemeSettingPreview(Themes.dynamic, open = true)
+private fun LookSettingOpenPreview() = LookSettingPreview(NowPlayingLook.VINYL, open = true)

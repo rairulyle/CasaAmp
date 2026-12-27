@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.reconnectDelay
 import com.skullpluggery.casaamp.core.library.SourceOption
+import com.skullpluggery.casaamp.core.library.librarySource
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -55,6 +56,7 @@ data class ProviderNames(
     private val iconVariants: Map<String, Set<ProviderIconVariant>> = emptyMap(),
     private val serverId: String = "",
     private val music: Set<String> = emptySet(),
+    private val searchable: Set<String> = emptySet(),
 ) {
     fun nameOf(instanceOrDomain: String): String? = byInstance[instanceOrDomain] ?: byDomain[instanceOrDomain]
 
@@ -72,6 +74,8 @@ data class ProviderNames(
 
     fun musicSources(): List<SourceOption> = sourcesOf(music)
 
+    fun searchSources(): List<SourceOption> = listOf(librarySource) + sourcesOf(searchable)
+
     internal fun isNonStreaming(instanceId: String): Boolean = instanceId in nonStreaming
 
     /* Before the list is read, every provider may be asked; the server answers an empty list for one that cannot. */
@@ -84,6 +88,7 @@ data class ProviderNames(
 
 private const val MUSIC = "music"
 private const val ARTIST_ALBUMS = "artist_albums"
+private const val SEARCH = "search"
 
 /* nonStreaming is the server's own "non_streaming_providers" (mass.py), which ranks their mappings one point higher. */
 private fun namesOf(providers: List<ProviderInstance>, manifests: List<ProviderManifest>, serverId: String): ProviderNames {
@@ -97,6 +102,7 @@ private fun namesOf(providers: List<ProviderInstance>, manifests: List<ProviderM
         iconVariants = manifests.associate { manifest -> manifest.domain to manifest.iconImages.mapNotNull(ProviderIconVariant::fromWire).toSet() },
         serverId = serverId,
         music = providers.filter { it.type == MUSIC }.map { it.instanceId }.toSet(),
+        searchable = providers.filter { it.type == MUSIC && SEARCH in it.supportedFeatures }.map { it.instanceId }.toSet(),
     )
 }
 

@@ -103,6 +103,9 @@ private val searchedTypes = listOf("artist", "album", "track", "playlist", "radi
    playlists are keyed by position, since a playlist can hold a track twice. */
 private fun List<MediaItem>.distinctUris() = distinctBy { it.uri }
 
+private fun MediaItem.isFrom(source: SourceOption): Boolean =
+    source.provider == null || provider != LIBRARY || providerMappings.any { it.providerInstance in source.instances }
+
 private fun typePath(mediaType: MediaType): String? = when (mediaType) {
     MediaType.ARTIST -> LibraryKind.ARTISTS.path
     MediaType.ALBUM -> LibraryKind.ALBUMS.path
@@ -219,16 +222,19 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         return decoded { decodeList(reply) }
     }
 
-    suspend fun search(query: String, limit: Int = 10): SearchResults {
+    /* 2.10 leaves what the library has out of a search of one service, so the library is always asked too, and what it has
+       from elsewhere is dropped here. The two take turns in the reply, so twice the limit has enough of the service. */
+    suspend fun search(query: String, source: SourceOption? = null, limit: Int = 10): SearchResults {
         val reply = client.call(
             "music/search",
             buildJsonObject {
                 put("search_query", query)
-                put("limit", limit)
+                put("limit", if (source?.provider == null) limit else 2 * limit)
                 putJsonArray("media_types") { searchedTypes.forEach(::add) }
+                if (source != null) putJsonArray("providers") { setOf(LIBRARY, source.key).forEach(::add) }
             },
         ) as? JsonObject
-        fun group(key: String) = decodeList<MediaItem>(reply?.get(key)).distinctUris()
+        fun group(key: String) = decodeList<MediaItem>(reply?.get(key)).distinctUris().filter { source == null || it.isFrom(source) }.take(limit)
         return decoded { SearchResults(group("artists"), group("albums"), group("tracks"), group("playlists"), group("radio")) }
     }
 

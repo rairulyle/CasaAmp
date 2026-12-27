@@ -1330,8 +1330,10 @@ class DevServerTest {
         speaker.watchQueue(true)
         suspend fun shown(size: Int) = speaker.queueList.awaitFirst { it?.items?.size == size && it.total == size }!!.autoplay
         assertEquals(Autoplay(enabled = true, at = 4), shown(6))
+        assertEquals(4, speaker.queueList.value?.autoplayedFrom)
         speaker.toggleAutoplay()
         assertEquals(Autoplay(enabled = false, at = 4), shown(4))
+        assertNull(speaker.queueList.value?.autoplayedFrom)
         speaker.toggleAutoplay()
         assertEquals(4, shown(9)?.at)
         speaker.cycleRepeat()

@@ -31,7 +31,10 @@ data class QueueList(
     val currentItemId: String?,
     val failed: Boolean = false,
     val autoplay: Autoplay? = null,
-)
+) {
+    /* Where the tracks begin that Autoplay added and that are still to play. */
+    val autoplayedFrom: Int? get() = autoplay?.at?.takeIf { it < items.size }
+}
 
 /* `toEnd`: the server had no more than these when they were read. */
 private data class LoadedQueue(val queueId: String?, val items: List<QueueItem>, val failed: Boolean = false, val toEnd: Boolean = false)

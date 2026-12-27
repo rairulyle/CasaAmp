@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -47,7 +48,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
-/** A line under a row: help in the secondary colour, or why something failed in the error colour. */
+/** A line under a row: what it is doing in the secondary colour, or why something failed in the error colour. */
 class RowNote(val text: String, val isError: Boolean = false)
 
 @Composable
@@ -57,7 +58,6 @@ fun SettingRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     note: RowNote? = null,
-    action: String? = null,
 ) {
     Surface(
         onClick = onClick,
@@ -67,28 +67,25 @@ fun SettingRow(
         border = CasaFocus.border(CasaTheme.shapes.card),
         scale = CasaFocus.wideScale,
     ) {
-        Row(
+        Column(
             modifier = Modifier.heightIn(min = ExpandableRowHeight).padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
-            horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.large), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = label, style = CasaType.body)
-                    value?.let {
-                        Text(
-                            text = it,
-                            style = CasaType.body,
-                            color = CasaTheme.colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.large), verticalAlignment = Alignment.CenterVertically) {
+                Text(text = label, style = CasaType.body)
+                value?.let {
+                    Text(
+                        text = it,
+                        style = CasaType.body,
+                        color = CasaTheme.colors.textSecondary,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
-                note?.let { Note(it) }
             }
-            action?.let { Text(text = it, style = CasaType.body) }
+            note?.let { Note(it) }
         }
     }
 }
@@ -192,13 +189,7 @@ private fun SettingRowsPreview() {
                     note = RowNote(stringResource(R.string.error_unreachable), isError = true),
                     modifier = width,
                 )
-                SettingRow(
-                    label = stringResource(R.string.settings_signed_in_as),
-                    value = "listener",
-                    action = stringResource(R.string.settings_sign_out),
-                    onClick = {},
-                    modifier = width,
-                )
+                SettingRow(label = stringResource(R.string.settings_signed_in_as), value = "listener", onClick = {}, modifier = width)
                 SettingRow(label = stringResource(R.string.settings_licences), value = null, onClick = {}, modifier = width)
             }
         }

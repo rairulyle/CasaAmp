@@ -319,7 +319,11 @@ private fun LazyListScope.tracksSection(
 ) {
     when (tracks) {
         Loadable.Loading -> item(key = TRACKS_STATE_KEY, contentType = "skeleton") {
-            SkeletonTrackRows(modifier = inFrame.padding(horizontal = CasaSpace.control))
+            Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+                /* The heading's room: which one an artist's tracks get is known only with them. */
+                if (header.mediaType == MediaType.ARTIST) SectionTitle("")
+                SkeletonTrackRows(modifier = inFrame.padding(horizontal = CasaSpace.control), numbered = header.mediaType == MediaType.ALBUM)
+            }
         }
         Loadable.Failed -> item(key = TRACKS_STATE_KEY, contentType = "failed") {
             SectionMessage(stringResource(R.string.item_failed), onRetry = onRetry, modifier = rowModifier(TRACKS_STATE_KEY).then(inFrame))

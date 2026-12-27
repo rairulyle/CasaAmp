@@ -29,7 +29,7 @@ private const val BASE_URL = "https://music.example.com"
 
 private fun ready(seq: Int) = SessionState.Ready(SERVER, "demo", seq, BASE_URL)
 
-private fun row(id: String) = HomeRow(itemId = id, provider = "recommendations", name = id, subtitle = null, enabledByDefault = true)
+private fun row(id: String) = HomeRow(itemId = id, provider = "recommendations", name = id, subtitle = null)
 
 private fun album(id: String) = MediaItem(itemId = id, provider = "library", name = id, mediaType = MediaType.ALBUM)
 
@@ -225,32 +225,5 @@ class HomeViewModelTest {
         session.value = ready(2)
         runCurrent()
         assertEquals(Loadable.Ready(listOf(HomeShelf(played, Loadable.Ready(listOf(album("a1")))))), viewModel.rows.value)
-    }
-
-    @Test
-    fun aRowNotEnabledByDefaultAppearsOnlyWithItsItems() = runTest(dispatcher) {
-        val extra = row("most_played").copy(enabledByDefault = false)
-        library.rows = { listOf(played, extra) }
-        library.items[played] = {
-            delay(1_000)
-            listOf(album("a1"))
-        }
-        library.items[extra] = {
-            delay(2_000)
-            listOf(album("c1"))
-        }
-        val viewModel = viewModel()
-        assertEquals(Loadable.Ready(listOf(HomeShelf(played, Loadable.Loading))), viewModel.rows.value)
-
-        advanceTimeBy(2_001)
-        assertEquals(
-            Loadable.Ready(
-                listOf(
-                    HomeShelf(played, Loadable.Ready(listOf(album("a1")))),
-                    HomeShelf(extra, Loadable.Ready(listOf(album("c1")))),
-                ),
-            ),
-            viewModel.rows.value,
-        )
     }
 }

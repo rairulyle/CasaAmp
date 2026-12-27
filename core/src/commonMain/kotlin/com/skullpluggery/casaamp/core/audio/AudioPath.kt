@@ -79,6 +79,84 @@ sealed interface PathStage {
 /* Why the samples are not known to reach this device's output untouched. */
 enum class BitPerfectBreak { OUTPUT_NOT_DETECTED, OUTPUT_RESAMPLES, OUTPUT_REDUCES_DEPTH, OUTPUT_DEPTH_UNREPORTED, VOLUME_BELOW_FULL, MUTED }
 
+/* How intact the audio reaches the output, best first. */
+enum class PathVerdict { BIT_PERFECT, EXCELLENT, GOOD, FAIR, POOR }
+
+/* What keeps a path from being bit-perfect, each with the best verdict a path that has it can get. */
+sealed interface NotBitPerfectReason {
+    val cap: PathVerdict
+
+    data class LossySource(val bitRate: Int?, override val cap: PathVerdict) : NotBitPerfectReason
+
+    data class LossyDelivery(val format: FormatParts?) : NotBitPerfectReason {
+        override val cap get() = PathVerdict.FAIR
+    }
+
+    data class Resampled(val from: Int, val to: Int) : NotBitPerfectReason {
+        override val cap get() = PathVerdict.GOOD
+    }
+
+    data class ReducedDepth(val from: Int, val to: Int) : NotBitPerfectReason {
+        override val cap get() = PathVerdict.GOOD
+    }
+
+    data class ChannelsChanged(val from: Int, val to: Int) : NotBitPerfectReason {
+        override val cap get() = PathVerdict.GOOD
+    }
+
+    data object Dsp : NotBitPerfectReason {
+        override val cap get() = PathVerdict.GOOD
+    }
+
+    data class PlaybackSpeed(val speed: Double) : NotBitPerfectReason {
+        override val cap get() = PathVerdict.GOOD
+    }
+
+    data object Overlay : NotBitPerfectReason {
+        override val cap get() = PathVerdict.GOOD
+    }
+
+    data class OutputResampled(val from: Int, val to: Int) : NotBitPerfectReason {
+        override val cap get() = PathVerdict.GOOD
+    }
+
+    data class OutputReducedDepth(val from: Int, val to: Int) : NotBitPerfectReason {
+        override val cap get() = PathVerdict.GOOD
+    }
+
+    data object Normalisation : NotBitPerfectReason {
+        override val cap get() = PathVerdict.EXCELLENT
+    }
+
+    data object Crossfade : NotBitPerfectReason {
+        override val cap get() = PathVerdict.EXCELLENT
+    }
+
+    data class InAppVolume(val level: Int) : NotBitPerfectReason {
+        override val cap get() = PathVerdict.EXCELLENT
+    }
+
+    data object Muted : NotBitPerfectReason {
+        override val cap get() = PathVerdict.EXCELLENT
+    }
+
+    /* The server does not call its delivery bit-perfect, and nothing it describes says why. */
+    data object ServerUnconfirmed : NotBitPerfectReason {
+        override val cap get() = PathVerdict.EXCELLENT
+    }
+
+    data object OutputNotDetected : NotBitPerfectReason {
+        override val cap get() = PathVerdict.EXCELLENT
+    }
+
+    data object OutputDepthUnreported : NotBitPerfectReason {
+        override val cap get() = PathVerdict.EXCELLENT
+    }
+}
+
+fun verdictOf(reasons: List<NotBitPerfectReason>): PathVerdict = reasons.maxOfOrNull { it.cap } ?: PathVerdict.BIT_PERFECT
+
+/* Without a verdict the path cannot be judged, and `reasons` is empty; otherwise they come most significant first. */
 data class AudioPath(
     val score: Int?,
     val rating: AudioQuality,
@@ -87,6 +165,9 @@ data class AudioPath(
     val deductions: List<Deduction>,
     val onThisDevice: Boolean,
     val bitPerfectBreaks: List<BitPerfectBreak> = emptyList(),
+    val verdict: PathVerdict? = null,
+    val sourceQuality: AudioQuality = AudioQuality.UNKNOWN,
+    val reasons: List<NotBitPerfectReason> = emptyList(),
 )
 
 internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: String): OutputDetails? {
@@ -125,15 +206,17 @@ fun audioPathOf(
     val serverBitPerfect = output.fidelity.bitPerfect == true
     val reaching = delivered ?: local?.decoded?.asFormat()
     val outputStage = local?.let { outputStageOf(it, stream.audioFormat, reaching, serverBitPerfect) }
+    val delivery = deliveryStageOf(stream.audioFormat, delivered, output)
     val stages = listOfNotNull(
         source,
         queue?.let { PathStage.Server(it.pcmFormat?.let(::partsOf), it.normalization, it.playbackSpeed, it.crossfadeMode, it.overlayActive, output.dsp) },
-        deliveryStageOf(stream.audioFormat, delivered, output),
+        delivery,
         local?.let { PathStage.Decoder(it.decoded?.asFormat()?.let(::partsOf)) },
         local?.let { PathStage.Volume(it.volumeLevel, it.muted) },
         outputStage,
     )
     val deductions = deductionsOf(stream.audioFormat, sourceQuality, queue, output, local, outputStage)
+    val reasons = reasonsOf(stream.audioFormat, sourceQuality, queue, output, delivery, local, outputStage)
     val breaks = local?.breaksOf(outputStage).orEmpty()
     return AudioPath(
         score = deductions?.let { found -> (FULL_SCORE - found.sumOf { it.points }).coerceAtLeast(0) },
@@ -143,6 +226,9 @@ fun audioPathOf(
         deductions = deductions.orEmpty(),
         onThisDevice = local != null,
         bitPerfectBreaks = breaks,
+        verdict = reasons?.let(::verdictOf),
+        sourceQuality = sourceQuality,
+        reasons = reasons.orEmpty(),
     )
 }
 
@@ -220,6 +306,51 @@ private fun deductionsOf(
         DeductionReason.OUTPUT_REDUCED_DEPTH.takeIf { outputStage?.depthReduced == true },
     ).map(::Deduction)
 }
+
+private fun reasonsOf(
+    source: AudioFormat?,
+    sourceQuality: AudioQuality,
+    queue: QueueProcessing?,
+    output: OutputDetails,
+    delivery: PathStage.Delivery,
+    local: LocalStage?,
+    outputStage: PathStage.Output?,
+): List<NotBitPerfectReason>? {
+    val delivered = output.outputFormat
+    if (source == null || queue == null || delivered == null || delivered.family == CodecFamily.UNKNOWN) return null
+    val lossySource = when (sourceQuality) {
+        AudioQuality.LOW -> PathVerdict.POOR
+        AudioQuality.STANDARD -> PathVerdict.FAIR
+        AudioQuality.LOSSLESS, AudioQuality.HI_RES -> null
+        AudioQuality.UNKNOWN -> return null
+    }?.let { NotBitPerfectReason.LossySource(partsOf(source)?.bitRate, it) }
+    val speed = queue.playbackSpeed ?: NORMAL_SPEED
+    val upToDelivery = listOfNotNull(
+        lossySource,
+        NotBitPerfectReason.LossyDelivery(delivery.format).takeIf { source.family == CodecFamily.LOSSLESS && delivered.family == CodecFamily.LOSSY },
+        change(delivery.resampledFrom, delivery.format?.sampleRate, NotBitPerfectReason::Resampled),
+        change(delivery.depthReducedFrom, delivery.format?.bitDepth, NotBitPerfectReason::ReducedDepth),
+        NotBitPerfectReason.ChannelsChanged(source.channels, delivered.channels).takeIf { source.channels != delivered.channels },
+        NotBitPerfectReason.Dsp.takeIf { output.dsp?.isActive == true },
+        NotBitPerfectReason.PlaybackSpeed(speed).takeIf { speed != NORMAL_SPEED },
+        NotBitPerfectReason.Overlay.takeIf { queue.overlayActive },
+        NotBitPerfectReason.Normalisation.takeIf { queue.normalization?.isApplied == true },
+        NotBitPerfectReason.Crossfade.takeIf { queue.crossfadeMode in activeCrossfades },
+    ).ifEmpty { listOfNotNull(NotBitPerfectReason.ServerUnconfirmed.takeIf { output.fidelity.bitPerfect != true }) }
+    return (upToDelivery + local?.reasonsOf(outputStage).orEmpty()).sortedByDescending { it.cap }
+}
+
+private fun <T> change(from: Int?, to: Int?, reason: (Int, Int) -> T): T? = if (from == null || to == null) null else reason(from, to)
+
+/* An output that is not seen, or whose depth is not reported under a deeper stream, is not known to keep the samples. */
+private fun LocalStage.reasonsOf(stage: PathStage.Output?): List<NotBitPerfectReason> = listOfNotNull(
+    change(stage?.reachingRate, output?.sampleRate, NotBitPerfectReason::OutputResampled).takeIf { stage?.resampled == true },
+    change(stage?.carriedDepth, output?.bitDepth, NotBitPerfectReason::OutputReducedDepth).takeIf { stage?.depthReduced == true },
+    NotBitPerfectReason.InAppVolume(volumeLevel).takeIf { volumeLevel < FULL_VOLUME },
+    NotBitPerfectReason.Muted.takeIf { muted },
+    NotBitPerfectReason.OutputNotDetected.takeIf { output == null },
+    NotBitPerfectReason.OutputDepthUnreported.takeIf { output != null && output.bitDepth == null && (stage?.carriedDepth ?: 0) > CD_DEPTH },
+)
 
 private val activeCrossfades = setOf(CrossfadeMode.SMART_CROSSFADE, CrossfadeMode.STANDARD_CROSSFADE)
 

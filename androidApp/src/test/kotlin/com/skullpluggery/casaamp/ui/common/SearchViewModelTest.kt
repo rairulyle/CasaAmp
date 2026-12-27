@@ -307,6 +307,20 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun aSpokenSearchReplacesTheTextAndIsRememberedLikeASubmittedOne() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        type(viewModel, "lan")
+        advanceUntilIdle()
+        viewModel.searchFor("quiet lantern")
+        Snapshot.sendApplyNotifications()
+        advanceUntilIdle()
+        assertEquals("quiet lantern", viewModel.query.text.toString())
+        assertEquals(answered("quiet lantern"), viewModel.results.value)
+        assertEquals(listOf("lan", "quiet lantern"), calls)
+        assertEquals(listOf("quiet lantern"), viewModel.recent.value)
+    }
+
+    @Test
     fun aRecentSearchRunsAtOnceAndOnlyOnce() = runTest(dispatcher) {
         recent.value = listOf("lan")
         val viewModel = viewModel()

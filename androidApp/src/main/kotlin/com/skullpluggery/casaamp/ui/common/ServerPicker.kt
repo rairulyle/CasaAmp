@@ -57,9 +57,6 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
-private val refreshButtonSize = 52.dp
-private val refreshIconSize = 24.dp
-
 /* One row and a glimpse of the next: on Connect the form around the list just fits the screen with that,
    however many servers answer. */
 private val foundListMaxHeight = 88.dp
@@ -106,8 +103,8 @@ fun ServerPicker(
                 icon = Icons.Rounded.Refresh,
                 contentDescription = stringResource(if (ui.scanning) R.string.server_picker_scanning else R.string.server_picker_refresh),
                 onClick = onRefresh,
-                size = refreshButtonSize,
-                iconSize = refreshIconSize,
+                size = FieldButtonSize,
+                iconSize = FieldButtonIconSize,
                 iconModifier = if (ui.scanning && LocalEffects.current.motion) Modifier.spinning() else Modifier,
             )
         }

@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.prefs.AccountPreferences
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -38,7 +39,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
 
-private const val SELECTED_PLAYER_KEY = "selected_player"
+private const val DEVICE_CHOICE_KEY = "selected_player"
 private const val OWN_PLAYER_KEY = "own_player_id"
 
 private val byName = compareBy(String.CASE_INSENSITIVE_ORDER, Player::name)
@@ -110,9 +111,9 @@ class SelectedSpeaker(
     private val clock: ServerClock,
     private val session: MaSession,
     private val settings: Settings,
+    private val preferences: AccountPreferences,
     scope: CoroutineScope,
 ) {
-    private val chosenId = MutableStateFlow(settings.getStringOrNull(SELECTED_PLAYER_KEY))
     private val _ownPlayerId = MutableStateFlow(settings.getStringOrNull(OWN_PLAYER_KEY))
     private val ownSpeakerGaveUp = MutableStateFlow(false)
     private val transport = Transport(players, queues, clock)
@@ -151,8 +152,14 @@ class SelectedSpeaker(
 
     private val ownUnusable: Flow<Boolean> = combine(ownSpeakerGaveUp, ownDisabled) { gaveUp, disabled -> gaveUp || disabled }
 
-    private val ownPlayer: Flow<OwnPlayer> = combine(ownPlayerId, session.accounts) { id, accounts ->
-        OwnPlayer(id, accounts.firstOrNull { it.active }?.id)
+    private val activeAccountId: Flow<String?> = session.accounts.map { accounts -> accounts.firstOrNull { it.active }?.id }.distinctUntilChanged()
+
+    private val ownPlayer: Flow<OwnPlayer> = combine(ownPlayerId, activeAccountId, ::OwnPlayer)
+
+    private val chosenId: Flow<String?> = activeAccountId.flatMapLatest { accountId ->
+        if (accountId == null) return@flatMapLatest flowOf(null)
+        adoptDeviceChoice(accountId)
+        preferences.choices(accountId).map { it.speaker }.distinctUntilChanged()
     }
 
     private val picked: StateFlow<Pick> = combine(speakers, chosenId, ownPlayer, readyGrace, ownUnusable, ::PickInputs)
@@ -215,8 +222,14 @@ class SelectedSpeaker(
     }
 
     private fun choose(playerId: String) {
-        settings.putString(SELECTED_PLAYER_KEY, playerId)
-        chosenId.value = playerId
+        session.accountId.ifEmpty { null }?.let { accountId -> preferences.update(accountId) { it.copy(speaker = playerId) } }
+    }
+
+    /* Versions before the choice was kept per account had one for the whole device. */
+    private fun adoptDeviceChoice(accountId: String) {
+        val playerId = settings.getStringOrNull(DEVICE_CHOICE_KEY) ?: return
+        preferences.update(accountId) { if (it.speaker == null) it.copy(speaker = playerId) else it }
+        settings.remove(DEVICE_CHOICE_KEY)
     }
 
     fun setOwnSpeakerGaveUp(gaveUp: Boolean) {
@@ -225,7 +238,8 @@ class SelectedSpeaker(
 
     fun setOwnPlayerId(id: String?) {
         if (id == null) settings.remove(OWN_PLAYER_KEY) else settings.putString(OWN_PLAYER_KEY, id)
-        if (id != null && chosenId.value != null && chosenId.value == ownPlayerId.value) choose(id)
+        val before = ownPlayerId.value
+        if (id != null && before != null && id != before) preferences.updateAll { if (it.speaker == before) it.copy(speaker = id) else it }
         _ownPlayerId.value = id
     }
 

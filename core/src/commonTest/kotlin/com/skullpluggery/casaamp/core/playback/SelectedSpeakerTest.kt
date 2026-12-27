@@ -15,9 +15,11 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.prefs.AccountPreferences
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.SignInResult
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -66,6 +68,9 @@ private fun bigQueueItems(offset: Int, limit: Int) =
     }
 
 private fun players(vararg json: String) = json.joinToString(",", "[", "]")
+
+private const val DEV = "srv/dev"
+private const val GUEST = "srv/guest"
 
 private const val OWN_ID = "Zq3vT8kLm2Rx9Wb4Np6Yc1Hd7Fs5Gj0Ka8Ue3Vo2Ti5"
 
@@ -125,12 +130,14 @@ class SelectedSpeakerTest {
         }
         val players = PlayersRepository(signedIn.client, signedIn.session, backgroundScope)
         val queues = QueuesRepository(signedIn.client, signedIn.session, clock, backgroundScope)
-        val speaker = SelectedSpeaker(players, queues, clock, signedIn.session, settings, backgroundScope)
+        val speaker = SelectedSpeaker(players, queues, clock, signedIn.session, settings, AccountPreferences(settings), backgroundScope)
         runCurrent()
         return Stack(players, queues, clock, signedIn.session, speaker)
     }
 
     private suspend fun TestScope.speaker() = stack().speaker
+
+    private fun chosen(settings: MapSettings, accountId: String = DEV) = AccountPreferences(settings).of(accountId).speaker
 
     private suspend fun TestScope.event(name: String, objectId: String, data: String) {
         server.push("""{"event":"$name","object_id":"$objectId","data":$data}""")
@@ -196,17 +203,57 @@ class SelectedSpeakerTest {
         stack.speaker.select("kitchen")
         runCurrent()
         assertEquals("kitchen", stack.speaker.selectedId())
-        assertEquals("kitchen", settings.getStringOrNull("selected_player"))
+        assertEquals("kitchen", chosen(settings))
 
         stack.speaker.select("patio")
         stack.speaker.select("office")
         runCurrent()
         assertEquals("kitchen", stack.speaker.selectedId())
-        assertEquals("kitchen", settings.getStringOrNull("selected_player"))
+        assertEquals("kitchen", chosen(settings))
 
-        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, backgroundScope)
+        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, AccountPreferences(settings), backgroundScope)
         runCurrent()
         assertEquals("kitchen", again.selectedId())
+    }
+
+    @Test fun theDevicesChoiceGoesToTheActiveAccountOnce() = runTest {
+        val settings = MapSettings("selected_player" to "kitchen")
+        val stack = stack(settings)
+        assertEquals("kitchen", chosen(settings))
+        assertFalse(settings.hasKey("selected_player"))
+
+        stack.speaker.select("living"); runCurrent()
+        assertEquals("living", chosen(settings))
+        settings.putString("selected_player", "kitchen")
+        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, AccountPreferences(settings), backgroundScope)
+        runCurrent()
+        assertEquals("living", again.selectedId())
+        assertFalse(settings.hasKey("selected_player"))
+    }
+
+    @Test fun everyAccountKeepsItsOwnSpeaker() = runTest {
+        val stack = stack()
+        val speaker = stack.speaker
+        speaker.select("kitchen"); runCurrent()
+
+        stack.session.leave()
+        assertEquals(SignInResult.Success, stack.session.signIn("https://music.example.com", "guest", "pw")); runCurrent()
+        assertEquals("living", speaker.selectedId())
+        assertNull(chosen(settings, GUEST))
+        speaker.select("living"); runCurrent()
+
+        assertEquals(SignInResult.Success, stack.session.use(DEV)); runCurrent()
+        assertEquals("kitchen", speaker.selectedId())
+        assertEquals(listOf("kitchen", "living"), listOf(DEV, GUEST).map { chosen(settings, it) })
+    }
+
+    @Test fun anotherAccountsMissingSpeakerSelectsNoOtherRoom() = runTest {
+        AccountPreferences(settings).update(GUEST) { it.copy(speaker = "attic") }
+        val stack = stack()
+        assertEquals("living", stack.speaker.selectedId())
+        stack.session.leave()
+        stack.session.signIn("https://music.example.com", "guest", "pw"); runCurrent()
+        assertNull(stack.speaker.selected.value)
     }
 
     @Test fun aChosenSpeakerThatDisappearsIsWaitedForAndCommandsGoNowhere() = runTest {
@@ -254,7 +301,7 @@ class SelectedSpeakerTest {
         assertEquals("den", speaker.selectedId())
         event("player_added", "living", Fixtures.LIVING_ROOM)
         assertEquals("den", speaker.selectedId())
-        assertNull(settings.getStringOrNull("selected_player"))
+        assertNull(chosen(settings))
     }
 
     @Test fun keepsAnUnavailableSelectedSpeakerButNowPlayingSaysSo() = runTest {
@@ -913,7 +960,7 @@ class SelectedSpeakerTest {
         val transfer = sentArgs("player_queues/transfer").single()
         assertEquals("living" to "kitchen", transfer.string("source_queue_id") to transfer.string("target_queue_id"))
         assertEquals("kitchen", speaker.selectedId())
-        assertEquals("kitchen", settings.getStringOrNull("selected_player"))
+        assertEquals("kitchen", chosen(settings))
     }
 
     @Test fun aMoveChosenBeforeTheQueuesArriveWaitsForThem() = runTest {
@@ -1190,7 +1237,7 @@ class SelectedSpeakerTest {
         speaker.setOwnPlayerId(OWN_ID); runCurrent()
         assertEquals(OWN_ID, speaker.selectedId())
         assertTrue(speaker.isOwnSelected.value)
-        assertNull(settings.getStringOrNull("selected_player"))
+        assertNull(chosen(settings))
     }
 
     @Test fun explicitChoiceBeatsOwnPlayer() = runTest {
@@ -1319,7 +1366,7 @@ class SelectedSpeakerTest {
         val speaker = stack(settings).speaker
         advanceTimeBy(8_001); runCurrent()
         speaker.setOwnPlayerId("new-own"); runCurrent()
-        assertEquals("new-own", settings.getStringOrNull("selected_player"))
+        assertEquals("new-own", chosen(settings))
         assertNull(speaker.selected.value)
         assertFalse(speaker.waitingForOwn.value)
     }
@@ -1391,7 +1438,7 @@ class SelectedSpeakerTest {
         assertEquals(OWN_ID, stack.speaker.ownPlayerId.value)
         assertEquals(OWN_ID, settings.getStringOrNull("own_player_id"))
 
-        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, backgroundScope)
+        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, AccountPreferences(settings), backgroundScope)
         assertEquals(OWN_ID, again.ownPlayerId.value)
 
         again.setOwnPlayerId(null)

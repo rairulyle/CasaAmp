@@ -302,9 +302,7 @@ class DevLibrary {
     }
 
     fun libraryItems(kind: String, limit: Int, offset: Int, orderBy: String, albumArtistsOnly: Boolean): JsonArray {
-        val items = itemsOf(kind).filter { item ->
-            !albumArtistsOnly || item !is Artist || albums.any { it.artist === item }
-        }
+        val items = listed(kind, albumArtistsOnly)
         val ordered = when (orderBy) {
             "sort_name" -> items.sortedBy { it.sortName }
             "sort_name_desc" -> items.sortedByDescending { it.sortName }
@@ -313,6 +311,12 @@ class DevLibrary {
             else -> items
         }
         return JsonArray(ordered.drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
+    }
+
+    fun count(kind: String, albumArtistsOnly: Boolean): JsonPrimitive = JsonPrimitive(listed(kind, albumArtistsOnly).size)
+
+    private fun listed(kind: String, albumArtistsOnly: Boolean): List<LibraryItem> = itemsOf(kind).filter { item ->
+        !albumArtistsOnly || item !is Artist || albums.any { it.artist === item }
     }
 
     /* As the real server, a provider's id of an artist in the library gets the library item. */

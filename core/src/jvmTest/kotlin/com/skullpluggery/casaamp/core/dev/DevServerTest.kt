@@ -56,6 +56,10 @@ import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.core.session.SignInResult
+import com.skullpluggery.casaamp.core.statistics.LibraryTotals
+import com.skullpluggery.casaamp.core.statistics.StatisticsRepository
+import com.skullpluggery.casaamp.core.statistics.StatisticsUnsupportedException
+import com.skullpluggery.casaamp.core.statistics.StatsPeriod
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
@@ -102,6 +106,7 @@ import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -1103,6 +1108,46 @@ class DevServerTest {
 
     private fun queueOf(world: DevWorld, queueId: String): PlayerQueue =
         decodeList<PlayerQueue>(world.queues()).single { it.queueId == queueId }
+
+    @Test
+    fun statisticsTellEachUsersOwnListening() = devTest {
+        val statistics = StatisticsRepository(client, library, timeZone = { "Europe/Amsterdam" })
+        signIn()
+        val month = statistics.listening(StatsPeriod.LAST_30_DAYS)
+        assertTrue(month.plays.size in 31..32)
+        assertEquals(10, month.topTracks.size)
+        assertEquals(10, month.topArtists.size)
+        assertEquals(10, month.topAlbums.size)
+        assertEquals(month.topTracks.sortedByDescending { it.plays }, month.topTracks)
+        assertTrue(statistics.withArtists(month.topTracks).all { it.item.artistNames.isNotEmpty() })
+        val all = statistics.listening(StatsPeriod.ALL_TIME)
+        assertTrue(all.totalPlays > month.totalPlays)
+        assertTrue(statistics.firstDay()!!.startsWith(all.plays.first().date))
+        assertEquals(LibraryTotals(artists = 24, albums = library.count(LibraryKind.ALBUMS), tracks = library.count(LibraryKind.TRACKS), playlists = 8), statistics.libraryTotals())
+
+        session.use(DEV_GUEST_USERNAME, DEV_GUEST_PASSWORD)
+        assertTrue(statistics.listening(StatsPeriod.ALL_TIME).totalPlays in 1 until all.totalPlays)
+        session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
+        assertEquals(0, statistics.listening(StatsPeriod.ALL_TIME).totalPlays)
+        assertNull(statistics.firstDay())
+    }
+
+    @Test
+    fun withoutStatisticsTheCommandsAreUnknownAsBefore211() = devTest {
+        withServer(DevServer(0, statistics = false)) { client ->
+            assertFailsWith<StatisticsUnsupportedException> {
+                StatisticsRepository(client, LibraryRepository(client), timeZone = { "UTC" }).listening(StatsPeriod.LAST_7_DAYS)
+            }
+        }
+    }
+
+    private suspend fun MaSession.use(username: String, password: String) {
+        leave()
+        assertEquals(SignInResult.Success, signIn(baseUrl, username, password))
+        state.awaitFirst { it is SessionState.Ready }
+    }
+
+    private suspend fun LibraryRepository.count(kind: LibraryKind) = library(kind, 0, 1_000).rawSize
 
     private suspend fun signIn() {
         session.start()

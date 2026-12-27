@@ -75,6 +75,7 @@ class DevServer(
     private val eventDelayMillis: Long = 0,
     private val musicDelayMillis: Long = 0,
     private val flaky: Boolean = false,
+    private val statistics: Boolean = true,
     tokenEpoch: String = "",
     private val serverId: String = DEV_SERVER_ID,
 ) {
@@ -93,6 +94,7 @@ class DevServer(
     }
 
     private val library get() = world.library
+    private val listened = DevStatistics(library)
 
     var boundPort: Int = port
         private set
@@ -169,8 +171,22 @@ class DevServer(
                 )
             },
             "music/$kind/get" to { args: JsonObject -> library.get(kind, args.text("item_id"), args.provider()) },
+            "music/$kind/count" to { args: JsonObject -> library.count(kind, args.bool("album_artists_only") ?: false) },
         )
     }
+
+    /* These answer about the user who asks. */
+    private val statisticsCommands: Map<String, (DevUser, JsonObject) -> JsonElement> = if (!statistics) emptyMap() else mapOf(
+        "statistics/plays_over_time" to { user, args ->
+            listened.playsOverTime(user.username, args.period(), args.optionalText("granularity") ?: "day", args.optionalText("timezone") ?: "UTC")
+        },
+        "statistics/top_items" to { user, args ->
+            listened.topItems(user.username, args.period(), args.text("media_type"), args.number("limit", 50))
+        },
+        "statistics/listening_time" to { user, args ->
+            listened.listeningTime(user.username, args.period(), args.optionalText("group_by") ?: "artist", args.number("limit", 10))
+        },
+    )
 
     private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "time")
     private val readCommands =
@@ -291,7 +307,7 @@ class DevServer(
         val messageId = (message["message_id"] as? JsonPrimitive)?.content ?: return
         val command = (message["command"] as? JsonPrimitive)?.content.orEmpty()
         val args = message["args"] as? JsonObject ?: JsonObject(emptyMap())
-        if (command !in readCommands && !command.startsWith("music/")) println("$command $args")
+        if (command !in readCommands && !command.startsWith("music/") && command !in statisticsCommands) println("$command $args")
         val held = if (eventDelayMillis > 0) mutableListOf<JsonObject>() else null
         heldEvents.set(held)
         val replies = try {
@@ -304,7 +320,7 @@ class DevServer(
             heldEvents.remove()
         }
         val send = { replies.forEach { connection.outgoing.trySend(it.toString()) } }
-        if (musicDelayMillis > 0 && command.startsWith("music/")) {
+        if (musicDelayMillis > 0 && (command.startsWith("music/") || command in statisticsCommands)) {
             background.launch {
                 delay(musicDelayMillis)
                 send()
@@ -350,7 +366,7 @@ class DevServer(
     }
 
     private fun execute(connection: Connection, command: String, args: JsonObject): JsonElement? {
-        if (command !in sessionCommands && command !in commands) throw DevError(12, "Invalid command: $command")
+        if (command !in sessionCommands && command !in commands && command !in statisticsCommands) throw DevError(12, "Invalid command: $command")
         return when (command) {
             "time" -> JsonPrimitive(System.currentTimeMillis() / 1000.0)
             "auth/login" -> login(args)
@@ -362,7 +378,8 @@ class DevServer(
                     null
                 } else {
                     if (!connection.user!!.mayRun(command)) throw DevError(22, "This command requires another scope")
-                    connection.user!!.visible(command, commands.getValue(command)(args))
+                    statisticsCommands[command]?.invoke(connection.user!!, args)
+                        ?: connection.user!!.visible(command, commands.getValue(command)(args))
                 }
             }
         }
@@ -419,6 +436,8 @@ private fun JsonObject.provider(): String = when (val named = optionalText("prov
     else -> named
 }
 
+private fun JsonObject.period(): String = optionalText("period") ?: "week"
+
 private fun JsonObject.texts(name: String): List<String> =
     (this[name] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }
 
@@ -447,6 +466,7 @@ fun main() {
         eventDelayMillis = System.getenv("CASAAMP_DEV_EVENT_DELAY_MS")?.toLongOrNull() ?: 0,
         musicDelayMillis = if (System.getenv("CASAAMP_DEV_SLOW") == "1") SLOW_MUSIC_MILLIS else 0,
         flaky = System.getenv("CASAAMP_DEV_FLAKY") == "1",
+        statistics = System.getenv("CASAAMP_DEV_NO_STATISTICS") != "1",
         tokenEpoch = System.getenv("CASAAMP_DEV_TOKEN_EPOCH").orEmpty(),
         serverId = System.getenv("CASAAMP_DEV_SERVER_ID") ?: DEV_SERVER_ID,
     )

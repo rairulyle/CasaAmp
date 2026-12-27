@@ -5,19 +5,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -25,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
+import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -43,6 +42,11 @@ import com.skullpluggery.casaamp.ui.common.HeroDetails
 import com.skullpluggery.casaamp.ui.common.FittedQualityMark
 import com.skullpluggery.casaamp.ui.common.FormatLevel
 import com.skullpluggery.casaamp.ui.common.HeroNameFits
+import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
+import com.skullpluggery.casaamp.ui.common.LocalPlayingItem
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.ScrollRoom
+import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 
 /* The hero on screen, for the screens that show its name. */
@@ -53,13 +57,15 @@ val LocalHero = staticCompositionLocalOf<() -> Hero?> { { null } }
    coming back shows it at once. */
 @Composable
 fun FocusedHeroImage(target: Hero?, shown: Hero?, visible: Boolean, onLoaded: (url: String) -> Unit, onFailed: (url: String) -> Unit) {
+    val layout = LocalWindowLayout.current
+    val artBottom = layout.heroArtBottom ?: return
     Box(modifier = Modifier.fillMaxSize().drawWithContent { if (visible) drawContent() }) {
         HeroArt(
             targetUrl = target?.largeArt,
             shownUrl = shown?.largeArt,
             onLoaded = onLoaded,
             onFailed = onFailed,
-            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT),
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).height(artBottom * (HERO_HEIGHT / HERO_CONTENT_TOP)),
         )
     }
 }
@@ -85,12 +91,13 @@ private fun detailsLine(details: HeroDetails): String =
    either way, so the name stays put from one hero to the next. */
 @Composable
 fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier) {
-    val screenWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val layout = LocalWindowLayout.current
+    if (layout.heroBottom == null) return
     Column(
         modifier = modifier
             .height(height)
             .padding(start = CasaSpace.control, end = CasaSpace.control, bottom = CasaSpace.medium)
-            .widthIn(max = screenWidth * (1 - HERO_WIDTH) - CasaSpace.edgeHorizontal),
+            .widthIn(max = if (layout.compact) Dp.Unspecified else layout.width * (1 - HERO_WIDTH) - layout.edges.start),
         verticalArrangement = Arrangement.Bottom,
     ) {
         if (hero == null) return@Column
@@ -115,9 +122,19 @@ fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier) {
 /* How tall the hero's text block is on a screen whose content starts `top` below the screen's top: it ends where
    Home's first shelf and Library's tabs begin, where the hero has faded out. */
 @Composable
-fun heroTextHeight(top: Dp): Dp {
-    val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    return (screenHeight * HERO_CONTENT_TOP - top).coerceAtLeast(CasaSpace.large)
+fun heroTextHeight(top: Dp): Dp = LocalWindowLayout.current.heroBottom?.let { (it - top).coerceAtLeast(CasaSpace.large) } ?: ScrollRoom
+
+/* By touch no card has focus to follow. While nothing plays, whose artwork would show, the first item stands for the
+   screen. */
+@Composable
+fun HeroByTouch(first: MediaItem?) {
+    val reporter = LocalFocusReporter.current ?: return
+    val item = first.takeIf { byTouch() && LocalPlayingItem.current == null } ?: return
+    DisposableEffect(reporter, item) {
+        val owner = Any()
+        reporter.focused(item, owner)
+        onDispose { reporter.unfocused(owner) }
+    }
 }
 
 private val previewHero = Hero(

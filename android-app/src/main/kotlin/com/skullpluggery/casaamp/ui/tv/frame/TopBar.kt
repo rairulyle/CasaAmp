@@ -8,7 +8,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -34,6 +36,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
@@ -42,12 +45,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.QualityTier
@@ -63,6 +67,8 @@ import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.Avatar
 import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -85,6 +91,9 @@ class FrameState {
     var focusedBarItem by mutableStateOf<BarItem?>(null)
         internal set
     var barHeight by mutableStateOf(CasaSpace.edgeVertical + BarItemHeight + BarGap)
+        internal set
+    /* The room the bottom bar takes, where the window has one. */
+    var bottomBarHeight by mutableStateOf(0.dp)
         internal set
     var typing by mutableStateOf(false)
 
@@ -109,6 +118,7 @@ private val barGap = CasaSpace.medium
 /* Between the bar and the content under it: room for a focused item's ring and growth. */
 val BarGap = CasaSpace.small
 private val profileSize = BarItemHeight
+private val sectionIconSize = 24.dp
 
 /* Across the top of every browse screen, inside the overscan margins. It draws no surface of its own across
    the screen: only its items have fills. Up from a screen lands on the screen's own destination; Left and
@@ -124,21 +134,19 @@ fun TopBar(
     account: Account?,
     frame: FrameState,
     onPress: (BarItem) -> Unit,
+    onPlayPause: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val items = barItems(hasPlayer = track != null)
     val entry = barEntry(section)
+    val edges = LocalWindowLayout.current.edges
     val handOver = focusWhenPlayerGoes(frame.focusedBarItem, hasPlayer = track != null)
     DisposableEffect(handOver) {
         handOver?.let { if (!frame.focusBar(it)) frame.focusedBarItem = null }
         onDispose {}
     }
     val wiring = { item: BarItem ->
-        Modifier
-            .focusRequester(frame.requesters.getValue(item))
-            .onFocusChanged {
-                if (it.isFocused) frame.focusedBarItem = item else if (frame.focusedBarItem == item) frame.focusedBarItem = null
-            }
+        frame.follows(item)
             .focusProperties {
                 up = FocusRequester.Cancel
                 left = target(barMove(items, item, BarKey.Left), frame)
@@ -152,7 +160,7 @@ fun TopBar(
     Layout(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = CasaSpace.edgeHorizontal + CasaSpace.control, end = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical)
+            .padding(start = edges.start + CasaSpace.control, end = edges.end, top = edges.top)
             .focusProperties {
                 onEnter = {
                     if (requestedFocusDirection == FocusDirection.Up) frame.focusBar(entry)
@@ -162,7 +170,7 @@ fun TopBar(
         content = {
             Box(modifier = Modifier.width(MiniPlayerWidth)) {
                 if (track != null) {
-                    MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, modifier = wiring(BarItem.Player))
+                    MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = wiring(BarItem.Player).width(MiniPlayerWidth))
                 } else {
                     NothingPlayingChip()
                 }
@@ -179,16 +187,7 @@ fun TopBar(
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(barGap), verticalAlignment = Alignment.CenterVertically) {
-                SpeakerButton(
-                    speaker = speaker,
-                    playing = track?.isPlaying == true,
-                    noSpeaker = noSpeaker,
-                    onClick = { onPress(BarItem.Speakers) },
-                    modifier = Modifier.weight(1f, fill = false).then(wiring(BarItem.Speakers)),
-                )
-                Profile(account = account, current = section == Destination.Settings, onClick = { onPress(BarItem.Profile) }, modifier = wiring(BarItem.Profile))
-            }
+            SpeakerAndProfile(speaker, playing = track?.isPlaying == true, noSpeaker, account, section, onPress, wiring)
         },
     ) { measurables, constraints ->
         val (leftGroup, centreGroup, rightGroup) = measurables
@@ -203,6 +202,90 @@ fun TopBar(
             left.place(0, (height - left.height) / 2)
             centre.place(centreStart(width, left.width, centre.width, right.width, gap), (height - centre.height) / 2)
             right.place(width - right.width, (height - right.height) / 2)
+        }
+    }
+}
+
+@Composable
+private fun SpeakerAndProfile(
+    speaker: Player?,
+    playing: Boolean,
+    @StringRes noSpeaker: Int,
+    account: Account?,
+    section: Destination,
+    onPress: (BarItem) -> Unit,
+    wiring: (BarItem) -> Modifier,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(barGap), verticalAlignment = Alignment.CenterVertically) {
+        SpeakerButton(
+            speaker = speaker,
+            playing = playing,
+            noSpeaker = noSpeaker,
+            onClick = { onPress(BarItem.Speakers) },
+            modifier = Modifier.weight(1f, fill = false).then(wiring(BarItem.Speakers)),
+        )
+        Profile(account = account, current = section == Destination.Settings, onClick = { onPress(BarItem.Profile) }, modifier = wiring(BarItem.Profile))
+    }
+}
+
+private fun FrameState.follows(item: BarItem): Modifier = Modifier
+    .focusRequester(requesters.getValue(item))
+    .onFocusChanged {
+        if (it.isFocused) focusedBarItem = item else if (focusedBarItem == item) focusedBarItem = null
+    }
+
+/* What stays at the top where the destinations are at the bottom. */
+@Composable
+fun TopCorner(
+    section: Destination,
+    playing: Boolean,
+    speaker: Player?,
+    @StringRes noSpeaker: Int,
+    account: Account?,
+    frame: FrameState,
+    onPress: (BarItem) -> Unit,
+) {
+    val edges = LocalWindowLayout.current.edges
+    Box(modifier = Modifier.fillMaxWidth().padding(start = edges.start, end = edges.end + CasaSpace.small, top = edges.top), contentAlignment = Alignment.CenterEnd) {
+        SpeakerAndProfile(speaker, playing, noSpeaker, account, section, onPress, wiring = { frame.follows(it) })
+    }
+}
+
+/* The compact player, while there is one, over the destinations with their names. */
+@Composable
+fun BottomBar(section: Destination, track: NowPlaying?, tier: QualityTier?, silentHere: Boolean, frame: FrameState, onPress: (BarItem) -> Unit, onPlayPause: () -> Unit) {
+    val edges = LocalWindowLayout.current.edges
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = edges.start, end = edges.end, bottom = edges.bottom),
+        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+    ) {
+        if (track != null) {
+            MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = frame.follows(BarItem.Player).fillMaxWidth())
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            places.forEach { place ->
+                val current = place.destination == section
+                CasaSurface(
+                    onClick = { onPress(place.item) },
+                    modifier = frame.follows(place.item).weight(1f).height(BarItemHeight).semantics { selected = current },
+                    shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
+                    colors = CasaFocus.colors(container = Color.Transparent, content = if (current) CasaTheme.colors.text else CasaTheme.colors.textSecondary),
+                    border = CasaFocus.border(CasaTheme.shapes.card),
+                    scale = CasaFocus.scale,
+                ) {
+                    Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Box(
+                            modifier = Modifier
+                                .background(if (current) CasaTheme.colors.fill else Color.Transparent, CasaTheme.shapes.pill)
+                                .padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small / 4),
+                        ) {
+                            Icon(imageVector = place.icon, contentDescription = null, modifier = Modifier.size(sectionIconSize))
+                        }
+                        Text(text = stringResource(place.label), style = CasaType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
         }
     }
 }
@@ -222,7 +305,7 @@ private fun target(move: BarMove, frame: FrameState): FocusRequester = when (mov
 @Composable
 private fun Profile(account: Account?, current: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.nav_settings)
-    Surface(
+    CasaSurface(
         onClick = onClick,
         modifier = modifier.size(profileSize).semantics {
             contentDescription = label
@@ -241,7 +324,7 @@ private fun Profile(account: Account?, current: Boolean, onClick: () -> Unit, mo
    it can lie over artwork. */
 @Composable
 fun ReconnectPill(visible: Boolean, modifier: Modifier = Modifier) {
-    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier.padding(top = CasaSpace.small / 2)) {
+    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier.padding(top = LocalWindowLayout.current.insets.top + CasaSpace.small / 2)) {
         Text(
             text = stringResource(R.string.frame_reconnecting),
             style = CasaType.caption,
@@ -276,6 +359,7 @@ private fun TopBarPreview(
                     account = previewAccount,
                     frame = FrameState(),
                     onPress = {},
+                    onPlayPause = {},
                 )
                 ReconnectPill(visible = reconnecting, modifier = Modifier.align(Alignment.TopCenter))
             }

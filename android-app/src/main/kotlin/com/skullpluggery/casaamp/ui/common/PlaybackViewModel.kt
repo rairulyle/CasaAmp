@@ -178,6 +178,10 @@ class PlaybackViewModel(
     val message: StateFlow<PlaybackMessage?> = _message.asStateFlow()
     private var messageTimer: Job? = null
 
+    /* Every message as it comes, also one that says the same as the one before. */
+    private val _messageShown = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val messageShown: SharedFlow<Unit> = _messageShown.asSharedFlow()
+
     /* How each play the user asked for here was started, once the speaker accepted it. */
     private val _played = MutableSharedFlow<PlayOption>(extraBufferCapacity = 1)
     val played: SharedFlow<PlayOption> = _played.asSharedFlow()
@@ -261,6 +265,7 @@ class PlaybackViewModel(
     private fun show(message: PlaybackMessage) {
         messageTimer?.cancel()
         _message.value = message
+        _messageShown.tryEmit(Unit)
         messageTimer = viewModelScope.launch {
             delay(messageDuration)
             _message.value = null

@@ -17,10 +17,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -48,6 +51,8 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /* Six of these, the most a list has, fit between the library's sort chip and the screen's bottom margin. */
 val MenuRowHeight = 36.dp
@@ -56,13 +61,20 @@ private val menuKeys = setOf(
     Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Back, Key.Escape,
 )
 
-/* A window of its own, over the page: the control keeps its focus under it. Keys that are not the menu's (the media and
+/* Hears of every message the screen shows. */
+val LocalMessageShown = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
+
+/* A window of its own, over the page: the control keeps its focus under it. It closes when a message shows, which it would
+   cover. Keys that are not the menu's (the media and
    search keys) go to the activity, which would not see them otherwise. */
 @Composable
 fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     val activity = LocalActivity.current
     val density = LocalDensity.current
     val position = remember(density) { UnderAnchor(density, onCovers) }
+    val messageShown = LocalMessageShown.current
+    val close by rememberUpdatedState(onClose)
+    LaunchedEffect(messageShown) { messageShown.collect { close() } }
     Popup(popupPositionProvider = position, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         Box(modifier = Modifier.ignoresPressFromBefore().onPreviewKeyEvent { it.key !in menuKeys && activity?.dispatchKeyEvent(it.nativeKeyEvent) == true }) {
             Column(

@@ -142,6 +142,23 @@ sealed interface NotBitPerfectReason {
     }
 }
 
+/* Where a path is changed, in the order the audio passes. */
+enum class PathPlace { SOURCE, SERVER, DELIVERY, DEVICE }
+
+val NotBitPerfectReason.place: PathPlace
+    get() = when (this) {
+        is NotBitPerfectReason.LossySource -> PathPlace.SOURCE
+        is NotBitPerfectReason.LossyDelivery -> PathPlace.DELIVERY
+        is NotBitPerfectReason.Resampled, is NotBitPerfectReason.ReducedDepth, is NotBitPerfectReason.ChannelsChanged,
+        is NotBitPerfectReason.ChannelRouting, NotBitPerfectReason.Dsp, is NotBitPerfectReason.PlaybackSpeed,
+        NotBitPerfectReason.Overlay, NotBitPerfectReason.Normalisation, NotBitPerfectReason.Crossfade,
+        NotBitPerfectReason.VoiceOver, NotBitPerfectReason.ServerUnconfirmed,
+        -> PathPlace.SERVER
+        is NotBitPerfectReason.OutputResampled, is NotBitPerfectReason.OutputReducedDepth, is NotBitPerfectReason.InAppVolume,
+        NotBitPerfectReason.Muted, NotBitPerfectReason.OutputNotDetected, NotBitPerfectReason.OutputDepthUnreported,
+        -> PathPlace.DEVICE
+    }
+
 fun verdictOf(reasons: List<NotBitPerfectReason>): PathVerdict = reasons.maxOfOrNull { it.cap } ?: PathVerdict.BIT_PERFECT
 
 /* Without a verdict the path cannot be judged, and `reasons` is empty; otherwise they come most significant first. */
@@ -154,6 +171,8 @@ data class AudioPath(
 ) {
     /* One of the reasons that hold the verdict down; without all of them it would be better. */
     fun isLimitedBy(reason: NotBitPerfectReason): Boolean = reason.cap == verdict
+
+    val limitedAt: List<PathPlace> get() = reasons.filter(::isLimitedBy).map { it.place }.distinct().sorted()
 }
 
 internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: String): OutputDetails? {

@@ -386,6 +386,7 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
                 ui = values.servers,
                 onRefresh = actions.findServers,
                 onPicked = { focus.tryRequestFocus() },
+                noneFound = stringResource(R.string.settings_address_none_found),
                 onImeAction = confirm,
             )
         },

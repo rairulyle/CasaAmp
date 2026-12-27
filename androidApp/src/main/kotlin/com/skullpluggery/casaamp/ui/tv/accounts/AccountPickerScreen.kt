@@ -151,7 +151,7 @@ private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean,
                 .semantics { contentDescription = description },
             shape = ClickableSurfaceDefaults.shape(CircleShape),
             colors = CasaFocus.colors(),
-            border = CasaFocus.border(CircleShape),
+            border = CasaFocus.border(CircleShape, aroundPicture = true),
             scale = CasaFocus.avatarScale,
         ) {
             Avatar(account = account, initialStyle = CasaType.hero)

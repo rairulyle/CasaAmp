@@ -114,6 +114,18 @@ class AccountsViewModelTest {
         assertEquals(true, setup.viewModel.takeReturnToPicker())
     }
 
+    @Test fun whileItReturnsThePickerSaysWhyAndWhereTo() = runTest(dispatcher) {
+        var opened = 0
+        val setup = setup(dev, away, autoSignIn = true, sockets = { if (opened++ == 0) HomeSocket() else error("unreachable") })
+        setup.viewModel.pick(away.id) { error("not in use") }
+        advanceTimeBy(10_001); runCurrent()
+        assertEquals(dev.id, setup.viewModel.ui.value.switchingTo)
+        assertEquals(AccountsViewModel.Failure(away.id, SignInError.UNREACHABLE), setup.viewModel.ui.value.failure)
+        advanceTimeBy(10_001); runCurrent()
+        assertEquals(false, setup.viewModel.ui.value.busy)
+        assertEquals(away.id, setup.viewModel.ui.value.failure?.accountId)
+    }
+
     @Test fun aSwitchThatWorksOpensHome() = runTest(dispatcher) {
         val setup = setup(dev, guest, autoSignIn = true, sockets = onlyHomeAnswers)
         setup.viewModel.pick(guest.id) { error("not in use") }

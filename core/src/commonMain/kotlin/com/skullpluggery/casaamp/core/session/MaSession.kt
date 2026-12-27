@@ -44,6 +44,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 const val MIN_SCHEMA_VERSION = 45
@@ -266,11 +267,14 @@ class MaSession(
     }
 
     /* Switches to a stored account. The session before it ends without revoking its token, and state passes through
-       signed out, so everything that forgets on a sign-out forgets on a switch. When the switch fails or is cancelled,
-       the account it left is signed in to again before this returns; if that fails too, nobody is signed in. */
-    suspend fun use(accountId: String): SignInResult {
+       signed out, so everything that forgets on a sign-out forgets on a switch. When the switch fails or is cancelled
+       before the new account is the one in use, the account it left is signed in to again before this returns, and
+       `onReturning` hears why and to which account; if that fails too, nobody is signed in. An account that was only
+       reconnecting goes on doing so. */
+    suspend fun use(accountId: String, onReturning: (SignInError, returningTo: String) -> Unit = { _, _ -> }): SignInResult {
         if (!busy.tryLock()) return SignInResult.Failed(SignInError.BUSY)
         var left: StoredSession? = null
+        var wasReady = false
         try {
             val session = lock.withLock {
                 if (current.value?.id == accountId) return SignInResult.Success
@@ -279,24 +283,37 @@ class MaSession(
             val address = session?.let { ServerAddress.parse(it.baseUrl) } ?: return SignInResult.Failed(SignInError.FAILED)
             lock.withLock {
                 left = current.value
+                wasReady = _state.value is SessionState.Ready
                 endSession(session.prefill)
             }
-            return signInTo(address) { connected -> resume(connected, session) }.also { if (it == SignInResult.Success) left = null }
+            val result = resumeAt(address, session, onAdopted = { left = null })
+            left?.let { account -> if (result is SignInResult.Failed) onReturning(result.error, account.id) }
+            return result
         } finally {
             when (val account = left) {
                 null -> busy.unlock()
                 // On the session's own scope, so a caller that is gone does not leave it signed out.
-                else -> scope.launch { returnTo(account) }.join()
+                else -> scope.launch { returnTo(account, wasReady) }.join()
             }
         }
     }
 
     /* Called with `busy` held, which it frees. */
-    private suspend fun returnTo(left: StoredSession) {
+    private suspend fun returnTo(left: StoredSession, wasReady: Boolean) {
         try {
-            val session = lock.withLock { store.load().find(left.id) }?.takeIf { it.token != null } ?: return
+            val session = lock.withLock { if (current.value == null) store.load().find(left.id) else null }?.takeIf { it.token != null } ?: return
             val address = ServerAddress.parse(session.baseUrl) ?: return
-            signInTo(address) { connected -> resume(connected, session) }
+            if (wasReady) {
+                resumeAt(address, session)
+                return
+            }
+            client.state.first { it == ConnectionState.Disconnected }
+            lock.withLock {
+                if (current.value != null) return
+                current.value = session
+                _state.value = SessionState.Connecting(session.baseUrl, session.username)
+                client.connect(address)
+            }
         } finally {
             busy.unlock()
         }
@@ -441,9 +458,18 @@ class MaSession(
 
     private suspend fun isSignedOut() = lock.withLock { current.value == null && _state.value is SessionState.SignedOut }
 
-    private suspend fun signInTo(address: ServerAddress, grant: suspend (ConnectionState.Connected) -> Grant): SignInResult {
+    private suspend fun resumeAt(address: ServerAddress, session: StoredSession, onAdopted: () -> Unit = {}): SignInResult =
+        signInTo(address, limit = connectTimeout, onAdopted) { connected -> resume(connected, session) }
+
+    /* `onAdopted` is called once the new session is the one in use, whatever becomes of its connection. */
+    private suspend fun signInTo(
+        address: ServerAddress,
+        limit: Duration = Duration.INFINITE,
+        onAdopted: () -> Unit = {},
+        grant: suspend (ConnectionState.Connected) -> Grant,
+    ): SignInResult {
         val granted = try {
-            grant(open(address))
+            withTimeoutOrNull(limit) { grant(open(address)) } ?: throw SignInFailure(SignInError.UNREACHABLE)
         } catch (e: SignInFailure) {
             abandon()
             return SignInResult.Failed(e.error)
@@ -465,6 +491,7 @@ class MaSession(
                 }
                 // Before the state: whoever sees Ready may ask for the token at once.
                 current.value = session
+                onAdopted()
                 _state.value = if (granted.authenticated && client.state.value == connection) {
                     client.clear(connection)
                     SessionState.Ready(connection.server, session.username, connection.seq, session.baseUrl)

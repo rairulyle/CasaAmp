@@ -71,6 +71,10 @@ import kotlin.time.measureTimedValue
 private const val SORT_LIMIT = 25
 private const val GENRE_LIMIT = 500
 private const val SAMPLE = 5
+private const val MOST_PLAYLISTS = 50
+private const val DEFAULT_CUT = 500
+private const val PLAYLIST_TRACKS = "music/playlists/playlist_tracks"
+private const val RANDOM_TRACKS = "random_tracks"
 private const val UNSUPPORTED_FEATURE = 9
 private const val UNKNOWN_ERROR = 999
 
@@ -78,13 +82,22 @@ private const val UNKNOWN_ERROR = 999
    server at this moment: a service that is down, an item that is gone, an account that may not. */
 private val incompatible = setOf(INVALID_DATA, UNSUPPORTED_FEATURE, INVALID_COMMAND, UNKNOWN_ERROR)
 
+/* The playlists the server makes up itself, by their id at its builtin provider. Their length says nothing: "500 Random
+   tracks" always has 500, and two reads can differ. */
+private val madeUpPlaylists = setOf(
+    "all_favorite_tracks", "random_artist", "random_album", RANDOM_TRACKS, "recently_played", "recently_added_tracks",
+    "infinite_mix", "infinite_mix_favorites",
+)
+
+private fun MediaItem.madeUpId() = providerMappings.firstOrNull { it.providerDomain == "builtin" && it.itemId in madeUpPlaylists }?.itemId
+
 private val letteredKinds = listOf(LibraryKind.ARTISTS, LibraryKind.ALBUMS, LibraryKind.TRACKS)
 private val countedKinds = letteredKinds + LibraryKind.PLAYLISTS
 
 private val readCommands = setOf(
     "auth/login", "auth", "auth/me", "auth/logout", "time",
     "statistics/plays_over_time", "statistics/top_items", "statistics/listening_time",
-    "music/albums/album_tracks", "music/playlists/playlist_tracks",
+    "music/albums/album_tracks", PLAYLIST_TRACKS,
     "music/artists/similar_artists", "music/artists/artist_appears_on",
     "music/genres/overview", "music/recommendations", "music/get_library_item",
     "players/all", "player_queues/all",
@@ -92,10 +105,13 @@ private val readCommands = setOf(
     letteredKinds.map { "music/${it.path}/letter_index" } +
     LibraryKind.entries.map { "music/${it.path}/library_items" }
 
+private val sentCommands = ConcurrentLinkedQueue<String>()
+
 private class ReadOnlySocket(private val socket: MaSocket) : MaSocket by socket {
     override suspend fun send(text: String) {
         val command = maJson.parseToJsonElement(text).jsonObject.getValue("command").jsonPrimitive.content
         check(command in readCommands) { "not a read command" }
+        sentCommands += command
         socket.send(text)
     }
 }
@@ -105,8 +121,8 @@ private fun readOnly(sockets: MaSocketFactory) = MaSocketFactory { url -> ReadOn
 private enum class Label {
     VERSION, SUPPORTED, FEATURE, LETTER_INDEX, APPEARS_ON, OWN_LIKES, SLEEP_AT_TRACK_END, STATISTICS,
     BUCKETS, PLAYS, TOP_TRACKS, TOP_ARTISTS, TOP_ALBUMS, COUNTING_SINCE, LIBRARY_COUNTS, COUNT,
-    SORTING, ACCEPTED, ITEMS, IN_ORDER, NOT_CHECKABLE, PASS, FAIL,
-    WITHOUT_LIMIT, TRACKS_RETURNED, LETTERS, MIDDLE_LETTER, ARTIST_PAGE, ARTIST, SIMILAR_ARTISTS,
+    SORTING, ACCEPTED, ITEMS, COMPARED, IN_ORDER, NOT_CHECKABLE, PASS, FAIL,
+    WITHOUT_LIMIT, TRACKS_RETURNED, MADE_UP_BY_SERVER, FIRST_IS_RANDOM_TRACKS, REQUESTS, WHOLE, LETTERS, MIDDLE_LETTER, ARTIST_PAGE, ARTIST, SIMILAR_ARTISTS,
     GENRES, FIRST_GENRE, SHELVES, HOME, DISCOVER_LAYOUT, ROWS_ORDERED, ROWS_HIDDEN, ROWS_ADDED, ROWS, ENABLED_BY_DEFAULT, SHOWN,
     LIKES, CHECKED, LIKED, NOT_LIKED, MATCHES_LIBRARY,
     PLAYERS, TYPE, OTHER_TYPE, NO_TYPE, LISTED, FILTERED_OUT, CAN_GROUP_WITH, SLEEP_TIMER_FIELD, SLEEP_TIMER_SET,
@@ -279,7 +295,9 @@ class LiveFeatureCheck : LiveServerTest("casaamp-feature-check", ::readOnly) {
         val subject = listOf(kind, order)
         val page = read(subject) { library.library(kind, offset = 0, limit = SORT_LIMIT, order = order) } ?: return
         saw(page.items)
-        report.line(subject, Label.ACCEPTED to true, Label.ITEMS to page.rawSize, Label.IN_ORDER to verdict(isInOrder(page.items, order)))
+        val byName = order == SortOrder.NAME_A_TO_Z || order == SortOrder.NAME_Z_TO_A
+        val compared = if (byName) arrayOf(Label.COMPARED to page.items.count { nameKey(it) != null }) else emptyArray()
+        report.line(subject, Label.ACCEPTED to true, Label.ITEMS to page.rawSize, *compared, Label.IN_ORDER to verdict(isInOrder(page.items, order)))
     }
 
     private fun isInOrder(items: List<MediaItem>, order: SortOrder): Boolean? = when (order) {
@@ -295,21 +313,55 @@ class LiveFeatureCheck : LiveServerTest("casaamp-feature-check", ::readOnly) {
 
     private fun nameKey(item: MediaItem) = serverKey(item.sortName?.takeIf { it.isNotBlank() } ?: sortNameOf(item.name))
 
-    /* The server sorts by plain letters and digits alone. It spells other scripts out in Latin, which is not done here:
-       such a name is not compared. */
+    /* The server sorts by plain letters and digits alone. It spells other scripts, symbols and emoji out in Latin (a
+       flame sorts under F), which is not done here: such a name is not compared. Dashes and curly quotes just go. */
     private fun serverKey(name: String): String? {
-        val folded = foldAccents(name.lowercase()).filter(Char::isLetterOrDigit)
-        return folded.takeIf { it.isNotEmpty() && it.all { char -> char in 'a'..'z' || char in '0'..'9' } }
+        val folded = foldAccents(name.lowercase()).filterNot { it in '\u2010'..'\u2027' }
+        return folded.filter { it in 'a'..'z' || it in '0'..'9' }.takeIf { it.isNotEmpty() && folded.all { char -> char.code < 128 } }
     }
 
     private suspend fun withoutLimit() {
-        listOf(LibraryKind.ALBUMS to library::albumTracks, LibraryKind.PLAYLISTS to library::playlistTracks).forEach { (kind, tracksOf) ->
-            val subject = listOf(Label.WITHOUT_LIMIT, kind)
-            val item = firstOf(kind, 1).firstOrNull() ?: return@forEach report.line(subject, Label.ITEMS to 0)
-            val tracks = read(subject) { tracksOf(item.itemId, item.provider) } ?: return@forEach
+        val subject = listOf(Label.WITHOUT_LIMIT, LibraryKind.ALBUMS)
+        firstOf(LibraryKind.ALBUMS, 1).firstOrNull()?.let { album ->
+            val tracks = read(subject) { library.albumTracks(album.itemId, album.provider) } ?: return@let
             saw(tracks)
             report.line(subject, Label.TRACKS_RETURNED to tracks.size)
         }
+        wholePlaylists()
+    }
+
+    /* Reads playlists until one is longer than the server's default cut, and asks whether anything follows its last track. */
+    private suspend fun wholePlaylists() {
+        val playlists = firstOf(LibraryKind.PLAYLISTS, MOST_PLAYLISTS)
+        val (madeUp, stored) = playlists.partition { it.madeUpId() != null }
+        report.line(
+            listOf(Label.WITHOUT_LIMIT, LibraryKind.PLAYLISTS),
+            Label.ITEMS to playlists.size,
+            Label.MADE_UP_BY_SERVER to madeUp.size,
+            Label.FIRST_IS_RANDOM_TRACKS to (playlists.firstOrNull()?.madeUpId() == RANDOM_TRACKS),
+        )
+        stored.withIndex().firstOrNull { (index, playlist) -> tracksOf(playlist, listOf(Label.WITHOUT_LIMIT, LibraryKind.PLAYLISTS, index + 1)) > DEFAULT_CUT }
+    }
+
+    private suspend fun tracksOf(playlist: MediaItem, subject: List<Any>): Int {
+        val before = sentCommands.count { it == PLAYLIST_TRACKS }
+        val tracks = read(subject) { library.playlistTracks(playlist.itemId, playlist.provider) } ?: return 0
+        val requests = sentCommands.count { it == PLAYLIST_TRACKS } - before
+        saw(tracks)
+        val whole = if (has211) read(subject) { nothingFollows(playlist, tracks.size) } else null
+        report.line(subject, Label.TRACKS_RETURNED to tracks.size, Label.REQUESTS to requests, Label.WHOLE to verdict(whole))
+        if (whole == false) report.finding(subject, Label.WHOLE to Label.FAIL)
+        return tracks.size
+    }
+
+    private suspend fun nothingFollows(playlist: MediaItem, count: Int): Boolean {
+        val args = buildJsonObject {
+            put("item_id", playlist.itemId)
+            put("provider_instance_id_or_domain", playlist.provider)
+            put("limit", 1)
+            put("offset", count)
+        }
+        return (client.call(PLAYLIST_TRACKS, args) as? JsonArray).isNullOrEmpty()
     }
 
     private suspend fun letters(kind: LibraryKind) {

@@ -43,6 +43,8 @@ class PlaybackMessageTest {
         assertEquals(PlaybackMessage(R.string.playback_failed, MessageTone.Error), failureMessage(MaException(1, "boom")))
         assertEquals(PlaybackMessage(R.string.playback_not_connected, MessageTone.Error), failureMessage(NotConnectedException()))
         assertEquals(PlaybackMessage(R.string.playback_not_allowed, MessageTone.Error), failureMessage(MaException(22, "scope")))
+        assertEquals(PlaybackMessage(R.string.audio_fix_not_allowed, MessageTone.Error), fixFailureMessage(MaException(22, "scope")))
+        assertEquals(PlaybackMessage(R.string.playback_failed, MessageTone.Error), fixFailureMessage(MaException(1, "boom")))
     }
 
     @Test

@@ -149,8 +149,15 @@ private fun reasonFor(error: ChangeAddressError): Int? = when (error) {
 
 @Composable
 fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Setting? = null) {
-    var category by rememberSaveable { mutableStateOf(SettingsCategory.entries.firstOrNull { startAt in it.settings } ?: SettingsCategory.entries.first()) }
-    var leftFromRows by rememberSaveable { mutableStateOf(startAt != null) }
+    var category by rememberSaveable { mutableStateOf(SettingsCategory.entries.first()) }
+    var leftFromRows by rememberSaveable { mutableStateOf(false) }
+    /* Opened again further down the back stack, the screen comes back as it was left, but still starts at `startAt`. */
+    remember {
+        startAt?.let { start ->
+            category = SettingsCategory.entries.first { start in it.settings }
+            leftFromRows = true
+        }
+    }
     var rowsFocused by remember { mutableStateOf(false) }
     val categoriesFocus = remember { FocusRequester() }
     val rowsFocus = remember { FocusRequester() }
@@ -273,7 +280,8 @@ private fun CategoryRow(category: SettingsCategory, summary: String, selected: B
 
 @Composable
 private fun CategoryRows(category: SettingsCategory, values: SettingsValues, actions: SettingsActions, startAt: Setting?, focus: FocusRequester) {
-    var lastRow by rememberSaveable { mutableStateOf(startAt?.takeIf { it in category.settings } ?: category.settings.first()) }
+    var lastRow by rememberSaveable { mutableStateOf(category.settings.first()) }
+    remember { startAt?.takeIf { it in category.settings }?.let { lastRow = it } }
     val lastRowFocus = remember { FocusRequester() }
     val listState = rememberLazyListState()
     val longestFade = with(LocalDensity.current) { ExpandableRowHeight.toPx() }

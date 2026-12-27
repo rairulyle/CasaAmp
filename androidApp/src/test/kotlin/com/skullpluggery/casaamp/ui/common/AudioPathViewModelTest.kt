@@ -2,7 +2,10 @@ package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
+import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathVerdict
+import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.model.AudioFidelity
 import com.skullpluggery.casaamp.core.model.AudioFormat
@@ -11,6 +14,7 @@ import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.CrossfadeMode
 import com.skullpluggery.casaamp.core.model.OutputDetails
 import com.skullpluggery.casaamp.core.model.QueueProcessing
+import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.playback.PlayingStream
 import com.skullpluggery.casaamp.core.providers.ProviderNames
@@ -51,7 +55,11 @@ class AudioPathViewModelTest {
 
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = AudioPathViewModel(stream, own, stage, names)
+    private val players = MutableStateFlow(listOf(Player("tv", name = "Den")))
+    private val scopes = MutableStateFlow<Set<String>?>(null)
+    private val matchOutput = MutableStateFlow(true)
+
+    private fun viewModel() = AudioPathViewModel(stream, own, stage, names, players, scopes, matchOutput)
 
     @Test fun anotherSpeakerGetsTheServersPathAndTier() = runTest {
         val model = viewModel()
@@ -78,6 +86,23 @@ class AudioPathViewModelTest {
         assertNull(model.line.value?.source?.name)
         names.value = ProviderNames(mapOf("qobuz--a" to "Qobuz"), emptyMap())
         assertEquals("Qobuz", model.line.value?.source?.name)
+    }
+
+    @Test fun theFixesFollowTheAccountAndTheSetting() = runTest {
+        val model = viewModel()
+        assertEquals(emptyMap(), model.fixes.value)
+        val chain = details.audioProcessing!!
+        val crossfaded = chain.copy(queueProcessing = chain.queueProcessing!!.copy(crossfadeMode = CrossfadeMode.STANDARD_CROSSFADE))
+        stream.value = PlayingStream(details.copy(audioProcessing = crossfaded), "tv", "tv", "tv")
+        val crossfade = PathFix.Server(ServerSetting.CROSSFADE, "tv", "Den", allowed = true)
+        assertEquals(mapOf<NotBitPerfectReason, PathFix>(NotBitPerfectReason.Crossfade to crossfade), model.fixes.value)
+        scopes.value = emptySet()
+        assertEquals(listOf<PathFix>(crossfade.copy(allowed = false)), model.fixes.value.values.toList())
+        own.value = true
+        stage.value = LocalStage(null, OutputFormat(48000, 16, fromDevice = true), 100, muted = false)
+        assertFalse(PathFix.MatchOutput in model.fixes.value.values)
+        matchOutput.value = false
+        assertTrue(PathFix.MatchOutput in model.fixes.value.values)
     }
 
     @Test fun nothingPlayingGivesNothing() = runTest {

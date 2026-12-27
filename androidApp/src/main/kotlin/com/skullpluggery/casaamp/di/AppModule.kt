@@ -11,6 +11,7 @@ import com.skullpluggery.casaamp.core.api.KtorSocketFactory
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerClock
+import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
@@ -130,6 +131,7 @@ val appModule = module {
     single { ServerClock(get(), get(), get()) { SystemClock.elapsedRealtime() / 1000.0 } }
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
+    single { PathFixes(get(), get(), get(), get(), get()) }
     single { LibraryRepository(get()) }
     single { SearchRequests() }
     single { StatisticsRepository(get(), get(), timeZone = ::zoneName) }
@@ -233,7 +235,7 @@ val appModule = module {
     viewModelOf(::PlaybackViewModel)
     viewModelOf(::HeroViewModel)
     viewModelOf(::AccountsViewModel)
-    viewModel { AudioPathViewModel(get<SelectedSpeaker>(), get<LocalSpeaker>(), get<ProvidersRepository>()) }
+    viewModel { AudioPathViewModel(get<SelectedSpeaker>(), get<LocalSpeaker>(), get<ProvidersRepository>(), get<PlayersRepository>(), get<PathFixes>(), get<Preferences>()) }
     viewModel {
         LyricsViewModel(
             nowPlaying = get<SelectedSpeaker>().nowPlaying,

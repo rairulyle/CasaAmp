@@ -81,6 +81,7 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.ReportScroll
+import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
@@ -551,27 +552,35 @@ private fun Header(
                     icon = Icons.Rounded.PlayArrow,
                     modifier = Modifier.focusRequester(playFocus),
                 )
-                listOfNotNull(
+                val pills = listOfNotNull(
                     shuffleAction(actions.shuffle).takeIf { header.mediaType != MediaType.TRACK },
                     playNextAction(actions.playNext),
                     addToQueueAction(actions.addToQueue),
                     mixAction(actions.startMix).takeIf { hasEndlessMix(header.mediaType) },
-                ).forEach { CasaPill(text = stringResource(it.label), onClick = it.onClick, icon = it.icon) }
-                if (header.canBeLiked) {
-                    val mark = LocalLikes.current.markOf(header)
-                    CasaIconButton(
-                        icon = mark.icon,
-                        contentDescription = stringResource(mark.label),
-                        onClick = actions.toggleLike,
-                        size = likeButtonSize,
-                        iconSize = likeIconSize,
-                        tint = if (mark.liked) CasaTheme.colors.accent else null,
-                    )
+                )
+                pills.dropLast(1).forEach { ActionPill(it) }
+                /* Together, so the like never stands alone on a line. */
+                Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
+                    ActionPill(pills.last())
+                    if (header.canBeLiked) {
+                        val mark = LocalLikes.current.markOf(header)
+                        CasaIconButton(
+                            icon = mark.icon,
+                            contentDescription = stringResource(mark.label),
+                            onClick = actions.toggleLike,
+                            size = likeButtonSize,
+                            iconSize = likeIconSize,
+                            tint = if (mark.liked) CasaTheme.colors.accent else null,
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun ActionPill(action: RowAction) = CasaPill(text = stringResource(action.label), onClick = action.onClick, icon = action.icon)
 
 @Composable
 private fun ArtAndDetails(modifier: Modifier, content: @Composable (detailsModifier: Modifier) -> Unit) {

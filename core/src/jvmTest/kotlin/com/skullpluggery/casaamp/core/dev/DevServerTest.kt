@@ -24,6 +24,7 @@ import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.POPULAR_TRACK_LIMIT
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.library.ReleaseKind
+import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.releaseSections
@@ -109,6 +110,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -763,6 +765,25 @@ class DevServerTest {
         assertEquals(tracks.size, tracks.map { it.itemId }.distinct().size)
         assertTrue(tracks.all { it.mediaType == MediaType.TRACK && it.album != null && it.artists.isNotEmpty() })
         assertTrue(tracks.all { it.duration in 25..40 || it.itemId == LONG_TRACK_ID })
+    }
+
+    @Test
+    fun everyLibraryOrderTheAppOffersSortsItsList() = devTest {
+        signIn()
+        LibraryKind.entries.forEach { kind ->
+            val byName = library.library(kind, 0, 1_000).items
+            kind.sorts.options.forEach { order ->
+                val sorted = library.library(kind, 0, 1_000, order).items
+                assertEquals(byName.toSet(), sorted.toSet(), "$kind $order")
+                if (order != kind.sorts.default) assertNotEquals(byName, sorted, "$kind $order")
+            }
+        }
+        val years = library.library(LibraryKind.ALBUMS, 0, 100, SortOrder.NEWEST_FIRST).items.map { it.year ?: 0 }
+        assertEquals(years.sortedDescending(), years)
+        val artists = library.library(LibraryKind.TRACKS, 0, 1_000, SortOrder.ARTIST).items.map { it.artistNames.lowercase() }
+        assertEquals(artists.sorted(), artists)
+        val unsupported = buildJsonObject { put("order_by", "year_desc") }
+        assertEquals(3, errorCodeOf { client.call("music/tracks/library_items", unsupported) })
     }
 
     @Test

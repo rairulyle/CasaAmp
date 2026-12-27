@@ -40,6 +40,7 @@ data class NowPlaying(
     /* An endless mix orders itself: the server refuses to change its shuffle and repeat. */
     val ordersItself: Boolean = false,
     val playingItem: MediaItem? = null,
+    val playingFrom: PlayingFrom? = null,
 ) {
     val isRadio: Boolean get() = playingItem?.mediaType == MediaType.RADIO
 
@@ -97,6 +98,7 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
         albumPage = item?.mediaItem?.albumPage,
         ordersItself = queue?.isDynamic ?: false,
         playingItem = item?.mediaItem?.identity,
+        playingFrom = source.transportQueue?.let(::playingFromOf),
     )
 }
 

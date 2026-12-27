@@ -13,6 +13,10 @@ val MediaItem.artistPage: MediaItem? get() = artists.firstOrNull()?.pageOf(Media
 
 val MediaItem.albumPage: MediaItem? get() = album?.pageOf(MediaType.ALBUM)
 
+private val pageTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.GENRE)
+
+internal val MediaItem.ownPage: MediaItem? get() = mediaType.takeIf { it in pageTypes }?.let(::pageOf)
+
 private fun MediaItem.pageOf(type: MediaType): MediaItem? {
     if (mediaType != type || itemId.isEmpty() || provider.isEmpty() || provider == EXTERNAL) return null
     return MediaItem(itemId = itemId, provider = provider, name = name, uri = uri, mediaType = type, image = art)

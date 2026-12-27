@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -21,7 +20,7 @@ val TextLinkRoom = CasaSpace.small
 /* A line of secondary text that opens something on OK. Without focus, or with nothing to open, it reads as plain text. */
 @Composable
 fun TextLink(text: String, style: TextStyle, onClick: (() -> Unit)?, modifier: Modifier = Modifier, focusable: Boolean = true) {
-    Surface(
+    CasaSurface(
         onClick = { onClick?.invoke() },
         modifier = modifier.focusProperties { canFocus = focusable && onClick != null },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),

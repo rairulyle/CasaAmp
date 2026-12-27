@@ -16,9 +16,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.LetterStart
@@ -31,7 +29,6 @@ import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private const val LETTERS_PER_ROW = 7
-private val letterSize = 36.dp
 
 /* Music Assistant's letters: "#" is any name that starts with something else. */
 private val letterRows = (('A'..'Z').map(Char::toString) + "#").chunked(LETTERS_PER_ROW)
@@ -49,13 +46,14 @@ fun JumpControl(letters: List<LetterStart>, from: Int, onJump: (String) -> Unit,
 
 @Composable
 private fun LetterGrid(letters: Set<String>, start: String?, onPick: (String) -> Unit) {
+    val letterSize = LocalWindowLayout.current.letterSize
     val startFocus = remember { FocusRequester() }
     InitialFocusEffect { startFocus.tryRequestFocus() }
     letterRows.forEach { row ->
         Row {
             row.forEach { letter ->
                 if (letter in letters) {
-                    Letter(letter, onClick = { onPick(letter) }, modifier = if (letter == start) Modifier.focusRequester(startFocus) else Modifier)
+                    Letter(letter, onClick = { onPick(letter) }, modifier = (if (letter == start) Modifier.focusRequester(startFocus) else Modifier).size(letterSize))
                 } else {
                     /* A disabled surface would still take focus. */
                     Box(modifier = Modifier.size(letterSize), contentAlignment = Alignment.Center) {
@@ -69,9 +67,9 @@ private fun LetterGrid(letters: Set<String>, start: String?, onPick: (String) ->
 
 @Composable
 private fun Letter(letter: String, onClick: () -> Unit, modifier: Modifier) {
-    Surface(
+    CasaSurface(
         onClick = onClick,
-        modifier = modifier.size(letterSize),
+        modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(container = Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.card),

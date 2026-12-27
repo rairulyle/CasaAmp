@@ -10,6 +10,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,7 +59,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.image.ArtSize
@@ -106,10 +106,13 @@ fun MediaCard(
     val centred = item.mediaType == MediaType.ARTIST
     val playing = item.playsOnClick && isPlayingItem(item)
     val focused = remember { mutableStateOf(false) }
+    val interactions = remember { MutableInteractionSource() }
     val cardActions = LocalCardActions.current
-    val picture: @Composable (Modifier) -> Unit = { presses ->
-        Surface(
+    val picture: @Composable (Modifier, (() -> Unit)?) -> Unit = { presses, onHold ->
+        CasaSurface(
             onClick = onClick,
+            onHold = onHold,
+            interactions = interactions,
             modifier = presses
                 .fillMaxWidth()
                 .aspectRatio(1f)
@@ -124,12 +127,13 @@ fun MediaCard(
             if (item.playsOnClick) PlayGlyph(playing, modifier = Modifier.align(Alignment.BottomEnd).padding(CasaSpace.small))
         }
     }
-    Column(modifier = modifier) {
+    /* The words under the picture answer a finger as the picture does. */
+    Column(modifier = modifier.tappable(interactions, enabled = true, onTap = onClick)) {
         if (cardActions == null) {
-            picture(Modifier)
+            picture(Modifier, null)
         } else {
             MenuAnchor(menu = { close -> ItemMenu(item, cardActions, close) }, staysVisible = true) { open ->
-                picture(Modifier.clickOrHold(onClick = onClick, onHold = open))
+                picture(Modifier.clickOrHold(onClick = onClick, onHold = open), open)
             }
         }
         Spacer(modifier = Modifier.height(CasaSpace.control))
@@ -283,7 +287,7 @@ fun MediaShelf(
                 contentPadding = PaddingValues(
                     start = CasaSpace.control,
                     top = CasaSpace.control,
-                    end = CasaSpace.control + cardWidth + CasaSpace.large,
+                    end = if (LocalWindowLayout.current.television) CasaSpace.control + cardWidth + CasaSpace.large else CasaSpace.large,
                     bottom = CasaSpace.control,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),

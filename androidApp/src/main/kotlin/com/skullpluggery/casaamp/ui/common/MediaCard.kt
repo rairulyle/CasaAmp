@@ -116,7 +116,7 @@ fun MediaCard(
                 .reportsFocus(item),
             shape = ClickableSurfaceDefaults.shape(shape),
             colors = CasaFocus.colors(container = Color.Transparent),
-            border = CasaFocus.border(shape),
+            border = CasaFocus.border(shape, aroundPicture = true),
             scale = CasaFocus.scale,
         ) {
             Artwork(url = artUrl, modifier = Modifier.fillMaxSize(), shape = shape)

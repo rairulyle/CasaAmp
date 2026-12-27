@@ -26,5 +26,6 @@ object CasaSpace {
     val medium = 16.dp
     val large = 24.dp
     val focusRingWidth = 3.dp
+    val focusRingGap = 2.dp
     val hairline = 1.dp
 }

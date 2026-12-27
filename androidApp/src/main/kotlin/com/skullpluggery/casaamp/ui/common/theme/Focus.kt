@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceBorder
 import androidx.tv.material3.ClickableSurfaceColors
@@ -35,15 +36,18 @@ object CasaFocus {
     const val FOCUSED_SCALE_WIDE = 1.02f
     const val FOCUSED_SCALE_AVATAR = 1.15f
 
+    /* `aroundPicture` leaves a gap that shows the dark background: the ring takes its colour from the artwork, so
+       touching a picture it could look like part of it. Every other focused surface is dark itself. */
     @Composable
-    fun border(shape: Shape, resting: Border = Border.None): ClickableSurfaceBorder {
-        val ring = BorderStroke(CasaSpace.focusRingWidth, CasaTheme.colors.focus)
+    fun border(shape: Shape, resting: Border = Border.None, aroundPicture: Boolean = false): ClickableSurfaceBorder {
+        val stroke = BorderStroke(CasaSpace.focusRingWidth, CasaTheme.colors.focus)
+        val ring = Border(stroke, inset = if (aroundPicture) CasaSpace.focusRingGap + CasaSpace.focusRingWidth / 2 else 0.dp, shape = shape)
         return ClickableSurfaceDefaults.border(
             border = resting,
-            focusedBorder = Border(ring, shape = shape),
-            pressedBorder = Border(ring, shape = shape),
+            focusedBorder = ring,
+            pressedBorder = ring,
             disabledBorder = Border.None,
-            focusedDisabledBorder = Border(ring, shape = shape),
+            focusedDisabledBorder = ring,
         )
     }
 

@@ -151,11 +151,11 @@ class DevServer(
             val mediaTypes = args["media_types"]?.let { args.texts("media_types") }
             library.search(args.text("search_query"), mediaTypes, args.number("limit", 25))
         },
-        "music/albums/album_tracks" to { args -> library.albumTracks(args.text("item_id"), args.provider()) },
-        "music/artists/artist_albums" to { args -> library.artistAlbums(args.text("item_id"), args.provider()) },
-        "music/artists/top_tracks" to { args -> library.topTracks(args.text("item_id"), args.provider()) },
-        "music/artists/artist_tracks" to { args -> library.artistTracks(args.text("item_id")) },
-        "music/playlists/playlist_tracks" to { args -> library.playlistTracks(args.text("item_id")) },
+        "music/albums/album_tracks" to { args -> library.albumTracks(args.text("item_id"), args.provider()).limited(args) },
+        "music/artists/artist_albums" to { args -> library.artistAlbums(args.text("item_id"), args.provider()).limited(args) },
+        "music/artists/top_tracks" to { args -> library.topTracks(args.text("item_id"), args.provider()).limited(args) },
+        "music/artists/artist_tracks" to { args -> library.artistTracks(args.text("item_id")).limited(args) },
+        "music/playlists/playlist_tracks" to { args -> library.playlistTracks(args.text("item_id")).limited(args) },
         "metadata/get_track_lyrics" to { args -> library.trackLyrics(args["track"] as? JsonObject ?: throw missing("track")) },
     ) + libraryKinds.flatMap { kind ->
         listOf(
@@ -432,6 +432,10 @@ private fun action(block: (JsonObject) -> Unit): (JsonObject) -> JsonElement? = 
 
 private fun JsonObject.number(name: String, default: Int? = null): Int =
     (this[name] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull ?: default ?: throw missing(name)
+
+/* As Music Assistant 2.11: 500 items unless the limit says otherwise, and 0 is all of them. */
+private fun JsonArray.limited(args: JsonObject): JsonArray =
+    args.number("limit", CHUNK_SIZE).let { limit -> if (limit == 0) this else JsonArray(take(limit)) }
 
 const val DEV_SERVER_ID = "casaamp-dev-0000000000000001"
 

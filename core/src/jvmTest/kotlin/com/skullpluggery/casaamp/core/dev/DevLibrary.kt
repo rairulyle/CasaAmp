@@ -25,6 +25,11 @@ private fun sha256(text: String): String =
 
 private val articles = listOf("the ", "a ", "an ")
 
+/* Made up from the id: most things were played a few times, some never. */
+private fun playCount(item: LibraryItem): Int = (sha256(item.uri).take(4).toInt(16) % 60 - 20).coerceAtLeast(0)
+
+private fun lastPlayed(item: LibraryItem): Int = if (playCount(item) == 0) 0 else sha256(item.uri).substring(4, 10).toInt(16)
+
 internal class Art(val path: String) {
     val proxyId = sha256("$IMAGE_PROVIDER/$path")
 }
@@ -308,10 +313,21 @@ class DevLibrary {
             "sort_name_desc" -> items.sortedByDescending { it.sortName }
             "name" -> items.sortedBy { it.name }
             "name_desc" -> items.sortedByDescending { it.name }
-            else -> items
+            "timestamp_added_desc" -> items.sortedByDescending(::dateAdded)
+            "play_count_desc" -> items.sortedByDescending(::playCount)
+            "last_played_desc" -> items.sortedByDescending(::lastPlayed)
+            "year_desc" -> items.map { it as? Album ?: throw unsupportedOrder(orderBy, kind) }.sortedByDescending { it.year ?: 0 }
+            "album_artist_name" -> items.map { it as? Album ?: throw unsupportedOrder(orderBy, kind) }
+                .sortedWith(compareBy<Album> { it.artist.name.lowercase() }.thenByDescending { it.year ?: 0 })
+            "track_artist_name" -> items.map { it as? Track ?: throw unsupportedOrder(orderBy, kind) }
+                .sortedWith(compareBy({ it.artist.name.lowercase() }, { it.name.lowercase() }))
+            else -> throw unsupportedOrder(orderBy, kind)
         }
         return JsonArray(ordered.drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
     }
+
+    /* 2.11 refuses an order the list does not have; 2.10 left the list unsorted. */
+    private fun unsupportedOrder(orderBy: String, kind: String) = DevError(3, "Sort key $orderBy is not supported for $kind")
 
     fun count(kind: String, albumArtistsOnly: Boolean): JsonPrimitive = JsonPrimitive(listed(kind, albumArtistsOnly).size)
 

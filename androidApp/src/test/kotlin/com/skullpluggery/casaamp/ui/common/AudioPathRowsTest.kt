@@ -93,7 +93,7 @@ class AudioPathRowsTest {
         )
         val dsp = DspDetails(DspState.ENABLED, outputGain = -2.0, filters = listOf(DspFilter(DspFilterType.PARAMETRIC_EQ)))
         val sheet = sheet(stream(FLAC_24_96, delivered = AudioFormat("flac", 48000, 24), quality = AudioQuality.HI_RES, bitPerfect = false, queue = queue, dsp = dsp, channel = "FL"))
-        assertEquals("Good", sheet.verdict)
+        assertEquals("Fair", sheet.verdict)
         assertEquals(
             listOf("96 \u2192 48\u00A0kHz", "Left channel only", "DSP", "Speed 1.25×", "Ambient sound", "Normalisation", "Crossfade"),
             sheet.changes.map { it.text },
@@ -134,15 +134,16 @@ class AudioPathRowsTest {
         assertEquals(listOf("Source", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
     }
 
-    @Test fun eachChangeSaysTheStarsItAllowsAndWhetherItHoldsTheVerdictDown() {
+    @Test fun eachChangeSaysTheStarsItTakesOff() {
         val queue = untouched.copy(crossfadeMode = CrossfadeMode.STANDARD_CROSSFADE)
         val sheet = sheet(stream(FLAC_24_96, delivered = AudioFormat("flac", 48000, 24), bitPerfect = false, queue = queue))
-        assertEquals(3, sheet.stars)
+        assertEquals(2.5, sheet.stars)
+        assertEquals("Good", sheet.verdict)
         assertEquals(
-            listOf(PathChange("96 \u2192 48\u00A0kHz", limits = true), PathChange("Crossfade", limits = false)),
+            listOf(PathChange("96 \u2192 48\u00A0kHz", cost = 2.0), PathChange("Crossfade", cost = 0.5)),
             sheet.changes,
         )
-        assertEquals(5, sheet(stream()).stars)
+        assertEquals(5.0, sheet(stream()).stars)
         assertNull(sheet(stream(chain = false)).stars)
     }
 

@@ -13,6 +13,7 @@ import com.skullpluggery.casaamp.core.model.QueueProcessing
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.providers.ProviderNames
+import kotlin.math.ceil
 
 private const val FULL_VOLUME = 100
 private const val NORMAL_SPEED = 1.0
@@ -61,9 +62,11 @@ enum class PathVerdict { BIT_PERFECT, EXCELLENT, GOOD, FAIR, POOR }
 
 val MAX_STARS: Int = PathVerdict.entries.size
 
-val PathVerdict.stars: Int get() = MAX_STARS - ordinal
+private const val FEWEST_STARS = 0.5
+private const val FURTHER_CHANGE_COST = 0.5
+private const val FURTHER_CHANGES_COST = 1.0
 
-/* What keeps a path from being bit-perfect, each with the best verdict a path that has it can get. */
+/* What keeps a path from being bit-perfect, each with the best verdict a path with that change alone can get. */
 sealed interface NotBitPerfectReason {
     val cap: PathVerdict
 
@@ -145,6 +148,9 @@ sealed interface NotBitPerfectReason {
 /* Where a path is changed, in the order the audio passes. */
 enum class PathPlace { SOURCE, SERVER, DELIVERY, DEVICE }
 
+/* The only change made at the source or the delivery is a lossy one. */
+val PathPlace.isLossy: Boolean get() = this == PathPlace.SOURCE || this == PathPlace.DELIVERY
+
 val NotBitPerfectReason.place: PathPlace
     get() = when (this) {
         is NotBitPerfectReason.LossySource -> PathPlace.SOURCE
@@ -159,20 +165,37 @@ val NotBitPerfectReason.place: PathPlace
         -> PathPlace.DEVICE
     }
 
-fun verdictOf(reasons: List<NotBitPerfectReason>): PathVerdict = reasons.maxOfOrNull { it.cap } ?: PathVerdict.BIT_PERFECT
+/* The stars each reason takes off, for reasons that come worst first: the first what its cap leaves out, the others
+   half a star each until their allowance or the stars run out. */
+internal fun starCostsOf(reasons: List<NotBitPerfectReason>): List<Double> {
+    val worst = reasons.firstOrNull()?.cap?.ordinal?.toDouble() ?: return emptyList()
+    val allowance = minOf(FURTHER_CHANGES_COST, MAX_STARS - FEWEST_STARS - worst)
+    return reasons.indices.map { if (it == 0) worst else if (it * FURTHER_CHANGE_COST <= allowance) FURTHER_CHANGE_COST else 0.0 }
+}
+
+private fun verdictFor(stars: Double): PathVerdict = PathVerdict.entries[MAX_STARS - ceil(stars).toInt()]
 
 /* Without a verdict the path cannot be judged, and `reasons` is empty; otherwise they come most significant first. */
 data class AudioPath(
-    val verdict: PathVerdict?,
+    val judged: Boolean,
     val sourceQuality: AudioQuality,
     val stages: List<PathStage>,
     val reasons: List<NotBitPerfectReason>,
     val onThisDevice: Boolean,
 ) {
-    /* One of the reasons that hold the verdict down; without all of them it would be better. */
-    fun isLimitedBy(reason: NotBitPerfectReason): Boolean = reason.cap == verdict
+    /* Matches `reasons`; together they are what `stars` misses. */
+    val starCosts: List<Double> = starCostsOf(reasons)
 
-    val limitedAt: List<PathPlace> get() = reasons.filter(::isLimitedBy).map { it.place }.distinct().sorted()
+    val stars: Double? = if (judged) MAX_STARS - starCosts.sum() else null
+
+    val verdict: PathVerdict? = stars?.let(::verdictFor)
+
+    /* A lossy source or delivery limits the path whatever else is done to the audio. */
+    val limitedAt: List<PathPlace>
+        get() {
+            val places = reasons.zip(starCosts).filter { (_, cost) -> cost > 0 }.map { (reason, _) -> reason.place }.distinct().sorted()
+            return places.filter { it.isLossy }.ifEmpty { places }
+        }
 }
 
 internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: String): OutputDetails? {
@@ -202,7 +225,7 @@ fun audioPathOf(
     val sourceQuality = sourceQualityOf(stream.audioFormat, chain?.inputFidelity?.quality ?: AudioQuality.UNKNOWN)
     val source = PathStage.Source(stream.audioFormat?.let(::partsOf), stream.provider, providers.nameOf(stream.provider), sourceQuality)
     val output = outputFor(chain, speakerId, leaderId)
-        ?: return AudioPath(verdict = null, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null)
+        ?: return AudioPath(judged = false, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null)
 
     val queue = chain?.queueProcessing
     val delivered = output.outputFormat
@@ -219,7 +242,7 @@ fun audioPathOf(
     )
     val reasons = reasonsOf(stream.audioFormat, sourceQuality, queue, output, delivery, local, outputStage)
     return AudioPath(
-        verdict = reasons?.let(::verdictOf),
+        judged = reasons != null,
         sourceQuality = sourceQuality,
         stages = stages,
         reasons = reasons.orEmpty(),

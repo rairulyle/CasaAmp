@@ -324,28 +324,41 @@ class AudioPathTest {
         assertNull(path(untouched[2]).stages.filterIsInstance<PathStage.Server>().single().playbackSpeed)
     }
 
-    @Test fun theWorstReasonDecidesHoweverManyThereAre() {
-        val levels = listOf(Reason.Normalisation, Reason.Crossfade, Reason.InAppVolume(10), Reason.Muted, Reason.OutputNotDetected)
-        assertEquals(PathVerdict.BIT_PERFECT, verdictOf(emptyList()))
-        assertEquals(PathVerdict.EXCELLENT, verdictOf(levels))
-        assertEquals(PathVerdict.GOOD, verdictOf(levels + Reason.Dsp + Reason.Resampled(96000, 48000)))
-        assertEquals(PathVerdict.FAIR, verdictOf(levels + Reason.Dsp + Reason.LossySource(320, PathVerdict.FAIR)))
-        assertEquals(PathVerdict.POOR, verdictOf(listOf(Reason.LossySource(96, PathVerdict.POOR)) + levels))
+    private fun rated(vararg reasons: Reason) = AudioPath(judged = true, AudioQuality.LOSSLESS, stages = emptyList(), reasons.toList(), onThisDevice = false)
+
+    private fun assertRating(stars: Double, verdict: PathVerdict, costs: List<Double>, vararg reasons: Reason) {
+        val path = rated(*reasons)
+        assertEquals(costs, path.starCosts)
+        assertEquals(stars, path.stars)
+        assertEquals(verdict, path.verdict)
+        assertEquals(MAX_STARS - stars, path.starCosts.sum())
     }
 
-    @Test fun theBestVerdictHasEveryStarAndTheWorstOne() {
-        assertEquals(5, MAX_STARS)
-        assertEquals(
-            mapOf(PathVerdict.BIT_PERFECT to 5, PathVerdict.EXCELLENT to 4, PathVerdict.GOOD to 3, PathVerdict.FAIR to 2, PathVerdict.POOR to 1),
-            PathVerdict.entries.associateWith { it.stars },
+    @Test fun oneChangeCostsWhatItsCapLeavesOut() {
+        assertRating(5.0, PathVerdict.BIT_PERFECT, emptyList())
+        assertRating(4.0, PathVerdict.EXCELLENT, listOf(1.0), Reason.Normalisation)
+        assertRating(3.0, PathVerdict.GOOD, listOf(2.0), Reason.Dsp)
+        assertRating(2.0, PathVerdict.FAIR, listOf(3.0), Reason.LossySource(320, PathVerdict.FAIR))
+        assertRating(1.0, PathVerdict.POOR, listOf(4.0), Reason.LossySource(96, PathVerdict.POOR))
+    }
+
+    @Test fun everyFurtherChangeCostsHalfAStarUpToOneStarTogether() {
+        val resampled = Reason.Resampled(96000, 48000)
+        assertRating(3.5, PathVerdict.EXCELLENT, listOf(1.0, 0.5), Reason.Normalisation, Reason.Crossfade)
+        assertRating(2.5, PathVerdict.GOOD, listOf(2.0, 0.5), Reason.Dsp, Reason.Normalisation)
+        assertRating(2.5, PathVerdict.GOOD, listOf(2.0, 0.5), resampled, Reason.Dsp)
+        assertRating(2.0, PathVerdict.FAIR, listOf(2.0, 0.5, 0.5), resampled, Reason.Dsp, Reason.Normalisation)
+        assertRating(
+            2.0, PathVerdict.FAIR, listOf(2.0, 0.5, 0.5, 0.0, 0.0),
+            resampled, Reason.Dsp, Reason.Normalisation, Reason.Crossfade, Reason.InAppVolume(80),
         )
     }
 
-    @Test fun onlyTheReasonsThatAllowTheLeastLimitAPath() {
-        val queue = UNTOUCHED.copy(crossfadeMode = CrossfadeMode.STANDARD_CROSSFADE)
-        val path = path(stream(FLAC_24_96, delivered = AudioFormat("flac", 48000, 16), bitPerfect = false, queue = queue))
-        assertEquals(listOf(3, 3, 4), path.reasons.map { it.cap.stars })
-        assertEquals(listOf(true, true, false), path.reasons.map(path::isLimitedBy))
+    @Test fun aPathKeepsHalfAStar() {
+        assertRating(
+            0.5, PathVerdict.POOR, listOf(4.0, 0.5, 0.0, 0.0),
+            Reason.LossySource(96, PathVerdict.POOR), Reason.Dsp, Reason.Normalisation, Reason.Crossfade,
+        )
     }
 
     @Test fun theReasonsComeMostSignificantFirstThenInTheOrderOfThePath() {
@@ -394,20 +407,24 @@ class AudioPathTest {
         )
         unjudged.map { path(it, local(volume = 50)) }.forEach {
             assertNull(it.verdict)
+            assertNull(it.stars)
             assertEquals(emptyList(), it.reasons)
         }
     }
 
-    @Test fun aPathIsLimitedWhereTheChangesThatHoldItDownAreMade() {
+    @Test fun aPathIsLimitedWhereTheChangesThatCostStarsAreMade() {
         val normalised = UNTOUCHED.copy(normalization = Normalization(NormalizationMode.MEASUREMENT_ONLY, appliedGainDb = -6.2))
         assertEquals(emptyList(), path(stream(), local()).limitedAt)
         assertEquals(listOf(PathPlace.SERVER), path(stream(bitPerfect = false, queue = normalised)).limitedAt)
         assertEquals(listOf(PathPlace.DEVICE), path(stream(), local(volume = 80)).limitedAt)
         assertEquals(listOf(PathPlace.SERVER, PathPlace.DEVICE), path(stream(bitPerfect = false, queue = normalised), local(volume = 80)).limitedAt)
+        val resampledTo = { queue: QueueProcessing -> stream(FLAC_24_96, FLAC_24_48, AudioQuality.HI_RES, bitPerfect = false, queue = queue) }
+        val quieter = local(OutputFormat(48000, 24, true), volume = 80)
+        assertEquals(listOf(PathPlace.SERVER, PathPlace.DEVICE), path(resampledTo(UNTOUCHED), quieter).limitedAt)
         assertEquals(
             listOf(PathPlace.SERVER),
-            path(stream(FLAC_24_96, FLAC_24_48, AudioQuality.HI_RES, bitPerfect = false), local(OutputFormat(48000, 24, true), volume = 80)).limitedAt,
-            "the volume costs less than the resampling",
+            path(resampledTo(normalised.copy(crossfadeMode = CrossfadeMode.STANDARD_CROSSFADE)), quieter).limitedAt,
+            "the volume costs nothing after three changes",
         )
         val mp3 = AudioFormat("mp3", 44100, 16, bitRate = 320)
         assertEquals(listOf(PathPlace.SOURCE), path(stream(mp3, FLAC_16_44, AudioQuality.STANDARD, bitPerfect = false, queue = normalised)).limitedAt)

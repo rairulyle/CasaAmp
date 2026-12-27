@@ -12,6 +12,7 @@ import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -98,6 +99,56 @@ class FocusedItemTest {
         hero.focused(track, owner = "card")
         settle()
         assertEquals(line, hero.target.value?.quality)
+    }
+
+    @Test fun aQualityFoundLateJoinsTheHeroAndChangesNothingElse() = runTest {
+        val found = CompletableDeferred<QualityLine?>()
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, albumQuality = { found.await() })
+        hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
+        settle()
+        val before = hero.shownAfterReady()!!
+        assertNull(before.quality)
+        found.complete(line)
+        runCurrent()
+        assertEquals(before.copy(quality = line), hero.shown.value)
+        assertEquals(hero.shown.value, hero.target.value)
+    }
+
+    @Test fun aQualityFoundBeforeTheColoursDoesNotHoldTheHeroUp() = runTest {
+        val found = CompletableDeferred<QualityLine?>()
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, albumQuality = { found.await() })
+        hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
+        settle()
+        hero.ready("Quiet Hours@1024")
+        advanceTimeBy(COLOURS_WAIT.inWholeMilliseconds / 2)
+        found.complete(line)
+        runCurrent()
+        assertNull(hero.shown.value)
+        advanceTimeBy(COLOURS_WAIT.inWholeMilliseconds / 2 + 1)
+        runCurrent()
+        assertEquals(line, hero.shown.value?.quality)
+    }
+
+    @Test fun theQualityIsLookedUpOnlyForTheFocusedCardOfAHeroScreen() = runTest {
+        val looked = mutableListOf<String>()
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, albumQuality = {
+            delay(HERO_SETTLE)
+            looked += it.name
+            line
+        })
+        hero.focused(item(MediaType.ALBUM, "A"))
+        advanceTimeBy(HERO_SETTLE.inWholeMilliseconds / 2)
+        hero.focused(item(MediaType.ALBUM, "B"))
+        settle()
+        assertEquals(listOf("B"), looked)
+        hero.opened(item(MediaType.ALBUM, "Page"))
+        settle()
+        hero.closed("library://album/Page")
+        hero.setHeroOnTop(false)
+        settle()
+        hero.focused(item(MediaType.ALBUM, "Search result"))
+        settle()
+        assertEquals(listOf("B"), looked)
     }
 
     @Test fun fastMovementLoadsNothing() = runTest {

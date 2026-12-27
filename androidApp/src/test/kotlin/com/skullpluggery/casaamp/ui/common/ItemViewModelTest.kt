@@ -22,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -31,6 +32,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 private val SERVER = ServerInfo("srv", "2.10.16", 65, "Home")
 
@@ -90,6 +92,19 @@ private class FakeItemLibrary {
         return topTracksAnswer()
     }
 
+    var appearsOnReply: suspend () -> List<MediaItem> = { listOf(mediaItem(MediaType.ALBUM, "a1"), mediaItem(MediaType.ALBUM, "guest")) }
+    var similarReply: suspend () -> List<MediaItem> = { listOf(mediaItem(MediaType.ARTIST, "ar2")) }
+
+    suspend fun appearsOn(id: String, provider: String): List<MediaItem> {
+        calls += "appearsOn $id $provider"
+        return appearsOnReply()
+    }
+
+    suspend fun similarArtists(id: String, provider: String): List<MediaItem> {
+        calls += "similarArtists $id $provider"
+        return similarReply()
+    }
+
     suspend fun playlistTracks(id: String, provider: String): List<MediaItem> {
         calls += "playlistTracks $id $provider"
         return samplePlaylistTracks
@@ -116,6 +131,8 @@ class ItemViewModelTest {
         artistReleases = library::artistReleases,
         artistTopTracks = library::artistTopTracks,
         playlistTracks = library::playlistTracks,
+        appearsOn = library::appearsOn,
+        similarArtists = library::similarArtists,
         listsArtistAlbums = { it == "spotify--x" },
         choices = choices,
         storeOrder = { section, order -> choices.value = choices.value.withSort(section, order) },
@@ -168,9 +185,46 @@ class ItemViewModelTest {
         assertEquals(Loadable.Ready(sampleArtistTracks), viewModel.tracks.value)
         assertEquals(listOf(artistMappings), library.mappingsSeen)
         assertEquals(
-            setOf("item ARTIST ar1 library", "artistReleases ar1 library", "artistTopTracks ar1 library"),
+            setOf(
+                "item ARTIST ar1 library",
+                "artistReleases ar1 library",
+                "artistTopTracks ar1 library",
+                "appearsOn ar1 library",
+                "similarArtists ar1 library",
+            ),
             library.calls.toSet(),
         )
+    }
+
+    @Test
+    fun theShelvesAtTheEndWaitForThePageAndUseTheLibrarysArtist() = runTest(dispatcher) {
+        library.itemReply = { type, _ -> mediaItem(type, "lib1") }
+        library.releasesReply = {
+            delay(1_000)
+            sampleArtistAlbums
+        }
+        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "sp1").copy(provider = "spotify--x"))
+        advanceTimeBy(999)
+        assertFalse(library.calls.any { it.startsWith("similar") || it.startsWith("appears") })
+
+        advanceUntilIdle()
+        assertEquals(listOf("appearsOn lib1 library", "similarArtists lib1 library"), library.calls.takeLast(2))
+        assertEquals(listOf("guest"), viewModel.guestOn.value.map { it.itemId })
+        assertEquals(listOf("ar2"), viewModel.similar.value.map { it.itemId })
+    }
+
+    @Test
+    fun aFailedShelfStaysAwayUntilANewConnection() = runTest(dispatcher) {
+        library.similarReply = { throw MaException(999, "busy") }
+        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
+        advanceUntilIdle()
+        assertEquals(emptyList(), viewModel.similar.value)
+
+        library.similarReply = { listOf(mediaItem(MediaType.ARTIST, "ar2")) }
+        session.value = ready(2)
+        advanceUntilIdle()
+        assertEquals(listOf("ar2"), viewModel.similar.value.map { it.itemId })
+        assertEquals(1, library.calls.count { it.startsWith("appearsOn") })
     }
 
     @Test

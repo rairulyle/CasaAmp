@@ -10,7 +10,7 @@ A fake Music Assistant 2.10.16 server for checks on the emulator, so browsing, p
 
 - Serves `http://127.0.0.1:8095`, bound to loopback only. The emulator reaches it as `http://10.0.2.2:8095`; enter that address on the sign-in screen.
 - To sign in from another device on the emulator (the code on Connect), the browser on this computer and the app must use the same server address, so the emulator reaches the dev server at the computer's loopback address instead: `adb -s emulator-5554 reverse tcp:8095 tcp:8095`, then enter `http://127.0.0.1:8095` on Connect. Remove it afterwards with `adb -s emulator-5554 reverse --remove tcp:8095`.
-- Sign in with username `demo`, password `demo` ("Demo Listener", no avatar, sees every speaker), or `guest`, `guest` ("Marlo Quist", with an avatar the dev server serves, sees only Bedroom and Kitchen through its `player_filter`), so switching accounts shows other speakers and other music. These are fixed test values, not secrets.
+- Sign in with username `demo`, password `demo` ("Demo Listener", no avatar, sees every speaker), or `guest`, `guest` ("Marlo Quist", with an avatar the dev server serves, sees only Bedroom and Kitchen through its `player_filter`), so switching accounts shows other speakers and other music, or `visitor`, `visitor` ("Wren Calloway", the guest role of Music Assistant 2.11: sees and browses everything, but every playback, volume, queue and grouping command gets error 22). These are fixed test values, not secrets.
 - `CASAAMP_DEV_PORT=9000` picks another port.
 - A second copy can run at the same time on another port, for checking an address change: start `CASAAMP_DEV_PORT=8096 ./gradlew :core:devServer` in a second terminal while the first runs, then change the address in Settings from `http://10.0.2.2:8095` to `http://10.0.2.2:8096`. Both copies accept every token either one issued (with the same token epoch), so the change succeeds without signing in again; stopping the second copy before the check gives the "unreachable" case.
 - `CASAAMP_DEV_BIG_QUEUE=1` gives Kitchen a 1,200-item queue (the start of the 1,300-track playlist, stopped at item 641) for paging checks.
@@ -97,7 +97,7 @@ Radio stations stream MP3 at 128 kbps from RadioBrowser (−50). Albums list the
 ## What it imitates
 
 - The WebSocket protocol on `/ws`: the hello frame on connect (`server_version` 2.10.16, `schema_version` 65, `name` "CasaAmp Dev"), `auth/login` (failures as `{"success": false, ...}`, not an error), `auth`, `auth/logout` (revokes the token and closes its sockets), `time`.
-- Errors: a command before `auth` gets 20, a bad token 23, an unknown command 12, an unavailable player 10, an empty queue 8, a seek past the end 12.
+- Errors: a command before `auth` gets 20, a bad token 23, a playback or queue command of the visitor 22, an unknown command 12, an unavailable player 10, an empty queue 8, a seek past the end 12.
 - `providers` (no filter by type).
 - `providers/manifests` (`domain`, `icon`, `icon_images` and the other manifest keys) and `providers/icon` (`provider` a domain or instance id, `variant` default `default`): a data URI, or null for a variant the provider has no file for.
 - `players/all`, `players/cmd/play_pause`, `volume_set`, `volume_mute`, `set_members`.

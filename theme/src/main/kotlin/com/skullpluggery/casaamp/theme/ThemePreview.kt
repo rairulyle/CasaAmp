@@ -85,7 +85,7 @@ fun CasaThemePreview(spec: ThemeSpec, cover: PreviewCover = PreviewCover.GRADIEN
         CompositionLocalProvider(
             LocalArtwork provides status,
             LocalCasaColors provides remember(spec, status) { themeColors(spec, artworkColors(spec.palette, status)) },
-            LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { art?.asAndroidBitmap()?.asImage() },
+            LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { (art ?: previewArt(PREVIEW_FROM, PREVIEW_TO)).asAndroidBitmap().asImage() },
             content = content,
         )
     }

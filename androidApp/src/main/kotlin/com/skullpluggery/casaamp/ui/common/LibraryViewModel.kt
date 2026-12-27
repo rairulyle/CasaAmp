@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.library.SortOrder
+import com.skullpluggery.casaamp.core.library.changesWithPlayback
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.prefs.AccountPreferences
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -90,6 +91,8 @@ class LibraryViewModel(
     /* Moving across the tabs passes through some on the way to another: a tab's first page is asked
        for, and it is remembered, only once focus has rested on it. */
     fun select(kind: LibraryKind) {
+        val list = lists.value.getValue(kind)
+        if (kind != selectedKind.value && list.order.changesWithPlayback && list.pages.state.value.items.isNotEmpty()) startAgain(kind, list.order)
         selectedKind.value = kind
         pendingLoad?.cancel()
         pendingLoad = viewModelScope.launch {
@@ -107,12 +110,16 @@ class LibraryViewModel(
     /* A new list, so a page still on its way for the order before never lands in it. */
     fun sort(order: SortOrder) {
         val kind = selectedKind.value
-        val current = selected()
-        if (order == current.order) return
+        if (order == selected().order) return
         storeOrder(kind, order)
-        val shown = current.pages.state.value.items.ifEmpty { current.before }
-        lists.update { it + (kind to newList(kind, order, current.load + 1, shown)) }
+        startAgain(kind, order)
         open(kind)
+    }
+
+    private fun startAgain(kind: LibraryKind, order: SortOrder) = lists.update {
+        val current = it.getValue(kind)
+        val shown = current.pages.state.value.items.ifEmpty { current.before }
+        it + (kind to newList(kind, order, current.load + 1, shown))
     }
 
     private fun loadFirstPage() {

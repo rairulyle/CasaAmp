@@ -42,6 +42,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.albumQualityOf
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.GenreShelf
 import com.skullpluggery.casaamp.core.library.ReleaseKind
@@ -109,6 +110,7 @@ import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.shuffleAction
+import com.skullpluggery.casaamp.ui.common.versionCardLine
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.launch
@@ -125,6 +127,8 @@ private const val ARTIST_KEY = "artist"
 private const val RELEASES_STATE_KEY = "releases-state"
 private const val TRACKS_TITLE_KEY = "tracks-title"
 private const val TRACKS_STATE_KEY = "tracks-state"
+private const val VERSIONS_KEY = "versions"
+private const val MORE_FROM_ARTIST_KEY = "more-from-artist"
 private const val APPEARS_ON_KEY = "appears-on"
 private const val SIMILAR_KEY = "similar"
 private const val GENRE_STATE_KEY = "genre-state"
@@ -210,6 +214,7 @@ fun ItemScreen(
     tracksSort: SortChoice? = null,
     guestOn: List<MediaItem> = emptyList(),
     similar: List<MediaItem> = emptyList(),
+    albumRows: AlbumRows = AlbumRows(),
     genre: Loadable<List<GenreShelf>>? = null,
 ) {
     val memory = rememberFocusMemory()
@@ -243,12 +248,16 @@ fun ItemScreen(
     /* The same artwork the hero shows for such a playlist. */
     val art = header.art ?: (tracks as? Loadable.Ready)?.value?.takeIf { header.mediaType == MediaType.PLAYLIST }?.let(::playlistArtOf)
 
-    val plainShelf: LazyListScope.(String, Int, List<MediaItem>) -> Unit = { key, title, items ->
+    val resources = LocalResources.current
+    val providers = LocalProviderNames.current
+    val plainShelf: LazyListScope.(String, String, List<MediaItem>, ((MediaItem) -> String)?) -> Unit = { key, title, items, releaseLine ->
         item(key = key, contentType = "shelf") {
             MediaShelf(
-                title = stringResource(title),
+                title = title,
                 items = items,
                 baseUrl = baseUrl,
+                secondLine = releaseLine,
+                source = releaseLine?.let { { release -> releaseSourceOf(release, providers) } },
                 onItem = {
                     memory.opened(key)
                     actions.openPage(it)
@@ -317,8 +326,15 @@ fun ItemScreen(
                 listOf(Triple(APPEARS_ON_KEY, R.string.item_appears_on, guestOn), Triple(SIMILAR_KEY, R.string.item_similar_artists, similar))
                     .filter { (_, _, items) -> items.isNotEmpty() }
                     .forEach { (key, title, items) ->
-                        plainShelf(key, title, items)
+                        plainShelf(key, resources.getString(title), items, null)
                     }
+            }
+            if (albumRows.versions.isNotEmpty()) {
+                plainShelf(VERSIONS_KEY, resources.getString(R.string.item_other_versions), albumRows.versions) { versionCardLine(it, resources::getString) }
+            }
+            if (albumRows.moreFromArtist.isNotEmpty()) {
+                val title = resources.getString(R.string.item_more_from, header.artists.firstOrNull()?.name.orEmpty())
+                plainShelf(MORE_FROM_ARTIST_KEY, title, albumRows.moreFromArtist) { releaseCardLine(it, resources::getString) }
             }
             when (genre) {
                 null -> Unit
@@ -330,7 +346,7 @@ fun ItemScreen(
                     if (genre.value.isEmpty()) {
                         item(key = GENRE_STATE_KEY, contentType = "empty") { SectionMessage(stringResource(R.string.item_genre_empty), modifier = inFrame) }
                     }
-                    genre.value.forEach { shelf -> plainShelf("genre:${shelf.type}", titleOf(shelf.type), shelf.items) }
+                    genre.value.forEach { shelf -> plainShelf("genre:${shelf.type}", resources.getString(titleOf(shelf.type)), shelf.items, null) }
                 }
             }
         }

@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.attempt
+import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistReleases
 import com.skullpluggery.casaamp.core.library.ArtistTracks
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
@@ -30,6 +31,7 @@ import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -61,6 +63,7 @@ class ItemViewModel(
     private val destination: Destination.Item,
     private val loadItem: suspend (MediaType, String, String) -> MediaItem,
     private val albumTracks: Children,
+    private val loadAlbumRows: suspend (album: MediaItem, listsArtistAlbums: (String) -> Boolean) -> AlbumRows,
     private val artistReleases: Releases,
     private val artistTopTracks: suspend (itemId: String, provider: String) -> ArtistTracks,
     private val playlistTracks: Children,
@@ -84,6 +87,7 @@ class ItemViewModel(
         destination = destination,
         loadItem = library::item,
         albumTracks = library::albumTracks,
+        loadAlbumRows = library::albumRows,
         artistReleases = library::artistReleases,
         artistTopTracks = library::artistTopTracks,
         playlistTracks = library::playlistTracks,
@@ -98,6 +102,7 @@ class ItemViewModel(
     )
 
     private val isArtist = destination.mediaType == MediaType.ARTIST
+    private val hasExtras = isArtist || destination.mediaType == MediaType.ALBUM
 
     private val _header = MutableStateFlow(destination.toMediaItem())
     val header: StateFlow<MediaItem> = _header.asStateFlow()
@@ -156,6 +161,9 @@ class ItemViewModel(
 
     val similar: StateFlow<List<MediaItem>> = _similarArtists.map { it.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val _albumRows = MutableStateFlow(AlbumRows())
+    val albumRows: StateFlow<AlbumRows> = _albumRows.asStateFlow()
+
     private val _genre = MutableStateFlow<Loadable<List<GenreShelf>>?>(null)
 
     /** Null on the page of anything else. */
@@ -178,10 +186,8 @@ class ItemViewModel(
     init {
         loadHeader()
         loadTracks?.let { loadInto(_tracks, it) } ?: run { _tracks.value = Loadable.Ready(emptyList()) }
-        if (isArtist) {
-            loadAlbums()
-            loadExtras()
-        }
+        if (isArtist) loadAlbums()
+        if (hasExtras) loadExtras()
         if (destination.mediaType == MediaType.GENRE) loadGenre()
         viewModelScope.launch { sessionState.newConnections().collect { retry() } }
     }
@@ -197,7 +203,7 @@ class ItemViewModel(
         if (!headerLoaded && headerJob?.isActive != true) loadHeader()
         if (_tracks.value == Loadable.Failed) loadTracks?.let { loadInto(_tracks, it) }
         if (_albums.value == Loadable.Failed) loadAlbums()
-        if (isArtist) loadExtras()
+        if (hasExtras) loadExtras()
         if (_genre.value == Loadable.Failed) loadGenre()
     }
 
@@ -209,16 +215,22 @@ class ItemViewModel(
     }
 
     /* After everything else on the page: the server may have to ask music services. The header is the library's own
-       artist where there is one. */
+       item where there is one. */
     private fun loadExtras() {
         if (extrasJob?.isActive == true) return
         extrasJob = viewModelScope.launch {
             combine(_tracks, _albums) { tracks, albums -> tracks != Loadable.Loading && albums != Loadable.Loading }.first { it }
             headerJob?.join()
-            val artist = _header.value
-            listOf(_appearsOn to appearsOn, _similarArtists to similarArtists).filter { (shown) -> shown.value == null }.forEach { (shown, load) ->
-                launch { shown.value = attempt { load(artist.itemId, artist.provider) } }
+            when {
+                isArtist -> loadArtistShelves(_header.value)
+                headerLoaded && _albumRows.value == AlbumRows() -> _albumRows.value = loadAlbumRows(_header.value, providers.value::listsArtistAlbums)
             }
+        }
+    }
+
+    private suspend fun loadArtistShelves(artist: MediaItem) = coroutineScope {
+        listOf(_appearsOn to appearsOn, _similarArtists to similarArtists).filter { (shown) -> shown.value == null }.forEach { (shown, load) ->
+            launch { shown.value = attempt { load(artist.itemId, artist.provider) } }
         }
     }
 

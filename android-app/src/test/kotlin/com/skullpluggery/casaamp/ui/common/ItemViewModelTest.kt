@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistReleases
 import com.skullpluggery.casaamp.core.library.ArtistTracks
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
@@ -81,6 +82,13 @@ private class FakeItemLibrary {
         return albumTracksReply()
     }
 
+    var albumRowsReply: suspend () -> AlbumRows = { AlbumRows(moreFromArtist = sampleArtistAlbums) }
+
+    suspend fun albumRows(album: MediaItem, lists: (String) -> Boolean): AlbumRows {
+        calls += "albumRows ${album.itemId} ${album.provider} ${lists("spotify--x")}"
+        return albumRowsReply()
+    }
+
     suspend fun artistReleases(id: String, provider: String, artist: suspend () -> MediaItem?, lists: (String) -> Boolean): ArtistReleases {
         calls += "artistReleases $id $provider"
         mappingsSeen += artist()?.providerMappings.orEmpty()
@@ -140,6 +148,7 @@ class ItemViewModelTest {
         destination = destination,
         loadItem = library::item,
         albumTracks = library::albumTracks,
+        loadAlbumRows = library::albumRows,
         artistReleases = library::artistReleases,
         artistTopTracks = library::artistTopTracks,
         playlistTracks = library::playlistTracks,
@@ -186,7 +195,35 @@ class ItemViewModelTest {
         val viewModel = viewModel(destinationOf(MediaType.ALBUM, "al1"))
 
         assertEquals(Loadable.Ready(sampleAlbumTracks), viewModel.tracks.value)
-        assertEquals(listOf("item ALBUM al1 library", "albumTracks al1 library"), library.calls)
+        assertEquals(listOf("item ALBUM al1 library", "albumTracks al1 library", "albumRows al1 library true"), library.calls)
+        assertEquals(AlbumRows(moreFromArtist = sampleArtistAlbums), viewModel.albumRows.value)
+    }
+
+    @Test
+    fun anAlbumsRowsWaitForItsTracksAndUseTheLibrarysAlbum() = runTest(dispatcher) {
+        library.itemReply = { type, _ -> mediaItem(type, "lib1") }
+        library.albumTracksReply = {
+            delay(1_000)
+            sampleAlbumTracks
+        }
+        viewModel(destinationOf(MediaType.ALBUM, "sp1").copy(provider = "spotify--x"))
+        advanceTimeBy(999)
+        assertFalse(library.calls.any { it.startsWith("albumRows") })
+        advanceUntilIdle()
+        assertEquals("albumRows lib1 library true", library.calls.last())
+    }
+
+    @Test
+    fun anAlbumsRowsAreAskedForAgainOnANewConnectionOnlyWhileThereAreNone() = runTest(dispatcher) {
+        library.albumRowsReply = { AlbumRows() }
+        val viewModel = viewModel(destinationOf(MediaType.ALBUM, "al1"))
+        library.albumRowsReply = { AlbumRows(versions = sampleArtistAlbums) }
+        session.value = ready(2)
+        advanceUntilIdle()
+        assertEquals(sampleArtistAlbums, viewModel.albumRows.value.versions)
+        session.value = ready(3)
+        advanceUntilIdle()
+        assertEquals(2, library.calls.count { it.startsWith("albumRows") })
     }
 
     @Test

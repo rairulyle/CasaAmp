@@ -126,6 +126,8 @@
     <string name="item_kind_genre">Genre</string>
     <string name="item_genre_empty">Nothing in your library has this genre.</string>
     <string name="item_appears_on">Appears on</string>
+    <string name="item_other_versions">Other versions</string>
+    <string name="item_more_from">More from %1$s</string>
     <string name="item_similar_artists">Similar artists</string>
     <string name="item_popular">Popular</string>
     <string name="item_tracks">Tracks</string>

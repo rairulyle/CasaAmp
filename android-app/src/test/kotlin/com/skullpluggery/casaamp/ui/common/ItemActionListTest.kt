@@ -34,6 +34,7 @@ class ItemActionListTest {
                 R.string.action_add_to_queue,
                 R.string.action_go_to_album,
                 R.string.action_go_to_artist,
+                R.string.action_go_to_track,
                 R.string.action_endless_mix,
                 R.string.action_like,
                 R.string.action_add_to_playlist,

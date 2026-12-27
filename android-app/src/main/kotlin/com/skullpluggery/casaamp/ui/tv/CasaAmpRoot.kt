@@ -589,11 +589,13 @@ private fun HomeRoute(playback: PlaybackViewModel, onNavigate: (Destination) -> 
 private fun openOrPlay(item: MediaItem, playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
     when (item.mediaType) {
         MediaType.TRACK, MediaType.RADIO -> playback.playMedia(listOf(item.uri), defaultPlayOption(item.mediaType))
-        MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.GENRE ->
-            onNavigate(Destination.Item(item.mediaType, item.itemId, item.provider, item.name, item.uri, item.art?.proxyId))
+        MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.GENRE -> openPage(item, onNavigate)
         MediaType.FOLDER, MediaType.UNKNOWN -> Unit
     }
 }
+
+private fun openPage(item: MediaItem, onNavigate: (Destination) -> Unit) =
+    onNavigate(Destination.Item(item.mediaType, item.itemId, item.provider, item.name, item.uri, item.art?.proxyId))
 
 @Composable
 private fun rememberBaseUrl(): String {
@@ -608,7 +610,7 @@ private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Desti
         addToQueue = { playback.playMedia(listOf(it.uri), PlayOption.ADD, done = R.string.playback_added_to_queue) },
         shuffle = { playback.playMedia(listOf(it.uri), PlayOption.REPLACE, shuffled = true) },
         startMix = { playback.startMix(it.uri) },
-        openPage = { openOrPlay(it, playback, onNavigate) },
+        openPage = { openPage(it, onNavigate) },
         toggleLike = playback::toggleLike,
         refreshLike = playback::refreshLike,
         playlists = playback.playlists,
@@ -921,7 +923,7 @@ private fun QueuePanelRoute(
             save = playback::saveQueue,
             clear = { playback.act { clearQueue() } },
             toggleAutoplay = { playback.act { toggleAutoplay() } },
-            openPage = { openOrPlay(it, playback, onNavigate) },
+            openPage = { openPage(it, onNavigate) },
         )
     }
     QueuePanel(

@@ -370,7 +370,7 @@ fun SkeletonShelf(title: String?, modifier: Modifier = Modifier, cardWidth: Dp =
 
 /* A bar in place of a line of text, as tall as that line, so nothing moves when the text comes. */
 @Composable
-private fun SkeletonLine(style: TextStyle, width: Dp, barHeight: Dp, modifier: Modifier = Modifier) {
+internal fun SkeletonLine(style: TextStyle, width: Dp, barHeight: Dp, modifier: Modifier = Modifier) {
     Box(modifier = modifier, contentAlignment = Alignment.CenterStart) {
         Text(text = "", style = style)
         Box(modifier = Modifier.size(width, barHeight).background(CasaTheme.colors.fill, CasaTheme.shapes.card))

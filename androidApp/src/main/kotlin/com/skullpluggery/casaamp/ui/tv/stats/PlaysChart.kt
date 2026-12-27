@@ -23,7 +23,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 
-private val chartHeight = 104.dp
+internal val chartHeight = 104.dp
 private val barMaxWidth = 32.dp
 private val barMinHeight = 3.dp
 private val barCorner = 4.dp

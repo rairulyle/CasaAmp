@@ -2,13 +2,7 @@
 
 package com.skullpluggery.casaamp.core.model
 
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.encoding.Decoder
-import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 
@@ -70,22 +64,11 @@ data class ProviderMapping(
     @SerialName("audio_format") val audioFormat: AudioFormat? = null,
 )
 
-/* One mapping a newer server shapes differently must not cost the item it belongs to. */
-internal object LenientProviderMappings : KSerializer<List<ProviderMapping>> {
-    private val strict = ListSerializer(ProviderMapping.serializer())
-    override val descriptor: SerialDescriptor = strict.descriptor
-
-    override fun deserialize(decoder: Decoder): List<ProviderMapping> =
-        decodeList((decoder as JsonDecoder).decodeJsonElement())
-
-    override fun serialize(encoder: Encoder, value: List<ProviderMapping>) = encoder.encodeSerializableValue(strict, value)
-}
-
 data class StreamQualityInfo(val codec: String, val sampleRate: Int, val bitDepth: Int)
 
 @Serializable
 data class Metadata(
-    val images: List<MediaImage> = emptyList(),
+    @Serializable(with = LenientList::class) val images: List<MediaImage> = emptyList(),
     val explicit: Boolean? = null,
     val lyrics: String? = null,
     @SerialName("lrc_lyrics") val lrcLyrics: String? = null,
@@ -104,7 +87,7 @@ data class MediaItem(
     @SerialName("media_type") val mediaType: MediaType = MediaType.UNKNOWN,
     val image: MediaImage? = null,
     val metadata: Metadata? = null,
-    val artists: List<MediaItem> = emptyList(),
+    @Serializable(with = LenientList::class) val artists: List<MediaItem> = emptyList(),
     val album: MediaItem? = null,
     val duration: Int = 0,
     val year: Int? = null,
@@ -115,7 +98,7 @@ data class MediaItem(
     val favorite: Boolean = false,
     val available: Boolean = true,
     @SerialName("is_playable") val isPlayable: Boolean = true,
-    @Serializable(with = LenientProviderMappings::class)
+    @Serializable(with = LenientList::class)
     @SerialName("provider_mappings") val providerMappings: List<ProviderMapping> = emptyList(),
 ) {
     val art: MediaImage?

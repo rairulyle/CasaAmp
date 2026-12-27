@@ -414,7 +414,7 @@ private fun AudioPathPreview(path: AudioPath?) {
     CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
-                ThemedBackdrop(browsing = false)
+                ThemedBackdrop()
                 AudioPathPanel(visible = true, path = path, fixes = previewFixes, message = null, onFix = {}, onClose = {})
             }
         }

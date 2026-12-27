@@ -1,19 +1,8 @@
 package com.skullpluggery.casaamp.core.theme
 
-/* A theme is data: it picks from what the app can draw, and the `theme` module turns it into Compose.
-   Screens branch on these fields. */
-data class ThemeSpec(
-    val palette: ThemePalette,
-    val surface: SurfaceStyle,
-    val backdrop: BackdropStyle,
-    val shapes: ThemeShapes,
-)
-
-sealed interface ThemePalette {
-    data class Fixed(val colors: ThemeColors) : ThemePalette
-
-    data class FromArtwork(val fallbackSeed: Int) : ThemePalette
-}
+/* A theme is data, and the `theme` module turns it into Compose. Its colours are taken from the artwork in view;
+   `fallbackSeed` stands in for artwork that is missing or not read yet. */
+data class ThemeSpec(val fallbackSeed: Int, val shapes: ThemeShapes)
 
 /* Colours as ARGB. */
 data class ThemeColors(
@@ -30,9 +19,5 @@ data class ThemeColors(
     val error: Int,
     val scrim: Int,
 )
-
-enum class SurfaceStyle { GLASS, TONAL }
-
-enum class BackdropStyle { ARTWORK, TONAL }
 
 data class ThemeShapes(val cardDp: Int, val artDp: Int, val panelDp: Int)

@@ -47,7 +47,6 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.theme.SurfaceKind
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.ThemedSurface
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
@@ -102,12 +101,10 @@ fun SidePanel(
                     },
             )
             ThemedSurface(
-                kind = SurfaceKind.PANEL,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
                     .fillMaxWidth(WIDTH_FRACTION)
-                    // Placed, not moved by a layer: a frosted panel must draw again at every step to stay lined up with the backdrop.
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
                         layout(placeable.width, placeable.height) { placeable.place((placeable.width * slide).roundToInt(), 0) }
@@ -204,7 +201,7 @@ private fun SidePanelPreview() {
     CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
-                ThemedBackdrop(browsing = false)
+                ThemedBackdrop()
                 SidePanel(
                     visible = true,
                     title = "Queue",

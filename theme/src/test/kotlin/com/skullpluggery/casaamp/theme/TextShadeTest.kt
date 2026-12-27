@@ -1,20 +1,12 @@
 package com.skullpluggery.casaamp.theme
 
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageBitmapConfig
-import androidx.compose.ui.graphics.colorspace.ColorSpace
-import androidx.compose.ui.graphics.colorspace.ColorSpaces
-import com.skullpluggery.casaamp.core.theme.BackdropStyle
-import com.skullpluggery.casaamp.core.theme.SurfaceStyle
-import com.skullpluggery.casaamp.core.theme.ThemePalette
-import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class TextShadeTest {
-    private val colors = Themes.glass.let { casaColors((it.palette as ThemePalette.Fixed).colors, it.surface) }
+    private val colors = casaColors(fixedPalette)
     private val subtitleAlpha = colors.textSecondary.alpha.toDouble()
 
     private fun textShadeFor(luminance: Float) = textShadeFor(luminance, colors.textSecondary, colors.shade)
@@ -64,30 +56,19 @@ class TextShadeTest {
 
     /* The shade has the backdrop's own colour at each height, so no band shows where it fades out. */
     @Test
-    fun overATonalBackdropTheShadeMatchesTheBackdropUnderTheText() {
-        assertEquals(colors.shade, textShadeColor(BackdropStyle.ARTWORK, colors))
-        val tonal = casaColors(artworkPalette(0xFF00897B.toInt()), SurfaceStyle.TONAL)
+    fun theShadeMatchesTheBackdropUnderTheText() {
+        val tonal = casaColors(artworkPalette(0xFF00897B.toInt()))
         val underTheText = tonalTones(tonal).at(TEXT_TOP)
-        assertEquals(underTheText, textShadeColor(BackdropStyle.TONAL, tonal))
+        assertEquals(underTheText, textShadeColor(tonalTones(tonal)))
         assertTrue(underTheText != tonal.background)
         assertEquals(tonal.tonalTop, tonalTones(tonal).at(0f))
         assertEquals(tonal.background, tonalTones(tonal).at(1f))
         assertTrue(textShadeFor(1f, tonal.textSecondary, underTheText) < 1f)
     }
 
-    private object FakeBitmap : ImageBitmap {
-        override val width = 1
-        override val height = 1
-        override val colorSpace: ColorSpace = ColorSpaces.Srgb
-        override val hasAlpha = false
-        override val config = ImageBitmapConfig.Argb8888
-        override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) = Unit
-        override fun prepareToDraw() = Unit
-    }
-
     @Test
     fun theLeftAndTheCentredTitleReadTheirOwnPartOfTheCover() {
-        val look = ArtworkLook(FakeBitmap, textLuminance = 0f, centredTextLuminance = 1f, lyricsLuminance = 0f, palette = artworkPalette(0xFF336699.toInt()))
+        val look = ArtworkLook(textLuminance = 0f, centredTextLuminance = 1f, palette = artworkPalette(0xFF336699.toInt()))
         val loaded = ArtworkStatus.Loaded(look)
         assertEquals(0f, textShadeOf(loaded, colors.textSecondary, colors.shade))
         assertEquals(textShadeFor(1f), textShadeOf(loaded, colors.textSecondary, colors.shade, centred = true))

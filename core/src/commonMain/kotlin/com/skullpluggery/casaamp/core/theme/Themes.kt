@@ -1,34 +1,9 @@
 package com.skullpluggery.casaamp.core.theme
 
 object Themes {
-    private val dark = ThemeColors(
-        background = 0xFF0B0B0F.toInt(),
-        surface = 0xFF17171D.toInt(),
-        surfaceFocused = 0xFF3C3C41.toInt(),
-        text = 0xFFFFFFFF.toInt(),
-        textSecondary = 0xB3FFFFFF.toInt(),
-        textTertiary = 0x73FFFFFF,
-        accent = 0xFF5BD68A.toInt(),
-        focus = 0xFFFFFFFF.toInt(),
-        outline = 0x1FFFFFFF,
-        track = 0x40FFFFFF,
-        error = 0xFFFF8A80.toInt(),
-        scrim = 0x8C000000.toInt(),
-    )
-
-    /* Defined but not used by the app for now. */
-    val glass = ThemeSpec(
-        palette = ThemePalette.Fixed(dark),
-        surface = SurfaceStyle.GLASS,
-        backdrop = BackdropStyle.ARTWORK,
-        shapes = ThemeShapes(cardDp = 8, artDp = 16, panelDp = 24),
-    )
-
-    /* The app's theme. Its fallback is Material 3's baseline seed, for the first moment and for tracks with no artwork. */
+    /* Its fallback is Material 3's baseline seed. */
     val dynamic = ThemeSpec(
-        palette = ThemePalette.FromArtwork(fallbackSeed = 0xFF6750A4.toInt()),
-        surface = SurfaceStyle.TONAL,
-        backdrop = BackdropStyle.TONAL,
+        fallbackSeed = 0xFF6750A4.toInt(),
         shapes = ThemeShapes(cardDp = 16, artDp = 28, panelDp = 28),
     )
 }

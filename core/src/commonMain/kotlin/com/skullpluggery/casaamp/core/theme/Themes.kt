@@ -16,34 +16,19 @@ object Themes {
         scrim = 0x8C000000.toInt(),
     )
 
+    /* Defined but not used by the app for now. */
     val glass = ThemeSpec(
-        id = "glass",
-        name = "Glass",
         palette = ThemePalette.Fixed(dark),
         surface = SurfaceStyle.GLASS,
         backdrop = BackdropStyle.ARTWORK,
-        nowPlaying = NowPlayingStyle.COVER,
         shapes = ThemeShapes(cardDp = 8, artDp = 16, panelDp = 24),
     )
 
-    /* Material 3's baseline seed, for the first moment and for tracks with no artwork. */
+    /* The app's theme. Its fallback is Material 3's baseline seed, for the first moment and for tracks with no artwork. */
     val dynamic = ThemeSpec(
-        id = "dynamic",
-        name = "Dynamic",
         palette = ThemePalette.FromArtwork(fallbackSeed = 0xFF6750A4.toInt()),
         surface = SurfaceStyle.TONAL,
         backdrop = BackdropStyle.TONAL,
-        nowPlaying = NowPlayingStyle.COVER,
         shapes = ThemeShapes(cardDp = 16, artDp = 28, panelDp = 28),
     )
-
-    val vinyl = dynamic.copy(id = "vinyl", name = "Vinyl", nowPlaying = NowPlayingStyle.VINYL)
-
-    /* The themes offered. Glass stays defined but is not offered for now: a stored choice of it falls back to the
-       default. */
-    val all: List<ThemeSpec> = listOf(dynamic, vinyl)
-
-    val default: ThemeSpec = dynamic
-
-    fun byId(id: String): ThemeSpec = all.firstOrNull { it.id == id } ?: default
 }

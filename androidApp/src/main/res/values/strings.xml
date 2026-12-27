@@ -233,11 +233,13 @@
     <string name="settings_section_app">CasaAmp</string>
     <string name="settings_group_now_playing">Now playing</string>
     <string name="settings_group_lyrics">Lyrics</string>
+    <string name="settings_group_look">Look</string>
     <string name="settings_group_motion">Motion</string>
     <string name="settings_group_speaker">Speaker</string>
     <string name="settings_group_audio">Audio</string>
     <string name="settings_group_profile">Profile</string>
     <string name="settings_group_server">Server</string>
+    <string name="settings_summary_vinyl_player">Vinyl player</string>
     <string name="settings_summary_opens_now_playing">Opens now playing</string>
     <string name="settings_summary_lyrics_on">Lyrics on</string>
     <string name="settings_summary_lyrics_off">Lyrics off</string>
@@ -252,8 +254,7 @@
     <string name="settings_sign_out_confirm">Sign out?</string>
     <string name="settings_sign_out_confirm_help">Press OK again to sign out, or Back to stay signed in.</string>
     <string name="settings_signing_out">Signing out…</string>
-    <string name="settings_theme">Theme</string>
-    <string name="settings_theme_current">Current theme</string>
+    <string name="settings_look_current">Current look</string>
     <string name="settings_open_now_playing_on_play">Open now playing when music starts</string>
     <string name="settings_open_now_playing_on_play_help">When you play an album, playlist, track or station</string>
     <string name="settings_now_playing_when_idle">Show now playing after a minute</string>
@@ -285,9 +286,10 @@
     <string name="licences_gpl_title">GNU General Public License, version 3</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
-    <string name="theme_glass_description">Frosted panels over the artwork</string>
-    <string name="theme_vinyl_description">A spinning record on now playing</string>
-    <string name="theme_dynamic_description">A large cover on now playing</string>
+    <string name="look_dynamic">Dynamic</string>
+    <string name="look_vinyl">Vinyl</string>
+    <string name="look_now_playing_dynamic_description">A large cover</string>
+    <string name="look_now_playing_vinyl_description">A spinning record</string>
     <string name="badge_hi_res">HI-RES</string>
     <string name="badge_lossless">LOSSLESS</string>
     <string name="audio_bits">%1$d-bit</string>

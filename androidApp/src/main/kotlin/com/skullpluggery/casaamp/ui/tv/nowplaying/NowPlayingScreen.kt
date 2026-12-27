@@ -82,7 +82,7 @@ import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.providers.ProviderSource
-import com.skullpluggery.casaamp.core.theme.NowPlayingStyle
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -161,6 +161,7 @@ internal fun controlsFocus(controlsVisible: Boolean, hasTrack: Boolean, panelOpe
 
 @Composable
 fun NowPlayingScreen(
+    look: NowPlayingLook,
     state: NowPlaying?,
     quality: QualityLine?,
     @StringRes noSpeaker: Int,
@@ -186,7 +187,7 @@ fun NowPlayingScreen(
     val qualityFocus = remember { FocusRequester() }
     val barFocus = remember { FocusRequester() }
     val swallowed = remember { mutableSetOf<Key>() }
-    val vinyl = CasaTheme.spec.nowPlaying == NowPlayingStyle.VINYL
+    val vinyl = look == NowPlayingLook.VINYL
     val controlsShown = remember(controls) { derivedStateOf { controls.visible } }
     val controlsVisible = controls.visible || track == null
     /* With nothing playing the timer's button shows only for a timer that runs. It stays once it is off: it has focus then. */
@@ -196,7 +197,7 @@ fun NowPlayingScreen(
     BackHandler { if (controls.visible && track != null) controls.hide() else onBack() }
     InitialFocusEffect { (if (track == null) browseFocus else screenFocus).requestFocus() }
     LaunchedEffect(panelOpen) { controls.hold(panelOpen) }
-    /* A theme change while the controls show replaces the focused control with the other arrangement's, and the queue
+    /* A change of look while the controls show replaces the focused control with the other arrangement's, and the queue
        ending removes the transport, so both place focus again. */
     LaunchedEffect(controlsVisible, vinyl, track != null) {
         when (controlsFocus(controlsVisible, hasTrack = track != null, panelOpen)) {
@@ -332,6 +333,7 @@ private fun TrackView.CoverLayout() {
     val detailsWidth = screenWidth * DETAILS_WIDTH_FRACTION
     Box(modifier = Modifier.fillMaxSize()) {
         NowPlayingArt(
+            look = NowPlayingLook.DYNAMIC,
             artUrl = track.artUrl(ArtSize.S1024),
             playing = track.isPlaying,
             centred = centred,
@@ -396,6 +398,7 @@ private fun TrackView.Lyrics(lyrics: Lyrics, arrangement: LyricsArrangement, mod
 private fun TrackView.VinylLayout() {
     Row(modifier = Modifier.fillMaxSize()) {
         NowPlayingArt(
+            look = NowPlayingLook.VINYL,
             artUrl = track.artUrl(ArtSize.S1024),
             playing = track.isPlaying,
             progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
@@ -642,7 +645,7 @@ private fun NothingPlaying(title: String, vinyl: Boolean, onBrowse: () -> Unit, 
     }
     if (vinyl) {
         Row(modifier = Modifier.fillMaxSize()) {
-            NowPlayingArt(artUrl = null, playing = false, modifier = Modifier.fillMaxHeight())
+            NowPlayingArt(look = NowPlayingLook.VINYL, artUrl = null, playing = false, modifier = Modifier.fillMaxHeight())
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -680,14 +683,15 @@ private val previewLyrics = Lyrics.Synced(
 private fun NowPlayingPreview(
     state: NowPlaying?,
     controlsVisible: Boolean,
-    nowPlaying: NowPlayingStyle = NowPlayingStyle.COVER,
+    look: NowPlayingLook = NowPlayingLook.DYNAMIC,
     lyrics: Lyrics = previewLyrics,
 ) {
-    CasaThemePreview(Themes.dynamic.copy(nowPlaying = nowPlaying)) {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
                 ThemedBackdrop(browsing = false)
                 NowPlayingScreen(
+                    look = look,
                     state = state,
                     quality = previewQuality,
                     noSpeaker = R.string.mini_no_speaker_available,
@@ -734,12 +738,12 @@ private fun NowPlayingNoLyricsPreview() = NowPlayingPreview(previewTrack, contro
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun NowPlayingVinylNoLyricsPreview() = NowPlayingPreview(previewTrack, controlsVisible = false, nowPlaying = NowPlayingStyle.VINYL, lyrics = Lyrics.None)
+private fun NowPlayingVinylNoLyricsPreview() = NowPlayingPreview(previewTrack, controlsVisible = false, look = NowPlayingLook.VINYL, lyrics = Lyrics.None)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun NowPlayingVinylPreview() = NowPlayingPreview(previewTrack, controlsVisible = false, nowPlaying = NowPlayingStyle.VINYL)
+private fun NowPlayingVinylPreview() = NowPlayingPreview(previewTrack, controlsVisible = false, look = NowPlayingLook.VINYL)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun NowPlayingVinylControlsPreview() = NowPlayingPreview(previewTrack.copy(isPlaying = false), controlsVisible = true, nowPlaying = NowPlayingStyle.VINYL)
+private fun NowPlayingVinylControlsPreview() = NowPlayingPreview(previewTrack.copy(isPlaying = false), controlsVisible = true, look = NowPlayingLook.VINYL)

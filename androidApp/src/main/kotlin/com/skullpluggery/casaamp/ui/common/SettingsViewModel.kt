@@ -10,8 +10,9 @@ import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.ChangeAddressResult
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
-import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.core.theme.HomeLook
+import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -57,13 +58,17 @@ class SettingsViewModel(
 
     fun findServers() = picker.refresh()
 
-    val themes: List<ThemeSpec> = Themes.all
+    val homeLook: StateFlow<HomeLook> = preferences.homeLook
 
-    val theme: StateFlow<String> = preferences.theme
-        .map { Themes.byId(it).id }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, Themes.byId(preferences.theme.value).id)
+    fun setHomeLook(look: HomeLook) = preferences.setHomeLook(look)
 
-    fun chooseTheme(id: String) = preferences.setTheme(id)
+    val nowPlayingLook: StateFlow<NowPlayingLook> = preferences.nowPlayingLook
+
+    fun setNowPlayingLook(look: NowPlayingLook) = preferences.setNowPlayingLook(look)
+
+    val libraryLook: StateFlow<LibraryLook> = preferences.libraryLook
+
+    fun setLibraryLook(look: LibraryLook) = preferences.setLibraryLook(look)
 
     val matchOutput: StateFlow<Boolean> = preferences.matchOutput
 

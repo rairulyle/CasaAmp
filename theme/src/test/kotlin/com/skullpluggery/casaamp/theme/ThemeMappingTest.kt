@@ -5,7 +5,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.theme.BackdropStyle
-import com.skullpluggery.casaamp.core.theme.NowPlayingStyle
 import com.skullpluggery.casaamp.core.theme.SurfaceStyle
 import com.skullpluggery.casaamp.core.theme.ThemeColors
 import com.skullpluggery.casaamp.core.theme.ThemePalette
@@ -130,32 +129,28 @@ class ThemeMappingTest {
 
     /* A combination no shipped theme uses: every value resolves from the spec alone. */
     @Test
-    fun aFourthThemeNeedsOnlyASpec() {
+    fun anotherThemeNeedsOnlyASpec() {
         val fallback = 0xFF00897B.toInt()
-        val fourth = ThemeSpec(
-            id = "fourth",
-            name = "Fourth",
+        val other = ThemeSpec(
             palette = ThemePalette.FromArtwork(fallbackSeed = fallback),
             surface = SurfaceStyle.GLASS,
             backdrop = BackdropStyle.ARTWORK,
-            nowPlaying = NowPlayingStyle.VINYL,
             shapes = ThemeShapes(cardDp = 12, artDp = 20, panelDp = 32),
         )
         val fromArtwork = artworkPalette(0xFFC62828.toInt())
         listOf(fromArtwork to fromArtwork, null to artworkPalette(fallback)).forEach { (read, expected) ->
-            val colors = themeColors(fourth, read)
+            val colors = themeColors(other, read)
             assertEquals(roleList(casaColors(expected, SurfaceStyle.GLASS)), roleList(colors))
             assertEquals(Color(expected.accent), colors.accent)
             assertEquals(Color(expected.text).copy(alpha = 0.08f), colors.fill)
-            assertEquals(SurfaceLook(fill = colors.panelTint, edge = colors.outline, frosted = true), surfaceLook(fourth.surface, SurfaceKind.PANEL, colors))
-            assertEquals(SurfaceLook(fill = colors.fill, edge = colors.outline, frosted = false), surfaceLook(fourth.surface, SurfaceKind.BAR, colors))
-            assertEquals(SurfaceLook(fill = colors.controlFill, edge = colors.outline, frosted = false), surfaceLook(fourth.surface, SurfaceKind.CONTROL, colors))
+            assertEquals(SurfaceLook(fill = colors.panelTint, edge = colors.outline, frosted = true), surfaceLook(other.surface, SurfaceKind.PANEL, colors))
+            assertEquals(SurfaceLook(fill = colors.fill, edge = colors.outline, frosted = false), surfaceLook(other.surface, SurfaceKind.BAR, colors))
+            assertEquals(SurfaceLook(fill = colors.controlFill, edge = colors.outline, frosted = false), surfaceLook(other.surface, SurfaceKind.CONTROL, colors))
         }
-        val shapes = ThemeLook(fourth).shapes
+        val shapes = ThemeLook(other).shapes
         assertEquals(RoundedCornerShape(12.dp), shapes.card)
         assertEquals(RoundedCornerShape(20.dp), shapes.art)
         assertEquals(RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp), shapes.panel)
-        assertEquals(NowPlayingStyle.VINYL, ThemeLook(fourth).spec.nowPlaying)
     }
 
     private fun roleList(c: CasaColors) = listOf(c.background, c.surface, c.surfaceFocused, c.text, c.textSecondary, c.textTertiary,

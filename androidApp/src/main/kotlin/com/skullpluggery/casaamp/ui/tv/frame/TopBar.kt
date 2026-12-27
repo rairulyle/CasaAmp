@@ -145,14 +145,14 @@ fun TopBar(
                 right = target(barMove(items, item, BarKey.Right), frame)
             }
     }
-    /* The compact player's place is kept while it is away, so the destinations do not move when it comes or
+    /* The compact player's place is kept while it is away, and says so, so the destinations do not move when it comes or
        goes. They stand in the middle when there is room; a speaker label too long for the room beside them
        pushes them left, and is cut only when they can go no further. Only the current destination shows its
        icon: with all four there is no room for the speaker label. */
     Layout(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = CasaSpace.edgeHorizontal, end = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical)
+            .padding(start = CasaSpace.edgeHorizontal + CasaSpace.control, end = CasaSpace.edgeHorizontal, top = CasaSpace.edgeVertical)
             .focusProperties {
                 onEnter = {
                     if (requestedFocusDirection == FocusDirection.Up) frame.focusBar(entry)
@@ -163,6 +163,8 @@ fun TopBar(
             Box(modifier = Modifier.width(MiniPlayerWidth)) {
                 if (track != null) {
                     MiniPlayer(track = track, tier = tier, onOpen = { onPress(BarItem.Player) }, modifier = wiring(BarItem.Player))
+                } else {
+                    NothingPlayingChip()
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
@@ -43,10 +44,17 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.LocalLikes
+import com.skullpluggery.casaamp.ui.common.MenuAnchor
+import com.skullpluggery.casaamp.ui.common.MenuContent
+import com.skullpluggery.casaamp.ui.common.PlaylistChoice
+import com.skullpluggery.casaamp.ui.common.PlaylistMenu
 import com.skullpluggery.casaamp.ui.common.likeIcon
 import com.skullpluggery.casaamp.ui.common.likeLabel
 
 private val buttonSize = 52.dp
+
+/* Eight of them stand beside the record. */
+private val rowButtonSize = 46.dp
 private val iconSize = 26.dp
 private val labelMaxWidth = 280.dp
 
@@ -66,11 +74,13 @@ fun SideButtons(
     lyrics: LyricsShown?,
     sleepTimer: SleepTimer?,
     showQueue: Boolean,
-    likeable: MediaItem?,
+    trackItem: MediaItem?,
     speakerFocus: FocusRequester,
     queueFocus: FocusRequester,
     onOpenSpeakers: () -> Unit,
     onToggleLike: (MediaItem) -> Unit,
+    playlists: PlaylistChoice,
+    onMenu: (Boolean) -> Unit,
     onCycleSleepTimer: () -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
@@ -133,15 +143,31 @@ fun SideButtons(
                 onClick = onCycleRepeat,
             )
         }
-        if (likeable != null) {
-            val liked = LocalLikes.current.isLiked(likeable)
+        if (trackItem != null) {
+            val liked = LocalLikes.current.isLiked(trackItem)
             SideButton(
                 icon = likeIcon(liked),
                 label = stringResource(likeLabel(liked)),
                 active = liked,
                 labels = shown,
-                onClick = { onToggleLike(likeable) },
+                onClick = { onToggleLike(trackItem) },
             )
+            /* The track it was opened for, also when the next one starts meanwhile. */
+            val menu: MenuContent = { close ->
+                val track = remember { trackItem }
+                PlaylistMenu(playlists) {
+                    close()
+                    playlists.add(track, it)
+                }
+            }
+            MenuAnchor(menu, onOpen = onMenu) { open ->
+                SideButton(
+                    icon = Icons.Rounded.LibraryAdd,
+                    label = stringResource(R.string.action_add_to_playlist),
+                    labels = shown,
+                    onClick = open,
+                )
+            }
         }
         if (showQueue) {
             SideButton(
@@ -170,7 +196,7 @@ private fun Arranged(labels: SideLabels, line: String, named: Boolean, modifier:
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small / 2)) { buttons() }
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small / 4)) { buttons() }
         } else {
             buttons()
         }
@@ -243,7 +269,7 @@ private fun SideButton(
             icon = icon,
             contentDescription = label,
             onClick = onClick,
-            size = buttonSize,
+            size = if (labels.place == SideLabels.AboveRow) rowButtonSize else buttonSize,
             iconSize = iconSize,
             modifier = modifier.onFocusChanged { focused = it.isFocused },
             tint = when (active) {

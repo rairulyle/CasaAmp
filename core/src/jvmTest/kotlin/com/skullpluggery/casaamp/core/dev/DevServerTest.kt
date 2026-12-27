@@ -1283,6 +1283,22 @@ class DevServerTest {
     }
 
     @Test
+    fun tracksGoToPlaylistsThatCanBeEdited() = devTest {
+        signIn()
+        val playlists = library.editablePlaylists()
+        assertEquals(7, playlists.size)
+        assertTrue(playlists.none { it.name.startsWith("Quill & Ink") })
+        val playlist = playlists.first { it.name == "Seven Small Studies" }
+        val held = library.playlistTracks(playlist.itemId, "library").map { it.uri }
+        val track = library.library(LibraryKind.TRACKS, 0, 100).items.first { it.uri !in held }
+        repeat(2) { library.addToPlaylist(playlist, track) }
+        assertEquals(held + track.uri, library.playlistTracks(playlist.itemId, "library").map { it.uri })
+
+        session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
+        assertEquals(22, errorCodeOf { library.addToPlaylist(playlist, track) })
+    }
+
+    @Test
     fun playRadioPlaysTheStation() = devTest {
         signIn()
         selectSpeaker(DevWorld.LIVING_ROOM)

@@ -98,10 +98,12 @@ import com.skullpluggery.casaamp.ui.common.FittedQualityMark
 import com.skullpluggery.casaamp.ui.common.FittedText
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
 import com.skullpluggery.casaamp.ui.common.TrackTitleFits
 import com.skullpluggery.casaamp.ui.common.formatTime
+import com.skullpluggery.casaamp.ui.common.previewPlaylists
 import com.skullpluggery.casaamp.ui.common.sharedWidths
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -146,6 +148,7 @@ class NowPlayingActions(
     val cycleSleepTimer: () -> Unit,
     val openPage: (MediaItem) -> Unit,
     val toggleLike: (MediaItem) -> Unit,
+    val playlists: PlaylistChoice,
     val browse: () -> Unit,
 )
 
@@ -197,7 +200,8 @@ fun NowPlayingScreen(
 
     BackHandler { if (controls.visible && track != null) controls.hide() else onBack() }
     InitialFocusEffect { (if (track == null) browseFocus else screenFocus).requestFocus() }
-    LaunchedEffect(panelOpen) { controls.hold(panelOpen) }
+    var menuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(panelOpen, menuOpen) { controls.hold(panelOpen || menuOpen) }
     /* A change of look while the controls show replaces the focused control with the other arrangement's, and the queue
        ending removes the transport, so both place focus again. */
     LaunchedEffect(controlsVisible, vinyl, track != null) {
@@ -270,11 +274,13 @@ fun NowPlayingScreen(
                     lyrics = track?.takeUnless { it.isRadio }?.let { lyrics },
                     sleepTimer = sleepTimer.takeIf { track != null || timerSeen },
                     showQueue = track == null || track.hasQueue,
-                    likeable = track?.playingItem?.takeIf { !track.isRadio && it.canBeLiked },
+                    trackItem = track?.playingItem?.takeIf { !track.isRadio && it.canBeLiked },
                     speakerFocus = speakerFocus,
                     queueFocus = queueFocus,
                     onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },
                     onToggleLike = actions.toggleLike,
+                    playlists = actions.playlists,
+                    onMenu = { menuOpen = it },
                     onCycleSleepTimer = actions.cycleSleepTimer,
                     onToggleShuffle = actions.toggleShuffle,
                     onCycleRepeat = actions.cycleRepeat,
@@ -664,7 +670,7 @@ private fun NothingPlaying(title: String, vinyl: Boolean, onBrowse: () -> Unit, 
     }
 }
 
-private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {}, previewPlaylists, {})
 
 private val previewTrack = previewNowPlaying.copy(
     shuffle = true,

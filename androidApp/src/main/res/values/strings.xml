@@ -128,6 +128,7 @@
     <string name="playback_playing_next">Plays next</string>
     <string name="playback_added_to_queue">Added to queue</string>
     <string name="playback_pick_speaker">Pick a speaker first.</string>
+    <string name="playback_still_connecting">Still connecting. Try again in a moment.</string>
     <string name="mini_nothing_playing">Nothing playing</string>
     <string name="mini_no_speakers">No speakers found</string>
     <string name="mini_no_speaker_available">No speaker available</string>

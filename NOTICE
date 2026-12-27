@@ -14,15 +14,15 @@ which the GNU General Public License version 3 allows them to be combined with.
 This product includes software developed by the Music Assistant project:
 
 sendspin-kmp
-  Directory: sendspin-kmp/
+  Directory: vendor/sendspin-kmp/
   Source: https://github.com/music-assistant/mobile-app (directory sendspin-kmp/)
   Commit: 21a09006ead556b2f3d912fcafdc563cb08cffc4
-  Licence: Apache License 2.0, see sendspin-kmp/LICENSE
-  The sources under sendspin-kmp/src are unmodified; the build file is trimmed
-  (see sendspin-kmp/VENDORED.md).
+  Licence: Apache License 2.0, see vendor/sendspin-kmp/LICENSE
+  The sources under vendor/sendspin-kmp/src are upstream's apart from the changes listed in
+  vendor/sendspin-kmp/VENDORED.md; the build file is trimmed.
 
 Adapted code
-  androidApp/src/main/kotlin/com/skullpluggery/casaamp/playback/WireVersions.kt
+  android-app/src/main/kotlin/com/skullpluggery/casaamp/playback/WireVersions.kt
     adapts the server-version to Sendspin wire table of sendspinWireFor from
     composeApp/src/commonMain/kotlin/io/music_assistant/client/data/model/server/EncryptedSendspinSupport.kt
     (same repository and commit as above, Apache License 2.0): the version

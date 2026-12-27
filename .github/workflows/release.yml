@@ -61,7 +61,7 @@ jobs:
       - name: Test
         run: |
           chmod +x gradlew
-          ./gradlew :core:jvmTest :theme:testDebugUnitTest :androidApp:testDebugUnitTest
+          ./gradlew :core:jvmTest :theme:testDebugUnitTest :android-app:testDebugUnitTest
 
       - name: Build
         env:
@@ -69,7 +69,7 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          ./gradlew :androidApp:assembleRelease \
+          ./gradlew :android-app:assembleRelease \
             "-Pcasaamp.versionCode=$VERSION_CODE" \
             "-Pcasaamp.versionName=$VERSION_NAME" \
             "-Pandroid.injected.signing.store.file=$RUNNER_TEMP/release.jks" \
@@ -82,5 +82,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           apk="casaamp-$VERSION_NAME.apk"
-          cp androidApp/build/outputs/apk/release/*.apk "$apk"
+          cp android-app/build/outputs/apk/release/*.apk "$apk"
           gh release create "$RELEASE_TAG" "$apk" --title "CasaAmp $VERSION_NAME" --generate-notes $RELEASE_FLAGS

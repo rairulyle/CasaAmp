@@ -1,8 +1,5 @@
 package com.skullpluggery.casaamp.core
 
-import com.russhwolf.settings.MapSettings
-import com.skullpluggery.casaamp.core.api.KtorSocketFactory
-import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -10,16 +7,7 @@ import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.model.decodeList
-import com.skullpluggery.casaamp.core.session.MaSession
-import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.session.SignInResult
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.websocket.WebSockets
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -34,50 +22,21 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.serializer
-import org.junit.After
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import java.io.File
-import java.util.Properties
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
-private val playerTypes = setOf("player", "multi_channel", "stereo_pair", "group", "protocol", "display", "visualizer", "light", "source", "controller", "unknown")
 private val playbackStates = setOf("playing", "paused", "idle", "unknown")
 private val pathPattern = Regex("""at (?:path|element): (\$[A-Za-z0-9_.\[\]]*)""")
 
 /* Opt-in check against a real server, read-only. Only counts, JSON key paths and values from fixed
    allowlists are written or reported, because server content and identity must never leave the run;
    serialization messages can quote the input, so they are reduced to class, path and missing keys. */
-class LiveDecodeCheck {
-    private val live = System.getenv("CASAAMP_LIVE") == "1"
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val http = HttpClient(OkHttp) { install(WebSockets) }
-    private val store = SettingsSessionStore(MapSettings())
-    private val client = MaClient(KtorSocketFactory(http), scope)
-    private val session = MaSession(client, store, "casaamp-decode-check", scope)
-    private val properties by lazy { Properties().apply { File("../local.properties").reader().use(::load) } }
-    private val url by lazy { properties.getProperty("ma.url") }
-    private val username by lazy { properties.getProperty("ma.username") }
-    private val password by lazy { properties.getProperty("ma.password") }
+class LiveDecodeCheck : LiveServerTest("casaamp-decode-check") {
     private val outFile = File("../.superpowers/recon/live-decode.txt")
     private val lines = mutableListOf<String>()
     private val skipped = mutableListOf<String>()
     private var stage = "setup"
-
-    @Before
-    fun requireLive() = assumeTrue(live)
-
-    @After
-    fun tearDown() {
-        try {
-            if (live) runBlocking { withTimeout(30.seconds) { session.signOut() } }
-        } finally {
-            scope.cancel()
-            http.close()
-        }
-    }
 
     @Test
     fun liveRepliesDecodeWithTheAppModels() {
@@ -229,9 +188,7 @@ class LiveDecodeCheck {
 
     private fun write() {
         val text = (lines + listOf("skipped elements: ${skipped.size}") + skipped).joinToString("\n", postfix = "\n")
-        val lower = text.lowercase()
-        val host = url.substringAfter("://").takeWhile { it !in "/?#:" }.lowercase()
-        check(host !in lower && username.lowercase() !in lower) { "privacy check failed" }
+        requirePrivate(text)
         outFile.parentFile.mkdirs()
         outFile.writeText(text)
     }

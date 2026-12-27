@@ -333,6 +333,21 @@ class AudioPathTest {
         assertEquals(PathVerdict.POOR, verdictOf(listOf(Reason.LossySource(96, PathVerdict.POOR)) + levels))
     }
 
+    @Test fun theBestVerdictHasEveryStarAndTheWorstOne() {
+        assertEquals(5, MAX_STARS)
+        assertEquals(
+            mapOf(PathVerdict.BIT_PERFECT to 5, PathVerdict.EXCELLENT to 4, PathVerdict.GOOD to 3, PathVerdict.FAIR to 2, PathVerdict.POOR to 1),
+            PathVerdict.entries.associateWith { it.stars },
+        )
+    }
+
+    @Test fun onlyTheReasonsThatAllowTheLeastLimitAPath() {
+        val queue = UNTOUCHED.copy(crossfadeMode = CrossfadeMode.STANDARD_CROSSFADE)
+        val path = path(stream(FLAC_24_96, delivered = AudioFormat("flac", 48000, 16), bitPerfect = false, queue = queue))
+        assertEquals(listOf(3, 3, 4), path.reasons.map { it.cap.stars })
+        assertEquals(listOf(true, true, false), path.reasons.map(path::isLimitedBy))
+    }
+
     @Test fun theReasonsComeMostSignificantFirstThenInTheOrderOfThePath() {
         val busy = UNTOUCHED.copy(
             normalization = Normalization(NormalizationMode.FIXED_GAIN, appliedGainDb = 3.0),

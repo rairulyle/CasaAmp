@@ -1,0 +1,73 @@
+package com.skullpluggery.casaamp.core.audio
+
+import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason as Reason
+import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.playback.PlayingStream
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+private val living = Player("living", type = "player", name = "Living Room", groupMembers = listOf("living", "kitchen"))
+private val kitchen = Player("kitchen", type = "player", name = "Kitchen", syncedTo = "living")
+private val serverSide = listOf(Reason.Dsp, Reason.PlaybackSpeed(1.5), Reason.Overlay, Reason.Normalisation, Reason.Crossfade)
+
+class PathFixTest {
+    private fun fixes(
+        reasons: List<Reason>,
+        playing: PlayingStream = PlayingStream(stream(playerIds = listOf("living")), "living", "living", "living"),
+        players: List<Player> = listOf(living, kitchen),
+        scopes: Set<String>? = setOf("*"),
+        matchingHelps: Boolean = false,
+    ) = pathFixesOf(reasons, playing, players, scopes, matchingHelps)
+
+    private fun Map<Reason, PathFix>.holders() = values.map { (it as PathFix.Server).playerId }
+
+    private fun Map<Reason, PathFix>.allowed() = values.map { it as PathFix.Server }.filter { it.allowed }.map { it.setting }
+
+    @Test fun everySettingOfTheServerNamesThePlayerThatHoldsIt() {
+        assertEquals(
+            listOf(ServerSetting.DSP, ServerSetting.SPEED, ServerSetting.AMBIENT_SOUND, ServerSetting.NORMALISATION, ServerSetting.CROSSFADE)
+                .map { PathFix.Server(it, "living", "Living Room", allowed = true) },
+            fixes(serverSide).values.toList(),
+        )
+    }
+
+    @Test fun inAGroupTheQueueIsTheLeadersAndTheDspTheSpeakersOwn() {
+        val playing = { ids: List<String> -> PlayingStream(stream(playerIds = ids), "kitchen", "living", "living") }
+        assertEquals(listOf("kitchen", "living", "living", "living", "living"), fixes(serverSide, playing(listOf("living", "kitchen"))).holders())
+        assertEquals(listOf("living"), fixes(listOf(Reason.Dsp), playing(listOf("living"))).holders())
+    }
+
+    @Test fun aGroupPlayerWithOneMemberUsesThatMembersDsp() {
+        val party = Player("party", type = "group", name = "Party", groupMembers = listOf("kitchen"))
+        val playing = PlayingStream(stream(playerIds = listOf("party")), "party", "party", "party")
+        assertEquals(listOf("kitchen", "party"), fixes(listOf(Reason.Dsp, Reason.Normalisation), playing, listOf(party, kitchen)).holders())
+    }
+
+    @Test fun whatTheAccountMayNotChangeIsMarked() {
+        assertEquals(listOf(ServerSetting.SPEED, ServerSetting.AMBIENT_SOUND, ServerSetting.CROSSFADE), fixes(serverSide, scopes = setOf("queues.control")).allowed())
+        assertEquals(emptyList(), fixes(serverSide, scopes = setOf("players.read")).allowed())
+        assertEquals(5, fixes(serverSide, scopes = null).allowed().size, "the server decides")
+    }
+
+    @Test fun theVolumeAndWhatNoSettingCausesHaveNoFix() {
+        val unfixable = listOf(
+            Reason.LossySource(320, PathVerdict.FAIR), Reason.LossyDelivery(null, PathVerdict.FAIR), Reason.Resampled(96000, 48000),
+            Reason.ReducedDepth(24, 16), Reason.ChannelsChanged(2, 1), Reason.ChannelRouting("FL"), Reason.VoiceOver, Reason.InAppVolume(50),
+            Reason.Muted, Reason.ServerUnconfirmed, Reason.OutputNotDetected, Reason.OutputDepthUnreported,
+        )
+        assertEquals(emptyMap(), fixes(unfixable, matchingHelps = true))
+    }
+
+    @Test fun theOutputHasAFixOnlyWhereMatchingItHelps() {
+        val output = Reason.OutputResampled(44100, 48000)
+        assertEquals(mapOf<Reason, PathFix>(output to PathFix.MatchOutput), fixes(listOf(output), matchingHelps = true))
+        assertEquals(emptyMap(), fixes(listOf(output)))
+        val sixteenBit = OutputFormat(48000, 16, fromDevice = true)
+        assertTrue(matchingHelps(sixteenBit, matchOutput = false))
+        assertFalse(matchingHelps(sixteenBit, matchOutput = true))
+        assertFalse(matchingHelps(sixteenBit.copy(bitDepth = 24), matchOutput = false))
+        assertFalse(matchingHelps(null, matchOutput = false))
+    }
+}

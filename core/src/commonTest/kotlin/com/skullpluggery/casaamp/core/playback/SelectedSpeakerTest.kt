@@ -309,6 +309,7 @@ class SelectedSpeakerTest {
         val speaker = speaker()
         speaker.select("kitchen"); runCurrent()
         assertEquals("kitchen" to "living", speaker.playingStream.value?.let { it.speakerId to it.leaderId })
+        assertEquals("living", speaker.playingStream.value?.queueId)
     }
 
     @Test fun noStreamWithoutStreamDetails() = runTest {

@@ -77,7 +77,7 @@ internal fun ratingOf(format: AudioFormat): AudioQuality = when (format.family) 
 
 enum class QualityTier { HI_RES, LOSSLESS }
 
-internal fun tierOf(quality: AudioQuality): QualityTier? = when (quality) {
+fun tierOf(quality: AudioQuality): QualityTier? = when (quality) {
     AudioQuality.HI_RES -> QualityTier.HI_RES
     AudioQuality.LOSSLESS -> QualityTier.LOSSLESS
     else -> null

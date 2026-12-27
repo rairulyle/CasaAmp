@@ -8,11 +8,9 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
-import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.CrossfadeMode
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.DspFilterType
-import com.skullpluggery.casaamp.core.model.DspState
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.NormalizationMode
@@ -88,41 +86,22 @@ fun tierLabel(tier: QualityTier): Int = when (tier) {
     QualityTier.LOSSLESS -> R.string.badge_lossless
 }
 
-@StringRes
-fun ratingWords(quality: AudioQuality): Int = when (quality) {
-    AudioQuality.HI_RES -> R.string.audio_rating_hi_res
-    AudioQuality.LOSSLESS -> R.string.audio_rating_lossless
-    AudioQuality.STANDARD -> R.string.audio_rating_standard
-    AudioQuality.LOW -> R.string.audio_rating_low
-    AudioQuality.UNKNOWN -> R.string.audio_rating_unknown
-}
-
+/* Null, here and for the crossfade, where a stage has nothing to add: off, unknown, or a voice-over, which the changes name. */
 @StringRes
 fun normalisationText(mode: NormalizationMode): Int? = when (mode) {
-    NormalizationMode.DISABLED -> R.string.audio_off
     NormalizationMode.DYNAMIC, NormalizationMode.FALLBACK_DYNAMIC -> R.string.audio_normalisation_dynamic
     NormalizationMode.MEASUREMENT_ONLY -> R.string.audio_normalisation_measured
     NormalizationMode.FIXED_GAIN, NormalizationMode.FALLBACK_FIXED_GAIN -> R.string.audio_normalisation_fixed
     NormalizationMode.SOURCE -> R.string.audio_normalisation_source
-    NormalizationMode.UNKNOWN -> null
+    NormalizationMode.DISABLED, NormalizationMode.UNKNOWN -> null
 }
 
 @StringRes
 fun crossfadeText(mode: CrossfadeMode): Int? = when (mode) {
-    CrossfadeMode.DISABLED -> R.string.audio_off
     CrossfadeMode.SMART_CROSSFADE -> R.string.audio_crossfade_smart
     CrossfadeMode.STANDARD_CROSSFADE -> R.string.audio_crossfade_standard
-    CrossfadeMode.VOICE_OVER -> R.string.audio_crossfade_voice_over
     CrossfadeMode.SOURCE -> R.string.audio_crossfade_source
-    CrossfadeMode.UNKNOWN -> null
-}
-
-@StringRes
-fun dspStateText(state: DspState): Int? = when (state) {
-    DspState.ENABLED -> R.string.audio_on
-    DspState.DISABLED -> R.string.audio_off
-    DspState.DISABLED_BY_UNSUPPORTED_GROUP -> R.string.audio_dsp_off_in_group
-    DspState.UNKNOWN -> null
+    CrossfadeMode.DISABLED, CrossfadeMode.VOICE_OVER, CrossfadeMode.UNKNOWN -> null
 }
 
 @StringRes

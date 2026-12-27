@@ -149,6 +149,7 @@ class ModelsTest {
         assertEquals(AudioFormat("flac", 48000, 24, 2), first.outputFormat)
         assertEquals(AudioFidelity(AudioQuality.HI_RES, false), first.fidelity)
         val second = chain.outputs[1]
+        assertEquals(listOf(null, "FL"), chain.outputs.map { it.sourceChannel })
         assertEquals(AudioFormat("mp3", 44100, 16, 2, bitRate = 320), second.outputFormat)
         assertEquals(AudioQuality.STANDARD, second.fidelity.quality)
     }

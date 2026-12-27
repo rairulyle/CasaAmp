@@ -117,6 +117,8 @@ data class OutputDetails(
     val dsp: DspDetails? = null,
     @SerialName("output_format") val outputFormat: AudioFormat? = null,
     val fidelity: AudioFidelity = AudioFidelity(),
+    /* The one source channel played (FL, FR), or ALL for both mixed into one; null leaves the channels alone. */
+    @SerialName("source_channel") val sourceChannel: String? = null,
 )
 
 @Serializable

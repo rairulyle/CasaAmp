@@ -259,6 +259,21 @@ class AudioPathTest {
         )
     }
 
+    private fun onlyOutput(channel: String?, delivered: AudioFormat = FLAC_16_44) =
+        listOf(OutputDetails(listOf("living"), NO_DSP, delivered, AudioFidelity(AudioQuality.LOSSLESS, false), channel))
+
+    @Test fun aSpeakerThatPlaysOneChannelOrAMixOfBothIsGoodAndSaysWhich() {
+        listOf("FL", "FR", "ALL", "LFE").forEach { channel ->
+            val path = path(stream(outputs = onlyOutput(channel)))
+            assertVerdict(PathVerdict.GOOD, path, Reason.ChannelRouting(channel))
+            assertEquals(channel, path.stages.filterIsInstance<PathStage.Server>().single().sourceChannel)
+        }
+        assertVerdict(PathVerdict.GOOD, path(stream(outputs = onlyOutput("ALL", FLAC_16_44.copy(channels = 1)))), Reason.ChannelRouting("ALL"))
+        val levelled = UNTOUCHED.copy(normalization = Normalization(NormalizationMode.FIXED_GAIN, appliedGainDb = 3.0))
+        assertVerdict(PathVerdict.GOOD, path(stream(outputs = onlyOutput("FL"), queue = levelled)), Reason.ChannelRouting("FL"), Reason.Normalisation)
+        assertVerdict(PathVerdict.EXCELLENT, path(stream(outputs = onlyOutput(null))), Reason.ServerUnconfirmed)
+    }
+
     @Test fun whatLeavesTheSamplesAloneIsNoReason() {
         val untouched = listOf(
             stream(queue = UNTOUCHED.copy(normalization = Normalization(NormalizationMode.SOURCE))),

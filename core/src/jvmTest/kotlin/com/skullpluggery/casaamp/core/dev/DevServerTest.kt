@@ -462,7 +462,7 @@ class DevServerTest {
         assertEquals(SignInResult.Success, session.signIn(baseUrl, DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD))
         speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.LIVING_ROOM && it.hasQueue }
         assertEquals(14, queueItems(DevWorld.LIVING_ROOM).size)
-        assertTrue(library.homeRows().isNotEmpty())
+        assertTrue(library.homeRowsReader()().isNotEmpty())
         listOf<suspend () -> Unit>({ speaker.playPause() }, { speaker.next() }, { speaker.changeVolume(DevWorld.LIVING_ROOM, 5) })
             .forEach { command -> assertEquals(22, errorCodeOf(command)) }
     }
@@ -688,7 +688,7 @@ class DevServerTest {
     @Test
     fun homeRowsAndItems() = devTest {
         signIn()
-        val rows = library.homeRows()
+        val rows = library.homeRowsReader()()
         assertEquals(
             listOf(
                 "Recently played",
@@ -743,7 +743,7 @@ class DevServerTest {
                 "Recently added albums",
                 "Favorite playlists",
             ),
-            library.homeRows().map { it.name },
+            library.homeRowsReader()().map { it.name },
         )
     }
 
@@ -776,7 +776,7 @@ class DevServerTest {
     @Test
     fun recentlyAddedAlbumsAreFullAlbumsLikeTheRealServer() = devTest {
         signIn()
-        val row = library.homeRows().first { it.itemId == "recently_added_albums" }
+        val row = library.homeRowsReader()().first { it.itemId == "recently_added_albums" }
         val raw = client.call(
             "music/recommendations/items",
             buildJsonObject {
@@ -810,7 +810,7 @@ class DevServerTest {
     fun flakyServerFailsTheSecondRow() = devTest {
         withServer(DevServer(0, flaky = true)) { client ->
             val flakyLibrary = LibraryRepository(client)
-            val rows = flakyLibrary.homeRows()
+            val rows = flakyLibrary.homeRowsReader()()
             assertTrue(flakyLibrary.rowItems(rows[0]).isNotEmpty())
             assertEquals(1, errorCodeOf { flakyLibrary.rowItems(rows[1]) })
             assertTrue(flakyLibrary.rowItems(rows[2]).isNotEmpty())
@@ -835,7 +835,7 @@ class DevServerTest {
     fun slowServerDelaysMusicReplies() = devTest {
         withServer(DevServer(0, musicDelayMillis = 300)) { client ->
             val started = System.nanoTime()
-            LibraryRepository(client).homeRows()
+            LibraryRepository(client).homeRowsReader()()
             assertTrue((System.nanoTime() - started).nanoseconds >= 300.milliseconds)
         }
     }

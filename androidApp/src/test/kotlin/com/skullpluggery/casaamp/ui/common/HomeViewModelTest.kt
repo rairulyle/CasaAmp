@@ -71,6 +71,22 @@ class HomeViewModelTest {
         HomeViewModel(library::homeRows, library::rowItems, session, layoutChanges).also { runCurrent() }
 
     @Test
+    fun aLayoutChangeDuringAReloadStillReloadsEveryRow() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        library.items[played] = {
+            delay(1_000)
+            listOf(album("a2"))
+        }
+        session.value = ready(2)
+        runCurrent()
+        layoutChanges.emit(Unit)
+        advanceUntilIdle()
+
+        val shelves = (viewModel.rows.value as Loadable.Ready).value
+        assertEquals(Loadable.Ready(listOf(album("a2"))), shelves.first { it.row == played }.items)
+    }
+
+    @Test
     fun aChangedLayoutLoadsOnlyTheRowsThatWereNotThere() = runTest(dispatcher) {
         library.rows = { listOf(played) }
         val viewModel = viewModel()

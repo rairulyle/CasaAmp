@@ -126,14 +126,18 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
     /* Told by 2.11 when anything about the signed-in user changes, the home layout included. */
     val homeLayoutChanges: Flow<Unit> = client.events.filter { it.event == "user_updated" }.map {}
 
-    suspend fun homeRows(): List<HomeRow> = coroutineScope {
-        val layout = async { homeLayout() }
-        val reply = client.call("music/recommendations")
-        val chosen = layout.await()
-        decoded { chosen.arrange(decodeList(reply)).map { HomeRow(it.itemId, it.provider, it.name, it.subtitle) } }
+    /* Reads the rows for one user, whose last known layout stands in for one that cannot be read. */
+    fun homeRowsReader(): suspend () -> List<HomeRow> {
+        var layout = HomeLayout()
+        return {
+            coroutineScope {
+                val user = async { attempt { homeLayoutOf(client.call("auth/me")) } }
+                val reply = client.call("music/recommendations")
+                user.await()?.let { layout = it }
+                decoded { layout.arrange(decodeList(reply)).map { HomeRow(it.itemId, it.provider, it.name, it.subtitle) } }
+            }
+        }
     }
-
-    private suspend fun homeLayout(): HomeLayout = attempt { homeLayoutOf(client.call("auth/me")) } ?: HomeLayout()
 
     suspend fun rowItems(row: HomeRow): List<MediaItem> {
         val reply = client.call(

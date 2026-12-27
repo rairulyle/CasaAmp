@@ -23,6 +23,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
@@ -163,6 +164,10 @@ private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, vis
                 Divider()
                 Block(sheet) { Stage(stage) }
             }
+            sheet.settings?.let { settings ->
+                Divider()
+                LinkRow(settings, onFix)
+            }
         }
     }
 }
@@ -196,6 +201,21 @@ private fun Block(sheet: PathSheet, modifier: Modifier = Modifier, content: @Com
             .focusable()
             .padding(CasaSpace.control),
     ) { content() }
+}
+
+@Composable
+private fun LinkRow(action: PathFixAction, onFix: (PathFix) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(CasaTheme.shapes.card, focusedScale = 1f)
+            .clickable(interactionSource = null, indication = null) { onFix(action.fix) }
+            .padding(CasaSpace.control),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = action.label, style = CasaType.body, color = CasaTheme.colors.text, modifier = Modifier.weight(1f))
+        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = CasaTheme.colors.textSecondary, modifier = Modifier.size(changeStarSize))
+    }
 }
 
 @Composable

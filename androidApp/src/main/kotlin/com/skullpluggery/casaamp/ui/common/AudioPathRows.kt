@@ -46,8 +46,15 @@ data class PathChange(val text: String, val cost: Double, val fix: PathFixAction
 
 data class PathFixAction(val label: String, val fix: PathFix)
 
-/* `stars` is null where the path cannot be judged. */
-data class PathSheet(val verdict: String, val subtitle: String?, val stars: Double?, val changes: List<PathChange>, val stages: List<PathStageRows>)
+/* `stars` is null where the path cannot be judged. `settings` opens this device's audio settings, unless a change already does. */
+data class PathSheet(
+    val verdict: String,
+    val subtitle: String?,
+    val stars: Double?,
+    val changes: List<PathChange>,
+    val stages: List<PathStageRows>,
+    val settings: PathFixAction?,
+)
 
 /* A stage says only what neither `changes` nor another stage says, and is left out when that is nothing. */
 fun pathSheetOf(path: AudioPath, s: Strings, fixes: Map<NotBitPerfectReason, PathFix> = emptyMap()): PathSheet = PathSheet(
@@ -58,6 +65,7 @@ fun pathSheetOf(path: AudioPath, s: Strings, fixes: Map<NotBitPerfectReason, Pat
         PathChange(reasonText(reason, s), cost, fix = fixes[reason]?.let { PathFixAction(fixText(it, s), it) })
     },
     stages = path.stages.map { stageRows(it, path, s) }.filter { it.facts.isNotEmpty() },
+    settings = PathFixAction(s.get(R.string.audio_path_settings), PathFix.MatchOutput).takeIf { path.onThisDevice && PathFix.MatchOutput !in fixes.values },
 )
 
 /* Music Assistant's AudioChannel. */

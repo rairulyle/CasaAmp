@@ -164,6 +164,15 @@ class AudioPathRowsTest {
         assertNull(sheet(stream(surround, delivered = FLAC_16_44)).facts("Source")["Channels"])
     }
 
+    @Test fun theAudioSettingsAreOfferedOnceAndOnlyOnThisDevice() {
+        val local = thisDevice(OutputFormat(48000, 16, fromDevice = true))
+        assertEquals(PathFixAction("Audio settings", PathFix.MatchOutput), sheet(stream(), local).settings)
+        assertEquals("Audio settings", sheet(stream(chain = false), local).settings?.label)
+        assertNull(sheet(stream()).settings)
+        val path = audioPathOf(stream(), "living", "living", local, names)!!
+        assertNull(pathSheetOf(path, EnglishStrings, path.reasons.associateWith { PathFix.MatchOutput }).settings)
+    }
+
     @Test fun onThisDeviceAnUnseenOutputIsNeverCalledBitPerfect() {
         val sheet = sheet(stream(), thisDevice(output = null, volume = 80))
         assertEquals("Excellent", sheet.verdict)

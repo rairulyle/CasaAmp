@@ -71,6 +71,7 @@ private fun kindOf(type: MediaType?): Int? = when (type) {
     MediaType.PLAYLIST -> R.string.item_kind_playlist
     MediaType.TRACK -> R.string.item_kind_track
     MediaType.RADIO -> R.string.card_radio
+    MediaType.GENRE -> R.string.item_kind_genre
     MediaType.FOLDER, MediaType.UNKNOWN, null -> null
 }
 

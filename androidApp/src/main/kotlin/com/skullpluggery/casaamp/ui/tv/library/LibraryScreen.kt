@@ -51,8 +51,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
@@ -93,8 +97,10 @@ import com.skullpluggery.casaamp.ui.common.rememberSkeletonPulse
 import com.skullpluggery.casaamp.ui.common.skeletonOverflow
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.remembersFocus
+import com.skullpluggery.casaamp.ui.common.reportsFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.HeroText
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
@@ -109,6 +115,7 @@ private const val HEADER_KEY = "header"
 private const val FOOTER_KEY = "footer"
 private const val JUMP_FOCUS_FRAMES = 30
 private const val SKELETON_GRID_ROWS = 2
+private const val GENRE_TILE_ASPECT = 16f / 9f
 private const val RELOADING_ALPHA = 0.4f
 private val tabsHeight = 56.dp
 private val likedOnlySize = 40.dp
@@ -121,6 +128,7 @@ private val LibraryKind.label: Int
         LibraryKind.PLAYLISTS -> R.string.library_tab_playlists
         LibraryKind.TRACKS -> R.string.library_tab_tracks
         LibraryKind.RADIO -> R.string.library_tab_radio
+        LibraryKind.GENRES -> R.string.library_tab_genres
     }
 
 private val LibraryKind.empty: Int
@@ -130,6 +138,7 @@ private val LibraryKind.empty: Int
         LibraryKind.PLAYLISTS -> R.string.library_empty_playlists
         LibraryKind.TRACKS -> R.string.library_empty_tracks
         LibraryKind.RADIO -> R.string.library_empty_radio
+        LibraryKind.GENRES -> R.string.library_empty_genres
     }
 
 private enum class LibraryArea { Tabs, Content }
@@ -298,6 +307,7 @@ private fun TabContent(
         }
         page.endReached -> ScreenMessage(stringResource(if (tab.likedOnly) R.string.library_empty_liked else tab.kind.empty))
         tab.kind == LibraryKind.TRACKS -> SkeletonTrackRows(modifier = Modifier.padding(CasaSpace.control))
+        tab.kind == LibraryKind.GENRES -> SkeletonGrid(CasaTheme.shapes.card, GENRE_TILE_ASPECT, named = false)
         else -> SkeletonGrid(if (tab.kind == LibraryKind.ARTISTS) CircleShape else CasaTheme.shapes.card)
     }
 }
@@ -465,13 +475,13 @@ private fun CardGrid(
                 item(key = HEADER_KEY, span = { GridItemSpan(maxLineSpan) }, contentType = HEADER_KEY) { paged.Header() }
             }
             itemsIndexed(page.items, key = { _, item -> item.uri }, contentType = { _, _ -> "card" }) { index, item ->
-                val url = remember(baseUrl, item) { artworkUrl(baseUrl, item.art, ArtSize.S256) }
-                MediaCard(
-                    item = item,
-                    artUrl = url,
-                    onClick = { paged.open(item) },
-                    modifier = Modifier.fillMaxWidth().then(paged.item(item)).leadsUp(if (index < COLUMNS) paged.above(if (index < COLUMNS / 2) tabsFocus else sortFocus) else null),
-                )
+                val modifier = Modifier.fillMaxWidth().then(paged.item(item)).leadsUp(if (index < COLUMNS) paged.above(if (index < COLUMNS / 2) tabsFocus else sortFocus) else null)
+                if (item.mediaType == MediaType.GENRE) {
+                    GenreTile(item, onClick = { paged.open(item) }, modifier = modifier)
+                } else {
+                    val url = remember(baseUrl, item) { artworkUrl(baseUrl, item.art, ArtSize.S256) }
+                    MediaCard(item = item, artUrl = url, onClick = { paged.open(item) }, modifier = modifier)
+                }
             }
             if (paged.showsFooter) {
                 item(key = FOOTER_KEY, span = { GridItemSpan(maxLineSpan) }, contentType = FOOTER_KEY) { paged.Footer() }
@@ -536,8 +546,30 @@ private fun TrackList(
     }
 }
 
+/* A name on its own: few genres have a picture, and a grid of placeholders says nothing. */
 @Composable
-private fun SkeletonGrid(shape: Shape) {
+private fun GenreTile(genre: MediaItem, onClick: () -> Unit, modifier: Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.aspectRatio(GENRE_TILE_ASPECT).reportsFocus(genre),
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
+        colors = CasaFocus.colors(),
+        border = CasaFocus.border(CasaTheme.shapes.card),
+        scale = CasaFocus.scale,
+    ) {
+        Text(
+            text = genre.name,
+            style = CasaType.body,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = CasaSpace.small),
+        )
+    }
+}
+
+@Composable
+private fun SkeletonGrid(shape: Shape, aspect: Float = 1f, named: Boolean = true) {
     val pulse by rememberSkeletonPulse()
     Column(
         modifier = Modifier.skeletonOverflow().padding(CasaSpace.control).graphicsLayer {
@@ -550,9 +582,9 @@ private fun SkeletonGrid(shape: Shape) {
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
                 repeat(COLUMNS) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f).background(CasaTheme.colors.fill, shape))
-                        Spacer(modifier = Modifier.height(CasaSpace.control))
-                        Box(modifier = Modifier.fillMaxWidth(0.75f).height(CasaSpace.medium).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
+                        Box(modifier = Modifier.fillMaxWidth().aspectRatio(aspect).background(CasaTheme.colors.fill, shape))
+                        if (named) Spacer(modifier = Modifier.height(CasaSpace.control))
+                        if (named) Box(modifier = Modifier.fillMaxWidth(0.75f).height(CasaSpace.medium).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
                     }
                 }
             }
@@ -606,6 +638,12 @@ private fun LibraryTracksPreview() = LibraryPreview(previewTab(LibraryKind.TRACK
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun LibraryRadioPreview() = LibraryPreview(previewTab(LibraryKind.RADIO, previewCards(MediaType.RADIO, 5)))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun LibraryGenresPreview() = LibraryPreview(
+    previewTab(LibraryKind.GENRES, listOf("Folk", "Harbour jazz", "Music for lighthouses and other tall buildings", "Pop", "Shanties").map { previewItem(MediaType.GENRE, it) }),
+)
 
 @Preview(device = "id:tv_1080p")
 @Composable

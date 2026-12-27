@@ -86,6 +86,8 @@ internal class Track(
 /* A kind CasaAmp does not browse: the real server's rows can hold podcasts, audiobooks and genres. */
 internal class Podcast(itemId: String, name: String) : LibraryItem(itemId, name, "podcast", null)
 
+internal class Genre(itemId: String, name: String, val items: List<LibraryItem>) : LibraryItem(itemId, name, "genre", null)
+
 internal class Radio(itemId: String, name: String, art: Art?) : Playable(itemId, name, "radio", art) {
     override val duration: Int? = null
     override val format: Format = radioFormat
@@ -193,6 +195,7 @@ private val spotifyOnlyReleases = listOf(
 )
 private const val MANY_ALBUMS = 500
 private const val MANY_ALBUMS_ID = 1_000
+private val genreNames = listOf("Harbour jazz", "Folk", "Shanties", "Music for lighthouses and other tall buildings", "Pop", "Unheard of")
 private const val TOP_TRACK_COUNT = 11
 private const val SIMILAR_ARTISTS = 12
 
@@ -275,6 +278,26 @@ class DevLibrary(big: Boolean = false) {
         val id = "${i + 1}"
         Radio(id, name, Art("radios/$id.png"))
     }
+
+    /* The last one has nothing, and shows only to who asks for empty ones too. */
+    internal val genres: List<Genre> = genreNames.mapIndexed { i, name ->
+        fun <T : LibraryItem> some(items: List<T>, every: Int) = items.filterIndexed { at, _ -> at % every == i }
+        val items = if (i == genreNames.lastIndex) emptyList() else some(artists, 6) + some(generatedAlbums, 7) + some(generatedTracks, 40) + some(playlists, 9) + some(radios, 8)
+        Genre("${i + 1}", name, items)
+    }
+
+    /* Rows as the real server's, with their items in them. */
+    fun genreOverview(itemId: String, limit: Int): JsonArray = JsonArray(
+        (find("genres", itemId) as Genre).items.groupBy { it.mediaType }.map { (type, items) ->
+            buildJsonObject {
+                put("item_id", "genre_$type")
+                put("provider", LIBRARY)
+                put("name", "${type.replaceFirstChar(Char::uppercase)}s")
+                put("media_type", "folder")
+                put("items", JsonArray(items.take(limit).map { fullJson(it) }))
+            }
+        },
+    )
 
     internal val bigPlaylist: Playlist get() = playlist(BIG_PLAYLIST)
 
@@ -497,6 +520,7 @@ class DevLibrary(big: Boolean = false) {
             "artist" -> tracksBy(artist(itemId))
             "album" -> album(itemId).tracks
             "playlist" -> playlist(itemId).tracks
+            "genre" -> (find("genres", itemId) as Genre).items.filterIsInstance<Track>()
             "track" -> listOf(track(itemId))
             "radio" -> listOf(radio(itemId))
             else -> throw DevError(13, "Can not play $uri")
@@ -511,6 +535,7 @@ class DevLibrary(big: Boolean = false) {
         "tracks" -> tracks
         "playlists" -> playlists
         "radios" -> radios
+        "genres" -> genres.filter { it.items.isNotEmpty() }
         else -> throw DevError(12, "Invalid command: music/$kind")
     }
 

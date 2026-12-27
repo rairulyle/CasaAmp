@@ -57,7 +57,7 @@ private const val TOKEN_PREFIX = "casaamp-dev-token-"
 private val imageSizes = setOf(0, 80, 160, 256, 512, 1024)
 private const val ORIGINAL_IMAGE_SIZE = 600
 private val hexId = Regex("[0-9a-f]{64}")
-private val libraryKinds = listOf("artists", "albums", "tracks", "playlists", "radios")
+private val libraryKinds = listOf("artists", "albums", "tracks", "playlists", "radios", "genres")
 private val chunkedCommands = setOf("music/playlists/playlist_tracks")
 private const val CHUNK_SIZE = 500
 private const val SLOW_MUSIC_MILLIS = 1_500L
@@ -175,6 +175,7 @@ class DevServer(
             val mediaTypes = args["media_types"]?.let { args.texts("media_types") }
             library.search(args.text("search_query"), mediaTypes, args.number("limit", 25))
         },
+        "music/genres/overview" to { args -> library.genreOverview(args.text("item_id"), args.number("limit", 25)) },
         "music/albums/album_tracks" to { args -> library.albumTracks(args.text("item_id"), args.provider()).limited(args) },
         "music/artists/artist_albums" to { args -> library.artistAlbums(args.text("item_id"), args.provider()).limited(args) },
         "music/artists/top_tracks" to { args -> library.topTracks(args.text("item_id"), args.provider()).limited(args) },

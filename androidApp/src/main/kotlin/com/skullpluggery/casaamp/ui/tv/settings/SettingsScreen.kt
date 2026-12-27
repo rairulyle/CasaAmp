@@ -27,17 +27,18 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -63,13 +64,18 @@ import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.ServerPicker
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
 import com.skullpluggery.casaamp.ui.common.bottomCut
+import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
+import com.skullpluggery.casaamp.ui.tv.frame.barEntry
+import com.skullpluggery.casaamp.ui.tv.nav.Destination
 
-private val categoriesWidth = 240.dp
-private const val HELP_LINES = 2
+private val categoriesWidth = 264.dp
+private val categoryHeight = 56.dp
+private val headingGap = 4.dp
 
 /* A focused row grows by about 6 dp on each side (CasaFocus.FOCUSED_SCALE_WIDE) and draws its 3 dp ring
    outside that; the list clips at its edges, so it keeps this much room on both sides. */
@@ -78,6 +84,7 @@ private val focusRoom = CasaSpace.medium
 @Immutable
 data class SettingsValues(
     val session: SessionState,
+    val displayName: String?,
     val signingOut: Boolean,
     val addressCheck: AddressCheck,
     val servers: ServerPickerState.Ui,
@@ -110,14 +117,14 @@ class SettingsActions(
     val openLicences: () -> Unit,
 )
 
-private val SessionState.server: ServerInfo?
+internal val SessionState.server: ServerInfo?
     get() = when (this) {
         is SessionState.Ready -> server
         is SessionState.Connecting -> server
         is SessionState.SignedOut -> null
     }
 
-private val SessionState.username: String
+internal val SessionState.username: String
     get() = when (this) {
         is SessionState.Ready -> username
         is SessionState.Connecting -> username
@@ -143,10 +150,10 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
     val categoriesFocus = remember { FocusRequester() }
     val rowsFocus = remember { FocusRequester() }
     val rowStates = rememberSaveableStateHolder()
+    val frame = LocalFrame.current
+    val focusBar = { frame.focusBar(barEntry(Destination.Settings)) }
     BackHandler(enabled = rowsFocused) { categoriesFocus.tryRequestFocus() }
     Column(modifier = Modifier.fillMaxSize()) {
-        /* The title spans both panes so that their first rows start level: a row starting above the first
-           category would take Up from it, which belongs to the top bar. */
         Text(
             text = stringResource(R.string.settings_title),
             style = CasaType.screenTitle,
@@ -162,149 +169,161 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
         ) {
             Categories(
                 selected = category,
+                values = values,
                 onSelect = { category = it },
                 onOpen = { rowsFocus.tryRequestFocus() },
                 modifier = Modifier
                     .width(categoriesWidth)
                     .onFocusChanged { if (it.hasFocus) leftFromRows = false }
+                    .leftOnlyUpOrAcross(focusBar)
                     .focusRequester(categoriesFocus),
             )
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .padding(bottom = CasaSpace.edgeVertical)
                     .onFocusChanged {
                         rowsFocused = it.hasFocus
                         if (it.hasFocus) leftFromRows = true
                     }
-                    .focusRequester(rowsFocus)
-                    .focusGroup(),
+                    .leftOnlyUpOrAcross(focusBar),
             ) {
-                rowStates.SaveableStateProvider(category.name) { CategoryRows(category, values, actions) }
+                rowStates.SaveableStateProvider(category.name) { CategoryRows(category, values, actions, focus = rowsFocus) }
             }
         }
     }
 }
 
+/* The panes start and end at different heights, so Up from the top of one or Down from its end would otherwise
+   go to whatever is higher or lower in the other. */
+private fun Modifier.leftOnlyUpOrAcross(focusBar: () -> Boolean): Modifier = this
+    .focusProperties {
+        onExit = {
+            when (requestedFocusDirection) {
+                FocusDirection.Up -> focusBar()
+                FocusDirection.Down -> cancelFocusChange()
+            }
+        }
+    }
+    .focusGroup()
+
 @Composable
-private fun Categories(selected: SettingsCategory, onSelect: (SettingsCategory) -> Unit, onOpen: () -> Unit, modifier: Modifier) {
+private fun Categories(
+    selected: SettingsCategory,
+    values: SettingsValues,
+    onSelect: (SettingsCategory) -> Unit,
+    onOpen: () -> Unit,
+    modifier: Modifier,
+) {
     val selectedFocus = remember { FocusRequester() }
-    Column(
-        modifier = modifier.focusRestorer(selectedFocus).focusGroup().padding(top = ScrollRoom),
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-    ) {
-        SettingsCategory.entries.forEach { category ->
-            val current = category == selected
-            Surface(
-                onClick = onOpen,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onFocusChanged { if (it.isFocused) onSelect(category) }
-                    .then(if (current) Modifier.focusRequester(selectedFocus) else Modifier)
-                    .staysInList(last = category == SettingsCategory.entries.last())
-                    .semantics { this.selected = current },
-                shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
-                colors = if (current) CasaFocus.colors() else CasaFocus.colors(container = Color.Transparent, content = CasaTheme.colors.textSecondary),
-                border = CasaFocus.border(CasaTheme.shapes.card),
-                scale = CasaFocus.wideScale,
-            ) {
-                Box(
-                    modifier = Modifier.heightIn(min = ExpandableRowHeight).padding(horizontal = CasaSpace.medium),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Text(text = stringResource(category.label), style = CasaType.body)
-                }
+    val strings = rememberStrings()
+    Column(modifier = modifier.focusRestorer(selectedFocus).focusGroup().padding(top = ScrollRoom)) {
+        SettingsCategory.entries.groupBy { it.section }.forEach { (section, categories) ->
+            section.heading?.let { SettingsHeading(stringResource(it), Modifier.padding(top = CasaSpace.control, bottom = headingGap)) }
+            categories.forEach { category ->
+                val current = category == selected
+                CategoryRow(
+                    category = category,
+                    summary = category.summary(values, strings),
+                    selected = current,
+                    onClick = onOpen,
+                    modifier = Modifier
+                        .onFocusChanged { if (it.isFocused) onSelect(category) }
+                        .then(if (current) Modifier.focusRequester(selectedFocus) else Modifier),
+                )
             }
         }
     }
 }
 
-/* Down from the end of one pane would otherwise go to whatever is lower in the other one. */
-private fun Modifier.staysInList(last: Boolean): Modifier = if (last) focusProperties { down = FocusRequester.Cancel } else this
+@Composable
+private fun CategoryRow(category: SettingsCategory, summary: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().semantics { this.selected = selected },
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
+        colors = CasaFocus.colors(container = if (selected) CasaTheme.colors.fill else Color.Transparent),
+        border = CasaFocus.border(CasaTheme.shapes.card),
+        scale = CasaFocus.wideScale,
+    ) {
+        Row(
+            modifier = Modifier.heightIn(min = categoryHeight).padding(horizontal = CasaSpace.medium),
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingIcon(category.icon)
+            Column {
+                Text(text = stringResource(category.label), style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = summary,
+                    style = CasaType.caption,
+                    color = CasaTheme.colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
 
 @Composable
-private fun CategoryRows(category: SettingsCategory, values: SettingsValues, actions: SettingsActions) {
-    var lastRow by rememberSaveable { mutableStateOf(category.settings.first()) }
-    var focused by remember { mutableStateOf(false) }
-    var confirmingSignOut by remember { mutableStateOf(false) }
+private fun CategoryRows(category: SettingsCategory, values: SettingsValues, actions: SettingsActions, focus: FocusRequester) {
+    var lastRow by rememberSaveable { mutableStateOf(category.groups.first().settings.first()) }
     val lastRowFocus = remember { FocusRequester() }
     val listState = rememberLazyListState()
-    val help = when {
-        !focused -> null
-        lastRow == Setting.SignOut && confirmingSignOut && !values.signingOut -> R.string.settings_sign_out_confirm_help
-        else -> lastRow.help
-    }
-    Column(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f)) {
-            AlignedScrolling(listState) { endRoom ->
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .onFocusChanged { focused = it.hasFocus }
-                        .focusRestorer(lastRowFocus)
-                        .focusGroup()
-                        .scrollEdges(CasaSpace.small, listState::bottomCut),
-                    contentPadding = PaddingValues(start = focusRoom, top = ScrollRoom, end = focusRoom, bottom = endRoom(ExpandableRowHeight)),
-                    verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-                ) {
-                    items(category.settings, key = { it.name }) { setting ->
-                        SettingItem(
-                            setting = setting,
-                            values = values,
-                            actions = actions,
-                            confirmingSignOut = confirmingSignOut,
-                            onConfirmingSignOut = { confirmingSignOut = it },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = if (setting == category.apart) CasaSpace.large else 0.dp)
-                                .onFocusChanged { if (it.hasFocus) lastRow = setting }
-                                .then(if (setting == lastRow) Modifier.focusRequester(lastRowFocus) else Modifier)
-                                .staysInList(last = setting == category.settings.last()),
-                        )
+    val longestFade = with(LocalDensity.current) { ExpandableRowHeight.toPx() }
+    AlignedScrolling(listState) { endRoom ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .focusRequester(focus)
+                .focusRestorer(lastRowFocus)
+                .focusGroup()
+                .scrollEdges(CasaSpace.medium) { listState.bottomCut().coerceAtMost(longestFade) },
+            contentPadding = PaddingValues(start = focusRoom, top = ScrollRoom, end = focusRoom, bottom = endRoom(ExpandableRowHeight)),
+            verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+        ) {
+            items(category.groups) { group ->
+                val apart = group.heading == null && group != category.groups.first()
+                Column(modifier = Modifier.padding(top = if (apart) CasaSpace.medium else 0.dp)) {
+                    group.heading?.let { SettingsHeading(stringResource(it), Modifier.padding(bottom = headingGap)) }
+                    SettingRowGroup {
+                        group.settings.forEachIndexed { index, setting ->
+                            if (index > 0) SettingDivider()
+                            SettingItem(
+                                setting = setting,
+                                values = values,
+                                actions = actions,
+                                modifier = Modifier
+                                    .onFocusChanged { if (it.hasFocus) lastRow = setting }
+                                    .then(if (setting == lastRow) Modifier.focusRequester(lastRowFocus) else Modifier),
+                            )
+                        }
                     }
                 }
             }
         }
-        Text(
-            text = help?.let { stringResource(it) }.orEmpty(),
-            style = CasaType.caption,
-            color = CasaTheme.colors.textSecondary,
-            minLines = HELP_LINES,
-            modifier = Modifier
-                .padding(start = focusRoom + CasaSpace.large, end = focusRoom + CasaSpace.large, top = CasaSpace.small, bottom = CasaSpace.edgeVertical)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        )
     }
 }
 
 @Composable
-private fun SettingItem(
-    setting: Setting,
-    values: SettingsValues,
-    actions: SettingsActions,
-    confirmingSignOut: Boolean,
-    onConfirmingSignOut: (Boolean) -> Unit,
-    modifier: Modifier,
-) {
+private fun SettingItem(setting: Setting, values: SettingsValues, actions: SettingsActions, modifier: Modifier) {
+    val icon = setting.icon
+    val label = stringResource(setting.label)
+    val toggle: @Composable (Int, Boolean, (Boolean) -> Unit) -> Unit = { help, on, onToggle ->
+        SettingToggle(icon = icon, label = label, help = stringResource(help), on = on, onToggle = onToggle, modifier = modifier)
+    }
+    val shown: @Composable (String) -> Unit = { SettingRow(icon = icon, label = label, detail = it, onClick = {}, modifier = modifier) }
+    val opens: @Composable (() -> Unit) -> Unit = { open ->
+        SettingRow(icon = icon, label = label, onClick = open, modifier = modifier, end = { OpensScreen() })
+    }
     when (setting) {
-        Setting.OpenNowPlayingOnPlay -> SettingToggle(
-            label = stringResource(R.string.settings_open_now_playing_on_play),
-            on = values.openNowPlayingOnPlay,
-            onToggle = actions.setOpenNowPlayingOnPlay,
-            modifier = modifier,
-        )
-        Setting.NowPlayingWhenIdle -> SettingToggle(
-            label = stringResource(R.string.settings_now_playing_when_idle),
-            on = values.showNowPlayingWhenIdle,
-            onToggle = actions.setShowNowPlayingWhenIdle,
-            modifier = modifier,
-        )
-        Setting.ShowLyrics -> SettingToggle(
-            label = stringResource(R.string.settings_show_lyrics),
-            on = values.showLyrics,
-            onToggle = actions.setShowLyrics,
-            modifier = modifier,
-        )
+        Setting.OpenNowPlayingOnPlay ->
+            toggle(R.string.settings_open_now_playing_on_play_help, values.openNowPlayingOnPlay, actions.setOpenNowPlayingOnPlay)
+        Setting.NowPlayingWhenIdle ->
+            toggle(R.string.settings_now_playing_when_idle_help, values.showNowPlayingWhenIdle, actions.setShowNowPlayingWhenIdle)
+        Setting.ShowLyrics -> toggle(R.string.settings_show_lyrics_help, values.showLyrics, actions.setShowLyrics)
         Setting.Theme -> {
             var open by remember { mutableStateOf(false) }
             ThemeSetting(
@@ -316,53 +335,26 @@ private fun SettingItem(
                 modifier = modifier,
             )
         }
-        Setting.ReduceEffects -> SettingToggle(
-            label = stringResource(R.string.settings_reduce_effects),
-            on = values.reduceEffects,
-            onToggle = actions.setReduceEffects,
-            modifier = modifier,
-        )
+        Setting.ReduceEffects -> toggle(R.string.settings_reduce_effects_help, values.reduceEffects, actions.setReduceEffects)
         Setting.SpeakerName -> SettingEditRow(
-            label = stringResource(R.string.settings_speaker_name),
+            icon = icon,
+            label = label,
             value = values.speakerName,
+            help = stringResource(R.string.settings_speaker_name_help),
             refused = stringResource(R.string.settings_speaker_name_empty),
             onConfirm = actions.rename,
             modifier = modifier,
         )
-        Setting.MatchOutput -> SettingToggle(
-            label = stringResource(R.string.settings_match_output),
-            on = values.matchOutput,
-            onToggle = actions.setMatchOutput,
-            modifier = modifier,
-        )
-        Setting.SignedInAs ->
-            SettingRow(label = stringResource(R.string.settings_signed_in_as), value = values.session.username, onClick = {}, modifier = modifier)
-        Setting.SwitchAccount ->
-            SettingRow(label = stringResource(R.string.settings_switch_account), value = null, onClick = actions.switchAccount, modifier = modifier)
-        Setting.AutoSignIn -> SettingToggle(
-            label = stringResource(R.string.settings_auto_sign_in),
-            on = values.autoSignIn,
-            onToggle = actions.setAutoSignIn,
-            modifier = modifier,
-        )
-        Setting.Server -> SettingRow(
-            label = stringResource(R.string.settings_server),
-            value = values.session.server?.let { detailsLine(it.name, it.serverVersion) } ?: stringResource(R.string.speakers_connecting),
-            onClick = {},
-            modifier = modifier,
-        )
+        Setting.MatchOutput -> toggle(R.string.settings_match_output_help, values.matchOutput, actions.setMatchOutput)
+        Setting.SignedInAs -> shown(detailsLine(values.displayName.takeIf { it != values.session.username }, values.session.username))
+        Setting.SwitchAccount -> opens(actions.switchAccount)
+        Setting.AutoSignIn -> toggle(R.string.settings_auto_sign_in_help, values.autoSignIn, actions.setAutoSignIn)
+        Setting.Server ->
+            shown(values.session.server?.let { detailsLine(it.name, it.serverVersion) } ?: stringResource(R.string.speakers_connecting))
         Setting.ServerAddress -> ServerAddressRow(values, actions, modifier)
-        Setting.SignOut -> SignOutRow(
-            confirming = confirmingSignOut,
-            onConfirming = onConfirmingSignOut,
-            signingOut = values.signingOut,
-            onSignOut = actions.signOut,
-            modifier = modifier,
-        )
-        Setting.Version ->
-            SettingRow(label = stringResource(R.string.settings_version), value = values.appVersion, onClick = {}, modifier = modifier)
-        Setting.Licences ->
-            SettingRow(label = stringResource(R.string.settings_licences), value = null, onClick = actions.openLicences, modifier = modifier)
+        Setting.SignOut -> SignOutRow(signingOut = values.signingOut, onSignOut = actions.signOut, modifier = modifier)
+        Setting.Version -> shown(values.appVersion)
+        Setting.Licences -> opens(actions.openLicences)
     }
 }
 
@@ -370,7 +362,8 @@ private fun SettingItem(
 private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, modifier: Modifier) {
     val check = values.addressCheck
     SettingEditRow(
-        label = stringResource(R.string.settings_server_address),
+        icon = Setting.ServerAddress.icon,
+        label = stringResource(Setting.ServerAddress.label),
         value = values.session.baseUrl,
         note = when (check) {
             AddressCheck.Idle -> null
@@ -398,28 +391,24 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
 
 /* Signing out is one press away from rows that only show or switch something, so the first OK only asks. */
 @Composable
-private fun SignOutRow(
-    confirming: Boolean,
-    onConfirming: (Boolean) -> Unit,
-    signingOut: Boolean,
-    onSignOut: () -> Unit,
-    modifier: Modifier,
-) {
-    BackHandler(enabled = confirming) { onConfirming(false) }
+private fun SignOutRow(signingOut: Boolean, onSignOut: () -> Unit, modifier: Modifier) {
+    var confirming by remember { mutableStateOf(false) }
+    BackHandler(enabled = confirming) { confirming = false }
     SettingRow(
+        icon = Setting.SignOut.icon,
         label = stringResource(
             when {
                 signingOut -> R.string.settings_signing_out
                 confirming -> R.string.settings_sign_out_confirm
-                else -> R.string.settings_sign_out
+                else -> Setting.SignOut.label
             },
         ),
-        value = null,
+        detail = if (confirming && !signingOut) stringResource(R.string.settings_sign_out_confirm_help) else null,
         onClick = {
             if (confirming) onSignOut()
-            onConfirming(!confirming)
+            confirming = !confirming
         },
-        modifier = modifier.onFocusChanged { if (!it.hasFocus) onConfirming(false) },
+        modifier = modifier.onFocusChanged { if (!it.hasFocus) confirming = false },
     )
 }
 
@@ -431,6 +420,7 @@ private val previewReady =
 
 private val previewValues = SettingsValues(
     session = previewReady,
+    displayName = "Quiet Listener",
     signingOut = false,
     addressCheck = AddressCheck.Idle,
     servers = ServerPickerState.Ui(),

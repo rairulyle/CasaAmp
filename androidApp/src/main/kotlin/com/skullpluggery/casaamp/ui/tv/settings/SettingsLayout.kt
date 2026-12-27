@@ -1,41 +1,101 @@
 package com.skullpluggery.casaamp.ui.tv.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Numbers
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.SwitchAccount
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.skullpluggery.casaamp.R
 
-enum class Setting(@StringRes val help: Int? = null) {
-    OpenNowPlayingOnPlay,
-    NowPlayingWhenIdle,
-    ShowLyrics,
-    Theme,
-    ReduceEffects(R.string.settings_reduce_effects_help),
-    SpeakerName(R.string.settings_speaker_name_help),
-    MatchOutput(R.string.settings_match_output_help),
-    SignedInAs,
-    SwitchAccount,
-    AutoSignIn(R.string.settings_auto_sign_in_help),
-    Server,
-    ServerAddress,
-    SignOut,
-    Version,
-    Licences,
+enum class Setting(@StringRes val label: Int, val icon: ImageVector) {
+    OpenNowPlayingOnPlay(R.string.settings_open_now_playing_on_play, Icons.Rounded.OpenInFull),
+    NowPlayingWhenIdle(R.string.settings_now_playing_when_idle, Icons.Rounded.Timer),
+    ShowLyrics(R.string.settings_show_lyrics, Icons.Rounded.Lyrics),
+    Theme(R.string.settings_theme, Icons.Rounded.Palette),
+    ReduceEffects(R.string.settings_reduce_effects, Icons.Rounded.Animation),
+    SpeakerName(R.string.settings_speaker_name, Icons.Rounded.Speaker),
+    MatchOutput(R.string.settings_match_output, Icons.Rounded.GraphicEq),
+    SignedInAs(R.string.settings_signed_in_as, Icons.Rounded.AccountCircle),
+    SwitchAccount(R.string.settings_switch_account, Icons.Rounded.SwitchAccount),
+    AutoSignIn(R.string.settings_auto_sign_in, Icons.Rounded.Key),
+    Server(R.string.settings_server, Icons.Rounded.Dns),
+    ServerAddress(R.string.settings_server_address, Icons.Rounded.Link),
+    SignOut(R.string.settings_sign_out, Icons.AutoMirrored.Rounded.Logout),
+    Version(R.string.settings_version, Icons.Rounded.Numbers),
+    Licences(R.string.settings_licences, Icons.Rounded.Description),
 }
 
-/** The categories top to bottom and the rows of each. `apart` is one more row at the end, set off from the others. */
-enum class SettingsCategory(@StringRes val label: Int, private val together: List<Setting>, val apart: Setting? = null) {
+class SettingGroup(@StringRes val heading: Int?, vararg settings: Setting) {
+    val settings: List<Setting> = settings.toList()
+}
+
+enum class SettingsSection(@StringRes val heading: Int?) {
+    Main(null),
+    DeviceAndAccount(R.string.settings_section_device_and_account),
+    App(R.string.settings_section_app),
+}
+
+/** The categories top to bottom, each under its section's heading, and the groups of rows inside each. */
+enum class SettingsCategory(
+    val section: SettingsSection,
+    @StringRes val label: Int,
+    val icon: ImageVector,
+    vararg groups: SettingGroup,
+) {
     Playback(
+        SettingsSection.Main,
         R.string.settings_category_playback,
-        listOf(Setting.OpenNowPlayingOnPlay, Setting.NowPlayingWhenIdle, Setting.ShowLyrics),
+        Icons.Rounded.PlayCircle,
+        SettingGroup(R.string.settings_group_now_playing, Setting.OpenNowPlayingOnPlay, Setting.NowPlayingWhenIdle),
+        SettingGroup(R.string.settings_group_lyrics, Setting.ShowLyrics),
     ),
-    Appearance(R.string.settings_category_appearance, listOf(Setting.Theme, Setting.ReduceEffects)),
-    ThisDevice(R.string.settings_category_this_device, listOf(Setting.SpeakerName, Setting.MatchOutput)),
+    Appearance(
+        SettingsSection.Main,
+        R.string.settings_category_appearance,
+        Icons.Rounded.Brush,
+        SettingGroup(R.string.settings_group_theme, Setting.Theme),
+        SettingGroup(R.string.settings_group_motion, Setting.ReduceEffects),
+    ),
+    ThisDevice(
+        SettingsSection.DeviceAndAccount,
+        R.string.settings_category_this_device,
+        Icons.Rounded.Tv,
+        SettingGroup(R.string.settings_group_speaker, Setting.SpeakerName),
+        SettingGroup(R.string.settings_group_audio, Setting.MatchOutput),
+    ),
     Account(
+        SettingsSection.DeviceAndAccount,
         R.string.settings_category_account,
-        listOf(Setting.SignedInAs, Setting.SwitchAccount, Setting.AutoSignIn, Setting.Server, Setting.ServerAddress),
-        apart = Setting.SignOut,
+        Icons.Rounded.Person,
+        SettingGroup(R.string.settings_group_profile, Setting.SignedInAs, Setting.SwitchAccount, Setting.AutoSignIn),
+        SettingGroup(R.string.settings_group_server, Setting.Server, Setting.ServerAddress),
+        SettingGroup(null, Setting.SignOut),
     ),
-    About(R.string.settings_category_about, listOf(Setting.Version, Setting.Licences)),
+    About(
+        SettingsSection.App,
+        R.string.settings_category_about,
+        Icons.Rounded.Info,
+        SettingGroup(null, Setting.Version, Setting.Licences),
+    ),
     ;
 
-    val settings: List<Setting> = together + listOfNotNull(apart)
+    val groups: List<SettingGroup> = groups.toList()
 }

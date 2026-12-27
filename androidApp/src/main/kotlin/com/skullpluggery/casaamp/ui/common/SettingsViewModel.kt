@@ -38,6 +38,10 @@ class SettingsViewModel(
 
     val state: StateFlow<SessionState> = session.state
 
+    val displayName: StateFlow<String?> = session.accounts
+        .map { accounts -> accounts.firstOrNull { it.active }?.displayName }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     private val _signingOut = MutableStateFlow(false)
     val signingOut: StateFlow<Boolean> = _signingOut.asStateFlow()
 

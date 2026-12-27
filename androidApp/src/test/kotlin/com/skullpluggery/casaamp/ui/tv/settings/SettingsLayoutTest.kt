@@ -1,37 +1,55 @@
 package com.skullpluggery.casaamp.ui.tv.settings
 
+import com.skullpluggery.casaamp.ui.common.EnglishStrings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SettingsLayoutTest {
+    private fun heading(id: Int?): String? = id?.let { EnglishStrings.get(it) }
+
     @Test
-    fun theCategoriesHoldTheirSettingsInOrder() {
+    fun theCategoriesAreInOrderUnderTheirHeadings() {
         assertEquals(
             listOf(
-                SettingsCategory.Playback to listOf(Setting.OpenNowPlayingOnPlay, Setting.NowPlayingWhenIdle, Setting.ShowLyrics),
-                SettingsCategory.Appearance to listOf(Setting.Theme, Setting.ReduceEffects),
-                SettingsCategory.ThisDevice to listOf(Setting.SpeakerName, Setting.MatchOutput),
-                SettingsCategory.Account to listOf(
-                    Setting.SignedInAs,
-                    Setting.SwitchAccount,
-                    Setting.AutoSignIn,
-                    Setting.Server,
-                    Setting.ServerAddress,
-                    Setting.SignOut,
-                ),
-                SettingsCategory.About to listOf(Setting.Version, Setting.Licences),
+                null to listOf("Playback", "Appearance"),
+                "Device and account" to listOf("This device", "Account"),
+                "CasaAmp" to listOf("About"),
             ),
-            SettingsCategory.entries.map { it to it.settings },
+            SettingsCategory.entries.groupBy { it.section }.map { (section, categories) ->
+                heading(section.heading) to categories.map { EnglishStrings.get(it.label) }
+            },
         )
     }
 
     @Test
-    fun everySettingIsInExactlyOneCategory() {
-        assertEquals(Setting.entries.sorted(), SettingsCategory.entries.flatMap { it.settings }.sorted())
+    fun theCategoriesHoldTheirGroupsInOrder() {
+        assertEquals(
+            mapOf(
+                SettingsCategory.Playback to listOf(
+                    "Now playing" to listOf(Setting.OpenNowPlayingOnPlay, Setting.NowPlayingWhenIdle),
+                    "Lyrics" to listOf(Setting.ShowLyrics),
+                ),
+                SettingsCategory.Appearance to listOf(
+                    "Theme" to listOf(Setting.Theme),
+                    "Motion" to listOf(Setting.ReduceEffects),
+                ),
+                SettingsCategory.ThisDevice to listOf(
+                    "Speaker" to listOf(Setting.SpeakerName),
+                    "Audio" to listOf(Setting.MatchOutput),
+                ),
+                SettingsCategory.Account to listOf(
+                    "Profile" to listOf(Setting.SignedInAs, Setting.SwitchAccount, Setting.AutoSignIn),
+                    "Server" to listOf(Setting.Server, Setting.ServerAddress),
+                    null to listOf(Setting.SignOut),
+                ),
+                SettingsCategory.About to listOf(null to listOf(Setting.Version, Setting.Licences)),
+            ),
+            SettingsCategory.entries.associateWith { category -> category.groups.map { heading(it.heading) to it.settings } },
+        )
     }
 
     @Test
-    fun onlySignOutIsSetApart() {
-        assertEquals(listOf(Setting.SignOut), SettingsCategory.entries.mapNotNull { it.apart })
+    fun everySettingIsInExactlyOneGroup() {
+        assertEquals(Setting.entries.sorted(), SettingsCategory.entries.flatMap { it.groups }.flatMap { it.settings }.sorted())
     }
 }

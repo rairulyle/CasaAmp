@@ -155,6 +155,7 @@
     <string name="playback_added_to_queue">Added to queue</string>
     <string name="playback_added_to_playlist">Added to the playlist</string>
     <string name="playlists_none_editable">No playlist you can add to.</string>
+    <string name="playback_would_dislike">That would be a dislike in %1$s. You can still do it in Music Assistant.</string>
     <string name="playback_liked_and_added">Liked and added to your library</string>
     <string name="playback_pick_speaker">Pick a speaker first.</string>
     <string name="playback_still_connecting">Still connecting. Try again in a moment.</string>

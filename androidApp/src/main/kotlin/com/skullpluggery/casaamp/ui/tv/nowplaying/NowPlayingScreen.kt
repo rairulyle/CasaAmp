@@ -98,6 +98,7 @@ import com.skullpluggery.casaamp.ui.common.FittedQualityMark
 import com.skullpluggery.casaamp.ui.common.FittedText
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
@@ -531,7 +532,7 @@ private fun TrackView.Message(modifier: Modifier = Modifier, overLyrics: Boolean
     Box(modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.CenterStart) {
         message?.let {
             Text(
-                text = stringResource(it.text),
+                text = textOf(it),
                 style = CasaType.body,
                 color = it.tone.color,
                 modifier = Modifier.widthIn(max = messageMaxWidth).then(if (overLyrics) Modifier.labelBacking() else Modifier),

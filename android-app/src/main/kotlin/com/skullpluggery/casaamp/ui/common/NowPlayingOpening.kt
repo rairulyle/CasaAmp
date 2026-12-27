@@ -27,7 +27,7 @@ data class IdleConditions(
     val counts: Boolean get() = playing && browsing && !typing && !panelOpen && enabled && resumed
 }
 
-/* Opens now playing after a minute of music with no key pressed on a browse screen. Every key press, and
+/* Opens now playing after a minute of music with no key pressed or finger put down on a browse screen. Every press, and
    every change of the conditions, starts the minute again. */
 class IdleWatch(private val timeout: Duration = 60.seconds) {
     private val presses = MutableStateFlow(0L)

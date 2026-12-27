@@ -41,7 +41,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.theme.ColorSource
@@ -53,6 +52,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -163,7 +163,7 @@ internal fun <T : Any> LookSetting(
 @Composable
 private fun LookOption(words: LookWords, current: Boolean, onClick: () -> Unit, focus: FocusRequester) {
     var focused by remember { mutableStateOf(false) }
-    Surface(
+    CasaSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),

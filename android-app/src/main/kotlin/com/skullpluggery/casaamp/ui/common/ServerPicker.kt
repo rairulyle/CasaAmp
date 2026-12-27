@@ -42,7 +42,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
@@ -176,7 +175,7 @@ internal fun focusedRowLeaves(focusedId: String?, servers: List<DiscoveredServer
 
 @Composable
 private fun FoundServerRow(server: DiscoveredServer, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
+    CasaSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),

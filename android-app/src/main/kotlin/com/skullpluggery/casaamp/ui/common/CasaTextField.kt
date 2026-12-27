@@ -74,6 +74,7 @@ val LocalTextFieldFocus = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
    keyboard only when its input session starts with showKeyboardOnFocus, and the software keyboard
    controller cannot show it, so OK restarts the session by turning that option off and back on. After a Compose upgrade, re-check on a TV that OK on a
    focused field opens the keyboard and that moving focus with the D-pad does not.
+   By touch a field that takes focus opens the keyboard, as touching it does.
    With no onImeAction the keyboard's action key moves focus down; otherwise it closes the keyboard first. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -95,17 +96,19 @@ fun CasaTextField(
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     val keyboardOpen = WindowInsets.isImeVisible
+    val touch = byTouch()
     val keyboardOptions = KeyboardOptions(
         keyboardType = keyboardType,
         imeAction = imeAction,
         autoCorrectEnabled = false,
-        showKeyboardOnFocus = typing,
+        showKeyboardOnFocus = typing || touch,
     )
     val onKeyboardAction = KeyboardActionHandler {
         if (onImeAction == null) {
             focusManager.moveFocus(FocusDirection.Down)
         } else {
             keyboard?.hide()
+            if (touch) focusManager.clearFocus()
             onImeAction()
         }
     }

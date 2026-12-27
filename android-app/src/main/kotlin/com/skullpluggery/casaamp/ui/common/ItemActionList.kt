@@ -104,12 +104,17 @@ private val menuIconSize = 18.dp
 /* Goes in an anchored menu. An action with a menu of its own shows it in place of this one. */
 @Composable
 internal fun ColumnScope.ItemMenu(item: MediaItem, actions: MediaActions, close: () -> Unit) {
+    RefreshLike(item, actions.refreshLike)
+    ActionMenu(actionsFor(item, LocalLikes.current.isLiked(item), actions), close)
+}
+
+@Composable
+internal fun ColumnScope.ActionMenu(actions: List<RowAction>, close: () -> Unit) {
     var nested by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     nested?.let { return it() }
     val firstFocus = remember { FocusRequester() }
-    RefreshLike(item, actions.refreshLike)
     InitialFocusEffect { firstFocus.tryRequestFocus() }
-    actionsFor(item, LocalLikes.current.isLiked(item), actions).forEachIndexed { index, action ->
+    actions.forEachIndexed { index, action ->
         val menu = action.menu
         MenuRow(
             text = stringResource(action.label),

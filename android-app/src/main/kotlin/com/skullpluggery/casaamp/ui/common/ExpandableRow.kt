@@ -3,8 +3,10 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,9 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,11 +42,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -50,6 +57,8 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 val ExpandableRowHeight = 64.dp
 private val actionSize = 40.dp
 private val actionIconSize = 20.dp
+private val touchSize = 48.dp
+private val openerIconSize = 24.dp
 
 class RowAction(
     val icon: ImageVector,
@@ -61,7 +70,8 @@ class RowAction(
 )
 
 /* A list row whose actions open below it on Right. Focus going back to the row, leaving the row, or
-   Back closes them; focus starts on `firstActionFocus` when they open. */
+   Back closes them; focus starts on `firstActionFocus` when they open. By touch the row's chevron, or holding the row,
+   opens and closes them, or opens `menu` where the row has one: the same actions with their names. */
 @Composable
 fun ExpandableRow(
     expanded: Boolean,
@@ -72,20 +82,26 @@ fun ExpandableRow(
     firstActionFocus: FocusRequester,
     modifier: Modifier = Modifier,
     container: Color = Color.Transparent,
+    menu: MenuContent? = null,
     actions: @Composable () -> Unit,
     content: @Composable (rowFocused: Boolean) -> Unit,
 ) {
     var rowFocused by remember { mutableStateOf(false) }
+    val touch = byTouch()
     LaunchedEffect(expanded) { if (expanded) firstActionFocus.requestFocus() }
-    if (expanded) BackHandler { rowFocus.requestFocus() }
+    if (expanded) BackHandler { if (touch) onExpandedChange(false) else rowFocus.requestFocus() }
+    var menuOpen by remember { mutableStateOf(false) }
+    val more = { if (menu == null) onExpandedChange(!expanded) else menuOpen = true }
+    val opener = RowOpener(expanded, inPlace = menu == null, open = more).takeIf { touch && canExpand }
     Column(
         modifier = modifier
             .background(if (expanded) CasaTheme.colors.fill else Color.Transparent, CasaTheme.shapes.card)
             .onFocusChanged { if (!it.hasFocus) onExpandedChange(false) }
             .focusGroup(),
     ) {
-        Surface(
+        CasaSurface(
             onClick = onClick,
+            onHold = opener?.open,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(ExpandableRowHeight)
@@ -104,20 +120,45 @@ fun ExpandableRow(
             border = CasaFocus.border(CasaTheme.shapes.card),
             scale = CasaFocus.wideScale,
         ) {
-            content(rowFocused)
+            CompositionLocalProvider(LocalRowOpener provides opener) { content(rowFocused) }
+            if (menuOpen && menu != null) AnchoredMenu(onClose = { menuOpen = false }) { menu { menuOpen = false } }
         }
         if (expanded) actions()
     }
 }
 
-/* Says under focus that Right opens the row's actions. Its room is kept either way, so nothing beside it moves. */
+private class RowOpener(val expanded: Boolean, val inPlace: Boolean, val open: () -> Unit)
+
+/* What a finger opens the row's actions with; null with keys, and on a row without any. */
+private val LocalRowOpener = compositionLocalOf<RowOpener?> { null }
+
+/* Says under focus that Right opens the row's actions. Its room is kept either way, so nothing beside it moves. By touch
+   it is the button that opens them. */
 @Composable
-fun RowChevron(visible: Boolean) = Icon(
-    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-    contentDescription = null,
-    tint = CasaTheme.colors.textSecondary,
-    modifier = Modifier.size(actionIconSize).alpha(if (visible) 1f else 0f),
-)
+fun RowChevron(visible: Boolean) {
+    val opener = LocalRowOpener.current
+    if (opener == null) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = CasaTheme.colors.textSecondary,
+            modifier = Modifier.size(actionIconSize).alpha(if (visible) 1f else 0f),
+        )
+    } else {
+        Box(modifier = Modifier.size(touchSize).clickable(role = Role.Button, onClick = opener.open), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = when {
+                    opener.expanded -> Icons.Rounded.ExpandLess
+                    opener.inPlace -> Icons.Rounded.ExpandMore
+                    else -> Icons.Rounded.MoreVert
+                },
+                contentDescription = stringResource(R.string.action_more),
+                tint = CasaTheme.colors.textSecondary,
+                modifier = Modifier.size(openerIconSize),
+            )
+        }
+    }
+}
 
 /* What marks the playing track in a list. */
 @Composable

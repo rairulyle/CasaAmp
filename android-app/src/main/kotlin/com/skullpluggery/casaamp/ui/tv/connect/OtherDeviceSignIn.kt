@@ -14,13 +14,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.QrCode
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
@@ -42,7 +42,7 @@ fun OtherDeviceSignIn(state: DeviceSignIn.State, signingIn: Boolean, onNewCode: 
             )
             DeviceSignIn.State.Expired -> {
                 Text(text = stringResource(R.string.other_device_expired), style = CasaType.caption, color = CasaTheme.colors.textSecondary)
-                Surface(
+                CasaSurface(
                     onClick = onNewCode,
                     shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
                     colors = CasaFocus.colors(),

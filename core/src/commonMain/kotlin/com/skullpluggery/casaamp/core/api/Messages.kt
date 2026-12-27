@@ -12,8 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 val maJson: Json = Json {
@@ -37,6 +36,9 @@ sealed interface Incoming {
     data class Event(val event: String, val objectId: String?, val data: JsonElement?) : Incoming
 }
 
+/* Music Assistant's code for an error without one of its own. */
+private const val UNKNOWN_ERROR = 999
+
 fun parseIncoming(text: String): Incoming? = runCatching {
     (maJson.parseToJsonElement(text) as? JsonObject)?.let(::classify)
 }.getOrNull()
@@ -46,7 +48,7 @@ private fun classify(obj: JsonObject): Incoming? {
     val event = obj.string("event")
     return when {
         messageId != null && "error_code" in obj ->
-            Incoming.Failure(messageId, obj.getValue("error_code").jsonPrimitive.int, obj.string("details"))
+            Incoming.Failure(messageId, (obj["error_code"] as? JsonPrimitive)?.intOrNull ?: UNKNOWN_ERROR, obj.string("details"))
         messageId != null ->
             Incoming.Result(messageId, obj["result"], (obj["partial"] as? JsonPrimitive)?.booleanOrNull ?: false)
         event != null -> Incoming.Event(event, obj.string("object_id"), obj["data"])

@@ -98,4 +98,5 @@ enum class SettingsCategory(
     ;
 
     val groups: List<SettingGroup> = groups.toList()
+    val settings: List<Setting> = this.groups.flatMap { it.settings }
 }

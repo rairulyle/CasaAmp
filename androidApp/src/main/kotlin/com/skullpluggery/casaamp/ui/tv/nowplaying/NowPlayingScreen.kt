@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +64,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -114,6 +117,7 @@ private const val TITLE_BLOCK_MAX_LINES = 3
 private val messageMaxWidth = 480.dp
 private val placeholderArtSize = 200.dp
 private val qualityLineHeight = 36.dp
+private val pausedIconSize = 28.dp
 
 private val revealOnlyKeys = setOf(
     Key.DirectionUp,
@@ -245,8 +249,8 @@ fun NowPlayingScreen(
                         pane != null -> SideLabels.OverLyrics
                         else -> SideLabels.Beside
                     },
-                    modes = track?.takeIf { it.hasQueue && !it.ordersItself }?.let { PlaybackModes(it.shuffle, it.repeat) },
-                    lyricsOn = track?.let { lyrics.on },
+                    modes = track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) },
+                    lyrics = track?.takeUnless { it.isRadio }?.let { lyrics },
                     sleepTimer = track?.let { sleepTimer },
                     showQueue = track == null || track.hasQueue,
                     showAudioPath = track?.hasQueue == true,
@@ -255,7 +259,6 @@ fun NowPlayingScreen(
                     pathFocus = pathFocus,
                     onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },
                     onOpenAudioPath = { onOpenAudioPath(listOf(pathFocus, speakerFocus, screenFocus)) },
-                    onToggleLyrics = lyrics.toggle,
                     onCycleSleepTimer = actions.cycleSleepTimer,
                     onToggleShuffle = actions.toggleShuffle,
                     onCycleRepeat = actions.cycleRepeat,
@@ -562,6 +565,17 @@ private fun TimeRow(
                 modifier = Modifier.align(Alignment.TopEnd),
             )
         }
+        if (track.isRadio) {
+            Text(text = stringResource(R.string.now_playing_live_radio), style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.align(Alignment.TopStart))
+        }
+        if (!track.isPlaying && !controlsVisible) {
+            Icon(
+                imageVector = Icons.Rounded.Pause,
+                contentDescription = stringResource(R.string.speaker_paused),
+                tint = CasaTheme.colors.textSecondary,
+                modifier = Modifier.align(Alignment.TopCenter).size(pausedIconSize),
+            )
+        }
         AnimatedVisibility(
             visible = controlsVisible,
             enter = EnterTransition.None,
@@ -571,7 +585,7 @@ private fun TimeRow(
             Transport(
                 modifier = fadeWithoutLayer(),
                 isPlaying = track.isPlaying,
-                hasQueue = track.hasQueue,
+                canSkip = track.canSkip,
                 playPauseFocus = playPauseFocus,
                 up = up,
                 right = right,

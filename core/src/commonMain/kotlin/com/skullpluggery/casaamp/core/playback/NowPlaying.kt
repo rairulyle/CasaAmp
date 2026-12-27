@@ -42,6 +42,11 @@ data class NowPlaying(
     val playingItem: MediaItem? = null,
 ) {
     val isRadio: Boolean get() = playingItem?.mediaType == MediaType.RADIO
+
+    /* A live station never ends and has no order: skipping needs something else in the queue. */
+    val canSkip: Boolean get() = hasQueue && !(isRadio && queueItemCount <= 1)
+    val canReorder: Boolean get() = hasQueue && !ordersItself && !isRadio
+
     val subtitle: String get() = detailsLine(artist, album)
 
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)

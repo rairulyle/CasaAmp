@@ -157,10 +157,12 @@
     <string name="sleep_timer_end_of_track">Stops after this track</string>
     <string name="lyrics_on">Lyrics on</string>
     <string name="lyrics_off">Lyrics off</string>
+    <string name="lyrics_none">No lyrics for this track</string>
+    <string name="now_playing_live_radio">Live radio</string>
     <string name="repeat_off">Repeat off</string>
     <string name="repeat_all">Repeat all</string>
     <string name="repeat_one">Repeat one</string>
-    <string name="playback_failed">That didn\'t work. The speaker may be unavailable.</string>
+    <string name="playback_failed">That didn\'t work. Try again.</string>
     <string name="playback_not_allowed">This account can\'t control playback.</string>
     <string name="playback_not_connected">Not connected. Reconnecting…</string>
     <plurals name="queue_count">

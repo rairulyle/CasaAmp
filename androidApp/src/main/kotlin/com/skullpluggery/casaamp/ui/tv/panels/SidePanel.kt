@@ -200,7 +200,7 @@ fun PanelMessage(text: String, focus: FocusRequester, modifier: Modifier = Modif
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SidePanelPreview() {
-    CasaThemePreview(Themes.vinyl) {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
                 ThemedBackdrop(browsing = false)

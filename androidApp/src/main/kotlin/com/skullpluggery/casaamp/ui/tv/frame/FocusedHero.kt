@@ -26,7 +26,6 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.MediaType
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -128,8 +127,8 @@ private val previewHero = Hero(
 )
 
 @Composable
-private fun HeroPreview(spec: ThemeSpec, hero: Hero?) {
-    CasaThemePreview(spec) {
+private fun HeroPreview(hero: Hero?) {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
                 ThemedBackdrop(browsing = true)
@@ -145,13 +144,13 @@ private fun previewTextHeight(): Dp = heroTextHeight(Dp(0f))
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun HeroAlbumVinylPreview() = HeroPreview(Themes.vinyl, previewHero)
+private fun HeroAlbumPreview() = HeroPreview(previewHero)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun HeroArtistDynamicPreview() =
-    HeroPreview(Themes.dynamic, previewHero.copy(name = "The Extraordinarily Patient Lighthouse Keepers of Wenmouth", details = HeroDetails(MediaType.ARTIST, emptyList())))
+private fun HeroLongNamePreview() =
+    HeroPreview(previewHero.copy(name = "The Extraordinarily Patient Lighthouse Keepers of Wenmouth", details = HeroDetails(MediaType.ARTIST, emptyList())))
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun HeroNoArtworkPreview() = HeroPreview(Themes.vinyl, previewHero.copy(largeArt = null, smallArt = null))
+private fun HeroNoArtworkPreview() = HeroPreview(previewHero.copy(largeArt = null, smallArt = null))

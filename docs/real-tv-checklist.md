@@ -350,7 +350,21 @@ Use the debug or perf build, Dynamic and then Vinyl.
 6. On an album's page press Up from Play. Expected: the artist's name under the title takes focus and OK opens the artist.
 7. Open the queue and press Right on an upcoming track. Expected: the four queue actions, then the album and the artist, with the focused one's name under the icons. Choosing one closes the queue and opens the page; Back returns to now playing.
 
-## 33. Wrap up
+## 33. Listening stats
+
+Needs Music Assistant 2.11 or newer and a few finished tracks: the server counts a track once about 90% of it has played, and only since its upgrade to 2.11.
+
+1. Look at the top bar with something queued, then with no speaker chosen. Expected: Home, Search, Library and Stats, with an icon only on the current one; nothing overlaps and "No speaker" is not cut.
+2. Press OK on Stats, then Down. Expected: focus on the selected period ("Last 30 days" the first time). Under it: plays, busiest day and "Counting since", the bars with a date at each end, and the start of "Top tracks". The colours are the playing track's and there is no large artwork.
+3. Move along the periods. Expected: nothing changes until OK; then the page loads that period with focus still on it. "Last 12 months" and "All time" show months and no busiest day.
+4. Press Down through "Top tracks", "Top artists by listening time" and "Top albums". Expected: each shelf shows whole, and with the last one "Your library" shows under it. Artist names appear on the tracks within a moment. Press Up back to the periods: the numbers and the bars are in view again.
+5. Press OK on an artist, then Back; the same for an album. Expected: its page opens; Back returns to the same card. OK on a track plays it. An item marked "No longer available" does nothing.
+6. Compare the plays and the top lists with the Statistics page in Music Assistant's own web interface, for the same user and period. Expected: the same numbers.
+7. Choose "All time", leave the app and open it again. Expected: Stats opens on "All time". Switch to another account: it has its own period and its own numbers.
+8. With Stats open, turn the network off, choose a period not opened yet, wait for "Couldn't load your listening stats.", then turn it on. Expected: the period loads by itself after "Reconnecting…" goes; Retry works too.
+9. On a server older than 2.11, if you have one: expected, "Listening stats need Music Assistant 2.11 or newer."
+
+## 34. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`

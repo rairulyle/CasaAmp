@@ -79,6 +79,8 @@ fun ServerPicker(
     placeholder: String? = null,
     noneFound: String = stringResource(R.string.server_picker_none_found),
     onImeAction: (() -> Unit)? = null,
+    besideField: @Composable () -> Unit = {},
+    underField: @Composable () -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onRefresh() }
     var focusedId by remember { mutableStateOf<String?>(null) }
@@ -99,6 +101,7 @@ fun ServerPicker(
                 onImeAction = onImeAction,
                 modifier = Modifier.weight(1f),
             )
+            besideField()
             CasaIconButton(
                 icon = Icons.Rounded.Refresh,
                 contentDescription = stringResource(if (ui.scanning) R.string.server_picker_scanning else R.string.server_picker_refresh),
@@ -108,6 +111,7 @@ fun ServerPicker(
                 iconModifier = if (ui.scanning && LocalEffects.current.motion) Modifier.spinning() else Modifier,
             )
         }
+        underField()
         val status = when {
             ui.scanning -> stringResource(R.string.server_picker_scanning)
             ui.searched && ui.servers.isEmpty() -> noneFound
@@ -118,7 +122,7 @@ fun ServerPicker(
             style = CasaType.caption,
             color = CasaTheme.colors.textSecondary,
             minLines = 1,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics { liveRegion = LiveRegionMode.Polite },
         )
         if (shown.isNotEmpty()) FoundServers {
             shown.forEach { server ->

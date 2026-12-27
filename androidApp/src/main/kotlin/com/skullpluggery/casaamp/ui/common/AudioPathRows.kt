@@ -38,6 +38,11 @@ fun pathSheetOf(path: AudioPath, s: Strings): PathSheet = PathSheet(
     closing = s.get(R.string.audio_path_closing_device).takeIf { path.onThisDevice },
 )
 
+/* Music Assistant's AudioChannel. */
+private const val LEFT = "FL"
+private const val RIGHT = "FR"
+private const val BOTH = "ALL"
+
 @StringRes
 fun verdictText(verdict: PathVerdict): Int = when (verdict) {
     PathVerdict.BIT_PERFECT -> R.string.audio_verdict_bit_perfect
@@ -63,6 +68,12 @@ fun reasonText(reason: NotBitPerfectReason, s: Strings): String = when (reason) 
     is NotBitPerfectReason.Resampled -> s.get(R.string.audio_reason_resampled, rates(reason.from, reason.to, s))
     is NotBitPerfectReason.ReducedDepth -> s.get(R.string.audio_reason_reduced_depth, depths(reason.from, reason.to, s))
     is NotBitPerfectReason.ChannelsChanged -> s.get(R.string.audio_reason_channels, "${reason.from}$ARROW${reason.to}")
+    is NotBitPerfectReason.ChannelRouting -> when (reason.channel) {
+        LEFT -> s.get(R.string.audio_reason_left_only)
+        RIGHT -> s.get(R.string.audio_reason_right_only)
+        BOTH -> s.get(R.string.audio_reason_mono)
+        else -> s.get(R.string.audio_reason_one_channel, reason.channel)
+    }
     NotBitPerfectReason.Dsp -> s.get(R.string.audio_reason_dsp)
     is NotBitPerfectReason.PlaybackSpeed -> s.get(R.string.audio_reason_speed, speed(reason.speed, s))
     NotBitPerfectReason.Overlay -> s.get(R.string.audio_reason_overlay)
@@ -99,6 +110,7 @@ private fun stageRows(stage: PathStage, s: Strings): PathStageRows = when (stage
             ),
             PathFactRow(s.get(R.string.audio_fact_overlay), s.get(R.string.audio_overlay_on)).takeIf { stage.overlay },
             PathFactRow(s.get(R.string.audio_fact_dsp), dsp(stage.dsp, s)),
+            stage.sourceChannel?.let { PathFactRow(s.get(R.string.audio_fact_channels), channels(it, s)) },
         ),
     )
     is PathStage.Delivery -> PathStageRows(
@@ -145,6 +157,13 @@ private fun stageRows(stage: PathStage, s: Strings): PathStageRows = when (stage
             note = s.get(R.string.audio_output_matched).takeIf { stage.matchedByServer },
         )
     }
+}
+
+private fun channels(channel: String, s: Strings): String = when (channel) {
+    LEFT -> s.get(R.string.audio_channels_left)
+    RIGHT -> s.get(R.string.audio_channels_right)
+    BOTH -> s.get(R.string.audio_channels_mono)
+    else -> channel
 }
 
 private fun quality(quality: AudioQuality, s: Strings) = if (quality == AudioQuality.UNKNOWN) DASH else s.get(ratingWords(quality))

@@ -70,6 +70,7 @@ import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.QualityBadgeHeight
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import kotlin.math.floor
@@ -101,6 +102,7 @@ fun MediaCard(
     modifier: Modifier = Modifier,
     secondLine: String? = null,
     source: ProviderSource? = null,
+    showsFocusedQuality: Boolean = false,
 ) {
     val shape = shapeOf(item)
     val centred = item.mediaType == MediaType.ARTIST
@@ -129,6 +131,7 @@ fun MediaCard(
         } else {
             CardLineWithSource(secondLine ?: secondLineOf(item), source)
         }
+        if (showsFocusedQuality) CardQuality(item, focused)
     }
 }
 
@@ -143,6 +146,16 @@ private fun CardName(name: String, color: Color, centred: Boolean, focused: Stat
         textAlign = if (centred) TextAlign.Center else TextAlign.Start,
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/* Its room is kept without focus too, so a shelf does not change height. */
+@Composable
+private fun CardQuality(item: MediaItem, focused: State<Boolean>) {
+    val providers = LocalProviderNames.current
+    val quality = remember(item, providers) { listedQualityOf(item, providers) }
+    Box(modifier = Modifier.padding(top = CasaSpace.small / 2).height(QualityBadgeHeight)) {
+        if (focused.value) quality?.let { FittedQualityMark(it, style = CasaType.caption) }
+    }
 }
 
 @Composable
@@ -229,9 +242,6 @@ fun MediaShelf(
     showsFocusedQuality: Boolean = false,
 ) {
     val memory = rememberFocusMemory()
-    var focusedItem by remember { mutableStateOf<MediaItem?>(null) }
-    val providers = LocalProviderNames.current
-    val quality = remember(focusedItem, providers) { focusedItem?.let { listedQualityOf(it, providers) } }
     val restoreKey = memory.savedKey { key -> items.any { it.uri == key } } ?: items.firstOrNull()?.uri
     val density = LocalDensity.current
     val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }
@@ -246,13 +256,12 @@ fun MediaShelf(
         lastOrder = order
     }
     Column(modifier = modifier) {
-        if (titleAction == null && quality == null) {
+        if (titleAction == null) {
             ShelfTitle(title)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
                 ShelfTitle(title)
-                titleAction?.invoke()
-                quality?.let { FittedQualityMark(it, style = CasaType.caption) }
+                titleAction()
             }
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
@@ -280,20 +289,10 @@ fun MediaShelf(
                             memory.opened(item.uri)
                             onItem(item)
                         },
-                        modifier = Modifier
-                            .width(cardWidth)
-                            .then(memory.child(item.uri, restoreKey))
-                            .then(
-                                if (showsFocusedQuality) {
-                                    Modifier.onFocusChanged {
-                                        if (it.hasFocus) focusedItem = item else if (focusedItem == item) focusedItem = null
-                                    }
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                        modifier = Modifier.width(cardWidth).then(memory.child(item.uri, restoreKey)),
                         secondLine = secondLine?.invoke(item),
                         source = source?.invoke(item),
+                        showsFocusedQuality = showsFocusedQuality,
                     )
                 }
             }

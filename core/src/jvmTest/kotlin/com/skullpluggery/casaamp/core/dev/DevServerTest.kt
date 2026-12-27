@@ -55,6 +55,7 @@ import com.skullpluggery.casaamp.core.playback.Membership
 import com.skullpluggery.casaamp.core.playback.PlayingStream
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SleepTimer
+import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.prefs.AccountPreferences
@@ -1264,12 +1265,17 @@ class DevServerTest {
             speaker.playMedia(listOf(endlessMixOf(seed.uri)), PlayOption.REPLACE)
             speaker.nowPlaying.awaitFirst { it?.isPlaying == true && it.ordersItself }
             assertTrue(queueItems(DevWorld.KITCHEN).size > 20)
+            val from = speaker.nowPlaying.awaitFirst { it?.playingFrom?.name == seed.name }!!.playingFrom!!
+            assertTrue(from.endless)
+            assertEquals(seed.uri.takeIf { seed !== track }, from.page?.uri)
         }
         assertEquals(12, errorCodeOf { queues.setShuffle(DevWorld.KITCHEN, false) })
         assertEquals(12, errorCodeOf { queues.setRepeat(DevWorld.KITCHEN, RepeatMode.ALL) })
         speaker.playMedia(listOf(album.uri), PlayOption.REPLACE)
         val plain = speaker.nowPlaying.awaitFirst { it?.ordersItself == false }!!
         assertFalse(plain.shuffle)
+        assertEquals(PlayingFrom(album.name, endless = false, page = plain.playingFrom?.page), plain.playingFrom)
+        assertEquals(album.uri, plain.playingFrom?.page?.uri)
     }
 
     @Test

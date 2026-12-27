@@ -87,6 +87,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.QualityBadge
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.AnchoredMenu
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MenuRow
 import com.skullpluggery.casaamp.ui.common.PathChange
 import com.skullpluggery.casaamp.ui.common.PathFactRow
@@ -96,6 +97,7 @@ import com.skullpluggery.casaamp.ui.common.PathStageRows
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.QualityClass
 import com.skullpluggery.casaamp.ui.common.ScrollOnlyAsNeeded
+import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
 import com.skullpluggery.casaamp.ui.common.pathSheetOf
 import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.shortNumber
@@ -189,6 +191,7 @@ private fun Block(sheet: PathSheet, modifier: Modifier = Modifier, content: @Com
             .onFocusChanged { focused = it.isFocused }
             .fillMaxWidth()
             .focusRing(CasaTheme.shapes.card, focusedScale = 1f)
+            .focusedByKeysOnly()
             .focusable()
             .padding(CasaSpace.control),
     ) { content() }
@@ -265,7 +268,8 @@ private fun Changes(changes: List<PathChange>, inset: Dp, onFix: (PathFix) -> Un
         val someFixable = changes.any { it.fix != null }
         changes.forEachIndexed { index, change ->
             key(change.fix ?: change.text) {
-                val row = Modifier.padding(horizontal = inset, vertical = CasaSpace.small / 2)
+                val room = if (LocalWindowLayout.current.television || change.fix == null) CasaSpace.small / 2 else CasaSpace.control
+                val row = Modifier.padding(horizontal = inset, vertical = room)
                 val color = when {
                     index == 0 -> CasaTheme.colors.text
                     change.cost > 0 -> CasaTheme.colors.textSecondary

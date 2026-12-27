@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.panels
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -65,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.PlaybackState
@@ -80,13 +81,16 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.ThisTvRow
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import kotlin.math.roundToInt
 
 private const val VOLUME_STEP = 5
 private const val VOLUME_REPEAT_MILLIS = 150L
@@ -97,6 +101,7 @@ private val controlSize = 40.dp
 private val controlIconSize = 20.dp
 private val pillIconSize = 18.dp
 private val levelTrackHeight = 4.dp
+private val levelTrackHeightDragged = 12.dp
 private val levelNumberWidth = 32.dp
 
 class SpeakerActions(
@@ -246,6 +251,7 @@ private fun SpeakerCard(
                     muted = player.volumeMuted == true,
                     onStep = { up -> actions.changeVolume(id, if (up) VOLUME_STEP else -VOLUME_STEP) },
                     onToggleMuted = { actions.toggleMuted(id) },
+                    onChange = { by -> actions.changeVolume(id, by) },
                     firstModifier = Modifier.focusRequester(volumeDownFocus).focusProperties { left = rowFocus },
                 )
                 if (entry.canReceiveQueue) {
@@ -292,7 +298,7 @@ private fun GroupVolume(level: Int, onStep: (up: Boolean) -> Unit, modifier: Mod
 @Composable
 private fun GroupChoiceCard(choice: GroupChoice, leaderName: String, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val player = choice.player
-    Surface(
+    CasaSurface(
         onClick = onToggle,
         modifier = modifier.fillMaxWidth().height(ExpandableRowHeight),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
@@ -338,7 +344,7 @@ private fun membershipText(choice: GroupChoice, leaderName: String): String = wh
    row grows with it. */
 @Composable
 private fun ThisTvCard(row: ThisTvRow, rowFocus: FocusRequester, onRetry: () -> Unit) {
-    Surface(
+    CasaSurface(
         onClick = onRetry,
         modifier = Modifier
             .fillMaxWidth()
@@ -492,6 +498,7 @@ private fun VolumeControls(
     muted: Boolean,
     onStep: (up: Boolean) -> Unit,
     onToggleMuted: (() -> Unit)? = null,
+    onChange: ((by: Int) -> Unit)? = null,
     firstModifier: Modifier = Modifier,
 ) {
     Row(
@@ -505,7 +512,7 @@ private fun VolumeControls(
             repeats = true,
             modifier = firstModifier,
         )
-        VolumeLevel(level = level, muted = muted, modifier = Modifier.weight(1f))
+        VolumeLevel(level = level, muted = muted, onChange = onChange, modifier = Modifier.weight(1f))
         ControlButton(
             icon = Icons.Rounded.Add,
             label = R.string.speaker_volume_up,
@@ -523,26 +530,65 @@ private fun VolumeControls(
     }
 }
 
+/* A finger drags the level up or down from where it is, wherever on the bar it starts: putting it down far along the bar
+   changes nothing, so no touch can make a speaker loud at once. */
 @Composable
-private fun VolumeLevel(level: Int?, muted: Boolean, modifier: Modifier = Modifier) {
+private fun Modifier.dragsLevel(level: Int?, onChange: ((by: Int) -> Unit)?): Modifier {
+    if (level == null || onChange == null || LocalWindowLayout.current.television) return this
+    val latest by rememberUpdatedState(level)
+    val change by rememberUpdatedState(onChange)
+    return pointerInput(Unit) {
+        var drag = LevelDrag(latest)
+        detectHorizontalDragGestures(
+            onDragStart = { drag = LevelDrag(latest) },
+            onDragEnd = { drag.end()?.let(change) },
+            onHorizontalDrag = { event, by ->
+                event.consume()
+                drag.move(by / size.width, event.uptimeMillis)?.let(change)
+            },
+        )
+    }
+}
+
+/* What to change the level by as a finger moves along the bar, whose whole length is the whole range; at most once per
+   VOLUME_REPEAT_MILLIS, as a held key does. */
+internal class LevelDrag(private val from: Int) {
+    private var moved = 0f
+    private var asked = from
+    private var askedAt = 0L
+
+    fun move(by: Float, at: Long): Int? {
+        moved += by
+        if (at - askedAt < VOLUME_REPEAT_MILLIS) return null
+        return change()?.also { askedAt = at }
+    }
+
+    fun end(): Int? = change()
+
+    private fun change(): Int? {
+        val target = (from + moved * MAX_VOLUME).roundToInt().coerceIn(0, MAX_VOLUME.toInt())
+        return (target - asked).takeIf { it != 0 }?.also { asked = target }
+    }
+}
+
+@Composable
+private fun VolumeLevel(level: Int?, muted: Boolean, onChange: ((by: Int) -> Unit)? = null, modifier: Modifier = Modifier) {
     val fill = if (muted) CasaTheme.colors.textTertiary else CasaTheme.colors.text
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(levelTrackHeight)
-                .background(CasaTheme.colors.track, CasaTheme.shapes.pill),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(((level ?: 0) / MAX_VOLUME).coerceIn(0f, 1f))
-                    .background(fill, CasaTheme.shapes.pill),
-            )
+        val trackHeight = if (LocalWindowLayout.current.television || onChange == null) levelTrackHeight else levelTrackHeightDragged
+        Box(modifier = Modifier.weight(1f).dragsLevel(level, onChange).heightIn(min = controlSize), contentAlignment = Alignment.CenterStart) {
+            Box(modifier = Modifier.fillMaxWidth().height(trackHeight).background(CasaTheme.colors.track, CasaTheme.shapes.pill)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(((level ?: 0) / MAX_VOLUME).coerceIn(0f, 1f))
+                        .background(fill, CasaTheme.shapes.pill),
+                )
+            }
         }
         Text(
             text = level?.toString() ?: "–",

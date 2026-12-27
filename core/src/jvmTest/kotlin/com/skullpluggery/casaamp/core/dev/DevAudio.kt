@@ -96,6 +96,7 @@ internal enum class PathCase {
 internal fun pathCaseOf(media: Playable): PathCase = when {
     media is Radio -> PathCase.LOSSY_LOW
     !media.inLibrary -> PathCase.LISTED_LOSSY_PLAYS_LOSSLESS
+    media is Track && media.album.listsNoFormat -> PathCase.UNTOUCHED
     else -> PathCase.entries[(media.itemId.toInt() - 1) % PathCase.entries.size]
 }
 
@@ -108,7 +109,7 @@ internal fun mappingsOf(track: Track): List<Mapping> = when (pathCaseOf(track)) 
     PathCase.LOSSY_LOW -> listOf(Mapping(SOUNDCLOUD, MP3_128))
     PathCase.HI_RES_TWO_MAPPINGS -> listOf(Mapping(SPOTIFY, SPOTIFY_LISTED), Mapping(FILES, HI_RES))
     PathCase.RESAMPLED -> listOf(Mapping(FILES, HI_RES))
-    else -> listOf(Mapping(FILES, track.format))
+    else -> listOf(Mapping(FILES, if (track.album.tracksListNoFormat) UNKNOWN_FORMAT else track.format))
 }
 
 /* What the settings of a queue and its speakers leave of a track's processing, or add to it. */
@@ -142,7 +143,7 @@ private fun pcmOf(format: Format) = Format("s${format.bitDepth}le", format.sampl
 
 internal fun streamOf(media: Playable): DevStream {
     val listed = (media as? Track)?.let(::mappingsOf)?.last()
-    val own = listed?.format ?: media.format
+    val own = listed?.format?.takeUnless { it == UNKNOWN_FORMAT } ?: media.format
     val provider = listed?.instance ?: RADIO
     val rating = losslessRating(own)
     return when (pathCaseOf(media)) {

@@ -30,14 +30,14 @@ class ArtworkTest {
     @Test fun rewritesServerImageproxyUrl() {
         assertEquals(
             "$BASE/imageproxy/$PROXY_ID?size=512&fmt=jpeg",
-            serverImageUrl(BASE, "http://192.168.1.50:8097/imageproxy/$PROXY_ID?size=512&fmt=jpeg"),
+            serverImageUrl(BASE, "http://192.0.2.50:8097/imageproxy/$PROXY_ID?size=512&fmt=jpeg"),
         )
     }
 
     @Test fun leavesThirdPartyUrlAlone() {
         val logo = "https://assets.example.org/logo.png"
         assertEquals(logo, serverImageUrl(BASE, logo))
-        val notProxy = "http://192.168.1.50:8097/other/imageproxy/x"
+        val notProxy = "http://192.0.2.50:8097/other/imageproxy/x"
         assertEquals(notProxy, serverImageUrl(BASE, notProxy))
     }
 

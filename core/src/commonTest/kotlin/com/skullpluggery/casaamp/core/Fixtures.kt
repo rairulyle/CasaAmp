@@ -5,7 +5,7 @@ object Fixtures {
     const val ALBUM_PROXY_ID = "cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34"
 
     private const val DEVICE_INFO =
-        """"device_info":{"identifiers":{"ip_address":"192.168.1.40"},"ip_address":"192.168.1.40",""" +
+        """"device_info":{"identifiers":{"ip_address":"192.0.2.40"},"ip_address":"192.0.2.40",""" +
             """"mac_address":null,"manufacturer":"Acme","manufacturer_id":null,"model":"Box","model_id":null,"software_version":"1.0"}"""
 
     const val LIVING_ROOM = """{
@@ -14,7 +14,7 @@ object Fixtures {
         "volume_level":35,"volume_muted":false,"group_members":[],"group_childs":[],"can_group_with":["kitchen"],
         "synced_to":null,"active_group":null,"active_source":"living",
         "current_media":{"uri":"library://track/7","media_type":"track","title":"Neon Rain","artist":"The Lanterns",
-            "album":"Midnight Avenue","image_url":"http://192.168.1.50:8097/imageproxy/$PROXY_ID?size=512&fmt=jpeg",
+            "album":"Midnight Avenue","image_url":"http://192.0.2.50:8097/imageproxy/$PROXY_ID?size=512&fmt=jpeg",
             "duration":215,"queue_item_id":"qi-2","elapsed_time":40,"elapsed_time_last_updated":1700000000.5},
         "supported_features":["pause","volume_set","volume_mute","set_members","next_previous","play_media"],
         "hide_in_ui":false,"hide_player_in_ui":["when_unavailable","when_synced","when_group_active"],

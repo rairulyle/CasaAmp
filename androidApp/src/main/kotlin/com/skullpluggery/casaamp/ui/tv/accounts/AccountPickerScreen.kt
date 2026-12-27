@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +79,13 @@ fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onRe
     val removeFocus = remember { FocusRequester() }
     val severalServers = ui.accounts.distinctBy { it.baseUrl }.size > 1
 
+    /* The button would otherwise keep focus and offer to remove the account the picker rests on next. */
+    var removed by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(ui.accounts) {
+        if (removed == null || ui.accounts.any { it.id == removed }) return@LaunchedEffect
+        removed = null
+        target?.let { avatars[it.id]?.tryRequestFocus() }
+    }
     InitialFocusEffect { target?.let { avatars[it.id]?.tryRequestFocus() } }
 
     Column(
@@ -117,7 +125,10 @@ fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onRe
             RemovePill(
                 account = target,
                 removing = target.id == ui.removing,
-                onRemove = { onRemove(target.id) },
+                onRemove = {
+                    removed = target.id
+                    onRemove(target.id)
+                },
                 modifier = Modifier
                     .focusRequester(removeFocus)
                     .focusProperties { up = avatars[target.id] ?: FocusRequester.Default },

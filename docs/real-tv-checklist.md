@@ -389,7 +389,23 @@ Sign in with an account that has a filled library; a second account helps for st
 4. Under Account, press Down to the last row. Expected: the list scrolls to "Sign out", which stands apart. OK once: "Sign out?" with "Press OK again to sign out, or Back to stay signed in." Back: it is "Sign out" again. Back again: focus is on Account.
 5. Open "Switch account" and press Back. Expected: focus is on "Switch account".
 
-## 36. Wrap up
+## 36. Voice search and the search key
+
+Only the decisions behind these steps are tested (which key does what, no recogniser, a refused or cancelled one, what counts as heard). The emulator has no working speech recogniser, so listening itself, focus around it and the remote's keys have never been seen working.
+
+1. Ask the TV whether it has a recogniser: `adb shell cmd package resolve-activity -a android.speech.action.RECOGNIZE_SPEECH`. If it says "No activity found", expect no microphone button in steps 2 to 7, and nothing else changed.
+2. Open Search and press Down, then Right. Expected: focus goes from the field to a microphone button. Press OK and say an artist. Expected: the system's own listening screen, no permission question from CasaAmp, then the words in the field and their results. Clear the field: the search is under "Recent searches".
+3. Press the microphone again and press Back while it listens; then once more and say nothing. Expected: Search as it was, with focus on the microphone, and no error or crash.
+4. Do step 2 while music plays on this TV. Write down whether the music pauses or gets quieter while it listens, and whether it comes back.
+5. With text in the field go Right to its last button and press OK. Expected: the field is empty and has focus. From the right end of a row of results press Up: focus goes to the field, not to a button.
+6. In the top bar press OK on Search twice. Expected: the second press puts focus in the field; a third opens the keyboard. The keyboard has its own microphone key: try it too.
+7. Settings, Speaker name, OK, then Right to the microphone: say a name. Expected: it fills the field and nothing is renamed yet. The tick beside it saves it and stops music on this speaker; Back instead leaves the old name.
+8. The remote's microphone or Assistant button: expected, the system's assistant opens and CasaAmp sees nothing; no app can change that. A remote or keyboard with a search key (or `adb shell input keyevent KEYCODE_SEARCH`): expected, Search opens and listens, from Home, an album, now playing and with the queue open. Without a recogniser, Search opens with focus in the field.
+9. `adb shell am start -a android.intent.action.SEARCH -n com.skullpluggery.casaamp/.MainActivity --es query "quill"`, with the app open and again after a force-stop. Expected: Search opens with the word and its results, and nothing plays. Then Home, and open CasaAmp from the recent apps: the search does not run again.
+10. Tell the assistant "search for" an artist "in CasaAmp", and "play" an artist "on CasaAmp". Write down what happens. The first may open CasaAmp's search, or the assistant may keep it to itself; the second is not supported and must not start anything in CasaAmp.
+11. In the TV's Developer options turn on "Don't keep activities", which makes the system throw CasaAmp's screen away under another app's. Do step 2 again. Expected: CasaAmp comes back on Search with the words and their results. Turn the option off again.
+
+## 37. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`

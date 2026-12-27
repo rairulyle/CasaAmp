@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TYPING_PAUSE_MILLIS = 400L
@@ -88,7 +89,7 @@ class SearchViewModel(
             }
         }
         viewModelScope.launch {
-            sessionState.newConnections().collect { if (_results.value == Loadable.Failed) retry() }
+            sessionState.newConnections().collect { if (_results.value == Loadable.Failed) wanted.update { it?.copy(attempt = ++attempts) } }
         }
     }
 

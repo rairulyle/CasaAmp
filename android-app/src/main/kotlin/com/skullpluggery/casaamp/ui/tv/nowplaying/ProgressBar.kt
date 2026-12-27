@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -93,9 +93,15 @@ fun ProgressBar(
     val seek by rememberUpdatedState(onSeek)
     // Whole pixels, so a position tick that moves the bar by less than one draws nothing.
     val filled by remember(position, duration, scrub) {
-        derivedStateOf { ((scrub.position ?: (position.value / duration)).coerceIn(0.0, 1.0) * width).roundToInt() }
+        derivedStateOf { ((scrub.place ?: (position.value / duration)).coerceIn(0.0, 1.0) * width).roundToInt() }
     }
-    val raised = focused || scrub.position != null
+    /* Here and not with the gesture: the controls may hide, and the gesture with them, before the player has answered. */
+    LaunchedEffect(scrub, scrub.asked, duration) {
+        val asked = scrub.asked ?: return@LaunchedEffect
+        withTimeoutOrNull(SEEK_ANSWER_MILLIS) { snapshotFlow { position.value }.first { abs(it - asked * duration) < SEEK_NEAR_SECONDS } }
+        scrub.answered()
+    }
+    val raised = focused || scrub.place != null
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -120,7 +126,7 @@ fun ProgressBar(
             }
             .focusable()
             .onSizeChanged { width = it.width }
-            .then(if (seekable) Modifier.scrubs(scrub, position, duration) { seek(it) } else Modifier)
+            .then(if (seekable) Modifier.scrubs(scrub, { position.value / duration }) { seek((it * duration).toInt().coerceAtMost(duration - 1)) } else Modifier)
             .drawBehind {
                 val played = filled.toFloat()
                 val track = (if (raised) trackHeightFocused else trackHeight).toPx()
@@ -144,50 +150,29 @@ fun ProgressBar(
     )
 }
 
-/* Where a finger holds the bar, as a part of the track; null while none does. */
-@Stable
-class Scrub {
-    var position by mutableStateOf<Double?>(null)
-        internal set
-}
-
-/* A drag moves the place from where it is, by as much as the finger moves; the music follows when the finger goes up. The
-   player answers a moment later, so the bar stays there until it does. A touch without a drag goes to that place. */
-private fun Modifier.scrubs(scrub: Scrub, position: State<Double>, duration: Int, onSeek: (Int) -> Unit): Modifier = pointerInput(scrub, duration) {
-    val release = {
-        scrub.position?.let { onSeek((it * duration).toInt()) }
-    }
-    coroutineScope {
-        launch {
-            detectTapGestures { at ->
-                scrub.position = (at.x / size.width).toDouble().coerceIn(0.0, 1.0)
-                release()
-                launch { settle(scrub, position, duration) }
-            }
-        }
-        detectHorizontalDragGestures(
-            onDragStart = { scrub.position = (position.value / duration).coerceIn(0.0, 1.0) },
-            onDragEnd = {
-                release()
-                launch { settle(scrub, position, duration) }
-            },
-            onDragCancel = { scrub.position = null },
-            onHorizontalDrag = { event, by ->
-                event.consume()
-                scrub.position = scrub.position?.let { (it + by / size.width).coerceIn(0.0, 1.0) }
-            },
-        )
-    }
-}
-
-private suspend fun settle(scrub: Scrub, position: State<Double>, duration: Int) {
-    val asked = scrub.position ?: return
-    withTimeoutOrNull(SEEK_ANSWER_MILLIS) { snapshotFlow { position.value }.first { abs(it - asked * duration) < SEEK_NEAR_SECONDS } }
-    if (scrub.position == asked) scrub.position = null
-}
-
 @Composable
 fun ElapsedTime(position: State<Double>, duration: Int, scrub: Scrub, modifier: Modifier = Modifier) {
-    val text by remember(position, duration, scrub) { derivedStateOf { formatTime(scrub.position?.let { it * duration } ?: position.value) } }
+    val text by remember(position, duration, scrub) { derivedStateOf { formatTime(scrub.place?.let { it * duration } ?: position.value) } }
     Text(text = text, style = CasaType.timecode, color = CasaTheme.colors.textSecondary, modifier = modifier)
+}
+
+/* A touch goes to its place; a drag moves the place by as much as the finger moves, and the music follows when it goes
+   up. */
+private fun Modifier.scrubs(scrub: Scrub, playing: () -> Double, onSeek: (Double) -> Unit): Modifier = pointerInput(scrub) {
+    try {
+        coroutineScope {
+            launch { detectTapGestures { at -> onSeek(scrub.goTo((at.x / size.width).toDouble())) } }
+            detectHorizontalDragGestures(
+                onDragStart = { scrub.take(playing()) },
+                onDragEnd = { scrub.letGo()?.let(onSeek) },
+                onDragCancel = scrub::drop,
+                onHorizontalDrag = { event, by ->
+                    event.consume()
+                    scrub.move((by / size.width).toDouble())
+                },
+            )
+        }
+    } finally {
+        scrub.drop()
+    }
 }

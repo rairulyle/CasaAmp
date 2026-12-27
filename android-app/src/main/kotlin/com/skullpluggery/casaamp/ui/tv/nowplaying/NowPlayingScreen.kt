@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Pause
@@ -100,8 +102,10 @@ import com.skullpluggery.casaamp.ui.common.FittedText
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.TrackTitleFitsOneLine
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.onTouched
+import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.TextLink
@@ -199,6 +203,7 @@ fun NowPlayingScreen(
     val swallowed = remember { mutableSetOf<Key>() }
     val layout = LocalWindowLayout.current
     val touch = byTouch()
+    val pointer = showsPointerControls()
     val vinyl = look == NowPlayingLook.VINYL
     /* The artwork stands apart from a column with the text and the controls: always so for a turntable. */
     val column = vinyl || !layout.coverBehindText
@@ -213,8 +218,9 @@ fun NowPlayingScreen(
     var menuOpen by remember { mutableStateOf(false) }
     val lyricsShow = track != null && lyrics.on && lyrics.present
     /* By touch the controls make way only for lyrics that move on: with the music paused, Play stays at hand. */
-    val stays = touch && !(lyricsShow && track?.isPlaying == true)
-    LaunchedEffect(panelOpen, menuOpen, stays) { controls.hold(panelOpen || menuOpen || stays) }
+    val stays = pointer && !(lyricsShow && track?.isPlaying == true)
+    val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
+    LaunchedEffect(panelOpen, menuOpen, stays, scrub.held) { controls.hold(panelOpen || menuOpen || stays || scrub.held) }
     /* A change of look while the controls show replaces the focused control with the other arrangement's, and the queue
        ending removes the transport, so both place focus again. */
     LaunchedEffect(controlsVisible, column, track != null) {
@@ -306,7 +312,7 @@ fun NowPlayingScreen(
         if (track != null) {
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus, firstControlFocus, screenFocus)) }
-            val view = TrackView(track, qualityLine, position, actions, controls.visible, firstControlFocus, speakerFocus, sideFocus, message, sideButtons, pane, controlsShown, barFocus)
+            val view = TrackView(track, qualityLine, position, actions, controls.visible, firstControlFocus, speakerFocus, sideFocus, message, sideButtons, pane, controlsShown, barFocus, scrub)
             if (column) view.ColumnLayout(look) else view.CoverLayout()
         }
         if (track == null || !column) {
@@ -341,6 +347,7 @@ private class TrackView(
     val pane: Lyrics?,
     val controlsShown: State<Boolean>,
     val barFocus: FocusRequester,
+    val scrub: Scrub,
 ) {
     val seekable: Boolean = controlsVisible && track.canSeek && (track.duration ?: 0) > 0
 }
@@ -422,6 +429,18 @@ private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (tile: Boolean, 
     val (start, top, end, bottom) = layout.textEdges
     val vinyl = look == NowPlayingLook.VINYL
     when {
+        layout.laptop != null -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(modifier = Modifier.height(layout.laptop.start), contentAlignment = Alignment.Center) {
+                if (vinyl) art(true, Modifier.padding(top = top, bottom = CasaSpace.large)) else art(false, Modifier.fillMaxHeight().aspectRatio(1f))
+            }
+            column(Modifier.weight(1f).fillMaxWidth().padding(start = start, end = end, top = layout.laptop.end - layout.laptop.start + CasaSpace.medium, bottom = bottom))
+        }
+        layout.book != null -> Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.width(layout.book.start).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                if (vinyl) art(true, Modifier.padding(start = start, end = CasaSpace.large)) else art(false, Modifier.fillMaxSize())
+            }
+            column(Modifier.weight(1f).fillMaxHeight().padding(start = layout.book.end - layout.book.start + CasaSpace.large, end = end, top = top, bottom = bottom))
+        }
         !layout.artShown -> column(Modifier.fillMaxSize().padding(start = start, end = end, top = top, bottom = bottom))
         layout.artAbove -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (vinyl) {
@@ -462,10 +481,12 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook) {
             )
         },
     ) { modifier ->
-        Column(modifier = modifier) {
-            Title()
+        val layout = LocalWindowLayout.current
+        val scrolls = layout.columnScrolls
+        Column(modifier = if (scrolls) modifier.verticalScroll(rememberScrollState()) else modifier) {
+            Title(short = layout.columnShort)
             Quality(below = speakerFocus)
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Box(modifier = (if (scrolls) Modifier.height(layout.columnMiddle) else Modifier.weight(1f)).fillMaxWidth()) {
                 if (pane != null) Lyrics(pane, LyricsArrangement.UnderControls, Modifier.fillMaxSize().padding(top = CasaSpace.medium).graphicsLayer { alpha = if (message == null) 1f else 0f })
                 Message(modifier = Modifier.align(Alignment.TopStart).padding(vertical = CasaSpace.medium))
                 sideButtons(
@@ -484,9 +505,11 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook) {
 }
 
 /* The title and the names under it share three lines. The artist and the album stand on one line; when they do not
-   fit there and the title leaves two, each takes its own, else they share the one, cut short. */
+   fit there and the title leaves two, each takes its own, else they share the one, cut short. In a `short` column the
+   title keeps to one line and so do the names. */
 @Composable
-private fun TrackView.Title(centred: Boolean = false) {
+private fun TrackView.Title(centred: Boolean = false, short: Boolean = false) {
+    val blockLines = if (short) TITLE_MAX_LINES else TITLE_BLOCK_MAX_LINES
     /* Written while measuring and read only when Down is pressed. */
     val stackedNames = remember { AtomicBoolean() }
     val names = listOf(track.artist to track.artistPage, track.album to track.albumPage).filter { (name, _) -> name.isNotEmpty() }
@@ -494,7 +517,7 @@ private fun TrackView.Title(centred: Boolean = false) {
         content = {
             FittedText(
                 text = track.title,
-                fits = TrackTitleFits,
+                fits = if (short) TrackTitleFitsOneLine else TrackTitleFits,
                 color = CasaTheme.colors.text,
                 textAlign = if (centred) TextAlign.Center else TextAlign.Start,
             )
@@ -520,7 +543,7 @@ private fun TrackView.Title(centred: Boolean = false) {
         val dot = measurables[1].measure(loose)
         val links = measurables.drop(2)
         val widths = links.map { it.maxIntrinsicWidth(Constraints.Infinity) }
-        val stacked = widths.sum() + dot.width > lineRoom && TITLE_BLOCK_MAX_LINES - titleLines >= links.size
+        val stacked = widths.sum() + dot.width > lineRoom && blockLines - titleLines >= links.size
         stackedNames.set(stacked)
         val shares = if (links.size < 2 || stacked) widths.map { minOf(it, lineRoom) } else sharedWidths(lineRoom - dot.width, widths[0], widths[1]).toList()
         val placed = links.zip(shares) { name, share -> name.measure(loose.copy(maxWidth = share)) }
@@ -552,6 +575,7 @@ private fun TrackView.Quality(centred: Boolean = false, below: FocusRequester?) 
     if (line == null && !track.hasQueue) return
     CasaSurface(
         onClick = quality.open,
+        pressable = controlsVisible,
         modifier = Modifier
             .padding(top = CasaSpace.small)
             .then(if (centred) Modifier else Modifier.offset(x = -CasaSpace.small))
@@ -590,7 +614,6 @@ private fun TrackView.Message(modifier: Modifier = Modifier, overLyrics: Boolean
 private fun TrackView.Playback(aboveBar: FocusRequester?) {
     val duration = track.duration?.takeIf { it > 0 }
     val elapsed = rememberPosition(position)
-    val scrub = remember { Scrub() }
     if (duration != null) {
         ProgressBar(
             position = elapsed,

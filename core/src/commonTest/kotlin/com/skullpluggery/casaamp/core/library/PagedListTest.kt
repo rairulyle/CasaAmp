@@ -45,7 +45,7 @@ class PagedListTest {
         assertEquals((2..7).toList(), paged.state.value.items)
         paged.loadMore()
         paged.loadBefore()
-        assertEquals(PagedList.State((0..9).toList(), endReached = true, offset = 10, start = 0), paged.state.value)
+        assertEquals(PagedList.State((0..9).toList(), endReached = true, offset = 10, start = 0, addedBefore = 5), paged.state.value)
         paged.loadBefore()
         assertEquals(listOf(5 to 3, 2 to 3, 8 to 3, 0 to 2), requests)
     }
@@ -66,7 +66,7 @@ class PagedListTest {
         assertEquals(listOf(6 to 3, 9 to 3, 3 to 3), requests)
         gate.complete(Unit)
         runCurrent()
-        assertEquals(PagedList.State((3..11).toList(), offset = 12, start = 3), paged.state.value)
+        assertEquals(PagedList.State((3..11).toList(), offset = 12, start = 3, addedBefore = 3), paged.state.value)
     }
 
     @Test fun aFailureBeforeTheStartIsRetriedAndLeavesTheRest() = runTest {
@@ -80,7 +80,7 @@ class PagedListTest {
         assertEquals(PagedList.State(listOf(4, 5, 6), offset = 7, start = 4, failedBefore = true), paged.state.value)
         failing = false
         paged.loadBefore()
-        assertEquals(PagedList.State((1..6).toList(), offset = 7, start = 1), paged.state.value)
+        assertEquals(PagedList.State((1..6).toList(), offset = 7, start = 1, addedBefore = 3), paged.state.value)
     }
 
     @Test fun anItemThatMovedAcrossTheStartIsKeptOnce() = runTest {
@@ -88,6 +88,7 @@ class PagedListTest {
         paged.loadMore()
         paged.loadBefore()
         assertEquals((0..4).toList(), paged.state.value.items)
+        assertEquals(2, paged.state.value.addedBefore)
     }
 
     @Test fun shortPageEndsTheList() = runTest {

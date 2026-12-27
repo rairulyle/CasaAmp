@@ -186,6 +186,10 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+    <string name="queue_save">Save</string>
+    <string name="queue_save_description">Save the queue as a playlist</string>
+    <string name="queue_saved">Saved as a playlist</string>
+    <string name="queue_saved_name">Queue · %1$s</string>
     <string name="queue_clear">Clear</string>
     <string name="queue_clear_confirm">Press again to clear</string>
     <string name="queue_loading">Loading…</string>

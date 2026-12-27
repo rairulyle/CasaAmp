@@ -32,6 +32,7 @@ import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
+import com.skullpluggery.casaamp.ui.common.ShelfLink
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.skeletonOverflow
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
@@ -53,10 +54,18 @@ private val shelfSpacing = CasaSpace.small
 
 private val HomeRow.key get() = "$provider/$itemId"
 
-private fun shelfType(shelf: HomeShelf) = if (shelf.items is Loadable.Ready) "shelf" else "skeleton"
+/* What focus memory knows the title of the shelf `key` by. */
+private fun titleKey(key: String) = "title:$key"
+
+/* `onTitle` opens what the shelf shows a part of. */
+private class Shelf(val key: String, val title: String, val items: Loadable<List<MediaItem>>, val onTitle: (() -> Unit)?) {
+    val type get() = if (items is Loadable.Ready) "shelf" else "skeleton"
+
+    fun has(focusKey: String) = items is Loadable.Ready && (focusKey == key || onTitle != null && focusKey == titleKey(key))
+}
 
 @Composable
-fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaItem) -> Unit, onRetry: () -> Unit) {
+fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaItem) -> Unit, onRow: (HomeRow) -> Unit, onRetry: () -> Unit) {
     when (rows) {
         Loadable.Loading -> Column(
             modifier = Modifier
@@ -71,15 +80,19 @@ fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaI
         Loadable.Failed -> ScreenMessage(stringResource(R.string.home_failed)) {
             CasaPill(text = stringResource(R.string.action_retry), onClick = onRetry)
         }
-        is Loadable.Ready ->
-            if (rows.value.isEmpty()) ScreenMessage(stringResource(R.string.home_empty)) else Shelves(rows.value, baseUrl, onItem)
+        is Loadable.Ready -> {
+            val shelves = rows.value.map { shelf ->
+                Shelf(shelf.row.key, shelf.row.name, shelf.items, onTitle = if (shelf.hasMore) ({ onRow(shelf.row) }) else null)
+            }
+            if (shelves.isEmpty()) ScreenMessage(stringResource(R.string.home_empty)) else Shelves(shelves, baseUrl, onItem)
+        }
     }
 }
 
 @Composable
-private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaItem) -> Unit) {
+private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -> Unit) {
     val memory = rememberFocusMemory()
-    val restoreKey = memory.savedKey { key -> shelves.any { it.row.key == key && it.items is Loadable.Ready } }
+    val restoreKey = memory.savedKey { key -> shelves.any { it.has(key) } }
     val state = rememberLazyListState()
     val shelfHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.size ?: 0 } }
     val hero = LocalHero.current
@@ -101,30 +114,36 @@ private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaIte
                     contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
                     verticalArrangement = Arrangement.spacedBy(shelfSpacing),
                 ) {
-                    items(shelves, key = { it.row.key }, contentType = ::shelfType) { shelf ->
-                        Shelf(
-                            row = shelf.row,
-                            items = shelf.items,
-                            baseUrl = baseUrl,
-                            onItem = { item ->
-                                memory.opened(shelf.row.key)
-                                onItem(item)
-                            },
-                            modifier = memory.child(shelf.row.key, restoreKey),
-                        )
+                    items(shelves, key = { it.key }, contentType = { it.type }) { shelf ->
+                        if (shelf.items is Loadable.Ready) {
+                            val titleKey = titleKey(shelf.key)
+                            MediaShelf(
+                                title = shelf.title,
+                                items = shelf.items.value,
+                                baseUrl = baseUrl,
+                                onItem = { item ->
+                                    memory.opened(shelf.key)
+                                    onItem(item)
+                                },
+                                titleLink = shelf.onTitle?.let { open ->
+                                    ShelfLink(
+                                        open = {
+                                            memory.opened(titleKey)
+                                            open()
+                                        },
+                                        takesFocusBack = { restoreKey == titleKey && !memory.holdsFocus },
+                                        modifier = memory.child(titleKey, restoreKey),
+                                    )
+                                },
+                                rowModifier = memory.child(shelf.key, restoreKey),
+                            )
+                        } else {
+                            SkeletonShelf(title = shelf.title)
+                        }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Shelf(row: HomeRow, items: Loadable<List<MediaItem>>, baseUrl: String, onItem: (MediaItem) -> Unit, modifier: Modifier) {
-    if (items is Loadable.Ready) {
-        MediaShelf(title = row.name, items = items.value, baseUrl = baseUrl, onItem = onItem, modifier = modifier)
-    } else {
-        SkeletonShelf(title = row.name, modifier = modifier)
     }
 }
 
@@ -136,7 +155,7 @@ private val previewRows = listOf("Recently played", "Recently added albums", "Ra
 private fun HomePreview(rows: Loadable<List<HomeShelf>>) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            HomeScreen(rows = rows, baseUrl = "", onItem = {}, onRetry = {})
+            HomeScreen(rows = rows, baseUrl = "", onItem = {}, onRow = {}, onRetry = {})
         }
     }
 }

@@ -108,6 +108,10 @@ sealed interface NotBitPerfectReason {
         override val cap get() = PathVerdict.EXCELLENT
     }
 
+    data object VoiceOver : NotBitPerfectReason {
+        override val cap get() = PathVerdict.EXCELLENT
+    }
+
     data class InAppVolume(val level: Int) : NotBitPerfectReason {
         override val cap get() = PathVerdict.EXCELLENT
     }
@@ -253,6 +257,7 @@ private fun reasonsOf(
         NotBitPerfectReason.Overlay.takeIf { queue.overlayActive },
         NotBitPerfectReason.Normalisation.takeIf { queue.normalization?.isApplied == true },
         NotBitPerfectReason.Crossfade.takeIf { queue.crossfadeMode in activeCrossfades },
+        NotBitPerfectReason.VoiceOver.takeIf { queue.crossfadeMode == CrossfadeMode.VOICE_OVER },
     ).ifEmpty { listOfNotNull(NotBitPerfectReason.ServerUnconfirmed.takeIf { output.fidelity.bitPerfect != true }) }
     return (upToDelivery + local?.reasonsOf(outputStage).orEmpty()).sortedByDescending { it.cap }
 }

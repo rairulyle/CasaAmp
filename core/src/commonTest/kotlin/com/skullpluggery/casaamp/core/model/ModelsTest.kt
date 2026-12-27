@@ -153,6 +153,11 @@ class ModelsTest {
         assertEquals(AudioQuality.STANDARD, second.fidelity.quality)
     }
 
+    @Test fun aVoiceOverTransitionDecodes() {
+        val json = AudioFixtures.streamDetails(AudioFixtures.CHAIN.replace("\"standard_crossfade\"", "\"voice_over\""))
+        assertEquals(CrossfadeMode.VOICE_OVER, maJson.decodeFromString<StreamDetails>(json).audioProcessing?.queueProcessing?.crossfadeMode)
+    }
+
     @Test fun unknownEnumsAndMissingKeysInAChainDecode() {
         val future = AudioFixtures.CHAIN
             .replace("\"hi_res\"", "\"future\"")

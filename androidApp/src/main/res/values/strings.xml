@@ -257,6 +257,7 @@
     <string name="audio_reason_output_reduced_depth">Bit depth reduced %1$s by this device\'s output</string>
     <string name="audio_reason_normalisation">Volume normalisation in Music Assistant</string>
     <string name="audio_reason_crossfade">Crossfade in Music Assistant</string>
+    <string name="audio_reason_voice_over">Voice-over mixed in by Music Assistant</string>
     <string name="audio_reason_volume">Volume at %1$s on this device</string>
     <string name="audio_reason_muted">Muted on this device</string>
     <string name="audio_reason_server_unconfirmed">Music Assistant doesn\'t report it as bit-perfect</string>
@@ -268,6 +269,7 @@
     <string name="audio_normalisation_source">Levelled by the source</string>
     <string name="audio_crossfade_smart">Smart crossfade</string>
     <string name="audio_crossfade_standard">Standard</string>
+    <string name="audio_crossfade_voice_over">Voice-over</string>
     <string name="audio_crossfade_source">By the source</string>
     <string name="audio_dsp_off_in_group">Off in this group</string>
     <string name="audio_dsp_no_effect">On, no effect</string>

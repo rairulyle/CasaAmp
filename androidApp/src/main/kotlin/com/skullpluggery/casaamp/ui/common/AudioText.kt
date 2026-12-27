@@ -111,6 +111,7 @@ fun crossfadeText(mode: CrossfadeMode): Int? = when (mode) {
     CrossfadeMode.DISABLED -> R.string.audio_off
     CrossfadeMode.SMART_CROSSFADE -> R.string.audio_crossfade_smart
     CrossfadeMode.STANDARD_CROSSFADE -> R.string.audio_crossfade_standard
+    CrossfadeMode.VOICE_OVER -> R.string.audio_crossfade_voice_over
     CrossfadeMode.SOURCE -> R.string.audio_crossfade_source
     CrossfadeMode.UNKNOWN -> null
 }

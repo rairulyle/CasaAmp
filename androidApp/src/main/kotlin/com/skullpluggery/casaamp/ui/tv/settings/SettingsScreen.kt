@@ -164,7 +164,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
     val frame = LocalFrame.current
     val focusBar = { frame.focusBar(barEntry(Destination.Settings)) }
     BackHandler(enabled = rowsFocused) { categoriesFocus.tryRequestFocus() }
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().padding(start = CasaSpace.control)) {
         Text(
             text = stringResource(R.string.settings_title),
             style = CasaType.screenTitle,

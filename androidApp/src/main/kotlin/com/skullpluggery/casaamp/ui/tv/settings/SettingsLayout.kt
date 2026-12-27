@@ -71,7 +71,7 @@ enum class SettingsCategory(
         SettingsSection.Main,
         R.string.settings_category_appearance,
         Icons.Rounded.Brush,
-        SettingGroup(R.string.settings_group_theme, Setting.Theme),
+        SettingGroup(null, Setting.Theme),
         SettingGroup(R.string.settings_group_motion, Setting.ReduceEffects),
     ),
     ThisDevice(

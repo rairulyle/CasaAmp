@@ -14,8 +14,8 @@ import com.skullpluggery.casaamp.core.library.SortChoice
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
 import com.skullpluggery.casaamp.core.library.SourceChoice
+import com.skullpluggery.casaamp.core.library.albumsNotAmong
 import com.skullpluggery.casaamp.core.library.artistTracksInOrder
-import com.skullpluggery.casaamp.core.library.guestAlbums
 import com.skullpluggery.casaamp.core.library.releaseSections
 import com.skullpluggery.casaamp.core.library.sourceChoiceOf
 import com.skullpluggery.casaamp.core.model.MediaImage
@@ -151,7 +151,7 @@ class ItemViewModel(
     private val _similarArtists = MutableStateFlow<List<MediaItem>?>(null)
 
     val guestOn: StateFlow<List<MediaItem>> = combine(_appearsOn, _albums) { found, albums ->
-        guestAlbums(found.orEmpty(), (albums as? Loadable.Ready)?.value?.all.orEmpty())
+        albumsNotAmong((albums as? Loadable.Ready)?.value?.all.orEmpty(), found.orEmpty())
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val similar: StateFlow<List<MediaItem>> = _similarArtists.map { it.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

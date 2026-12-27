@@ -31,6 +31,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
+import kotlin.concurrent.Volatile
 
 /* Music Assistant's InvalidCommand. */
 private const val INVALID_COMMAND = 12
@@ -44,6 +45,10 @@ class QueuesRepository(
     private val _queues = MutableStateFlow<Map<String, PlayerQueue>>(emptyMap())
     val queues: StateFlow<Map<String, PlayerQueue>> = _queues.asStateFlow()
 
+    /** The connection the queues were last read on; on a newer one they are still what the server said before it dropped. */
+    @Volatile var readOn: Int? = null
+        private set
+
     private val _itemsChanged = MutableSharedFlow<String>(extraBufferCapacity = 64)
     val itemsChanged: SharedFlow<String> = _itemsChanged.asSharedFlow()
 
@@ -51,7 +56,7 @@ class QueuesRepository(
         scope.launch {
             session.state.collectLatest { state ->
                 when (state) {
-                    is SessionState.Ready -> follow()
+                    is SessionState.Ready -> follow(state.seq)
                     is SessionState.SignedOut -> _queues.value = emptyMap()
                     is SessionState.Connecting -> Unit
                 }
@@ -131,9 +136,12 @@ class QueuesRepository(
         client.call("player_queues/$name", queueArgs(queueId, extra))
     }
 
-    private suspend fun follow() = client.followSnapshot(
+    private suspend fun follow(connection: Int) = client.followSnapshot(
         "player_queues/all",
-        onSnapshot = { reply -> _queues.value = decodeList<PlayerQueue>(reply).associateBy { it.queueId } },
+        onSnapshot = { reply ->
+            _queues.value = decodeList<PlayerQueue>(reply).associateBy { it.queueId }
+            readOn = connection
+        },
         onEvent = ::apply,
     )
 

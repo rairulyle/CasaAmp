@@ -1283,7 +1283,7 @@ class DevServerTest {
     }
 
     @Test
-    fun tracksGoToPlaylistsThatCanBeEdited() = devTest {
+    fun tracksGoToPlaylistsThatCanBeEditedAndAQueueBecomesOne() = devTest {
         signIn()
         val playlists = library.editablePlaylists()
         assertEquals(7, playlists.size)
@@ -1294,6 +1294,11 @@ class DevServerTest {
         repeat(2) { library.addToPlaylist(playlist, track) }
         assertEquals(held + track.uri, library.playlistTracks(playlist.itemId, "library").map { it.uri })
 
+        selectSpeaker(DevWorld.LIVING_ROOM)
+        speaker.nowPlaying.awaitFirst { it?.queueId == DevWorld.LIVING_ROOM }
+        assertTrue(speaker.saveQueue("Queue of today"))
+        val saved = library.editablePlaylists().first { it.name == "Queue of today" }
+        assertEquals(queueItems(DevWorld.LIVING_ROOM).map { it.mediaItem?.uri }, library.playlistTracks(saved.itemId, "library").map { it.uri })
         session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
         assertEquals(22, errorCodeOf { library.addToPlaylist(playlist, track) })
     }

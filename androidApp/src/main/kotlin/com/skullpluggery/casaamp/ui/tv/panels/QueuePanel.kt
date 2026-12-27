@@ -1,5 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
+import android.content.Context
+import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,9 +39,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -97,6 +101,7 @@ class QueueActions(
     val playNext: (String) -> Unit,
     val move: (String, Int) -> Unit,
     val remove: (String) -> Unit,
+    val save: (name: String) -> Unit,
     val clear: () -> Unit,
     val toggleAutoplay: () -> Unit,
     val openPage: (MediaItem) -> Unit,
@@ -130,16 +135,40 @@ fun QueuePanel(
         },
         message = message,
         onClose = onClose,
-        action = { if (!queue?.items.isNullOrEmpty()) ClearButton(onClear = actions.clear) },
+        action = { if (!queue?.items.isNullOrEmpty()) QueueButtons(onSave = actions.save, onClear = actions.clear) },
     ) {
         QueueContent(queue = queue, baseUrl = baseUrl, actions = actions)
     }
 }
 
+/* While Clear asks again there is no room for both. */
 @Composable
-private fun ClearButton(onClear: () -> Unit) {
+private fun QueueButtons(onSave: (String) -> Unit, onClear: () -> Unit) {
+    val context = LocalContext.current
+    val saveBlock = remember { PlayBlock() }
+    var clearing by remember { mutableStateOf(false) }
+    if (!clearing) {
+        val description = stringResource(R.string.queue_save_description)
+        CasaPill(
+            text = stringResource(R.string.queue_save),
+            onClick = {
+                saveBlock.unlessBlocked { onSave(context.getString(R.string.queue_saved_name, savedAt(context))) }
+                saveBlock.start()
+            },
+            modifier = Modifier.semantics { contentDescription = description },
+        )
+    }
+    ClearButton(onClear = onClear, onArmed = { clearing = it })
+}
+
+private fun savedAt(context: Context): String =
+    DateUtils.formatDateTime(context, System.currentTimeMillis(), DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH)
+
+@Composable
+private fun ClearButton(onClear: () -> Unit, onArmed: (Boolean) -> Unit) {
     var armed by remember { mutableStateOf(false) }
     LaunchedEffect(armed) {
+        onArmed(armed)
         if (armed) {
             delay(clearConfirmWindow)
             armed = false
@@ -418,7 +447,7 @@ private val previewItems = (1..14).map { n ->
     )
 }
 
-private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {})
+private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
 
 @Composable
 private fun QueuePanelPreview(queue: QueueList?) {

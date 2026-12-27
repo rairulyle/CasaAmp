@@ -200,7 +200,7 @@ class DevWorld(
             val ended = queue.state == State.PLAYING && queue.position(at) >= (queue.current?.media?.duration ?: Int.MAX_VALUE)
             if (if (player.sleepsAtEnd) ended else player.sleepsAt!! <= at) {
                 setSleep(player, at = null, atEnd = false)
-                stop(queue)
+                stop(queues.getValue(player.activeSource))
             }
         }
         queues.values.filter { it.state == State.PLAYING }.forEach { queue -> advanceFinished(queue, at) }
@@ -236,11 +236,13 @@ class DevWorld(
         }
     }
 
-    /* As the real server, the timer of a speaker that plays along is its leader's. `mode` is from 2.11. */
+    /* As the real server: these commands go to the leader of a speaker that plays along, while a timer set before it
+       joined stays on it and then stops its leader. `mode` is from 2.11. */
     fun sleepTimerSet(playerId: String, seconds: Int?, mode: String?): JsonElement = synchronized(lock) {
         val player = speakers.getValue(usable(playerId).activeSource)
         val atEnd = mode == "end_of_item"
-        if (atEnd && queues.getValue(player.playerId).current?.media?.duration == null) throw DevError(3, "Sleep timer mode $mode needs an item with a known duration")
+        val queue = queues.getValue(player.playerId)
+        if (atEnd && (queue.state == State.IDLE || queue.current?.media?.duration == null)) throw DevError(3, "Sleep timer mode $mode needs a playing item with a known duration")
         if (!atEnd && (seconds == null || seconds <= 0)) throw DevError(3, "Sleep timer duration must be greater than zero seconds")
         setSleep(player, at = if (atEnd) null else now() + seconds!!, atEnd)
         sleepExpiry(player, queues.getValue(player.playerId))

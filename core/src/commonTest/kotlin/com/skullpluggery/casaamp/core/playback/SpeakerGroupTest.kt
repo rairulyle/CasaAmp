@@ -49,6 +49,8 @@ class SpeakerGroupTest {
     private val server = FakeMaServer()
     private val sent = mutableListOf<JsonObject>()
     private var answer: Reply = Reply.Ok(null)
+    private var clearAnswer: Reply = Reply.Ok(null)
+    private val commands = mutableListOf<String>()
     private lateinit var session: MaSession
 
     private suspend fun TestScope.speaker(vararg players: Player, selected: String = "living", ownId: String? = null): SelectedSpeaker {
@@ -57,7 +59,12 @@ class SpeakerGroupTest {
         server.on("time") { Reply.Ok(JsonPrimitive(0.0)) }
         server.on("players/cmd/set_members") { args ->
             sent += args!!
+            commands += "set_members"
             answer
+        }
+        server.on("players/sleep_timer/clear") { args ->
+            commands += "clear ${args!!.getValue("player_id").jsonPrimitive.content}"
+            clearAnswer
         }
         val signedIn = signedIn(server)
         session = signedIn.session
@@ -176,6 +183,48 @@ class SpeakerGroupTest {
         assertTrue(change.await().isSuccess)
         runCurrent()
         assertEquals(OUT, speaker.choices()["kitchen"])
+    }
+
+    @Test fun aSpeakerThatJoinsLosesItsOwnSleepTimerFirst() = runTest {
+        val speaker = speaker(LIVING, KITCHEN.copy(sleepTimerExpiresAt = 1_800.0), DEN)
+        toggle(speaker, "kitchen")
+        toggle(speaker, "den")
+        assertEquals(listOf("clear kitchen", "set_members", "set_members"), commands)
+    }
+
+    @Test fun aSpeakerJoinsAlsoWhenTheServerKeepsItsSleepTimer() = runTest {
+        clearAnswer = Reply.Fail(3, "no")
+        toggle(speaker(LIVING, KITCHEN.copy(sleepTimerExpiresAt = 1_800.0)), "kitchen")
+        assertEquals(listOf("clear kitchen", "set_members"), commands)
+    }
+
+    @Test fun aGroupShowsTheFirstTimerToEndWhoeverHoldsIt() = runTest {
+        val along = KITCHEN_ALONG.copy(sleepTimerExpiresAt = 1_200.0)
+        listOf("living", "kitchen").forEach { selected ->
+            assertEquals(SleepTimer.Minutes(20), speaker(LIVING_WITH_KITCHEN, along, selected = selected).sleepTimer.value)
+        }
+        assertEquals(SleepTimer.Minutes(10), speaker(LIVING_WITH_KITCHEN.copy(sleepTimerExpiresAt = 600.0), along).sleepTimer.value)
+        assertEquals(SleepTimer.Off, speaker(LIVING, KITCHEN.copy(sleepTimerExpiresAt = 1_200.0)).sleepTimer.value)
+    }
+
+    @Test fun aMembersTimerIsClearedWhileItPlaysAloneForAMoment() = runTest {
+        val along = KITCHEN_ALONG.copy(sleepTimerExpiresAt = 1_200.0)
+        val speaker = speaker(LIVING_WITH_KITCHEN, along, selected = "kitchen")
+        val pressed = backgroundScope.async { runCatching { speaker.cycleSleepTimer() } }
+        runCurrent()
+        speaker.cycleSleepTimer()
+        assertEquals(listOf("set_members"), commands)
+
+        update(LIVING)
+        assertEquals(listOf("set_members"), commands)
+        update(KITCHEN.copy(sleepTimerExpiresAt = 1_200.0))
+        assertEquals(listOf("set_members", "clear kitchen", "set_members"), commands)
+        assertEquals(listOf(emptyList<String>() to listOf("kitchen"), listOf("kitchen") to emptyList()), sent.map { it.ids("player_ids_to_add") to it.ids("player_ids_to_remove") })
+
+        update(LIVING_WITH_KITCHEN)
+        update(KITCHEN_ALONG)
+        assertTrue(pressed.await().isSuccess)
+        assertEquals(SleepTimer.Off, speaker.sleepTimer.value)
     }
 
     @Test fun aSecondPressWhilePendingSendsNothing() = runTest {

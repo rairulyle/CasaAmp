@@ -54,6 +54,16 @@ internal data class ReportedSleepTimer(val expiresAt: Double?, val mode: String?
     }.distinctUntilChanged()
 }
 
+/* The server keeps a timer on the speaker it was set on, also once that speaker plays along with others, and its end
+   then stops them all: what counts for a group is the first timer to end, whoever holds it. */
+internal fun sleepTimerHolder(leader: Player, all: List<Player>): Player =
+    (listOf(leader) + all.filter { it.playerId != leader.playerId && groupLeaderOf(it, all).playerId == leader.playerId })
+        .filter { it.hasSleepTimer }
+        .minByOrNull { it.sleepTimerExpiresAt ?: Double.MAX_VALUE }
+        ?: leader
+
+internal val Player.hasSleepTimer: Boolean get() = sleepTimerExpiresAt != null || sleepTimerMode != null
+
 internal fun Player.reportedSleepTimer() = ReportedSleepTimer(sleepTimerExpiresAt, sleepTimerMode)
 
 private fun minutesLeft(seconds: Double): Int = ceil((seconds - CLOCK_TOLERANCE) / SECONDS_PER_MINUTE).toInt().coerceAtLeast(1)

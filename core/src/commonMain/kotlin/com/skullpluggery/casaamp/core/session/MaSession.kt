@@ -518,8 +518,8 @@ class MaSession(
 
     private suspend fun abandon() = withContext(NonCancellable) { lock.withLock { client.disconnect() } }
 
-    /* The new address is tried on a connection of its own, so the session keeps the old one, and commands never reach a
-       server that has not been checked; only an address whose server accepted the token becomes the session's. */
+    /* The new address is tried on a connection of its own, so the session keeps the old one meanwhile. Only an address
+       whose server accepted the token becomes the session's, and only if the session's own connection gets there too. */
     private suspend fun switchTo(address: ServerAddress, session: StoredSession): ChangeAddressResult {
         val accepted = try {
             withTimeoutOrNull(connectTimeout) {
@@ -536,10 +536,24 @@ class MaSession(
                 client.connect(address)
             }
         }
-        withTimeoutOrNull(readyTimeout) {
-            state.first { it is SessionState.SignedOut || (it is SessionState.Ready && it.baseUrl == moved.baseUrl) }
+        val outcome = withTimeoutOrNull(readyTimeout) { state.first { it is SessionState.SignedOut || isReadyAt(it, moved.baseUrl) } }
+        return when (outcome) {
+            null -> goBack(moved, session.baseUrl)
+            is SessionState.SignedOut -> failed(ChangeAddressError.NOT_ACCEPTED)
+            else -> ChangeAddressResult.Success
         }
-        return ChangeAddressResult.Success
+    }
+
+    private fun isReadyAt(state: SessionState, baseUrl: String) = state is SessionState.Ready && state.baseUrl == baseUrl
+
+    private suspend fun goBack(moved: StoredSession, baseUrl: String): ChangeAddressResult = lock.withLock {
+        val running = current.value?.takeIf { isInUse(moved) } ?: return failed(ChangeAddressError.NOT_SIGNED_IN)
+        if (isReadyAt(_state.value, moved.baseUrl)) return ChangeAddressResult.Success
+        val back = running.copy(baseUrl = baseUrl)
+        save(store.load().updating(running, back))
+        current.value = back
+        client.connect(checkNotNull(ServerAddress.parse(baseUrl)))
+        failed(ChangeAddressError.UNREACHABLE)
     }
 
     private suspend fun tryAddress(client: MaClient, address: ServerAddress, token: String, serverId: String?): Accepted {

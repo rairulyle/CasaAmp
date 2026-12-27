@@ -29,7 +29,7 @@ private class DevProvider(
 private val providers = listOf(
     DevProvider(FILES, "filesystem_local", "Dev Files"),
     DevProvider(SPOTIFY, "spotify", "Spotify", features = listOf("artist_albums", "artist_toptracks")),
-    DevProvider(SOUNDCLOUD, "soundcloud", "SoundCloud"),
+    DevProvider(SOUNDCLOUD, "soundcloud", "SoundCloud", features = listOf("artist_albums")),
     DevProvider(PLAYLISTS, "builtin", "Music Assistant"),
     DevProvider(RADIO, "radiobrowser", "RadioBrowser"),
     DevProvider("dev_speakers", "dev_speakers", "Dev Speakers", type = "player"),
@@ -75,7 +75,7 @@ internal fun providerIconJson(provider: String, variant: String): JsonElement {
 
 private val HI_RES = Format("flac", 96_000, 24)
 internal val SPOTIFY_LISTED = Format("ogg", 44_100, 16, bitRate = 320, codecType = "vorbis")
-private val MP3_128 = Format("mp3", 44_100, 16, bitRate = 128)
+internal val MP3_128 = Format("mp3", 44_100, 16, bitRate = 128)
 private val FLOAT_48 = Format("f32le", 48_000, 32)
 private val PCM_48 = Format("s16le", 48_000, 16)
 
@@ -95,6 +95,7 @@ internal enum class PathCase {
 
 internal fun pathCaseOf(media: Playable): PathCase = when {
     media is Radio -> PathCase.LOSSY_LOW
+    media.provider == SOUNDCLOUD -> PathCase.LOSSY_LOW
     !media.inLibrary -> PathCase.LISTED_LOSSY_PLAYS_LOSSLESS
     media is Track && media.album.listsNoFormat -> PathCase.UNTOUCHED
     else -> PathCase.entries[(media.itemId.toInt() - 1) % PathCase.entries.size]

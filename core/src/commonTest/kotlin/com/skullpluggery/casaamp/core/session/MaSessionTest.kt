@@ -741,8 +741,9 @@ class MaSessionTest {
         assertNull(session.accessToken(URL))
         runCurrent()
         assertEquals(0, server.openSocketCount)
+        val opens = server.openCount
         advanceTimeBy(60_000)
-        assertEquals(1, server.openCount)
+        assertEquals(opens, server.openCount)
     }
 
     @Test fun signInWithTokenNeverSendsItToAnotherServerThanWasChecked() = runTest {
@@ -771,6 +772,23 @@ class MaSessionTest {
         val restarted = newSession(); restarted.start(); runCurrent()
         assertIs<SessionState.SignedOut>(restarted.state.value)
         assertTrue(server.received.isEmpty(), "frames: ${server.received}")
+    }
+
+    @Test fun aHandedTokenThatIsNotUsedIsEndedOnItsServer() = runTest {
+        val session = signedInSession(); runCurrent()
+        server.acceptToken(); server.on("auth/logout") { Reply.Ok(null) }
+        assertEquals(SignInResult.Failed(SignInError.BUSY), session.signInWithToken(OTHER, "srv", HANDED_TOKEN)); runCurrent()
+        assertEquals(listOf("auth", "auth/logout"), server.receivedAt.filter { it.first == OTHER_WS }.map { it.second["command"]!!.jsonPrimitive.content })
+        assertIs<SessionState.Ready>(session.state.value)
+        assertEquals(1, server.openSocketCount)
+    }
+
+    @Test fun anUnusedHandedTokenNeverGoesToAnotherServer() = runTest {
+        val session = signedInSession(); runCurrent()
+        server.helloAt[OTHER_WS] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}"""
+        session.discardToken(OTHER, "srv", HANDED_TOKEN); runCurrent()
+        assertTrue(OTHER_WS in server.openedUrls)
+        assertTrue(server.receivedAt.none { it.first == OTHER_WS })
     }
 
     @Test fun commandsWaitForTheServerToBeCheckedOnAReconnect() = runTest {

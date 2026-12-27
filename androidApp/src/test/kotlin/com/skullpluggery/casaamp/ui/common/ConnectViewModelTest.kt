@@ -49,6 +49,7 @@ private const val HELLO = """{"server_id":"srv","server_version":"2.10.16","sche
 private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
     var authGate = CompletableDeferred(Unit)
     var loginGate = CompletableDeferred(Unit)
+    val commands = mutableListOf<String>()
 
     override suspend fun open(url: String): MaSocket {
         val frames = Channel<String>(Channel.UNLIMITED)
@@ -60,7 +61,9 @@ private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
                 val frame = Json.parseToJsonElement(text).jsonObject
                 val id = frame.getValue("message_id").jsonPrimitive.content
                 val args = frame["args"] as? JsonObject
-                val (gate, reply) = when (frame.getValue("command").jsonPrimitive.content) {
+                val command = frame.getValue("command").jsonPrimitive.content
+                commands += command
+                val (gate, reply) = when (command) {
                     "auth" -> authGate to if (args?.get("token")?.jsonPrimitive?.content in setOf(GOOD_TOKEN, "tok-typed")) {
                         """{"message_id":"$id","result":{"authenticated":true,"user":{"username":"listener"}}}"""
                     } else {
@@ -248,11 +251,12 @@ class ConnectViewModelTest {
         assertIs<SessionState.Ready>(setup.session.state.value)
     }
 
-    @Test fun aHandOverThatArrivesAfterBackIsIgnored() = runTest(dispatcher) {
+    @Test fun aHandOverThatArrivesAfterBackIsNotUsedButEnded() = runTest(dispatcher) {
         val setup = waitingOnConnect()
         setup.viewModel.discard()
         handOver(GOOD_TOKEN)
         assertBackedOut(setup)
+        assertEquals(listOf("auth", "auth/logout"), setup.server.commands)
     }
 
     @Test fun theFieldsFollowTheAccountToSignInToAndDiscardDropsWhatWasTyped() = runTest(dispatcher) {

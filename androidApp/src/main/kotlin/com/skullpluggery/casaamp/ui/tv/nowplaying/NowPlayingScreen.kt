@@ -104,7 +104,6 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
-import com.skullpluggery.casaamp.ui.tv.frame.ReconnectBanner
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 import java.util.concurrent.atomic.AtomicBoolean
@@ -161,7 +160,6 @@ fun NowPlayingScreen(
     quality: QualityLine?,
     @StringRes noSpeaker: Int,
     message: PlaybackMessage?,
-    reconnecting: Boolean,
     position: () -> Double,
     lyrics: LyricsShown,
     sleepTimer: SleepTimer,
@@ -288,7 +286,6 @@ fun NowPlayingScreen(
                     .padding(end = CasaSpace.edgeHorizontal, bottom = CasaSpace.edgeVertical),
             )
         }
-        Box(modifier = Modifier.align(Alignment.TopCenter)) { ReconnectBanner(visible = reconnecting) }
     }
 }
 
@@ -684,7 +681,6 @@ private fun NowPlayingPreview(
                     quality = previewQuality,
                     noSpeaker = R.string.mini_no_speaker_available,
                     message = null,
-                    reconnecting = false,
                     position = { 55.0 },
                     lyrics = LyricsShown(lyrics, present = lyrics != Lyrics.None, on = true, toggle = {}),
                     sleepTimer = SleepTimer.Minutes(27),

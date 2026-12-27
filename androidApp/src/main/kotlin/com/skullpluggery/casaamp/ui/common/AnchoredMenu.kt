@@ -13,15 +13,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -65,6 +73,23 @@ fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content:
                 content = content,
             )
         }
+    }
+}
+
+/* A chip that drops a menu under it; `menu` is given what closes it. */
+@Composable
+fun MenuChip(text: String, modifier: Modifier = Modifier, description: String = text, menu: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var covered by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        CasaPill(
+            text = text,
+            onClick = { open = true },
+            endIcon = Icons.Rounded.ExpandMore,
+            /* Its focus ring would show around the menu's corners. */
+            modifier = Modifier.semantics { contentDescription = description }.alpha(if (open && covered) 0f else 1f),
+        )
+        if (open) AnchoredMenu(onClose = { open = false }, onCovers = { covered = it }) { menu { open = false } }
     }
 }
 

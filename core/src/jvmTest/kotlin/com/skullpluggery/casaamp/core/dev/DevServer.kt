@@ -73,6 +73,7 @@ private class Connection {
 class DevServer(
     private val port: Int,
     bigQueue: Boolean = false,
+    bigLibrary: Boolean = false,
     private val eventDelayMillis: Long = 0,
     private val musicDelayMillis: Long = 0,
     private val flaky: Boolean = false,
@@ -91,7 +92,7 @@ class DevServer(
     /* Commands run synchronously on the thread that answers them, so the events a command emits can be held per thread. */
     private val heldEvents = ThreadLocal<MutableList<JsonObject>?>()
 
-    val world = DevWorld(bigQueue) { event ->
+    val world = DevWorld(bigQueue, bigLibrary) { event ->
         heldEvents.get()?.add(event) ?: broadcast(event)
     }
 
@@ -179,7 +180,11 @@ class DevServer(
         "music/artists/artist_tracks" to { args -> library.artistTracks(args.text("item_id")).limited(args) },
         "music/playlists/playlist_tracks" to { args -> library.playlistTracks(args.text("item_id")).limited(args) },
         "metadata/get_track_lyrics" to { args -> library.trackLyrics(args["track"] as? JsonObject ?: throw missing("track")) },
-    ) + libraryKinds.flatMap { kind ->
+    ) + listOf("artists", "albums", "tracks").associate { kind ->
+        "music/$kind/letter_index" to { args: JsonObject ->
+            library.letterIndex(kind, args.optionalText("sort_field"), args.optionalText("sort_direction") == "desc", args.bool("album_artists_only") ?: false)
+        }
+    } + libraryKinds.flatMap { kind ->
         listOf(
             "music/$kind/library_items" to { args: JsonObject ->
                 library.libraryItems(
@@ -497,6 +502,7 @@ fun main() {
     val server = DevServer(
         port = System.getenv("CASAAMP_DEV_PORT")?.toIntOrNull() ?: 8095,
         bigQueue = System.getenv("CASAAMP_DEV_BIG_QUEUE") == "1",
+        bigLibrary = System.getenv("CASAAMP_DEV_BIG_LIBRARY") == "1",
         eventDelayMillis = System.getenv("CASAAMP_DEV_EVENT_DELAY_MS")?.toLongOrNull() ?: 0,
         musicDelayMillis = if (System.getenv("CASAAMP_DEV_SLOW") == "1") SLOW_MUSIC_MILLIS else 0,
         flaky = System.getenv("CASAAMP_DEV_FLAKY") == "1",

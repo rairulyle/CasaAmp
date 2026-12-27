@@ -187,6 +187,8 @@ private val spotifyOnlyReleases = listOf(
     ExtraRelease("Folded Maps", "ep", 2020),
     ExtraRelease("Weather for Two", "single", 2021),
 )
+private const val MANY_ALBUMS = 500
+private const val MANY_ALBUMS_ID = 1_000
 private const val TOP_TRACK_COUNT = 11
 private const val SIMILAR_ARTISTS = 12
 
@@ -209,7 +211,7 @@ private const val ENDLESS_MIX_OWN = 5
 private const val ENDLESS_MIX_SIMILAR = 20
 private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
 
-class DevLibrary {
+class DevLibrary(big: Boolean = false) {
     private val random = Random(SEED)
 
     internal val artists: List<Artist> = (artistNames + GUEST_ARTIST).mapIndexed { i, name ->
@@ -226,8 +228,11 @@ class DevLibrary {
         extraAlbum(id, release, LIBRARY, spotifyId = if (release.onSpotify) "sp-album-$id" else null)
     }
 
-    internal val albums: List<Album> = generatedAlbums + extraAlbums
-    internal val tracks: List<Track> = generatedTracks + generateTracks(extraAlbums, Random(SEED + 100), firstId = generatedTracks.size + 1)
+    private val manyAlbums: List<Album> = if (big) (1..MANY_ALBUMS).map(::manyAlbum) else emptyList()
+
+    internal val albums: List<Album> = generatedAlbums + extraAlbums + manyAlbums
+    internal val tracks: List<Track> =
+        generatedTracks + generateTracks(extraAlbums + manyAlbums, Random(SEED + 100), firstId = generatedTracks.size + 1)
 
     /* Spotify's own item for the releases artist, as a provider row or search would show it. */
     private val spotifyArtist = Artist(RELEASES_ARTIST_SPOTIFY_ID, artist(RELEASES_ARTIST).name, Art("spotify/artists/$RELEASES_ARTIST_SPOTIFY_ID.png"), provider = SPOTIFY)
@@ -310,9 +315,27 @@ class DevLibrary {
         return JsonArray(row?.let { it.items.map(it.wire) }.orEmpty())
     }
 
-    fun libraryItems(kind: String, limit: Int, offset: Int, orderBy: String, albumArtistsOnly: Boolean): JsonArray {
+    fun libraryItems(kind: String, limit: Int, offset: Int, orderBy: String, albumArtistsOnly: Boolean): JsonArray =
+        JsonArray(ordered(kind, orderBy, albumArtistsOnly).drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
+
+    /* As 2.11: where each letter begins in the same list, "#" for anything but a letter, and nothing for another order. */
+    fun letterIndex(kind: String, sortField: String?, descending: Boolean, albumArtistsOnly: Boolean): JsonArray {
+        if (sortField != null && sortField !in setOf("name", "sort_name")) return JsonArray(emptyList())
+        val letters = ordered(kind, "sort_name" + if (descending) "_desc" else "", albumArtistsOnly)
+            .map { item -> item.sortName.first().takeIf { it in 'a'..'z' }?.uppercase() ?: "#" }
+        return JsonArray(
+            letters.distinct().map { letter ->
+                buildJsonObject {
+                    put("letter", letter)
+                    put("offset", letters.indexOf(letter))
+                }
+            },
+        )
+    }
+
+    private fun ordered(kind: String, orderBy: String, albumArtistsOnly: Boolean): List<LibraryItem> {
         val items = listed(kind, albumArtistsOnly)
-        val ordered = when (orderBy) {
+        return when (orderBy) {
             "sort_name" -> items.sortedBy { it.sortName }
             "sort_name_desc" -> items.sortedByDescending { it.sortName }
             "name" -> items.sortedBy { it.name }
@@ -327,7 +350,6 @@ class DevLibrary {
                 .sortedWith(compareBy({ it.artist.name.lowercase() }, { it.name.lowercase() }))
             else -> throw unsupportedOrder(orderBy, kind)
         }
-        return JsonArray(ordered.drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
     }
 
     /* 2.11 refuses an order the list does not have; 2.10 left the list unsorted. */
@@ -489,6 +511,20 @@ class DevLibrary {
         provider = provider,
         spotifyId = spotifyId,
     )
+
+    /* Across the letters, with a few that start with a digit. */
+    private fun manyAlbum(n: Int): Album {
+        val name = "${places[n % places.size]} ${nouns[n % nouns.size]}"
+        return Album(
+            itemId = "${MANY_ALBUMS_ID + n}",
+            name = if (n % 25 == 0) "$n Nights in $name" else "${('A'..'Z').elementAt(n % 26)}${adjectives[n % adjectives.size].lowercase()} $name $n",
+            artist = artists[n % artistNames.size],
+            year = 1971 + n % 56,
+            albumType = "single",
+            format = formats[n % formats.size],
+            art = Art("albums/${MANY_ALBUMS_ID + n}.png"),
+        )
+    }
 
     private fun artist(itemId: String) = find("artists", itemId) as Artist
 

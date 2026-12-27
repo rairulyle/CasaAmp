@@ -48,6 +48,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.QualityIcon
+import com.skullpluggery.casaamp.theme.overArt
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.MarqueeText
 import com.skullpluggery.casaamp.ui.common.MessageTone
@@ -60,7 +61,7 @@ import com.skullpluggery.casaamp.ui.common.tierLabel
 /* What the emulator frame route (scripts/tv-frames.sh) looks for before it presses OK. */
 const val MINI_PLAYER_TAG = "mini-player"
 val BarItemHeight = 56.dp
-internal val MiniPlayerWidth = 240.dp
+internal val MiniPlayerWidth = 228.dp
 private val artSize = 40.dp
 private val stateIconSize = 24.dp
 private val speakerIconSize = 22.dp
@@ -109,6 +110,23 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, onOpen: () -> Unit, modifi
                 modifier = Modifier.size(stateIconSize),
             )
         }
+    }
+}
+
+/* The compact player's place with nothing queued; there is nothing to open. */
+@Composable
+fun NothingPlayingChip(modifier: Modifier = Modifier) {
+    val shape = CasaTheme.shapes.card
+    Row(
+        modifier = modifier
+            .size(MiniPlayerWidth, BarItemHeight)
+            .background(CasaTheme.colors.overArt, shape)
+            .padding(horizontal = (BarItemHeight - artSize) / 2),
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Artwork(url = null, modifier = Modifier.size(artSize), shape = shape)
+        Text(text = stringResource(R.string.mini_nothing_playing), style = CasaType.body, color = CasaTheme.colors.textSecondary, maxLines = 1)
     }
 }
 

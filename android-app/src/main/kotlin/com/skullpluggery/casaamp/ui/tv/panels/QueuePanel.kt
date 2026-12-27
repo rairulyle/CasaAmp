@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
@@ -66,8 +65,10 @@ import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.ActionMenu
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
@@ -79,6 +80,7 @@ import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.RowText
 import com.skullpluggery.casaamp.ui.common.SourcePreviewFrame
+import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.pageActions
 import com.skullpluggery.casaamp.ui.common.previewSourceInstances
@@ -336,7 +338,7 @@ private const val AUTOPLAY_KEY = "autoplay"
 @Composable
 private fun AutoplayRow(on: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val state = stringResource(if (on) R.string.settings_on else R.string.settings_off)
-    Surface(
+    CasaSurface(
         onClick = onToggle,
         modifier = modifier.fillMaxWidth().height(ExpandableRowHeight).semantics {
             role = Role.Switch
@@ -389,10 +391,18 @@ private fun QueueRow(
         }
     }
 
+    val rowActions = listOf(
+        RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.queue_play_next, onPlayNext, enabled = moves.playNext),
+        RowAction(Icons.Rounded.ArrowUpward, R.string.queue_move_up, { onMove(-1) }, enabled = moves.up),
+        RowAction(Icons.Rounded.ArrowDownward, R.string.queue_move_down, { onMove(1) }, enabled = moves.down),
+        RowAction(Icons.Rounded.Close, R.string.queue_remove, onRemove),
+    ) + pages
+
     ExpandableRow(
         expanded = actionsOpen,
         onExpandedChange = { actionsOpen = it },
         canExpand = placement == Placement.Upcoming,
+        menu = { close -> ActionMenu(rowActions.filter { it.enabled }, close) },
         onClick = onPlay,
         rowFocus = rowFocus,
         firstActionFocus = firstActionFocus,
@@ -400,12 +410,7 @@ private fun QueueRow(
         container = if (placement == Placement.Current) CasaTheme.colors.fill else Color.Transparent,
         actions = {
             RowActions(
-                actions = listOf(
-                    RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.queue_play_next, onPlayNext, enabled = moves.playNext),
-                    RowAction(Icons.Rounded.ArrowUpward, R.string.queue_move_up, { onMove(-1) }, enabled = moves.up),
-                    RowAction(Icons.Rounded.ArrowDownward, R.string.queue_move_down, { onMove(1) }, enabled = moves.down),
-                    RowAction(Icons.Rounded.Close, R.string.queue_remove, onRemove),
-                ) + pages,
+                actions = rowActions,
                 firstFocus = firstActionFocus,
                 rowFocus = rowFocus,
                 labelBelow = pages.isNotEmpty(),
@@ -448,6 +453,7 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
                 Text(text = formatTime(it.toDouble()), style = CasaType.caption, color = CasaTheme.colors.textTertiary)
             }
         }
+        if (byTouch() && placement == Placement.Upcoming) RowChevron(visible = true)
     }
 }
 

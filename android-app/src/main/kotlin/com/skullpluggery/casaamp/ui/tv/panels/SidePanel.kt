@@ -3,12 +3,17 @@ package com.skullpluggery.casaamp.ui.tv.panels
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,12 +26,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -38,7 +47,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -56,21 +67,32 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.ThemedSurface
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
 import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
-private const val WIDTH_FRACTION = 0.4f
 private const val SLIDE_MILLIS = 240
 internal val fadeLength = 32.dp
+private val closeSize = 48.dp
+private val closeIconSize = 24.dp
+
+/* How far, as a part of its width, or how fast a panel is swiped away. */
+private const val DISMISS_FRACTION = 0.3f
+private val dismissSpeed = 800.dp
 
 /* Lines up a panel's own text with what its rows hold: the list's room for their focus and their own padding. */
 val PanelIndent = CasaSpace.small * 2
 
+/* A finger closes it by touching beside it or swiping it back to its side. Over the whole of a compact window there is
+   nothing beside it, so it has a button there. */
 @Composable
 fun SidePanel(
     visible: Boolean,
@@ -83,6 +105,13 @@ fun SidePanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val open by rememberUpdatedState(visible)
+    val close by rememberUpdatedState(onClose)
+    val layout = LocalWindowLayout.current
+    val farEnough = with(LocalDensity.current) { layout.panelWidth.toPx() * DISMISS_FRACTION }
+    val fastEnough = with(LocalDensity.current) { dismissSpeed.toPx() }
+    val scope = rememberCoroutineScope()
+    val swiped = remember { Animatable(0f) }
+    LaunchedEffect(visible) { if (visible) swiped.snapTo(0f) }
     if (visible) BackHandler(onBack = onClose)
     AnimatedVisibility(
         visible = visible,
@@ -101,21 +130,31 @@ fun SidePanel(
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .fillMaxWidth(1 - WIDTH_FRACTION)
+                    .fillMaxWidth()
+                    .padding(end = layout.panelWidth)
                     .drawBehind {
-                        val panelWidth = size.width / (1 - WIDTH_FRACTION) * WIDTH_FRACTION
-                        drawRect(scrim, size = size.copy(width = size.width + corner.toPx() + panelWidth * slide))
-                    },
+                        drawRect(scrim, size = size.copy(width = size.width + corner.toPx() + layout.panelWidth.toPx() * slide + swiped.value))
+                    }
+                    .pointerInput(Unit) { detectTapGestures { if (open) close() } },
             )
             ThemedSurface(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
-                    .fillMaxWidth(WIDTH_FRACTION)
+                    .width(layout.panelWidth)
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
-                        layout(placeable.width, placeable.height) { placeable.place((placeable.width * slide).roundToInt(), 0) }
-                    },
+                        layout(placeable.width, placeable.height) { placeable.place((placeable.width * slide + swiped.value).roundToInt(), 0) }
+                    }
+                    .draggable(
+                        orientation = Orientation.Horizontal,
+                        state = rememberDraggableState { by -> scope.launch { swiped.snapTo((swiped.value + by).coerceAtLeast(0f)) } },
+                        enabled = visible && !layout.television,
+                        onDragStopped = { speed ->
+                            val away = swiped.value > farEnough || speed > fastEnough
+                            if (away) close() else swiped.animateTo(0f)
+                        },
+                    ),
             ) {
                 Column(
                     modifier = Modifier
@@ -124,13 +163,18 @@ fun SidePanel(
                         .focusProperties { onExit = { if (open) cancelFocusChange() } }
                         .focusGroup()
                         .padding(
-                            start = CasaSpace.large,
-                            end = CasaSpace.edgeHorizontal,
-                            top = CasaSpace.edgeVertical,
-                            bottom = CasaSpace.edgeVertical,
+                            start = if (layout.compact) layout.edges.start else CasaSpace.large,
+                            end = if (layout.compact) layout.edges.end else layout.textEdges.end,
+                            top = layout.edges.top,
+                            bottom = layout.edges.bottom,
                         ),
                 ) {
-                    PanelHeader(title = title, subtitle = subtitle, action = action)
+                    PanelHeader(title = title, subtitle = subtitle) {
+                        action()
+                        if (layout.compact) {
+                            CasaIconButton(Icons.Rounded.Close, stringResource(R.string.panel_close), onClose, closeSize, closeIconSize)
+                        }
+                    }
                     Spacer(modifier = Modifier.height(CasaSpace.medium))
                     content()
                     MessageLine(message.takeIf { visible })
@@ -219,6 +263,7 @@ fun PanelMessage(text: String, focus: FocusRequester, modifier: Modifier = Modif
         modifier = modifier
             .padding(horizontal = PanelIndent, vertical = CasaSpace.medium)
             .focusRequester(focus)
+            .focusedByKeysOnly()
             .focusable(),
     )
 }

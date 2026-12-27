@@ -57,8 +57,6 @@ private val ipv4Literal = Regex("""\d{1,3}(\.\d{1,3}){3}""")
 private val headerName = Regex("""[!#$%&'*+.^_`|~0-9A-Za-z-]+""")
 private val digits = Regex("""\d{1,9}""")
 
-private fun elapsed() = System.nanoTime() / 1_000_000
-
 private class Connection(val socket: Socket, val acceptedAt: Long) {
     val deadline = acceptedAt + CONNECTION_LIFETIME_MILLIS
 
@@ -170,7 +168,7 @@ class DeviceSignInServer(
     }
 
     private fun sweep(current: Run) {
-        val time = elapsed()
+        val time = now()
         current.connections.filter { time > it.deadline }.forEach { runCatching { it.socket.close() } }
     }
 
@@ -184,7 +182,7 @@ class DeviceSignInServer(
             current.connections -= replaced
             runCatching { replaced.socket.close() }
         }
-        val connection = Connection(socket, elapsed())
+        val connection = Connection(socket, now())
         current.connections += connection
         thread(isDaemon = true, name = "casaamp-sign-in-request") {
             try {
@@ -255,7 +253,7 @@ class DeviceSignInServer(
     }
 
     private fun readByte(connection: Connection, input: InputStream): Int {
-        val left = connection.deadline - elapsed()
+        val left = connection.deadline - now()
         if (left <= 0) throw SocketTimeoutException()
         connection.socket.soTimeout = left.toInt()
         val byte = input.read()
@@ -364,9 +362,9 @@ class DeviceSignInServer(
         return try {
             val input = socket.getInputStream()
             val buffer = ByteArray(1024)
-            val until = minOf(connection.deadline, elapsed() + DRAIN_MILLIS)
+            val until = minOf(connection.deadline, now() + DRAIN_MILLIS)
             while (drained <= DRAIN_BYTES) {
-                val left = until - elapsed()
+                val left = until - now()
                 if (left <= 0) return drained
                 socket.soTimeout = left.toInt()
                 val read = input.read(buffer)

@@ -3,8 +3,9 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.AudioPath
-import com.skullpluggery.casaamp.core.audio.BitPerfectBreak
+import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
 import com.skullpluggery.casaamp.core.audio.PathStage
+import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.DspDetails
 import com.skullpluggery.casaamp.core.model.DspState
@@ -20,39 +21,60 @@ data class PathFactRow(val label: String, val value: String)
 data class PathStageRows(val heading: String, val facts: List<PathFactRow>, val note: String? = null)
 
 data class PathSheet(
-    val score: String,
-    val rating: String,
-    val verdict: String?,
+    val verdict: String,
+    val source: String,
+    val summary: String?,
     val stages: List<PathStageRows>,
-    val deductions: List<PathFactRow>,
+    val reasons: List<String>,
     val closing: String?,
 )
 
 fun pathSheetOf(path: AudioPath, s: Strings): PathSheet = PathSheet(
-    score = path.score?.toString() ?: DASH,
-    rating = s.get(ratingWords(if (path.score == null) AudioQuality.UNKNOWN else path.rating)),
-    verdict = verdictOf(path, s),
+    verdict = path.verdict?.let { s.get(verdictText(it)) } ?: DASH,
+    source = s.get(sourceText(if (path.verdict == null) AudioQuality.UNKNOWN else path.sourceQuality)),
+    summary = s.get(R.string.audio_path_untouched).takeIf { path.verdict == PathVerdict.BIT_PERFECT },
     stages = path.stages.map { stageRows(it, s) },
-    deductions = path.deductions.map { PathFactRow(s.get(deductionText(it.reason)), points(it.points)) },
+    reasons = path.reasons.map { reasonText(it, s) },
     closing = s.get(R.string.audio_path_closing_device).takeIf { path.onThisDevice },
 )
 
 @StringRes
-fun breakText(reason: BitPerfectBreak): Int = when (reason) {
-    BitPerfectBreak.OUTPUT_NOT_DETECTED -> R.string.audio_path_after_not_detected
-    BitPerfectBreak.OUTPUT_RESAMPLES -> R.string.audio_path_after_resampled
-    BitPerfectBreak.OUTPUT_REDUCES_DEPTH -> R.string.audio_path_after_reduced_depth
-    BitPerfectBreak.OUTPUT_DEPTH_UNREPORTED -> R.string.audio_path_after_depth_unreported
-    BitPerfectBreak.VOLUME_BELOW_FULL -> R.string.audio_path_after_volume
-    BitPerfectBreak.MUTED -> R.string.audio_path_after_muted
+fun verdictText(verdict: PathVerdict): Int = when (verdict) {
+    PathVerdict.BIT_PERFECT -> R.string.audio_verdict_bit_perfect
+    PathVerdict.EXCELLENT -> R.string.audio_verdict_excellent
+    PathVerdict.GOOD -> R.string.audio_verdict_good
+    PathVerdict.FAIR -> R.string.audio_verdict_fair
+    PathVerdict.POOR -> R.string.audio_verdict_poor
 }
 
-/* Without a score the summary says there is not enough information, so it claims nothing beside it. */
-private fun verdictOf(path: AudioPath, s: Strings): String? {
-    if (path.bitPerfect) return s.get(R.string.audio_path_bit_perfect).takeIf { path.score != null }
-    val delivered = path.stages.any { it is PathStage.Output && it.deliveredBitPerfect }
-    if (!delivered || path.bitPerfectBreaks.isEmpty()) return null
-    return s.get(R.string.audio_path_delivered_bit_perfect_then, path.bitPerfectBreaks.joinToString(", ") { s.get(breakText(it)) })
+@StringRes
+private fun sourceText(quality: AudioQuality): Int = when (quality) {
+    AudioQuality.HI_RES -> R.string.audio_source_hi_res
+    AudioQuality.LOSSLESS -> R.string.audio_source_lossless
+    AudioQuality.STANDARD, AudioQuality.LOW -> R.string.audio_source_lossy
+    AudioQuality.UNKNOWN -> R.string.audio_rating_unknown
+}
+
+fun reasonText(reason: NotBitPerfectReason, s: Strings): String = when (reason) {
+    is NotBitPerfectReason.LossySource ->
+        reason.bitRate?.let { s.get(R.string.audio_reason_lossy_source_rate, s.get(R.string.audio_kbps, it)) } ?: s.get(R.string.audio_reason_lossy_source)
+    is NotBitPerfectReason.LossyDelivery ->
+        reason.format?.let { s.get(R.string.audio_reason_lossy_delivery_format, formatText(it, s)) } ?: s.get(R.string.audio_reason_lossy_delivery)
+    is NotBitPerfectReason.Resampled -> s.get(R.string.audio_reason_resampled, rates(reason.from, reason.to, s))
+    is NotBitPerfectReason.ReducedDepth -> s.get(R.string.audio_reason_reduced_depth, depths(reason.from, reason.to, s))
+    is NotBitPerfectReason.ChannelsChanged -> s.get(R.string.audio_reason_channels, "${reason.from}$ARROW${reason.to}")
+    NotBitPerfectReason.Dsp -> s.get(R.string.audio_reason_dsp)
+    is NotBitPerfectReason.PlaybackSpeed -> s.get(R.string.audio_reason_speed, speed(reason.speed, s))
+    NotBitPerfectReason.Overlay -> s.get(R.string.audio_reason_overlay)
+    is NotBitPerfectReason.OutputResampled -> s.get(R.string.audio_reason_output_resampled, rates(reason.from, reason.to, s))
+    is NotBitPerfectReason.OutputReducedDepth -> s.get(R.string.audio_reason_output_reduced_depth, depths(reason.from, reason.to, s))
+    NotBitPerfectReason.Normalisation -> s.get(R.string.audio_reason_normalisation)
+    NotBitPerfectReason.Crossfade -> s.get(R.string.audio_reason_crossfade)
+    is NotBitPerfectReason.InAppVolume -> s.get(R.string.audio_reason_volume, s.get(R.string.audio_percent, reason.level))
+    NotBitPerfectReason.Muted -> s.get(R.string.audio_reason_muted)
+    NotBitPerfectReason.ServerUnconfirmed -> s.get(R.string.audio_reason_server_unconfirmed)
+    NotBitPerfectReason.OutputNotDetected -> s.get(R.string.audio_reason_output_not_detected)
+    NotBitPerfectReason.OutputDepthUnreported -> s.get(R.string.audio_reason_output_depth_unreported)
 }
 
 private fun stageRows(stage: PathStage, s: Strings): PathStageRows = when (stage) {
@@ -72,7 +94,7 @@ private fun stageRows(stage: PathStage, s: Strings): PathStageRows = when (stage
             PathFactRow(s.get(R.string.audio_fact_crossfade), crossfadeText(stage.crossfade)?.let { s.get(it) } ?: DASH),
             PathFactRow(
                 s.get(R.string.audio_fact_speed),
-                stage.playbackSpeed?.let { s.get(R.string.audio_speed, String.format(Locale.ROOT, "%.2f", it).trimEnd('0').trimEnd('.')) } ?: DASH,
+                stage.playbackSpeed?.let { speed(it, s) } ?: DASH,
             ),
             PathFactRow(s.get(R.string.audio_fact_overlay), s.get(R.string.audio_overlay_on)).takeIf { stage.overlay },
             PathFactRow(s.get(R.string.audio_fact_dsp), dsp(stage.dsp, s)),
@@ -126,14 +148,21 @@ private fun stageRows(stage: PathStage, s: Strings): PathStageRows = when (stage
 
 private fun quality(quality: AudioQuality, s: Strings) = if (quality == AudioQuality.UNKNOWN) DASH else s.get(ratingWords(quality))
 
+private fun speed(speed: Double, s: Strings) =
+    s.get(R.string.audio_speed, String.format(Locale.ROOT, "%.2f", speed).trimEnd('0').trimEnd('.'))
+
+private fun rates(from: Int, to: Int, s: Strings) = s.get(R.string.audio_khz, kiloHertz(from)) + ARROW + s.get(R.string.audio_khz, kiloHertz(to))
+
+private fun depths(from: Int, to: Int, s: Strings) = s.get(R.string.audio_bits, from) + ARROW + s.get(R.string.audio_bits, to)
+
 private fun rateChange(from: Int?, to: Int?, s: Strings): PathFactRow? {
     if (from == null || to == null) return null
-    return PathFactRow(s.get(R.string.audio_fact_resampled), s.get(R.string.audio_khz, kiloHertz(from)) + ARROW + s.get(R.string.audio_khz, kiloHertz(to)))
+    return PathFactRow(s.get(R.string.audio_fact_resampled), rates(from, to, s))
 }
 
 private fun depthChange(from: Int?, to: Int?, s: Strings): PathFactRow? {
     if (from == null || to == null) return null
-    return PathFactRow(s.get(R.string.audio_fact_depth_reduced), s.get(R.string.audio_bits, from) + ARROW + s.get(R.string.audio_bits, to))
+    return PathFactRow(s.get(R.string.audio_fact_depth_reduced), depths(from, to, s))
 }
 
 private fun normalisation(normalization: Normalization?, s: Strings): String {

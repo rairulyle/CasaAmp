@@ -28,7 +28,7 @@ Use a **debug** build: release builds keep every log line out of logcat.
 
 ## 2. Start the session log
 
-Run these once, in their own terminal, and leave the last one running until step 33.
+Run these once, in their own terminal, and leave the last one running until step 35.
 
 ```sh
 adb logcat -G 16M
@@ -346,7 +346,7 @@ Use the debug or perf build, Dynamic and then Vinyl.
 2. Press OK on the artist. Expected: the artist's page, with focus on Play and the page in the artist's own colours. Back returns to now playing. The same for the album.
 3. From such a page open now playing with the compact player, then press Back twice. Expected: the page, then the screen from before now playing, not now playing again.
 4. Play a radio station, and something from outside Music Assistant's queue. Expected: Up never stops on a name.
-5. In Library, Tracks, press Right on a track. Expected: "Play next", "Add to queue", "Go to album", "Go to artist". Go to the album, press Back: focus is on the same track with its actions closed. On an album's page the tracks offer no "Go to album"; on an artist's page no "Go to artist" for that artist.
+5. In Library, Tracks, press Right on a track. Expected: "Play next", "Add to queue", "Go to album", "Go to artist", "Endless mix". Go to the album, press Back: focus is on the same track with its actions closed. On an album's page the tracks offer no "Go to album"; on an artist's page no "Go to artist" for that artist.
 6. On an album's page press Up from Play. Expected: the artist's name under the title takes focus and OK opens the artist.
 7. Open the queue and press Right on an upcoming track. Expected: the four queue actions, then the album and the artist, with the focused one's name under the icons. Choosing one closes the queue and opens the page; Back returns to now playing.
 
@@ -364,7 +364,24 @@ Needs Music Assistant 2.11 or newer and a few finished tracks: the server counts
 8. With Stats open, turn the network off, choose a period not opened yet, wait for "Couldn't load your listening stats.", then turn it on. Expected: the period loads by itself after "Reconnecting…" goes; Retry works too.
 9. On a server older than 2.11, if you have one: expected, "Listening stats need Music Assistant 2.11 or newer."
 
-## 34. Wrap up
+## 34. Orders, shuffle play, endless mix, recent searches and the sleep timer
+
+Sign in with an account that has a filled library; a second account helps for step 6.
+
+1. Library, Albums: press OK on the tab. Expected: focus goes to the order at the right end of the row ("A to Z"). Press OK: six choices open over the tabs in one row, all of them whole, with focus on the current one. Choose "Newest release". Expected: focus stays on the order, the old covers dim, then the list starts at its top with the newest year. Down enters the first album.
+2. Try every order of every tab once. Expected: a list each time, never "Couldn't load your library." Write down any order that takes more than about 2 seconds. "Most played" and "Recently played" count what everyone on the server played. In "By artist", see that no album is missing: the server leaves out one without an artist.
+3. From the right half of the album list's first row press Up. Expected: the order takes focus; Left goes back to the selected tab without changing it. Going Right along the tabs also reaches it, but then Radio is selected.
+4. Open an artist from a music service. Expected: "Popular", "Albums", "EPs" and "Singles" each have their own order, all in one row when open, and changing one leaves the others. In Albums choose "Most popular". Expected: releases with more of the tracks under "Popular" come first, then the newest. Open an artist only in local files: "Most popular" is not offered.
+5. Close the app and open it again. Expected: every order is as you left it, and Library opens on the tab used last.
+6. Switch to another account. Expected: its own orders, tab and recent searches (the defaults when new). Switch back: yours are still there. Sign that other account out and in again: it has the defaults.
+7. On an album, an artist and a playlist press "Shuffle". Expected: the music starts at a random track and shuffle is on in now playing. Then press "Play" on an album: it plays in order with shuffle off. "Play" on an artist or playlist after "Shuffle" stays shuffled: the server keeps the queue's shuffle.
+8. Look at the buttons of a page. Expected: Play, Shuffle, Play next and Add to queue on one line, Endless mix under them, nothing cut off; a playlist has no Endless mix.
+9. Press "Endless mix" on an artist, on an album, and on a track (Right on its row, the last icon). Expected: within about 10 seconds a mix of that music and similar music, and new tracks keep coming near the end of the queue. Now playing has no shuffle and repeat buttons meanwhile. Try a track that is only in local files too: without a music service that knows similar tracks the mix can be poor or fail.
+10. In Search type a word, wait for the results, clear it without opening anything. Expected: no recent search. Type it again, open a result, press Back and clear the field: it is under "Recent searches". Down from the field goes to the latest one; OK runs it, with focus on the field. "Clear" empties the list.
+11. In now playing go to the moon beside the lyrics button and press OK a few times. Expected: "Stops in 15 min", 30, 45, 60, then "Stops after this track" (from 2.11, and not for radio), then "Sleep timer off". While it runs its label stays beside the button whenever the controls show. In Vinyl nothing covers the title or the progress bar, also with a two-line title.
+12. Set 15 minutes and leave the app with Home. Expected: the music stops after 15 minutes, on this TV and, in a second run, on another speaker. With "Stops after this track" it stops when the track ends and does not start the next one.
+
+## 35. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`

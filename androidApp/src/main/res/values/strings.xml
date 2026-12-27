@@ -265,12 +265,13 @@
     <string name="settings_address_not_accepted">That server didn\'t accept this sign-in. Sign out and sign in there instead.</string>
     <string name="settings_address_different_server">That address is a different Music Assistant server. Sign out and sign in there instead.</string>
     <string name="settings_address_busy">Couldn\'t change the address right now. Try again.</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_not_saved">Not saved: “%1$s”. Press OK to go on editing it.</string>
     <string name="settings_speaker_name">Speaker name</string>
     <string name="settings_speaker_name_help">Changing it reconnects this speaker, which stops music playing on it. A name set in Music Assistant still wins there.</string>
     <string name="settings_speaker_name_empty">Type a name.</string>
     <string name="settings_speaker_name_by_voice">Say the name</string>
     <string name="settings_speaker_name_voice_prompt">Say a name for this speaker</string>
-    <string name="settings_speaker_name_save">Save the name</string>
     <string name="settings_speaker_cannot_connect">This device can\'t open its audio connection to the server. Check that the server\'s address passes /sendspin.</string>
     <string name="settings_show_lyrics">Show lyrics</string>
     <string name="settings_show_lyrics_help">On now playing, for tracks that have them</string>

@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,8 +52,11 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.FieldButtonIconSize
+import com.skullpluggery.casaamp.ui.common.FieldButtonSize
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -145,11 +150,37 @@ private fun Note(note: RowNote) {
     )
 }
 
+/* What a row's open editor gives its field. `unsaved` is whether the text differs from the value; `note` goes right
+   under the text field. */
+class SettingEdit(
+    val text: TextFieldState,
+    val focus: FocusRequester,
+    val confirm: () -> Unit,
+    val unsaved: Boolean,
+    val note: @Composable () -> Unit,
+)
+
+/* What leaving the editor would lose: not what was `sent` to be saved, which has a note of its own if it fails. */
+internal fun unsavedText(text: String, value: String, sent: String?): String? =
+    text.trim().takeIf { it.isNotEmpty() && it != value && it != sent?.trim() }
+
+@Composable
+fun SaveButton(edit: SettingEdit) {
+    if (!edit.unsaved) return
+    CasaIconButton(
+        icon = Icons.Rounded.Check,
+        contentDescription = stringResource(R.string.settings_save),
+        onClick = edit.confirm,
+        size = FieldButtonSize,
+        iconSize = FieldButtonIconSize,
+    )
+}
+
 /* OK opens a field under the row with the value in it, and OK again opens the keyboard, as on the Connect
-   screen. The keyboard's Done confirms; Back, or focus leaving the row and its field, leaves the value as it
-   was. `onConfirm` says whether the field closes: if not, it stays open with the text and `refused`, `note`
-   or `help` under it, and it closes once `value` changes. `field` is given the text, its focus and the
-   confirm action.
+   screen. The keyboard's Done and the save button confirm; Back, or focus leaving the row and its field, leaves the
+   value as it was, and the row then names the text that was not saved and opens with it again; Back once more with
+   that text unchanged drops it. `onConfirm` says whether the field closes: if not, it stays open with the text and `refused`, `note` or `help` under it, and it
+   closes once `value` changes.
    Focus moves between the row and the field while both are shown, so it is never dropped. */
 @Composable
 fun SettingEditRow(
@@ -162,17 +193,20 @@ fun SettingEditRow(
     help: String? = null,
     refused: String? = null,
     onOpen: () -> Unit = {},
-    field: @Composable (text: TextFieldState, focus: FocusRequester, confirm: () -> Unit) -> Unit,
+    field: @Composable (SettingEdit) -> Unit,
 ) {
     var editing by remember { mutableStateOf(false) }
     var wasRefused by remember { mutableStateOf(false) }
     var hadFocus by remember { mutableStateOf(false) }
     var openedWith by remember { mutableStateOf(value) }
+    var sent by remember { mutableStateOf<String?>(null) }
+    var notSaved by rememberSaveable { mutableStateOf<String?>(null) }
     val rowFocus = remember { FocusRequester() }
     val fieldFocus = remember { FocusRequester() }
     val text = remember { TextFieldState() }
     val close = { keepFocus: Boolean ->
         if (keepFocus) rowFocus.tryRequestFocus()
+        notSaved = unsavedText(text.text.toString(), value, sent)?.takeUnless { keepFocus && it == notSaved }
         editing = false
         wasRefused = false
     }
@@ -191,14 +225,17 @@ fun SettingEditRow(
             icon = icon,
             label = label,
             detail = value,
-            note = note.takeUnless { editing },
+            note = (notSaved?.let { RowNote(stringResource(R.string.settings_not_saved, it), isError = true) } ?: note).takeUnless { editing },
             onClick = {
                 if (!editing) {
-                    text.setTextAndPlaceCursorAtEnd(value)
+                    text.setTextAndPlaceCursorAtEnd(notSaved ?: value)
                     openedWith = value
+                    sent = null
                     onOpen()
+                    editing = true
+                } else {
+                    close(true)
                 }
-                editing = !editing
             },
             modifier = Modifier.focusRequester(rowFocus),
             end = { OpensInPlace(open = editing) },
@@ -208,10 +245,17 @@ fun SettingEditRow(
                 modifier = Modifier.padding(CasaSpace.small),
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
             ) {
-                val confirm = { if (onConfirm(text.text.toString())) close(true) else wasRefused = true }
-                field(text, fieldFocus, confirm)
+                val confirm = {
+                    val entered = text.text.toString()
+                    sent = entered
+                    if (onConfirm(entered)) close(true) else wasRefused = true
+                }
                 val shown = refused?.takeIf { wasRefused }?.let { RowNote(it, isError = true) } ?: note ?: help?.let { RowNote(it) }
-                shown?.let { Box(modifier = Modifier.padding(horizontal = CasaSpace.medium)) { Note(it) } }
+                field(
+                    SettingEdit(text, fieldFocus, confirm, unsaved = text.text.toString() != value) {
+                        shown?.let { Box(modifier = Modifier.padding(horizontal = CasaSpace.medium)) { Note(it) } }
+                    },
+                )
             }
         }
     }
@@ -235,7 +279,7 @@ private fun SettingRowsPreview() {
                         value = "https://music.example.com",
                         onConfirm = { true },
                         note = RowNote(stringResource(R.string.error_unreachable), isError = true),
-                        field = { text, focus, confirm -> CasaTextField(state = text, focusRequester = focus, onImeAction = confirm) },
+                        field = { edit -> CasaTextField(state = edit.text, focusRequester = edit.focus, onImeAction = edit.confirm) },
                     )
                     SettingDivider()
                     SettingRow(

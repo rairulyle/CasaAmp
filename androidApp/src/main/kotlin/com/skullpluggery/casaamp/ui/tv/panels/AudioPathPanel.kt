@@ -159,7 +159,10 @@ private fun Summary(sheet: PathSheet) {
     val description = sheet.stars?.let { stringResource(R.string.audio_verdict_stars, it, MAX_STARS, sheet.verdict) } ?: sheet.verdict
     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         Stars(filled = sheet.stars ?: 0, modifier = Modifier.offset(x = -verdictStarSize / 12).clearAndSetSemantics { contentDescription = description })
-        Text(text = sheet.verdict, style = CasaType.hero, color = CasaTheme.colors.text, modifier = Modifier.clearAndSetSemantics {})
+        Column {
+            Text(text = sheet.verdict, style = CasaType.hero, color = CasaTheme.colors.text, modifier = Modifier.clearAndSetSemantics {})
+            sheet.subtitle?.let { Text(text = it, style = CasaType.body, color = CasaTheme.colors.textSecondary) }
+        }
     }
 }
 

@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.AudioPath
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
+import com.skullpluggery.casaamp.core.audio.PathPlace
 import com.skullpluggery.casaamp.core.audio.PathStage
 import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.QualityTier
@@ -39,11 +40,12 @@ data class PathStageRows(val heading: String, val facts: List<PathFactRow>)
 data class PathChange(val text: String, val limits: Boolean)
 
 /* `stars` is null where the path cannot be judged. */
-data class PathSheet(val verdict: String, val stars: Int?, val changes: List<PathChange>, val stages: List<PathStageRows>)
+data class PathSheet(val verdict: String, val subtitle: String?, val stars: Int?, val changes: List<PathChange>, val stages: List<PathStageRows>)
 
 /* A stage says only what neither `changes` nor another stage says, and is left out when that is nothing. */
 fun pathSheetOf(path: AudioPath, s: Strings): PathSheet = PathSheet(
     verdict = s.get(path.verdict?.let(::verdictText) ?: R.string.audio_verdict_unknown),
+    subtitle = path.verdict?.let { subtitleText(path.limitedAt, s) },
     stars = path.verdict?.stars,
     changes = path.reasons.map { PathChange(reasonText(it, s), limits = path.isLimitedBy(it)) },
     stages = path.stages.map { stageRows(it, path, s) }.filter { it.facts.isNotEmpty() },
@@ -61,6 +63,24 @@ fun verdictText(verdict: PathVerdict): Int = when (verdict) {
     PathVerdict.GOOD -> R.string.audio_verdict_good
     PathVerdict.FAIR -> R.string.audio_verdict_fair
     PathVerdict.POOR -> R.string.audio_verdict_poor
+}
+
+/* A lossy source or delivery always limits more than what is done to the audio, so the two never mix. */
+private fun subtitleText(places: List<PathPlace>, s: Strings): String {
+    val names = places.map { s.get(placeText(it)) }.ifEmpty { listOf(s.get(R.string.audio_place_dac)) }
+    val lossy = places.any { it == PathPlace.SOURCE || it == PathPlace.DELIVERY }
+    return s.get(
+        if (lossy) R.string.audio_limited_by else R.string.audio_handled_by,
+        names.reduce { first, second -> s.get(R.string.audio_two_places, first, second) },
+    )
+}
+
+@StringRes
+private fun placeText(place: PathPlace): Int = when (place) {
+    PathPlace.SOURCE -> R.string.audio_place_source
+    PathPlace.SERVER -> R.string.audio_stage_server
+    PathPlace.DELIVERY -> R.string.audio_place_delivery
+    PathPlace.DEVICE -> R.string.audio_place_device
 }
 
 private fun qualityClass(quality: AudioQuality, s: Strings): QualityClass? = when {

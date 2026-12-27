@@ -184,6 +184,9 @@ class MaSession(
     private val _accounts = MutableStateFlow(emptyList<Account>())
     val accounts: StateFlow<List<Account>> = _accounts.asStateFlow()
 
+    /* Empty when no account is active. */
+    val accountId: String get() = accounts.value.firstOrNull { it.active }?.id.orEmpty()
+
     /* The signed-in session whose token is authenticated on every new connection. After `start`,
        state is published under `lock` and only while the publisher's session is still this one,
        so a sign-out or rejection is never overwritten by an `auth` reply already in flight. */

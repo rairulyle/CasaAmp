@@ -15,7 +15,7 @@ class ItemActionsTest {
         addToQueue = { done += "queue" },
         playTrack = {},
         openPage = { done += "open" },
-        sortReleases = {},
+        sort = { _, _ -> },
         retry = {},
         track = TrackActions({}, {}, {}),
     )

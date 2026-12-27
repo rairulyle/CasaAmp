@@ -1,0 +1,88 @@
+package com.skullpluggery.casaamp.core.prefs
+
+import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.library.SortOrder
+import com.skullpluggery.casaamp.core.library.SortSection
+import com.skullpluggery.casaamp.core.session.Account
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+
+private const val ADDRESS = "https://music.example.com"
+private const val DEVICE_SORT = "album_sort"
+
+private fun account(username: String, active: Boolean = false, id: String = "srv/$username") =
+    Account(id, ADDRESS, username, displayName = null, avatarUrl = null, signedIn = true, active = active)
+
+private val releaseSections = listOf(SortSection.ARTIST_ALBUMS, SortSection.ARTIST_EPS, SortSection.ARTIST_SINGLES)
+
+class AccountPreferencesTest {
+    private val settings = MapSettings()
+    private val preferences = AccountPreferences(settings)
+    private val demo = account("demo", active = true)
+    private val guest = account("guest")
+
+    private fun AccountPreferences.sort(account: Account, section: SortSection, order: SortOrder) = update(account.id) { it.withSort(section, order) }
+
+    @Test fun aNewAccountHasTheDefaults() = SortSection.entries.forEach { assertEquals(it.default, preferences.of(demo.id).sort(it)) }
+
+    @Test fun aSortBelongsToOneSectionOfOneAccountAndIsStored() {
+        preferences.sort(demo, SortSection.LIBRARY_ALBUMS, SortOrder.NEWEST_FIRST)
+        val again = AccountPreferences(settings)
+        assertEquals(SortOrder.NEWEST_FIRST, again.of(demo.id).sort(SortSection.LIBRARY_ALBUMS))
+        assertEquals(SortOrder.NAME_A_TO_Z, again.of(demo.id).sort(SortSection.LIBRARY_ARTISTS))
+        assertEquals(SortOrder.NAME_A_TO_Z, again.of(guest.id).sort(SortSection.LIBRARY_ALBUMS))
+    }
+
+    @Test fun choosingTheDefaultKeepsNothing() {
+        preferences.sort(demo, SortSection.LIBRARY_ALBUMS, SortOrder.NEWEST_FIRST)
+        preferences.sort(demo, SortSection.LIBRARY_ALBUMS, SortOrder.NAME_A_TO_Z)
+        assertEquals(AccountChoices(), preferences.of(demo.id))
+    }
+
+    @Test fun choicesSurviveASwitchAndLeaveWithTheirAccount() {
+        preferences.sort(demo, SortSection.LIBRARY_ALBUMS, SortOrder.NEWEST_FIRST)
+        preferences.sort(guest, SortSection.LIBRARY_ALBUMS, SortOrder.MOST_PLAYED)
+        preferences.accountsChanged(listOf(demo.copy(active = false), guest.copy(active = true)))
+        assertEquals(SortOrder.NEWEST_FIRST, preferences.of(demo.id).sort(SortSection.LIBRARY_ALBUMS))
+
+        preferences.accountsChanged(listOf(guest))
+        val again = AccountPreferences(settings)
+        assertEquals(AccountChoices(), again.of(demo.id))
+        assertEquals(SortOrder.MOST_PLAYED, again.of(guest.id).sort(SortSection.LIBRARY_ALBUMS))
+    }
+
+    @Test fun anAccountWhoseServerIdBecomesKnownKeepsItsChoices() {
+        val byAddress = account("demo", active = true, id = "$ADDRESS/demo")
+        preferences.sort(byAddress, SortSection.LIBRARY_ALBUMS, SortOrder.NEWEST_FIRST)
+        preferences.accountsChanged(listOf(demo))
+        assertEquals(SortOrder.NEWEST_FIRST, preferences.of(demo.id).sort(SortSection.LIBRARY_ALBUMS))
+        assertEquals(AccountChoices(), preferences.of(byAddress.id))
+    }
+
+    @Test fun theDevicesReleaseSortGoesToTheActiveAccountOnce() {
+        settings.putString(DEVICE_SORT, "name_z_to_a")
+        preferences.accountsChanged(listOf(demo, guest))
+        assertEquals(List(3) { SortOrder.NAME_Z_TO_A }, releaseSections.map(preferences.of(demo.id)::sort))
+        assertEquals(AccountChoices(), preferences.of(guest.id))
+        assertFalse(settings.hasKey(DEVICE_SORT))
+
+        preferences.sort(demo, SortSection.ARTIST_ALBUMS, SortOrder.OLDEST_FIRST)
+        preferences.accountsChanged(listOf(demo, guest))
+        assertEquals(SortOrder.OLDEST_FIRST, preferences.of(demo.id).sort(SortSection.ARTIST_ALBUMS))
+    }
+
+    @Test fun theDevicesReleaseSortWaitsForAnActiveAccount() {
+        settings.putString(DEVICE_SORT, "by_mood")
+        preferences.accountsChanged(listOf(guest))
+        assertEquals("by_mood", settings.getStringOrNull(DEVICE_SORT))
+        preferences.accountsChanged(listOf(demo, guest))
+        assertEquals(SortOrder.NEWEST_FIRST, preferences.of(demo.id).sort(SortSection.ARTIST_ALBUMS))
+        assertFalse(settings.hasKey(DEVICE_SORT))
+    }
+
+    @Test fun aStoredTextThatCannotBeReadGivesTheDefaults() {
+        settings.putString("account_choices", "not json")
+        assertEquals(AccountChoices(), AccountPreferences(settings).of(demo.id))
+    }
+}

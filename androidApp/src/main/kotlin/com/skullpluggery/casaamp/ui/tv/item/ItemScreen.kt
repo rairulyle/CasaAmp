@@ -43,10 +43,12 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
-import com.skullpluggery.casaamp.core.library.AlbumSort
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.ReleaseSection
+import com.skullpluggery.casaamp.core.library.SortChoice
+import com.skullpluggery.casaamp.core.library.SortOrder
+import com.skullpluggery.casaamp.core.library.SortSection
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.releaseSourceOf
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -67,6 +69,7 @@ import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
+import com.skullpluggery.casaamp.ui.common.SortControl
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
 import com.skullpluggery.casaamp.ui.common.TrackActions
@@ -128,7 +131,7 @@ data class ItemActions(
     val addToQueue: () -> Unit,
     val playTrack: (MediaItem) -> Unit,
     val openPage: (MediaItem) -> Unit,
-    val sortReleases: (AlbumSort) -> Unit,
+    val sort: (SortSection, SortOrder) -> Unit,
     val retry: () -> Unit,
     val track: TrackActions,
 )
@@ -160,10 +163,10 @@ fun ItemScreen(
     header: MediaItem,
     tracks: Loadable<List<MediaItem>>,
     releases: Loadable<List<ReleaseSection>>,
-    albumSort: AlbumSort,
     baseUrl: String,
     actions: ItemActions,
     tracksKind: ArtistTracksKind? = null,
+    tracksSort: SortChoice? = null,
 ) {
     val memory = rememberFocusMemory()
     val playFocus = remember { FocusRequester() }
@@ -173,7 +176,18 @@ fun ItemScreen(
     val restoreKey = memory.savedKey { it != HEADER_KEY && (it != ARTIST_KEY || header.artistPage != null) }
     val remembered = { key: String -> memory.child(key, restoreKey) }
     val isArtist = header.mediaType == MediaType.ARTIST
-    var sortOpen by remember { mutableStateOf(false) }
+    var openSort by remember { mutableStateOf<SortSection?>(null) }
+    /* Its focus group spans the rest of the title row: focus search weighs a candidate's distance from the middle, and
+       a narrow pill lost to the full-width cards below it on Down from a track row. */
+    val sortControl: @Composable (SortChoice) -> Unit = { sort ->
+        SortControl(
+            sort = sort,
+            onChoose = { actions.sort(sort.section, it) },
+            open = openSort == sort.section,
+            onOpenChange = { open -> if (open) openSort = sort.section else if (openSort == sort.section) openSort = null },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
     val scope = rememberCoroutineScope()
     val retry = {
         playBlock.start()
@@ -210,7 +224,9 @@ fun ItemScreen(
                 )
             }
             artistTracksTitleOf(tracksKind, tracks)?.takeIf { isArtist }?.let { title ->
-                item(key = TRACKS_TITLE_KEY, contentType = TRACKS_TITLE_KEY) { SectionTitle(stringResource(title)) }
+                item(key = TRACKS_TITLE_KEY, contentType = TRACKS_TITLE_KEY) {
+                    SectionTitle(stringResource(title), action = tracksSort?.let { { sortControl(it) } })
+                }
             }
             tracksSection(
                 header = header,
@@ -232,16 +248,7 @@ fun ItemScreen(
                         memory.opened(releasesKey(kind))
                         actions.openPage(album)
                     },
-                    albumSort = albumSort,
-                    sort = { modifier ->
-                        ReleaseSort(
-                            current = albumSort,
-                            onChoose = actions.sortReleases,
-                            open = sortOpen,
-                            onOpenChange = { sortOpen = it },
-                            modifier = modifier,
-                        )
-                    },
+                    sortControl = sortControl,
                     onRetry = retry,
                     sectionModifier = remembered,
                 )
@@ -250,13 +257,11 @@ fun ItemScreen(
     }
 }
 
-/* One order for every release section, so its control sits on the first one shown. */
 private fun LazyListScope.releasesSections(
     releases: Loadable<List<ReleaseSection>>,
     baseUrl: String,
     onAlbum: (ReleaseKind, MediaItem) -> Unit,
-    albumSort: AlbumSort,
-    sort: @Composable (Modifier) -> Unit,
+    sortControl: @Composable (SortChoice) -> Unit,
     onRetry: () -> Unit,
     sectionModifier: (String) -> Modifier,
 ) {
@@ -270,7 +275,7 @@ private fun LazyListScope.releasesSections(
                 SectionMessage(stringResource(R.string.item_albums_failed), modifier = inFrame, onRetry = onRetry)
             }
         }
-        is Loadable.Ready -> releases.value.forEachIndexed { index, section ->
+        is Loadable.Ready -> releases.value.forEach { section ->
             val key = releasesKey(section.kind)
             item(key = key, contentType = "shelf") {
                 val resources = LocalResources.current
@@ -282,14 +287,8 @@ private fun LazyListScope.releasesSections(
                     onItem = { onAlbum(section.kind, it) },
                     secondLine = { release -> releaseCardLine(release, resources::getString) },
                     source = { release -> releaseSourceOf(release, providers) },
-                    order = albumSort.key,
-                    /* Its focus group spans the rest of the title row: focus search weighs a candidate's distance from
-                       the middle, and a narrow pill lost to the full-width cards below it on Down from a track row. */
-                    titleAction = if (index == 0) {
-                        { sort(Modifier.fillMaxWidth()) }
-                    } else {
-                        null
-                    },
+                    order = section.sort.order.key,
+                    titleAction = { sortControl(section.sort) },
                     modifier = Modifier.padding(top = CasaSpace.medium),
                     /* The page's memory restores into the cards, never the sort control above them. */
                     rowModifier = sectionModifier(key),
@@ -405,13 +404,15 @@ private fun Header(
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = CasaType.rowTitle,
-        color = CasaTheme.colors.text,
+private fun SectionTitle(text: String, action: (@Composable () -> Unit)? = null) {
+    Row(
         modifier = inFrame.padding(start = CasaSpace.control, end = CasaSpace.control, top = CasaSpace.medium),
-    )
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = text, style = CasaType.rowTitle, color = CasaTheme.colors.text)
+        action?.invoke()
+    }
 }
 
 @Composable
@@ -435,7 +436,7 @@ private fun SectionMessage(text: String, modifier: Modifier = Modifier, onRetry:
     }
 }
 
-private val previewActions = ItemActions({}, {}, {}, {}, {}, {}, {}, previewTrackActions)
+private val previewActions = ItemActions({}, {}, {}, {}, {}, { _, _ -> }, {}, previewTrackActions)
 
 private val previewAlbum = previewItem(MediaType.ALBUM, "Quiet Hours", "The Example Band", year = 1983)
 
@@ -444,10 +445,11 @@ private fun ItemPreview(
     header: MediaItem,
     tracks: Loadable<List<MediaItem>>,
     releases: Loadable<List<ReleaseSection>> = Loadable.Ready(emptyList()),
+    tracksKind: ArtistTracksKind? = null,
 ) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            ItemScreen(header = header, tracks = tracks, releases = releases, albumSort = AlbumSort.default, baseUrl = "", actions = previewActions)
+            ItemScreen(header = header, tracks = tracks, releases = releases, baseUrl = "", actions = previewActions, tracksKind = tracksKind, tracksSort = tracksKind?.let { SortChoice(it.sorts, it.sorts.default) })
         }
     }
 }
@@ -473,6 +475,7 @@ private fun ItemArtistPreview() = ItemPreview(
             ReleaseSection(ReleaseKind.SINGLE, listOf(previewItem(MediaType.ALBUM, "One Bright Thing", "The Example Band", year = 1986))),
         ),
     ),
+    ArtistTracksKind.POPULAR,
 )
 
 @Preview(device = "id:tv_1080p")

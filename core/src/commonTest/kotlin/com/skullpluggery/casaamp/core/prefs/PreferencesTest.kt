@@ -1,7 +1,6 @@
 package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.MapSettings
-import com.skullpluggery.casaamp.core.library.AlbumSort
 import com.skullpluggery.casaamp.core.statistics.StatsPeriod
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.test.Test
@@ -88,13 +87,5 @@ class PreferencesTest {
         assertEquals(false, preferences.showNowPlayingWhenIdle.value)
         assertEquals(false, settings.getBooleanOrNull("now_playing_when_idle"))
         assertEquals(false, Preferences(settings).showNowPlayingWhenIdle.value)
-    }
-
-    @Test fun theChoiceIsStoredAndShared() {
-        val first = Preferences(settings)
-        first.setAlbumSort(AlbumSort.NAME_Z_TO_A)
-        assertEquals(AlbumSort.NAME_Z_TO_A, first.albumSort.value)
-        assertEquals("name_z_to_a", settings.getStringOrNull("album_sort"))
-        assertEquals(AlbumSort.NAME_Z_TO_A, Preferences(settings).albumSort.value)
     }
 }

@@ -34,7 +34,8 @@ fun dislikeIcon(disliked: Boolean): ImageVector = if (disliked) Icons.Rounded.He
 /* How a like button that stands alone looks: with no button for the dislike beside it, it shows that one too. */
 class LikeMark(val icon: ImageVector, @StringRes val label: Int, val liked: Boolean)
 
-fun KnownLikes.markOf(item: MediaItem): LikeMark {
-    val liked = isLiked(item)
-    return if (isDisliked(item)) LikeMark(dislikeIcon(true), R.string.action_disliked, liked) else LikeMark(likeIcon(liked), likeLabel(liked), liked)
+/* An item that is not known is not liked. */
+fun KnownLikes.markOf(item: MediaItem?): LikeMark {
+    val liked = item != null && isLiked(item)
+    return if (item != null && isDisliked(item)) LikeMark(dislikeIcon(true), R.string.action_disliked, liked) else LikeMark(likeIcon(liked), likeLabel(liked), liked)
 }

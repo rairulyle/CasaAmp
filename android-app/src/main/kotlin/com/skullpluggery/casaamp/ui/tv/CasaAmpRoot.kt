@@ -847,13 +847,13 @@ private fun NowPlayingRoute(
             cycleRepeat = { playback.act { cycleRepeat() } },
             cycleSleepTimer = { playback.act { cycleSleepTimer() } },
             openPage = { openOrPlay(it, playback, onNavigate) },
-            toggleLike = playback::toggleLike,
+            toggleLike = playback::togglePlayingLike,
             playlists = playback.playlists,
             browse = { onNavigate(Destination.Home) },
         )
     }
-    val playingItem = nowPlaying?.playingItem
-    playingItem?.let { RefreshLike(it, playback::refreshLike) }
+    val like by playback.playingLike.collectAsStateWithLifecycle()
+    like?.item?.let { RefreshLike(it, playback::refreshLike) }
     val position = remember(playback) { playback::position }
     val look by preferences.nowPlayingLook.collectAsStateWithLifecycle()
     val toggleLyrics = remember(preferences) { { preferences.setShowLyrics(!preferences.showLyrics.value) } }
@@ -867,6 +867,7 @@ private fun NowPlayingRoute(
         position = position,
         lyrics = lyricsShown,
         sleepTimer = sleepTimer,
+        like = like,
         actions = actions,
         panelOpen = panelOpen,
         onOpenQueue = onOpenQueue,

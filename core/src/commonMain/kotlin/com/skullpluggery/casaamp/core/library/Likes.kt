@@ -59,6 +59,9 @@ sealed interface LikeOutcome {
 
     /** Nothing was sent: this server would tell `service` that the item is disliked. */
     data class WouldDislike(val service: String) : LikeOutcome
+
+    /** The song of a radio station was not found, so the station is liked. */
+    data object LikedStation : LikeOutcome
 }
 
 /* `favorite` true is a like and false a dislike, to be set or, not `on`, taken back. */
@@ -99,6 +102,9 @@ class Likes(private val client: MaClient, session: MaSession, scope: CoroutineSc
         val fresh = nothingKnown()
         _known.update { (if (it.connection == fresh.connection) it else fresh).what() }
     }
+
+    /** Leaves an item that is already liked as it is. */
+    suspend fun like(item: MediaItem): LikeOutcome = change(item) { Wish(true, on = true) }
 
     suspend fun toggle(item: MediaItem): LikeOutcome = change(item) { before -> Wish(true, on = before != Wish(true, on = true)) }
 

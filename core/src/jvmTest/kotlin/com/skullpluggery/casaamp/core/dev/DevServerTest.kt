@@ -31,6 +31,7 @@ import com.skullpluggery.casaamp.core.library.TrackRows
 import com.skullpluggery.casaamp.core.library.trackVersionLine
 import com.skullpluggery.casaamp.core.library.LikeOutcome
 import com.skullpluggery.casaamp.core.library.Likes
+import com.skullpluggery.casaamp.core.library.itemOrNull
 import com.skullpluggery.casaamp.core.library.POPULAR_TRACK_LIMIT
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.library.ReleaseKind
@@ -1488,6 +1489,24 @@ class DevServerTest {
         }
         assertEquals(14, errorCodeOf { client.call("player_queues/play_media", notAUri) })
         assertEquals(2, errorCodeOf { speaker.playMedia(listOf("library://album/99999"), PlayOption.PLAY) })
+    }
+
+    @Test
+    fun theSongAStationPlaysCanBeLiked() = devTest {
+        signIn()
+        withServer(DevServer(0, serverVersion = "2.11.1")) { other ->
+            suspend fun songOf(station: Int, libraryOnly: Boolean): MediaItem? {
+                other.call("player_queues/play_media", buildJsonObject { put("queue_id", DevWorld.LIVING_ROOM); put("media", "library://radio/$station"); put("option", "replace") })
+                return other.itemOrNull("players/currently_playing_track", buildJsonObject { put("player_id", DevWorld.LIVING_ROOM); put("library_only", libraryOnly) })
+            }
+            assertEquals("library", songOf(1, libraryOnly = true)?.provider)
+            assertNull(songOf(2, libraryOnly = true))
+            val onSpotify = songOf(2, libraryOnly = false)!!
+            other.call("music/favorites/set_item", buildJsonObject { put("item", onSpotify.uri); put("favorite", true) })
+            assertEquals(true, songOf(2, libraryOnly = true)?.favorite)
+            assertNull(songOf(3, libraryOnly = false))
+            assertNull(songOf(4, libraryOnly = false))
+        }
     }
 
     @Test

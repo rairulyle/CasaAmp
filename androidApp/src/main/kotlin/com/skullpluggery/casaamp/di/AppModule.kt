@@ -211,7 +211,8 @@ val appModule = module {
             },
         )
     }
-    single<ServerSource> { ServerDiscovery(androidContext()) }
+    single { ServerDiscovery(androidContext()) }
+    single<ServerSource> { get<ServerDiscovery>() }
     single(discoveryHttp) { discoveryHttpClient(OkHttp) }
     viewModel {
         val http = get<HttpClient>(discoveryHttp)

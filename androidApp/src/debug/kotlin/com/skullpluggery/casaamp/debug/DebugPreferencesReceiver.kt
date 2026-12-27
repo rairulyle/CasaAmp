@@ -26,7 +26,7 @@ class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
         if (intent.hasExtra("now_playing_when_idle")) preferences.setShowNowPlayingWhenIdle(intent.getBooleanExtra("now_playing_when_idle", true))
         if (intent.hasExtra("dev_servers")) {
             val announce = intent.getBooleanExtra("dev_servers", false)
-            loadKoinModules(module { single<ServerSource> { if (announce) DevServersSource() else ServerDiscovery(context.applicationContext) } })
+            loadKoinModules(module { single<ServerSource> { if (announce) DevServersSource() else get<ServerDiscovery>() } })
         }
         /* The dev server has no Sendspin, so this device is never one of its speakers: naming one of its speakers
            as this device shows this device's audio path stages with the emulator's own output. */

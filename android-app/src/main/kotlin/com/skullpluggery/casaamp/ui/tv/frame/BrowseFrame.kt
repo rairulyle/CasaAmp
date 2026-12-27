@@ -79,7 +79,8 @@ fun BrowseFrame(
         }
     }
     val windowFocused = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(awaitingContent, windowFocused) {
+    LaunchedEffect(awaitingContent, windowFocused, touch) {
+        if (touch) awaitingContent = false
         if (!awaitingContent || !windowFocused) return@LaunchedEffect
         val presses = frame.keyPresses
         withTimeoutOrNull(CONTENT_FOCUS_GIVE_UP_MILLIS) {
@@ -113,7 +114,7 @@ fun BrowseFrame(
                 .padding(top = frame.barHeight, start = layout.edges.start, end = layout.edges.end)
                 .then(if (layout.television) Modifier else Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets(bottom = frame.bottomBarHeight))))
                 .onFocusChanged {
-                    if (pushedOut(lostFocus = contentFocused && !it.hasFocus, byKey = frame.movingByKey, toBar = toBar, onTop = onTop())) awaitingContent = true
+                    if (pushedOut(lostFocus = contentFocused && !it.hasFocus, byKey = frame.movingByKey, toBar = toBar, onTop = onTop(), touch = touch)) awaitingContent = true
                     if (it.hasFocus) {
                         awaitingContent = false
                         toBar = false

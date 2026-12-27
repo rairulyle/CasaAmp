@@ -21,7 +21,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -93,6 +92,7 @@ import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
+import com.skullpluggery.casaamp.ui.common.PointerUse
 import com.skullpluggery.casaamp.ui.common.ProvideWindowLayout
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
@@ -185,7 +185,7 @@ fun CasaAmpRoot() {
     val artUrl = artworkInView(top, colours, playingArt).takeUnless { signedOut }
     CasaTheme(spec = Themes.dynamic, artUrl = artUrl, reduceEffects = reduceEffects) {
         CasaAmpTheme {
-            ProvideWindowLayout {
+            PointerUse { ProvideWindowLayout {
                 // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.
                 Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
                     /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
@@ -199,7 +199,7 @@ fun CasaAmpRoot() {
                         else -> AccountsRoute(accounts, onClose = {})
                     }
                 }
-            }
+            } }
         }
     }
 }
@@ -268,7 +268,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val preferences = koinInject<Preferences>()
     val frame = remember { FrameState() }
     val idle = remember { IdleWatch() }
-    var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
+    var panel by remember { mutableStateOf<Panel?>(null) }
     var returnFocus by remember { mutableStateOf(emptyList<FocusRequester>()) }
     val openPanel = { opened: Panel, targets: List<FocusRequester> ->
         returnFocus = targets

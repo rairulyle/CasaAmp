@@ -57,7 +57,6 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 val ExpandableRowHeight = 64.dp
 private val actionSize = 40.dp
 private val actionIconSize = 20.dp
-private val touchSize = 48.dp
 private val openerIconSize = 24.dp
 
 class RowAction(
@@ -92,7 +91,7 @@ fun ExpandableRow(
     if (expanded) BackHandler { if (touch) onExpandedChange(false) else rowFocus.requestFocus() }
     var menuOpen by remember { mutableStateOf(false) }
     val more = { if (menu == null) onExpandedChange(!expanded) else menuOpen = true }
-    val opener = RowOpener(expanded, inPlace = menu == null, open = more).takeIf { touch && canExpand }
+    val opener = RowOpener(expanded, inPlace = menu == null, open = more).takeIf { showsPointerControls() && canExpand }
     Column(
         modifier = modifier
             .background(if (expanded) CasaTheme.colors.fill else Color.Transparent, CasaTheme.shapes.card)
@@ -129,7 +128,7 @@ fun ExpandableRow(
 
 private class RowOpener(val expanded: Boolean, val inPlace: Boolean, val open: () -> Unit)
 
-/* What a finger opens the row's actions with; null with keys, and on a row without any. */
+/* What a finger opens the row's actions with; null after a key, and on a row without any. */
 private val LocalRowOpener = compositionLocalOf<RowOpener?> { null }
 
 /* Says under focus that Right opens the row's actions. Its room is kept either way, so nothing beside it moves. By touch
@@ -145,7 +144,7 @@ fun RowChevron(visible: Boolean) {
             modifier = Modifier.size(actionIconSize).alpha(if (visible) 1f else 0f),
         )
     } else {
-        Box(modifier = Modifier.size(touchSize).clickable(role = Role.Button, onClick = opener.open), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(TouchTarget).clickable(role = Role.Button, onClick = opener.open), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = when {
                     opener.expanded -> Icons.Rounded.ExpandLess

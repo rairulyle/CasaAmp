@@ -4,6 +4,8 @@ import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 
 private val album = Destination.Item(MediaType.ALBUM, "21", "library", "Quiet Hours", "library://album/21", null)
 
@@ -109,5 +111,10 @@ class FrameFocusTest {
             }
             assertEquals(BackAction.GoBack, backAction(Destination.Settings, onBar = false, scrolled = scrolled, touch = true))
         }
+    }
+
+    @Test fun byTouchFocusThatLeavesATextFieldIsNotTakenBack() {
+        assertTrue(pushedOut(lostFocus = true, byKey = false, toBar = false, onTop = true, touch = false))
+        assertFalse(pushedOut(lostFocus = true, byKey = false, toBar = false, onTop = true, touch = true))
     }
 }

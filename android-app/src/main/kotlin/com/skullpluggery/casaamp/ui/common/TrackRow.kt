@@ -78,7 +78,12 @@ fun TrackRow(
         rowFocus = rowFocus,
         firstActionFocus = firstActionFocus,
         modifier = modifier.reportsFocus(track, showsQuality = true),
-        menu = { close -> ItemMenu(track, actions, close) },
+        menu = { close ->
+            ItemMenu(track, actions) {
+                playBlock.start()
+                close()
+            }
+        },
         actions = {
             RefreshLike(track, actions.refreshLike)
             RowActions(

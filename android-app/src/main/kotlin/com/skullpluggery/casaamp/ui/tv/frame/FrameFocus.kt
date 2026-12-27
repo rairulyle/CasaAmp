@@ -65,8 +65,9 @@ enum class ContentEntry { FirstRow, Remembered }
 fun contentEntry(afterJumpToTop: Boolean): ContentEntry = if (afterJumpToTop) ContentEntry.FirstRow else ContentEntry.Remembered
 
 /* Focus left the content without a key and not for the bar: what was focused was replaced. Only the screen
-   in front takes it back; one being left (a card opened, now playing opened) must not pull focus to itself. */
-fun pushedOut(lostFocus: Boolean, byKey: Boolean, toBar: Boolean, onTop: Boolean): Boolean = lostFocus && !byKey && !toBar && onTop
+   in front takes it back; one being left (a card opened, now playing opened) must not pull focus to itself. By touch only a
+   text field would take it, and open its keyboard again. */
+fun pushedOut(lostFocus: Boolean, byKey: Boolean, toBar: Boolean, onTop: Boolean, touch: Boolean = false): Boolean = lostFocus && !byKey && !toBar && onTop && !touch
 
 enum class BackAction {
     /* Scroll the content to its top quickly and put focus on the bar's current destination. */

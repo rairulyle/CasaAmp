@@ -107,7 +107,6 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.launch
 
-
 private val likeButtonSize = 40.dp
 private val likeIconSize = 20.dp
 

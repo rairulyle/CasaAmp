@@ -187,6 +187,21 @@ class ConnectViewModelTest {
         assertEquals(true, setup.viewModel.otherDevice.value.visible)
     }
 
+    @Test fun theBlockKeepsItsPlaceWhileAChangedAddressIsChecked() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        val shown = mutableListOf<Boolean>()
+        backgroundScope.launch { setup.viewModel.otherDevice.collect { shown += it.visible } }
+        Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com:8095") }
+        runCurrent()
+        assertEquals(false, portal.open)
+        advanceTimeBy(1_000); runCurrent()
+        assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value.state)
+        assertEquals(true, shown.all { it })
+        Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("") }
+        runCurrent()
+        assertEquals(false, setup.viewModel.otherDevice.value.visible)
+    }
+
     private fun TestScope.assertBackedOut(setup: Setup) {
         assertEquals(ConnectViewModel.UiState(), setup.viewModel.ui.value)
         advanceTimeBy(60_000); runCurrent()

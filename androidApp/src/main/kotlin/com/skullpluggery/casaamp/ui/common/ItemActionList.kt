@@ -1,0 +1,131 @@
+package com.skullpluggery.casaamp.ui.common
+
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Icon
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.library.albumPage
+import com.skullpluggery.casaamp.core.library.artistPage
+import com.skullpluggery.casaamp.core.library.canBeLiked
+import com.skullpluggery.casaamp.core.library.isSameItemAs
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.playback.hasEndlessMix
+import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+
+/* What can be done with an item besides opening or playing it. `page` is the item whose page it is listed on: it is not
+   offered to open that again. */
+class MediaActions(
+    val playNext: (MediaItem) -> Unit,
+    val addToQueue: (MediaItem) -> Unit,
+    val shuffle: (MediaItem) -> Unit,
+    val startMix: (MediaItem) -> Unit,
+    val openPage: (MediaItem) -> Unit,
+    val toggleLike: (MediaItem) -> Unit,
+    val refreshLike: suspend (MediaItem) -> Unit,
+    val playlists: PlaylistChoice,
+    val page: MediaItem? = null,
+)
+
+/* For the menu of any card on the screen; null where cards have none. */
+val LocalCardActions = compositionLocalOf<MediaActions?> { null }
+
+internal fun playNextAction(onClick: () -> Unit) = RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.action_play_next, onClick)
+
+internal fun addToQueueAction(onClick: () -> Unit) = RowAction(Icons.AutoMirrored.Rounded.PlaylistAdd, R.string.action_add_to_queue, onClick)
+
+internal fun shuffleAction(onClick: () -> Unit) = RowAction(Icons.Rounded.Shuffle, R.string.action_shuffle, onClick)
+
+internal fun mixAction(onClick: () -> Unit) = RowAction(Icons.Rounded.AllInclusive, R.string.action_endless_mix, onClick)
+
+private fun likeAction(liked: Boolean, onClick: () -> Unit) = RowAction(likeIcon(liked), likeLabel(liked), onClick, staysOpen = true)
+
+private fun addToPlaylistAction(track: MediaItem, playlists: PlaylistChoice) = RowAction(
+    icon = Icons.Rounded.LibraryAdd,
+    label = R.string.action_add_to_playlist,
+    menu = { close ->
+        PlaylistMenu(playlists) {
+            close()
+            playlists.add(track, it)
+        }
+    },
+)
+
+internal fun pageActions(track: MediaItem, page: MediaItem?, open: (MediaItem) -> Unit): List<RowAction> = listOfNotNull(
+    track.albumPage?.takeUnless { page?.mediaType == MediaType.ALBUM }
+        ?.let { RowAction(Icons.Rounded.Album, R.string.action_go_to_album, onClick = { open(it) }) },
+    track.artistPage?.takeUnless { page?.isSameItemAs(it) == true }
+        ?.let { RowAction(Icons.Rounded.Person, R.string.action_go_to_artist, onClick = { open(it) }) },
+)
+
+/* In a track's row and in a card's menu. `act` runs what plays or queues, `open` what leaves the page. */
+internal fun actionsFor(
+    item: MediaItem,
+    liked: Boolean,
+    actions: MediaActions,
+    act: ((MediaItem) -> Unit) -> () -> Unit = { action -> { action(item) } },
+    open: (MediaItem) -> Unit = actions.openPage,
+): List<RowAction> {
+    val isTrack = item.mediaType == MediaType.TRACK
+    val queues = isTrack || item.mediaType in setOf(MediaType.ALBUM, MediaType.ARTIST, MediaType.PLAYLIST)
+    return listOfNotNull(
+        playNextAction(act(actions.playNext)).takeIf { queues },
+        addToQueueAction(act(actions.addToQueue)).takeIf { queues },
+        shuffleAction(act(actions.shuffle)).takeIf { queues && !isTrack },
+    ) + (if (isTrack) pageActions(item, actions.page, open) else emptyList()) + listOfNotNull(
+        mixAction(act(actions.startMix)).takeIf { hasEndlessMix(item.mediaType) },
+        likeAction(liked) { actions.toggleLike(item) }.takeIf { item.canBeLiked },
+        addToPlaylistAction(item, actions.playlists).takeIf { isTrack && item.canBeLiked },
+    )
+}
+
+private val menuIconSize = 18.dp
+
+/* Goes in an anchored menu. An action with a menu of its own shows it in place of this one. */
+@Composable
+internal fun ColumnScope.ItemMenu(item: MediaItem, actions: MediaActions, close: () -> Unit) {
+    var nested by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    nested?.let { return it() }
+    val firstFocus = remember { FocusRequester() }
+    /* A card can stand for an item without saying whether it is liked. */
+    LaunchedEffect(item.uri) { actions.refreshLike(item) }
+    InitialFocusEffect { firstFocus.tryRequestFocus() }
+    actionsFor(item, LocalLikes.current.isLiked(item), actions).forEachIndexed { index, action ->
+        val menu = action.menu
+        MenuRow(
+            text = stringResource(action.label),
+            onClick = {
+                when {
+                    menu != null -> nested = { menu(close) }
+                    else -> {
+                        if (!action.staysOpen) close()
+                        action.onClick()
+                    }
+                }
+            },
+            modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+            icon = { Icon(imageVector = action.icon, contentDescription = null, modifier = Modifier.size(menuIconSize)) },
+        )
+    }
+}

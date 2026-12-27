@@ -57,6 +57,7 @@ class RowAction(
     val onClick: () -> Unit = {},
     val enabled: Boolean = true,
     val menu: MenuContent? = null,
+    val staysOpen: Boolean = false,
 )
 
 /* A list row whose actions open below it on Right. Focus going back to the row, leaving the row, or

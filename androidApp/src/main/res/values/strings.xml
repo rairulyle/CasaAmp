@@ -123,6 +123,7 @@
     <string name="repeat_all">Repeat all</string>
     <string name="repeat_one">Repeat one</string>
     <string name="playback_failed">That didn\'t work. The speaker may be unavailable.</string>
+    <string name="playback_not_allowed">This account can\'t control playback.</string>
     <string name="playback_not_connected">Not connected. Reconnecting…</string>
     <plurals name="queue_count">
         <item quantity="one">%d item</item>

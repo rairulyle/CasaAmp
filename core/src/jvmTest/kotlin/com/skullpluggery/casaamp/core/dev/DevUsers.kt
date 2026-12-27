@@ -15,10 +15,14 @@ const val DEV_USERNAME = "demo"
 const val DEV_PASSWORD = "demo"
 const val DEV_GUEST_USERNAME = "guest"
 const val DEV_GUEST_PASSWORD = "guest"
+const val DEV_VISITOR_USERNAME = "visitor"
+const val DEV_VISITOR_PASSWORD = "visitor"
 
 internal val GUEST_AVATAR_ID = "a7".repeat(32)
 
 private val playerCommands = setOf("players/all", "player_queues/all")
+private val playerReads = playerCommands + "player_queues/items"
+private const val GUEST_ROLE = "guest"
 
 /* `players` is the server's `player_filter`: the speakers the user may see, empty for all. */
 internal class DevUser(
@@ -35,6 +39,10 @@ internal class DevUser(
     fun newToken(prefix: String) = prefix + tokenMark + UUID.randomUUID()
 
     fun owns(token: String, prefix: String) = token.startsWith(prefix + tokenMark)
+
+    /* From 2.11 the server's guest role reads players and queues but controls neither. */
+    fun mayRun(command: String) =
+        role != GUEST_ROLE || command in playerReads || !(command.startsWith("players/") || command.startsWith("player_queues/"))
 
     fun sees(playerId: String?) = players.isEmpty() || playerId in players
 
@@ -70,5 +78,6 @@ internal val devUsers = listOf(
         tokenMark = "guest-",
         players = listOf(DevWorld.BEDROOM, DevWorld.KITCHEN),
     ),
+    DevUser(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD, displayName = "Wren Calloway", role = GUEST_ROLE, tokenMark = "visitor-"),
     DevUser(DEV_USERNAME, DEV_PASSWORD, displayName = "Demo Listener", role = "admin"),
 )

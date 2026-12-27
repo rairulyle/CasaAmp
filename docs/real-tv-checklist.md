@@ -15,7 +15,7 @@ Use a **debug** build: release builds keep every log line out of logcat.
    - the API level: `adb shell getprop ro.build.version.sdk` (24-bit audio is used from 31, Android 12)
    - the commit you install: `git rev-parse --short HEAD`
 4. If CasaAmp was ever installed on this TV, uninstall it (`adb uninstall com.skullpluggery.casaamp`) so this session starts as a fresh install. If that old install had registered the TV in Music Assistant, its old player stays there: delete it in Music Assistant's player settings.
-5. Build and install: `./gradlew :androidApp:installDebug`. Do not uninstall, reinstall from scratch or clear the app's data again during the session: that gives the TV a new identity, leaves an orphan player in Music Assistant and repeats the pairing. (`installDebug` on top of an installed build keeps the app's data and identity; only step 7's 24-bit fallback needs it.)
+5. Build and install: `./gradlew :android-app:installDebug`. Do not uninstall, reinstall from scratch or clear the app's data again during the session: that gives the TV a new identity, leaves an orphan player in Music Assistant and repeats the pairing. (`installDebug` on top of an installed build keeps the app's data and identity; only step 7's 24-bit fallback needs it.)
 6. Know the TV's name: Settings, Device Preferences, About, Device name. The app uses it for the speaker the first time it runs.
 7. Have Music Assistant's own web UI open on a phone or computer, through the **same server address** the TV will use.
 
@@ -98,7 +98,7 @@ Do this before any Home press, with the music playing.
 3. Seek forward and back with the progress bar or the media keys. Expected: the line stays and keeps the same values.
 4. In Music Assistant's web UI, open this TV player's now-playing details. Expected with the matching On: PCM at 48 kHz and 16 bits on an output that runs at 48 kHz / 16-bit (FLAC at 16 bits on another 16-bit output), so the server made the one resample, as step 27.7 checks. With the matching Off (step 27.9): FLAC at 44.1 or 48 kHz, never a higher rate.
 5. Failure, line: no badge and no format while sound plays, or the line stays empty after a seek. A moment without it at a track change is normal.
-6. **If 24-bit audio is wrong** (noise or distortion on 24-bit albums only, while 16-bit albums play fine): force 16-bit for the rest of the session. In `androidApp/src/main/kotlin/com/skullpluggery/casaamp/playback/SpeakerConfig.kt`, change `HI_RES_MIN_SDK` from `31` to `99`, then run `./gradlew :androidApp:installDebug` (an update install: the app's data and the TV's identity are kept). Reopen the app and play again. Write down that you did. There is no setting for this: with "Match this device's audio output" on in Settings, a 16-bit output already gets 16-bit music.
+6. **If 24-bit audio is wrong** (noise or distortion on 24-bit albums only, while 16-bit albums play fine): force 16-bit for the rest of the session. In `android-app/src/main/kotlin/com/skullpluggery/casaamp/playback/SpeakerConfig.kt`, change `HI_RES_MIN_SDK` from `31` to `99`, then run `./gradlew :android-app:installDebug` (an update install: the app's data and the TV's identity are kept). Reopen the app and play again. Write down that you did. There is no setting for this: with "Match this device's audio output" on in Settings, a 16-bit output already gets 16-bit music.
 
 ## 9. A 44.1 kHz album then a 48 kHz one in one queue
 
@@ -295,8 +295,8 @@ This is the first build that sends PCM through your speakers. A format mismatch 
 
 The perf build is the release build (R8, shrunk, the libraries' baseline profiles) signed with the debug key and with the app's logs. It has the app's own id, so it installs over the owner's copy and keeps his sign-in, his library and his speaker's identity. On the TV no script presses a key: the owner moves through the app with his remote while `scripts/tv-frames.sh watch` only reads the frame statistics.
 
-1. Build it: `./gradlew :androidApp:assemblePerf`. Run the unit tests first; only a build whose tests pass goes on the TV.
-2. Install it over the owner's copy and compile it as Android does after its idle maintenance: `adb -s <tv serial> install -r androidApp/build/outputs/apk/perf/androidApp-perf.apk`, then `adb -s <tv serial> shell cmd package compile -m speed-profile -f com.skullpluggery.casaamp`. Never uninstall or clear the app's data: that signs the owner out and orphans his speaker.
+1. Build it: `./gradlew :android-app:assemblePerf`. Run the unit tests first; only a build whose tests pass goes on the TV.
+2. Install it over the owner's copy and compile it as Android does after its idle maintenance: `adb -s <tv serial> install -r android-app/build/outputs/apk/perf/android-app-perf.apk`, then `adb -s <tv serial> shell cmd package compile -m speed-profile -f com.skullpluggery.casaamp`. Never uninstall or clear the app's data: that signs the owner out and orphans his speaker.
 3. For each leg below, the computer runs `sh scripts/tv-frames.sh watch <tv serial> <seconds> <label> | tee -a tv-frames.txt` and says "go"; the owner does the leg with his remote until the seconds are up:
    - `home-moving` (20 s): Home, moving left and right along shelves and down and up between them.
    - `open-album` (10 s): opening an album from a shelf and waiting until its page has its artwork and tracks.

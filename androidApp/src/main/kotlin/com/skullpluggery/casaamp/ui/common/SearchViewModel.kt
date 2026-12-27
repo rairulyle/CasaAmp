@@ -96,8 +96,8 @@ class SearchViewModel(
 
     fun retry() = searchNow()
 
-    fun searchFor(recent: String) {
-        query.setTextAndPlaceCursorAtEnd(recent)
+    fun searchFor(text: String) {
+        query.setTextAndPlaceCursorAtEnd(text)
         searchNow()
     }
 

@@ -158,7 +158,7 @@ Debug builds and the perf build (not release builds) have a receiver that sets t
 adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es now_playing_look vinyl --ez reduce_effects false
 ```
 
-- `now_playing_look`: how now playing looks, `dynamic` or `vinyl` (`NowPlayingLook`, see `docs/theming.md`).
+- `now_playing_look`: how now playing looks, `cover` or `vinyl` (`NowPlayingLook`, see `docs/theming.md`).
 - `reduce_effects`: no motion: the lyrics and the title do not ease, the backdrop, the hero and the cover switch without a crossfade, and the tonearm moves at once.
 - `show_lyrics`: the lyrics on now playing, as the lyrics button sets them.
 - `open_now_playing_on_play` and `now_playing_when_idle` (both default true): the "Open now playing when music starts" and "Show now playing after a minute" rows in Settings.

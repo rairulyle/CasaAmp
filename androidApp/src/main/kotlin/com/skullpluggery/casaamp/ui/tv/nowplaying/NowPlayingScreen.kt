@@ -333,7 +333,7 @@ private fun TrackView.CoverLayout() {
     val detailsWidth = screenWidth * DETAILS_WIDTH_FRACTION
     Box(modifier = Modifier.fillMaxSize()) {
         NowPlayingArt(
-            look = NowPlayingLook.DYNAMIC,
+            look = NowPlayingLook.COVER,
             artUrl = track.artUrl(ArtSize.S1024),
             playing = track.isPlaying,
             centred = centred,
@@ -683,7 +683,7 @@ private val previewLyrics = Lyrics.Synced(
 private fun NowPlayingPreview(
     state: NowPlaying?,
     controlsVisible: Boolean,
-    look: NowPlayingLook = NowPlayingLook.DYNAMIC,
+    look: NowPlayingLook = NowPlayingLook.COVER,
     lyrics: Lyrics = previewLyrics,
 ) {
     CasaThemePreview(Themes.dynamic) {

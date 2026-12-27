@@ -1,10 +1,14 @@
 package com.skullpluggery.casaamp.core.theme
 
-/* How each part of the app presents itself, chosen apart in Settings. All of them share the one theme's colours and
-   shapes. */
-enum class HomeLook { DYNAMIC }
+/* The viewer's choices in Settings, each on its own: where the colours of the whole app come from, and how each part of
+   it is laid out. */
 
-/* DYNAMIC: the cover, melting into the backdrop. VINYL: a record on a turntable. */
-enum class NowPlayingLook { DYNAMIC, VINYL }
+/* DYNAMIC: the artwork in view. */
+enum class ColorSource { DYNAMIC }
 
-enum class LibraryLook { DYNAMIC }
+enum class HomeLook { STANDARD }
+
+/* COVER: the artwork, melting into the backdrop. VINYL: a record on a turntable. */
+enum class NowPlayingLook { COVER, VINYL }
+
+enum class LibraryLook { STANDARD }

@@ -1,26 +1,34 @@
 # Theming CasaAmp
 
-This guide describes how CasaAmp gets its appearance, for someone who has not read the code. There are two parts to it:
+This guide describes how CasaAmp gets its appearance, for someone who has not read the code. Settings, Appearance, Look holds four choices, each on its own:
 
-- **One theme for the whole app**: its colours, surfaces, backdrop and corner sizes. Today that is **Dynamic**, whose colours come from the artwork in view.
-- **A look for each part of the app**, chosen apart in Settings, Appearance, Look: Home, Now playing and Library. They all wear the one theme. Home and Library have one look, Dynamic; now playing has two, **Dynamic** (a large cover) and **Vinyl** (a record on a turntable).
+| Row | What it decides | Choices today |
+|---|---|---|
+| **Colours** | where the whole app's colours come from | Dynamic (the artwork in view) |
+| **Home** | how Home is laid out | Standard |
+| **Now playing** | how now playing is laid out | Cover (the artwork, large), Vinyl (a record on a turntable) |
+| **Library** | how Library is laid out | Standard |
 
-## Looks
+Under them lies one theme for the whole app: its surfaces, backdrop, corner sizes, and the palette the colours come from. The looks all wear it.
 
-A look is an entry of `HomeLook`, `NowPlayingLook` or `LibraryLook` in `core/.../core/theme/Looks.kt`. The choice is stored on the device, not per account, in the preferences `home_look`, `now_playing_look` and `library_look` as the entry's name in lower case; a stored value the app does not know shows Dynamic. `NowPlayingScreen` and `NowPlayingArt` take the look as a parameter. Nothing branches on Home's or Library's look, as each has one.
+## Choices
 
-A single stored `theme` used to cover the whole app. `Preferences` splits it once: `vinyl` becomes the Vinyl look of now playing, anything else leaves every look Dynamic, and the old key is removed.
+A choice is an entry of `ColorSource`, `HomeLook`, `NowPlayingLook` or `LibraryLook` in `core/.../core/theme/Looks.kt`. It is stored on the device, not per account, in the preferences `color_source`, `home_look`, `now_playing_look` and `library_look` as the entry's name in lower case; a stored value the app does not know shows the first one. `NowPlayingScreen` and `NowPlayingArt` take the look as a parameter. Nothing branches on the other three, as each has one entry.
 
-- **Dynamic**: the large artwork fills the left of the screen at full height and fades into the backdrop to the right and the bottom. The title, details, progress bar and buttons sit over its lower part, and the lyrics take the right half. When there are no lyrics, or they are switched off, the artwork stands in the middle, fading away on both sides, with the details centred under it. A shade behind the title, as strong as the part of the artwork under it needs, keeps the secondary text at 4.5:1. Over an artwork backdrop the shade is black; over a tonal backdrop it has the backdrop's own colour at each height, so it melts into the gradient, and its strength is worked out against the lightest point of the gradient under the text.
-- **Vinyl**: a turntable drawn in code, seen from above and close by, filling the left half of a 16:9 screen from edge to edge: a plinth in the theme's surface tones, a platter, and a black record on it, larger than the screen is tall, so it runs off the left, top and bottom edges. The artwork is the record's label, with the title and artist lettered around it. The label and lettering turn once every five seconds while music plays (slower than a real record, which looked too fast on a TV). A tonearm with a counterweight, a headshell and a cartridge comes down from a round base at the top right of the plinth, with an armrest and a cue lever beside it; the rest of the plinth is bare. When music plays it swings onto the record, its stylus in the outer grooves, and creeps inward with the track in steps of a quarter of a degree, stopping short of the label; when it stops the arm returns to an armrest beside the platter (at once with "reduce effects"). In fractions of the screen's height, the record's diameter is 1.2, its centre is 0.16 from the left and 0.49 from the top, and the label is 0.526 of the record. The record, its label's size, the lettering, the arm and the plinth's finish are adapted from Mochy Music's turntable drawing (GPLv3, credited in the files and in `NOTICE`). The title, details, progress bar and buttons sit in the right half, with the lyrics between the title and the progress bar, smaller than in Dynamic and hidden while the buttons or a message show. Without lyrics the title moves to the middle of the column while the buttons are hidden.
+A single stored `theme` used to cover the whole app. `Preferences` splits it once: `vinyl` becomes the Vinyl look of now playing, anything else leaves every choice at its first entry, and the old key is removed.
+
+The looks of now playing:
+
+- **Cover**: the large artwork fills the left of the screen at full height and fades into the backdrop to the right and the bottom. The title, details, progress bar and buttons sit over its lower part, and the lyrics take the right half. When there are no lyrics, or they are switched off, the artwork stands in the middle, fading away on both sides, with the details centred under it. A shade behind the title, as strong as the part of the artwork under it needs, keeps the secondary text at 4.5:1. Over an artwork backdrop the shade is black; over a tonal backdrop it has the backdrop's own colour at each height, so it melts into the gradient, and its strength is worked out against the lightest point of the gradient under the text.
+- **Vinyl**: a turntable drawn in code, seen from above and close by, filling the left half of a 16:9 screen from edge to edge: a plinth in the theme's surface tones, a platter, and a black record on it, larger than the screen is tall, so it runs off the left, top and bottom edges. The artwork is the record's label, with the title and artist lettered around it. The label and lettering turn once every five seconds while music plays (slower than a real record, which looked too fast on a TV). A tonearm with a counterweight, a headshell and a cartridge comes down from a round base at the top right of the plinth, with an armrest and a cue lever beside it; the rest of the plinth is bare. When music plays it swings onto the record, its stylus in the outer grooves, and creeps inward with the track in steps of a quarter of a degree, stopping short of the label; when it stops the arm returns to an armrest beside the platter (at once with "reduce effects"). In fractions of the screen's height, the record's diameter is 1.2, its centre is 0.16 from the left and 0.49 from the top, and the label is 0.526 of the record. The record, its label's size, the lettering, the arm and the plinth's finish are adapted from Mochy Music's turntable drawing (GPLv3, credited in the files and in `NOTICE`). The title, details, progress bar and buttons sit in the right half, with the lyrics between the title and the progress bar, smaller than in Cover and hidden while the buttons or a message show. Without lyrics the title moves to the middle of the column while the buttons are hidden.
 
 A change of look keeps the screen, the back stack, open panels and the loaded artwork. Focus stays where it was, with one exception: on now playing with the controls shown, the new arrangement replaces the old one, so focus moves to its play button. With a panel open, focus stays in the panel, and closing it returns focus to the button that opened it, in whichever arrangement is shown.
 
-### Add a look
+### Add a look or a colour source
 
-1. Add an entry to that part's enum in `Looks.kt`.
-2. The compiler then points at each `when` to complete: its words in `LookSetting.kt` (`words`, with a line saying how it differs, for the picker) and, for now playing, what `NowPlayingArt` draws. The arrangement around it is in `NowPlayingScreen`. Home's or Library's second look is where their screens start to take the look as a parameter.
-3. The row in Settings needs nothing: with one look it only shows its name, and with two or more it opens a list.
+1. Add an entry to its enum in `Looks.kt`.
+2. The compiler then points at each `when` to complete: its words in `LookSetting.kt` (`words`, with a line saying how it differs, for the picker) and, for now playing, what `NowPlayingArt` draws. The arrangement around it is in `NowPlayingScreen`. Home's or Library's second look is where their screens start to take the look as a parameter, and a second colour source is where `CasaAmpRoot` starts to pick the theme's `palette` by it.
+3. The row in Settings needs nothing: with one choice it only shows its name, and with two or more it opens a list.
 
 ## What a theme is
 
@@ -177,7 +185,7 @@ Android TV has no wallpaper colours to follow, so the palette follows the music,
 
 ## Change or add a theme
 
-1. Open `core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/theme/Themes.kt` and change `Themes.dynamic`, or write another `ThemeSpec` with one value for each field and give it to `CasaTheme` in `CasaAmpRoot`. There is no choice of theme in Settings, only of looks.
+1. Open `core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/theme/Themes.kt` and change `Themes.dynamic`, or write another `ThemeSpec` with one value for each field and give it to `CasaTheme` in `CasaAmpRoot`. Settings offers the colours and the looks, not whole themes.
 2. With a fixed palette, write a `ThemeColors` and check its contrast (see "Contrast"). With `FromArtwork`, choose a fallback seed; the contrast of artwork palettes is already tested.
 3. Run `./gradlew :core:jvmTest :theme:testDebugUnitTest`.
 4. Look at it on the emulator: Home, an album page, now playing in both looks with the controls shown, a side panel, the top bar, and Home with an item under focus (the hero), over a very bright, a very dark and a missing artwork.

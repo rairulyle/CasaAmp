@@ -684,6 +684,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit, startAt: Setting?, 
     val servers by viewModel.servers.collectAsStateWithLifecycle()
     val speakerName by viewModel.speakerName.collectAsStateWithLifecycle()
     val speakerStatus by koinInject<LocalSpeaker>().status.collectAsStateWithLifecycle()
+    val colorSource by viewModel.colorSource.collectAsStateWithLifecycle()
     val homeLook by viewModel.homeLook.collectAsStateWithLifecycle()
     val nowPlayingLook by viewModel.nowPlayingLook.collectAsStateWithLifecycle()
     val libraryLook by viewModel.libraryLook.collectAsStateWithLifecycle()
@@ -700,6 +701,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit, startAt: Setting?, 
             forgetAddressFailure = viewModel::forgetAddressFailure,
             findServers = viewModel::findServers,
             rename = viewModel::rename,
+            setColorSource = viewModel::setColorSource,
             setHomeLook = viewModel::setHomeLook,
             setNowPlayingLook = viewModel::setNowPlayingLook,
             setLibraryLook = viewModel::setLibraryLook,
@@ -722,6 +724,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit, startAt: Setting?, 
             servers = servers,
             speakerName = speakerName,
             speakerCannotConnect = speakerStatus == LocalSpeakerStatus.Unavailable(R.string.speaker_cannot_connect),
+            colorSource = colorSource,
             homeLook = homeLook,
             nowPlayingLook = nowPlayingLook,
             libraryLook = libraryLook,

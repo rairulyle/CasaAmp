@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.ChangeAddressResult
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
@@ -57,6 +58,10 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, ServerPickerState.Ui())
 
     fun findServers() = picker.refresh()
+
+    val colorSource: StateFlow<ColorSource> = preferences.colorSource
+
+    fun setColorSource(source: ColorSource) = preferences.setColorSource(source)
 
     val homeLook: StateFlow<HomeLook> = preferences.homeLook
 

@@ -9,9 +9,13 @@ This module is a copy of the `sendspin-kmp` module of Music Assistant's official
 
 ## What was copied
 
-- `src/commonMain` and `src/androidMain`: byte-for-byte upstream. Do not edit them here; a fix goes upstream, or is re-applied on every re-sync and listed in this file.
+- `src/commonMain` and `src/androidMain`: byte-for-byte upstream, apart from the changes below. Do not edit them here; a fix goes upstream, or is re-applied on every re-sync and listed under "Changes".
 - `consumer-rules.pro` and `README.md`: unchanged. The README describes upstream's publishing and test setup, which this copy does not have.
 - `build.gradle.kts`: upstream's, trimmed (below).
+
+## Changes
+
+- `AudioTrackSink.resumable`, with `SinkInterruption.resumable` readable: whether the interruption of the output is temporary. Events alone do not say it, and one can be missed while a handle is replaced. `androidApp`'s `GroupSink` reads it to keep this device silent in a group while another app has the sound. Nothing else in the module uses it.
 
 ## What was left out
 
@@ -28,7 +32,7 @@ The build file keeps `explicitApi()`, the Kotlin 2.3 language and API pin, and t
 
 1. In a clone of upstream, check out the new commit.
 2. Replace `src/commonMain` and `src/androidMain` here with upstream's, and refresh `consumer-rules.pro`, `README.md` and `LICENSE`.
-3. Check: `diff -r <clone>/sendspin-kmp/src/commonMain src/commonMain` and the same for `src/androidMain` print nothing.
+3. Check: `diff -r <clone>/sendspin-kmp/src/commonMain src/commonMain` and the same for `src/androidMain` print nothing. Then apply "Changes" again.
 4. Compare upstream's `build.gradle.kts` with the old commit's, carry its changes into the trimmed file, and set `version` to upstream's `sendspinVersion`. Add any new catalog entry at upstream's version.
 5. Build: `./gradlew :sendspin-kmp:assemble :androidApp:assembleDebug`.
 6. Update the commit and date above, and the entry in the root `NOTICE`.

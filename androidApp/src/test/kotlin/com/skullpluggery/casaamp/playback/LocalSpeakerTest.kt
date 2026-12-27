@@ -106,6 +106,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
     var failResume = false
     var onPause: () -> Unit = { own.value = own.value?.copy(playing = false) }
     var nowMs = 0L
+    val silent = MutableStateFlow(false)
     lateinit var player: FakePlayer
     val volume = GainVolumeControl(MapSettings())
     val speaker = LocalSpeaker(
@@ -135,6 +136,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
         name = { "Living Room TV" },
         saveName = { saved += it },
         sdkInt = sdkInt,
+        silent = silent,
         scope = scope.backgroundScope,
         playerFactory = { config, playerScope -> FakePlayer(config, playerScope).also { player = it } },
     )
@@ -451,6 +453,23 @@ class LocalSpeakerTest {
         h.player.emit(PlayerEvent.PlaybackStopped(StopCause.ServerEnded))
         h.player.emit(PlayerEvent.FocusRegained)
         assertEquals(listOf("pause", "pause"), h.calls)
+    }
+
+    @Test
+    fun whatFailsWhileSilentInAGroupPausesNoRoom() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.calls.clear()
+        h.silent.value = true
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.Starved))
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.SinkFailed))
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        advanceUntilIdle()
+        assertEquals(emptyList(), h.calls)
+        h.silent.value = false
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.Starved))
+        assertEquals(listOf("pause"), h.calls)
     }
 
     @Test

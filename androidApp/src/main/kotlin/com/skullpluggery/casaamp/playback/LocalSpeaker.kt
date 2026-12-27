@@ -148,6 +148,8 @@ class LocalSpeaker(
     name: () -> String,
     private val saveName: (String) -> Unit,
     private val sdkInt: Int,
+    /* While another app has the sound and the group this device plays in goes on without it. */
+    val silent: StateFlow<Boolean>,
     scope: CoroutineScope,
     playerFactory: (config: StateFlow<LocalPlayerConfig?>, scope: CoroutineScope) -> SendspinPlayer,
 ) {
@@ -359,14 +361,14 @@ class LocalSpeaker(
                         pausedForFocus = true
                         pauseFor("focus loss")
                     }
-                    StopCause.Starved -> pauseFor("starved", StopReason.Starved)
-                    StopCause.SinkFailed -> pauseFor("sink failed", StopReason.SinkFailed)
+                    StopCause.Starved -> pauseUnlessSilent("starved", StopReason.Starved)
+                    StopCause.SinkFailed -> pauseUnlessSilent("sink failed", StopReason.SinkFailed)
                     StopCause.ServerEnded, StopCause.Cleared, StopCause.Disabled -> Unit
                 }
             }
             is PlayerEvent.Warning -> if (event.code is WarningCode.DecoderFailed) {
                 probe.clear()
-                recoverFromDecoderFailure()
+                if (silent.value) log.i { "decoder failed while silent" } else recoverFromDecoderFailure()
             }
             is PlayerEvent.PlaybackStarted -> pausedForFocus = false
         }
@@ -401,6 +403,11 @@ class LocalSpeaker(
 
     private fun say(@StringRes message: Int) {
         _stopMessages.tryEmit(message)
+    }
+
+    /* What fails here is not worth stopping the other rooms when nothing is heard here anyway. */
+    private suspend fun pauseUnlessSilent(rule: String, reason: StopReason) {
+        if (silent.value) log.i { "not pausing the group: $rule while silent" } else pauseFor(rule, reason)
     }
 
     private suspend fun pauseFor(rule: String, reason: StopReason? = null) {

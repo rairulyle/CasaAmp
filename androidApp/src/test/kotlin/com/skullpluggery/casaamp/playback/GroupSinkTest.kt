@@ -9,8 +9,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,7 +41,7 @@ private class Output(val format: SinkFormat) : SinkHandle {
     override fun resume() { paused = false }
     override fun flush() { frames = 0 }
     override fun position() = SinkPosition(frames, 0)
-    override fun underrunCount() = 0
+    override fun underrunCount() = 2
     override fun close() { closed = true }
 }
 
@@ -48,13 +51,23 @@ class GroupSinkTest {
     private val grouped = MutableStateFlow(true)
     private var wanted = true
     private var failOpen = false
+    private var refuseFocus = false
+    private var resumable: Boolean? = null
+    private val playsAskedHere = MutableStateFlow(0)
+    private val silent = MutableStateFlow(false)
     private val seen = mutableListOf<SinkEvent>()
     private val sink = GroupSink(
         delegate = object : AudioSink {
-            override fun open(format: SinkFormat): SinkHandle = if (failOpen) error("no output") else Output(format).also { outputs += it }
+            override fun open(format: SinkFormat): SinkHandle = if (failOpen) error("no output") else {
+                resumable = if (refuseFocus) false else null
+                Output(format).also { outputs += it }
+            }
         },
+        resumable = { resumable },
         grouped = grouped,
+        playsAskedHere = playsAskedHere,
         wanted = { wanted },
+        silent = silent,
     )
 
     private fun TestScope.opened(format: SinkFormat = cd): SinkHandle = sink.open(format).also { handle ->
@@ -63,9 +76,22 @@ class GroupSinkTest {
 
     private fun SinkHandle.play() = write(block, 0, block.size)
 
-    private fun Output.lose() = events.tryEmit(SinkEvent.FocusLost)
+    private fun Output.lose(forGood: Boolean = false) {
+        resumable = !forGood
+        events.tryEmit(SinkEvent.FocusLost)
+    }
 
-    private fun Output.regain() = events.tryEmit(SinkEvent.FocusRegained)
+    private fun Output.regain() {
+        resumable = null
+        events.tryEmit(SinkEvent.FocusRegained)
+    }
+
+    private fun SinkHandle.end() {
+        pause()
+        flush()
+    }
+
+    private fun heard() = outputs.last().frames
 
     private fun test(body: suspend TestScope.() -> Unit) = runTest(UnconfinedTestDispatcher()) { body() }
 
@@ -74,11 +100,11 @@ class GroupSinkTest {
         grouped.value = false
         val handle = opened()
         handle.play()
+        assertEquals(BLOCK_FRAMES, handle.position()?.framesPlayed)
         outputs.single().lose()
         outputs.single().regain()
         assertEquals(listOf(SinkEvent.FocusLost, SinkEvent.FocusRegained), seen)
-        assertEquals(BLOCK_FRAMES, handle.position()?.framesPlayed)
-        assertFalse(outputs.single().paused)
+        assertFalse(silent.value)
     }
 
     @Test
@@ -140,15 +166,77 @@ class GroupSinkTest {
         assertEquals(1, outputs.size)
     }
 
+    private fun aStreamStartedElsewhereStaysSilent(forGood: Boolean) = test {
+        val handle = opened()
+        outputs.single().lose(forGood)
+        handle.end()
+        handle.close()
+        opened().play()
+        assertEquals(1, outputs.size)
+        assertFalse(outputs.single().closed)
+        assertTrue(silent.value)
+    }
+
     @Test
-    fun aStreamStartedAfterAPauseIsHeard() = test {
+    fun aStreamStartedElsewhereStaysSilentDuringATemporaryInterruption() = aStreamStartedElsewhereStaysSilent(forGood = false)
+
+    @Test
+    fun aStreamStartedElsewhereStaysSilentAfterALastingLoss() = aStreamStartedElsewhereStaysSilent(forGood = true)
+
+    @Test
+    fun afterALastingLossMusicAskedForHereIsHeard() = test {
+        val handle = opened()
+        outputs.single().lose(forGood = true)
+        handle.end()
+        handle.close()
+        playsAskedHere.value++
+        opened().play()
+        assertEquals(2, outputs.size)
+        assertEquals(BLOCK_FRAMES, heard())
+        assertFalse(silent.value)
+    }
+
+    @Test
+    fun aPlayAskedForHereDoesNotTalkOverATemporaryInterruptionNorALaterLastingOne() = test {
         val handle = opened()
         outputs.single().lose()
-        handle.pause(); handle.flush()
+        playsAskedHere.value++
+        handle.play()
+        assertEquals(1, outputs.size)
+        resumable = false
+        handle.play()
+        assertEquals(1, outputs.size)
+        playsAskedHere.value++
+        handle.play()
+        assertEquals(2, outputs.size)
+    }
+
+    @Test
+    fun aRefusedFocusIsSilentInAGroupAndPlaysAloneAsBefore() = test {
+        refuseFocus = true
+        val handle = opened()
+        handle.play()
+        assertEquals(0, outputs.single().frames)
+        assertTrue(silent.value)
+        grouped.value = false
+        handle.end()
         handle.close()
-        assertTrue(outputs.single().closed)
         opened().play()
-        assertEquals(BLOCK_FRAMES, outputs.last().frames)
+        assertEquals(BLOCK_FRAMES, heard())
+    }
+
+    @Test
+    fun aRegainMissedDuringAFormatChangeIsStillFoundOut() = test {
+        val first = sink.open(cd)
+        val listening = backgroundScope.launch { first.events.collect { seen += it } }
+        outputs.single().lose()
+        listening.cancel()
+        first.close()
+        outputs.single().regain()
+        opened(dvd).play()
+        assertEquals(emptyList(), seen)
+        assertEquals(BLOCK_FRAMES, heard())
+        assertEquals(dvd, outputs.last().format)
     }
 
     @Test
@@ -157,11 +245,52 @@ class GroupSinkTest {
         outputs.single().lose()
         grouped.value = false
         assertEquals(listOf(SinkEvent.FocusLost), seen)
+        assertFalse(silent.value)
+        playsAskedHere.value++
+        handle.play()
         outputs.single().regain()
+        handle.play()
+        assertEquals(1, outputs.size)
         assertEquals(listOf(SinkEvent.FocusLost, SinkEvent.FocusRegained), seen)
         handle.close()
         opened().play()
         assertEquals(2, outputs.size)
+    }
+
+    /* The module writes on the thread that hands it the events, so a chunk can come between the two. */
+    @Test
+    fun nothingIsHeardBetweenTheOthersLeavingAndTheModuleHearingOfIt() = runTest(StandardTestDispatcher()) {
+        val handle = opened()
+        runCurrent()
+        outputs.single().lose(forGood = true)
+        runCurrent()
+        grouped.value = false
+        backgroundScope.launch {
+            repeat(20) {
+                handle.play()
+                yield()
+            }
+        }
+        runCurrent()
+        assertEquals(listOf(SinkEvent.FocusLost), seen)
+        assertEquals(1, outputs.size)
+        assertEquals(0, outputs.single().frames)
+    }
+
+    @Test
+    fun aLossNotYetHeardOfAlreadySilences() = runTest(StandardTestDispatcher()) {
+        val handle = opened()
+        runCurrent()
+        outputs.single().lose()
+        handle.play()
+        assertEquals(0, outputs.single().frames)
+        runCurrent()
+        assertEquals(emptyList(), seen)
+        outputs.single().regain()
+        outputs.single().lose()
+        runCurrent()
+        handle.play()
+        assertEquals(1, outputs.size)
     }
 
     @Test
@@ -177,11 +306,30 @@ class GroupSinkTest {
     }
 
     @Test
-    fun anOutputThatCannotReopenIsReportedDead() = test {
+    fun anOutputThatIsStillBusyIsTriedAgainAfterASecond() = test {
         val handle = opened()
         outputs.single().lose()
         outputs.single().regain()
         failOpen = true
+        assertEquals(block.size, handle.play())
+        failOpen = false
+        assertEquals(block.size, handle.play())
+        assertEquals(1, outputs.size)
+        assertTrue(silent.value)
+        repeat(cd.sampleRate / BLOCK_FRAMES.toInt()) { handle.play() }
+        assertEquals(2, outputs.size)
+        assertFalse(silent.value)
+        assertEquals(4, handle.underrunCount())
+    }
+
+    @Test
+    fun aloneAnOutputThatCannotReopenIsReportedDead() = test {
+        val handle = opened()
+        outputs.single().lose()
+        outputs.single().regain()
+        failOpen = true
+        grouped.value = false
         assertEquals(-1, handle.play())
+        assertFalse(silent.value)
     }
 }

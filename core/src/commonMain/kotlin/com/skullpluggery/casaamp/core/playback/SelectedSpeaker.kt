@@ -340,6 +340,12 @@ class SelectedSpeaker(
         activeQueueId()?.let { queues.clear(it) }
     }
 
+    /** False when there is no queue to save. */
+    suspend fun saveQueue(name: String): Boolean {
+        queues.saveAsPlaylist(activeQueueId() ?: return false, name)
+        return true
+    }
+
     suspend fun changeVolume(playerId: String, delta: Int) {
         if (selected.value == null) return
         val level = player(playerId)?.volumeLevel ?: return

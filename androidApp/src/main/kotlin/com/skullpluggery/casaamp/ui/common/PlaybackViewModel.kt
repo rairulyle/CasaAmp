@@ -190,6 +190,10 @@ class PlaybackViewModel(
 
     suspend fun refreshLike(item: MediaItem) = likes.refresh(item)
 
+    fun saveQueue(name: String) = attempt(::libraryFailureMessage) {
+        if (speaker.saveQueue(name)) show(PlaybackMessage(R.string.queue_saved, MessageTone.Info))
+    }
+
     val playlists = PlaylistChoice(editable = { attempt { library.editablePlaylists() } }) { track, playlist ->
         attempt(::libraryFailureMessage) {
             library.addToPlaylist(playlist, track)

@@ -118,6 +118,8 @@ class QueuesRepository(
 
     suspend fun clear(queueId: String) = command("clear", queueId)
 
+    suspend fun saveAsPlaylist(queueId: String, name: String) = command("save_as_playlist", queueId) { put("name", name) }
+
     /* `shuffled` also turns the queue's own shuffle on; without it the server settles that itself. */
     suspend fun playMedia(queueId: String, uris: List<String>, option: PlayOption, startItem: String?, shuffled: Boolean = false) =
         command("play_media", queueId) {

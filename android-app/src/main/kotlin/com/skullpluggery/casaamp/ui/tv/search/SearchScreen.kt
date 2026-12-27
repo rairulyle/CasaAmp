@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.SearchResults
+import com.skullpluggery.casaamp.core.library.SourceChoice
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -70,6 +71,7 @@ import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SearchAnswer
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
+import com.skullpluggery.casaamp.ui.common.SourceButton
 import com.skullpluggery.casaamp.ui.common.VoiceButton
 import com.skullpluggery.casaamp.ui.common.VoiceInput
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
@@ -77,6 +79,7 @@ import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.previewItem
+import com.skullpluggery.casaamp.ui.common.previewSourceOptions
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -98,13 +101,13 @@ private enum class SearchArea { Field, Results }
 
 private data class Shelf(val key: String, @StringRes val title: Int, val items: List<MediaItem>)
 
-// Keys carry the query so a new search starts every shelf at its first card.
+// Keys carry the query and its source so a new search starts every shelf at its first card.
 private fun SearchAnswer.shelves(): List<Shelf> = listOf(
-    Shelf("artists/$query", R.string.search_artists, results.artists),
-    Shelf("albums/$query", R.string.search_albums, results.albums),
-    Shelf("tracks/$query", R.string.search_tracks, results.tracks),
-    Shelf("playlists/$query", R.string.search_playlists, results.playlists),
-    Shelf("radio/$query", R.string.search_radio, results.radio),
+    Shelf("artists/$sourceKey/$query", R.string.search_artists, results.artists),
+    Shelf("albums/$sourceKey/$query", R.string.search_albums, results.albums),
+    Shelf("tracks/$sourceKey/$query", R.string.search_tracks, results.tracks),
+    Shelf("playlists/$sourceKey/$query", R.string.search_playlists, results.playlists),
+    Shelf("radio/$sourceKey/$query", R.string.search_radio, results.radio),
 ).filter { it.items.isNotEmpty() }
 
 @Composable
@@ -113,12 +116,14 @@ fun SearchScreen(
     results: Loadable<SearchAnswer>?,
     shown: SearchAnswer?,
     recent: List<String>,
+    source: SourceChoice,
     baseUrl: String,
     voice: VoiceInput,
     request: SearchRequest?,
     onRequestTaken: () -> Unit,
     onItem: (MediaItem) -> Unit,
     onSearchFor: (String) -> Unit,
+    onSource: (String?) -> Unit,
     onClearRecent: () -> Unit,
     onSearchNow: () -> Unit,
     onRetry: () -> Unit,
@@ -178,7 +183,9 @@ fun SearchScreen(
                     query = query,
                     fieldFocus = fieldFocus,
                     voice = voice,
+                    source = source,
                     downBlocked = stale,
+                    onSource = onSource,
                     onSearchNow = onSearchNow,
                     modifier = Modifier
                         .padding(start = CasaSpace.control, end = CasaSpace.control, bottom = CasaSpace.medium)
@@ -252,11 +259,14 @@ private fun SearchField(
     query: TextFieldState,
     fieldFocus: FocusRequester,
     voice: VoiceInput,
+    source: SourceChoice,
     downBlocked: Boolean,
+    onSource: (String?) -> Unit,
     onSearchNow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clearable = query.text.isNotEmpty()
+    val filterable = source.options.isNotEmpty()
     val down = if (downBlocked) FocusRequester.Cancel else FocusRequester.Default
     val button = Modifier.focusProperties { this.down = down }
     Row(
@@ -280,10 +290,11 @@ private fun SearchField(
                 .fillMaxWidth()
                 .focusProperties {
                     this.down = down
-                    right = if (voice.available || clearable) FocusRequester.Default else FocusRequester.Cancel
+                    right = if (voice.available || filterable || clearable) FocusRequester.Default else FocusRequester.Cancel
                 },
         )
         VoiceButton(voice, contentDescription = stringResource(R.string.search_by_voice), fieldFocus = fieldFocus, modifier = button)
+        if (filterable) SourceButton(source = source, onChoose = onSource, size = FieldButtonSize, iconSize = FieldButtonIconSize, modifier = button)
         if (clearable) {
             CasaIconButton(
                 icon = Icons.Rounded.Clear,
@@ -333,7 +344,7 @@ private val previewResults = SearchResults(
 )
 
 @Composable
-private fun SearchPreview(text: String, results: Loadable<SearchAnswer>?, recent: List<String> = emptyList(), voice: Boolean = true) {
+private fun SearchPreview(text: String, results: Loadable<SearchAnswer>?, recent: List<String> = emptyList(), voice: Boolean = true, source: SourceChoice = SourceChoice()) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
             SearchScreen(
@@ -341,12 +352,14 @@ private fun SearchPreview(text: String, results: Loadable<SearchAnswer>?, recent
                 results = results,
                 shown = null,
                 recent = recent,
+                source = source,
                 baseUrl = "",
                 voice = VoiceInput(available = voice),
                 request = null,
                 onRequestTaken = {},
                 onItem = {},
                 onSearchFor = {},
+                onSource = {},
                 onClearRecent = {},
                 onSearchNow = {},
                 onRetry = {},
@@ -377,7 +390,7 @@ private fun SearchLoadingPreview() = SearchPreview("quill", Loadable.Loading)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun SearchResultsPreview() = SearchPreview("quill", Loadable.Ready(SearchAnswer("quill", previewResults)))
+private fun SearchResultsPreview() = SearchPreview("quill", Loadable.Ready(SearchAnswer("quill", previewResults)), source = SourceChoice(previewSourceOptions, previewSourceOptions.last()))
 
 @Preview(device = "id:tv_1080p")
 @Composable

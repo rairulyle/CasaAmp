@@ -714,6 +714,7 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
     val results by viewModel.results.collectAsStateWithLifecycle()
     val shown by viewModel.shown.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val source by viewModel.source.collectAsStateWithLifecycle()
     val searches = koinInject<SearchRequests>()
     val voice = rememberVoiceInput(prompt = stringResource(R.string.search_voice_prompt), onHeard = viewModel::searchFor)
     SearchScreen(
@@ -721,6 +722,7 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
         results = results,
         shown = shown,
         recent = recent,
+        source = source,
         baseUrl = rememberBaseUrl(),
         voice = voice,
         request = searches.pending,
@@ -730,6 +732,7 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
             openOrPlay(item, playback, onNavigate)
         },
         onSearchFor = viewModel::searchFor,
+        onSource = viewModel::showSource,
         onClearRecent = viewModel::clearRecent,
         onSearchNow = viewModel::searchNow,
         onRetry = viewModel::retry,

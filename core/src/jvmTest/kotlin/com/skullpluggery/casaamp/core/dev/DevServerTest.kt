@@ -7,11 +7,12 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
-import com.skullpluggery.casaamp.core.audio.DeductionReason
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.LocalStage
+import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.PathStage
+import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.audio.audioPathOf
@@ -135,7 +136,7 @@ class DevServerTest {
         val speakers = speaker.speakers.awaitFirst { it.isNotEmpty() }
         assertEquals(listOf("Bedroom", "Kitchen", "Living Room", "Office", "Study Web Player"), speakers.map { it.name })
         assertFalse(speakers.single { it.name == "Office" }.available)
-        assertEquals(7, players.players.value.size)
+        assertEquals(8, players.players.value.size)
     }
 
     @Test
@@ -499,27 +500,29 @@ class DevServerTest {
             itemJson("q", Item("i", library.tracks.single { it.itemId == "$trackId" }), 0, listOf("p")),
         ).streamDetails!!
         fun path(trackId: Int, local: LocalStage? = null) = audioPathOf(stream(trackId), "p", "p", local, names)!!
-        fun reasons(trackId: Int) = path(trackId).deductions.map { it.reason }
+        fun check(trackId: Int, verdict: PathVerdict?, vararg reasons: NotBitPerfectReason) {
+            assertEquals(verdict, path(trackId).verdict)
+            assertEquals(reasons.toList(), path(trackId).reasons)
+        }
 
-        assertEquals(null, path(1).score)
-        assertEquals(listOf(DeductionReason.LOSSY_SOURCE_LOW), reasons(2))
-        assertEquals(100, path(3).score)
+        check(1, null)
+        check(2, PathVerdict.POOR, NotBitPerfectReason.LossySource(128, PathVerdict.POOR))
+        check(3, PathVerdict.BIT_PERFECT)
         assertEquals("Spotify", (path(3).stages.first() as PathStage.Source).providerName)
-        assertEquals(100, path(4).score)
-        assertTrue(path(4).bitPerfect)
-        assertEquals(listOf(DeductionReason.RESAMPLED), reasons(5))
-        assertEquals(listOf(DeductionReason.DSP, DeductionReason.NORMALISATION), reasons(6))
-        assertEquals(listOf(DeductionReason.CROSSFADE), reasons(7))
-        assertEquals(AudioQuality.HI_RES, path(8).rating)
-        assertEquals(100, path(8).score)
+        check(4, PathVerdict.BIT_PERFECT)
+        check(5, PathVerdict.GOOD, NotBitPerfectReason.Resampled(96_000, 48_000))
+        check(6, PathVerdict.GOOD, NotBitPerfectReason.Dsp, NotBitPerfectReason.Normalisation)
+        check(7, PathVerdict.EXCELLENT, NotBitPerfectReason.Crossfade)
+        assertEquals(AudioQuality.HI_RES, path(8).sourceQuality)
+        check(8, PathVerdict.BIT_PERFECT)
         assertEquals("s16le", stream(9).audioProcessing!!.outputs.single().outputFormat!!.contentType)
         val output = OutputFormat(48_000, 16, fromDevice = true)
         val onThisDevice = path(9, LocalStage(null, output, 100, false)).stages.filterIsInstance<PathStage.Output>().single()
         assertTrue(onThisDevice.matchedByServer)
-        assertEquals(listOf(DeductionReason.LOSSY_SOURCE), reasons(10))
+        check(10, PathVerdict.FAIR, NotBitPerfectReason.LossySource(320, PathVerdict.FAIR))
         assertEquals(null, stream(11).audioProcessing)
         val radio = maJson.decodeFromJsonElement(QueueItem.serializer(), itemJson("q", Item("r", library.radios.first()), 0, listOf("p")))
-        assertEquals(listOf(DeductionReason.LOSSY_SOURCE_LOW), audioPathOf(radio.streamDetails, "p", "p", null, names)!!.deductions.map { it.reason })
+        assertEquals(PathVerdict.POOR, audioPathOf(radio.streamDetails, "p", "p", null, names)!!.verdict)
     }
 
     @Test

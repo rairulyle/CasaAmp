@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.queues
 
 import com.skullpluggery.casaamp.core.api.Incoming
 import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.followSnapshot
 import com.skullpluggery.casaamp.core.api.maJson
@@ -30,6 +31,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
+
+/* Music Assistant's InvalidCommand. */
+private const val INVALID_COMMAND = 12
 
 class QueuesRepository(
     private val client: MaClient,
@@ -95,8 +99,14 @@ class QueuesRepository(
             put("pos_shift", shift)
         }
 
-    suspend fun deleteItem(queueId: String, queueItemId: String) =
-        command("delete_item", queueId) { put("item_id_or_index", queueItemId) }
+    /* An item the speaker already holds can no longer be removed: 2.10 ignored the command, 2.11 refuses it. */
+    suspend fun deleteItem(queueId: String, queueItemId: String) {
+        try {
+            command("delete_item", queueId) { put("item_id_or_index", queueItemId) }
+        } catch (e: MaException) {
+            if (e.errorCode != INVALID_COMMAND) throw e
+        }
+    }
 
     suspend fun clear(queueId: String) = command("clear", queueId)
 

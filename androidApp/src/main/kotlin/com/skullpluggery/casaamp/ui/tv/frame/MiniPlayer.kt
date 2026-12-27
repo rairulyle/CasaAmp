@@ -79,7 +79,7 @@ internal val MessageTone.color: Color
    again when it takes focus, then rest. OK opens now playing; the glyph only shows the state. On a browse screen the
    remote's play/pause key pauses and resumes, as everywhere in the app. */
 @Composable
-fun MiniPlayer(track: NowPlaying, tier: QualityTier?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     var timesFocused by remember { mutableIntStateOf(0) }
     Surface(
         onClick = onOpen,
@@ -100,8 +100,9 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, onOpen: () -> Unit, modifi
                 MarqueeText(text = track.title, style = CasaType.body, group = marquee)
                 Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
                     tier?.let { QualityIcon(tier = it, label = stringResource(tierLabel(it))) }
-                    if (track.subtitle.isNotEmpty()) {
-                        MarqueeText(text = track.subtitle, style = CasaType.caption, group = marquee, color = CasaTheme.colors.textSecondary)
+                    val line = if (silentHere) stringResource(R.string.speaker_silent_here) else track.subtitle
+                    if (line.isNotEmpty()) {
+                        MarqueeText(text = line, style = CasaType.caption, group = marquee, color = CasaTheme.colors.textSecondary)
                     }
                 }
             }
@@ -227,11 +228,11 @@ private fun PlayerPreview(content: @Composable () -> Unit) {
 
 @Preview
 @Composable
-private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewNowPlaying, tier = QualityTier.HI_RES, onOpen = {}) }
+private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewNowPlaying, tier = QualityTier.HI_RES, silentHere = false, onOpen = {}) }
 
 @Preview
 @Composable
-private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewNowPlaying.copy(isPlaying = false), tier = null, onOpen = {}) }
+private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewNowPlaying.copy(isPlaying = false), tier = null, silentHere = false, onOpen = {}) }
 
 @Preview
 @Composable

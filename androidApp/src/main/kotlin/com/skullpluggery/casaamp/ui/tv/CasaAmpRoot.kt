@@ -87,6 +87,7 @@ import com.skullpluggery.casaamp.ui.common.LocalPlayingItem
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalTextFieldFocus
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
+import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
@@ -434,6 +435,7 @@ private fun BarArea(
     val speaker by playback.selected.collectAsStateWithLifecycle()
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
+    val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
@@ -441,6 +443,7 @@ private fun BarArea(
                 section = section,
                 track = nowPlaying?.takeIf { it.title.isNotEmpty() },
                 tier = line?.tier,
+                silentHere = silentHere,
                 speaker = speaker,
                 noSpeaker = noSpeaker,
                 account = accounts.firstOrNull { it.active },
@@ -777,6 +780,8 @@ private fun NowPlayingRoute(
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
+    val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
+    val silence = if (silentHere) PlaybackMessage(R.string.speaker_silent_here, MessageTone.Info) else null
     val quality by audio.line.collectAsStateWithLifecycle()
     val sleepTimer by playback.sleepTimer.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
@@ -809,7 +814,7 @@ private fun NowPlayingRoute(
         state = nowPlaying,
         quality = quality,
         noSpeaker = noSpeaker,
-        message = shownMessage(message, reconnecting, panelOpen),
+        message = shownMessage(message ?: silence, reconnecting, panelOpen),
         position = position,
         lyrics = lyricsShown,
         sleepTimer = sleepTimer,

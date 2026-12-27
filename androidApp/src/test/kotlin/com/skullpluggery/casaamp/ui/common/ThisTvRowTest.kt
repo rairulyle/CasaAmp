@@ -71,4 +71,11 @@ class ThisTvRowTest {
     fun nothingWhenOff() {
         assertNull(thisTvRow(others, LocalSpeakerStatus.Off, "Den TV"))
     }
+
+    @Test
+    fun onlyThisDevicesRowSaysThatItIsSilent() {
+        val listed = others + row("own", isOwn = true)
+        assertEquals(listOf(SpeakerStatus.Idle, SpeakerStatus.SilentHere), listed.withSilence(true).map { it.status })
+        assertEquals(listed, listed.withSilence(false))
+    }
 }

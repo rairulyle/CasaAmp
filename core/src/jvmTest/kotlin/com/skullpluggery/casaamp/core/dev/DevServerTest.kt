@@ -324,7 +324,7 @@ class DevServerTest {
         val token = body.getValue("token").jsonPrimitive.content
 
         session.start()
-        assertEquals(SignInResult.Success, session.signInWithToken(baseUrl, token))
+        assertEquals(SignInResult.Success, session.signInWithToken(baseUrl, DEV_SERVER_ID, token))
         assertEquals(DEV_USERNAME, (session.state.value as SessionState.Ready).username)
 
         val refused = login("nope")

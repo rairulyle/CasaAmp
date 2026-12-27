@@ -29,7 +29,7 @@ class CheckedServerTest {
         assertEquals(emptyList(), asked)
         advanceTimeBy(2); runCurrent()
         assertEquals(listOf("https://music.example.com"), asked)
-        assertEquals(ServerCheck(CheckedServer("https://music.example.com", "Home")), seen.last())
+        assertEquals(ServerCheck(CheckedServer("https://music.example.com", "Home", "srv")), seen.last())
     }
 
     @Test fun changingTheAddressForgetsTheCheckedServerAtOnce() = runTest {
@@ -64,6 +64,6 @@ class CheckedServerTest {
             MutableStateFlow("http://192.0.2.7:8095").checkedServers(info).collect { seen += it }
         }
         advanceTimeBy(1_000)
-        assertEquals(ServerCheck(CheckedServer("http://192.0.2.7:8095", "192.0.2.7")), seen.last())
+        assertEquals(ServerCheck(CheckedServer("http://192.0.2.7:8095", "192.0.2.7", "srv")), seen.last())
     }
 }

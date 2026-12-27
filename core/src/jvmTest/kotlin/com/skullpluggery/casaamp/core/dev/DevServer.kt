@@ -60,6 +60,7 @@ private val hexId = Regex("[0-9a-f]{64}")
 private val libraryKinds = listOf("artists", "albums", "tracks", "playlists", "radios", "genres")
 private const val CHUNK_SIZE = 500
 private const val RELEASES_PAGE = 100
+private const val LIBRARY_ROW_LIMIT = 10
 private const val SLOW_MUSIC_MILLIS = 1_500L
 
 private class Connection {
@@ -171,8 +172,9 @@ class DevServer(
             val provider = args.text("provider")
             val itemId = args.text("item_id")
             if (flaky && itemId == library.flakyRowId) throw DevError(1, "Provider recommendations is not available")
-            library.recommendationItems(provider, itemId)
+            library.recommendationItems(provider, itemId).let { if (is210) it else JsonArray(it.take(LIBRARY_ROW_LIMIT)) }
         },
+        "music/browse" to { args -> library.browseRow(args.text("path")).limited(args) },
         "music/search" to { args ->
             val mediaTypes = args["media_types"]?.let { args.texts("media_types") }
             library.search(args.text("search_query"), mediaTypes, args.number("limit", 25), args["providers"]?.let { args.texts("providers") })

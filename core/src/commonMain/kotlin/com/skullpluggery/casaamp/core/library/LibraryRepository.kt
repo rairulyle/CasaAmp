@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
@@ -38,6 +39,9 @@ data class HomeRow(
     val name: String,
     val subtitle: String?,
 )
+
+/* `hasMore`: the server cut the row short, and `fullRow` lists the rest. */
+data class RowItems(val items: List<MediaItem>, val hasMore: Boolean)
 
 data class SearchResults(
     val artists: List<MediaItem>,
@@ -90,6 +94,10 @@ private const val SIMILAR_LIMIT = 20
 private const val SHELF_LIMIT = 25
 private const val FIRST_PLAYLISTS = 500
 private const val ADMIN_ROLE = "admin"
+
+/* The provider of the server's own rows, the only ones it cuts, at this many items. Any other row comes whole. */
+private const val LIBRARY_ROWS = "recommendations"
+private const val LIBRARY_ROW_LIMIT = 10
 
 private val handledTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO)
 
@@ -154,7 +162,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         }
     }
 
-    suspend fun rowItems(row: HomeRow): List<MediaItem> {
+    suspend fun rowItems(row: HomeRow): RowItems {
         val reply = client.call(
             "music/recommendations/items",
             buildJsonObject {
@@ -162,8 +170,29 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
                 put("item_id", row.itemId)
             },
         )
-        return decoded { decodeList<MediaItem>(reply).filter { it.mediaType in handledTypes }.distinctUris() }
+        val cut = row.provider == LIBRARY_ROWS && rawSizeOf(reply) >= LIBRARY_ROW_LIMIT
+        return RowItems(decoded { handledItems(reply) }, hasMore = cut && client.serverHas(VERSION_2_11))
     }
+
+    /* A row past the server's cut, from 2.11. The listing starts with a folder that leads back up, and a row the server
+       could not read has nothing else. */
+    suspend fun fullRow(row: HomeRow, offset: Int, limit: Int): Page<MediaItem> {
+        val reply = client.call(
+            "music/browse",
+            buildJsonObject {
+                put("path", "discover://${row.provider}/${row.itemId}")
+                put("limit", limit)
+                put("offset", offset)
+            },
+        )
+        val items = decoded { handledItems(reply) }
+        if (offset == 0 && items.isEmpty()) throw invalidData()
+        return Page(items, rawSizeOf(reply))
+    }
+
+    private fun handledItems(reply: JsonElement?) = decodeList<MediaItem>(reply).filter { it.mediaType in handledTypes }.distinctUris()
+
+    private fun rawSizeOf(reply: JsonElement?) = (reply as? JsonArray)?.size ?: 0
 
     suspend fun library(
         kind: LibraryKind,
@@ -184,7 +213,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
                 putFilter(kind, likedOnly, source)
             },
         )
-        return decoded { Page(decodeList<MediaItem>(reply).distinctUris(), (reply as? JsonArray)?.size ?: 0) }
+        return decoded { Page(decodeList<MediaItem>(reply).distinctUris(), rawSizeOf(reply)) }
     }
 
     /* The music providers this kind of library item comes from, each found by asking for one item. */

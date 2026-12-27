@@ -403,6 +403,14 @@ internal fun dateAdded(item: LibraryItem): String {
 
 internal fun rowUri(itemId: String) = "library://folder/$itemId"
 
+internal fun backJson(path: String) = buildJsonObject {
+    put("item_id", "back")
+    put("provider", "discover")
+    put("name", "..")
+    put("media_type", "folder")
+    put("path", path)
+}
+
 internal fun rowJson(row: Row) = buildJsonObject {
     put("item_id", row.itemId)
     put("provider", RECOMMENDATIONS)

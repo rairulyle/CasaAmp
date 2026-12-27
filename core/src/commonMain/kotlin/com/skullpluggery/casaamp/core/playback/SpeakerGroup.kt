@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,9 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
 private const val SET_MEMBERS = "set_members"
@@ -85,6 +89,7 @@ internal fun speakerGroupOf(
 internal class Grouping(private val players: PlayersRepository, private val session: MaSession) {
     private val _changes = MutableStateFlow<Map<GroupChange, Boolean>>(emptyMap())
     val changes: StateFlow<Map<GroupChange, Boolean>> = _changes.asStateFlow()
+    private val clearing = Mutex()
 
     suspend fun change(leaderId: String, playerId: String, join: Boolean) {
         val change = GroupChange(leaderId, playerId)
@@ -101,6 +106,37 @@ internal class Grouping(private val players: PlayersRepository, private val sess
         }
     }
 
+    /* The server sends a member's clear on to its leader, so the timer goes only while the speaker plays alone: it
+       leaves the group for a moment, and joining clears the timer. Not to be cut off in between. */
+    suspend fun clearFollowersSleepTimer(leaderId: String, playerId: String) {
+        if (!clearing.tryLock()) return
+        try {
+            withContext(NonCancellable) {
+                try {
+                    change(leaderId, playerId, join = false)
+                    withTimeoutOrNull(confirmWait) { players.players.first { all -> all.any { it.playerId == playerId && it.playsAlone(all) } } }
+                } finally {
+                    change(leaderId, playerId, join = true)
+                }
+            }
+        } finally {
+            clearing.unlock()
+        }
+    }
+
+    /* Else the speaker's timer would stop the whole group. One the server keeps shows as the group's. */
+    private suspend fun clearSleepTimer(playerId: String) {
+        val all = players.players.value
+        val player = all.firstOrNull { it.playerId == playerId } ?: return
+        if (!player.hasSleepTimer || !player.playsAlone(all)) return
+        try {
+            players.setSleepTimer(playerId, SleepTimer.Off)
+        } catch (_: MaException) {
+        }
+    }
+
+    private fun Player.playsAlone(all: List<Player>) = groupLeaderOf(this, all).playerId == playerId
+
     /* With another connection, or none, the row shows what the server says next, and the next session must not hear
        of this one's change. */
     private fun ended(connection: Int?): Flow<Unit> = session.state.filter { connectionOf(it) != connection }.map {}
@@ -112,6 +148,7 @@ internal class Grouping(private val players: PlayersRepository, private val sess
         .map {}
 
     private fun requested(change: GroupChange, join: Boolean): Flow<Unit> = flow {
+        if (join) clearSleepTimer(change.playerId)
         val ids = listOf(change.playerId)
         players.setMembers(change.leaderId, add = if (join) ids else emptyList(), remove = if (join) emptyList() else ids)
         delay(confirmWait)

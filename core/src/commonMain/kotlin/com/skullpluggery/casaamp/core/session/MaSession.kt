@@ -54,11 +54,13 @@ private val versionPrefix = Regex("""^(\d+)\.(\d+)\.(\d+)""")
 private fun leadingVersion(version: String): List<Int>? =
     versionPrefix.find(version)?.groupValues?.drop(1)?.map { it.toIntOrNull() ?: return null }
 
-fun isServerSupported(server: ServerInfo): Boolean {
-    val version = leadingVersion(server.serverVersion) ?: return false
-    val minimum = checkNotNull(leadingVersion(MIN_SERVER_VERSION))
-    val comparison = version.zip(minimum).map { (have, need) -> have.compareTo(need) }.firstOrNull { it != 0 } ?: 0
-    return server.schemaVersion >= MIN_SCHEMA_VERSION && comparison >= 0
+fun isServerSupported(server: ServerInfo): Boolean =
+    server.schemaVersion >= MIN_SCHEMA_VERSION && server.isAtLeast(MIN_SERVER_VERSION)
+
+internal fun ServerInfo.isAtLeast(minimum: String): Boolean {
+    val version = leadingVersion(serverVersion) ?: return false
+    val comparison = version.zip(checkNotNull(leadingVersion(minimum))).map { (have, need) -> have.compareTo(need) }.firstOrNull { it != 0 } ?: 0
+    return comparison >= 0
 }
 
 @Serializable

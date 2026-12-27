@@ -78,6 +78,7 @@ class DevServer(
     private val statistics: Boolean = true,
     tokenEpoch: String = "",
     private val serverId: String = DEV_SERVER_ID,
+    private val serverVersion: String = DEV_SERVER_VERSION,
 ) {
     private val tokenPrefix = TOKEN_PREFIX + tokenEpoch.let { if (it.isEmpty()) it else "$it-" }
 
@@ -110,6 +111,11 @@ class DevServer(
         "players/cmd/set_members" to action { args ->
             world.setMembers(args.text("target_player"), args.texts("player_ids_to_add"), args.texts("player_ids_to_remove"))
         },
+        "players/sleep_timer/get" to { args -> world.sleepTimerGet(args.text("player_id")) },
+        "players/sleep_timer/set" to { args ->
+            world.sleepTimerSet(args.text("player_id"), args["seconds"]?.let { args.number("seconds") }, args.optionalText("mode"))
+        },
+        "players/sleep_timer/clear" to action { args -> world.sleepTimerClear(args.text("player_id")) },
         "player_queues/all" to { _ -> world.queues() },
         "player_queues/items" to { args ->
             world.items(args.text("queue_id"), args.number("limit", 500), args.number("offset", 0))
@@ -215,7 +221,7 @@ class DevServer(
 
     private fun hello() = buildJsonObject {
         put("server_id", serverId)
-        put("server_version", "2.10.16")
+        put("server_version", serverVersion)
         put("schema_version", 65)
         put("min_supported_schema_version", 28)
         put("base_url", url)
@@ -468,6 +474,7 @@ private fun JsonArray.limited(args: JsonObject): JsonArray =
     args.number("limit", CHUNK_SIZE).let { limit -> if (limit == 0) this else JsonArray(take(limit)) }
 
 const val DEV_SERVER_ID = "casaamp-dev-0000000000000001"
+private const val DEV_SERVER_VERSION = "2.10.16"
 
 fun main() {
     val server = DevServer(
@@ -479,6 +486,7 @@ fun main() {
         statistics = System.getenv("CASAAMP_DEV_NO_STATISTICS") != "1",
         tokenEpoch = System.getenv("CASAAMP_DEV_TOKEN_EPOCH").orEmpty(),
         serverId = System.getenv("CASAAMP_DEV_SERVER_ID") ?: DEV_SERVER_ID,
+        serverVersion = System.getenv("CASAAMP_DEV_SERVER_VERSION") ?: DEV_SERVER_VERSION,
     )
     server.start()
     Runtime.getRuntime().addShutdownHook(Thread(server::stop))

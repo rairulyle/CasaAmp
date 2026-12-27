@@ -80,6 +80,7 @@ import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.theme.NowPlayingStyle
 import com.skullpluggery.casaamp.core.theme.Themes
@@ -142,6 +143,7 @@ class NowPlayingActions(
     val skip: (Int) -> Unit,
     val toggleShuffle: () -> Unit,
     val cycleRepeat: () -> Unit,
+    val cycleSleepTimer: () -> Unit,
     val openPage: (MediaItem) -> Unit,
 )
 
@@ -165,6 +167,7 @@ fun NowPlayingScreen(
     reconnecting: Boolean,
     position: () -> Double,
     lyrics: LyricsShown,
+    sleepTimer: SleepTimer,
     actions: NowPlayingActions,
     panelOpen: Boolean,
     onOpenQueue: (returnFocus: List<FocusRequester>) -> Unit,
@@ -250,6 +253,7 @@ fun NowPlayingScreen(
                     speakerAvailable = state?.speakerAvailable != false,
                     modes = track?.takeIf { it.hasQueue && !it.ordersItself }?.let { PlaybackModes(it.shuffle, it.repeat) },
                     lyricsOn = track?.let { lyrics.on },
+                    sleepTimer = sleepTimer,
                     showQueue = track == null || track.hasQueue,
                     showAudioPath = track?.hasQueue == true,
                     speakerFocus = speakerFocus,
@@ -258,6 +262,7 @@ fun NowPlayingScreen(
                     onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },
                     onOpenAudioPath = { onOpenAudioPath(listOf(pathFocus, speakerFocus, screenFocus)) },
                     onToggleLyrics = lyrics.toggle,
+                    onCycleSleepTimer = actions.cycleSleepTimer,
                     onToggleShuffle = actions.toggleShuffle,
                     onCycleRepeat = actions.cycleRepeat,
                     onOpenQueue = { onOpenQueue(listOf(queueFocus, speakerFocus, screenFocus)) },
@@ -631,7 +636,7 @@ private fun NothingPlaying(title: String, speakerName: String, speakerAvailable:
     }
 }
 
-private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {})
+private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {})
 
 private val previewTrack = previewNowPlaying.copy(
     shuffle = true,
@@ -665,6 +670,7 @@ private fun NowPlayingPreview(
                     reconnecting = false,
                     position = { 55.0 },
                     lyrics = LyricsShown(lyrics, present = lyrics != Lyrics.None, on = true, toggle = {}),
+                    sleepTimer = SleepTimer.Minutes(27),
                     actions = previewActions,
                     panelOpen = false,
                     onOpenQueue = {},

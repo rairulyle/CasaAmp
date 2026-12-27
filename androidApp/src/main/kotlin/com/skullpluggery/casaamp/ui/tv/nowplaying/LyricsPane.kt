@@ -59,7 +59,7 @@ import kotlinx.coroutines.flow.filterNotNull
 private const val TICK_MILLIS = 250L
 private const val MOVE_MILLIS = 300
 private const val FAR_ALPHA = 0.3f
-private const val MAX_LINES = 3
+private const val MAX_LINES = 4
 private const val INSTRUMENTAL = "• • •"
 
 /* Where the lyrics stand relative to the controls: beside the side buttons (cover), or where they show (vinyl). */

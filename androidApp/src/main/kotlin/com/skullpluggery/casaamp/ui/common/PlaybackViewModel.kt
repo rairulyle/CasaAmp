@@ -62,9 +62,10 @@ internal fun shownMessage(message: PlaybackMessage?, reconnecting: Boolean, pane
     message?.takeUnless { panelOpen || (reconnecting && it.text == R.string.playback_not_connected) }
 
 @StringRes
-internal fun noSpeakerMessage(loaded: Boolean, noneListed: Boolean, waitingForOwn: Boolean): Int = when {
+internal fun noSpeakerMessage(loaded: Boolean, listed: List<Player>, waitingForOwn: Boolean): Int = when {
     !loaded || waitingForOwn -> R.string.speakers_connecting
-    noneListed -> R.string.mini_no_speakers
+    listed.isEmpty() -> R.string.mini_no_speakers
+    listed.any { it.available } -> R.string.mini_speaker_not_here
     else -> R.string.mini_no_speaker_available
 }
 
@@ -126,7 +127,7 @@ class PlaybackViewModel(
 
     val noSpeakerMessage: StateFlow<Int> =
         combine(speaker.speakersLoaded, speaker.speakers, speaker.waitingForOwn) { loaded, listed, waiting ->
-            noSpeakerMessage(loaded, listed.isEmpty(), waiting)
+            noSpeakerMessage(loaded, listed, waiting)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, R.string.speakers_connecting)
 
     private val _message = MutableStateFlow<PlaybackMessage?>(null)

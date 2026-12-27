@@ -361,6 +361,7 @@ class DevServer(
                     revokedTokens += connection.token!!
                     null
                 } else {
+                    if (!connection.user!!.mayRun(command)) throw DevError(22, "This command requires another scope")
                     connection.user!!.visible(command, commands.getValue(command)(args))
                 }
             }
@@ -452,6 +453,6 @@ fun main() {
     server.start()
     Runtime.getRuntime().addShutdownHook(Thread(server::stop))
     println("CasaAmp dev server on http://127.0.0.1:${server.boundPort} (emulator: http://10.0.2.2:${server.boundPort})")
-    println("Sign in as $DEV_USERNAME / $DEV_PASSWORD or $DEV_GUEST_USERNAME / $DEV_GUEST_PASSWORD. Stop with Ctrl+C.")
+    println("Sign in as $DEV_USERNAME / $DEV_PASSWORD, $DEV_GUEST_USERNAME / $DEV_GUEST_PASSWORD or $DEV_VISITOR_USERNAME / $DEV_VISITOR_PASSWORD. Stop with Ctrl+C.")
     CountDownLatch(1).await()
 }

@@ -43,7 +43,13 @@ sealed interface ConnectionState {
     data class Connected(val server: ServerInfo, val seq: Int, val baseUrl: String) : ConnectionState
 }
 
-class MaException(val errorCode: Int, val details: String?) : Exception(details)
+/* Music Assistant's InsufficientPermissions. */
+private const val INSUFFICIENT_PERMISSIONS = 22
+
+class MaException(val errorCode: Int, val details: String?) : Exception(details) {
+    val isPermissionDenied: Boolean get() = errorCode == INSUFFICIENT_PERMISSIONS
+}
+
 open class NotConnectedException : Exception()
 
 /* The server did not reply in time, though the connection still stands: it may yet do what was asked. */

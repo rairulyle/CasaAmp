@@ -44,7 +44,11 @@ internal fun playMediaMessage(started: Boolean, @StringRes done: Int?): Playback
 }
 
 internal fun failureMessage(error: Exception): PlaybackMessage = PlaybackMessage(
-    text = if (error is NotConnectedException) R.string.playback_not_connected else R.string.playback_failed,
+    text = when {
+        error is NotConnectedException -> R.string.playback_not_connected
+        error is MaException && error.isPermissionDenied -> R.string.playback_not_allowed
+        else -> R.string.playback_failed
+    },
     tone = MessageTone.Error,
 )
 

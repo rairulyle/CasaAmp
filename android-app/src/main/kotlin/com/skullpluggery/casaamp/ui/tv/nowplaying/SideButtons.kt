@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -46,6 +47,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.LocalLikes
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MenuAnchor
 import com.skullpluggery.casaamp.ui.common.MenuContent
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
@@ -200,7 +202,12 @@ private fun Arranged(labels: SideLabels, line: String, named: Boolean, modifier:
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small / 2)) { buttons() }
+            val perRow = LocalWindowLayout.current.sideButtonsPerRow
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(if (perRow == Int.MAX_VALUE) CasaSpace.small / 2 else CasaSpace.large),
+                verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+                maxItemsInEachRow = perRow,
+            ) { buttons() }
         } else {
             buttons()
         }

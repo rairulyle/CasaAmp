@@ -825,6 +825,7 @@ private fun NowPlayingRoute(
             next = { playback.act { next() } },
             previous = { playback.act { previous() } },
             skip = { seconds -> playback.act { skip(seconds) } },
+            seek = { seconds -> playback.act { seek(seconds) } },
             toggleShuffle = { playback.act { toggleShuffle() } },
             cycleRepeat = { playback.act { cycleRepeat() } },
             cycleSleepTimer = { playback.act { cycleSleepTimer() } },

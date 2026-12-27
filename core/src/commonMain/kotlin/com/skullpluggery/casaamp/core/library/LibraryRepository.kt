@@ -29,7 +29,6 @@ data class HomeRow(
     val provider: String,
     val name: String,
     val subtitle: String?,
-    val enabledByDefault: Boolean,
 )
 
 data class SearchResults(
@@ -85,12 +84,13 @@ private fun typePath(mediaType: MediaType): String? = when (mediaType) {
 }
 
 class LibraryRepository(private val client: MaClient, private val decoding: CoroutineDispatcher = Dispatchers.Default) {
+    /* A client hides the rows that are off by default until the user turns them on, which CasaAmp has no choice for. */
     suspend fun homeRows(): List<HomeRow> {
         val reply = client.call("music/recommendations")
         return decoded {
             decodeList<RecommendationFolder>(reply)
-                .map { HomeRow(it.itemId, it.provider, it.name, it.subtitle, it.enabledByDefault) }
-                .sortedByDescending { it.enabledByDefault }
+                .filter { it.enabledByDefault }
+                .map { HomeRow(it.itemId, it.provider, it.name, it.subtitle) }
         }
     }
 

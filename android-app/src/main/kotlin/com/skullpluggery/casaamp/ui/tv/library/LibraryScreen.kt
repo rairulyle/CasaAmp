@@ -32,6 +32,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -147,6 +149,13 @@ private val LibraryKind.empty: Int
 
 private enum class LibraryArea { Tabs, Content }
 
+private suspend fun FocusRequester.requestOnceLaidOut() {
+    repeat(JUMP_FOCUS_FRAMES) {
+        withFrameNanos {}
+        if (tryRequestFocus()) return
+    }
+}
+
 @Composable
 fun LibraryScreen(
     tab: LibraryTab,
@@ -168,19 +177,22 @@ fun LibraryScreen(
     val sortFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
     val tabStates = rememberSaveableStateHolder()
-    /* The list a letter was picked in: focus goes to the one opened at that letter, unless it left the chip meanwhile. */
+    val jumpFocus = remember { FocusRequester() }
+    val shownTab by rememberUpdatedState(tab)
+    val window = LocalWindowInfo.current
+    val frame = LocalFrame.current
+    /* The list a letter was picked in: focus goes to the one opened at that letter, unless a key took it off the chips
+       meanwhile. The letters are a window, and focus given before they are gone would be lost. */
     var jumpedFrom by remember { mutableStateOf<Int?>(null) }
-    var onChips by remember { mutableStateOf(false) }
-    LaunchedEffect(jumpedFrom, tab.load, tab.reloading) {
-        if (jumpedFrom == null || tab.load == jumpedFrom || tab.reloading) return@LaunchedEffect
+    LaunchedEffect(jumpedFrom) {
+        val from = jumpedFrom ?: return@LaunchedEffect
+        val opened = snapshotFlow { shownTab }.first { it.load != from && !it.reloading && (it.page.items.isNotEmpty() || it.page.failed) }
+        snapshotFlow { window.isWindowFocused }.first { it }
+        (if (opened.page.items.isEmpty()) jumpFocus else contentFocus).requestOnceLaidOut()
         jumpedFrom = null
-        repeat(JUMP_FOCUS_FRAMES) {
-            withFrameNanos {}
-            if (!onChips || contentFocus.tryRequestFocus()) return@LaunchedEffect
-        }
     }
     val hero = LocalHero.current
-    val heroHeight = heroTextHeight(LocalFrame.current.barHeight)
+    val heroHeight = heroTextHeight(frame.barHeight)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -204,8 +216,9 @@ fun LibraryScreen(
                 jumpedFrom = tab.load
                 onJump(it)
             },
-            onChips = { onChips = it },
+            onChips = { if (!it && frame.movingByKey) jumpedFrom = null },
             tabsFocus = tabsFocus,
+            jumpFocus = jumpFocus,
             sortFocus = sortFocus,
             modifier = Modifier.onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Tabs },
         )
@@ -241,6 +254,7 @@ private fun LibraryTabs(
     onJump: (String) -> Unit,
     onChips: (Boolean) -> Unit,
     tabsFocus: FocusRequester,
+    jumpFocus: FocusRequester,
     sortFocus: FocusRequester,
     modifier: Modifier,
 ) {
@@ -277,7 +291,7 @@ private fun LibraryTabs(
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (tab.letters.isNotEmpty()) JumpControl(letters = tab.letters, from = tab.from, onJump = onJump)
+            if (tab.letters.isNotEmpty()) JumpControl(letters = tab.letters, from = tab.from, onJump = onJump, modifier = Modifier.focusRequester(jumpFocus))
             CasaIconButton(
                 icon = likeIcon(tab.likedOnly),
                 contentDescription = stringResource(R.string.library_liked_only),

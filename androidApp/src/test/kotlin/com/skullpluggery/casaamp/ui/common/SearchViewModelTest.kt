@@ -252,6 +252,7 @@ class SearchViewModelTest {
         session.value = ready(3)
         advanceUntilIdle()
         assertEquals(listOf("lan", "lan"), calls)
+        assertEquals(emptyList(), viewModel.recent.value)
     }
 
     @Test

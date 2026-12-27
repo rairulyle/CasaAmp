@@ -123,6 +123,7 @@ import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
 import com.skullpluggery.casaamp.ui.tv.library.LibraryScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nav.opening
+import com.skullpluggery.casaamp.ui.tv.nav.openingOver
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
@@ -230,8 +231,7 @@ private fun ConnectRoute(adding: Boolean, onBack: (() -> Unit)?) {
 }
 
 /* Returns whether the back stack changed: two quick OKs must not open the same page twice. */
-private fun NavBackStack<NavKey>.navigate(destination: Destination): Boolean {
-    val target = opening(destination)
+private fun NavBackStack<NavKey>.navigate(destination: Destination, target: List<NavKey> = opening(destination)): Boolean {
     if (target == this) return false
     clear()
     addAll(target)
@@ -320,9 +320,12 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         idle.watch(conditions, onIdle = openNowPlaying)
     }
     /* The page takes focus itself, not the button that opened the panel. */
-    val openFromNowPlaying: (Destination) -> Unit = { destination ->
+    val leavePanel = {
         returnFocus = emptyList()
         closePanel()
+    }
+    val openFromNowPlaying: (Destination) -> Unit = { destination ->
+        leavePanel()
         backStack.navigate(destination)
     }
     val searches = koinInject<SearchRequests>()
@@ -412,7 +415,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 message = message,
                 onOpenSetting = {
                     settingsStart = it
-                    openFromNowPlaying(Destination.Settings)
+                    leavePanel()
+                    backStack.navigate(Destination.Settings, backStack.openingOver(Destination.Settings))
                 },
                 onClose = closePanel,
             )

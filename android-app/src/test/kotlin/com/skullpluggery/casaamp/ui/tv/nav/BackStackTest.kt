@@ -22,6 +22,11 @@ class BackStackTest {
     @Test fun aPageOpenedFromNowPlayingGoesBackToIt() =
         assertEquals(listOf(home, Destination.Library, nowPlaying, artist), after(Destination.Library, nowPlaying, artist))
 
+    @Test fun settingsOpenedFromNowPlayingGoBackToIt() {
+        assertEquals(listOf(home, album, nowPlaying, Destination.Settings), after(album, nowPlaying).openingOver(Destination.Settings))
+        assertEquals(listOf(home, nowPlaying, Destination.Settings), after(Destination.Settings, nowPlaying).openingOver(Destination.Settings))
+    }
+
     @Test fun nowPlayingStandsInItOnce() =
         assertEquals(listOf(home, artist, nowPlaying), after(nowPlaying, artist, nowPlaying))
 

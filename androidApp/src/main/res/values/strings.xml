@@ -213,6 +213,7 @@
     <string name="speaker_paused">Paused</string>
     <string name="speaker_idle">Idle</string>
     <string name="speaker_unavailable">Unavailable</string>
+    <string name="speaker_silent_here">Silent here</string>
     <string name="speaker_name_unavailable">%1$s · Unavailable</string>
     <string name="speaker_grouped_with">With %1$s</string>
     <string name="speaker_volume">Volume</string>

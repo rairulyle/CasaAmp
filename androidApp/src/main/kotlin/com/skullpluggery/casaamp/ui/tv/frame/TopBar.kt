@@ -118,6 +118,7 @@ fun TopBar(
     section: Destination,
     track: NowPlaying?,
     tier: QualityTier?,
+    silentHere: Boolean,
     speaker: Player?,
     @StringRes noSpeaker: Int,
     account: Account?,
@@ -161,7 +162,7 @@ fun TopBar(
         content = {
             Box(modifier = Modifier.width(MiniPlayerWidth)) {
                 if (track != null) {
-                    MiniPlayer(track = track, tier = tier, onOpen = { onPress(BarItem.Player) }, modifier = wiring(BarItem.Player))
+                    MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, modifier = wiring(BarItem.Player))
                 } else {
                     NothingPlayingChip()
                 }
@@ -269,6 +270,7 @@ private fun TopBarPreview(
                     section = section,
                     track = track,
                     tier = QualityTier.LOSSLESS.takeIf { track != null },
+                    silentHere = false,
                     speaker = speaker,
                     noSpeaker = noSpeaker,
                     account = previewAccount,

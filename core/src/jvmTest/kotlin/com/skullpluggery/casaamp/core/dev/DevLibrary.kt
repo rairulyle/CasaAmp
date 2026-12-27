@@ -507,18 +507,23 @@ class DevLibrary(big: Boolean = false) {
     fun playlistTracks(itemId: String): JsonArray =
         JsonArray(playlist(itemId).tracks.mapIndexed { i, track -> fullJson(track, position = i + 1) })
 
-    fun search(query: String, mediaTypes: List<String>?, limit: Int): JsonObject {
+    /* `providers` are named by instance id or domain; null is all of them and the library. Each takes its turn, then what
+       the library has comes first. A provider's items here are the ones the library does not have. */
+    fun search(query: String, mediaTypes: List<String>?, limit: Int, providers: List<String>? = null): JsonObject {
+        fun asked(provider: String) = providers == null || provider in providers || provider.removeSuffix("--dev") in providers
         val needle = query.trim().lowercase()
         fun group(mediaType: String, items: List<LibraryItem>): JsonArray {
             if (needle.isEmpty() || (mediaTypes != null && mediaType !in mediaTypes)) return JsonArray(emptyList())
-            return JsonArray(items.filter { needle in it.name.lowercase() }.take(limit).map { fullJson(it) })
+            val found = items.filter { needle in it.name.lowercase() && asked(it.provider) }.groupBy { it.provider }.values
+            val inTurns = (0 until limit).flatMap { turn -> found.mapNotNull { it.getOrNull(turn) } }.take(limit)
+            return JsonArray(inTurns.sortedByDescending { it.inLibrary }.map { fullJson(it) })
         }
         val none = JsonArray(emptyList())
         return buildJsonObject {
             put("artists", group("artist", artists))
-            put("albums", group("album", albums))
+            put("albums", group("album", albums + spotifyAlbums + soundcloudAlbums))
             put("genres", none)
-            put("tracks", group("track", tracks))
+            put("tracks", group("track", tracks + spotifyTracks + soundcloudTracks))
             put("playlists", group("playlist", playlists))
             put("radio", group("radio", radios))
             put("audiobooks", none)

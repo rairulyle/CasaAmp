@@ -27,11 +27,11 @@ private class DevProvider(
 )
 
 private val providers = listOf(
-    DevProvider(FILES, "filesystem_local", "Dev Files"),
-    DevProvider(SPOTIFY, "spotify", "Spotify", features = listOf("artist_albums", "artist_toptracks")),
-    DevProvider(SOUNDCLOUD, "soundcloud", "SoundCloud", features = listOf("artist_albums")),
+    DevProvider(FILES, "filesystem_local", "Dev Files", features = listOf("search")),
+    DevProvider(SPOTIFY, "spotify", "Spotify", features = listOf("search", "artist_albums", "artist_toptracks")),
+    DevProvider(SOUNDCLOUD, "soundcloud", "SoundCloud", features = listOf("search", "artist_albums")),
     DevProvider(PLAYLISTS, "builtin", "Music Assistant"),
-    DevProvider(RADIO, "radiobrowser", "RadioBrowser"),
+    DevProvider(RADIO, "radiobrowser", "RadioBrowser", features = listOf("search")),
     DevProvider("dev_speakers", "dev_speakers", "Dev Speakers", type = "player"),
     DevProvider("dev_web", "dev_web", "Dev Web Players", type = "player"),
 )

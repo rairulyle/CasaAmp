@@ -807,7 +807,7 @@ class SelectedSpeakerTest {
         assertEquals(SpeakerStatus.Idle, rows.getValue("bath").status)
         assertEquals(listOf(false, true), rows.getValue("den").flags())
         assertEquals(SpeakerStatus.Paused, rows.getValue("den").status)
-        assertEquals(listOf(false, true), rows.getValue("kitchen").flags())
+        assertEquals(listOf(false, false), rows.getValue("kitchen").flags())
         assertEquals(SpeakerStatus.Grouped("Living Room"), rows.getValue("kitchen").status)
         assertEquals(listOf(true, false), rows.getValue("living").flags())
         assertEquals(SpeakerStatus.Playing("Neon Rain"), rows.getValue("living").status)

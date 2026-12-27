@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.signin
 
+import com.skullpluggery.casaamp.core.server.CheckedServer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -20,7 +21,7 @@ class DeviceSignInTest {
 
     private fun TestScope.newSignIn() = DeviceSignIn(portal, { lan }, { testTexts }, backgroundScope, StandardTestDispatcher(testScheduler))
 
-    private fun DeviceSignIn.startHome() = start("https://music.example.com", "Home", "CasaAmp on Test")
+    private fun DeviceSignIn.startHome() = start(CheckedServer("https://music.example.com", "Home", "srv"), "CasaAmp on Test")
 
     @Test fun unavailableWithoutALanAddress() = runTest {
         lan = null
@@ -53,7 +54,7 @@ class DeviceSignInTest {
         signIn.startHome(); runCurrent()
         assertEquals(waiting, signIn.state.value)
         assertEquals(1, portal.hosts.size)
-        signIn.start("https://other.example.com", "Other", "CasaAmp on Test"); runCurrent()
+        signIn.start(CheckedServer("https://other.example.com", "Other", "srv-2"), "CasaAmp on Test"); runCurrent()
         assertEquals("CODE0002", assertIs<DeviceSignIn.State.Waiting>(signIn.state.value).code)
     }
 
@@ -100,7 +101,7 @@ class DeviceSignInTest {
         signIn.startHome(); runCurrent()
         portal.end(SignInPortal.Outcome.Token("tok")); runCurrent()
         assertEquals(DeviceSignIn.State.Received, signIn.state.value)
-        assertEquals(listOf("https://music.example.com" to "tok"), received.map { it.serverBaseUrl to it.token })
+        assertEquals(listOf("srv" to "tok"), received.map { it.server.serverId to it.token })
         assertEquals("Handover(https://music.example.com, …)", received.single().toString())
         signIn.startHome(); runCurrent()
         assertEquals("CODE0002", assertIs<DeviceSignIn.State.Waiting>(signIn.state.value).code)

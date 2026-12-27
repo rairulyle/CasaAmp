@@ -124,7 +124,8 @@ sealed interface ChangeAddressResult {
 private val connectTimeout = 10.seconds
 private val readyTimeout = 10.seconds
 private val revokeTimeout = 5.seconds
-private val tokenRejectedCodes = setOf(20, 23)
+private const val INVALID_TOKEN = 23
+private val tokenRejectedCodes = setOf(20, INVALID_TOKEN)
 
 private class SignInFailure(val error: SignInError) : Exception()
 
@@ -231,14 +232,15 @@ class MaSession(
     }
 
     /* For a token another device obtained by signing in to this address: it is sent only on a connection
-       opened for that address, and the username is the server's, never the caller's. */
-    suspend fun signInWithToken(addressInput: String, token: String): SignInResult {
+       opened for that address, to the server `serverId` that was found there before, and the username is the
+       server's, never the caller's. */
+    suspend fun signInWithToken(addressInput: String, serverId: String, token: String): SignInResult {
         if (!busy.tryLock()) return SignInResult.Failed(SignInError.BUSY)
         try {
             if (!isSignedOut()) return SignInResult.Failed(SignInError.BUSY)
             val address = ServerAddress.parse(addressInput) ?: return SignInResult.Failed(SignInError.INVALID_ADDRESS)
             if (!isPlausibleToken(token)) return SignInResult.Failed(SignInError.FAILED)
-            return signInTo(address) { connected -> acceptToken(connected, token) }
+            return signInTo(address) { connected -> acceptToken(connected, serverId, token) }
         } finally {
             busy.unlock()
         }
@@ -372,7 +374,7 @@ class MaSession(
                 val connected = second.state.filterIsInstance<ConnectionState.Connected>().first()
                 if (!session.mayGoTo(connected.server)) return@withSecondClient
                 try {
-                    second.call("auth", authArgs(session.token), on = connected)
+                    second.auth(session.token, connected)
                     second.call("auth/logout", on = connected)
                 } catch (_: MaException) {
                 } catch (_: NotConnectedException) {
@@ -462,6 +464,7 @@ class MaSession(
                     put("password", password)
                     put("device_name", deviceName)
                 },
+                on = connected,
             ) as? JsonObject
         }
         val success = (reply?.get("success") as? JsonPrimitive)?.booleanOrNull
@@ -473,27 +476,28 @@ class MaSession(
         return Grant(newSession(connected, user?.username ?: username, token, user), connected, authenticated = false)
     }
 
-    private suspend fun acceptToken(connected: ConnectionState.Connected, token: String): Grant {
-        val user = signInCall { client.call("auth", authArgs(token), on = connected) }.user()?.takeIf { it.username != null }
+    private suspend fun acceptToken(connected: ConnectionState.Connected, serverId: String, token: String): Grant {
+        if (connected.server.serverId != serverId) throw SignInFailure(SignInError.FAILED)
+        val user = signInCall { client.auth(token, connected) }?.takeIf { it.username != null }
             ?: signInCall { (client.call("auth/me", on = connected) as? JsonObject)?.let(::userOf) }
         val username = user?.username ?: throw SignInFailure(SignInError.FAILED)
         return Grant(newSession(connected, username, token, user), connected, authenticated = true)
     }
 
     private fun newSession(connected: ConnectionState.Connected, username: String, token: String, user: User?) =
-        StoredSession(connected.baseUrl, username, token, connected.server.serverId, user?.displayName, user?.avatarUrl)
+        StoredSession(connected.baseUrl, username, token, connected.server.serverId.ifBlank { null }, user?.displayName, user?.avatarUrl)
 
     private suspend fun resume(connected: ConnectionState.Connected, session: StoredSession): Grant {
         if (!session.mayGoTo(connected.server)) throw SignInFailure(SignInError.FAILED)
-        val reply = signInCall {
+        val user = signInCall {
             try {
-                client.call("auth", authArgs(session.token), on = connected)
+                client.auth(session.token, connected)
             } catch (e: MaException) {
                 if (e.errorCode in tokenRejectedCodes) lock.withLock { forgetToken(session) }
                 throw e
             }
         }
-        return Grant(session.learned(reply.user(), connected.server), connected, authenticated = true, resumed = session)
+        return Grant(session.learned(user, connected.server), connected, authenticated = true, resumed = session)
     }
 
     private suspend fun <T> signInCall(call: suspend () -> T): T = try {
@@ -535,19 +539,24 @@ class MaSession(
         val connected = client.state.filterIsInstance<ConnectionState.Connected>().first()
         if (!isServerSupported(connected.server)) throw ChangeAddressFailure(ChangeAddressError.SERVER_TOO_OLD)
         if (!isServer(serverId, connected.server)) throw ChangeAddressFailure(ChangeAddressError.DIFFERENT_SERVER)
-        val reply = try {
-            client.call("auth", authArgs(token), on = connected)
+        val user = try {
+            client.auth(token, connected)
         } catch (_: MaException) {
             throw ChangeAddressFailure(ChangeAddressError.NOT_ACCEPTED)
         } catch (_: NotConnectedException) {
             throw ChangeAddressFailure(ChangeAddressError.UNREACHABLE)
         }
-        return Accepted(connected.server, reply.user())
+        return Accepted(connected.server, user)
     }
 
-    private fun authArgs(token: String?) = buildJsonObject {
-        put("token", token)
-        put("device_name", deviceName)
+    private suspend fun MaClient.auth(token: String?, on: ConnectionState.Connected): User? {
+        val args = buildJsonObject {
+            put("token", token)
+            put("device_name", deviceName)
+        }
+        val reply = call("auth", args, on = on) as? JsonObject
+        if ((reply?.get("authenticated") as? JsonPrimitive)?.booleanOrNull == false) throw MaException(INVALID_TOKEN, "not authenticated")
+        return reply.user()
     }
 
     private suspend fun follow(connection: ConnectionState, session: StoredSession) {
@@ -568,8 +577,8 @@ class MaSession(
         var attempt = 0
         while (current.value === session) {
             try {
-                val reply = client.call("auth", authArgs(session.token), on = connection)
-                accept(session, session.learned(reply.user(), connection.server), connection)
+                val user = client.auth(session.token, connection)
+                accept(session, session.learned(user, connection.server), connection)
                 return
             } catch (e: MaException) {
                 if (e.errorCode in tokenRejectedCodes) {

@@ -22,15 +22,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
@@ -54,6 +60,7 @@ import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import kotlin.math.roundToInt
 
@@ -113,6 +120,7 @@ fun SidePanel(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .keepsFocus(open = visible)
                         .focusProperties { onExit = { if (open) cancelFocusChange() } }
                         .focusGroup()
                         .padding(
@@ -130,6 +138,26 @@ fun SidePanel(
             }
         }
     }
+}
+
+/* Focus that an open panel loses was not moved but dropped: what had it is gone, and the screen behind would take it. A
+   panel that knows better than the first thing in it asks for focus itself, within the first frame. */
+@Composable
+private fun Modifier.keepsFocus(open: Boolean): Modifier {
+    val panelFocus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    var drops by remember { mutableIntStateOf(0) }
+    LaunchedEffect(drops, open) {
+        if (drops == 0 || !open) return@LaunchedEffect
+        repeat(2) { withFrameNanos {} }
+        if (!focused) panelFocus.tryRequestFocus()
+    }
+    return this
+        .onFocusChanged {
+            if (focused && !it.hasFocus) drops++
+            focused = it.hasFocus
+        }
+        .focusRequester(panelFocus)
 }
 
 @Composable

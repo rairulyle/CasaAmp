@@ -244,6 +244,16 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
             val current = items.indexOfFirst { it.queueItemId == queue.currentItemId }
             val neighbourOf = { index: Int -> (items.getOrNull(index + 1) ?: items.getOrNull(index - 1))?.queueItemId }
             val playBlock = remember { PlayBlock() }
+            val autoplay = queue.autoplay
+            /* A row can leave while it has focus: another app took it out, or repeat ended Autoplay's part. The one that
+               moves up into its place gets it then. */
+            val focusedRow = remember { FocusedRow() }
+            val rowBefore = remember(items, autoplay == null) { focusedRow.takeIf { it.focused }?.copy() }
+            LaunchedEffect(items, autoplay == null) {
+                val row = rowBefore ?: return@LaunchedEffect
+                val stays = if (row.id == AUTOPLAY_KEY) autoplay != null else items.any { it.queueItemId == row.id }
+                if (!stays) focusTarget = items[row.index.coerceAtMost(items.lastIndex)].queueItemId
+            }
             val rows: LazyListScope.(IntRange) -> Unit = { range ->
                 items(count = range.count(), key = { items[range.first + it].queueItemId }, contentType = { "track" }) { place ->
                     val index = range.first + place
@@ -272,7 +282,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                             focusTarget = neighbourOf(index)
                             actions.remove(id)
                         },
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem().onFocusChanged { focusedRow.changed(id, index, it.hasFocus) },
                     )
                 }
             }
@@ -285,12 +295,11 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                 contentPadding = PaddingValues(CasaSpace.small),
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
             ) {
-                val autoplay = queue.autoplay
                 val autoplayAt = autoplay?.at ?: items.size
                 rows(0 until autoplayAt)
                 if (autoplay != null) {
                     item(key = AUTOPLAY_KEY, contentType = AUTOPLAY_KEY) {
-                        AutoplayRow(on = autoplay.enabled, onToggle = actions.toggleAutoplay, modifier = Modifier.animateItem())
+                        AutoplayRow(on = autoplay.enabled, onToggle = actions.toggleAutoplay, modifier = Modifier.animateItem().onFocusChanged { focusedRow.changed(AUTOPLAY_KEY, autoplayAt, it.hasFocus) })
                     }
                 }
                 rows(autoplayAt until items.size)
@@ -308,6 +317,16 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                 }
             }
         }
+    }
+}
+
+/* `index` is the row's place among the tracks. */
+private data class FocusedRow(var id: String = "", var index: Int = 0, var focused: Boolean = false) {
+    fun changed(id: String, index: Int, hasFocus: Boolean) {
+        if (!hasFocus && id != this.id) return
+        this.id = id
+        this.index = index
+        focused = hasFocus
     }
 }
 

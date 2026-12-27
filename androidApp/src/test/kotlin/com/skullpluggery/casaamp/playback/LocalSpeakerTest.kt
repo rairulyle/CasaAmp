@@ -581,6 +581,22 @@ class LocalSpeakerTest {
     }
 
     @Test
+    fun anOwnPlayerThatLeavesTheListWhileConnectedIsLookedForAgain() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.listed.value += PLAYER_ID
+        h.player.connect()
+        advanceTimeBy(60_000)
+        assertEquals(1, h.refreshes())
+        h.listed.value -= PLAYER_ID
+        assertEquals(2, h.refreshes())
+        advanceTimeBy(8_001)
+        assertEquals(LocalSpeakerStatus.Unavailable(R.string.speaker_not_listed), h.speaker.status.value)
+        h.listed.value += PLAYER_ID
+        assertEquals(LocalSpeakerStatus.Ready(PLAYER_ID), h.speaker.status.value)
+    }
+
+    @Test
     fun aStopWhosePauseFailsDoesNotSayPaused() = test { h ->
         val said = mutableListOf<Int>()
         backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }

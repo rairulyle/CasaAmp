@@ -11,6 +11,7 @@ import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
@@ -189,6 +190,31 @@ class LikesTest {
         event("media_item_updated", json(true))
         assertTrue(likes.known.value.isLiked(inLibrary))
         event("media_item_updated", json(false))
+        assertFalse(likes.known.value.isLiked(inLibrary.copy(favorite = true)))
+    }
+
+    @Test fun aNewConnectionForgetsWhatMayHaveChangedMeanwhile() = runTest {
+        val likes = likes().first
+        likes.toggle(inLibrary)
+        likes.refresh(ofService)
+        server.drop()
+        advanceTimeBy(1_001)
+        runCurrent()
+        stored = false
+        assertFalse(likes.known.value.isLiked(inLibrary), "a list loaded anew decides")
+        assertFalse(likes.known.value.isLiked(ofService))
+        assertTrue(likes.known.value.isLiked(inLibrary.copy(favorite = true)))
+        likes.refresh(inLibrary)
+        assertFalse(likes.known.value.isLiked(inLibrary.copy(favorite = true)))
+        sent.clear()
+        likes.toggle(inLibrary)
+        assertEquals(JsonPrimitive(true), sent.single().second?.get("favorite"))
+    }
+
+    @Test fun anItemTheLibraryNoLongerHasIsNotLiked() = runTest {
+        stored = null
+        val likes = likes().first
+        likes.refresh(inLibrary)
         assertFalse(likes.known.value.isLiked(inLibrary.copy(favorite = true)))
     }
 

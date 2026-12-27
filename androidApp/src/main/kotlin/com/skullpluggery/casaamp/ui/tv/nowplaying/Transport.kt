@@ -33,7 +33,7 @@ private val playIconSize = 36.dp
 @Composable
 fun Transport(
     isPlaying: Boolean,
-    hasQueue: Boolean,
+    canSkip: Boolean,
     playPauseFocus: FocusRequester,
     up: FocusRequester,
     right: FocusRequester,
@@ -50,7 +50,7 @@ fun Transport(
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (hasQueue) {
+        if (canSkip) {
             TransportButton(Icons.Rounded.SkipPrevious, R.string.action_previous, skipButtonSize, skipIconSize, onPrevious)
         }
         TransportButton(
@@ -59,9 +59,9 @@ fun Transport(
             size = TransportHeight,
             iconSize = playIconSize,
             onClick = onPlayPause,
-            modifier = Modifier.focusRequester(playPauseFocus).then(if (hasQueue) Modifier else Modifier.exitRight(right)),
+            modifier = Modifier.focusRequester(playPauseFocus).then(if (canSkip) Modifier else Modifier.exitRight(right)),
         )
-        if (hasQueue) {
+        if (canSkip) {
             TransportButton(Icons.Rounded.SkipNext, R.string.action_next, skipButtonSize, skipIconSize, onNext, Modifier.exitRight(right))
         }
     }

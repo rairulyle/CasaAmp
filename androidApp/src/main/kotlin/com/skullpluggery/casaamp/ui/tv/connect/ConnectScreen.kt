@@ -31,7 +31,6 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.SignInError
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -157,9 +156,8 @@ private fun ConnectPreview(
     username: String = "",
     password: String = "",
     otherDevice: DeviceSignIn.State = DeviceSignIn.State.Off,
-    spec: ThemeSpec = Themes.dynamic,
 ) {
-    CasaThemePreview(spec) {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             ConnectScreen(
                 adding = false,
@@ -190,12 +188,11 @@ private fun ConnectOtherDeviceWaitingPreview() = ConnectPreview(
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ConnectOtherDeviceWaitingVinylPreview() = ConnectPreview(
+private fun ConnectOtherDeviceWaitingErrorPreview() = ConnectPreview(
     ConnectViewModel.UiState(error = SignInError.UNREACHABLE),
     ServerPickerState.Ui(scanning = true, servers = previewServers.take(3)),
     address = "https://music.example.com",
     otherDevice = previewWaiting,
-    spec = Themes.vinyl,
 )
 
 @Preview(device = "id:tv_1080p")

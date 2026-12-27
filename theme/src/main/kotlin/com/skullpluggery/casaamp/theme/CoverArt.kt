@@ -373,7 +373,7 @@ private val notePath by lazy {
 }
 
 @Composable
-private fun CoverArtPreview(artUrl: String?) = CasaThemePreview(Themes.vinyl) {
+private fun CoverArtPreview(artUrl: String?) = CasaThemePreview(Themes.dynamic) {
     Box(modifier = Modifier.fillMaxSize()) {
         ThemedBackdrop(browsing = false)
         CoverArt(artUrl = artUrl, modifier = Modifier.fillMaxHeight().fillMaxWidth(0.52f))
@@ -390,7 +390,7 @@ private fun CoverArtNoArtPreview() = CoverArtPreview(null)
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun HeroArtPreview() = CasaThemePreview(Themes.vinyl) {
+private fun HeroArtPreview() = CasaThemePreview(Themes.dynamic) {
     Box(modifier = Modifier.fillMaxSize()) {
         ThemedBackdrop(browsing = true)
         HeroArt(targetUrl = "preview", shownUrl = "preview", onLoaded = {}, onFailed = {}, modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT))

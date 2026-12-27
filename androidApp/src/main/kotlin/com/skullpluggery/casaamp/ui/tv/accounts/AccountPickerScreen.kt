@@ -48,7 +48,6 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.session.Account
 import com.skullpluggery.casaamp.core.session.SignInError
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -245,27 +244,25 @@ private fun previewAccount(name: String, baseUrl: String = "https://music.exampl
 private val previewAccounts = listOf(previewAccount("Demo Listener", active = true), previewAccount("Marlo Quist"))
 
 @Composable
-private fun AccountPickerPreview(ui: AccountsViewModel.Ui, spec: ThemeSpec) {
-    CasaThemePreview(spec) {
+private fun AccountPickerPreview(ui: AccountsViewModel.Ui) {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme { AccountPickerScreen(ui, onPick = {}, onRemove = {}, onAdd = {}) }
     }
 }
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun AccountPickerDynamicPreview() = AccountPickerPreview(AccountsViewModel.Ui(previewAccounts), Themes.dynamic)
+private fun AccountPickerPairPreview() = AccountPickerPreview(AccountsViewModel.Ui(previewAccounts))
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun AccountPickerSeveralServersFailedPreview() = AccountPickerPreview(
     (previewAccounts + previewAccount("Marlo Quist", baseUrl = "https://other.example.com", signedIn = false))
         .let { AccountsViewModel.Ui(it, failure = AccountsViewModel.Failure(it[1].id, SignInError.UNREACHABLE)) },
-    Themes.dynamic,
 )
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun AccountPickerManySwitchingPreview() = AccountPickerPreview(
     (1..9).map { previewAccount("Listener $it") }.let { AccountsViewModel.Ui(it, switchingTo = it[1].id) },
-    Themes.vinyl,
 )

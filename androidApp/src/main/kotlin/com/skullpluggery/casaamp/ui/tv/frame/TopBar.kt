@@ -54,7 +54,6 @@ import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.session.Account
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -256,14 +255,13 @@ fun ReconnectPill(visible: Boolean, modifier: Modifier = Modifier) {
 
 @Composable
 private fun TopBarPreview(
-    spec: ThemeSpec,
     section: Destination,
     track: NowPlaying?,
     speaker: Player? = previewSpeaker,
     reconnecting: Boolean = false,
     @StringRes noSpeaker: Int = R.string.mini_no_speakers,
 ) {
-    CasaThemePreview(spec) {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxWidth().height(previewHeight)) {
                 ThemedBackdrop(browsing = true)
@@ -297,35 +295,35 @@ private val previewHeight: Dp = 120.dp
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarHomeVinylPreview() = TopBarPreview(Themes.vinyl, Destination.Home, previewNowPlaying)
+private fun TopBarHomePreview() = TopBarPreview(Destination.Home, previewNowPlaying)
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarSearchDynamicPreview() = TopBarPreview(Themes.dynamic, Destination.Search, previewNowPlaying.copy(isPlaying = false))
+private fun TopBarSearchPreview() = TopBarPreview(Destination.Search, previewNowPlaying.copy(isPlaying = false))
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarLibraryNothingQueuedVinylPreview() = TopBarPreview(Themes.vinyl, Destination.Library, track = null)
+private fun TopBarLibraryNothingQueuedPreview() = TopBarPreview(Destination.Library, track = null)
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarStatsVinylPreview() = TopBarPreview(Themes.vinyl, Destination.Stats, previewNowPlaying)
+private fun TopBarStatsPreview() = TopBarPreview(Destination.Stats, previewNowPlaying)
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarSettingsNoSpeakerDynamicPreview() = TopBarPreview(Themes.dynamic, Destination.Settings, track = null, speaker = null)
+private fun TopBarSettingsNoSpeakerPreview() = TopBarPreview(Destination.Settings, track = null, speaker = null)
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarReconnectingVinylPreview() = TopBarPreview(Themes.vinyl, Destination.Home, previewNowPlaying, reconnecting = true)
+private fun TopBarReconnectingPreview() = TopBarPreview(Destination.Home, previewNowPlaying, reconnecting = true)
 
 private val longSpeaker = Player(playerId = "loft", name = "Upstairs Loft Bookshelf Speakers With A Very Long Name")
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarLongSpeakerDynamicPreview() = TopBarPreview(Themes.dynamic, Destination.Library, previewNowPlaying, speaker = longSpeaker)
+private fun TopBarLongSpeakerPreview() = TopBarPreview(Destination.Library, previewNowPlaying, speaker = longSpeaker)
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarNoSpeakerAvailableDynamicPreview() =
-    TopBarPreview(Themes.dynamic, Destination.Library, previewNowPlaying, speaker = null, noSpeaker = R.string.mini_no_speaker_available)
+private fun TopBarNoSpeakerAvailablePreview() =
+    TopBarPreview(Destination.Library, previewNowPlaying, speaker = null, noSpeaker = R.string.mini_no_speaker_available)

@@ -35,7 +35,6 @@ import java.io.File
 import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -59,7 +58,7 @@ class LiveServerSmokeTest {
     @After
     fun tearDown() {
         try {
-            if (live) runBlocking { withTimeout(30.seconds) { session.signOut() } }
+            if (live) runBlocking { step("sign-out") { withTimeout(30.seconds) { session.signOut() } } }
         } finally {
             scope.cancel()
             http.close()
@@ -71,8 +70,8 @@ class LiveServerSmokeTest {
         assertEquals(SignInResult.Success, step("sign-in") { session.signIn(url, username, password) })
         val ready = session.state.value as SessionState.Ready
         assertTrue(isServerSupported(ready.server))
-        assertIs<JsonArray>(step("players/all") { client.call("players/all") })
-        session.signOut()
+        assertTrue(step("players/all") { client.call("players/all") is JsonArray })
+        step("sign-out") { session.signOut() }
     }
 
     @Test
@@ -83,12 +82,15 @@ class LiveServerSmokeTest {
             step("sendspin auth send") {
                 socket.send("""{"type":"auth","token":"${store.load().active!!.token}","client_id":"casaamp-smoke-test"}""")
             }
-            val first = step("sendspin auth reply") { withTimeout(10.seconds) { socket.incoming.first() } }
-            assertEquals("auth_ok", maJson.parseToJsonElement(first).jsonObject["type"]!!.jsonPrimitive.content)
+            val accepted = step("sendspin auth reply") {
+                val first = withTimeout(10.seconds) { socket.incoming.first() }
+                maJson.parseToJsonElement(first).jsonObject["type"]!!.jsonPrimitive.content == "auth_ok"
+            }
+            assertTrue(accepted)
         } finally {
             runCatching { socket.close() }
         }
-        session.signOut()
+        step("sign-out") { session.signOut() }
     }
 
     @Test

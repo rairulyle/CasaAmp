@@ -228,11 +228,12 @@ class LibraryRepositoryTest {
         assertEquals(emptyList(), sent.toList())
     }
 
-    @Test fun childListsSendItemAndProvider() = runTest {
+    @Test fun childListsAskForEverything() = runTest {
         val commands = listOf(
             "music/albums/album_tracks",
             "music/artists/artist_albums",
             "music/artists/artist_tracks",
+            "music/artists/top_tracks",
             "music/playlists/playlist_tracks",
         )
         commands.forEach { reply(it, "[${Fixtures.TRACK_WITHOUT_ALBUM}]") }
@@ -241,10 +242,11 @@ class LibraryRepositoryTest {
             repository.albumTracks("21", "library"),
             repository.artistAlbums("21", "library"),
             repository.artistTracks("21", "library"),
+            repository.artistTopTracks("21", "library").tracks,
             repository.playlistTracks("21", "library"),
         )
         assertTrue(lists.all { list -> list.single().itemId == "31" })
-        val expected = args { put("item_id", "21"); put("provider_instance_id_or_domain", "library") }
+        val expected = args { put("item_id", "21"); put("provider_instance_id_or_domain", "library"); put("limit", 0) }
         assertEquals(commands.map { it to expected }, sent.toList())
     }
 
@@ -277,6 +279,7 @@ class LibraryRepositoryTest {
     @Test fun firstPlaylistTracksOfAShortPlaylistIsTheWholeReply() = runTest {
         reply("music/playlists/playlist_tracks", "[${Fixtures.playlistTrack(1)}]")
         assertEquals(listOf("Track 1"), repository().firstPlaylistTracks("8", "library").map { it.name })
+        assertFalse("limit" in sent.single().second!!)
     }
 
     @Test fun decodesSummaryFullAndMappingItems() = runTest {
@@ -340,7 +343,6 @@ class LibraryRepositoryTest {
         val tracks = repository().artistTopTracks("2", "library")
         assertEquals(ArtistTracksKind.POPULAR, tracks.kind)
         assertEquals((1..10).map { "Track $it" }, tracks.tracks.map { it.name })
-        assertEquals(listOf("music/artists/top_tracks" to args { put("item_id", "2"); put("provider_instance_id_or_domain", "library") }), sent.toList())
     }
 
     @Test fun withoutTopTracksTheArtistsOwnTracksShowNewestFirst() = runTest {

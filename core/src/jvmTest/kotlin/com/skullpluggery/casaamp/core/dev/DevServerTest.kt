@@ -915,7 +915,9 @@ class DevServerTest {
         val tracks = library.playlistTracks(big.itemId, big.provider)
         assertEquals(1_300, tracks.size)
         assertTrue(tracks.all { it.mediaType == MediaType.TRACK })
-        assertEquals(listOf(500, 500, 300), playlistTrackFrames(big.itemId))
+        assertEquals(listOf(500, 500, 300), playlistTrackFrames(big.itemId, limit = 0))
+        assertEquals(listOf(500, 0), playlistTrackFrames(big.itemId, limit = null))
+        assertEquals(500, library.firstPlaylistTracks(big.itemId, big.provider).size)
     }
 
     @Test
@@ -1105,7 +1107,7 @@ class DevServerTest {
         }
     }
 
-    private suspend fun playlistTrackFrames(playlistId: String): List<Int> {
+    private suspend fun playlistTrackFrames(playlistId: String, limit: Int?): List<Int> {
         val sizes = mutableListOf<Int>()
         http.webSocket("ws://127.0.0.1:${server.boundPort}/ws") {
             suspend fun request(messageId: String, command: String, args: JsonObjectBuilder.() -> Unit) {
@@ -1133,6 +1135,7 @@ class DevServerTest {
             request("3", "music/playlists/playlist_tracks") {
                 put("item_id", playlistId)
                 put("provider_instance_id_or_domain", "library")
+                limit?.let { put("limit", it) }
             }
             do {
                 val reply = receive("3")

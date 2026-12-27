@@ -281,10 +281,9 @@ class DevServerTest {
         assertNull(alone.volume)
         speaker.toggleGroup(DevWorld.LIVING_ROOM, speaker.awaitChoice(DevWorld.KITCHEN, Membership.OUT))
         speaker.group.awaitFirst { it?.volume == 35 }
-        speaker.changeGroupVolume(5)
-        speaker.changeGroupVolume(5)
-        speaker.group.awaitFirst { it?.volume == 45 }
-        assertTrue(players.awaitPlayer(DevWorld.KITCHEN) { it.volumeLevel != 20 }.volumeLevel!! in 25..40)
+        repeat(3) { speaker.stepGroupVolume(up = true) }
+        speaker.group.awaitFirst { it?.volume == 44 }
+        assertTrue(players.awaitPlayer(DevWorld.KITCHEN) { it.volumeLevel != 20 }.volumeLevel!! in 21..40)
     }
 
     @Test

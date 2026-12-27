@@ -55,7 +55,7 @@ import com.skullpluggery.casaamp.ui.common.likeLabel
 private val buttonSize = 52.dp
 
 /* Eight of them stand beside the record. */
-private val rowButtonSize = 46.dp
+private val rowButtonSize = 44.dp
 private val iconSize = 26.dp
 private val labelMaxWidth = 280.dp
 
@@ -197,7 +197,7 @@ private fun Arranged(labels: SideLabels, line: String, named: Boolean, modifier:
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small / 4)) { buttons() }
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small / 2)) { buttons() }
         } else {
             buttons()
         }

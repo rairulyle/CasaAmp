@@ -27,6 +27,8 @@ import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.TrackRows
+import com.skullpluggery.casaamp.core.library.trackVersionLine
 import com.skullpluggery.casaamp.core.library.LikeOutcome
 import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.POPULAR_TRACK_LIMIT
@@ -1104,6 +1106,27 @@ class DevServerTest {
 
         val alone = library.item(MediaType.ALBUM, "23", "library")
         assertEquals(AlbumRows(), library.albumRows(alone))
+    }
+
+    @Test
+    fun aTrackHasAllOfItsRowsOrNone() = devTest {
+        signIn()
+        val title = library.albumTracks("61", "library").first()
+        val rows = library.trackRows(library.item(MediaType.TRACK, title.itemId, title.provider))
+        assertEquals("513" to "Weather for Two", title.itemId to title.name)
+        assertEquals(12, rows.similar.size)
+        assertEquals(
+            listOf("Weather for Two", "Deluxe Edition · Weather for Two", "Live in Ostrel · Weather for Two"),
+            rows.versions.map(::trackVersionLine),
+        )
+        assertEquals(listOf("Deluxe Edition", "Live in Ostrel"), rows.albums.map { it.version })
+
+        val deluxe = rows.versions.single { it.version == "Deluxe Edition" }
+        val fromDeluxe = library.trackRows(library.item(MediaType.TRACK, deluxe.itemId, deluxe.provider))
+        assertEquals(listOf("", "Live in Ostrel"), fromDeluxe.versions.map { it.version })
+        assertEquals(listOf("library", "spotify--dev"), fromDeluxe.albums.map { it.provider })
+
+        assertEquals(TrackRows(), library.trackRows(library.item(MediaType.TRACK, "1", "library")))
     }
 
     @Test

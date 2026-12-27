@@ -84,6 +84,7 @@ internal class Track(
     override val duration: Int,
     art: Art?,
 ) : Playable(itemId, name, "track", art, album.provider) {
+    val version: String get() = album.version
     override val format: Format get() = album.format
 }
 
@@ -174,10 +175,13 @@ private const val RELEASES_ARTIST = "2"
 private const val RELEASES_ARTIST_SPOTIFY_ID = "sp-artist-2"
 private const val RELEASES_ARTIST_SOUNDCLOUD_ID = "sc-artist-2"
 
+/* Each release of this name starts with a track of the same name, so that track has other versions. */
+private const val TITLE_TRACK_RELEASE = "Weather for Two"
+
 private class ExtraRelease(val title: String, val albumType: String, val year: Int?, val onSpotify: Boolean = false, val version: String = "")
 
 private val libraryReleases = listOf(
-    ExtraRelease("Weather for Two", "album", 2021, onSpotify = true),
+    ExtraRelease(TITLE_TRACK_RELEASE, "album", 2021, onSpotify = true),
     ExtraRelease("Attic Light", "album", 2021, onSpotify = true),
     ExtraRelease("Compass Without a Needle", "album", null),
     ExtraRelease("Borrowed Staircase", "ep", 2023, onSpotify = true),
@@ -196,9 +200,9 @@ private val spotifyOnlyReleases = listOf(
     ExtraRelease("Lantern Weather", "album", 2025),
     ExtraRelease("Quiet Harbour", "single", 2025),
     ExtraRelease("Folded Maps", "ep", 2020),
-    ExtraRelease("Weather for Two", "single", 2021),
-    ExtraRelease("Weather for Two", "album", 2022, version = "Deluxe Edition"),
-    ExtraRelease("Weather for Two", "live", 2023, version = "Live in Ostrel"),
+    ExtraRelease(TITLE_TRACK_RELEASE, "single", 2021),
+    ExtraRelease(TITLE_TRACK_RELEASE, "album", 2022, version = "Deluxe Edition"),
+    ExtraRelease(TITLE_TRACK_RELEASE, "live", 2023, version = "Live in Ostrel"),
 )
 
 /* No album among them, so the first section of her page is another one with SoundCloud alone. */
@@ -213,6 +217,7 @@ private const val MANY_SPOTIFY_RELEASES = 450
 private val genreNames = listOf("Harbour jazz", "Folk", "Shanties", "Music for lighthouses and other tall buildings", "Pop", "Unheard of")
 private const val TOP_TRACK_COUNT = 11
 private const val SIMILAR_ARTISTS = 12
+private const val SIMILAR_TRACKS = 12
 
 /* The artist whose top tracks are ListenBrainz's, as Music Assistant 2.11 lists them when no provider of the artist
    has any: library tracks, and one known only by its MusicBrainz id, on an album known only by its own. */
@@ -473,6 +478,26 @@ class DevLibrary(big: Boolean = false) {
         return JsonArray(listed.filter { it.name == album.name && it.artist === album.artist && it.provider to it.itemId !in own }.map { fullJson(it) })
     }
 
+    /* As the real server: what each service has under the same name by the same artist. */
+    private fun atServices(track: Track): List<Track> = (spotifyTracks + soundcloudTracks).filter { it.name == track.name && it.artist === track.artist }
+
+    fun trackVersions(itemId: String, provider: String = LIBRARY): JsonArray =
+        track(itemId, provider).let { track -> JsonArray((atServices(track) - track).map { fullJson(it) }) }
+
+    /* As the real server: one album of each name and version, the library's first. */
+    fun trackAlbums(itemId: String, provider: String = LIBRARY): JsonArray {
+        val track = track(itemId, provider)
+        val named = tracks.filter { it.name == track.name && it.artist === track.artist } + atServices(track)
+        return JsonArray(named.map { it.album }.distinctBy { it.name to it.version }.map { fullJson(it) })
+    }
+
+    /* Only a service knows any, so only the tracks of an artist on Spotify have them. */
+    fun similarTracks(itemId: String, provider: String = LIBRARY): JsonArray {
+        val track = track(itemId, provider)
+        val similar = if (track.artist.spotifyId != null) (tracks - track).shuffled(Random(itemId.hashCode())).take(SIMILAR_TRACKS) else emptyList()
+        return JsonArray(similar.map { fullJson(it) })
+    }
+
     /* What the server's top tracks of a library artist give: Spotify's ranking, each resolved to its library track
        where there is one, so one track here is only on Spotify. Artists Spotify does not know have none, except the
        one with ListenBrainz's ranking. */
@@ -642,7 +667,7 @@ class DevLibrary(big: Boolean = false) {
 
     private fun album(itemId: String) = find("albums", itemId) as Album
 
-    private fun track(itemId: String) = find("tracks", itemId) as Track
+    private fun track(itemId: String, provider: String = LIBRARY) = find("tracks", itemId, provider) as Track
 
     private fun playlist(itemId: String) = find("playlists", itemId) as Playlist
 
@@ -692,7 +717,10 @@ class DevLibrary(big: Boolean = false) {
             }
             (1..count).map { number ->
                 val id = idOf(next++)
-                val title = if (number == 1 && fixedAlbums.values.any { it.title == album.name }) album.name else trackTitle()
+                val title = when {
+                    number == 1 && fixedAlbums.values.any { it.title == album.name } -> album.name
+                    else -> trackTitle().let { if (number == 1 && album.name == TITLE_TRACK_RELEASE) album.name else it }
+                }
                 val artist = when {
                     album.albumType != "compilation" || album.artist.itemId == RELEASES_ARTIST -> album.artist
                     number == GUEST_TRACK_NUMBER -> artists.last()

@@ -388,6 +388,19 @@ private fun RowScope.SpeakerLabels(name: String, status: String, available: Bool
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (isOwn) SpeakerTag(text = stringResource(R.string.speaker_this_device), available = available)
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = status,
+                style = CasaType.caption,
+                color = if (available) CasaTheme.colors.textSecondary else CasaTheme.colors.textTertiary,
+                maxLines = statusLines,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
             if (followerCount > 0) {
                 val description = pluralStringResource(R.plurals.speaker_followers, followerCount, followerCount)
                 SpeakerTag(
@@ -397,13 +410,6 @@ private fun RowScope.SpeakerLabels(name: String, status: String, available: Bool
                 )
             }
         }
-        Text(
-            text = status,
-            style = CasaType.caption,
-            color = if (available) CasaTheme.colors.textSecondary else CasaTheme.colors.textTertiary,
-            maxLines = statusLines,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

@@ -143,7 +143,7 @@ fun LibraryScreen(
             .focusRestorer(if (lastArea == LibraryArea.Content && !entersFirstRow()) contentFocus else tabsFocus)
             .focusGroup(),
     ) {
-        HeroText(hero = hero(), height = heroHeight, nameLines = 1)
+        HeroText(hero = hero(), height = heroHeight)
         LibraryTabs(
             selected = tab.kind,
             sort = SortChoice(tab.kind.sorts, tab.order),

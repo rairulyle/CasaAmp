@@ -4,6 +4,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class CoverFadeTest {
@@ -28,6 +29,14 @@ class CoverFadeTest {
         assertEquals(100.3, column.average(), 0.05)
         assertEquals(setOf(255), (0 until 1024 * 1024).map { dithered(255f, it % 1024, it / 1024) }.toSet())
         assertEquals(setOf(0), (0 until 1024).map { dithered(0f, it, 3) }.toSet())
+    }
+
+    @Test
+    fun onlyACoverBrightAllOverIsDimmed() {
+        val white = calmed(Pixels(IntArray(4) { 0xFFFFFFFF.toInt() }, 2, 2))
+        assertEquals(setOf(0xFFD1D1D1.toInt()), white.argb.toSet())
+        val halfWhite = Pixels(intArrayOf(0xFFFFFFFF.toInt(), 0xFF000000.toInt()), 2, 1)
+        assertSame(halfWhite, calmed(halfWhite))
     }
 
     @Test

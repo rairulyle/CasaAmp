@@ -57,7 +57,11 @@ private fun shelfType(shelf: HomeShelf) = if (shelf.items is Loadable.Ready) "sh
 fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaItem) -> Unit, onRetry: () -> Unit) {
     when (rows) {
         Loadable.Loading -> Column(
-            modifier = Modifier.bleedToEnd(CasaSpace.edgeHorizontal).fillMaxSize().skeletonOverflow(),
+            modifier = Modifier
+                .padding(top = heroTextHeight(LocalFrame.current.barHeight))
+                .bleedToEnd(CasaSpace.edgeHorizontal)
+                .fillMaxSize()
+                .skeletonOverflow(),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
         ) {
             repeat(SKELETON_SHELVES) { SkeletonShelf(title = null) }

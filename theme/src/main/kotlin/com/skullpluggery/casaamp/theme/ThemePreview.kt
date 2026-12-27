@@ -70,15 +70,22 @@ class PreviewCovers : PreviewParameterProvider<PreviewCover> {
     override val values = PreviewCover.entries.asSequence()
 }
 
-/* For previews: the theme with `cover` as every artwork, since a preview loads no image. */
+private fun previewLook(art: ImageBitmap): ArtworkLook {
+    val pixels = IntArray(art.width * art.height).also { art.readPixels(it) }
+    return ArtworkLook(backdrop = art, textLuminance = 0.5f, centredTextLuminance = 0.5f, lyricsLuminance = 0.5f, palette = artworkLookPalette(pixels))
+}
+
+/* For previews: the theme with `cover` as every artwork and the source of its colours, since a preview loads no image. */
 @OptIn(ExperimentalCoilApi::class)
 @Composable
 fun CasaThemePreview(spec: ThemeSpec, cover: PreviewCover = PreviewCover.GRADIENT, content: @Composable () -> Unit) {
-    val art = remember(cover) { cover.art() ?: previewArt(PREVIEW_FROM, PREVIEW_TO) }
+    val art = remember(cover) { cover.art() }
+    val status = remember(art) { art?.let { ArtworkStatus.Loaded(previewLook(it)) } ?: ArtworkStatus.None }
     CasaTheme(spec = spec, artUrl = null, reduceEffects = false) {
         CompositionLocalProvider(
-            LocalArtwork provides ArtworkStatus.Loaded(ArtworkLook(backdrop = art, textLuminance = 0.5f, centredTextLuminance = 0.5f, lyricsLuminance = 0.5f, palette = artworkPalette(PREVIEW_TO or (0xFF shl 24)))),
-            LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { art.asAndroidBitmap().asImage() },
+            LocalArtwork provides status,
+            LocalCasaColors provides remember(spec, status) { themeColors(spec, artworkColors(spec.palette, status)) },
+            LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { art?.asAndroidBitmap()?.asImage() },
             content = content,
         )
     }

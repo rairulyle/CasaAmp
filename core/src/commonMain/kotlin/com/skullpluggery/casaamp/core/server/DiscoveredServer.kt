@@ -16,17 +16,15 @@ private val whitespace = Regex("\\s+")
    and line-breaking characters (such as right-to-left overrides) go, piled-up combining marks that
    would draw over other rows are cut, and the length is capped. */
 private val blanked = setOf(CharCategory.FORMAT, CharCategory.LINE_SEPARATOR, CharCategory.PARAGRAPH_SEPARATOR)
-private val marks = setOf(CharCategory.NON_SPACING_MARK, CharCategory.ENCLOSING_MARK, CharCategory.COMBINING_SPACING_MARK)
-private const val MAX_STACKED_MARKS = 2
+
+/* An expression sees whole code points, also the marks that take two chars, which Char.category does not know. */
+private val piledMarks = Regex("""(\p{M}{2})\p{M}+""")
 
 internal fun cleanText(raw: String?, maxLength: Int): String? {
     val visible = raw.orEmpty()
         .map { if (it.isISOControl() || it.category in blanked) ' ' else it }
-        .fold(StringBuilder()) { kept, char ->
-            val stacked = kept.takeLastWhile { it.category in marks }.length
-            if (char.category !in marks || stacked < MAX_STACKED_MARKS) kept.append(char) else kept
-        }
-        .toString()
+        .joinToString("")
+        .replace(piledMarks, "$1")
         .replace(whitespace, " ")
         .trim()
     val capped = visible.take(maxLength).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }

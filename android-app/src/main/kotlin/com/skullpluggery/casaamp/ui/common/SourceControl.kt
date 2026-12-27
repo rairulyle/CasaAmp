@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FilterAlt
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +67,7 @@ fun SourceButton(source: SourceChoice, onChoose: (key: String?) -> Unit, size: D
         ) {
             val centred = Modifier.align(Alignment.Center).clearAndSetSemantics {}
             source.current?.provider?.let { SourceIcon(source = it, size = iconSize, color = LocalContentColor.current, modifier = centred) }
-                ?: Icon(imageVector = Icons.Rounded.FilterAlt, contentDescription = null, modifier = centred.size(iconSize))
+                ?: Icon(imageVector = if (source.current == null) Icons.Rounded.FilterAlt else Icons.Rounded.LibraryMusic, contentDescription = null, modifier = centred.size(iconSize))
         }
     }
 }

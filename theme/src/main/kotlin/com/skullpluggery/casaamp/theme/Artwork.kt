@@ -22,11 +22,11 @@ import kotlinx.coroutines.withContext
 
 internal const val ART_PX = 80
 
-/* The part of the artwork behind now playing's title block, in the cover's lower half: with the lyrics
+/* The part of the artwork behind now playing's title block, in the cover's lower part: with the lyrics
    beside it, the cover fills the left half of the screen and the details column covers most of its width;
    without, the cover stands in the middle and the centred column covers all but its edges. */
-private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.45f, right = 0.9f, bottom = 1f)
-private val centredTextBlockOfArtwork = TextRegion(left = 0.05f, top = 0.45f, right = 0.95f, bottom = 1f)
+private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.42f, right = 0.9f, bottom = 1f)
+private val centredTextBlockOfArtwork = TextRegion(left = 0.05f, top = 0.42f, right = 0.95f, bottom = 1f)
 
 @Immutable
 internal class ArtworkLook(

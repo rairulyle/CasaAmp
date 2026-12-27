@@ -97,9 +97,10 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
         }
     }
 
-    /* The loudest member goes to `level`, and the server moves the others with it, keeping the balance between them. */
-    suspend fun setGroupVolume(leaderId: String, level: Int) {
-        client.call("players/cmd/group_volume", playerArgs(leaderId) { put("volume_level", level) })
+    /* The server's own step, from the levels it last sent to the members: what they report can be older. It moves them
+       all, keeping the balance between them. */
+    suspend fun stepGroupVolume(leaderId: String, up: Boolean) {
+        client.call("players/cmd/group_volume_${if (up) "up" else "down"}", playerArgs(leaderId))
     }
 
     suspend fun setMuted(playerId: String, muted: Boolean) {

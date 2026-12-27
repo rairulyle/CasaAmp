@@ -622,23 +622,26 @@ class SelectedSpeakerTest {
         assertEquals("true", sentArgs("player_queues/shuffle").single().string("shuffle_enabled"))
     }
 
-    @Test fun theGroupsVolumeGoesToItsLeaderAndQuickPressesAddUp() = runTest {
-        playersJson = players(LIVING_LEADING_KITCHEN.replace("\"group_volume\":0", "\"group_volume\":40"), KITCHEN_SYNCED)
+    @Test fun theGroupsVolumeIsItsLoudestAsShownAndTheServerStepsIt() = runTest {
+        playersJson = players(LIVING_LEADING_KITCHEN.replace("\"volume_level\":35", "\"volume_level\":60").replace("\"group_volume\":0", "\"group_volume\":60"), KITCHEN_SYNCED)
         val speaker = speaker()
         speaker.select("kitchen"); runCurrent()
-        assertEquals(40, speaker.group.value?.volume)
-        repeat(2) { speaker.changeGroupVolume(5) }
-        advanceTimeBy(2_001)
-        speaker.changeGroupVolume(-5)
-        assertEquals(listOf("45", "50", "35"), sentArgs("players/cmd/group_volume").map { it.string("volume_level") })
-        assertTrue(sentArgs("players/cmd/group_volume").all { it.string("player_id") == "living" })
+        assertEquals(60, speaker.group.value?.volume)
+
+        speaker.changeVolume("living", -40); runCurrent()
+        val kitchen = speaker.speakers.value.first { it.playerId == "kitchen" }.volumeLevel!!
+        assertEquals(maxOf(20, kitchen), speaker.group.value?.volume, "the speaker has not reported yet")
+        speaker.stepGroupVolume(up = true)
+        speaker.stepGroupVolume(up = false)
+        assertEquals("living", sentArgs("players/cmd/group_volume_up").single().string("player_id"))
+        assertEquals("living", sentArgs("players/cmd/group_volume_down").single().string("player_id"))
     }
 
     @Test fun aSpeakerThatPlaysAloneHasNoGroupVolume() = runTest {
         val speaker = speaker()
         assertNull(speaker.group.value?.volume)
-        speaker.changeGroupVolume(5)
-        assertEquals(emptyList(), sentArgs("players/cmd/group_volume"))
+        speaker.stepGroupVolume(up = true)
+        assertEquals(emptyList(), sentArgs("players/cmd/group_volume_up"))
     }
 
     @Test fun quickTogglesBuildOnTheValueInFlight() = runTest {
@@ -1466,7 +1469,7 @@ class SelectedSpeakerTest {
             "pause", "resume", "play_pause", "next", "previous", "skip", "seek", "play_index", "shuffle", "repeat",
             "move_item", "delete_item", "clear", "transfer", "play_media", "autoplay",
         ).map { "player_queues/$it" } +
-            listOf("play_pause", "pause", "play", "volume_set", "volume_mute", "group_volume", "set_members").map { "players/cmd/$it" } +
+            listOf("play_pause", "pause", "play", "volume_set", "volume_mute", "group_volume_up", "group_volume_down", "set_members").map { "players/cmd/$it" } +
             listOf("players/sleep_timer/set", "players/sleep_timer/clear")
     }
 }

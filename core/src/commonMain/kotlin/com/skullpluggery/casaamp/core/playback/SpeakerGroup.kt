@@ -28,6 +28,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
 private const val SET_MEMBERS = "set_members"
+private const val NO_CONTROL = "none"
+private const val GROUP_PLAYER = "group"
 
 private val confirmWait = 10.seconds
 
@@ -37,10 +39,12 @@ enum class Membership { OUT, JOINING, IN, LEAVING, FIXED }
 data class GroupChoice(val player: Player, val membership: Membership, val status: SpeakerStatus, val isOwn: Boolean)
 
 /** The speakers that play, or could play, together with `leader`: the selected speaker, or the one it plays along with. */
-data class SpeakerGroup(val leader: Player, val choices: List<GroupChoice>) {
+data class SpeakerGroup(
+    val leader: Player,
+    val choices: List<GroupChoice>,
     /** Null while the leader plays alone. */
-    val volume: Int? get() = leader.groupVolume?.takeIf { followersOf(leader).isNotEmpty() }
-}
+    val volume: Int? = null,
+)
 
 internal data class GroupChange(val leaderId: String, val playerId: String)
 
@@ -82,7 +86,16 @@ internal fun speakerGroupOf(
         }
         GroupChoice(player, membership, statusOf(player, all), isOwn = player.playerId == ownId)
     }
-    return SpeakerGroup(leader, choices).takeIf { choices.isNotEmpty() }
+    return SpeakerGroup(leader, choices, groupVolumeOf(leader, all)).takeIf { choices.isNotEmpty() }
+}
+
+/* As the server counts it, the loudest member, but from the levels the speakers' rows show: its own `group_volume` has
+   what was just asked of a speaker only once the speaker reports it. */
+private fun groupVolumeOf(leader: Player, all: List<Player>): Int? {
+    if (followersOf(leader).isEmpty()) return null
+    val members = if (leader.type == GROUP_PLAYER) followersOf(leader) else leader.groupMembers + leader.playerId
+    return all.filter { it.playerId in members && it.available && it.powered != false && it.volumeControl != NO_CONTROL }
+        .mapNotNull { it.volumeLevel }.maxOrNull()
 }
 
 /* The server leaves out a speaker that cannot join without failing the command, and speakers report their group a

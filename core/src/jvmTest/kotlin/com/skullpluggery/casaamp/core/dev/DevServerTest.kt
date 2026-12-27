@@ -993,6 +993,21 @@ class DevServerTest {
     }
 
     @Test
+    fun aSearchCanBeNarrowedToASource() = devTest {
+        signIn()
+        val sources = ProvidersRepository(client, session, scope).names.awaitFirst { it != ProviderNames.NONE }.searchSources()
+        assertEquals(listOf("filesystem_local--dev", "library", "radiobrowser", "soundcloud", "spotify"), sources.map { it.key }.sorted())
+        suspend fun albums(query: String, key: String?) = library.search(query, sources.firstOrNull { it.key == key }).albums.map { it.name to it.provider }
+        val own = "Paper Harbour" to "library"
+        val streamed = "Quiet Harbour" to "spotify--dev"
+        assertTrue(albums("harbour", null).containsAll(listOf(own, streamed)))
+        assertTrue(own in albums("harbour", "library") && streamed !in albums("harbour", "library"))
+        assertEquals(listOf(streamed), albums("harbour", "spotify"))
+        assertEquals(listOf("Attic Light" to "library"), albums("attic", "spotify"))
+        assertEquals(listOf("Harbour Lights, Rough Mix" to "soundcloud--dev"), albums("harbour", "soundcloud"))
+    }
+
+    @Test
     fun oneAlbumHasTwoDiscs() = devTest {
         signIn()
         val album = library.library(LibraryKind.ALBUMS, 0, 100).items.single { it.name == "Twelve Hundred Small Studies" }

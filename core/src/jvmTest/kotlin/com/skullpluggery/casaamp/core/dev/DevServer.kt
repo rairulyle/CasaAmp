@@ -175,7 +175,7 @@ class DevServer(
         },
         "music/search" to { args ->
             val mediaTypes = args["media_types"]?.let { args.texts("media_types") }
-            library.search(args.text("search_query"), mediaTypes, args.number("limit", 25))
+            library.search(args.text("search_query"), mediaTypes, args.number("limit", 25), args["providers"]?.let { args.texts("providers") })
         },
         "music/genres/overview" to { args -> library.genreOverview(args.text("item_id"), args.number("limit", 25)) },
         "music/albums/album_tracks" to { args -> library.albumTracks(args.text("item_id"), args.provider()).childList(args) },

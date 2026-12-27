@@ -136,6 +136,7 @@ data class QueueItem(
     @SerialName("streamdetails") val streamDetails: StreamDetails? = null,
     val available: Boolean = true,
     @SerialName("added_by_autoplay") val addedByAutoplay: Boolean = false,
+    val origin: QueueItemOrigin? = null,
 ) {
     val title: String get() = mediaItem?.name?.takeIf { it.isNotEmpty() } ?: name
 
@@ -144,6 +145,10 @@ data class QueueItem(
 
     val art: MediaImage? get() = image ?: mediaItem?.art
 }
+
+/* The album, playlist or other item it was queued from; servers before 2.11 do not tell. */
+@Serializable
+data class QueueItemOrigin(val container: MediaItem? = null)
 
 @Serializable
 data class PlayerQueue(
@@ -163,6 +168,7 @@ data class PlayerQueue(
     @SerialName("next_item") val nextItem: QueueItem? = null,
     @SerialName("is_dynamic") val isDynamic: Boolean = false,
     @SerialName("autoplay_enabled") val autoplayEnabled: Boolean? = null,
+    @Serializable(with = LenientList::class) val sources: List<MediaItem> = emptyList(),
 ) {
     fun positionAt(serverNow: Double): Double {
         val sinceUpdate = if (state == PlaybackState.PLAYING) (serverNow - elapsedTimeLastUpdated).coerceAtLeast(0.0) else 0.0

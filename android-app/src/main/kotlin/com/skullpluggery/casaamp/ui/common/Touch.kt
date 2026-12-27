@@ -1,20 +1,29 @@
 package com.skullpluggery.casaamp.ui.common
 
+import android.os.SystemClock
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -25,6 +34,7 @@ import androidx.tv.material3.ClickableSurfaceColors
 import androidx.tv.material3.ClickableSurfaceScale
 import androidx.tv.material3.ClickableSurfaceShape
 import androidx.tv.material3.Surface
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.coroutineScope
@@ -42,11 +52,46 @@ private val confirmWindow = 5.seconds
 @Composable
 fun byTouch(): Boolean = !LocalWindowLayout.current.television && LocalInputModeManager.current.inputMode == InputMode.Touch
 
+private val LocalPointerUsed = staticCompositionLocalOf<State<Boolean>> { mutableStateOf(false) }
+
+/* Whether the last input was a finger or a mouse. A mouse leaves Android's touch mode, so with one focus works as with
+   keys. */
+@Composable
+fun byPointer(): Boolean = byTouch() || LocalPointerUsed.current.value
+
+/* Whether to show what only a pointer can press. A TV shows what its remote needs, whatever points at it. */
+@Composable
+fun showsPointerControls(): Boolean = !LocalWindowLayout.current.television && byPointer()
+
+/* Around the whole app: notes whether a pointer or a key was used last. */
+@Composable
+fun PointerUse(content: @Composable () -> Unit) {
+    val used = remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(used) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial)
+                        used.value = true
+                    }
+                }
+            }
+            .onPreviewKeyEvent {
+                if (it.type == KeyEventType.KeyDown) used.value = false
+                false
+            },
+    ) {
+        CompositionLocalProvider(LocalPointerUsed provides used, content = content)
+    }
+}
+
 @Composable
 fun Modifier.focusedByKeysOnly(): Modifier = if (byTouch()) focusProperties { canFocus = false } else this
 
 /* A TV Material Surface that a finger can press as well: that library's own answers only the OK key. `onHold` is for
-   the finger alone; a held OK is `clickOrHold`'s. */
+   the finger alone; a held OK is `clickOrHold`'s. Without `pressable` a finger goes through it to what is behind. */
 @Composable
 fun CasaSurface(
     onClick: () -> Unit,
@@ -56,13 +101,14 @@ fun CasaSurface(
     scale: ClickableSurfaceScale,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    pressable: Boolean = true,
     onHold: (() -> Unit)? = null,
     interactions: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable BoxScope.() -> Unit,
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.focusedByKeysOnly().then(modifier).tappable(interactions, enabled, onClick, onHold),
+        modifier = Modifier.focusedByKeysOnly().then(modifier).tappable(interactions, enabled && pressable, onClick, onHold),
         enabled = enabled,
         shape = shape,
         colors = colors,
@@ -118,15 +164,36 @@ fun Modifier.onTouched(action: () -> Unit): Modifier = pointerInput(action) {
     }
 }
 
-/* Whether a second press is awaited. With keys, moving on takes the question back; by touch, time does. */
+/* An action that asks first: the first press asks, the second one, if it is not the same quick double press, does it. */
+class Confirming(private val now: () -> Long = SystemClock::uptimeMillis) {
+    var asking by mutableStateOf(false)
+        private set
+    private var askedAt = 0L
+
+    /* Whether this press is the answer. */
+    fun press(): Boolean {
+        val at = now()
+        if (asking) return (at - askedAt >= DOUBLE_PRESS_MILLIS).also { if (it) asking = false }
+        asking = true
+        askedAt = at
+        return false
+    }
+
+    fun drop() {
+        asking = false
+    }
+}
+
+private const val DOUBLE_PRESS_MILLIS = 500L
+
+/* The question goes by itself after `window`. By default only a pointer needs that: with keys, moving on takes it back. */
 @Composable
-fun rememberConfirming(vararg keys: Any?): MutableState<Boolean> {
-    val confirming = remember(*keys) { mutableStateOf(false) }
-    val touch = byTouch()
-    LaunchedEffect(confirming.value, touch) {
-        if (!touch || !confirming.value) return@LaunchedEffect
-        delay(confirmWindow)
-        confirming.value = false
+fun rememberConfirming(key: Any? = null, window: Duration? = confirmWindow.takeIf { byPointer() }): Confirming {
+    val confirming = remember(key) { Confirming() }
+    LaunchedEffect(confirming, confirming.asking, window) {
+        if (window == null || !confirming.asking) return@LaunchedEffect
+        delay(window)
+        confirming.drop()
     }
     return confirming
 }

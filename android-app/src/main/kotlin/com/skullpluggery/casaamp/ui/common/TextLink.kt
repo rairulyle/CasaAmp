@@ -22,6 +22,7 @@ val TextLinkRoom = CasaSpace.small
 fun TextLink(text: String, style: TextStyle, onClick: (() -> Unit)?, modifier: Modifier = Modifier, focusable: Boolean = true) {
     CasaSurface(
         onClick = { onClick?.invoke() },
+        pressable = focusable && onClick != null,
         modifier = modifier.focusProperties { canFocus = focusable && onClick != null },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
         colors = CasaFocus.colors(container = Color.Transparent),

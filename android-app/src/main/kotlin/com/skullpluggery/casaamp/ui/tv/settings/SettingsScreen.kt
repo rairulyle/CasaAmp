@@ -84,7 +84,6 @@ import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.barEntry
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 
-private val categoriesWidth = 264.dp
 private val categoryHeight = 56.dp
 private val headingGap = 4.dp
 
@@ -163,11 +162,13 @@ private fun reasonFor(error: ChangeAddressError): Int? = when (error) {
 fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Setting? = null) {
     var category by rememberSaveable { mutableStateOf(SettingsCategory.entries.first()) }
     var leftFromRows by rememberSaveable { mutableStateOf(false) }
+    var rowsShown by rememberSaveable { mutableStateOf(false) }
     /* Opened again further down the back stack, the screen comes back as it was left, but still starts at `startAt`. */
     remember {
         startAt?.let { start ->
             category = SettingsCategory.entries.first { start in it.settings }
             leftFromRows = true
+            rowsShown = true
         }
     }
     var rowsFocused by remember { mutableStateOf(false) }
@@ -177,7 +178,6 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
     val frame = LocalFrame.current
     val focusBar = { frame.focusBar(barEntry(Destination.Settings)) }
     val layout = LocalWindowLayout.current
-    var rowsShown by rememberSaveable { mutableStateOf(startAt != null) }
     val bottom = if (layout.television) CasaSpace.edgeVertical else 0.dp
     BackHandler(enabled = rowsFocused || (rowsShown && !layout.settingsPanes)) {
         rowsShown = false
@@ -195,7 +195,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
                 .weight(1f)
                 .focusRestorer(if (leftFromRows) rowsFocus else categoriesFocus)
                 .focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+            horizontalArrangement = Arrangement.spacedBy(layout.settingsPanesGap),
         ) {
             if (layout.settingsPanes || !rowsShown) Categories(
                 selected = category.takeIf { layout.settingsPanes },
@@ -207,7 +207,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
                     rowsFocus.tryRequestFocus()
                 },
                 modifier = Modifier
-                    .then(if (layout.settingsPanes) Modifier.width(categoriesWidth) else Modifier.fillMaxWidth())
+                    .then(if (layout.settingsPanes) Modifier.width(layout.settingsCategoriesWidth) else Modifier.fillMaxWidth())
                     .onFocusChanged { if (it.hasFocus) leftFromRows = false }
                     .leftOnlyUpOrAcross(focusBar)
                     .focusRequester(categoriesFocus),
@@ -437,23 +437,20 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
 /* Signing out is one press away from rows that only show or switch something, so the first press only asks. */
 @Composable
 private fun SignOutRow(signingOut: Boolean, onSignOut: () -> Unit, modifier: Modifier) {
-    var confirming by rememberConfirming()
-    BackHandler(enabled = confirming) { confirming = false }
+    val confirming = rememberConfirming()
+    BackHandler(enabled = confirming.asking) { confirming.drop() }
     SettingRow(
         icon = Setting.SignOut.icon,
         label = stringResource(
             when {
                 signingOut -> R.string.settings_signing_out
-                confirming -> R.string.settings_sign_out_confirm
+                confirming.asking -> R.string.settings_sign_out_confirm
                 else -> Setting.SignOut.label
             },
         ),
-        detail = if (confirming && !signingOut) stringResource(R.string.settings_sign_out_confirm_help) else null,
-        onClick = {
-            if (confirming) onSignOut()
-            confirming = !confirming
-        },
-        modifier = modifier.onFocusChanged { if (!it.hasFocus) confirming = false },
+        detail = if (confirming.asking && !signingOut) stringResource(R.string.settings_sign_out_confirm_help) else null,
+        onClick = { if (confirming.press()) onSignOut() },
+        modifier = modifier.onFocusChanged { if (!it.hasFocus) confirming.drop() },
     )
 }
 

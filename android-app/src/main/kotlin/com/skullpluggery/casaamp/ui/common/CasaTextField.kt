@@ -74,7 +74,8 @@ val LocalTextFieldFocus = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
    keyboard only when its input session starts with showKeyboardOnFocus, and the software keyboard
    controller cannot show it, so OK restarts the session by turning that option off and back on. After a Compose upgrade, re-check on a TV that OK on a
    focused field opens the keyboard and that moving focus with the D-pad does not.
-   By touch a field that takes focus opens the keyboard, as touching it does.
+   By touch a field that takes focus opens the keyboard, as touching it does,
+   and the action key takes focus from it only with `doneWithAction`: an editor may refuse the text.
    With no onImeAction the keyboard's action key moves focus down; otherwise it closes the keyboard first. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -88,6 +89,7 @@ fun CasaTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     onImeAction: (() -> Unit)? = null,
     imeAction: ImeAction = if (onImeAction == null) ImeAction.Next else ImeAction.Done,
+    doneWithAction: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -108,8 +110,8 @@ fun CasaTextField(
             focusManager.moveFocus(FocusDirection.Down)
         } else {
             keyboard?.hide()
-            if (touch) focusManager.clearFocus()
             onImeAction()
+            if (touch && doneWithAction) focusManager.clearFocus()
         }
     }
     val reportFocus = LocalTextFieldFocus.current

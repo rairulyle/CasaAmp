@@ -273,6 +273,7 @@ private fun SearchField(
             leadingIcon = Icons.Rounded.Search,
             imeAction = ImeAction.Search,
             onImeAction = onSearchNow,
+            doneWithAction = true,
             modifier = Modifier
                 .weight(1f, fill = false)
                 .widthIn(max = fieldMaxWidth)

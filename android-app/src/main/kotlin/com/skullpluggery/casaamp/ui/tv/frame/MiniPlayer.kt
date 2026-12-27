@@ -55,7 +55,8 @@ import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.MarqueeText
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
-import com.skullpluggery.casaamp.ui.common.byTouch
+import com.skullpluggery.casaamp.ui.common.TouchTarget
+import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.rememberMarqueeGroup
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -70,7 +71,6 @@ private val artSize = 40.dp
 private val stateIconSize = 24.dp
 private val speakerIconSize = 22.dp
 private val stateDotSize = 8.dp
-private val touchSize = 48.dp
 internal val speakerTextMaxWidth = 140.dp
 
 internal val MessageTone.color: Color
@@ -84,7 +84,7 @@ internal val MessageTone.color: Color
    remote's play/pause key pauses and resumes, as everywhere in the app; by touch the glyph does. */
 @Composable
 fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpen: () -> Unit, onPlayPause: () -> Unit, modifier: Modifier = Modifier) {
-    val touch = byTouch()
+    val touch = showsPointerControls()
     var timesFocused by remember { mutableIntStateOf(0) }
     CasaSurface(
         onClick = onOpen,
@@ -113,7 +113,7 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpe
             }
             val icon = if (track.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow
             if (touch) {
-                Box(modifier = Modifier.size(touchSize).clickable(role = Role.Button, onClick = onPlayPause), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.size(TouchTarget).clickable(role = Role.Button, onClick = onPlayPause), contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = stringResource(if (track.isPlaying) R.string.action_pause else R.string.action_play),

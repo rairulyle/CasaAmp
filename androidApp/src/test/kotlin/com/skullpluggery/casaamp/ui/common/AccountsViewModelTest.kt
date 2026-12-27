@@ -101,6 +101,25 @@ class AccountsViewModelTest {
         assertEquals(true, setup.viewModel.ui.value.accounts.single().signedIn)
     }
 
+    @Test fun leavingAddAccountGoesBackToTheAccountAndThePicker() = runTest(dispatcher) {
+        val setup = setup(dev, guest, autoSignIn = true)
+        setup.viewModel.add(); runCurrent()
+        assertEquals(false, setup.viewModel.takeReturnToPicker())
+        setup.viewModel.backToAccounts(); runCurrent()
+        assertEquals(false, setup.viewModel.signingIn.value)
+        assertEquals(dev.id, setup.viewModel.ui.value.switchingTo)
+        assertEquals(true, setup.viewModel.takeReturnToPicker())
+        assertEquals(false, setup.viewModel.takeReturnToPicker())
+    }
+
+    @Test fun leavingAddAccountOpenedWhileSignedOutSwitchesToNoAccount() = runTest(dispatcher) {
+        val viewModel = setup(dev, guest).viewModel
+        viewModel.add(); runCurrent()
+        viewModel.backToAccounts(); runCurrent()
+        assertEquals(null, viewModel.ui.value.switchingTo)
+        assertEquals(false, viewModel.takeReturnToPicker())
+    }
+
     @Test fun removingTheLastAccountOpensSignIn() = runTest(dispatcher) {
         val viewModel = setup(dev).viewModel
         viewModel.remove(dev.id); runCurrent()

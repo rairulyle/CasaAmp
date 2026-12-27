@@ -260,7 +260,10 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             returnFocus = emptyList()
         }
     }
-    val backStack = rememberNavBackStack(Destination.Home)
+    val start = remember {
+        if (accounts.takeReturnToPicker()) arrayOf(Destination.Home, Destination.Settings, Destination.Accounts) else arrayOf(Destination.Home)
+    }
+    val backStack = rememberNavBackStack(*start)
     val top = backStack.lastOrNull()
     LaunchedEffect(top) {
         onTop(top)

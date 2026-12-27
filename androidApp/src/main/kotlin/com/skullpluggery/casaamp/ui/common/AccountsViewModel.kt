@@ -39,11 +39,16 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
     private val _signingIn = MutableStateFlow(session.accounts.value.isEmpty())
     val signingIn: StateFlow<Boolean> = _signingIn.asStateFlow()
 
+    /* The account whose session ended for Add account, to go back to when nothing was added. */
+    private var leftForAdding: String? = null
+    private var returnsToPicker = false
+
     init {
         viewModelScope.launch { session.accounts.filter { it.isEmpty() }.collect { _signingIn.value = true } }
         viewModelScope.launch {
             session.state.filter { it is SessionState.Ready }.collect {
                 _signingIn.value = false
+                leftForAdding = null
                 progress.update { it.copy(failure = null) }
             }
         }
@@ -51,6 +56,7 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
 
     fun pick(accountId: String, onInUse: () -> Unit) {
         val account = ui.value.accounts.firstOrNull { it.id == accountId }
+        returnsToPicker = false
         when {
             account == null || ui.value.busy -> Unit
             account.active && session.state.value !is SessionState.SignedOut -> onInUse()
@@ -60,7 +66,9 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
     }
 
     fun add() {
-        if (!ui.value.busy) signIn(accountId = null)
+        if (ui.value.busy) return
+        leftForAdding = ui.value.accounts.firstOrNull { it.active }?.id.takeIf { session.state.value !is SessionState.SignedOut }
+        signIn(accountId = null)
     }
 
     /** The picker opened from Settings was closed: the next visit starts afresh, on the account in use. */
@@ -70,7 +78,14 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
 
     fun backToAccounts() {
         _signingIn.value = false
+        val account = leftForAdding ?: return
+        leftForAdding = null
+        returnsToPicker = true
+        switchTo(account)
     }
+
+    /* Whether the session that starts now goes on where Add account ended the last one: on the picker, over Settings. */
+    fun takeReturnToPicker(): Boolean = returnsToPicker.also { returnsToPicker = false }
 
     fun remove(accountId: String) {
         if (ui.value.busy) return

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -31,7 +32,7 @@ sealed interface StatsContent {
     data class Ready(val stats: ListeningStats) : StatsContent
 }
 
-/* `since` is the first day with a play, `library` the totals; each is null until it is read. */
+/* `since` is the first day with a play, `library` the totals; each is null until it is read, and what could not be read is asked for again on the next connection. */
 data class StatsUi(
     val period: StatsPeriod,
     val content: StatsContent = StatsContent.Loading,
@@ -106,20 +107,15 @@ class StatsViewModel(
 
     private suspend fun loadOnce() = coroutineScope {
         if (_ui.value.since == null) launch { attempt(firstDay)?.let { day -> _ui.update { it.copy(since = day) } } }
-        if (_ui.value.library == null) launch { attempt(libraryTotals)?.let { totals -> _ui.update { it.copy(library = totals) } } }
-    }
-
-    private suspend fun <T> attempt(read: suspend () -> T): T? = try {
-        read()
-    } catch (_: MaException) {
-        null
-    } catch (_: NotConnectedException) {
-        null
+        if (_ui.value.library?.isComplete != true) launch {
+            val totals = libraryTotals()
+            _ui.update { it.copy(library = totals.filledFrom(it.library)) }
+        }
     }
 
     companion object {
         fun of(statistics: StatisticsRepository, preferences: Preferences, session: MaSession): StatsViewModel {
-            val account = session.accounts.value.firstOrNull { it.active }?.id.orEmpty()
+            val account = session.accountId
             return StatsViewModel(
                 initialPeriod = preferences.statsPeriod(account),
                 savePeriod = { preferences.setStatsPeriod(account, it) },

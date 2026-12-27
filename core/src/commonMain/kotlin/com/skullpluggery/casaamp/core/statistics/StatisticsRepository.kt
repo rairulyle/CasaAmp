@@ -2,9 +2,10 @@
 
 package com.skullpluggery.casaamp.core.statistics
 
+import com.skullpluggery.casaamp.core.api.INVALID_COMMAND
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
-import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -25,8 +26,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
-private const val INVALID_DATA = 3
-private const val INVALID_COMMAND = 12
 private const val TOP_LIMIT = 10
 
 /* The server is older than 2.11, the first with the statistics commands. */
@@ -70,6 +69,7 @@ class StatisticsRepository(
         tracks.map { played -> async { played.copy(item = withDetails(played.item)) } }.awaitAll()
     }
 
+    /* Each on its own: one that fails costs no other. */
     suspend fun libraryTotals(): LibraryTotals = coroutineScope {
         val artists = async { count(LibraryKind.ARTISTS) { put("album_artists_only", true) } }
         val albums = async { count(LibraryKind.ALBUMS) }
@@ -80,13 +80,7 @@ class StatisticsRepository(
 
     private suspend fun withDetails(track: MediaItem): MediaItem {
         if (!track.available) return track
-        val full = try {
-            library.item(track.mediaType, track.itemId, track.provider)
-        } catch (_: MaException) {
-            return track
-        } catch (_: NotConnectedException) {
-            return track
-        }
+        val full = attempt { library.item(track.mediaType, track.itemId, track.provider) } ?: return track
         return track.copy(artists = full.artists, album = full.album, duration = full.duration, providerMappings = full.providerMappings)
     }
 
@@ -118,7 +112,6 @@ class StatisticsRepository(
         return withContext(decoding) { decodeList<T>(reply) }
     }
 
-    private suspend fun count(kind: LibraryKind, args: JsonObjectBuilder.() -> Unit = {}): Int =
-        (client.call("music/${kind.path}/count", buildJsonObject(args)) as? JsonPrimitive)?.intOrNull
-            ?: throw MaException(errorCode = INVALID_DATA, details = null)
+    private suspend fun count(kind: LibraryKind, args: JsonObjectBuilder.() -> Unit = {}): Int? =
+        (attempt { client.call("music/${kind.path}/count", buildJsonObject(args)) } as? JsonPrimitive)?.intOrNull
 }

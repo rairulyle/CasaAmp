@@ -56,6 +56,16 @@ internal fun groupLeaderOf(player: Player, all: List<Player>): Player =
 
 internal fun followersOf(player: Player): List<String> = player.groupMembers - player.playerId
 
+/* A group player makes no sound of its own. */
+private fun membersOf(leader: Player): List<String> =
+    if (leader.type == GROUP_PLAYER) followersOf(leader) else leader.groupMembers + leader.playerId
+
+internal fun playsWithOthers(playerId: String?, all: List<Player>): Boolean {
+    val player = all.firstOrNull { it.playerId == playerId } ?: return false
+    val members = membersOf(groupLeaderOf(player, all))
+    return all.any { it.playerId in members && it.playerId != playerId && it.available }
+}
+
 private fun isOthersPrivate(player: Player, ownId: String?) = player.private && player.playerId != ownId
 
 private fun canJoin(leader: Player, player: Player): Boolean =
@@ -93,7 +103,7 @@ internal fun speakerGroupOf(
    what was just asked of a speaker only once the speaker reports it. */
 private fun groupVolumeOf(leader: Player, all: List<Player>): Int? {
     if (followersOf(leader).isEmpty()) return null
-    val members = if (leader.type == GROUP_PLAYER) followersOf(leader) else leader.groupMembers + leader.playerId
+    val members = membersOf(leader)
     return all.filter { it.playerId in members && it.available && it.powered != false && it.volumeControl != NO_CONTROL }
         .mapNotNull { it.volumeLevel }.maxOrNull()
 }

@@ -44,13 +44,14 @@ fun sendspinPlayerFactory(
     httpClient: HttpClient,
     volume: GainVolumeControl,
     probe: QualityProbe,
+    grouped: StateFlow<Boolean>,
     reduceTo16Bit: () -> Boolean,
 ): (StateFlow<LocalPlayerConfig?>, CoroutineScope) -> SendspinPlayerApi = { config, scope ->
     val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     SendspinPlayer(
         config = config,
         deps = SendspinDeps(
-            sink = GainSink(AudioTrackSink(context, ElapsedRealtimeClock), volume.gain, reduceTo16Bit),
+            sink = GroupSink(GainSink(AudioTrackSink(context, ElapsedRealtimeClock), volume.gain, reduceTo16Bit), grouped, wanted = { config.value != null }),
             decoders = probe,
             keyStore = SharedPreferencesSendspinKeyStore(context),
             httpClient = httpClient,

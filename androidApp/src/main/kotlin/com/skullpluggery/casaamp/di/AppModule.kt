@@ -185,7 +185,7 @@ val appModule = module {
             saveName = { saveSpeakerName(get(speakerSettings), it) },
             sdkInt = Build.VERSION.SDK_INT,
             scope = get(),
-            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), volume, probe) {
+            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), volume, probe, selected.ownGrouped) {
                 matchOutput.value && output.value?.bitDepth == 16
             },
         )

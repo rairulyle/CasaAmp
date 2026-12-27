@@ -39,4 +39,11 @@ class ReleaseLabelTest {
         assertEquals("", releaseCardLine(release("album", null)) { names.getValue(it) })
         assertNull(foldedTypeOf("album"))
     }
+
+    @Test
+    fun aVersionNamesItselfOrElseItsType() {
+        assertEquals("Deluxe Edition · 2022", versionCardLine(release("live", 2022).copy(version = "Deluxe Edition")) { names.getValue(it) })
+        assertEquals("Live · 2020", versionCardLine(release("live", 2020)) { names.getValue(it) })
+        assertEquals("Single · 2021", versionCardLine(release("single", 2021)) { mapOf(R.string.item_kind_single to "Single").getValue(it) })
+    }
 }

@@ -665,6 +665,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val tracksKind by viewModel.tracksKind.collectAsStateWithLifecycle()
     val guestOn by viewModel.guestOn.collectAsStateWithLifecycle()
     val similar by viewModel.similar.collectAsStateWithLifecycle()
+    val albumRows by viewModel.albumRows.collectAsStateWithLifecycle()
     val genre by viewModel.genre.collectAsStateWithLifecycle()
     RefreshLike(header, playback::refreshLike)
     val trackActions = rememberTrackActions(playback, onNavigate, page = header)
@@ -702,6 +703,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
         tracksSort = tracksSort,
         guestOn = guestOn,
         similar = similar,
+        albumRows = albumRows,
         genre = genre,
     )
 }

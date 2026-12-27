@@ -59,3 +59,6 @@ fun albumKindOf(albumType: String?): Int = when (releaseKindOf(albumType)) {
 
 fun releaseCardLine(release: MediaItem, name: (Int) -> String): String =
     listOfNotNull(foldedTypeOf(release.albumType)?.let(name), release.year?.toString()).joinToString(DETAIL_SEPARATOR)
+
+fun versionCardLine(album: MediaItem, name: (Int) -> String): String =
+    listOfNotNull(album.version.ifBlank { name(albumKindOf(album.albumType)) }, album.year?.toString()).joinToString(DETAIL_SEPARATOR)

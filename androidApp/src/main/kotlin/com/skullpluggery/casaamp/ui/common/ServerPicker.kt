@@ -121,7 +121,7 @@ fun ServerPicker(
             style = CasaType.caption,
             color = CasaTheme.colors.textSecondary,
             minLines = 1,
-            modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         if (shown.isNotEmpty()) FoundServers {
             shown.forEach { server ->

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
@@ -62,6 +61,7 @@ internal fun SignInError.message(): Int? = when (this) {
 
 @Composable
 fun ConnectScreen(
+    adding: Boolean,
     address: TextFieldState,
     username: TextFieldState,
     password: TextFieldState,
@@ -94,7 +94,7 @@ fun ConnectScreen(
                 modifier = Modifier.width(formMaxWidth),
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
             ) {
-                Text(text = stringResource(R.string.connect_title), style = CasaType.screenTitle, color = CasaTheme.colors.text)
+                Text(text = stringResource(if (adding) R.string.accounts_add else R.string.connect_title), style = CasaType.screenTitle, color = CasaTheme.colors.text)
                 ServerPicker(
                     state = address,
                     focusRequester = addressFocus,
@@ -162,6 +162,7 @@ private fun ConnectPreview(
     CasaThemePreview(spec) {
         CasaAmpTheme {
             ConnectScreen(
+                adding = false,
                 address = TextFieldState(address),
                 username = TextFieldState(username),
                 password = TextFieldState(password),

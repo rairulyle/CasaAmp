@@ -39,6 +39,10 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
     private val _signingIn = MutableStateFlow(session.accounts.value.isEmpty())
     val signingIn: StateFlow<Boolean> = _signingIn.asStateFlow()
 
+    /* Whether the sign-in screen is for another account, rather than one that was signed out. */
+    var adding = false
+        private set
+
     /* The account whose session ended for Add account, to go back to when nothing was added. */
     private var leftForAdding: String? = null
     private var returnsToPicker = false
@@ -109,6 +113,7 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
 
     private fun signIn(accountId: String?) {
         progress.value = Ui()
+        adding = accountId == null
         viewModelScope.launch {
             session.leave(accountId)
             _signingIn.value = true

@@ -112,6 +112,7 @@ internal class Row(
     val icon: String,
     val items: List<LibraryItem>,
     val enabledByDefault: Boolean = true,
+    val all: List<LibraryItem> = items,
     val wire: (LibraryItem) -> JsonElement = ::mappingJson,
 )
 
@@ -230,6 +231,7 @@ private const val SPOTIFY_TOP_TRACK_AT = 2
 
 private const val SEED = 2026
 internal const val RECOMMENDATIONS = "recommendations"
+private const val DISCOVER = "discover://"
 private const val ALBUM_COUNT = 60
 private val albumsWithoutArt = setOf("8", "27", "52")
 
@@ -348,7 +350,7 @@ class DevLibrary(big: Boolean = false) {
         ),
         Row(
             "recently_added_albums", "Recently added albums", "mdi-album", generatedAlbums.takeLast(12).reversed(),
-            wire = ::summaryJson,
+            all = generatedAlbums.reversed(), wire = ::summaryJson,
         ),
         Row(
             "random_artists", "Random artists", "mdi-account-music",
@@ -385,10 +387,17 @@ class DevLibrary(big: Boolean = false) {
 
     fun recommendations(): JsonArray = JsonArray(rows.map(::rowJson))
 
-    fun recommendationItems(provider: String, itemId: String): JsonArray {
-        val row = rows.firstOrNull { it.itemId == itemId }?.takeIf { provider == RECOMMENDATIONS }
-        return JsonArray(row?.let { it.items.map(it.wire) }.orEmpty())
+    fun recommendationItems(provider: String, itemId: String): JsonArray =
+        JsonArray(row(provider, itemId)?.let { it.items.map(it.wire) }.orEmpty())
+
+    /* As 2.11 lists `discover://<provider>/<row>`: the way back up, then the whole row. */
+    fun browseRow(path: String): JsonArray {
+        val (provider, itemId) = path.removePrefix(DISCOVER).split("/", limit = 2).takeIf { path.startsWith(DISCOVER) && it.size == 2 }
+            ?: throw DevError(3, "The dev server browses only the rows of Home")
+        return JsonArray(listOf(backJson("$DISCOVER$provider")) + row(provider, itemId)?.let { it.all.map(it.wire) }.orEmpty())
     }
+
+    private fun row(provider: String, itemId: String) = rows.firstOrNull { it.itemId == itemId }?.takeIf { provider == RECOMMENDATIONS }
 
     /* `liked` leaves only those of these uris, `providers` those that come from one of these. */
     fun libraryItems(

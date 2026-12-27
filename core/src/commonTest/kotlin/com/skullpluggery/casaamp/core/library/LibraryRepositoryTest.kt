@@ -160,7 +160,7 @@ class LibraryRepositoryTest {
             "[${Fixtures.ALBUM_SUMMARY},${Fixtures.FOLDER_ITEM},${Fixtures.TRACK_WITHOUT_ALBUM}]",
         )
         val row = HomeRow("made_for_you", "spotify--abc", "Made for you", null)
-        val items = repository().rowItems(row)
+        val items = repository().rowItems(row).items
         assertEquals(listOf("21", "31"), items.map { it.itemId })
         assertEquals(
             listOf("music/recommendations/items" to args { put("provider", "spotify--abc"); put("item_id", "made_for_you") }),
@@ -173,7 +173,47 @@ class LibraryRepositoryTest {
         val kinds = listOf("artist", "album", "playlist", "track", "radio", "podcast", "audiobook", "genre", "folder", "unknown")
         reply("music/recommendations/items", kinds.joinToString(",", "[", "]") { item(it, it) })
         val row = HomeRow("recently_played", "recommendations", "Recently played", null)
-        assertEquals(listOf("artist", "album", "playlist", "track", "radio"), repository().rowItems(row).map { it.itemId })
+        assertEquals(listOf("artist", "album", "playlist", "track", "radio"), repository().rowItems(row).items.map { it.itemId })
+    }
+
+    private fun albums(ids: IntRange) = ids.map { """{"item_id":"$it","provider":"library","name":"$it","uri":"library://album/$it","media_type":"album"}""" }
+
+    @Test fun onlyTheServersOwnRowsAreCut() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_11_1
+        val repository = repository()
+        suspend fun hasMore(provider: String, count: Int): Boolean {
+            reply("music/recommendations/items", albums(1..count).joinToString(",", "[", "]"))
+            return repository.rowItems(HomeRow("row", provider, "Row", null)).hasMore
+        }
+        assertEquals(true, hasMore("recommendations", 10))
+        assertEquals(false, hasMore("recommendations", 9))
+        assertEquals(false, hasMore("spotify--abc", 10))
+    }
+
+    @Test fun anOlderServerListsNoFullRow() = runTest {
+        reply("music/recommendations/items", albums(1..10).joinToString(",", "[", "]"))
+        assertEquals(false, repository().rowItems(HomeRow("row", "recommendations", "Row", null)).hasMore)
+    }
+
+    private val back = """{"item_id":"back","provider":"discover","name":"..","path":"discover://recommendations","media_type":"folder"}"""
+
+    @Test fun aFullRowIsBrowsedPageByPageWithoutTheWayBackUp() = runTest {
+        reply("music/browse", (listOf(back) + albums(1..3)).joinToString(",", "[", "]"))
+        val page = repository().fullRow(HomeRow("recently_added_albums", "recommendations", "Recently added albums", null), 0, 96)
+        assertEquals(listOf("1", "2", "3"), page.items.map { it.itemId })
+        assertEquals(4, page.rawSize)
+        assertEquals(
+            listOf("music/browse" to args { put("path", "discover://recommendations/recently_added_albums"); put("limit", 96); put("offset", 0) }),
+            sent.toList(),
+        )
+    }
+
+    @Test fun aFullRowTheServerCouldNotReadFails() = runTest {
+        reply("music/browse", "[$back]")
+        val repository = repository()
+        val row = HomeRow("recently_played", "recommendations", "Recently played", null)
+        assertFailsWith<MaException> { repository.fullRow(row, 0, 96) }
+        assertEquals(emptyList(), repository.fullRow(row, 96, 96).items)
     }
 
     @Test fun listRepliesHaveNoDuplicateUris() = runTest {
@@ -187,7 +227,7 @@ class LibraryRepositoryTest {
         val row = HomeRow("recently_played", "recommendations", "Recently played", null)
         val search = repository.search("mid")
         val keyedByUri = listOf(
-            repository.rowItems(row),
+            repository.rowItems(row).items,
             repository.library(LibraryKind.ALBUMS, 0, 100).items,
             repository.artistAlbums("5", "library"),
             search.albums,
@@ -582,7 +622,7 @@ class LibraryRepositoryTest {
 
         val full = repository.item(MediaType.ALBUM, "21", "library")
         val summary = repository.library(LibraryKind.ALBUMS, 0, 100).items.single()
-        val mapping = repository.rowItems(HomeRow("recently_played", "recommendations", "Recently played", null)).single()
+        val mapping = repository.rowItems(HomeRow("recently_played", "recommendations", "Recently played", null)).items.single()
         assertEquals(listOf("Midnight Avenue"), listOf(full, summary, mapping).map { it.name }.distinct())
         assertEquals(listOf(MediaType.ALBUM), listOf(full, summary, mapping).map { it.mediaType }.distinct())
         assertEquals("/music/midnight-thumb.jpg", full.art?.path)

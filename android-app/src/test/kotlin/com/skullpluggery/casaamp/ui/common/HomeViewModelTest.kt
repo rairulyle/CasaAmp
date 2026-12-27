@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.library.HomeRow
+import com.skullpluggery.casaamp.core.library.RowItems
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -50,7 +51,9 @@ private class FakeLibrary {
         return rows()
     }
 
-    suspend fun rowItems(row: HomeRow): List<MediaItem> = items.getValue(row)()
+    var cut: HomeRow? = null
+
+    suspend fun rowItems(row: HomeRow) = RowItems(items.getValue(row)(), hasMore = row == cut)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -124,6 +127,14 @@ class HomeViewModelTest {
             ),
             viewModel.rows.value,
         )
+    }
+
+    @Test
+    fun aRowTheServerCutSaysSo() = runTest(dispatcher) {
+        library.cut = added
+        val shelves = (viewModel().rows.value as Loadable.Ready).value
+
+        assertEquals(listOf(played to false, added to true), shelves.map { it.row to it.hasMore })
     }
 
     @Test

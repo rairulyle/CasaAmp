@@ -333,10 +333,7 @@ fun SkeletonShelf(title: String?, modifier: Modifier = Modifier, cardWidth: Dp =
         if (title != null) {
             ShelfTitle(title)
         } else {
-            Box(modifier = Modifier.padding(horizontal = CasaSpace.control), contentAlignment = Alignment.CenterStart) {
-                Text(text = "", style = CasaType.rowTitle)
-                Box(modifier = Modifier.size(skeletonTitleWidth, CasaSpace.large * 0.75f).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
-            }
+            SkeletonLine(CasaType.rowTitle, skeletonTitleWidth, CasaSpace.large * 0.75f, Modifier.padding(horizontal = CasaSpace.control))
         }
         Row(
             modifier = Modifier.padding(CasaSpace.control),
@@ -346,12 +343,20 @@ fun SkeletonShelf(title: String?, modifier: Modifier = Modifier, cardWidth: Dp =
                 Column {
                     Box(modifier = Modifier.size(cardWidth).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
                     Spacer(modifier = Modifier.height(CasaSpace.control))
-                    Box(modifier = Modifier.size(cardWidth * 0.75f, CasaSpace.medium).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
-                    Spacer(modifier = Modifier.height(CasaSpace.small))
-                    Box(modifier = Modifier.size(cardWidth / 2, CasaSpace.control).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
+                    SkeletonLine(CasaType.body, cardWidth * 0.75f, CasaSpace.medium)
+                    SkeletonLine(CasaType.caption, cardWidth / 2, CasaSpace.control)
                 }
             }
         }
+    }
+}
+
+/* A bar in place of a line of text, as tall as that line, so nothing moves when the text comes. */
+@Composable
+private fun SkeletonLine(style: TextStyle, width: Dp, barHeight: Dp, modifier: Modifier = Modifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.CenterStart) {
+        Text(text = "", style = style)
+        Box(modifier = Modifier.size(width, barHeight).background(CasaTheme.colors.fill, CasaTheme.shapes.card))
     }
 }
 

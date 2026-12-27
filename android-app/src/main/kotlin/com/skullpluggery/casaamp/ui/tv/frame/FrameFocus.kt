@@ -80,7 +80,9 @@ enum class BackAction {
 
 private val topLevel = setOf(Destination.Home, Destination.Search, Destination.Library, Destination.Stats)
 
-fun backAction(screen: Destination, onBar: Boolean, scrolled: Boolean): BackAction = when {
+/* By touch Back only goes back: no focus has to be led to the bar, and a list is scrolled to its top with a finger. */
+fun backAction(screen: Destination, onBar: Boolean, scrolled: Boolean, touch: Boolean = false): BackAction = when {
+    touch -> if (screen in topLevel && screen != Destination.Home) BackAction.GoHome else BackAction.GoBack
     screen !in topLevel -> if (scrolled && !onBar) BackAction.ToTopAndBar else BackAction.GoBack
     onBar -> if (screen == Destination.Home) BackAction.Leave else BackAction.GoHome
     scrolled -> BackAction.ToTopAndBar

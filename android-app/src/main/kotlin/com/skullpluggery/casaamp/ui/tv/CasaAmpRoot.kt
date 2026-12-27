@@ -21,6 +21,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -38,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -66,7 +68,6 @@ import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
-import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.preloadArtwork
@@ -87,10 +88,12 @@ import com.skullpluggery.casaamp.ui.common.LocalMessageShown
 import com.skullpluggery.casaamp.ui.common.LocalPlayingItem
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalTextFieldFocus
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
+import com.skullpluggery.casaamp.ui.common.ProvideWindowLayout
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
@@ -98,6 +101,7 @@ import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.RefreshLike
 import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.heroScreens
+import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
 import com.skullpluggery.casaamp.ui.common.rememberVoiceInput
 import com.skullpluggery.casaamp.ui.common.shownMessage
@@ -108,6 +112,7 @@ import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.frame.BarAction
 import com.skullpluggery.casaamp.ui.tv.frame.BarGap
 import com.skullpluggery.casaamp.ui.tv.frame.BarItem
+import com.skullpluggery.casaamp.ui.tv.frame.BottomBar
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
 import com.skullpluggery.casaamp.ui.tv.frame.FocusedHeroImage
 import com.skullpluggery.casaamp.ui.tv.frame.FrameState
@@ -116,6 +121,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectPill
 import com.skullpluggery.casaamp.ui.tv.frame.TopBar
+import com.skullpluggery.casaamp.ui.tv.frame.TopCorner
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.item.ItemActions
@@ -179,17 +185,19 @@ fun CasaAmpRoot() {
     val artUrl = artworkInView(top, colours, playingArt).takeUnless { signedOut }
     CasaTheme(spec = Themes.dynamic, artUrl = artUrl, reduceEffects = reduceEffects) {
         CasaAmpTheme {
-            // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.
-            Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
-                /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
-                   provider, which clears every entry's ViewModels: nothing browsed survives into the next session.
-                   The key does the same for a switch so quick that signed out never reached a frame. */
-                when {
-                    !signedOut -> key(storedAccounts.firstOrNull { it.active }?.id) {
-                        SignedInRoot(playback, heroes, accounts, onTop = { top = it })
+            ProvideWindowLayout {
+                // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.
+                Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
+                    /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
+                       provider, which clears every entry's ViewModels: nothing browsed survives into the next session.
+                       The key does the same for a switch so quick that signed out never reached a frame. */
+                    when {
+                        !signedOut -> key(storedAccounts.firstOrNull { it.active }?.id) {
+                            SignedInRoot(playback, heroes, accounts, onTop = { top = it })
+                        }
+                        signingIn -> ConnectRoute(adding = accounts.adding && storedAccounts.isNotEmpty(), onBack = accounts::backToAccounts.takeIf { storedAccounts.isNotEmpty() })
+                        else -> AccountsRoute(accounts, onClose = {})
                     }
-                    signingIn -> ConnectRoute(adding = accounts.adding && storedAccounts.isNotEmpty(), onBack = accounts::backToAccounts.takeIf { storedAccounts.isNotEmpty() })
-                    else -> AccountsRoute(accounts, onClose = {})
                 }
             }
         }
@@ -260,7 +268,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val preferences = koinInject<Preferences>()
     val frame = remember { FrameState() }
     val idle = remember { IdleWatch() }
-    var panel by remember { mutableStateOf<Panel?>(null) }
+    var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
     var returnFocus by remember { mutableStateOf(emptyList<FocusRequester>()) }
     val openPanel = { opened: Panel, targets: List<FocusRequester> ->
         returnFocus = targets
@@ -372,6 +380,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onTouched(idle::keyPressed)
                 .onPreviewKeyEvent { event ->
                     when (event.type) {
                         KeyEventType.KeyDown -> {
@@ -443,23 +452,39 @@ private fun BarArea(
     val message by playback.message.collectAsStateWithLifecycle()
     val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
     val density = LocalDensity.current
+    val layout = LocalWindowLayout.current
+    val track = nowPlaying?.takeIf { it.title.isNotEmpty() }
+    val account = accounts.firstOrNull { it.active }
+    val playPause = remember(playback) { { playback.act { playPause() }; Unit } }
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
-            TopBar(
-                section = section,
-                track = nowPlaying?.takeIf { it.title.isNotEmpty() },
-                tier = line?.tier,
-                silentHere = silentHere,
-                speaker = speaker,
-                noSpeaker = noSpeaker,
-                account = accounts.firstOrNull { it.active },
-                frame = frame,
-                onPress = onPress,
-            )
+            if (layout.sectionsBelow) {
+                TopCorner(section, playing = track?.isPlaying == true, speaker = speaker, noSpeaker = noSpeaker, account = account, frame = frame, onPress = onPress)
+            } else {
+                TopBar(
+                    section = section,
+                    track = track,
+                    tier = line?.tier,
+                    silentHere = silentHere,
+                    speaker = speaker,
+                    noSpeaker = noSpeaker,
+                    account = account,
+                    frame = frame,
+                    onPress = onPress,
+                    onPlayPause = playPause,
+                )
+            }
         }
+        if (layout.sectionsBelow) {
+            Box(modifier = Modifier.align(Alignment.BottomStart).onSizeChanged { frame.bottomBarHeight = with(density) { it.height.toDp() } + BarGap }) {
+                DisposableEffect(frame) { onDispose { frame.bottomBarHeight = 0.dp } }
+                BottomBar(section, track, tier = line?.tier, silentHere = silentHere, frame = frame, onPress = onPress, onPlayPause = playPause)
+            }
+        }
+        val chipBottom = if (layout.sectionsBelow) frame.bottomBarHeight else layout.edges.bottom
         MessageChip(
             message = shownMessage(message, reconnecting, panelOpen),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(horizontal = CasaSpace.edgeHorizontal, vertical = CasaSpace.edgeVertical),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(start = layout.edges.start, end = layout.edges.end, bottom = chipBottom),
         )
     }
 }

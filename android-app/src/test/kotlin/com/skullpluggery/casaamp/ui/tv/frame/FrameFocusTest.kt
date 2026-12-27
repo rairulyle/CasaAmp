@@ -100,4 +100,14 @@ class FrameFocusTest {
         assertEquals(false, pushedOut(lostFocus = true, byKey = false, toBar = true, onTop = true))
         assertEquals(false, pushedOut(lostFocus = false, byKey = false, toBar = false, onTop = true))
     }
+
+    @Test fun byTouchBackGoesHomeThenLeavesWithoutPassingTheBar() {
+        listOf(true, false).forEach { scrolled ->
+            assertEquals(BackAction.GoBack, backAction(Destination.Home, onBar = false, scrolled = scrolled, touch = true))
+            listOf(Destination.Search, Destination.Library, Destination.Stats).forEach {
+                assertEquals(BackAction.GoHome, backAction(it, onBar = false, scrolled = scrolled, touch = true))
+            }
+            assertEquals(BackAction.GoBack, backAction(Destination.Settings, onBar = false, scrolled = scrolled, touch = true))
+        }
+    }
 }

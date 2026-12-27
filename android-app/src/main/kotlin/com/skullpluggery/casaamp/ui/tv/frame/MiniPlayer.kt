@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -36,7 +38,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.QualityTier
@@ -50,9 +51,11 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.QualityIcon
 import com.skullpluggery.casaamp.theme.overArt
 import com.skullpluggery.casaamp.ui.common.Artwork
+import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.MarqueeText
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.rememberMarqueeGroup
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -67,6 +70,7 @@ private val artSize = 40.dp
 private val stateIconSize = 24.dp
 private val speakerIconSize = 22.dp
 private val stateDotSize = 8.dp
+private val touchSize = 48.dp
 internal val speakerTextMaxWidth = 140.dp
 
 internal val MessageTone.color: Color
@@ -77,13 +81,14 @@ internal val MessageTone.color: Color
 
 /* The bar's compact player: what plays and whether it plays. Names too long for it scroll once for each track and
    again when it takes focus, then rest. OK opens now playing; the glyph only shows the state. On a browse screen the
-   remote's play/pause key pauses and resumes, as everywhere in the app. */
+   remote's play/pause key pauses and resumes, as everywhere in the app; by touch the glyph does. */
 @Composable
-fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpen: () -> Unit, onPlayPause: () -> Unit, modifier: Modifier = Modifier) {
+    val touch = byTouch()
     var timesFocused by remember { mutableIntStateOf(0) }
-    Surface(
+    CasaSurface(
         onClick = onOpen,
-        modifier = modifier.onFocusChanged { if (it.isFocused) timesFocused++ }.width(MiniPlayerWidth).height(BarItemHeight).testTag(MINI_PLAYER_TAG),
+        modifier = modifier.onFocusChanged { if (it.isFocused) timesFocused++ }.height(BarItemHeight).testTag(MINI_PLAYER_TAG),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.overArt(),
         border = CasaFocus.border(CasaTheme.shapes.card, resting = CasaFocus.edge(CasaTheme.shapes.card)),
@@ -106,11 +111,22 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpe
                     }
                 }
             }
-            Icon(
-                imageVector = if (track.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = stringResource(if (track.isPlaying) R.string.speaker_playing else R.string.speaker_paused),
-                modifier = Modifier.size(stateIconSize),
-            )
+            val icon = if (track.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow
+            if (touch) {
+                Box(modifier = Modifier.size(touchSize).clickable(role = Role.Button, onClick = onPlayPause), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = stringResource(if (track.isPlaying) R.string.action_pause else R.string.action_play),
+                        modifier = Modifier.size(stateIconSize),
+                    )
+                }
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = stringResource(if (track.isPlaying) R.string.speaker_playing else R.string.speaker_paused),
+                    modifier = Modifier.size(stateIconSize),
+                )
+            }
         }
     }
 }
@@ -139,7 +155,7 @@ fun SpeakerButton(speaker: Player?, playing: Boolean, @StringRes noSpeaker: Int,
     val shape = CasaTheme.shapes.pill
     val name = speaker?.name ?: stringResource(noSpeaker)
     val label = stringResource(barSpeakerLabel(noSpeaker))
-    Surface(
+    CasaSurface(
         onClick = onClick,
         modifier = modifier.height(BarItemHeight).semantics { contentDescription = name },
         shape = ClickableSurfaceDefaults.shape(shape),
@@ -228,11 +244,11 @@ private fun PlayerPreview(content: @Composable () -> Unit) {
 
 @Preview
 @Composable
-private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewNowPlaying, tier = QualityTier.HI_RES, silentHere = false, onOpen = {}) }
+private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewNowPlaying, tier = QualityTier.HI_RES, silentHere = false, onOpen = {}, onPlayPause = {}, modifier = Modifier.width(MiniPlayerWidth)) }
 
 @Preview
 @Composable
-private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewNowPlaying.copy(isPlaying = false), tier = null, silentHere = false, onOpen = {}) }
+private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewNowPlaying.copy(isPlaying = false), tier = null, silentHere = false, onOpen = {}, onPlayPause = {}, modifier = Modifier.width(MiniPlayerWidth)) }
 
 @Preview
 @Composable

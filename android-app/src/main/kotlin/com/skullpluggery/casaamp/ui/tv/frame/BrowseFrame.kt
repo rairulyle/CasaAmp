@@ -3,8 +3,12 @@ package com.skullpluggery.casaamp.ui.tv.frame
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -20,10 +24,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalWindowInfo
-import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.ContentScroll
 import com.skullpluggery.casaamp.ui.common.LocalContentScroll
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
@@ -55,6 +60,8 @@ fun BrowseFrame(
     val scope = rememberCoroutineScope()
     val motion = LocalEffects.current.motion
     val entry = barEntry(section)
+    val layout = LocalWindowLayout.current
+    val touch = byTouch()
     var contentFocused by remember { mutableStateOf(false) }
     var awaitingContent by remember { mutableStateOf(false) }
     var toBar by remember { mutableStateOf(false) }
@@ -81,7 +88,7 @@ fun BrowseFrame(
         awaitingContent = false
     }
 
-    val action by remember(screen) { derivedStateOf { backAction(screen, onBar = frame.barFocused, scrolled = scroll.scrolled) } }
+    val action by remember(screen, touch) { derivedStateOf { backAction(screen, onBar = frame.barFocused, scrolled = scroll.scrolled, touch = touch) } }
     BackHandler(enabled = action != BackAction.GoBack && action != BackAction.Leave) {
         when (action) {
             BackAction.ToTopAndBar -> {
@@ -103,7 +110,8 @@ fun BrowseFrame(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = frame.barHeight, start = CasaSpace.edgeHorizontal, end = CasaSpace.edgeHorizontal)
+                .padding(top = frame.barHeight, start = layout.edges.start, end = layout.edges.end)
+                .then(if (layout.television) Modifier else Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets(bottom = frame.bottomBarHeight))))
                 .onFocusChanged {
                     if (pushedOut(lostFocus = contentFocused && !it.hasFocus, byKey = frame.movingByKey, toBar = toBar, onTop = onTop())) awaitingContent = true
                     if (it.hasFocus) {

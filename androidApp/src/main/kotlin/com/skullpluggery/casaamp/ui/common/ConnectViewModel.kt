@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
+import com.skullpluggery.casaamp.core.server.ServerCheck
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.server.ServerSource
 import com.skullpluggery.casaamp.core.server.checkedServers
@@ -60,19 +61,22 @@ class ConnectViewModel(
 
     private val shown = MutableStateFlow(false)
 
-    private val checked = snapshotFlow { address.text.toString() }
+    private val check = snapshotFlow { address.text.toString() }
         .checkedServers(serverInfo)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ServerCheck())
+    private val checked = check.map { it.server }
 
-    /** `visible` keeps the block's place through the moments the page is off between two codes or during a sign-in. */
+    /** `visible` keeps the block's place through the moments the page is off: between two codes, during a sign-in, and
+     *  while a changed address is checked. */
     data class OtherDeviceUi(val visible: Boolean = false, val state: DeviceSignIn.State = DeviceSignIn.State.Off)
 
-    val otherDevice: StateFlow<OtherDeviceUi> = combine(checked, deviceSignIn.state, ::Pair)
-        .scan(OtherDeviceUi()) { previous, (server, state) ->
+    val otherDevice: StateFlow<OtherDeviceUi> = combine(check, deviceSignIn.state, ::Pair)
+        .scan(OtherDeviceUi()) { previous, (check, state) ->
+            val kept = previous.visible && (check.checking || check.server != null)
             val visible = when (state) {
-                is DeviceSignIn.State.Waiting, DeviceSignIn.State.Expired, DeviceSignIn.State.Received -> server != null
+                is DeviceSignIn.State.Waiting, DeviceSignIn.State.Expired, DeviceSignIn.State.Received -> check.server != null || kept
                 DeviceSignIn.State.Unavailable -> false
-                DeviceSignIn.State.Off -> server != null && previous.visible
+                DeviceSignIn.State.Off -> kept
             }
             OtherDeviceUi(visible, state)
         }

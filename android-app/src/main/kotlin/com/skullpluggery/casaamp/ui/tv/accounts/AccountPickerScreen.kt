@@ -227,23 +227,20 @@ private fun Line(text: String, style: TextStyle, color: Color, modifier: Modifie
 /* Removing signs the account out of its server, so the first press only asks, as Sign out does. */
 @Composable
 private fun RemovePill(account: Account, removing: Boolean, onRemove: () -> Unit, modifier: Modifier = Modifier) {
-    var confirming by rememberConfirming(account.id)
-    BackHandler(enabled = confirming) { confirming = false }
+    val confirming = rememberConfirming(account.id)
+    BackHandler(enabled = confirming.asking) { confirming.drop() }
     CasaPill(
         text = stringResource(
             when {
                 removing -> R.string.accounts_removing
-                confirming -> R.string.accounts_remove_confirm
+                confirming.asking -> R.string.accounts_remove_confirm
                 else -> R.string.accounts_remove
             },
             account.name,
         ),
-        textColor = if (confirming && !removing) CasaTheme.colors.error else null,
-        onClick = {
-            if (confirming) onRemove()
-            confirming = !confirming
-        },
-        modifier = modifier.onFocusChanged { if (!it.hasFocus) confirming = false },
+        textColor = if (confirming.asking && !removing) CasaTheme.colors.error else null,
+        onClick = { if (confirming.press()) onRemove() },
+        modifier = modifier.onFocusChanged { if (!it.hasFocus) confirming.drop() },
     )
 }
 

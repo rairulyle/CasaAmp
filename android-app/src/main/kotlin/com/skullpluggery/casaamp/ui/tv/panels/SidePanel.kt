@@ -71,6 +71,7 @@ import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
 import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -81,7 +82,6 @@ import kotlinx.coroutines.launch
 
 private const val SLIDE_MILLIS = 240
 internal val fadeLength = 32.dp
-private val closeSize = 48.dp
 private val closeIconSize = 24.dp
 
 /* How far, as a part of its width, or how fast a panel is swiped away. */
@@ -172,7 +172,7 @@ fun SidePanel(
                     PanelHeader(title = title, subtitle = subtitle) {
                         action()
                         if (layout.compact) {
-                            CasaIconButton(Icons.Rounded.Close, stringResource(R.string.panel_close), onClose, closeSize, closeIconSize)
+                            CasaIconButton(Icons.Rounded.Close, stringResource(R.string.panel_close), onClose, TouchTarget, closeIconSize)
                         }
                     }
                     Spacer(modifier = Modifier.height(CasaSpace.medium))

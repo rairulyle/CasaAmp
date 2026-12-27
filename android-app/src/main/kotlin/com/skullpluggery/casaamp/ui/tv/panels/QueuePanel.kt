@@ -80,15 +80,15 @@ import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.RowText
 import com.skullpluggery.casaamp.ui.common.SourcePreviewFrame
-import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.pageActions
 import com.skullpluggery.casaamp.ui.common.previewSourceInstances
+import com.skullpluggery.casaamp.ui.common.rememberConfirming
+import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.tv.settings.SettingSwitch
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 private const val LOAD_MORE_AHEAD = 40
@@ -168,22 +168,13 @@ private fun savedAt(context: Context): String =
 
 @Composable
 private fun ClearButton(onClear: () -> Unit, onArmed: (Boolean) -> Unit) {
-    var armed by remember { mutableStateOf(false) }
-    LaunchedEffect(armed) {
-        onArmed(armed)
-        if (armed) {
-            delay(clearConfirmWindow)
-            armed = false
-        }
-    }
+    val confirming = rememberConfirming(window = clearConfirmWindow)
+    LaunchedEffect(confirming.asking) { onArmed(confirming.asking) }
     CasaPill(
-        text = stringResource(if (armed) R.string.queue_clear_confirm else R.string.queue_clear),
-        textColor = if (armed) CasaTheme.colors.error else null,
-        onClick = {
-            if (armed) onClear()
-            armed = !armed
-        },
-        modifier = Modifier.onFocusChanged { if (!it.isFocused) armed = false },
+        text = stringResource(if (confirming.asking) R.string.queue_clear_confirm else R.string.queue_clear),
+        textColor = if (confirming.asking) CasaTheme.colors.error else null,
+        onClick = { if (confirming.press()) onClear() },
+        modifier = Modifier.onFocusChanged { if (!it.isFocused) confirming.drop() },
     )
 }
 
@@ -278,6 +269,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                             actions.playNext(id)
                         },
                         onMove = { shift -> actions.move(id, shift) },
+                        onMenuDone = playBlock::start,
                         onOpenPage = actions.openPage,
                         onRemove = {
                             playBlock.start()
@@ -376,6 +368,7 @@ private fun QueueRow(
     onPlayNext: () -> Unit,
     onMove: (Int) -> Unit,
     onRemove: () -> Unit,
+    onMenuDone: () -> Unit,
     onOpenPage: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -402,7 +395,12 @@ private fun QueueRow(
         expanded = actionsOpen,
         onExpandedChange = { actionsOpen = it },
         canExpand = placement == Placement.Upcoming,
-        menu = { close -> ActionMenu(rowActions.filter { it.enabled }, close) },
+        menu = { close ->
+            ActionMenu(rowActions.filter { it.enabled }) {
+                onMenuDone()
+                close()
+            }
+        },
         onClick = onPlay,
         rowFocus = rowFocus,
         firstActionFocus = firstActionFocus,
@@ -453,7 +451,7 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
                 Text(text = formatTime(it.toDouble()), style = CasaType.caption, color = CasaTheme.colors.textTertiary)
             }
         }
-        if (byTouch() && placement == Placement.Upcoming) RowChevron(visible = true)
+        if (showsPointerControls() && placement == Placement.Upcoming) RowChevron(visible = true)
     }
 }
 

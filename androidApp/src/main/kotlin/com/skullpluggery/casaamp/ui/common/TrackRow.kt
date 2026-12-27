@@ -34,6 +34,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
+import com.skullpluggery.casaamp.core.library.canBeLiked
 import com.skullpluggery.casaamp.core.library.isSameItemAs
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -58,6 +59,7 @@ class TrackActions(
     val addToQueue: (MediaItem) -> Unit,
     val startMix: (MediaItem) -> Unit,
     val openPage: (MediaItem) -> Unit,
+    val toggleLike: (MediaItem) -> Unit,
     val page: MediaItem? = null,
 )
 
@@ -104,12 +106,16 @@ fun TrackRow(
         firstActionFocus = firstActionFocus,
         modifier = modifier.reportsFocus(track, showsQuality = true),
         actions = {
+            val liked = LocalLikes.current.isLiked(track)
             RowActions(
                 actions = listOf(
                     RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.action_play_next, act(actions.playNext)),
                     RowAction(Icons.AutoMirrored.Rounded.PlaylistAdd, R.string.action_add_to_queue, act(actions.addToQueue)),
                 ) + pageActions(track, actions.page, open) +
-                    RowAction(Icons.Rounded.AllInclusive, R.string.action_endless_mix, act(actions.startMix)),
+                    listOfNotNull(
+                        RowAction(Icons.Rounded.AllInclusive, R.string.action_endless_mix, act(actions.startMix)),
+                        RowAction(likeIcon(liked), likeLabel(liked), { actions.toggleLike(track) }).takeIf { track.canBeLiked },
+                    ),
                 firstFocus = firstActionFocus,
                 rowFocus = rowFocus,
             )
@@ -190,7 +196,7 @@ internal val previewTracks = listOf(
     previewItem(MediaType.TRACK, name, artists = "The Example Band").copy(duration = seconds, trackNumber = index + 1)
 }
 
-internal val previewTrackActions = TrackActions({}, {}, {}, {})
+internal val previewTrackActions = TrackActions({}, {}, {}, {}, {})
 
 @Preview(device = "id:tv_1080p")
 @Composable

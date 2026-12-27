@@ -24,6 +24,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -71,7 +72,7 @@ internal fun LibraryKind.orderBy(order: SortOrder): String = when {
 private const val NO_LIMIT = 0
 internal const val LIBRARY = "library"
 
-private const val VERSION_2_11 = "2.11.0"
+internal const val VERSION_2_11 = "2.11.0"
 private const val APPEARS_ON_LIMIT = 50
 private const val SIMILAR_LIMIT = 20
 
@@ -93,6 +94,8 @@ private fun typePath(mediaType: MediaType): String? = when (mediaType) {
     MediaType.RADIO -> LibraryKind.RADIO.path
     MediaType.FOLDER, MediaType.UNKNOWN -> null
 }
+
+internal fun MaClient.serverHas(version: String) = (state.value as? ConnectionState.Connected)?.server?.isAtLeast(version) == true
 
 class LibraryRepository(private val client: MaClient, private val decoding: CoroutineDispatcher = Dispatchers.Default) {
     /* Told by 2.11 when anything about the signed-in user changes, the home layout included. */
@@ -118,34 +121,45 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         return decoded { decodeList<MediaItem>(reply).filter { it.mediaType in handledTypes }.distinctUris() }
     }
 
-    suspend fun library(kind: LibraryKind, offset: Int, limit: Int, order: SortOrder = kind.sorts.default): Page<MediaItem> {
+    suspend fun library(
+        kind: LibraryKind,
+        offset: Int,
+        limit: Int,
+        order: SortOrder = kind.sorts.default,
+        likedOnly: Boolean = false,
+    ): Page<MediaItem> {
         val reply = client.call(
             "music/${kind.path}/library_items",
             buildJsonObject {
                 put("limit", limit)
                 put("offset", offset)
                 put("order_by", kind.orderBy(order))
-                if (kind == LibraryKind.ARTISTS) put("album_artists_only", true)
+                putFilter(kind, likedOnly)
             },
         )
         return decoded { Page(decodeList<MediaItem>(reply).distinctUris(), (reply as? JsonArray)?.size ?: 0) }
     }
 
+    /* A liked artist shows even when none of its albums is in the library. */
+    private fun JsonObjectBuilder.putFilter(kind: LibraryKind, likedOnly: Boolean) {
+        if (likedOnly) put("favorite", true) else if (kind == LibraryKind.ARTISTS) put("album_artists_only", true)
+    }
+
     /* Where each letter begins in the list `library` gives for the same order. Empty for a list the server has no index
        of: any but these three, any order but by name, and every list before 2.11. */
-    suspend fun letterIndex(kind: LibraryKind, order: SortOrder): List<LetterStart> {
+    suspend fun letterIndex(kind: LibraryKind, order: SortOrder, likedOnly: Boolean = false): List<LetterStart> {
         val direction = when (order) {
             SortOrder.NAME_A_TO_Z -> "asc"
             SortOrder.NAME_Z_TO_A -> "desc"
             else -> return emptyList()
         }
-        if (kind !in lettered || !serverHas(VERSION_2_11)) return emptyList()
+        if (kind !in lettered || !client.serverHas(VERSION_2_11)) return emptyList()
         val reply = client.call(
             "music/${kind.path}/letter_index",
             buildJsonObject {
                 put("sort_field", "sort_name")
                 put("sort_direction", direction)
-                if (kind == LibraryKind.ARTISTS) put("album_artists_only", true)
+                putFilter(kind, likedOnly)
             },
         )
         return decoded { decodeList(reply) }
@@ -225,7 +239,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
 
     /* Newest first. The server knows them only for an artist in the library. */
     suspend fun appearsOn(itemId: String, provider: String): List<MediaItem> =
-        if (provider == LIBRARY && serverHas(VERSION_2_11)) {
+        if (provider == LIBRARY && client.serverHas(VERSION_2_11)) {
             children("music/artists/artist_appears_on", itemId, provider, APPEARS_ON_LIMIT).distinctUris()
         } else {
             emptyList()
@@ -236,8 +250,6 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         children("music/artists/similar_artists", itemId, provider, SIMILAR_LIMIT)
             .filter { it.provider != EXTERNAL && !(it.itemId == itemId && it.provider == provider) }
             .distinctUris()
-
-    private fun serverHas(version: String) = (client.state.value as? ConnectionState.Connected)?.server?.isAtLeast(version) == true
 
     suspend fun playlistTracks(itemId: String, provider: String): List<MediaItem> =
         children("music/playlists/playlist_tracks", itemId, provider)

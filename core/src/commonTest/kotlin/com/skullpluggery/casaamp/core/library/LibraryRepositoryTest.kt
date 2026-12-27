@@ -232,6 +232,15 @@ class LibraryRepositoryTest {
         assertEquals(emptyList(), sent.toList())
     }
 
+    @Test fun likedArtistsNeedNoAlbum() = runTest {
+        reply("music/artists/library_items", "[]")
+        repository().library(LibraryKind.ARTISTS, 0, 96, likedOnly = true)
+        assertEquals(
+            listOf("music/artists/library_items" to args { put("limit", 96); put("offset", 0); put("order_by", "sort_name"); put("favorite", true) }),
+            sent.toList(),
+        )
+    }
+
     @Test fun libraryCountsItemsItCouldNotDecode() = runTest {
         reply("music/albums/library_items", """[${Fixtures.ALBUM_SUMMARY},{"name":"no id"},42]""")
         val page = repository().library(LibraryKind.ALBUMS, 0, 3)

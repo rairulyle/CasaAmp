@@ -59,6 +59,7 @@ internal class DevUser(
         val scope = when {
             command in playerReads -> return true
             command in playerSettings -> "config.players.write"
+            command.startsWith("music/favorites/") -> "library.write"
             command.startsWith("players/") -> "players.control"
             command.startsWith("player_queues/") -> "queues.control"
             else -> return true

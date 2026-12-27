@@ -47,6 +47,7 @@ data class LibraryTab(
     val reloading: Boolean = false,
     val from: Int = 0,
     val letters: List<LetterStart> = emptyList(),
+    val likedOnly: Boolean = false,
 )
 
 private class SortedList(
@@ -55,6 +56,7 @@ private class SortedList(
     val before: List<MediaItem>,
     val from: Int,
     letters: List<LetterStart>,
+    val likedOnly: Boolean,
     val pages: PagedList<MediaItem>,
 ) {
     val letters = MutableStateFlow(letters)
@@ -62,17 +64,17 @@ private class SortedList(
     fun tab(kind: LibraryKind, page: PagedList.State<MediaItem>, letters: List<LetterStart>): LibraryTab {
         val waits = page.items.isEmpty() && !page.failed && !page.endReached && before.isNotEmpty()
         return if (waits) {
-            LibraryTab(kind, PagedList.State(before, endReached = true), order, load - 1, reloading = true, letters = letters)
+            LibraryTab(kind, PagedList.State(before, endReached = true), order, load - 1, reloading = true, letters = letters, likedOnly = likedOnly)
         } else {
-            LibraryTab(kind, page, order, load, from = from, letters = letters)
+            LibraryTab(kind, page, order, load, from = from, letters = letters, likedOnly = likedOnly)
         }
     }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModel(
-    private val fetch: suspend (LibraryKind, Int, Int, SortOrder) -> Page<MediaItem>,
-    private val letterIndex: suspend (LibraryKind, SortOrder) -> List<LetterStart>,
+    private val fetch: suspend (LibraryKind, Int, Int, SortOrder, likedOnly: Boolean) -> Page<MediaItem>,
+    private val letterIndex: suspend (LibraryKind, SortOrder, likedOnly: Boolean) -> List<LetterStart>,
     private val storedOrder: (LibraryKind) -> SortOrder,
     private val storeOrder: (LibraryKind, SortOrder) -> Unit,
     storedKind: LibraryKind,
@@ -145,7 +147,7 @@ class LibraryViewModel(
         pendingLoad?.cancel()
         pendingLoad = viewModelScope.launch {
             val known = list.letters.value
-            val letters = attempt { letterIndex(kind, list.order) }?.takeIf { now -> now.any { it.letter == letter } } ?: known
+            val letters = attempt { letterIndex(kind, list.order, list.likedOnly) }?.takeIf { now -> now.any { it.letter == letter } } ?: known
             startAgain(kind, list.order, from = letters.first { it.letter == letter }.offset, letters)
             loadFirstPage()
         }
@@ -157,10 +159,21 @@ class LibraryViewModel(
         open(selectedKind.value)
     }
 
-    private fun startAgain(kind: LibraryKind, order: SortOrder, from: Int = 0, letters: List<LetterStart> = emptyList()) = lists.update {
+    fun showLikedOnly(likedOnly: Boolean) {
+        startAgain(selectedKind.value, selected().order, likedOnly = likedOnly)
+        open(selectedKind.value)
+    }
+
+    private fun startAgain(
+        kind: LibraryKind,
+        order: SortOrder,
+        from: Int = 0,
+        letters: List<LetterStart> = emptyList(),
+        likedOnly: Boolean = lists.value.getValue(kind).likedOnly,
+    ) = lists.update {
         val current = it.getValue(kind)
         val shown = current.pages.state.value.items.ifEmpty { current.before }
-        it + (kind to newList(kind, order, current.load + 1, shown, from, letters))
+        it + (kind to newList(kind, order, current.load + 1, shown, from, letters, likedOnly))
     }
 
     private fun loadFirstPage() {
@@ -185,7 +198,7 @@ class LibraryViewModel(
         list.pages.loadMore()
         val page = list.pages.state.value
         if (page.items.isEmpty() || (page.endReached && page.offset <= PAGE_SIZE) || list.letters.value.isNotEmpty()) return
-        attempt { letterIndex(kind, list.order) }?.takeIf { it.size > 1 }?.let { list.letters.value = it }
+        attempt { letterIndex(kind, list.order, list.likedOnly) }?.takeIf { it.size > 1 }?.let { list.letters.value = it }
     }
 
     private fun selected() = lists.value.getValue(selectedKind.value)
@@ -197,12 +210,14 @@ class LibraryViewModel(
         before: List<MediaItem> = emptyList(),
         from: Int = 0,
         letters: List<LetterStart> = emptyList(),
+        likedOnly: Boolean = false,
     ) = SortedList(
         order,
         load,
         before,
         from,
         letters,
-        PagedList(PAGE_SIZE, MediaItem::uri, start = from - from % LIBRARY_COLUMNS) { offset, limit -> fetch(kind, offset, limit, order) },
+        likedOnly,
+        PagedList(PAGE_SIZE, MediaItem::uri, start = from - from % LIBRARY_COLUMNS) { offset, limit -> fetch(kind, offset, limit, order, likedOnly) },
     )
 }

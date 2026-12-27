@@ -13,6 +13,7 @@ import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
@@ -133,6 +134,7 @@ val appModule = module {
     single { QueuesRepository(get(), get(), get(), get()) }
     single { PathFixes(get(), get(), get(), get(), get()) }
     single { LibraryRepository(get()) }
+    single { Likes(get(), get(), get()) }
     single { SearchRequests() }
     single { StatisticsRepository(get(), get(), timeZone = ::zoneName) }
     single { ProvidersRepository(get(), get(), get()) }

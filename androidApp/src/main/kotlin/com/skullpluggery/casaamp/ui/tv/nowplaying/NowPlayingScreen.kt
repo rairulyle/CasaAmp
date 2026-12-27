@@ -36,7 +36,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -54,9 +53,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -115,7 +112,7 @@ import kotlin.math.roundToInt
 private const val COVER_WIDTH_FRACTION = 0.52f
 private const val DETAILS_WIDTH_FRACTION = 0.46f
 private const val LYRICS_START_FRACTION = 0.54f
-private const val LYRICS_WIDTH_FRACTION = 0.37f
+private const val LYRICS_WIDTH_FRACTION = 0.345f
 private const val VINYL_MESSAGE_WIDTH_FRACTION = 0.6f
 private const val TITLE_MAX_LINES = 2
 private const val TITLE_BLOCK_MAX_LINES = 3
@@ -186,8 +183,7 @@ fun NowPlayingScreen(
     val barFocus = remember { FocusRequester() }
     val swallowed = remember { mutableSetOf<Key>() }
     val vinyl = CasaTheme.spec.nowPlaying == NowPlayingStyle.VINYL
-    val controlsTop = remember { mutableStateOf<Float?>(null) }
-    val lyricsControls = remember(controls) { LyricsControls(derivedStateOf { controls.visible }, controlsTop) }
+    val controlsShown = remember(controls) { derivedStateOf { controls.visible } }
 
     BackHandler { if (controls.visible) controls.hide() else onBack() }
     InitialFocusEffect { screenFocus.requestFocus() }
@@ -232,6 +228,7 @@ fun NowPlayingScreen(
             .focusRequester(screenFocus)
             .focusable(),
     ) {
+        val pane = lyrics.lyrics.takeIf { track != null && lyrics.on && lyrics.present }
         if (track == null) {
             NothingPlaying(
                 title = stringResource(if (state == null) noSpeaker else R.string.mini_nothing_playing),
@@ -245,15 +242,16 @@ fun NowPlayingScreen(
                 visible = controls.visible,
                 enter = slideInHorizontally { it / 4 },
                 exit = slideOutHorizontally { it / 4 },
-                modifier = placement.onGloballyPositioned { controlsTop.value = it.positionInRoot().y },
+                modifier = placement,
             ) {
                 SideButtons(
                     modifier = fadeWithoutLayer(),
                     speakerName = state?.let { speakerLabel(it) } ?: stringResource(R.string.action_speakers),
                     speakerAvailable = state?.speakerAvailable != false,
+                    labelsOverLyrics = !vinyl && pane != null,
                     modes = track?.takeIf { it.hasQueue && !it.ordersItself }?.let { PlaybackModes(it.shuffle, it.repeat) },
                     lyricsOn = track?.let { lyrics.on },
-                    sleepTimer = sleepTimer,
+                    sleepTimer = track?.let { sleepTimer },
                     showQueue = track == null || track.hasQueue,
                     showAudioPath = track?.hasQueue == true,
                     speakerFocus = speakerFocus,
@@ -271,9 +269,8 @@ fun NowPlayingScreen(
         }
         if (track != null) {
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
-            val pane = lyrics.lyrics.takeIf { lyrics.on && lyrics.present }
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus, firstControlFocus, screenFocus)) }
-            val view = TrackView(track, qualityLine, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons, pane, lyricsControls, barFocus)
+            val view = TrackView(track, qualityLine, position, actions, controls.visible, firstControlFocus, sideFocus, message, sideButtons, pane, controlsShown, barFocus)
             if (vinyl) view.VinylLayout() else view.CoverLayout()
         }
         if (track == null || !vinyl) {
@@ -306,7 +303,7 @@ private class TrackView(
     val message: PlaybackMessage?,
     val sideButtons: @Composable (Modifier) -> Unit,
     val pane: Lyrics?,
-    val lyricsControls: LyricsControls,
+    val controlsShown: State<Boolean>,
     val barFocus: FocusRequester,
 ) {
     val seekable: Boolean = controlsVisible && track.canSeek && (track.duration ?: 0) > 0
@@ -360,6 +357,7 @@ private fun TrackView.CoverLayout() {
                 )
                 .width(if (centred) (screenWidth - detailsWidth) / 2 - CasaSpace.edgeHorizontal - CasaSpace.large else messageMaxWidth)
                 .height(TransportHeight),
+            overLyrics = pane != null,
         )
     }
 }
@@ -370,7 +368,7 @@ private fun TrackView.Lyrics(lyrics: Lyrics, arrangement: LyricsArrangement, mod
         lyrics = lyrics,
         position = position,
         duration = track.duration,
-        controls = lyricsControls,
+        controlsShown = controlsShown,
         arrangement = arrangement,
         modifier = modifier,
     )
@@ -513,14 +511,14 @@ private fun TrackView.Quality(centred: Boolean = false) {
 }
 
 @Composable
-private fun TrackView.Message(modifier: Modifier = Modifier) {
+private fun TrackView.Message(modifier: Modifier = Modifier, overLyrics: Boolean = false) {
     Box(modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.CenterStart) {
         message?.let {
             Text(
                 text = stringResource(it.text),
                 style = CasaType.body,
                 color = it.tone.color,
-                modifier = Modifier.widthIn(max = messageMaxWidth),
+                modifier = Modifier.widthIn(max = messageMaxWidth).then(if (overLyrics) Modifier.labelBacking() else Modifier),
             )
         }
     }

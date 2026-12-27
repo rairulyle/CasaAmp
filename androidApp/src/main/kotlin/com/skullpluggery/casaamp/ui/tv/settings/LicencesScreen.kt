@@ -66,7 +66,14 @@ fun LicencesRoute(onOpenGpl: () -> Unit) {
         title = stringResource(R.string.licences_title),
         paragraphs = if (notice.isEmpty() || libraries.isEmpty()) emptyList() else notice + heading + libraries,
         action = { modifier ->
-            SettingRow(label = stringResource(R.string.licences_gpl_title), value = null, onClick = onOpenGpl, modifier = modifier)
+            SettingRowGroup(modifier = modifier) {
+                SettingRow(
+                    icon = Setting.Licences.icon,
+                    label = stringResource(R.string.licences_gpl_title),
+                    onClick = onOpenGpl,
+                    end = { OpensScreen() },
+                )
+            }
         },
     )
 }

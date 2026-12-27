@@ -326,6 +326,14 @@ class SelectedSpeakerTest {
         assertNull(speaker.nowPlaying.value?.albumPage)
     }
 
+    @Test fun anAlbumTheServerCannotListHasNoPage() = runTest {
+        queuesJson = Fixtures.QUEUES.replace("\"item_id\":\"21\",\"provider\":\"library\"", "\"item_id\":\"21\",\"provider\":\"external\"")
+        val playing = speaker().nowPlaying.value!!
+        assertEquals("Midnight Avenue", playing.album)
+        assertNull(playing.albumPage)
+        assertEquals("The Lanterns", playing.artistPage?.name)
+    }
+
     @Test fun whatPlaysOutsideAQueueHasNoPages() = runTest {
         queuesJson = "[${Fixtures.EMPTY_QUEUE}]"
         val nowPlaying = speaker().nowPlaying.value!!

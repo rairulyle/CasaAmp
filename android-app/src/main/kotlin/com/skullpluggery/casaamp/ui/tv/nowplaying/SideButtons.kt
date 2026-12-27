@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.playback.SleepTimer
@@ -75,7 +76,7 @@ fun SideButtons(
     lyrics: LyricsShown?,
     sleepTimer: SleepTimer?,
     showQueue: Boolean,
-    trackItem: MediaItem?,
+    playingItem: MediaItem?,
     speakerFocus: FocusRequester,
     queueFocus: FocusRequester,
     onOpenSpeakers: () -> Unit,
@@ -144,18 +145,20 @@ fun SideButtons(
                 onClick = onCycleRepeat,
             )
         }
-        if (trackItem != null) {
-            val liked = LocalLikes.current.isLiked(trackItem)
+        if (playingItem != null) {
+            val liked = LocalLikes.current.isLiked(playingItem)
             SideButton(
                 icon = likeIcon(liked),
                 label = stringResource(likeLabel(liked)),
                 active = liked,
                 labels = shown,
-                onClick = { onToggleLike(trackItem) },
+                onClick = { onToggleLike(playingItem) },
             )
+        }
+        if (playingItem?.mediaType == MediaType.TRACK) {
             /* The track it was opened for, also when the next one starts meanwhile. */
             val menu: MenuContent = { close ->
-                val track = remember { trackItem }
+                val track = remember { playingItem }
                 PlaylistMenu(playlists) {
                     close()
                     playlists.add(track, it)

@@ -352,7 +352,7 @@ private fun metadataJson(item: LibraryItem) = buildJsonObject {
     }
 }
 
-private fun dateAdded(item: LibraryItem): String {
+internal fun dateAdded(item: LibraryItem): String {
     val day = LocalDate.of(2025, 1, 1).plusDays((item.itemId.toLongOrNull() ?: item.itemId.hashCode().toLong()) * 3 % 700)
     return "${day}T09:30:00+00:00"
 }

@@ -55,7 +55,7 @@ internal class PlaybackSource(val player: Player, val leader: Player, queue: Pla
 }
 
 internal fun sourceOf(player: Player, all: List<Player>, queues: Map<String, PlayerQueue>): PlaybackSource {
-    val leader = leaderOf(player, all)
+    val leader = groupLeaderOf(player, all)
     return PlaybackSource(player, leader, leader.activeSource?.let(queues::get) ?: queues[leader.playerId])
 }
 

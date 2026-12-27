@@ -20,11 +20,6 @@ data class SpeakerRow(
     val isOwn: Boolean,
 )
 
-internal fun leaderOf(player: Player, all: List<Player>): Player {
-    val leaderId = player.syncedTo ?: player.activeGroup ?: return player
-    return all.firstOrNull { it.playerId == leaderId } ?: player
-}
-
 internal fun statusOf(player: Player, all: List<Player>): SpeakerStatus {
     val leaderName = groupLeaderOf(player, all).takeIf { it.playerId != player.playerId }?.name
     return when {

@@ -841,6 +841,21 @@ class SelectedSpeakerTest {
         assertEquals(listOf("player_queues/play_media" to expected), sent.toList())
     }
 
+    @Test fun aMemberOfAGroupPlayerPlaysToTheGroupPlayerNotToItsSyncLeader() = runTest {
+        val group = """{"player_id":"ground","name":"Ground floor","type":"group","playback_state":"playing","active_source":"ground","group_members":["living","kitchen"]}"""
+        playersJson = players(
+            Fixtures.LIVING_ROOM.replace("\"active_group\":null", "\"active_group\":\"ground\""),
+            KITCHEN_SYNCED.replace("\"active_group\":null", "\"active_group\":\"ground\""),
+            group,
+        )
+        queuesJson = "[${Fixtures.PLAYING_QUEUE.replace("\"queue_id\":\"living\"", "\"queue_id\":\"ground\"")}]"
+        val speaker = speaker()
+        speaker.select("kitchen"); runCurrent()
+        assertEquals("ground", speaker.nowPlaying.value?.queueId)
+        speaker.playMedia(listOf("library://album/21"), PlayOption.REPLACE)
+        assertEquals("ground", sentArgs("player_queues/play_media").single().string("queue_id"))
+    }
+
     @Test fun playMediaSendsAListForSeveralUris() = runTest {
         val speaker = speaker()
         assertTrue(speaker.playMedia(listOf("library://track/1", "library://track/2"), PlayOption.ADD))

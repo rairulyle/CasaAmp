@@ -7,10 +7,13 @@ import androidx.navigation3.runtime.NavKey
 internal fun List<NavKey>.opening(destination: Destination): List<NavKey> = when (destination) {
     Destination.Home -> listOf(Destination.Home)
     Destination.Search, Destination.Library, Destination.Stats, Destination.Settings -> listOf(Destination.Home, destination)
-    Destination.Accounts, Destination.NowPlaying, Destination.Licences, Destination.Gpl, is Destination.Item -> {
-        val (same, others) = partition { it.isSamePageAs(destination) }
-        others + (same.lastOrNull() ?: destination)
-    }
+    Destination.Accounts, Destination.NowPlaying, Destination.Licences, Destination.Gpl, is Destination.Item -> openingOver(destination)
+}
+
+/* The same for a section that Back should leave for the page it was opened from. */
+internal fun List<NavKey>.openingOver(destination: Destination): List<NavKey> {
+    val (same, others) = partition { it.isSamePageAs(destination) }
+    return others + (same.lastOrNull() ?: destination)
 }
 
 /* The name and the artwork come from wherever the page was opened. */

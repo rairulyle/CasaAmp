@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -89,6 +90,7 @@ import com.skullpluggery.casaamp.theme.NowPlayingArt
 import com.skullpluggery.casaamp.theme.TextShade
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.Artwork
+import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.FittedQualityMark
 import com.skullpluggery.casaamp.ui.common.FittedText
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
@@ -138,16 +140,18 @@ class NowPlayingActions(
     val cycleRepeat: () -> Unit,
     val cycleSleepTimer: () -> Unit,
     val openPage: (MediaItem) -> Unit,
+    val browse: () -> Unit,
 )
 
-internal enum class ControlsFocus { Screen, Speaker, FirstControl }
+internal enum class ControlsFocus { Screen, Browse, FirstControl }
 
-/* Where focus goes when the controls show or hide, or the arrangement changes under them. Null with a panel
+/* Where focus goes when the controls show or hide, or the arrangement changes under them. With nothing playing the
+   controls always show, and Browse music is the first of them. Null with a panel
    open: the panel holds focus, and closing it returns focus where it came from. */
 internal fun controlsFocus(controlsVisible: Boolean, hasTrack: Boolean, panelOpen: Boolean): ControlsFocus? = when {
     panelOpen -> null
+    !hasTrack -> ControlsFocus.Browse
     !controlsVisible -> ControlsFocus.Screen
-    !hasTrack -> ControlsFocus.Speaker
     else -> ControlsFocus.FirstControl
 }
 
@@ -173,6 +177,7 @@ fun NowPlayingScreen(
     val screenFocus = remember { FocusRequester() }
     val firstControlFocus = remember { FocusRequester() }
     val speakerFocus = remember { FocusRequester() }
+    val browseFocus = remember { FocusRequester() }
     val queueFocus = remember { FocusRequester() }
     val pathFocus = remember { FocusRequester() }
     val qualityFocus = remember { FocusRequester() }
@@ -180,16 +185,17 @@ fun NowPlayingScreen(
     val swallowed = remember { mutableSetOf<Key>() }
     val vinyl = CasaTheme.spec.nowPlaying == NowPlayingStyle.VINYL
     val controlsShown = remember(controls) { derivedStateOf { controls.visible } }
+    val controlsVisible = controls.visible || track == null
 
-    BackHandler { if (controls.visible) controls.hide() else onBack() }
-    InitialFocusEffect { screenFocus.requestFocus() }
+    BackHandler { if (controls.visible && track != null) controls.hide() else onBack() }
+    InitialFocusEffect { (if (track == null) browseFocus else screenFocus).requestFocus() }
     LaunchedEffect(panelOpen) { controls.hold(panelOpen) }
     /* A theme change while the controls show replaces the focused control with the other arrangement's, and the queue
        ending removes the transport, so both place focus again. */
-    LaunchedEffect(controls.visible, vinyl, track != null) {
-        when (controlsFocus(controls.visible, hasTrack = track != null, panelOpen)) {
+    LaunchedEffect(controlsVisible, vinyl, track != null) {
+        when (controlsFocus(controlsVisible, hasTrack = track != null, panelOpen)) {
             ControlsFocus.Screen -> screenFocus.tryRequestFocus()
-            ControlsFocus.Speaker -> speakerFocus.tryRequestFocus()
+            ControlsFocus.Browse -> browseFocus.tryRequestFocus()
             ControlsFocus.FirstControl -> firstControlFocus.tryRequestFocus()
             null -> Unit
         }
@@ -208,7 +214,7 @@ fun NowPlayingScreen(
                 when {
                     event.key == Key.Back -> false
                     event.type == KeyEventType.KeyDown -> {
-                        val revealing = !controls.visible
+                        val revealing = !controlsVisible
                         controls.poke()
                         when {
                             event.key in swallowed -> true
@@ -228,14 +234,17 @@ fun NowPlayingScreen(
         if (track == null) {
             NothingPlaying(
                 title = stringResource(if (state == null) noSpeaker else R.string.mini_nothing_playing),
-                speakerName = state?.let { speakerLabel(it) }.orEmpty(),
-                speakerAvailable = state?.speakerAvailable != false,
-                modifier = Modifier.align(Alignment.Center),
+                vinyl = vinyl,
+                onBrowse = actions.browse,
+                browseModifier = Modifier.focusRequester(browseFocus).focusProperties {
+                    right = speakerFocus
+                    down = speakerFocus
+                },
             )
         }
         val sideButtons: @Composable (Modifier) -> Unit = { placement ->
             AnimatedVisibility(
-                visible = controls.visible,
+                visible = controlsVisible,
                 enter = slideInHorizontally { it / 4 },
                 exit = slideOutHorizontally { it / 4 },
                 modifier = placement,
@@ -616,27 +625,35 @@ private fun AnimatedVisibilityScope.fadeWithoutLayer(): Modifier {
 private fun speakerLabel(state: NowPlaying): String =
     if (state.speakerAvailable) state.speakerName else stringResource(R.string.speaker_name_unavailable, state.speakerName)
 
+/* The empty deck in vinyl, a placeholder cover otherwise. The side buttons name the speaker. */
 @Composable
-private fun NothingPlaying(title: String, speakerName: String, speakerAvailable: Boolean, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-    ) {
-        Artwork(url = null, modifier = Modifier.size(placeholderArtSize), shape = CasaTheme.shapes.art)
-        Spacer(modifier = Modifier.height(CasaSpace.medium))
+private fun NothingPlaying(title: String, vinyl: Boolean, onBrowse: () -> Unit, browseModifier: Modifier) {
+    val words: @Composable () -> Unit = {
         Text(text = title, style = CasaType.screenTitle, color = CasaTheme.colors.text, textAlign = TextAlign.Center)
-        if (speakerName.isNotEmpty()) {
-            Text(
-                text = speakerName,
-                style = CasaType.body,
-                color = if (speakerAvailable) CasaTheme.colors.textSecondary else CasaTheme.colors.textTertiary,
-            )
+        CasaPill(text = stringResource(R.string.now_playing_browse), onClick = onBrowse, icon = Icons.Rounded.LibraryMusic, modifier = browseModifier)
+    }
+    if (vinyl) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            NowPlayingArt(artUrl = null, playing = false, modifier = Modifier.fillMaxHeight())
+            Column(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(CasaSpace.large, Alignment.CenterVertically),
+            ) { words() }
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(CasaSpace.large, Alignment.CenterVertically),
+        ) {
+            Artwork(url = null, modifier = Modifier.size(placeholderArtSize), shape = CasaTheme.shapes.art)
+            words()
         }
     }
 }
 
-private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {})
+private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {})
 
 private val previewTrack = previewNowPlaying.copy(
     shuffle = true,

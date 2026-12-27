@@ -10,9 +10,9 @@ class ControlsFocusTest {
         assertEquals(ControlsFocus.Screen, controlsFocus(controlsVisible = false, hasTrack = true, panelOpen = false))
 
     @Test
-    fun shownControlsFocusPlayOrTheSpeakerWithNothingPlaying() {
+    fun shownControlsFocusPlayOrBrowsingWithNothingPlaying() {
         assertEquals(ControlsFocus.FirstControl, controlsFocus(controlsVisible = true, hasTrack = true, panelOpen = false))
-        assertEquals(ControlsFocus.Speaker, controlsFocus(controlsVisible = true, hasTrack = false, panelOpen = false))
+        assertEquals(ControlsFocus.Browse, controlsFocus(controlsVisible = true, hasTrack = false, panelOpen = false))
     }
 
     @Test

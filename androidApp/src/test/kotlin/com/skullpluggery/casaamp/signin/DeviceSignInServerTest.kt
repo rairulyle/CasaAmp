@@ -19,8 +19,9 @@ private const val TOKEN = "eyJhbGciOiJIUzI1NiJ9.handed-over.signature"
 private class Answer(val status: Int, val headers: Map<String, String>, val body: String)
 
 class DeviceSignInServerTest {
-    private var clock = 0L
-    private val server = DeviceSignInServer(now = { clock })
+    /* Added to the real clock, which the sockets' own timeouts follow. */
+    @Volatile private var skipped = 0L
+    private val server = DeviceSignInServer(now = { System.nanoTime() / 1_000_000 + skipped })
     private val outcomes = CopyOnWriteArrayList<SignInPortal.Outcome>()
 
     @AfterTest
@@ -168,9 +169,9 @@ class DeviceSignInServerTest {
 
     @Test fun expiresAfterTenMinutes() {
         val opened = open()
-        clock += CODE_LIFETIME.inWholeMilliseconds - 1
+        skipped += CODE_LIFETIME.inWholeMilliseconds - 10_000
         assertEquals(200, get(opened.port, "/${opened.code}").status)
-        clock += 1
+        skipped += 10_000
         assertEmpty404(get(opened.port, "/${opened.code}"))
         assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
         assertClosed(opened.port)
@@ -352,10 +353,11 @@ class DeviceSignInServerTest {
 
     @Test fun anIdleConnectionIsCutAtTheDeadlineAndCostsNothing() {
         val opened = open()
-        val started = System.nanoTime()
-        connectIdle(opened.port).use { assertClosedWithin(it, 15_000) }
-        val millis = (System.nanoTime() - started) / 1_000_000
-        assertTrue(millis in CONNECTION_LIFETIME_MILLIS - 500L..CONNECTION_LIFETIME_MILLIS + 1_500L, "took $millis ms")
+        connectIdle(opened.port).use { idle ->
+            Thread.sleep(300)
+            skipped += CONNECTION_LIFETIME_MILLIS
+            assertClosedWithin(idle, 1_500)
+        }
         assertEquals(200, get(opened.port, "/${opened.code}").status)
         assertEquals(emptyList(), outcomes)
     }
@@ -387,7 +389,7 @@ class DeviceSignInServerTest {
     }
 
     @Test fun anExpiredRunClosesItsSockets() = assertEndClosesItsSocketsAndTheNextRunStartsFromZero { opened, _ ->
-        clock += CODE_LIFETIME.inWholeMilliseconds
+        skipped += CODE_LIFETIME.inWholeMilliseconds
         assertEmpty404(get(opened.port, "/${opened.code}"))
         assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
     }

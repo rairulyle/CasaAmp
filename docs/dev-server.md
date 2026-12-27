@@ -192,7 +192,7 @@ Enter `http://127.0.0.1:8095` on Connect (with `--ez dev_servers true` so the re
 
 ### Graphics floor
 
-A third receiver, under the same protection, opens a screen that measures what the graphics chip costs for almost nothing. It draws a frame at every vsync, each with a one-pixel mark moved, over one opaque colour (`color`) or over the baked artwork backdrop alone, with no artwork (`backdrop`), and closes itself after the given seconds. It sends nothing to any server and plays nothing:
+A third receiver, under the same protection, opens a screen that measures what the graphics chip costs for almost nothing. It draws a frame at every vsync, each with a one-pixel mark moved, over one opaque colour (`color`) or over the app's backdrop alone, with no artwork (`backdrop`), and closes itself after the given seconds. It sends nothing to any server and plays nothing:
 
 ```sh
 adb shell am broadcast -n com.skullpluggery.casaamp/.debug.FloorReceiver --es mode color --ei seconds 10

@@ -52,37 +52,43 @@ private fun isListed(player: Player, ownId: String?) =
     player.enabled && player.type in audioPlayerTypes && (player.playerId == ownId || !player.hideInUi)
 
 /* On a cold start this device's own player takes a few seconds to connect and be listed; until then, or
-   until the local speaker gives up, the selection does not move to another room. */
+   until the local speaker gives up, no other room is selected by default. */
 private val ownPlayerWait = 8.seconds
 
 private val queueWait = 5.seconds
 
 private const val END_OF_TRACK_VERSION = "2.11.0"
 
+/* This device's player for one account: what was seen of another one says nothing about it. */
+private data class OwnPlayer(val id: String?, val accountId: String?)
+
 private data class PickInputs(
     val listed: List<Player>,
     val chosenId: String?,
-    val ownId: String?,
+    val ownPlayer: OwnPlayer,
     val starting: Boolean,
     val ownUnusable: Boolean,
 )
 
-private data class Pick(val player: Player? = null, val ownWasAvailable: Boolean = false, val waitingForOwn: Boolean = false)
+private data class Pick(val player: Player? = null, val ownSeen: OwnPlayer? = null, val waitingForOwn: Boolean = false)
 
-/* Falling back to the previous pick before re-running the defaults keeps a fallback speaker steady while the
-   chosen one is gone, instead of hopping to whichever speaker plays next. From 2.11 the server removes this
+/* While the speaker the user chose is gone, nothing is selected unless this device's own player can stand in: a command
+   meant for one room must not reach another. Only a user who never chose gets a default, and keeping the previous pick
+   before running the defaults again stops it from hopping to whichever speaker plays next. From 2.11 the server removes this
    device's own player while it is disconnected with an empty queue, for as long as the app is in the background:
    once it has been available, only the local speaker giving up ends the wait for it. */
 private fun pick(previous: Pick, inputs: PickInputs): Pick = with(inputs) {
+    val ownId = ownPlayer.id
     val own = listed.firstOrNull { it.playerId == ownId && it.available }
-    val ownWasAvailable = previous.ownWasAvailable || own != null
+    val ownSeen = if (own != null) ownPlayer else previous.ownSeen
     val waiting = ownId != null && own == null && !ownUnusable &&
-        (chosenId == null || chosenId == ownId) && (starting || ownWasAvailable)
-    val player = listed.firstOrNull { it.playerId == chosenId }
-        ?: own
-        ?: listed.firstOrNull { it.playerId == previous.player?.playerId }
-        ?: fallback(listed).takeUnless { waiting }
-    Pick(player, ownWasAvailable, waiting)
+        (chosenId == null || chosenId == ownId) && (starting || ownSeen == ownPlayer)
+    val player = listed.firstOrNull { it.playerId == chosenId } ?: own ?: if (chosenId == null) {
+        listed.firstOrNull { it.playerId == previous.player?.playerId } ?: fallback(listed).takeUnless { waiting }
+    } else {
+        null
+    }
+    Pick(player, ownSeen, waiting)
 }
 
 private fun fallback(listed: List<Player>): Player? =
@@ -145,7 +151,11 @@ class SelectedSpeaker(
 
     private val ownUnusable: Flow<Boolean> = combine(ownSpeakerGaveUp, ownDisabled) { gaveUp, disabled -> gaveUp || disabled }
 
-    private val picked: StateFlow<Pick> = combine(speakers, chosenId, ownPlayerId, readyGrace, ownUnusable, ::PickInputs)
+    private val ownPlayer: Flow<OwnPlayer> = combine(ownPlayerId, session.accounts) { id, accounts ->
+        OwnPlayer(id, accounts.firstOrNull { it.active }?.id)
+    }
+
+    private val picked: StateFlow<Pick> = combine(speakers, chosenId, ownPlayer, readyGrace, ownUnusable, ::PickInputs)
         .runningFold(Pick(), ::pick)
         .stateIn(scope, SharingStarted.Eagerly, Pick())
 
@@ -199,7 +209,10 @@ class SelectedSpeaker(
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
     fun select(playerId: String) {
-        if (speakers.value.none { it.playerId == playerId && it.available }) return
+        if (speakers.value.any { it.playerId == playerId && it.available }) choose(playerId)
+    }
+
+    private fun choose(playerId: String) {
         settings.putString(SELECTED_PLAYER_KEY, playerId)
         chosenId.value = playerId
     }
@@ -210,6 +223,7 @@ class SelectedSpeaker(
 
     fun setOwnPlayerId(id: String?) {
         if (id == null) settings.remove(OWN_PLAYER_KEY) else settings.putString(OWN_PLAYER_KEY, id)
+        if (id != null && chosenId.value != null && chosenId.value == ownPlayerId.value) choose(id)
         _ownPlayerId.value = id
     }
 

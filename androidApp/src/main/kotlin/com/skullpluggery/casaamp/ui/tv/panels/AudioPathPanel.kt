@@ -143,7 +143,7 @@ private fun Divider() {
 private fun Summary(sheet: PathSheet) {
     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         Text(text = sheet.verdict, style = CasaType.hero, color = CasaTheme.colors.text)
-        sheet.source?.let { Quality(it) }
+        sheet.heard?.let { Quality(it) }
     }
 }
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.Composable
@@ -43,7 +44,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.session.Account
@@ -56,6 +56,9 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.Avatar
 import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.rememberConfirming
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
@@ -87,23 +90,26 @@ fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onRe
     }
     InitialFocusEffect { target?.let { avatars[it.id]?.tryRequestFocus() } }
 
+    val layout = LocalWindowLayout.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(CasaTheme.colors.background)
-            .padding(vertical = CasaSpace.edgeVertical),
+            .padding(top = layout.edges.top, bottom = layout.edges.bottom)
+            .then(if (layout.television) Modifier else Modifier.verticalScroll(rememberScrollState())),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text = stringResource(R.string.accounts_title), style = CasaType.hero, color = CasaTheme.colors.text, modifier = Modifier.padding(bottom = CasaSpace.medium))
+        Text(text = stringResource(R.string.accounts_title), style = CasaType.hero, color = CasaTheme.colors.text, textAlign = TextAlign.Center.takeIf { layout.compact }, modifier = Modifier.padding(bottom = CasaSpace.medium))
         // The padding is inside the scroll, which clips: it is the room a focused avatar grows into.
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = CasaSpace.edgeHorizontal, vertical = CasaSpace.large)) {
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = layout.edges.start, end = layout.edges.end, top = CasaSpace.large, bottom = CasaSpace.large)) {
             ui.accounts.forEach { account ->
                 AccountItem(
                     account = account,
                     switching = account.id == ui.switchingTo,
                     showHost = severalServers,
                     onClick = { onPick(account.id) },
+                    onHold = { rested = account.id },
                     modifier = Modifier
                         .focusRequester(avatars.getOrPut(account.id) { FocusRequester() })
                         .focusProperties { down = removeFocus }
@@ -160,14 +166,16 @@ private fun CirclePick(
     label: String,
     description: String,
     onClick: () -> Unit,
+    onHold: (() -> Unit)? = null,
     modifier: Modifier,
     below: @Composable () -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(modifier = Modifier.width(accountWidth), horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(
+        CasaSurface(
             onClick = onClick,
+            onHold = onHold,
             modifier = modifier
                 .onFocusChanged { focused = it.isFocused }
                 .size(avatarSize)
@@ -189,7 +197,7 @@ private fun CirclePick(
 }
 
 @Composable
-private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean, onClick: () -> Unit, onHold: () -> Unit, modifier: Modifier = Modifier) {
     val status = when {
         switching -> stringResource(R.string.connect_signing_in)
         !account.signedIn -> stringResource(R.string.accounts_signed_out)
@@ -199,6 +207,7 @@ private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean,
         label = account.name,
         description = listOfNotNull(account.name, account.host.takeIf { showHost }, status.ifEmpty { null }).joinToString(", "),
         onClick = onClick,
+        onHold = onHold,
         modifier = modifier,
         below = {
             if (showHost) Line(text = account.host, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
@@ -215,10 +224,10 @@ private fun Line(text: String, style: TextStyle, color: Color, modifier: Modifie
     Text(text = text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier.padding(horizontal = CasaSpace.small))
 }
 
-/* Removing signs the account out of its server, so the first OK only asks, as Sign out does. */
+/* Removing signs the account out of its server, so the first press only asks, as Sign out does. */
 @Composable
 private fun RemovePill(account: Account, removing: Boolean, onRemove: () -> Unit, modifier: Modifier = Modifier) {
-    var confirming by remember(account.id) { mutableStateOf(false) }
+    var confirming by rememberConfirming(account.id)
     BackHandler(enabled = confirming) { confirming = false }
     CasaPill(
         text = stringResource(

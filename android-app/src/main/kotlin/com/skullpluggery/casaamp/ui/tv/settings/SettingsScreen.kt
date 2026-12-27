@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -43,7 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.ServerInfo
@@ -63,13 +64,16 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
+import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.ServerPicker
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
 import com.skullpluggery.casaamp.ui.common.VoiceButton
 import com.skullpluggery.casaamp.ui.common.bottomCut
+import com.skullpluggery.casaamp.ui.common.rememberConfirming
 import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.rememberVoiceInput
 import com.skullpluggery.casaamp.ui.common.scrollEdges
@@ -172,10 +176,16 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
     val rowStates = rememberSaveableStateHolder()
     val frame = LocalFrame.current
     val focusBar = { frame.focusBar(barEntry(Destination.Settings)) }
-    BackHandler(enabled = rowsFocused) { categoriesFocus.tryRequestFocus() }
+    val layout = LocalWindowLayout.current
+    var rowsShown by rememberSaveable { mutableStateOf(startAt != null) }
+    val bottom = if (layout.television) CasaSpace.edgeVertical else 0.dp
+    BackHandler(enabled = rowsFocused || (rowsShown && !layout.settingsPanes)) {
+        rowsShown = false
+        categoriesFocus.tryRequestFocus()
+    }
     Column(modifier = Modifier.fillMaxSize().padding(start = CasaSpace.control)) {
         Text(
-            text = stringResource(R.string.settings_title),
+            text = stringResource(if (layout.settingsPanes || !rowsShown) R.string.settings_title else category.label),
             style = CasaType.screenTitle,
             color = CasaTheme.colors.text,
             modifier = Modifier.padding(top = ScrollRoom),
@@ -187,21 +197,25 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
                 .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         ) {
-            Categories(
-                selected = category,
+            if (layout.settingsPanes || !rowsShown) Categories(
+                selected = category.takeIf { layout.settingsPanes },
                 values = values,
                 onSelect = { category = it },
-                onOpen = { rowsFocus.tryRequestFocus() },
+                onOpen = {
+                    category = it
+                    rowsShown = true
+                    rowsFocus.tryRequestFocus()
+                },
                 modifier = Modifier
-                    .width(categoriesWidth)
+                    .then(if (layout.settingsPanes) Modifier.width(categoriesWidth) else Modifier.fillMaxWidth())
                     .onFocusChanged { if (it.hasFocus) leftFromRows = false }
                     .leftOnlyUpOrAcross(focusBar)
                     .focusRequester(categoriesFocus),
             )
-            Box(
+            if (layout.settingsPanes || rowsShown) Box(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(bottom = CasaSpace.edgeVertical)
+                    .padding(bottom = bottom)
                     .onFocusChanged {
                         rowsFocused = it.hasFocus
                         if (it.hasFocus) leftFromRows = true
@@ -229,15 +243,15 @@ private fun Modifier.leftOnlyUpOrAcross(focusBar: () -> Boolean): Modifier = thi
 
 @Composable
 private fun Categories(
-    selected: SettingsCategory,
+    selected: SettingsCategory?,
     values: SettingsValues,
     onSelect: (SettingsCategory) -> Unit,
-    onOpen: () -> Unit,
+    onOpen: (SettingsCategory) -> Unit,
     modifier: Modifier,
 ) {
     val selectedFocus = remember { FocusRequester() }
     val strings = rememberStrings()
-    Column(modifier = modifier.focusRestorer(selectedFocus).focusGroup().padding(top = ScrollRoom)) {
+    Column(modifier = modifier.focusRestorer(selectedFocus).focusGroup().then(if (LocalWindowLayout.current.television) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(top = ScrollRoom)) {
         SettingsCategory.entries.groupBy { it.section }.forEach { (section, categories) ->
             section.heading?.let { SettingsHeading(stringResource(it), Modifier.padding(top = CasaSpace.control, bottom = headingGap)) }
             categories.forEach { category ->
@@ -246,7 +260,7 @@ private fun Categories(
                     category = category,
                     summary = category.summary(values, strings),
                     selected = current,
-                    onClick = onOpen,
+                    onClick = { onOpen(category) },
                     modifier = Modifier
                         .onFocusChanged { if (it.isFocused) onSelect(category) }
                         .then(if (current) Modifier.focusRequester(selectedFocus) else Modifier),
@@ -258,7 +272,7 @@ private fun Categories(
 
 @Composable
 private fun CategoryRow(category: SettingsCategory, summary: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    Surface(
+    CasaSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().semantics { this.selected = selected },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
@@ -420,10 +434,10 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
     )
 }
 
-/* Signing out is one press away from rows that only show or switch something, so the first OK only asks. */
+/* Signing out is one press away from rows that only show or switch something, so the first press only asks. */
 @Composable
 private fun SignOutRow(signingOut: Boolean, onSignOut: () -> Unit, modifier: Modifier) {
-    var confirming by remember { mutableStateOf(false) }
+    var confirming by rememberConfirming()
     BackHandler(enabled = confirming) { confirming = false }
     SettingRow(
         icon = Setting.SignOut.icon,

@@ -802,6 +802,7 @@ private fun QueuePanelRoute(
     QueuePanel(
         visible = visible,
         queue = queue,
+        endlessMix = nowPlaying?.ordersItself == true,
         baseUrl = nowPlaying?.baseUrl.orEmpty(),
         message = message,
         actions = actions,

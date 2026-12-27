@@ -48,6 +48,7 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.playback.QueueList
@@ -103,6 +104,7 @@ internal fun queueMovesOf(index: Int, current: Int, total: Int) =
 fun QueuePanel(
     visible: Boolean,
     queue: QueueList?,
+    endlessMix: Boolean,
     baseUrl: String,
     message: PlaybackMessage?,
     actions: QueueActions,
@@ -111,7 +113,10 @@ fun QueuePanel(
     SidePanel(
         visible = visible,
         title = stringResource(R.string.action_queue),
-        subtitle = queue?.total?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.queue_count, it, it) },
+        subtitle = queue?.total?.takeIf { it > 0 }?.let { total ->
+            val count = pluralStringResource(R.plurals.queue_count, total, total)
+            detailsLine(count, stringResource(R.string.action_endless_mix).takeIf { endlessMix })
+        },
         message = message,
         onClose = onClose,
         action = { if (!queue?.items.isNullOrEmpty()) ClearButton(onClear = actions.clear) },
@@ -369,7 +374,7 @@ private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {
 private fun QueuePanelPreview(queue: QueueList?) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
-            QueuePanel(visible = true, queue = queue, baseUrl = "https://music.example.com", message = null, actions = previewActions, onClose = {})
+            QueuePanel(visible = true, endlessMix = false, queue = queue, baseUrl = "https://music.example.com", message = null, actions = previewActions, onClose = {})
         }
     }
 }

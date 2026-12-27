@@ -68,7 +68,7 @@ class AudioPathRowsTest {
         val sheet = sheet(stream())
         assertEquals("Bit-perfect", sheet.verdict)
         assertEquals(lossless, sheet.heard)
-        assertEquals(emptyList(), sheet.changes)
+        assertEquals(emptyList(), sheet.changes.map { it.text })
         assertEquals(listOf("Source", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
         assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to lossless), sheet.facts("Source"))
         assertEquals(mapOf<String, Any>("Format" to "PCM · 16-bit · 44.1\u00A0kHz"), sheet.facts("Music Assistant"))
@@ -86,7 +86,7 @@ class AudioPathRowsTest {
         val sheet = sheet(stream(chain = false))
         assertEquals("Not enough information", sheet.verdict)
         assertNull(sheet.heard)
-        assertEquals(emptyList(), sheet.changes)
+        assertEquals(emptyList(), sheet.changes.map { it.text })
         assertEquals(listOf("Source"), sheet.stages.map { it.heading })
     }
 
@@ -104,7 +104,7 @@ class AudioPathRowsTest {
         assertEquals(hiRes, sheet.heard)
         assertEquals(
             listOf("96 \u2192 48\u00A0kHz", "Left channel only", "DSP", "Speed 1.25×", "Ambient sound", "Normalisation", "Crossfade"),
-            sheet.changes,
+            sheet.changes.map { it.text },
         )
         assertEquals(
             mapOf<String, Any>(
@@ -128,24 +128,36 @@ class AudioPathRowsTest {
         assertEquals(listOf("Source", "Music Assistant", "Delivery", "Output"), sheet.stages.map { it.heading })
         assertEquals(mapOf<String, Any>("Format" to "16-bit · 48\u00A0kHz"), sheet.facts("Output"))
         assertEquals("Good", sheet.verdict)
-        assertEquals(listOf("Output 44.1 \u2192 48\u00A0kHz"), sheet.changes)
+        assertEquals(listOf("Output 44.1 \u2192 48\u00A0kHz"), sheet.changes.map { it.text })
         val deep = sheet(stream(FLAC_24_96, quality = AudioQuality.HI_RES), thisDevice(OutputFormat(96000, null, fromDevice = false)))
         assertEquals(mapOf<String, Any>("Format" to "FLAC · 16-bit · 44.1\u00A0kHz"), deep.facts("Decoder"))
         assertEquals(mapOf<String, Any>("Format" to "96\u00A0kHz"), deep.facts("Output"))
-        assertEquals(listOf("Output depth unknown"), deep.changes)
+        assertEquals(listOf("Output depth unknown"), deep.changes.map { it.text })
     }
 
     @Test fun onThisDeviceAnUnseenOutputIsNeverCalledBitPerfect() {
         val sheet = sheet(stream(), thisDevice(output = null, volume = 80))
         assertEquals("Excellent", sheet.verdict)
-        assertEquals(listOf("Volume 80%", "Output unknown"), sheet.changes)
+        assertEquals(listOf("Volume 80%", "Output unknown"), sheet.changes.map { it.text })
         assertEquals(listOf("Source", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
+    }
+
+    @Test fun eachChangeSaysTheStarsItAllowsAndWhetherItHoldsTheVerdictDown() {
+        val queue = untouched.copy(crossfadeMode = CrossfadeMode.STANDARD_CROSSFADE)
+        val sheet = sheet(stream(FLAC_24_96, delivered = AudioFormat("flac", 48000, 24), bitPerfect = false, queue = queue))
+        assertEquals(3, sheet.stars)
+        assertEquals(
+            listOf(PathChange("96 \u2192 48\u00A0kHz", stars = 3, limits = true), PathChange("Crossfade", stars = 4, limits = false)),
+            sheet.changes,
+        )
+        assertEquals(5, sheet(stream()).stars)
+        assertNull(sheet(stream(chain = false)).stars)
     }
 
     @Test fun lossyHasNoBadgeAndKeepsItsWord() {
         val poor = sheet(stream(AudioFormat("mp3", 44100, 16, bitRate = 128), delivered = FLAC_16_44, quality = AudioQuality.LOW, bitPerfect = false))
         assertEquals("Poor" to lossy, poor.verdict to poor.heard)
-        assertEquals(listOf("Lossy source · 128\u00A0kbps"), poor.changes)
+        assertEquals(listOf("Lossy source · 128\u00A0kbps"), poor.changes.map { it.text })
         assertEquals(mapOf("Format" to "MP3 · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to lossy), poor.facts("Source"))
         val fair = sheet(stream(AudioFormat("ogg", 44100, 16, bitRate = 320), delivered = FLAC_16_44, quality = AudioQuality.STANDARD, bitPerfect = false))
         assertEquals("Fair" to lossy, fair.verdict to fair.heard)

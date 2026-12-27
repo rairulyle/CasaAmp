@@ -11,6 +11,7 @@
 package com.skullpluggery.casaamp.theme
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,22 +21,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.unit.toSize
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -44,9 +53,6 @@ import kotlin.math.sin
    middle. */
 const val TURNTABLE_ASPECT = 0.915f
 internal const val PLINTH_RIGHT = 8f / 9f
-
-/* The plinth alone, without its shadow. */
-const val TURNTABLE_TILE_ASPECT = PLINTH_RIGHT
 private const val PLINTH_SHADOW_STEPS = 5
 private const val PLINTH_SHADOW_GROW = 0.004f
 private const val PLINTH_SHADOW_SHIFT = 0.004f
@@ -79,10 +85,45 @@ internal class TurntableLook(colors: CasaColors) {
 
 @Composable
 internal fun Turntable(artUrl: String?, names: List<String>, playing: Boolean, progress: () -> Float, modifier: Modifier = Modifier) {
+    Deck(artUrl, names, playing, progress, ::plinthAlone, modifier.aspectRatio(TURNTABLE_ASPECT, matchHeightConstraintsFirst = true).clipToBounds())
+}
+
+/* The same turntable in an area of any shape, filled from edge to edge: as large as fits with the arm whole, at the area's
+   right, on a plinth that reaches on to the other edges. Only the plinth's shadow falls outside, to the right. */
+@Composable
+internal fun FillingTurntable(artUrl: String?, names: List<String>, playing: Boolean, progress: () -> Float, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier = modifier.clipToHeight()) {
+        val area = IntSize(constraints.maxWidth, constraints.maxHeight)
+        val place = remember(area) { deckPlaceIn(area) }
+        val plinth = remember(place) { { _: Size -> Rect(Offset(-place.left, -place.top), area.toSize()) } }
+        Deck(artUrl, names, playing, progress, plinth, Modifier.at(place))
+    }
+}
+
+/* The turntable's own box, in pixels of the area it stands in. */
+internal fun deckPlaceIn(area: IntSize): Rect {
+    val height = min(area.height.toFloat(), area.width / PLINTH_RIGHT)
+    return Rect(Offset(area.width - PLINTH_RIGHT * height, (area.height - height) / 2).round().toOffset(), Size(height * TURNTABLE_ASPECT, height))
+}
+
+private fun Modifier.at(place: Rect) = layout { measurable, constraints ->
+    val placeable = measurable.measure(Constraints.fixed(place.width.roundToInt(), place.height.roundToInt()))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(place.topLeft.round()) }
+}
+
+private fun Modifier.clipToHeight() = drawWithContent {
+    clipRect(right = size.width + size.height * (TURNTABLE_ASPECT - PLINTH_RIGHT)) { this@drawWithContent.drawContent() }
+}
+
+private fun plinthAlone(deck: Size) = Rect(Offset.Zero, Size(PLINTH_RIGHT * deck.height, deck.height))
+
+@Composable
+private fun Deck(artUrl: String?, names: List<String>, playing: Boolean, progress: () -> Float, plinth: (Size) -> Rect, modifier: Modifier) {
     val colors = CasaTheme.colors
     val look = remember(colors) { TurntableLook(colors) }
-    Box(modifier = modifier.aspectRatio(TURNTABLE_ASPECT, matchHeightConstraintsFirst = true).clipToBounds()) {
-        Box(modifier = Modifier.fillMaxSize().baked(key = look) { drawTurntableBase(look) })
+    val region = remember(plinth) { { deck: Size -> plinth(deck).copy(right = deck.width) } }
+    Box(modifier = modifier) {
+        Box(modifier = Modifier.fillMaxSize().baked(key = look, region = region) { drawTurntableBase(look, plinth(size)) })
         VinylRecord(artUrl = artUrl, names = names, spinning = LocalEffects.current.turnsRecord(playing), modifier = Modifier.atCircle(platterCentre, RECORD_RADIUS))
         Box(modifier = Modifier.atCircle(platterCentre, SPINDLE_RADIUS).drawBehind { drawSpindle() })
         Tonearm(playing = playing, progress = progress, look = look)
@@ -99,37 +140,36 @@ private fun Modifier.atCircle(centre: Offset, radius: Float) = layout { measurab
     }
 }
 
-private fun DrawScope.drawTurntableBase(look: TurntableLook) {
-    drawPlinth(look)
+private fun DrawScope.drawTurntableBase(look: TurntableLook, plinth: Rect) {
+    drawPlinth(look, plinth)
     drawArmMount(look)
     drawPlatter(look)
     drawVinyl(platterCentre * size.height, RECORD_RADIUS * size.height)
 }
 
-private fun DrawScope.drawPlinth(look: TurntableLook) {
+private fun DrawScope.drawPlinth(look: TurntableLook, body: Rect) {
     val h = size.height
-    val body = Size(PLINTH_RIGHT * h, h)
     (1..PLINTH_SHADOW_STEPS).forEach { step ->
-        drawRect(look.shadow.copy(alpha = 0.09f), size = Size(body.width + (PLINTH_SHADOW_SHIFT + PLINTH_SHADOW_GROW * step) * h, h))
+        drawRect(look.shadow.copy(alpha = 0.09f), topLeft = body.topLeft, size = Size(body.width + (PLINTH_SHADOW_SHIFT + PLINTH_SHADOW_GROW * step) * h, body.height))
     }
-    drawRect(Brush.linearGradient(listOf(look.plinthLit, look.plinth, look.plinthShade), start = Offset.Zero, end = Offset(body.width, h)), size = body)
+    drawRect(Brush.linearGradient(listOf(look.plinthLit, look.plinth, look.plinthShade), start = body.topLeft, end = body.bottomRight), topLeft = body.topLeft, size = body.size)
     drawGrain(body)
     val hair = max(1f, h * 0.0016f)
     drawLine(
-        brush = Brush.verticalGradient(listOf(look.edge.copy(alpha = 0.2f), look.edge.copy(alpha = 0.05f)), endY = h),
-        start = Offset(body.width - hair / 2, 0f),
-        end = Offset(body.width - hair / 2, h),
+        brush = Brush.verticalGradient(listOf(look.edge.copy(alpha = 0.2f), look.edge.copy(alpha = 0.05f)), startY = body.top, endY = body.bottom),
+        start = Offset(body.right - hair / 2, body.top),
+        end = Offset(body.right - hair / 2, body.bottom),
         strokeWidth = hair,
     )
 }
 
-private fun DrawScope.drawGrain(body: Size) {
+private fun DrawScope.drawGrain(body: Rect) {
     val row = max(2f, size.height * GRAIN_ROW_HEIGHT)
     (0..(body.height / row).toInt()).forEach { i ->
         val shade = grain(i)
         val color = if (shade > 0.5f) Color.White.copy(alpha = (shade - 0.5f) * 0.05f) else Color.Black.copy(alpha = (0.5f - shade) * 0.12f)
-        val y = i * row + row / 2
-        drawLine(color, Offset(0f, y), Offset(body.width, y), strokeWidth = row)
+        val y = body.top + i * row + row / 2
+        drawLine(color, Offset(body.left, y), Offset(body.right, y), strokeWidth = row)
     }
 }
 

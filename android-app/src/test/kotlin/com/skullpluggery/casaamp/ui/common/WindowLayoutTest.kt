@@ -4,7 +4,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.TURNTABLE_ASPECT
-import com.skullpluggery.casaamp.theme.TURNTABLE_TILE_ASPECT
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -78,7 +77,7 @@ class WindowLayoutTest {
     @Test fun theTextBesideOrUnderTheArtworkKeepsItsRoom() {
         phones.forEach { layout ->
             val left = when {
-                layout.artAbove -> layout.height - minOf(layout.artMaxHeight, layout.width / TURNTABLE_TILE_ASPECT) - layout.edges.top - layout.edges.bottom
+                layout.artAbove -> layout.height - layout.artMaxHeight - layout.edges.top - layout.edges.bottom
                 layout.deckToEdges -> layout.width - layout.height * TURNTABLE_ASPECT - layout.textEdges.end
                 else -> layout.width - layout.artMaxWidth - layout.textEdges.start - layout.textEdges.end
             }

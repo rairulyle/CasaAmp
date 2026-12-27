@@ -2,7 +2,9 @@ package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.statistics.StatsPeriod
-import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.core.theme.HomeLook
+import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -28,10 +30,8 @@ class PreferencesTest {
     @Test fun survivesANewInstance() {
         Preferences(settings).apply {
             setShowLyrics(false)
-            setTheme("vinyl")
         }
         assertEquals(listOf(false, false, true), Preferences(settings).values())
-        assertEquals("vinyl", Preferences(settings).theme.value)
     }
 
     @Test fun matchOutputDefaultsOnAndIsStored() {
@@ -57,18 +57,54 @@ class PreferencesTest {
         assertEquals(StatsPeriod.default, Preferences(settings).statsPeriod("srv/other"))
     }
 
-    @Test fun themeDefaultsToTheDefaultTheme() = assertEquals(Themes.default.id, Preferences(settings).theme.value)
+    private fun Preferences.looks() = listOf(homeLook.value, nowPlayingLook.value, libraryLook.value)
 
-    @Test fun themeIsStored() {
-        val preferences = Preferences(settings)
-        preferences.setTheme("vinyl")
-        assertEquals("vinyl", preferences.theme.value)
-        assertEquals("vinyl", settings.getStringOrNull("theme"))
+    private val allDynamic = listOf(HomeLook.DYNAMIC, NowPlayingLook.DYNAMIC, LibraryLook.DYNAMIC)
+    private val vinylPlayer = listOf(HomeLook.DYNAMIC, NowPlayingLook.VINYL, LibraryLook.DYNAMIC)
+
+    @Test fun everyLookStartsDynamic() {
+        assertEquals(allDynamic, Preferences(settings).looks())
+        assertEquals(emptySet(), settings.keys)
     }
 
-    @Test fun anUnknownStoredThemeStillReadsBackAsStored() {
-        settings.putString("theme", "from-a-later-version")
-        assertEquals("from-a-later-version", Preferences(settings).theme.value)
+    @Test fun eachLookIsStoredApart() {
+        val preferences = Preferences(settings)
+        preferences.setHomeLook(HomeLook.DYNAMIC)
+        preferences.setNowPlayingLook(NowPlayingLook.VINYL)
+        preferences.setLibraryLook(LibraryLook.DYNAMIC)
+        assertEquals(vinylPlayer, preferences.looks())
+        assertEquals(vinylPlayer, Preferences(settings).looks())
+        assertEquals(
+            mapOf("home_look" to "dynamic", "now_playing_look" to "vinyl", "library_look" to "dynamic"),
+            settings.keys.associateWith { settings.getStringOrNull(it) },
+        )
+    }
+
+    @Test fun aLookFromALaterVersionShowsDynamicAndIsKept() {
+        settings.putString("now_playing_look", "cassette")
+        assertEquals(allDynamic, Preferences(settings).looks())
+        assertEquals("cassette", settings.getStringOrNull("now_playing_look"))
+    }
+
+    @Test fun theOldVinylThemeBecomesTheVinylPlayer() {
+        settings.putString("theme", "vinyl")
+        assertEquals(vinylPlayer, Preferences(settings).looks())
+        assertEquals(setOf("now_playing_look"), settings.keys)
+        assertEquals(vinylPlayer, Preferences(settings).looks())
+    }
+
+    @Test fun everyOtherOldThemeBecomesDynamicEverywhere() {
+        listOf("dynamic", "glass", "material-you", "").forEach { old ->
+            settings.putString("theme", old)
+            assertEquals(allDynamic, Preferences(settings).looks(), old)
+            assertEquals(emptySet(), settings.keys, old)
+        }
+    }
+
+    @Test fun theOldThemeIsSplitOnlyOnce() {
+        settings.putString("theme", "vinyl")
+        Preferences(settings).setNowPlayingLook(NowPlayingLook.DYNAMIC)
+        assertEquals(allDynamic, Preferences(settings).looks())
     }
 
     @Test fun openNowPlayingOnPlayDefaultsOnAndIsStored() {

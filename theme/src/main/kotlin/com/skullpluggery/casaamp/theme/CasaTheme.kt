@@ -37,8 +37,8 @@ internal class ThemeLook(val spec: ThemeSpec) {
 internal fun themeColors(spec: ThemeSpec, fromArtwork: ThemeColors?): CasaColors = casaColors(spec.paletteColors(fromArtwork), spec.surface)
 
 /* Apart, so a palette that changes with the track recomposes only what reads colours. */
-internal val LocalThemeLook = compositionLocalOf { ThemeLook(Themes.default) }
-internal val LocalCasaColors = compositionLocalOf { themeColors(Themes.default, fromArtwork = null) }
+internal val LocalThemeLook = compositionLocalOf { ThemeLook(Themes.dynamic) }
+internal val LocalCasaColors = compositionLocalOf { themeColors(Themes.dynamic, fromArtwork = null) }
 
 /* Everything under it draws with `spec`. It loads the artwork of `artUrl` once per track for the backdrop,
    the text shade and a palette taken from the artwork, and provides `LocalEffects`. Changing `spec` keeps

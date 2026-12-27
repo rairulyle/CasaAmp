@@ -53,7 +53,9 @@ import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
+import com.skullpluggery.casaamp.core.theme.HomeLook
+import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -94,8 +96,9 @@ data class SettingsValues(
     val servers: ServerPickerState.Ui,
     val speakerName: String,
     val speakerCannotConnect: Boolean,
-    val themes: List<ThemeSpec>,
-    val theme: String,
+    val homeLook: HomeLook,
+    val nowPlayingLook: NowPlayingLook,
+    val libraryLook: LibraryLook,
     val openNowPlayingOnPlay: Boolean,
     val showNowPlayingWhenIdle: Boolean,
     val showLyrics: Boolean,
@@ -111,7 +114,9 @@ class SettingsActions(
     val forgetAddressFailure: () -> Unit,
     val findServers: () -> Unit,
     val rename: (String) -> Boolean,
-    val chooseTheme: (String) -> Unit,
+    val setHomeLook: (HomeLook) -> Unit,
+    val setNowPlayingLook: (NowPlayingLook) -> Unit,
+    val setLibraryLook: (LibraryLook) -> Unit,
     val setOpenNowPlayingOnPlay: (Boolean) -> Unit,
     val setShowNowPlayingWhenIdle: (Boolean) -> Unit,
     val setShowLyrics: (Boolean) -> Unit,
@@ -337,17 +342,10 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.NowPlayingWhenIdle ->
             toggle(R.string.settings_now_playing_when_idle_help, values.showNowPlayingWhenIdle, actions.setShowNowPlayingWhenIdle)
         Setting.ShowLyrics -> toggle(R.string.settings_show_lyrics_help, values.showLyrics, actions.setShowLyrics)
-        Setting.Theme -> {
-            var open by remember { mutableStateOf(false) }
-            ThemeSetting(
-                themes = values.themes,
-                current = values.theme,
-                onChoose = actions.chooseTheme,
-                open = open,
-                onOpenChange = { open = it },
-                modifier = modifier,
-            )
-        }
+        Setting.HomeLook -> LookSetting(icon, label, HomeLook.entries, values.homeLook, { it.words }, actions.setHomeLook, modifier)
+        Setting.NowPlayingLook ->
+            LookSetting(icon, label, NowPlayingLook.entries, values.nowPlayingLook, { it.words }, actions.setNowPlayingLook, modifier)
+        Setting.LibraryLook -> LookSetting(icon, label, LibraryLook.entries, values.libraryLook, { it.words }, actions.setLibraryLook, modifier)
         Setting.ReduceEffects -> toggle(R.string.settings_reduce_effects_help, values.reduceEffects, actions.setReduceEffects)
         Setting.SpeakerName -> SettingEditRow(
             icon = icon,
@@ -455,8 +453,9 @@ private val previewValues = SettingsValues(
     servers = ServerPickerState.Ui(),
     speakerName = "Den",
     speakerCannotConnect = true,
-    themes = Themes.all,
-    theme = Themes.dynamic.id,
+    homeLook = HomeLook.DYNAMIC,
+    nowPlayingLook = NowPlayingLook.VINYL,
+    libraryLook = LibraryLook.DYNAMIC,
     openNowPlayingOnPlay = true,
     showNowPlayingWhenIdle = false,
     showLyrics = true,
@@ -472,7 +471,9 @@ private val previewActions = SettingsActions(
     forgetAddressFailure = {},
     findServers = {},
     rename = { true },
-    chooseTheme = {},
+    setHomeLook = {},
+    setNowPlayingLook = {},
+    setLibraryLook = {},
     setOpenNowPlayingOnPlay = {},
     setShowNowPlayingWhenIdle = {},
     setShowLyrics = {},

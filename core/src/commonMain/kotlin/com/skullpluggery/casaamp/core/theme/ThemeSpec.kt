@@ -1,14 +1,11 @@
 package com.skullpluggery.casaamp.core.theme
 
 /* A theme is data: it picks from what the app can draw, and the `theme` module turns it into Compose.
-   Screens branch on these fields, never on `id`. */
+   Screens branch on these fields. */
 data class ThemeSpec(
-    val id: String,
-    val name: String,
     val palette: ThemePalette,
     val surface: SurfaceStyle,
     val backdrop: BackdropStyle,
-    val nowPlaying: NowPlayingStyle,
     val shapes: ThemeShapes,
 )
 
@@ -37,7 +34,5 @@ data class ThemeColors(
 enum class SurfaceStyle { GLASS, TONAL }
 
 enum class BackdropStyle { ARTWORK, TONAL }
-
-enum class NowPlayingStyle { COVER, VINYL }
 
 data class ThemeShapes(val cardDp: Int, val artDp: Int, val panelDp: Int)

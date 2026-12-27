@@ -17,10 +17,10 @@ private fun contrast(a: Color, b: Color): Float {
 
 /* The hero is not shaded under the bar: the items' backings alone keep the text readable over pure white art. */
 class BarOverHeroTest {
-    private val palettes = (Themes.all + Themes.glass).flatMap { spec ->
+    private val palettes = listOf("Dynamic" to Themes.dynamic, "Glass" to Themes.glass).flatMap { (theme, spec) ->
         when (spec.palette) {
-            is ThemePalette.Fixed -> listOf(spec.name to themeColors(spec, fromArtwork = null))
-            is ThemePalette.FromArtwork -> (listOf(null) + seeds).map { seed -> "${spec.name} $seed" to themeColors(spec, seed?.let(::artworkPalette)) }
+            is ThemePalette.Fixed -> listOf(theme to themeColors(spec, fromArtwork = null))
+            is ThemePalette.FromArtwork -> (listOf(null) + seeds).map { seed -> "$theme $seed" to themeColors(spec, seed?.let(::artworkPalette)) }
         }
     }
 

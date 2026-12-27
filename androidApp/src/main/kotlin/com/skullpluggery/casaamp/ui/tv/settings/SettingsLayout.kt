@@ -4,18 +4,20 @@ import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Speaker
@@ -29,7 +31,9 @@ enum class Setting(@StringRes val label: Int, val icon: ImageVector) {
     OpenNowPlayingOnPlay(R.string.settings_open_now_playing_on_play, Icons.Rounded.OpenInFull),
     NowPlayingWhenIdle(R.string.settings_now_playing_when_idle, Icons.Rounded.Timer),
     ShowLyrics(R.string.settings_show_lyrics, Icons.Rounded.Lyrics),
-    Theme(R.string.settings_theme, Icons.Rounded.Palette),
+    HomeLook(R.string.nav_home, Icons.Rounded.Home),
+    NowPlayingLook(R.string.settings_group_now_playing, Icons.Rounded.Album),
+    LibraryLook(R.string.nav_library, Icons.Rounded.LibraryMusic),
     ReduceEffects(R.string.settings_reduce_effects, Icons.Rounded.Animation),
     SpeakerName(R.string.settings_speaker_name, Icons.Rounded.Speaker),
     MatchOutput(R.string.settings_match_output, Icons.Rounded.GraphicEq),
@@ -71,7 +75,7 @@ enum class SettingsCategory(
         SettingsSection.Main,
         R.string.settings_category_appearance,
         Icons.Rounded.Brush,
-        SettingGroup(null, Setting.Theme),
+        SettingGroup(R.string.settings_group_look, Setting.HomeLook, Setting.NowPlayingLook, Setting.LibraryLook),
         SettingGroup(R.string.settings_group_motion, Setting.ReduceEffects),
     ),
     ThisDevice(

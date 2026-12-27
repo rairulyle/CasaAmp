@@ -18,10 +18,10 @@ private val seeds = (0 until 24).map { Hct.from(it * 15.0, 48.0, 50.0).toInt() }
 
 /* The badges keep their own colours in every theme, so they are checked against every fill a theme puts text on. */
 class QualityBadgeTest {
-    private val palettes = (Themes.all + Themes.glass).distinct().flatMap { spec ->
+    private val palettes = listOf("Dynamic" to Themes.dynamic, "Glass" to Themes.glass).flatMap { (theme, spec) ->
         when (spec.palette) {
-            is ThemePalette.Fixed -> listOf(spec.name to themeColors(spec, fromArtwork = null))
-            is ThemePalette.FromArtwork -> (listOf(null) + seeds).map { seed -> "${spec.name} $seed" to themeColors(spec, seed?.let(::artworkPalette)) }
+            is ThemePalette.Fixed -> listOf(theme to themeColors(spec, fromArtwork = null))
+            is ThemePalette.FromArtwork -> (listOf(null) + seeds).map { seed -> "$theme $seed" to themeColors(spec, seed?.let(::artworkPalette)) }
         }
     }
 

@@ -161,7 +161,6 @@ fun CasaAmpRoot() {
     val storedAccounts by session.accounts.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
-    val themeId by preferences.theme.collectAsStateWithLifecycle()
     val reduceEffects by preferences.reduceEffects.collectAsStateWithLifecycle()
     val playback = koinViewModel<PlaybackViewModel>()
     val heroes = koinViewModel<HeroViewModel>()
@@ -172,7 +171,7 @@ fun CasaAmpRoot() {
     var top by remember { mutableStateOf<NavKey?>(null) }
     val signedOut = state is SessionState.SignedOut
     val artUrl = artworkInView(top, colours, playingArt).takeUnless { signedOut }
-    CasaTheme(spec = Themes.byId(themeId), artUrl = artUrl, reduceEffects = reduceEffects) {
+    CasaTheme(spec = Themes.dynamic, artUrl = artUrl, reduceEffects = reduceEffects) {
         CasaAmpTheme {
             // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.
             Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
@@ -685,7 +684,9 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit, startAt: Setting?, 
     val servers by viewModel.servers.collectAsStateWithLifecycle()
     val speakerName by viewModel.speakerName.collectAsStateWithLifecycle()
     val speakerStatus by koinInject<LocalSpeaker>().status.collectAsStateWithLifecycle()
-    val theme by viewModel.theme.collectAsStateWithLifecycle()
+    val homeLook by viewModel.homeLook.collectAsStateWithLifecycle()
+    val nowPlayingLook by viewModel.nowPlayingLook.collectAsStateWithLifecycle()
+    val libraryLook by viewModel.libraryLook.collectAsStateWithLifecycle()
     val openOnPlay by viewModel.openNowPlayingOnPlay.collectAsStateWithLifecycle()
     val whenIdle by viewModel.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
     val showLyrics by viewModel.showLyrics.collectAsStateWithLifecycle()
@@ -699,7 +700,9 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit, startAt: Setting?, 
             forgetAddressFailure = viewModel::forgetAddressFailure,
             findServers = viewModel::findServers,
             rename = viewModel::rename,
-            chooseTheme = viewModel::chooseTheme,
+            setHomeLook = viewModel::setHomeLook,
+            setNowPlayingLook = viewModel::setNowPlayingLook,
+            setLibraryLook = viewModel::setLibraryLook,
             setOpenNowPlayingOnPlay = viewModel::setOpenNowPlayingOnPlay,
             setShowNowPlayingWhenIdle = viewModel::setShowNowPlayingWhenIdle,
             setShowLyrics = viewModel::setShowLyrics,
@@ -719,8 +722,9 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit, startAt: Setting?, 
             servers = servers,
             speakerName = speakerName,
             speakerCannotConnect = speakerStatus == LocalSpeakerStatus.Unavailable(R.string.speaker_cannot_connect),
-            themes = viewModel.themes,
-            theme = theme,
+            homeLook = homeLook,
+            nowPlayingLook = nowPlayingLook,
+            libraryLook = libraryLook,
             openNowPlayingOnPlay = openOnPlay,
             showNowPlayingWhenIdle = whenIdle,
             showLyrics = showLyrics,
@@ -770,9 +774,11 @@ private fun NowPlayingRoute(
         )
     }
     val position = remember(playback) { playback::position }
+    val look by preferences.nowPlayingLook.collectAsStateWithLifecycle()
     val toggleLyrics = remember(preferences) { { preferences.setShowLyrics(!preferences.showLyrics.value) } }
     val lyricsShown = remember(lyrics, hasLyrics, showLyrics) { LyricsShown(lyrics, present = hasLyrics, on = showLyrics, toggle = toggleLyrics) }
     NowPlayingScreen(
+        look = look,
         state = nowPlaying,
         quality = quality,
         noSpeaker = noSpeaker,

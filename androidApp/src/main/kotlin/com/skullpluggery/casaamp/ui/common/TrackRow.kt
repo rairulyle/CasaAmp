@@ -16,6 +16,8 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +44,13 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 
 private val leadSize = 48.dp
 private const val SKELETON_ROWS = 6
+
+/* What plays now, for lists to mark it. */
+val LocalPlayingItem = compositionLocalOf<MediaItem?> { null }
+
+@Composable
+@ReadOnlyComposable
+internal fun isPlayingItem(item: MediaItem): Boolean = LocalPlayingItem.current?.let { item.isSameItemAs(it) || it.isSameItemAs(item) } == true
 
 /* `page` is the item whose page the rows are on: they do not offer to open it again. */
 class TrackActions(
@@ -114,6 +123,7 @@ fun TrackRow(
 private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, secondLine: String, focused: Boolean) {
     val providers = LocalProviderNames.current
     val quality = remember(track, providers) { listedQualityOf(track, providers) }
+    val playing = isPlayingItem(track)
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
@@ -132,7 +142,9 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
             title = track.name,
             details = secondLine,
             modifier = Modifier.weight(1f),
+            titleColor = if (playing) CasaTheme.colors.accent else CasaTheme.colors.text,
         )
+        if (playing) PlayingMark()
         if (track.duration > 0) {
             Text(text = formatTime(track.duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textTertiary)
         }

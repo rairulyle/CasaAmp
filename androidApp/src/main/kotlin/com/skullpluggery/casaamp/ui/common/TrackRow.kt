@@ -92,7 +92,7 @@ fun TrackRow(
         onClick = { playBlock.unlessBlocked(onClick) },
         rowFocus = rowFocus,
         firstActionFocus = firstActionFocus,
-        modifier = modifier.reportsFocus(track),
+        modifier = modifier.reportsFocus(track, showsQuality = true),
         actions = {
             RowActions(
                 actions = listOf(

@@ -119,7 +119,7 @@ private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, vis
         Block(sheet, Modifier.focusRequester(first)) { Summary(sheet) }
         if (sheet.changes.isNotEmpty()) {
             Divider()
-            Block(sheet) { Changes(sheet.changes) }
+            Block(sheet) { Changes(sheet.changes, starsLost = sheet.stars?.let { MAX_STARS - it }) }
         }
         sheet.stages.forEach { stage ->
             Divider()
@@ -158,10 +158,7 @@ private fun Divider() {
 private fun Summary(sheet: PathSheet) {
     val description = sheet.stars?.let { stringResource(R.string.audio_verdict_stars, it, MAX_STARS, sheet.verdict) } ?: sheet.verdict
     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Stars(filled = sheet.stars ?: 0, modifier = Modifier.offset(x = -verdictStarSize / 12).clearAndSetSemantics { contentDescription = description })
-            sheet.heard?.let { Quality(it) }
-        }
+        Stars(filled = sheet.stars ?: 0, modifier = Modifier.offset(x = -verdictStarSize / 12).clearAndSetSemantics { contentDescription = description })
         Text(text = sheet.verdict, style = CasaType.hero, color = CasaTheme.colors.text, modifier = Modifier.clearAndSetSemantics {})
     }
 }
@@ -184,28 +181,31 @@ private fun Quality(quality: QualityClass) = when (quality) {
 }
 
 @Composable
-private fun Section(heading: String, content: @Composable ColumnScope.() -> Unit) {
+private fun Section(heading: String, trailing: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-        Text(text = heading.uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = heading.uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary, modifier = Modifier.weight(1f))
+            trailing()
+        }
         content()
     }
 }
 
 @Composable
-private fun Changes(changes: List<PathChange>) {
-    Section(stringResource(R.string.audio_path_changes)) { changes.forEach { ChangeRow(it) } }
+private fun Changes(changes: List<PathChange>, starsLost: Int?) {
+    Section(stringResource(R.string.audio_path_changes), trailing = { starsLost?.takeIf { it > 0 }?.let { StarsLost(it) } }) {
+        changes.forEach { change ->
+            Text(text = change.text, style = CasaType.body, color = if (change.limits) CasaTheme.colors.text else CasaTheme.colors.textSecondary)
+        }
+    }
 }
 
 @Composable
-private fun ChangeRow(change: PathChange) {
-    val color = if (change.limits) CasaTheme.colors.text else CasaTheme.colors.textSecondary
-    val allowance = stringResource(R.string.audio_change_stars, change.stars, MAX_STARS)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(text = change.text, style = CasaType.body, color = color, modifier = Modifier.weight(1f))
-        Row(modifier = Modifier.clearAndSetSemantics { contentDescription = allowance }, verticalAlignment = Alignment.CenterVertically) {
-            Text(text = change.stars.toString(), style = CasaType.body, color = color)
-            Star(changeStarSize, color)
-        }
+private fun StarsLost(count: Int) {
+    val description = stringResource(R.string.audio_stars_lost, count, MAX_STARS)
+    Row(modifier = Modifier.clearAndSetSemantics { contentDescription = description }, verticalAlignment = Alignment.CenterVertically) {
+        Text(text = "\u2212$count", style = CasaType.body, color = CasaTheme.colors.text)
+        Star(changeStarSize, CasaTheme.colors.text)
     }
 }
 

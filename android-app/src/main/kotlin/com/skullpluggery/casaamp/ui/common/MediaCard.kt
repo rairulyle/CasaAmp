@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -31,6 +32,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +46,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -80,6 +85,7 @@ import kotlin.math.floor
 val MediaCardWidth = 144.dp
 private val playGlyphSize = 36.dp
 private val playIconSize = 22.dp
+private val titleChevronSize = 24.dp
 private val skeletonTitleWidth = 220.dp
 private const val SKELETON_CARDS = 7
 
@@ -243,6 +249,10 @@ internal fun slotScrollDistance(offset: Float, extent: Float, containerSize: Flo
     return offset - (room + slot * pitch)
 }
 
+/* A shelf's title that opens something. With keys it is reached from its own cards only, so Down through the shelves
+   goes from cards to cards; `takesFocusBack` lets focus return to it from what it opened. */
+class ShelfLink(val open: () -> Unit, val takesFocusBack: () -> Boolean, val modifier: Modifier = Modifier)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MediaShelf(
@@ -255,6 +265,7 @@ fun MediaShelf(
     secondLine: ((MediaItem) -> String)? = null,
     source: ((MediaItem) -> ProviderSource?)? = null,
     titleAction: (@Composable () -> Unit)? = null,
+    titleLink: ShelfLink? = null,
     order: String? = null,
     rowModifier: Modifier = Modifier,
     showsFocusedQuality: Boolean = false,
@@ -273,8 +284,13 @@ fun MediaShelf(
         if (startsAgain(state.firstVisibleItemIndex, order, lastOrder)) state.scrollToItem(0)
         lastOrder = order
     }
-    Column(modifier = modifier) {
-        if (titleAction == null) {
+    var focusInside by remember { mutableStateOf(false) }
+    /* A group of its own: Up from any card finds the title, however far right the card is. */
+    val group = if (titleLink == null) Modifier else Modifier.onFocusChanged { focusInside = it.hasFocus }.focusGroup()
+    Column(modifier = modifier.then(group)) {
+        if (titleLink != null) {
+            LinkedShelfTitle(title, titleLink, canFocus = { focusInside || titleLink.takesFocusBack() })
+        } else if (titleAction == null) {
             ShelfTitle(title)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
@@ -307,7 +323,10 @@ fun MediaShelf(
                             memory.opened(item.uri)
                             onItem(item)
                         },
-                        modifier = Modifier.width(cardWidth).then(memory.child(item.uri, restoreKey)),
+                        modifier = Modifier.width(cardWidth)
+                            /* A short title counts as standing beside the first card. */
+                            .then(if (titleLink != null && item == items.first()) Modifier.focusProperties { start = FocusRequester.Cancel } else Modifier)
+                            .then(memory.child(item.uri, restoreKey)),
                         secondLine = secondLine?.invoke(item),
                         source = source?.invoke(item),
                         showsFocusedQuality = showsFocusedQuality,
@@ -342,6 +361,34 @@ private fun ShelfTitle(title: String) {
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(horizontal = CasaSpace.control),
     )
+}
+
+/* Its text stands where a plain title's does and is as tall. */
+@Composable
+private fun LinkedShelfTitle(title: String, link: ShelfLink, canFocus: () -> Boolean) {
+    var focused by remember { mutableStateOf(false) }
+    CasaSurface(
+        onClick = link.open,
+        modifier = Modifier
+            .padding(start = CasaSpace.control - TextLinkRoom)
+            .then(link.modifier)
+            .focusProperties { this.canFocus = canFocus() }
+            .onFocusChanged { focused = it.isFocused },
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
+        colors = CasaFocus.colors(container = Color.Transparent),
+        border = CasaFocus.border(CasaTheme.shapes.pill),
+        scale = CasaFocus.scale,
+    ) {
+        Row(modifier = Modifier.padding(start = TextLinkRoom), verticalAlignment = Alignment.CenterVertically) {
+            Text(text = title, style = CasaType.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = CasaTheme.colors.textSecondary,
+                modifier = Modifier.size(titleChevronSize).alpha(if (focused || showsPointerControls()) 1f else 0f),
+            )
+        }
+    }
 }
 
 @Composable

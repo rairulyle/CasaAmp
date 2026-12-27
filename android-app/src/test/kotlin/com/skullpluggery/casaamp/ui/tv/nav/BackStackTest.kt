@@ -19,6 +19,11 @@ class BackStackTest {
         assertEquals(listOf<NavKey>(home), after(Destination.Library, album, home))
     }
 
+    @Test fun aFullRowStandsOnHomeAndAnAlbumOnIt() {
+        val row = Destination.Row("recently_added_albums", "recommendations", "Recently added albums")
+        assertEquals(listOf(home, row, album), after(row, album))
+    }
+
     @Test fun aPageOpenedFromNowPlayingGoesBackToIt() =
         assertEquals(listOf(home, Destination.Library, nowPlaying, artist), after(Destination.Library, nowPlaying, artist))
 

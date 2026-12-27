@@ -1,0 +1,61 @@
+package com.skullpluggery.casaamp.ui.common
+
+import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.library.Page
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.session.SessionState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+private fun ready(seq: Int) = SessionState.Ready(ServerInfo("srv", "2.11.1", 65, "Home"), "demo", seq, "https://music.example.com")
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RowViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val session = MutableStateFlow<SessionState>(ready(1))
+
+    @BeforeTest
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun pagesThroughTheRow() = runTest(dispatcher) {
+        val all = (1..LIBRARY_PAGE_SIZE + 5).map { MediaItem(itemId = "$it", name = "$it", uri = "library://album/$it") }
+        val viewModel = RowViewModel({ offset, limit -> all.drop(offset).take(limit).let { Page(it, it.size) } }, session)
+        runCurrent()
+        assertEquals(LIBRARY_PAGE_SIZE, viewModel.page.value.items.size)
+
+        viewModel.loadMore()
+        runCurrent()
+        assertEquals(all, viewModel.page.value.items)
+        assertTrue(viewModel.page.value.endReached)
+    }
+
+    @Test
+    fun aFailedPageLoadsAgainAfterAReconnect() = runTest(dispatcher) {
+        val item = MediaItem(itemId = "1", name = "1", uri = "library://album/1")
+        var connected = false
+        val viewModel = RowViewModel({ _, _ -> if (connected) Page(listOf(item), 1) else throw NotConnectedException() }, session)
+        runCurrent()
+        assertTrue(viewModel.page.value.failed)
+
+        connected = true
+        session.value = ready(2)
+        runCurrent()
+        assertEquals(listOf(item), viewModel.page.value.items)
+    }
+}

@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 const val LIBRARY_COLUMNS = 6
 
 /* Whole rows of the grid, so what is loaded above them moves no card to another column. */
-private const val PAGE_SIZE = 16 * LIBRARY_COLUMNS
+internal const val LIBRARY_PAGE_SIZE = 16 * LIBRARY_COLUMNS
 private const val TAB_REST_MILLIS = 250L
 
 /* `load` counts the lists a tab has started: a new one is shown from its top. While `reloading`, `page` still holds
@@ -249,7 +249,7 @@ class LibraryViewModel(
     private suspend fun load(kind: LibraryKind, list: SortedList) {
         list.pages.loadMore()
         val page = list.pages.state.value
-        if (page.items.isEmpty() || (page.endReached && page.offset <= PAGE_SIZE) || list.letters.value.isNotEmpty()) return
+        if (page.items.isEmpty() || (page.endReached && page.offset <= LIBRARY_PAGE_SIZE) || list.letters.value.isNotEmpty()) return
         attempt { letterIndex(kind, list.order, list.likedOnly, sourceOf(kind, list.sourceKey)) }?.takeIf { it.size > 1 }?.let { list.letters.value = it }
     }
 
@@ -273,6 +273,6 @@ class LibraryViewModel(
         letters,
         likedOnly,
         source,
-        PagedList(PAGE_SIZE, MediaItem::uri, start = from - from % LIBRARY_COLUMNS) { offset, limit -> fetch(kind, offset, limit, order, likedOnly, sourceOf(kind, source), seed) },
+        PagedList(LIBRARY_PAGE_SIZE, MediaItem::uri, start = from - from % LIBRARY_COLUMNS) { offset, limit -> fetch(kind, offset, limit, order, likedOnly, sourceOf(kind, source), seed) },
     )
 }

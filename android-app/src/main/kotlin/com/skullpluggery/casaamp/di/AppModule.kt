@@ -13,6 +13,7 @@ import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.library.AlbumQualities
+import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.PlayingLikes
@@ -60,6 +61,7 @@ import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
+import com.skullpluggery.casaamp.ui.common.RowViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
@@ -267,6 +269,9 @@ val appModule = module {
         )
     }
     viewModel { HomeViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
+    viewModel { (destination: Destination.Row) ->
+        RowViewModel(HomeRow(destination.itemId, destination.provider, destination.name, subtitle = null), get<LibraryRepository>(), get<MaSession>())
+    }
     viewModel { LibraryViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }
     viewModel { StatsViewModel.of(get<StatisticsRepository>(), get<Preferences>(), get<MaSession>()) }
     viewModel { SearchViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }

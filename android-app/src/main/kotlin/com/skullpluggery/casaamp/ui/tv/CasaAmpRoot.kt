@@ -96,6 +96,7 @@ import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.PointerUse
 import com.skullpluggery.casaamp.ui.common.ProvideWindowLayout
+import com.skullpluggery.casaamp.ui.common.RowViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
@@ -129,6 +130,7 @@ import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.item.ItemActions
 import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
 import com.skullpluggery.casaamp.ui.tv.library.LibraryScreen
+import com.skullpluggery.casaamp.ui.tv.library.RowScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nav.opening
 import com.skullpluggery.casaamp.ui.tv.nav.openingOver
@@ -533,6 +535,7 @@ private fun SignedInNavigation(
         predictivePopTransitionSpec = { fade() },
         entryProvider = entryProvider {
             entry<Destination.Home> { framed(Destination.Home) { withHero { HomeRoute(playback, navigate) } } }
+            entry<Destination.Row> { framed(it) { RowRoute(it, playback, navigate) } }
             entry<Destination.Search> {
                 framed(Destination.Search) {
                     CompositionLocalProvider(LocalFocusReporter provides heroes.focused) { SearchRoute(playback, navigate) }
@@ -582,7 +585,21 @@ private fun HomeRoute(playback: PlaybackViewModel, onNavigate: (Destination) -> 
         rows = rows,
         baseUrl = rememberBaseUrl(),
         onItem = { item -> openOrPlay(item, playback, onNavigate) },
+        onRow = { onNavigate(Destination.Row(it.itemId, it.provider, it.name)) },
         onRetry = viewModel::retry,
+    )
+}
+
+@Composable
+private fun RowRoute(destination: Destination.Row, playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
+    val viewModel = koinViewModel<RowViewModel> { parametersOf(destination) }
+    val page by viewModel.page.collectAsStateWithLifecycle()
+    RowScreen(
+        title = destination.name,
+        page = page,
+        baseUrl = rememberBaseUrl(),
+        onLoadMore = viewModel::loadMore,
+        onItem = { item -> openOrPlay(item, playback, onNavigate) },
     )
 }
 

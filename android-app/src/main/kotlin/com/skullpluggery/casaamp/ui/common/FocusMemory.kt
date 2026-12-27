@@ -19,6 +19,9 @@ class FocusMemory internal constructor(private val saved: MutableState<String?>)
     private var focusedKey: String? = null
     private val target = FocusRequester()
 
+    var holdsFocus = false
+        internal set
+
     fun savedKey(isShown: (String) -> Boolean): String? = saved.value?.takeIf(isShown)
 
     fun child(key: String, restoreKey: String?): Modifier = Modifier
@@ -50,7 +53,10 @@ fun rememberFocusMemory(): FocusMemory {
 
 /* For the list itself: focus coming back goes to the child keyed `restoreKey`, or to `fallback` when there is none. */
 fun Modifier.remembersFocus(memory: FocusMemory, restoreKey: String?, fallback: FocusRequester = FocusRequester.Default): Modifier = this
-    .onFocusChanged { if (!it.hasFocus) memory.left() }
+    .onFocusChanged {
+        memory.holdsFocus = it.hasFocus
+        if (!it.hasFocus) memory.left()
+    }
     .focusRestorer(memory.restorer(restoreKey, fallback))
     .focusGroup()
 

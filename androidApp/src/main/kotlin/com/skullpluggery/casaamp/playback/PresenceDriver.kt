@@ -21,6 +21,10 @@ import kotlinx.coroutines.launch
 /* Audio can reach playing just after the app leaves the front, before media3 has published its promotion. */
 private const val PROMOTION_WAIT_MS = 2_000L
 
+/* A pause can fail while the control connection is away, and the music would go on unprotected. */
+private const val PAUSE_RETRY_MS = 5_000L
+private const val PAUSE_TRIES = 12
+
 private val log = playbackLog("Presence")
 
 private data class Inputs(val foreground: Boolean, val playing: Boolean, val backgroundedAt: Long, val stoppedAt: Long?)
@@ -81,8 +85,11 @@ class PresenceDriver(
             }.distinctUntilChanged().collectLatest { unprotected ->
                 if (!unprotected) return@collectLatest
                 delay(PROMOTION_WAIT_MS)
-                log.i { "pausing this TV: unprotected for ${PROMOTION_WAIT_MS} ms" }
-                pauseUnprotected()
+                repeat(PAUSE_TRIES) { attempt ->
+                    log.i { "pausing this TV: unprotected (try ${attempt + 1})" }
+                    pauseUnprotected()
+                    delay(PAUSE_RETRY_MS)
+                }
             }
         }
     }

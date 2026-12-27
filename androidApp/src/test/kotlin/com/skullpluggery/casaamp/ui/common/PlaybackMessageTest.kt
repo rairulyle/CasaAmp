@@ -47,10 +47,16 @@ class PlaybackMessageTest {
     @Test
     fun theReconnectBannerReplacesTheNotConnectedMessage() {
         val notConnected = PlaybackMessage(R.string.playback_not_connected, MessageTone.Error)
-        assertNull(shownMessage(notConnected, reconnecting = true))
-        assertEquals(notConnected, shownMessage(notConnected, reconnecting = false))
+        assertNull(shownMessage(notConnected, reconnecting = true, panelOpen = false))
+        assertEquals(notConnected, shownMessage(notConnected, reconnecting = false, panelOpen = false))
         val failed = PlaybackMessage(R.string.playback_failed, MessageTone.Error)
-        assertEquals(failed, shownMessage(failed, reconnecting = true))
-        assertNull(shownMessage(null, reconnecting = true))
+        assertEquals(failed, shownMessage(failed, reconnecting = true, panelOpen = false))
+        assertNull(shownMessage(null, reconnecting = true, panelOpen = false))
+    }
+
+    @Test
+    fun anOpenPanelTakesTheMessageFromTheScreenUnderIt() {
+        val failed = PlaybackMessage(R.string.playback_failed, MessageTone.Error)
+        assertNull(shownMessage(failed, reconnecting = false, panelOpen = true))
     }
 }

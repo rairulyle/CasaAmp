@@ -216,15 +216,17 @@ private fun Figures(figures: List<Figure>, valueStyle: TextStyle) {
 
 @Composable
 private fun Library(totals: LibraryTotals) {
+    val figures = listOf(
+        totals.artists to R.string.library_tab_artists,
+        totals.albums to R.string.library_tab_albums,
+        totals.tracks to R.string.library_tab_tracks,
+        totals.playlists to R.string.library_tab_playlists,
+    ).mapNotNull { (total, label) -> total?.let { Figure(numberText(it), stringResource(label)) } }
+    if (figures.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         Text(text = stringResource(R.string.stats_library), style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = inFrame)
         Figures(
-            listOf(
-                Figure(numberText(totals.artists), stringResource(R.string.library_tab_artists)),
-                Figure(numberText(totals.albums), stringResource(R.string.library_tab_albums)),
-                Figure(numberText(totals.tracks), stringResource(R.string.library_tab_tracks)),
-                Figure(numberText(totals.playlists), stringResource(R.string.library_tab_playlists)),
-            ),
+            figures,
             valueStyle = CasaType.rowTitle,
         )
     }

@@ -52,6 +52,9 @@ class StatsViewModelTest {
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
 
+    private var totalsRead = 0
+    private var playlists: Int? = totals.playlists
+
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
@@ -67,7 +70,7 @@ class StatsViewModelTest {
             tracks.map { it.copy(item = named) }
         },
         firstDay = { "2026-12-18" },
-        libraryTotals = { totals },
+        libraryTotals = { totals.also { totalsRead++ }.copy(playlists = playlists) },
         sessionState = session,
     ).also { runCurrent() }
 
@@ -120,6 +123,20 @@ class StatsViewModelTest {
         viewModel.retry()
         runCurrent()
         assertEquals(StatsContent.Ready(statsOf(StatsPeriod.LAST_7_DAYS).named()), viewModel.ui.value.content)
+    }
+
+    @Test
+    fun aMissingTotalIsAskedForAgainOnTheNextConnectionAndThenNoMore() = runTest(dispatcher) {
+        playlists = null
+        val viewModel = viewModel()
+        assertEquals(totals.copy(playlists = null), viewModel.ui.value.library)
+        playlists = totals.playlists
+        session.value = ready(2)
+        runCurrent()
+        assertEquals(totals, viewModel.ui.value.library)
+        session.value = ready(3)
+        runCurrent()
+        assertEquals(2, totalsRead)
     }
 
     @Test

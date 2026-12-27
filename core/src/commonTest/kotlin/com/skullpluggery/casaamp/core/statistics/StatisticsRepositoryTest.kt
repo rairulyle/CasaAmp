@@ -145,6 +145,14 @@ class StatisticsRepositoryTest {
         assertEquals(2, sent.count { it.first == "music/tracks/get" })
     }
 
+    @Test fun aTotalThatFailsCostsNoOther() = runTest {
+        mapOf("artists" to 25, "albums" to 74, "tracks" to 612).forEach { (kind, count) -> reply("music/$kind/count", "$count") }
+        on("music/playlists/count") { Reply.Fail(999, "boom") }
+        val first = repository().libraryTotals()
+        assertEquals(LibraryTotals(25, 74, 612, playlists = null), first)
+        assertEquals(LibraryTotals(26, 74, 612, 8), LibraryTotals(26, null, null, 8).filledFrom(first))
+    }
+
     @Test fun libraryTotalsCountAlbumArtistsOnly() = runTest {
         mapOf("artists" to 25, "albums" to 74, "tracks" to 612, "playlists" to 8).forEach { (kind, count) -> reply("music/$kind/count", "$count") }
         assertEquals(LibraryTotals(artists = 25, albums = 74, tracks = 612, playlists = 8), repository().libraryTotals())

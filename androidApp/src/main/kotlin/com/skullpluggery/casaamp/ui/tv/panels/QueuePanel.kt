@@ -96,6 +96,11 @@ private enum class QueuePhase { Loading, Failed, Empty, Items }
 
 private enum class Placement { Played, Current, Upcoming }
 
+internal data class QueueMoves(val playNext: Boolean, val up: Boolean, val down: Boolean)
+
+internal fun queueMovesOf(index: Int, current: Int, total: Int) =
+    QueueMoves(playNext = index > current + 1, up = index > current + 1, down = index < total - 1)
+
 @Composable
 fun QueuePanel(
     visible: Boolean,
@@ -215,9 +220,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                             index == current -> Placement.Current
                             else -> Placement.Upcoming
                         },
-                        canPlayNext = index > current + 1,
-                        canMoveUp = index > current + 1,
-                        canMoveDown = index < queue.total - 1,
+                        moves = queueMovesOf(index, current, queue.total),
                         focusRequested = focusTarget == id,
                         onFocusRequestHandled = { focusTarget = null },
                         onPlay = { playBlock.unlessBlocked { actions.play(id) } },
@@ -263,9 +266,7 @@ private fun QueueRow(
     item: QueueItem,
     artUrl: String?,
     placement: Placement,
-    canPlayNext: Boolean,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
+    moves: QueueMoves,
     focusRequested: Boolean,
     onFocusRequestHandled: () -> Unit,
     onPlay: () -> Unit,
@@ -299,9 +300,9 @@ private fun QueueRow(
         actions = {
             RowActions(
                 actions = listOf(
-                    RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.queue_play_next, onPlayNext, enabled = canPlayNext),
-                    RowAction(Icons.Rounded.ArrowUpward, R.string.queue_move_up, { onMove(-1) }, enabled = canMoveUp),
-                    RowAction(Icons.Rounded.ArrowDownward, R.string.queue_move_down, { onMove(1) }, enabled = canMoveDown),
+                    RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.queue_play_next, onPlayNext, enabled = moves.playNext),
+                    RowAction(Icons.Rounded.ArrowUpward, R.string.queue_move_up, { onMove(-1) }, enabled = moves.up),
+                    RowAction(Icons.Rounded.ArrowDownward, R.string.queue_move_down, { onMove(1) }, enabled = moves.down),
                     RowAction(Icons.Rounded.Close, R.string.queue_remove, onRemove),
                 ) + pages,
                 firstFocus = firstActionFocus,

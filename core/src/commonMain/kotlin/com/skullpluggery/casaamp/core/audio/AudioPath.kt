@@ -59,6 +59,10 @@ sealed interface PathStage {
 /* How intact the audio reaches the output, best first. */
 enum class PathVerdict { BIT_PERFECT, EXCELLENT, GOOD, FAIR, POOR }
 
+val MAX_STARS: Int = PathVerdict.entries.size
+
+val PathVerdict.stars: Int get() = MAX_STARS - ordinal
+
 /* What keeps a path from being bit-perfect, each with the best verdict a path that has it can get. */
 sealed interface NotBitPerfectReason {
     val cap: PathVerdict
@@ -147,7 +151,10 @@ data class AudioPath(
     val stages: List<PathStage>,
     val reasons: List<NotBitPerfectReason>,
     val onThisDevice: Boolean,
-)
+) {
+    /* One of the reasons that hold the verdict down; without all of them it would be better. */
+    fun isLimitedBy(reason: NotBitPerfectReason): Boolean = reason.cap == verdict
+}
 
 internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: String): OutputDetails? {
     val outputs = chain?.outputs.orEmpty()

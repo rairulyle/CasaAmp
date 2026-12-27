@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
 import com.skullpluggery.casaamp.core.audio.PathStage
 import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.QualityTier
+import com.skullpluggery.casaamp.core.audio.stars
 import com.skullpluggery.casaamp.core.audio.tierOf
 import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
@@ -34,13 +35,18 @@ sealed interface PathFactRow {
 
 data class PathStageRows(val heading: String, val facts: List<PathFactRow>)
 
-data class PathSheet(val verdict: String, val heard: QualityClass?, val changes: List<String>, val stages: List<PathStageRows>)
+/* `stars` is the most the path can have with this change; `limits` whether it is what holds the verdict down. */
+data class PathChange(val text: String, val stars: Int, val limits: Boolean)
+
+/* `stars` is null where the path cannot be judged. */
+data class PathSheet(val verdict: String, val stars: Int?, val heard: QualityClass?, val changes: List<PathChange>, val stages: List<PathStageRows>)
 
 /* A stage says only what neither `changes` nor another stage says, and is left out when that is nothing. */
 fun pathSheetOf(path: AudioPath, s: Strings): PathSheet = PathSheet(
     verdict = s.get(path.verdict?.let(::verdictText) ?: R.string.audio_verdict_unknown),
+    stars = path.verdict?.stars,
     heard = path.verdict?.let { qualityClass(heardQuality(path), s) },
-    changes = path.reasons.map { reasonText(it, s) },
+    changes = path.reasons.map { PathChange(reasonText(it, s), it.cap.stars, limits = path.isLimitedBy(it)) },
     stages = path.stages.map { stageRows(it, path, s) }.filter { it.facts.isNotEmpty() },
 )
 

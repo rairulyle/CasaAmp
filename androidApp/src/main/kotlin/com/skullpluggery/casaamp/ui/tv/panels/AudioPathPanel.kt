@@ -10,11 +10,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,13 +31,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.AudioPath
 import com.skullpluggery.casaamp.core.audio.LocalStage
+import com.skullpluggery.casaamp.core.audio.MAX_STARS
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.model.AudioFidelity
@@ -57,6 +68,7 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.QualityBadge
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
+import com.skullpluggery.casaamp.ui.common.PathChange
 import com.skullpluggery.casaamp.ui.common.PathFactRow
 import com.skullpluggery.casaamp.ui.common.PathSheet
 import com.skullpluggery.casaamp.ui.common.PathStageRows
@@ -68,6 +80,9 @@ import com.skullpluggery.casaamp.ui.common.tierLabel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.focusRing
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+
+private val verdictStarSize = 30.dp
+private val changeStarSize = 18.dp
 
 @Composable
 fun AudioPathPanel(visible: Boolean, path: AudioPath?, message: PlaybackMessage?, onClose: () -> Unit) {
@@ -141,11 +156,26 @@ private fun Divider() {
 
 @Composable
 private fun Summary(sheet: PathSheet) {
+    val description = sheet.stars?.let { stringResource(R.string.audio_verdict_stars, it, MAX_STARS, sheet.verdict) } ?: sheet.verdict
     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-        Text(text = sheet.verdict, style = CasaType.hero, color = CasaTheme.colors.text)
-        sheet.heard?.let { Quality(it) }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Stars(filled = sheet.stars ?: 0, modifier = Modifier.offset(x = -verdictStarSize / 12).clearAndSetSemantics { contentDescription = description })
+            sheet.heard?.let { Quality(it) }
+        }
+        Text(text = sheet.verdict, style = CasaType.hero, color = CasaTheme.colors.text, modifier = Modifier.clearAndSetSemantics {})
     }
 }
+
+/* The icon keeps a twelfth of its size free at each side, which would set the row off from the text under it. */
+@Composable
+private fun Stars(filled: Int, modifier: Modifier) {
+    Row(modifier = modifier) {
+        repeat(MAX_STARS) { index -> Star(verdictStarSize, if (index < filled) CasaTheme.colors.accent else CasaTheme.colors.track) }
+    }
+}
+
+@Composable
+private fun Star(size: Dp, color: Color) = Icon(imageVector = Icons.Rounded.Star, contentDescription = null, tint = color, modifier = Modifier.size(size))
 
 @Composable
 private fun Quality(quality: QualityClass) = when (quality) {
@@ -162,9 +192,20 @@ private fun Section(heading: String, content: @Composable ColumnScope.() -> Unit
 }
 
 @Composable
-private fun Changes(changes: List<String>) {
-    Section(stringResource(R.string.audio_path_changes)) {
-        changes.forEach { Text(text = it, style = CasaType.body, color = CasaTheme.colors.text) }
+private fun Changes(changes: List<PathChange>) {
+    Section(stringResource(R.string.audio_path_changes)) { changes.forEach { ChangeRow(it) } }
+}
+
+@Composable
+private fun ChangeRow(change: PathChange) {
+    val color = if (change.limits) CasaTheme.colors.text else CasaTheme.colors.textSecondary
+    val allowance = stringResource(R.string.audio_change_stars, change.stars, MAX_STARS)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text = change.text, style = CasaType.body, color = color, modifier = Modifier.weight(1f))
+        Row(modifier = Modifier.clearAndSetSemantics { contentDescription = allowance }, verticalAlignment = Alignment.CenterVertically) {
+            Text(text = change.stars.toString(), style = CasaType.body, color = color)
+            Star(changeStarSize, color)
+        }
     }
 }
 

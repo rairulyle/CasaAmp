@@ -19,6 +19,7 @@ internal data class Format(
 )
 
 private val formats = listOf(Format("flac", 44_100, 16), Format("flac", 48_000, 24), Format("flac", 96_000, 24))
+internal val UNKNOWN_FORMAT = Format("?", 44_100, 16)
 private val radioFormat = Format("mp3", 44_100, 16)
 
 private fun sha256(text: String): String =
@@ -62,6 +63,8 @@ internal class Album(
     val spotifyId: String? = null,
 ) : LibraryItem(itemId, name, "album", art, provider) {
     val tracks = mutableListOf<Track>()
+    val listsNoFormat: Boolean get() = itemId == ALBUM_WITH_FORMATS_ON_TRACKS || itemId == ALBUM_WITHOUT_FORMATS
+    val tracksListNoFormat: Boolean get() = itemId == ALBUM_WITHOUT_FORMATS
 }
 
 internal sealed class Playable(itemId: String, name: String, mediaType: String, art: Art?, provider: String = LIBRARY) :
@@ -210,6 +213,10 @@ private const val SEED = 2026
 internal const val RECOMMENDATIONS = "recommendations"
 private const val ALBUM_COUNT = 60
 private val albumsWithoutArt = setOf("8", "27", "52")
+
+/* As the real server lists an album of local files: a placeholder for its format. The tracks of the first have one. */
+private const val ALBUM_WITH_FORMATS_ON_TRACKS = "59"
+private const val ALBUM_WITHOUT_FORMATS = "60"
 private const val ARTIST_WITHOUT_ART = "18"
 private val trackCovers = mapOf("5" to Cover.WHITE, "6" to Cover.BLACK, "7" to Cover.RINGS, "8" to Cover.GRID)
 private const val TWO_DISC_ALBUM = "33"

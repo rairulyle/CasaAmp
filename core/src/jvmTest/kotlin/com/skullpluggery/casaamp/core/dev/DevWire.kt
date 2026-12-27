@@ -335,7 +335,7 @@ private fun mappingsJson(item: LibraryItem): List<JsonObject> {
     val mappings = when (item) {
         is Track -> mappingsOf(item)
         is Album -> if (item.inLibrary) {
-            listOfNotNull(Mapping(FILES, item.format), item.spotifyId?.let { Mapping(SPOTIFY, SPOTIFY_LISTED, it) })
+            listOfNotNull(Mapping(FILES, if (item.listsNoFormat) UNKNOWN_FORMAT else item.format), item.spotifyId?.let { Mapping(SPOTIFY, SPOTIFY_LISTED, it) })
         } else {
             listOf(Mapping(SPOTIFY, SPOTIFY_LISTED))
         }
@@ -363,8 +363,6 @@ private fun mappingsJson(item: LibraryItem): List<JsonObject> {
         }
     }
 }
-
-private val UNKNOWN_FORMAT = Format("?", 44_100, 16)
 
 private val emptyMetadataKeys = listOf(
     "artist_entity_type", "chapters", "collections", "copyright", "description", "description_language", "explicit",

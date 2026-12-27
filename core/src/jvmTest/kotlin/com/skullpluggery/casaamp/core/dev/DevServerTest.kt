@@ -20,6 +20,7 @@ import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.audio.pathFixesOf
+import com.skullpluggery.casaamp.core.audio.albumQualityOf
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.audio.qualityLineOf
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
@@ -652,6 +653,17 @@ class DevServerTest {
         assertEquals(QualityLine(null, FormatParts("MP3", false, bitRate = 128), names.sourceOf(SOUNDCLOUD)), listed(2))
         assertTrue(listed(4).tier != null)
         assertEquals("Dev Files", listed(4).source?.name)
+    }
+
+    @Test
+    fun twoAlbumsListNoFormatAndOnlyOneHasItOnItsTracks() = devTest {
+        signIn()
+        val names = ProvidersRepository(client, session, scope).names.awaitFirst { it.nameOf(FILES) != null }
+        val albums = library.library(LibraryKind.ALBUMS, 0, 100).items
+        assertEquals(setOf("Sleepless Orchard", "Paper Thimbles"), albums.filter { listedQualityOf(it, names) == null }.map { it.name }.toSet())
+        suspend fun quality(name: String) = albums.single { it.name == name }.let { albumQualityOf(it, library.albumTracks(it.itemId, it.provider), names) }
+        assertEquals(QualityLine(QualityTier.HI_RES, FormatParts("FLAC", true, 24, 96_000), names.sourceOf(FILES)), quality("Sleepless Orchard"))
+        assertNull(quality("Paper Thimbles"))
     }
 
     @Test

@@ -8,8 +8,10 @@ import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.discoveredServerOf
 import com.skullpluggery.casaamp.core.server.MAX_FOUND_SERVERS
 import com.skullpluggery.casaamp.core.server.ServerSource
+import com.skullpluggery.casaamp.playback.playbackLog
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -17,10 +19,26 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
 import kotlin.coroutines.resume
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private const val SERVICE_TYPE = "_mass._tcp"
 private val scanTime = 5.seconds
+private val resolveTime = 1.5.seconds
+private val busyRetryDelay = 200.milliseconds
+
+private val log = playbackLog("Discovery")
+
+internal class Resolution(val server: DiscoveredServer?, val errorCode: Int? = null)
+
+/* A stale announcement never resolves, so each gets a short time of its own, or it would hold back the servers after it.
+   Before Android 14 a resolve cannot be ended, and until it ends by itself the next one fails as already active. */
+internal suspend fun resolvedInTime(resolve: suspend () -> Resolution): Resolution? = withTimeoutOrNull(resolveTime) {
+    val first = resolve()
+    if (first.errorCode != NsdManager.FAILURE_ALREADY_ACTIVE) return@withTimeoutOrNull first
+    delay(busyRetryDelay)
+    resolve()
+}
 
 /* Music Assistant announces itself as _mass._tcp with its server info as the TXT properties
    (controllers/discovery/controller.py in the server). NsdManager runs in the system's mDNS
@@ -47,7 +65,7 @@ class ServerDiscovery(context: Context, private val duration: Duration = scanTim
         nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         try {
             withTimeoutOrNull(duration) {
-                for (info in seen) resolve(info)?.let { send(it) }
+                for (info in seen) serverFrom(info)?.let { send(it) }
             }
         } finally {
             runCatching { nsd.stopServiceDiscovery(listener) }
@@ -55,16 +73,22 @@ class ServerDiscovery(context: Context, private val duration: Duration = scanTim
         }
     }
 
-    /* One at a time: before Android 14 a second resolve while one runs fails with FAILURE_ALREADY_ACTIVE. */
+    private suspend fun serverFrom(info: NsdServiceInfo): DiscoveredServer? {
+        val resolution = resolvedInTime { resolve(info) }
+        if (resolution == null) log.w { "a service did not resolve in time" }
+        resolution?.errorCode?.let { log.w { "a service did not resolve: error $it" } }
+        return resolution?.server
+    }
+
     @Suppress("DEPRECATION")
-    private suspend fun resolve(info: NsdServiceInfo): DiscoveredServer? = suspendCancellableCoroutine { done ->
+    private suspend fun resolve(info: NsdServiceInfo): Resolution = suspendCancellableCoroutine { done ->
         val listener = object : NsdManager.ResolveListener {
             override fun onServiceResolved(resolved: NsdServiceInfo) {
-                done.resume(serverOf(resolved))
+                done.resume(Resolution(serverOf(resolved)))
             }
 
             override fun onResolveFailed(failed: NsdServiceInfo, errorCode: Int) {
-                done.resume(null)
+                done.resume(Resolution(null, errorCode))
             }
         }
         nsd.resolveService(info, listener)

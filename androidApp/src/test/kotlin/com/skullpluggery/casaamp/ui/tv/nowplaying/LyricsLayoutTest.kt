@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /* Five one-line slots of 40 px with 10 px between them: tops 0, 50, 100, 150, 200; the last ends at 240. */
 private val five = Slots(tops = intArrayOf(0, 50, 100, 150, 200), heights = IntArray(5) { 40 }, gap = 10)
@@ -113,21 +114,9 @@ class LyricsLayoutTest {
     }
 
     @Test
-    fun lyricsUnderTheControlsHideWhileTheyShow() {
-        assertEquals(false, lyricsShown(hidesWithControls = true, controlsShown = true))
-        assertEquals(true, lyricsShown(hidesWithControls = true, controlsShown = false))
-    }
-
-    @Test
-    fun lyricsBesideTheControlsStayWhileTheyShow() {
-        assertEquals(true, lyricsShown(hidesWithControls = false, controlsShown = true))
-        assertEquals(true, lyricsShown(hidesWithControls = false, controlsShown = false))
-    }
-
-    @Test
-    fun theSpaceEndsAboveTheControlsOnlyWhenTheyAreHigher() {
-        assertEquals(400, spaceBottom(height = 400, controlsTop = null))
-        assertEquals(250, spaceBottom(height = 400, controlsTop = 250))
-        assertEquals(400, spaceBottom(height = 400, controlsTop = 600))
+    fun lyricsUnderTheControlsMakeWayAndLyricsBesideThemStayDimmed() {
+        LyricsArrangement.entries.forEach { assertEquals(1f, lyricsAlpha(it, controlsShown = false)) }
+        assertEquals(0f, lyricsAlpha(LyricsArrangement.UnderControls, controlsShown = true))
+        assertTrue(lyricsAlpha(LyricsArrangement.BesideControls, controlsShown = true) in 0.3f..0.7f)
     }
 }

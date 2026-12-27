@@ -1,8 +1,10 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -21,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.TransformOrigin
@@ -39,6 +40,7 @@ import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.overArtCurrent
 import kotlin.math.roundToInt
 
 private val buttonSize = 52.dp
@@ -52,9 +54,10 @@ class PlaybackModes(val shuffle: Boolean, val repeat: RepeatMode)
 fun SideButtons(
     speakerName: String,
     speakerAvailable: Boolean,
+    labelsOverLyrics: Boolean,
     modes: PlaybackModes?,
     lyricsOn: Boolean?,
-    sleepTimer: SleepTimer,
+    sleepTimer: SleepTimer?,
     showQueue: Boolean,
     showAudioPath: Boolean,
     speakerFocus: FocusRequester,
@@ -62,47 +65,40 @@ fun SideButtons(
     pathFocus: FocusRequester,
     onOpenSpeakers: () -> Unit,
     onOpenAudioPath: () -> Unit,
-    onToggleLyrics: () -> Unit,
     onCycleSleepTimer: () -> Unit,
+    onToggleLyrics: () -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenQueue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val lyricsFocus = remember { FocusRequester() }
-    val belowLyrics = remember { FocusRequester() }
     FittedColumn(spacing = CasaSpace.small, modifier = modifier) {
         SideButton(
             icon = Icons.Rounded.Speaker,
             label = speakerName,
-            alwaysLabelled = true,
+            alwaysLabelled = !labelsOverLyrics,
+            backed = labelsOverLyrics,
             dimmed = !speakerAvailable,
             onClick = onOpenSpeakers,
             modifier = Modifier.focusRequester(speakerFocus),
         )
+        if (sleepTimer != null) {
+            SideButton(
+                icon = Icons.Rounded.Bedtime,
+                label = labelOf(sleepTimer),
+                active = sleepTimer != SleepTimer.Off,
+                alwaysLabelled = sleepTimer != SleepTimer.Off && !labelsOverLyrics,
+                backed = labelsOverLyrics,
+                onClick = onCycleSleepTimer,
+            )
+        }
         if (lyricsOn != null) {
-            /* Two in one row: a seventh row does not fit beside the turntable. The focus search looks straight up and
-               down first, where the sleep timer has none of the column's buttons. */
-            SideButtonRow(
-                SideAction(
-                    icon = Icons.Rounded.Bedtime,
-                    label = labelOf(sleepTimer),
-                    active = sleepTimer != SleepTimer.Off,
-                    alwaysLabelled = sleepTimer != SleepTimer.Off,
-                    onClick = onCycleSleepTimer,
-                    modifier = Modifier.focusProperties {
-                        up = speakerFocus
-                        right = lyricsFocus
-                        if (modes != null || showAudioPath || showQueue) down = belowLyrics
-                    },
-                ),
-                SideAction(
-                    icon = Icons.Rounded.Lyrics,
-                    label = stringResource(if (lyricsOn) R.string.lyrics_on else R.string.lyrics_off),
-                    active = lyricsOn,
-                    onClick = onToggleLyrics,
-                    modifier = Modifier.focusRequester(lyricsFocus),
-                ),
+            SideButton(
+                icon = Icons.Rounded.Lyrics,
+                label = stringResource(if (lyricsOn) R.string.lyrics_on else R.string.lyrics_off),
+                active = lyricsOn,
+                backed = labelsOverLyrics,
+                onClick = onToggleLyrics,
             )
         }
         if (modes != null) {
@@ -110,13 +106,14 @@ fun SideButtons(
                 icon = Icons.Rounded.Shuffle,
                 label = stringResource(if (modes.shuffle) R.string.shuffle_on else R.string.shuffle_off),
                 active = modes.shuffle,
+                backed = labelsOverLyrics,
                 onClick = onToggleShuffle,
-                modifier = Modifier.focusRequester(belowLyrics),
             )
             SideButton(
                 icon = if (modes.repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                 label = stringResource(modes.repeat.label()),
                 active = modes.repeat == RepeatMode.ALL || modes.repeat == RepeatMode.ONE,
+                backed = labelsOverLyrics,
                 onClick = onCycleRepeat,
             )
         }
@@ -124,18 +121,19 @@ fun SideButtons(
             SideButton(
                 icon = Icons.Rounded.Timeline,
                 label = stringResource(R.string.audio_path_title),
+                backed = labelsOverLyrics,
                 onClick = onOpenAudioPath,
-                modifier = Modifier.focusRequester(pathFocus).then(if (modes == null) Modifier.focusRequester(belowLyrics) else Modifier),
+                modifier = Modifier.focusRequester(pathFocus),
             )
         }
         if (showQueue) {
             SideButton(
                 icon = Icons.AutoMirrored.Rounded.QueueMusic,
                 label = stringResource(R.string.action_queue),
-                alwaysLabelled = true,
+                alwaysLabelled = !labelsOverLyrics,
+                backed = labelsOverLyrics,
                 onClick = onOpenQueue,
-                modifier = Modifier.focusRequester(queueFocus)
-                    .then(if (modes == null && !showAudioPath) Modifier.focusRequester(belowLyrics) else Modifier),
+                modifier = Modifier.focusRequester(queueFocus),
             )
         }
     }
@@ -178,12 +176,11 @@ private fun FittedColumn(spacing: Dp, modifier: Modifier = Modifier, content: @C
     }
 }
 
-@StringRes
-private fun RepeatMode.label() = when (this) {
-    RepeatMode.ALL -> R.string.repeat_all
-    RepeatMode.ONE -> R.string.repeat_one
-    RepeatMode.OFF, RepeatMode.UNKNOWN -> R.string.repeat_off
-}
+/* Keeps a line of text readable over the lyrics. */
+@Composable
+internal fun Modifier.labelBacking(): Modifier = this
+    .background(CasaTheme.colors.overArtCurrent, CasaTheme.shapes.card)
+    .padding(horizontal = CasaSpace.control, vertical = CasaSpace.small / 2)
 
 @Composable
 private fun labelOf(sleepTimer: SleepTimer): String = when (sleepTimer) {
@@ -192,15 +189,12 @@ private fun labelOf(sleepTimer: SleepTimer): String = when (sleepTimer) {
     SleepTimer.EndOfTrack -> stringResource(R.string.sleep_timer_end_of_track)
 }
 
-private class SideAction(
-    val icon: ImageVector,
-    val label: String,
-    val onClick: () -> Unit,
-    val modifier: Modifier = Modifier,
-    val active: Boolean? = null,
-    val alwaysLabelled: Boolean = false,
-    val dimmed: Boolean = false,
-)
+@StringRes
+private fun RepeatMode.label() = when (this) {
+    RepeatMode.ALL -> R.string.repeat_all
+    RepeatMode.ONE -> R.string.repeat_one
+    RepeatMode.OFF, RepeatMode.UNKNOWN -> R.string.repeat_off
+}
 
 @Composable
 private fun SideButton(
@@ -210,48 +204,40 @@ private fun SideButton(
     modifier: Modifier = Modifier,
     active: Boolean? = null,
     alwaysLabelled: Boolean = false,
+    backed: Boolean = false,
     dimmed: Boolean = false,
-) = SideButtonRow(SideAction(icon, label, onClick, modifier, active, alwaysLabelled, dimmed))
-
-/* One label for the row, left of its buttons: the focused one's, else that of the one that always shows its own. */
-@Composable
-private fun SideButtonRow(vararg actions: SideAction) {
-    var focused by remember { mutableStateOf<Int?>(null) }
-    val named = focused?.let(actions::getOrNull) ?: actions.firstOrNull { it.alwaysLabelled }
+) {
+    var focused by remember { mutableStateOf(false) }
     Row(
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (named != null) {
+        if (alwaysLabelled || focused) {
             Text(
-                text = named.label,
+                text = label,
                 style = CasaType.body,
                 color = when {
-                    focused != null -> CasaTheme.colors.text
-                    named.dimmed -> CasaTheme.colors.textTertiary
+                    focused -> CasaTheme.colors.text
+                    dimmed -> CasaTheme.colors.textTertiary
                     else -> CasaTheme.colors.textSecondary
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = labelMaxWidth),
+                modifier = Modifier.widthIn(max = labelMaxWidth).then(if (backed) Modifier.labelBacking() else Modifier),
             )
         }
-        actions.forEachIndexed { index, action ->
-            ControlIconButton(
-                icon = action.icon,
-                contentDescription = action.label,
-                onClick = action.onClick,
-                size = buttonSize,
-                iconSize = iconSize,
-                modifier = action.modifier.onFocusChanged {
-                    if (it.isFocused) focused = index else if (focused == index) focused = null
-                },
-                tint = when (action.active) {
-                    true -> CasaTheme.colors.accent
-                    false -> CasaTheme.colors.textTertiary
-                    null -> null
-                },
-            )
-        }
+        ControlIconButton(
+            icon = icon,
+            contentDescription = label,
+            onClick = onClick,
+            size = buttonSize,
+            iconSize = iconSize,
+            modifier = modifier.onFocusChanged { focused = it.isFocused },
+            tint = when (active) {
+                true -> CasaTheme.colors.accent
+                false -> CasaTheme.colors.textTertiary
+                null -> null
+            },
+        )
     }
 }

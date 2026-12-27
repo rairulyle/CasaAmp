@@ -32,8 +32,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,7 +55,6 @@ import com.skullpluggery.casaamp.theme.lyricNearAlpha
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
-import kotlin.math.roundToInt
 
 private const val TICK_MILLIS = 250L
 private const val MOVE_MILLIS = 300
@@ -64,13 +62,8 @@ private const val FAR_ALPHA = 0.3f
 private const val MAX_LINES = 3
 private const val INSTRUMENTAL = "• • •"
 
-/* Where the lyrics stand relative to the side buttons. Beside them (cover) the lyrics keep to the space above
-   the buttons while they show; under them (vinyl, where the buttons fill the lyrics' space) they hide. */
-enum class LyricsArrangement(val hidesWithControls: Boolean) { BesideControls(false), UnderControls(true) }
-
-/* The side buttons as the lyrics see them: whether they show, and their top in the root's pixels. */
-@Stable
-class LyricsControls(val shown: State<Boolean>, val top: State<Float?>)
+/* Where the lyrics stand relative to the controls: beside the side buttons (cover), or where they show (vinyl). */
+enum class LyricsArrangement(val alphaWithControls: Float) { BesideControls(0.5f), UnderControls(0f) }
 
 /* One text style per arrangement, and the scale of every line but the current one. */
 @Immutable
@@ -91,7 +84,7 @@ fun LyricsPane(
     lyrics: Lyrics,
     position: () -> Double,
     duration: Int?,
-    controls: LyricsControls,
+    controlsShown: State<Boolean>,
     arrangement: LyricsArrangement,
     modifier: Modifier = Modifier,
 ) {
@@ -105,26 +98,24 @@ fun LyricsPane(
     if (text == null) {
         Box(modifier)
     } else {
-        key(lyrics) { PaneLines(text, duration, position, controls, arrangement, modifier) }
+        key(lyrics) { PaneLines(text, duration, position, controlsShown, arrangement, modifier) }
     }
 }
 
 @Stable
-private class PaneState(shown: Boolean) {
+private class PaneState(initialAlpha: Float) {
     var current by mutableIntStateOf(NO_LINE)
     var progress by mutableFloatStateOf(0f)
     var slots by mutableStateOf<Slots?>(null)
     var window by mutableStateOf(IntRange.EMPTY)
     var height by mutableIntStateOf(0)
-    var top by mutableFloatStateOf(0f)
     val offset = Animatable(0f)
-    val alpha = Animatable(if (shown) 1f else 0f)
+    val alpha = Animatable(initialAlpha)
 
-    fun target(timed: Boolean, nearScale: Float, controlsTop: Float?, controlsGap: Int): Pair<Slots, PaneTarget>? {
+    fun target(timed: Boolean, nearScale: Float): Pair<Slots, PaneTarget>? {
         val slots = slots ?: return null
         if (height == 0) return null
-        val bottom = spaceBottom(height, controlsTop?.let { (it - top).roundToInt() - controlsGap })
-        return slots to if (timed) syncedTarget(slots, current, 0, bottom, nearScale) else plainTarget(slots, progress, 0, bottom)
+        return slots to if (timed) syncedTarget(slots, current, 0, height, nearScale) else plainTarget(slots, progress, 0, height)
     }
 }
 
@@ -133,25 +124,21 @@ private fun PaneLines(
     text: PaneText,
     duration: Int?,
     position: () -> Double,
-    controls: LyricsControls,
+    controlsShown: State<Boolean>,
     arrangement: LyricsArrangement,
     modifier: Modifier,
 ) {
     val sizes = if (arrangement == LyricsArrangement.UnderControls) underSizes else besideSizes
-    val state = remember { PaneState(lyricsShown(arrangement.hidesWithControls, Snapshot.withoutReadObservation { controls.shown.value })) }
+    val state = remember { PaneState(lyricsAlpha(arrangement, Snapshot.withoutReadObservation { controlsShown.value })) }
     val motion = LocalEffects.current.motion
     val density = LocalDensity.current
     val gap = with(density) { sizes.gap.roundToPx() }
-    val controlsGap = with(density) { CasaSpace.medium.roundToPx() }
     val nearAlpha = lyricNearAlpha()
     val timed = text.timed
     FollowPosition(state, timed, duration, position)
-    LaunchedEffect(state, motion, arrangement) {
+    LaunchedEffect(state, motion) {
         var placed: Slots? = null
-        snapshotFlow {
-            val top = controls.top.value.takeIf { controls.shown.value && !arrangement.hidesWithControls }
-            state.target(timed != null, sizes.nearScale, top, controlsGap)
-        }.filterNotNull().collectLatest { (slots, target) ->
+        snapshotFlow { state.target(timed != null, sizes.nearScale) }.filterNotNull().collectLatest { (slots, target) ->
             state.window = target.window
             if (motion && slots == placed) {
                 state.offset.animateTo(target.offset.toFloat(), tween(MOVE_MILLIS, easing = FastOutSlowInEasing))
@@ -162,8 +149,7 @@ private fun PaneLines(
         }
     }
     LaunchedEffect(state, motion, arrangement) {
-        snapshotFlow { lyricsShown(arrangement.hidesWithControls, controls.shown.value) }.collectLatest { shown ->
-            val wanted = if (shown) 1f else 0f
+        snapshotFlow { lyricsAlpha(arrangement, controlsShown.value) }.collectLatest { wanted ->
             if (motion) state.alpha.animateTo(wanted, tween(MOVE_MILLIS)) else state.alpha.snapTo(wanted)
         }
     }
@@ -181,10 +167,7 @@ private fun PaneLines(
     Box(
         modifier = modifier
             .clipToBounds()
-            .onPlaced { coordinates ->
-                state.height = coordinates.size.height
-                state.top = coordinates.positionInRoot().y
-            },
+            .onSizeChanged { state.height = it.height },
     ) {
         Layout(
             content = {
@@ -271,14 +254,14 @@ private val previewSynced = Lyrics.Synced(
 
 @Composable
 private fun LyricsPanePreview(lyrics: Lyrics, seconds: Double) = CasaThemePreview(Themes.vinyl) {
-    val controls = remember { LyricsControls(mutableStateOf(false), mutableStateOf(null)) }
+    val controlsShown = remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize()) {
         ThemedBackdrop(browsing = false)
         LyricsPane(
             lyrics = lyrics,
             position = { seconds },
             duration = 60,
-            controls = controls,
+            controlsShown = controlsShown,
             arrangement = LyricsArrangement.BesideControls,
             modifier = Modifier.align(Alignment.CenterEnd).width(360.dp).fillMaxSize().padding(vertical = CasaSpace.edgeVertical),
         )

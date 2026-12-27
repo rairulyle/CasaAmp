@@ -89,8 +89,20 @@ internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int, canGrou
         put("power_control", "none")
         put("volume_control", "native")
         put("mute_control", "native")
-        putJsonArray("output_protocols") {}
-        put("active_output_protocol", JsonNull)
+        putJsonArray("output_protocols") {
+            player.protocol?.let { name ->
+                addJsonObject {
+                    put("output_protocol_id", protocolId(player))
+                    put("name", name)
+                    put("protocol_domain", name.lowercase())
+                    put("is_native", false)
+                    put("priority", 10)
+                    put("available", true)
+                    put("derived_from", JsonNull)
+                }
+            }
+        }
+        put("active_output_protocol", if (active && player.protocol != null) JsonPrimitive(protocolId(player)) else JsonNull)
         put("needs_setup", false)
         put("setup_reason", JsonNull)
         put("has_setup_flow", false)
@@ -99,6 +111,8 @@ internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int, canGrou
         put("active_source_audio", JsonNull)
     }
 }
+
+private fun protocolId(player: Speaker) = "${player.playerId}-protocol"
 
 /* A timer for the end of the track has a time only while the track plays. */
 internal fun sleepExpiry(player: Speaker, queue: Queue): JsonPrimitive {

@@ -109,7 +109,9 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
         backOnPickerWith = leaving
         progress.value = Ui(switchingTo = accountId)
         viewModelScope.launch {
-            val result = session.use(accountId)
+            val result = session.use(accountId) { error, returningTo ->
+                progress.value = Ui(switchingTo = returningTo, failure = Failure(accountId, error))
+            }
             progress.value = Ui(failure = (result as? SignInResult.Failed)?.let { Failure(accountId, it.error) })
         }
     }

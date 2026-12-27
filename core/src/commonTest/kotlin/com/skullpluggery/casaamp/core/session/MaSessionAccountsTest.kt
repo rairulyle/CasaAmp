@@ -234,6 +234,70 @@ class MaSessionAccountsTest {
         assertEquals(SignInResult.Success, session.use(dev.id))
     }
 
+    /* The connection goes just as the new account is accepted, so the switch waits for the next one. */
+    private fun TestScope.adoptedWithoutAConnection(session: MaSession) = async { session.use(guest.id) }.also {
+        server.on("auth") {
+            backgroundScope.launch {
+                server.refuse = true
+                server.drop()
+            }
+            Reply.Ok(buildJsonObject { put("authenticated", true) })
+        }
+        runCurrent()
+        assertEquals(guest.id, session.accountId)
+        assertIs<SessionState.Connecting>(session.state.value)
+    }
+
+    @Test fun aSwitchCancelledAfterTheNewAccountWasAcceptedStaysWithIt() = runTest {
+        val session = started(dev, guest)
+        val switch = adoptedWithoutAConnection(session)
+        switch.cancel(); runCurrent()
+        assertEquals(guest.id, session.accountId)
+        server.refuse = false
+        server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        advanceTimeBy(60_000)
+        assertEquals("guest", session.ready.username)
+        assertEquals("tok-guest", tokensAt(URL_WS).last())
+    }
+
+    @Test fun aSignOutAfterTheNewAccountWasAcceptedSignsNobodyBackIn() = runTest {
+        val session = started(dev, guest)
+        val switch = adoptedWithoutAConnection(session)
+        server.refuse = false
+        server.on("auth") { Reply.Ok(buildJsonObject { put("authenticated", true) }) }
+        session.signOut()
+        assertIs<SignInResult.Failed>(switch.await())
+        advanceTimeBy(60_000)
+        assertIs<SessionState.SignedOut>(session.state.value)
+    }
+
+    @Test fun serversThatDoNotAnswerHoldASwitchForTenSecondsEach() = runTest {
+        val session = started(dev, away)
+        server.on("auth") { Reply.Silent }
+        val start = currentTime
+        val told = mutableListOf<Pair<SignInError, Long>>()
+        assertEquals(SignInResult.Failed(SignInError.UNREACHABLE), session.use(away.id) { error, returningTo ->
+            assertEquals(dev.id, returningTo)
+            told += error to currentTime - start
+        })
+        assertEquals(listOf(SignInError.UNREACHABLE to 10_000L), told)
+        assertEquals(20_000, currentTime - start)
+        assertIs<SessionState.SignedOut>(session.state.value)
+    }
+
+    @Test fun anAccountThatWasReconnectingGoesOnReconnecting() = runTest {
+        val session = started(dev, away)
+        server.refusedUrls += listOf(URL_WS, OTHER_WS)
+        server.drop(); runCurrent()
+        assertIs<SessionState.Connecting>(session.state.value)
+        assertEquals(SignInResult.Failed(SignInError.UNREACHABLE), session.use(away.id))
+        assertIs<SessionState.Connecting>(session.state.value)
+        server.refusedUrls.clear()
+        advanceTimeBy(60_000)
+        assertEquals("dev", session.ready.username)
+        assertEquals(setOf("tok-dev"), tokensAt(URL_WS).toSet())
+    }
+
     @Test fun anAccountRemovedDuringAFailingSwitchIsNotReturnedTo() = runTest {
         val session = started(dev, away)
         server.refusedUrls += OTHER_WS

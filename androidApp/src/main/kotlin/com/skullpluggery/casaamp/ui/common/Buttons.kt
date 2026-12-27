@@ -104,7 +104,8 @@ fun CasaPill(
                 color = textColor ?: Color.Unspecified,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                /* A weight takes nothing in a row that scrolls sideways, where the text would vanish. */
+                modifier = if (endIcon == null) Modifier else Modifier.weight(1f, fill = false),
             )
             endIcon?.let { Icon(imageVector = it, contentDescription = null, modifier = Modifier.size(pillIconSize)) }
         }

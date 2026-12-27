@@ -35,10 +35,13 @@ data class HeroDetails(val kind: MediaType?, val parts: List<String>)
 data class Hero(
     val name: String,
     val details: HeroDetails,
-    val largeArt: String,
-    val smallArt: String,
+    val largeArt: String?,
+    val smallArt: String?,
     val quality: QualityLine? = null,
 )
+
+/* The picture is drawn from the large image and the colours come from the small one, so a hero has both or neither. */
+private fun Hero.withoutArt() = copy(largeArt = null, smallArt = null)
 
 internal fun heroDetails(item: MediaItem): HeroDetails {
     val artists = item.artistNames.takeIf { it.isNotEmpty() }
@@ -56,9 +59,12 @@ fun playlistArtOf(tracks: List<MediaItem>): MediaImage? = tracks.firstNotNullOfO
 
 fun NowPlaying.hero(): Hero? {
     if (title.isEmpty()) return null
-    val large = artUrl(ArtSize.S1024) ?: return null
-    val small = artUrl(ArtSize.S80) ?: return null
-    return Hero(name = title, details = HeroDetails(null, listOfNotNull(subtitle.takeIf { it.isNotEmpty() })), largeArt = large, smallArt = small)
+    return Hero(
+        name = title,
+        details = HeroDetails(null, listOfNotNull(subtitle.takeIf { it.isNotEmpty() })),
+        largeArt = artUrl(ArtSize.S1024),
+        smallArt = artUrl(ArtSize.S80),
+    )
 }
 
 val heroScreens = setOf<NavKey>(Destination.Home, Destination.Library)
@@ -73,9 +79,10 @@ fun artworkInView(top: NavKey?, colours: String?, playing: String?): String? =
    of an item's page from the item. Nothing happens until focus has rested on a card for HERO_SETTLE, so moving along
    a shelf loads nothing. `target` is the hero to load; `shown` follows it once both its image and its palette are
    ready (or COLOURS_WAIT after the image), so its name, its colours and its picture change together, and the previous
-   hero stays until then (and stays if the image never loads). With no card under focus the hero is the playing track,
-   or nothing. While no hero screen is on top no large image is loaded: `colours` follows the palette alone, and
-   `shown` is kept only as long as it is still the target, so coming back never shows an old hero. */
+   hero stays until then. An item without a picture, or whose picture fails, shows its name at once, in the playing
+   track's colours. With no card under focus the hero is the playing track, or nothing. While no hero screen is on
+   top no large image is loaded: `colours` follows the palette alone, and `shown` is kept only as long as it is still
+   the target, so coming back never shows an old hero. */
 class FocusedItem(
     private val scope: CoroutineScope,
     private val artUrl: (MediaImage, ArtSize) -> String?,
@@ -170,6 +177,11 @@ class FocusedItem(
         advance()
     }
 
+    /* The image at `url` could not be loaded. */
+    fun failed(url: String) {
+        _target.value?.takeIf { it.largeArt == url }?.let { show(it.withoutArt()) }
+    }
+
     /* The palette and backdrop of the small artwork at `url` are ready to draw. */
     fun coloursReady(url: String) {
         coloursLoaded = url
@@ -177,7 +189,7 @@ class FocusedItem(
     }
 
     private fun advance() {
-        val hero = _target.value ?: return
+        val hero = _target.value?.takeIf { it.largeArt != null } ?: return
         val coloured = coloursLoaded == hero.smallArt
         if (coloured && !_heroOnTop.value) _colours.value = hero.smallArt
         if (imageLoaded != hero.largeArt) return
@@ -215,8 +227,6 @@ class FocusedItem(
         show(null)
     }
 
-    /* A card without artwork keeps the previous hero, which goes on following the playing track if it did. A page
-       without any only gives up its colours, for the playing track's. */
     private fun settle(after: Duration = HERO_SETTLE) {
         settling?.cancel()
         settling = scope.launch {
@@ -224,9 +234,8 @@ class FocusedItem(
             val open = page?.item
             val item = open ?: focusedItem
             val hero = item?.let { heroOf(it, withQuality = open != null || !focusShowsQuality) }
-            followsPlaying = hero == null && (followsPlaying || (open == null && (item == null || _target.value == null)))
-            if (followsPlaying) show(playingHero) else hero?.let(::show)
-            if (open != null && hero == null) _colours.value = null
+            followsPlaying = item == null
+            show(hero ?: playingHero)
         }
     }
 
@@ -237,8 +246,8 @@ class FocusedItem(
            album share theirs, so the next of them has nothing left to load. */
         if (hero?.largeArt != _target.value?.largeArt) imageLoaded = _shown.value?.largeArt
         _target.value = hero
-        if (hero == null) {
-            _shown.value = null
+        if (hero?.largeArt == null) {
+            _shown.value = hero.takeIf { _heroOnTop.value || it == _shown.value }
             _colours.value = null
             imageLoaded = null
         } else {
@@ -247,16 +256,13 @@ class FocusedItem(
         }
     }
 
-    private suspend fun heroOf(item: MediaItem, withQuality: Boolean): Hero? {
+    private suspend fun heroOf(item: MediaItem, withQuality: Boolean): Hero {
         val art = item.art ?: if (item.mediaType == MediaType.PLAYLIST) playlistFallback(item) else null
-        art ?: return null
-        val large = artUrl(art, ArtSize.S1024) ?: return null
-        val small = artUrl(art, ArtSize.S80) ?: return null
         return Hero(
             name = item.name,
             details = heroDetails(item),
-            largeArt = large,
-            smallArt = small,
+            largeArt = art?.let { artUrl(it, ArtSize.S1024) },
+            smallArt = art?.let { artUrl(it, ArtSize.S80) },
             quality = if (withQuality) quality(item) else null,
         )
     }

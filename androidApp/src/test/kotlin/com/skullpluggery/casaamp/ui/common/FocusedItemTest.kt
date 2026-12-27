@@ -61,8 +61,8 @@ class FocusedItemTest {
 
     private fun FocusedItem.shownAfterReady(): Hero? {
         target.value?.let {
-            ready(it.largeArt)
-            coloursReady(it.smallArt)
+            ready(it.largeArt!!)
+            coloursReady(it.smallArt!!)
         }
         return shown.value
     }
@@ -143,13 +143,35 @@ class FocusedItemTest {
         assertNull(hero.shown.value)
     }
 
-    @Test fun aCardWithoutArtworkKeepsThePreviousHero() = runTest {
+    @Test fun aCardWithoutArtworkShowsItsNameAtOnceInThePlayingTracksColours() = runTest {
         val hero = holder()
         hero.focused(item(MediaType.ALBUM, "A"))
         settle()
-        hero.focused(item(MediaType.ARTIST, "No Face", art = null))
+        hero.shownAfterReady()
+        hero.focused(item(MediaType.ALBUM, "Bare", art = null, artists = "The Example Band", year = 1984))
         settle()
-        assertEquals("A", hero.target.value?.name)
+        assertEquals(Hero("Bare", HeroDetails(MediaType.ALBUM, listOf("The Example Band", "1984")), largeArt = null, smallArt = null), hero.shown.value)
+        assertNull(hero.colours.value)
+        hero.focused(item(MediaType.ALBUM, "B"))
+        settle()
+        assertEquals("Bare", hero.shown.value?.name)
+        assertEquals("B", hero.shownAfterReady()?.name)
+        assertEquals("B@80", hero.colours.value)
+    }
+
+    @Test fun aHeroWhosePictureFailsShowsItsNameWithoutOne() = runTest {
+        val hero = holder()
+        hero.focused(item(MediaType.ALBUM, "A"))
+        settle()
+        hero.shownAfterReady()
+        hero.focused(item(MediaType.ALBUM, "B"))
+        settle()
+        hero.failed("elsewhere@1024")
+        assertEquals("A", hero.shown.value?.name)
+        hero.failed("B@1024")
+        assertEquals("B", hero.shown.value?.name)
+        assertNull(hero.shown.value?.largeArt)
+        assertNull(hero.colours.value)
     }
 
     @Test fun detailsLineUsesOnlyFieldsPresent() {
@@ -210,17 +232,15 @@ class FocusedItemTest {
         assertEquals("A", hero.target.value?.name)
     }
 
-    @Test fun aPlaylistWithNoArtworkAnywhereKeepsThePreviousHero() = runTest {
+    @Test fun aPlaylistWithNoArtworkAnywhereStillShowsItsName() = runTest {
         val hero = holder()
-        hero.focused(item(MediaType.ALBUM, "A"))
-        settle()
         hero.focused(item(MediaType.PLAYLIST, "Bare", art = null))
         settle()
-        assertEquals("A", hero.target.value?.name)
+        assertEquals("Bare", hero.shown.value?.name)
         firstTrackArt = { error("the server failed") }
         hero.focused(item(MediaType.PLAYLIST, "Broken", art = null))
         settle()
-        assertEquals("A", hero.target.value?.name)
+        assertEquals("Broken", hero.shown.value?.name)
     }
 
     @Test fun theThemeFollowsTheItemInViewWhereThereIsOneElseThePlayingTrack() {
@@ -432,40 +452,28 @@ class FocusedItemTest {
         assertEquals("A", hero.target.value?.name)
     }
 
-    @Test fun aPageWithoutArtworkGivesUpOnlyItsColours() = runTest {
+    @Test fun aPageWithoutArtworkTakesThePlayingTracksColours() = runTest {
         val hero = holder()
-        hero.focused(item(MediaType.ALBUM, "A"))
-        settle()
-        hero.shownAfterReady()
-        val bare = item(MediaType.ARTIST, "No Face", art = null)
-        hero.focused(bare)
-        settle()
         hero.setHeroOnTop(false)
+        hero.opened(item(MediaType.ALBUM, "A"))
+        runCurrent()
+        hero.coloursReady("A@80")
+        val bare = item(MediaType.ARTIST, "No Face", art = null)
         hero.opened(bare)
         runCurrent()
         assertNull(hero.colours.value)
         hero.closed(bare.uri)
         hero.setHeroOnTop(true)
-        settle()
-        assertEquals("A", hero.shown.value?.name)
-        assertEquals("A@80", hero.colours.value)
+        assertNull(hero.shown.value)
     }
 
-    @Test fun aCardWithoutArtworkLeavesThePlayingTrackFollowed() = runTest {
+    @Test fun aTrackChangeDoesNotReplaceTheHeroOfACardWithoutArtwork() = runTest {
         val hero = holder()
         hero.playing(playingHero)
-        hero.shownAfterReady()
-        val bare = item(MediaType.ARTIST, "No Face", art = null)
-        hero.focused(bare)
+        hero.focused(item(MediaType.ARTIST, "No Face", art = null))
         settle()
         hero.playing(playingHero.copy(name = "Next"))
-        assertEquals("Next", hero.target.value?.name)
-        hero.opened(bare)
-        runCurrent()
-        hero.playing(playingHero.copy(name = "Third"))
-        hero.closed(bare.uri)
-        settle()
-        assertEquals("Third", hero.target.value?.name)
+        assertEquals("No Face", hero.shown.value?.name)
     }
 
     @Test fun aPlaylistPageAsksForItsFallbackOnce() = runTest {
@@ -546,7 +554,7 @@ class FocusedItemTest {
         val mix = item(MediaType.PLAYLIST, "Mix", art = null)
         hero.focused(mix)
         settle()
-        assertNull(hero.target.value)
+        assertNull(hero.target.value?.largeArt)
         fails = false
         hero.focused(item(MediaType.ALBUM, "A"))
         settle()

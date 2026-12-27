@@ -29,6 +29,7 @@ enum class MediaType {
     @SerialName("track") TRACK,
     @SerialName("playlist") PLAYLIST,
     @SerialName("radio") RADIO,
+    @SerialName("genre") GENRE,
     @SerialName("folder") FOLDER,
     @SerialName("unknown") UNKNOWN,
 }

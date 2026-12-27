@@ -63,11 +63,13 @@
     <string name="library_tab_playlists">Playlists</string>
     <string name="library_tab_tracks">Tracks</string>
     <string name="library_tab_radio">Radio</string>
+    <string name="library_tab_genres">Genres</string>
     <string name="library_empty_artists">No artists in your library.</string>
     <string name="library_empty_albums">No albums in your library.</string>
     <string name="library_empty_playlists">No playlists in your library.</string>
     <string name="library_empty_tracks">No tracks in your library.</string>
     <string name="library_empty_radio">No radio stations in your library.</string>
+    <string name="library_empty_genres">No genres in your library.</string>
     <string name="library_failed">Couldn\'t load your library.</string>
     <string name="library_not_allowed">This account can\'t change the library.</string>
     <string name="library_liked_only">Liked only</string>
@@ -119,6 +121,8 @@
     <string name="item_albums">Albums</string>
     <string name="item_eps">EPs</string>
     <string name="item_singles">Singles</string>
+    <string name="item_kind_genre">Genre</string>
+    <string name="item_genre_empty">Nothing in your library has this genre.</string>
     <string name="item_appears_on">Appears on</string>
     <string name="item_similar_artists">Similar artists</string>
     <string name="item_popular">Popular</string>

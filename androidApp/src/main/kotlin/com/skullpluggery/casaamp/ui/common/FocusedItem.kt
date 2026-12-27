@@ -49,7 +49,7 @@ internal fun heroDetails(item: MediaItem): HeroDetails {
         MediaType.ALBUM -> HeroDetails(MediaType.ALBUM, listOfNotNull(artists, item.year?.toString()))
         MediaType.TRACK -> HeroDetails(MediaType.TRACK, listOfNotNull(artists, item.album?.name?.takeIf { it.isNotEmpty() }))
         MediaType.PLAYLIST -> HeroDetails(MediaType.PLAYLIST, listOfNotNull(item.owner.takeIf { it.isNotEmpty() }))
-        MediaType.ARTIST, MediaType.RADIO -> HeroDetails(item.mediaType, emptyList())
+        MediaType.ARTIST, MediaType.RADIO, MediaType.GENRE -> HeroDetails(item.mediaType, emptyList())
         MediaType.FOLDER, MediaType.UNKNOWN -> HeroDetails(null, emptyList())
     }
 }

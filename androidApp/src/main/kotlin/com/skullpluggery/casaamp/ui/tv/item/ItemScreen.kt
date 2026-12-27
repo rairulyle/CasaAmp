@@ -42,6 +42,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
+import com.skullpluggery.casaamp.core.library.GenreShelf
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.ReleaseSection
 import com.skullpluggery.casaamp.core.library.SortChoice
@@ -120,6 +121,7 @@ private const val TRACKS_TITLE_KEY = "tracks-title"
 private const val TRACKS_STATE_KEY = "tracks-state"
 private const val APPEARS_ON_KEY = "appears-on"
 private const val SIMILAR_KEY = "similar"
+private const val GENRE_STATE_KEY = "genre-state"
 
 private fun trackKey(index: Int) = "track:$index"
 
@@ -130,6 +132,15 @@ private fun titleOf(kind: ReleaseKind): Int = when (kind) {
     ReleaseKind.ALBUM -> R.string.item_albums
     ReleaseKind.EP -> R.string.item_eps
     ReleaseKind.SINGLE -> R.string.item_singles
+}
+
+@StringRes
+private fun titleOf(type: MediaType): Int = when (type) {
+    MediaType.ARTIST -> R.string.library_tab_artists
+    MediaType.ALBUM -> R.string.library_tab_albums
+    MediaType.PLAYLIST -> R.string.library_tab_playlists
+    MediaType.RADIO -> R.string.library_tab_radio
+    else -> R.string.library_tab_tracks
 }
 
 @StringRes
@@ -191,6 +202,7 @@ fun ItemScreen(
     tracksSort: SortChoice? = null,
     guestOn: List<MediaItem> = emptyList(),
     similar: List<MediaItem> = emptyList(),
+    genre: Loadable<List<GenreShelf>>? = null,
 ) {
     val memory = rememberFocusMemory()
     val playFocus = remember { FocusRequester() }
@@ -221,6 +233,22 @@ fun ItemScreen(
 
     /* The same artwork the hero shows for such a playlist. */
     val art = header.art ?: (tracks as? Loadable.Ready)?.value?.takeIf { header.mediaType == MediaType.PLAYLIST }?.let(::playlistArtOf)
+
+    val plainShelf: LazyListScope.(String, Int, List<MediaItem>) -> Unit = { key, title, items ->
+        item(key = key, contentType = "shelf") {
+            MediaShelf(
+                title = stringResource(title),
+                items = items,
+                baseUrl = baseUrl,
+                onItem = {
+                    memory.opened(key)
+                    actions.openPage(it)
+                },
+                modifier = Modifier.padding(top = CasaSpace.medium),
+                rowModifier = remembered(key),
+            )
+        }
+    }
 
     ReportScroll(state)
     AlignedScrolling(state) { endRoom ->
@@ -277,20 +305,21 @@ fun ItemScreen(
                 listOf(Triple(APPEARS_ON_KEY, R.string.item_appears_on, guestOn), Triple(SIMILAR_KEY, R.string.item_similar_artists, similar))
                     .filter { (_, _, items) -> items.isNotEmpty() }
                     .forEach { (key, title, items) ->
-                        item(key = key, contentType = "shelf") {
-                            MediaShelf(
-                                title = stringResource(title),
-                                items = items,
-                                baseUrl = baseUrl,
-                                onItem = {
-                                    memory.opened(key)
-                                    actions.openPage(it)
-                                },
-                                modifier = Modifier.padding(top = CasaSpace.medium),
-                                rowModifier = remembered(key),
-                            )
-                        }
+                        plainShelf(key, title, items)
                     }
+            }
+            when (genre) {
+                null -> Unit
+                Loadable.Loading -> item(key = GENRE_STATE_KEY, contentType = "skeleton-shelf") { SkeletonShelf(title = null) }
+                Loadable.Failed -> item(key = GENRE_STATE_KEY, contentType = "failed") {
+                    SectionMessage(stringResource(R.string.item_failed), onRetry = retry, modifier = remembered(GENRE_STATE_KEY).then(inFrame))
+                }
+                is Loadable.Ready -> {
+                    if (genre.value.isEmpty()) {
+                        item(key = GENRE_STATE_KEY, contentType = "empty") { SectionMessage(stringResource(R.string.item_genre_empty), modifier = inFrame) }
+                    }
+                    genre.value.forEach { shelf -> plainShelf("genre:${shelf.type}", titleOf(shelf.type), shelf.items) }
+                }
             }
         }
     }
@@ -358,7 +387,7 @@ private fun LazyListScope.tracksSection(
             SectionMessage(stringResource(R.string.item_failed), onRetry = onRetry, modifier = rowModifier(TRACKS_STATE_KEY).then(inFrame))
         }
         is Loadable.Ready -> {
-            if (tracks.value.isEmpty() && header.mediaType != MediaType.ARTIST) {
+            if (tracks.value.isEmpty() && header.mediaType != MediaType.ARTIST && header.mediaType != MediaType.GENRE) {
                 item(key = TRACKS_STATE_KEY, contentType = "empty") { SectionMessage(stringResource(R.string.item_no_tracks), modifier = inFrame) }
             }
             val numbered = header.mediaType == MediaType.ALBUM
@@ -395,6 +424,7 @@ private fun Header(
 ) {
     val kind = when (header.mediaType) {
         MediaType.ARTIST -> R.string.item_kind_artist
+        MediaType.GENRE -> R.string.item_kind_genre
         MediaType.PLAYLIST -> R.string.item_kind_playlist
         else -> albumKindOf(header.albumType)
     }
@@ -406,11 +436,14 @@ private fun Header(
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
         verticalAlignment = Alignment.Bottom,
     ) {
-        Artwork(
-            url = artUrl,
-            modifier = Modifier.size(headerArtSize),
-            shape = if (header.mediaType == MediaType.ARTIST) CircleShape else CasaTheme.shapes.art,
-        )
+        /* Few genres have a picture. */
+        if (header.mediaType != MediaType.GENRE || artUrl != null) {
+            Artwork(
+                url = artUrl,
+                modifier = Modifier.size(headerArtSize),
+                shape = if (header.mediaType == MediaType.ARTIST) CircleShape else CasaTheme.shapes.art,
+            )
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(text = stringResource(kind).uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary)
             Spacer(modifier = Modifier.height(CasaSpace.small))
@@ -516,10 +549,11 @@ private fun ItemPreview(
     tracksKind: ArtistTracksKind? = null,
     guestOn: List<MediaItem> = emptyList(),
     similar: List<MediaItem> = emptyList(),
+    genre: Loadable<List<GenreShelf>>? = null,
 ) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            ItemScreen(header = header, tracks = tracks, releases = releases, baseUrl = "", actions = previewActions, tracksKind = tracksKind, tracksSort = tracksKind?.let { SortChoice(it.sorts, it.sorts.default) }, guestOn = guestOn, similar = similar)
+            ItemScreen(header = header, tracks = tracks, releases = releases, baseUrl = "", actions = previewActions, tracksKind = tracksKind, tracksSort = tracksKind?.let { SortChoice(it.sorts, it.sorts.default) }, guestOn = guestOn, similar = similar, genre = genre)
         }
     }
 }
@@ -555,6 +589,14 @@ private fun ItemArtistShelvesPreview() = ItemPreview(
     Loadable.Ready(emptyList()),
     guestOn = previewShelfItems.filter { it.mediaType == MediaType.ALBUM },
     similar = listOf("The Lanterns", "Harbour Choir", "The Extraordinarily Patient Lighthouse Keepers of Wenmouth").map { previewItem(MediaType.ARTIST, it) },
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ItemGenrePreview() = ItemPreview(
+    previewItem(MediaType.GENRE, "Harbour jazz"),
+    Loadable.Ready(emptyList()),
+    genre = Loadable.Ready(previewShelfItems.groupBy { it.mediaType }.map { (type, items) -> GenreShelf(type, items) }),
 )
 
 @Preview(device = "id:tv_1080p")

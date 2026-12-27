@@ -553,7 +553,7 @@ private fun HomeRoute(playback: PlaybackViewModel, onNavigate: (Destination) -> 
 private fun openOrPlay(item: MediaItem, playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
     when (item.mediaType) {
         MediaType.TRACK, MediaType.RADIO -> playback.playMedia(listOf(item.uri), defaultPlayOption(item.mediaType))
-        MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST ->
+        MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.GENRE ->
             onNavigate(Destination.Item(item.mediaType, item.itemId, item.provider, item.name, item.uri, item.art?.proxyId))
         MediaType.FOLDER, MediaType.UNKNOWN -> Unit
     }
@@ -627,6 +627,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val tracksKind by viewModel.tracksKind.collectAsStateWithLifecycle()
     val guestOn by viewModel.guestOn.collectAsStateWithLifecycle()
     val similar by viewModel.similar.collectAsStateWithLifecycle()
+    val genre by viewModel.genre.collectAsStateWithLifecycle()
     val trackActions = rememberTrackActions(playback, onNavigate, page = header)
     val uri = destination.uri
     val actions = remember(playback, viewModel, trackActions) {
@@ -660,6 +661,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
         tracksSort = tracksSort,
         guestOn = guestOn,
         similar = similar,
+        genre = genre,
     )
 }
 

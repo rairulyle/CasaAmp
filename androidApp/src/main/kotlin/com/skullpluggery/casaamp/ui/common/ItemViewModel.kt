@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.ArtistTracks
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
+import com.skullpluggery.casaamp.core.library.GenreShelf
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.ReleaseSection
@@ -59,6 +60,7 @@ class ItemViewModel(
     private val playlistTracks: Children,
     private val appearsOn: Children,
     private val similarArtists: Children,
+    private val genreShelves: suspend (itemId: String, provider: String) -> List<GenreShelf>,
     private val listsArtistAlbums: (String) -> Boolean,
     choices: Flow<AccountChoices>,
     private val storeOrder: (SortSection, SortOrder) -> Unit,
@@ -80,6 +82,7 @@ class ItemViewModel(
         playlistTracks = library::playlistTracks,
         appearsOn = library::appearsOn,
         similarArtists = library::similarArtists,
+        genreShelves = library::genreShelves,
         listsArtistAlbums = { providers.names.value.listsArtistAlbums(it) },
         choices = preferences.choices(accountId),
         storeOrder = { section, order -> preferences.update(accountId) { it.withSort(section, order) } },
@@ -141,6 +144,11 @@ class ItemViewModel(
 
     val similar: StateFlow<List<MediaItem>> = _similarArtists.map { it.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val _genre = MutableStateFlow<Loadable<List<GenreShelf>>?>(null)
+
+    /** Null on the page of anything else. */
+    val genre: StateFlow<Loadable<List<GenreShelf>>?> = _genre.asStateFlow()
+
     private val loadTracks: Children? = when (destination.mediaType) {
         MediaType.ALBUM -> albumTracks
         MediaType.ARTIST -> { itemId, provider ->
@@ -162,6 +170,7 @@ class ItemViewModel(
             loadAlbums()
             loadExtras()
         }
+        if (destination.mediaType == MediaType.GENRE) loadGenre()
         viewModelScope.launch { sessionState.newConnections().collect { retry() } }
     }
 
@@ -172,6 +181,14 @@ class ItemViewModel(
         if (_tracks.value == Loadable.Failed) loadTracks?.let { loadInto(_tracks, it) }
         if (_albums.value == Loadable.Failed) loadAlbums()
         if (isArtist) loadExtras()
+        if (_genre.value == Loadable.Failed) loadGenre()
+    }
+
+    private fun loadGenre() {
+        _genre.value = Loadable.Loading
+        viewModelScope.launch {
+            _genre.value = attempt { genreShelves(destination.itemId, destination.provider) }?.let { Loadable.Ready(it) } ?: Loadable.Failed
+        }
     }
 
     /* After everything else on the page: the server may have to ask music services. The header is the library's own

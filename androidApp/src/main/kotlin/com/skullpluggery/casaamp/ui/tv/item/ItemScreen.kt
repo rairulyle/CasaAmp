@@ -29,11 +29,8 @@ import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -189,17 +186,12 @@ fun ItemScreen(
     val restoreKey = memory.savedKey { it != HEADER_KEY && (it != ARTIST_KEY || header.artistPage != null) }
     val remembered = { key: String -> memory.child(key, restoreKey) }
     val isArtist = header.mediaType == MediaType.ARTIST
-    var openSort by remember { mutableStateOf<SortSection?>(null) }
     /* Its focus group spans the rest of the title row: focus search weighs a candidate's distance from the middle, and
-       a narrow pill lost to the full-width cards below it on Down from a track row. */
-    val sortControl: @Composable (SortChoice) -> Unit = { sort ->
-        SortControl(
-            sort = sort,
-            onChoose = { actions.sort(sort.section, it) },
-            open = openSort == sort.section,
-            onOpenChange = { open -> if (open) openSort = sort.section else if (openSort == sort.section) openSort = null },
-            modifier = Modifier.fillMaxWidth(),
-        )
+       a narrow chip lost to the full-width cards below it on Down from a track row. */
+    val sortControl: @Composable (SortChoice, Modifier) -> Unit = { sort, modifier ->
+        Box(modifier = modifier.fillMaxWidth().focusGroup(), contentAlignment = Alignment.CenterEnd) {
+            SortControl(sort = sort, onChoose = { actions.sort(sort.section, it) })
+        }
     }
     val scope = rememberCoroutineScope()
     val retry = {
@@ -241,7 +233,7 @@ fun ItemScreen(
             }
             artistTracksTitleOf(tracksKind, tracks)?.takeIf { isArtist }?.let { title ->
                 item(key = TRACKS_TITLE_KEY, contentType = TRACKS_TITLE_KEY) {
-                    SectionTitle(stringResource(title), action = tracksSort?.let { { sortControl(it) } })
+                    SectionTitle(stringResource(title), action = tracksSort?.let { { sortControl(it, Modifier) } })
                 }
             }
             tracksSection(
@@ -277,7 +269,7 @@ private fun LazyListScope.releasesSections(
     releases: Loadable<List<ReleaseSection>>,
     baseUrl: String,
     onAlbum: (ReleaseKind, MediaItem) -> Unit,
-    sortControl: @Composable (SortChoice) -> Unit,
+    sortControl: @Composable (SortChoice, Modifier) -> Unit,
     onRetry: () -> Unit,
     sectionModifier: (String) -> Modifier,
 ) {
@@ -304,7 +296,7 @@ private fun LazyListScope.releasesSections(
                     secondLine = { release -> releaseCardLine(release, resources::getString) },
                     source = { release -> releaseSourceOf(release, providers) },
                     order = section.sort.order.key,
-                    titleAction = { sortControl(section.sort) },
+                    titleAction = { sortControl(section.sort, inFrame.padding(end = CasaSpace.control)) },
                     modifier = Modifier.padding(top = CasaSpace.medium),
                     /* The page's memory restores into the cards, never the sort control above them. */
                     rowModifier = sectionModifier(key),

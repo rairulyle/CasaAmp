@@ -37,6 +37,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -135,6 +136,7 @@ fun LibraryScreen(
     // Focus coming back to the screen (from the top bar or an item page) returns to the area it left.
     var lastArea by rememberSaveable { mutableStateOf(LibraryArea.Tabs) }
     val tabsFocus = remember { FocusRequester() }
+    val sortFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
     val tabStates = rememberSaveableStateHolder()
     val hero = LocalHero.current
@@ -150,9 +152,13 @@ fun LibraryScreen(
             selected = tab.kind,
             sort = SortChoice(tab.kind.sorts, tab.order),
             onSelect = onSelect,
-            onOpen = onOpen,
+            onOpen = {
+                onOpen(it)
+                contentFocus.tryRequestFocus()
+            },
             onSort = onSort,
             tabsFocus = tabsFocus,
+            sortFocus = sortFocus,
             modifier = Modifier.onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Tabs },
         )
         Box(
@@ -166,7 +172,7 @@ fun LibraryScreen(
                 .alpha(if (tab.reloading) RELOADING_ALPHA else 1f),
         ) {
             tabStates.SaveableStateProvider("${tab.kind}/${tab.load}") {
-                TabContent(tab, baseUrl, onLoadMore, onItem, trackActions, tabsFocus) {
+                TabContent(tab, baseUrl, onLoadMore, onItem, trackActions, tabsFocus, sortFocus) {
                     tabsFocus.tryRequestFocus()
                     onLoadMore()
                 }
@@ -175,9 +181,8 @@ fun LibraryScreen(
     }
 }
 
-/* The selected tab's order stands at the end of the row, and its choices open over the tabs. Focus selects a tab, so
-   going there along the row would select the last one on the way: OK on a tab, which has focus and so is already
-   selected, goes straight to its order. */
+/* The order of the tab that shows stands at the end of the row. Focus selects a tab, so going there along the row ends
+   on the last tab and its order; Up from the list (see `leadsUp`) reaches the order of any other. */
 @Composable
 private fun LibraryTabs(
     selected: LibraryKind,
@@ -186,16 +191,14 @@ private fun LibraryTabs(
     onOpen: (LibraryKind) -> Unit,
     onSort: (SortOrder) -> Unit,
     tabsFocus: FocusRequester,
+    sortFocus: FocusRequester,
     modifier: Modifier,
 ) {
     val selectedFocus = remember { FocusRequester() }
-    val sortFocus = remember { FocusRequester() }
-    var sortOpen by remember { mutableStateOf(false) }
     Box(modifier = modifier.fillMaxWidth().height(tabsHeight).padding(horizontal = CasaSpace.control)) {
         Row(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .alpha(if (sortOpen) 0f else 1f)
                 .focusRequester(tabsFocus)
                 .focusRestorer(selectedFocus)
                 .focusGroup(),
@@ -205,10 +208,7 @@ private fun LibraryTabs(
                 CasaPill(
                     text = stringResource(kind.label),
                     selected = kind == selected,
-                    onClick = {
-                        onOpen(kind)
-                        sortFocus.tryRequestFocus()
-                    },
+                    onClick = { onOpen(kind) },
                     modifier = Modifier
                         .onFocusChanged { if (it.isFocused) onSelect(kind) }
                         .then(if (kind == selected) Modifier.focusRequester(selectedFocus) else Modifier),
@@ -218,9 +218,7 @@ private fun LibraryTabs(
         SortControl(
             sort = sort,
             onChoose = onSort,
-            open = sortOpen,
-            onOpenChange = { sortOpen = it },
-            modifier = Modifier.align(Alignment.CenterEnd).focusRequester(sortFocus),
+            modifier = Modifier.align(Alignment.CenterEnd).focusRequester(sortFocus).focusGroup(),
         )
     }
 }
@@ -233,15 +231,16 @@ private fun TabContent(
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
     tabsFocus: FocusRequester,
+    sortFocus: FocusRequester,
     onRetryFirstPage: () -> Unit,
 ) {
     val page = tab.page
     when {
         page.items.isNotEmpty() ->
             if (tab.kind == LibraryKind.TRACKS) {
-                TrackList(page, baseUrl, onLoadMore, onItem, trackActions, tabsFocus)
+                TrackList(page, baseUrl, onLoadMore, onItem, trackActions, sortFocus)
             } else {
-                CardGrid(page, baseUrl, onLoadMore, onItem, tabsFocus)
+                CardGrid(page, baseUrl, onLoadMore, onItem, tabsFocus, sortFocus)
             }
         page.failed -> ScreenMessage(stringResource(R.string.library_failed)) {
             CasaPill(text = stringResource(R.string.action_retry), onClick = onRetryFirstPage)
@@ -311,12 +310,25 @@ private fun rememberPagedItems(
     return PagedItems(page, memory, restoreKey, lastItemFocus, onItem, onLoadMore)
 }
 
-/* While the content still scrolls the first row stands over the tabs, and a second quick Up would look past them. */
-private fun Modifier.leadsUpTo(tabs: FocusRequester, first: Boolean): Modifier = if (first) focusProperties { up = tabs } else this
+/* Up from the first row: to the tabs, or from its right half to the order above it. A track's row is as wide as the list
+   and leads to the order, with the tabs at its left. Set by hand: while the content still scrolls the first row stands
+   over the tabs, and a second quick Up would look past them. */
+private fun Modifier.leadsUp(to: FocusRequester?): Modifier = if (to != null) focusProperties { up = to } else this
+
+/* `up` is not asked of a group, which a track's row with its actions is. */
+private fun Modifier.groupLeadsUp(to: FocusRequester?): Modifier =
+    if (to != null) focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Up) to.tryRequestFocus() } } else this
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMore: () -> Unit, onItem: (MediaItem) -> Unit, tabsFocus: FocusRequester) {
+private fun CardGrid(
+    page: PagedList.State<MediaItem>,
+    baseUrl: String,
+    onLoadMore: () -> Unit,
+    onItem: (MediaItem) -> Unit,
+    tabsFocus: FocusRequester,
+    sortFocus: FocusRequester,
+) {
     val state = rememberLazyGridState()
     val paged = rememberPagedItems(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, onItem, onLoadMore)
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
@@ -344,7 +356,7 @@ private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMo
                     item = item,
                     artUrl = url,
                     onClick = { paged.open(item) },
-                    modifier = Modifier.fillMaxWidth().then(paged.item(item)).leadsUpTo(tabsFocus, first = index < COLUMNS),
+                    modifier = Modifier.fillMaxWidth().then(paged.item(item)).leadsUp(if (index < COLUMNS / 2) tabsFocus else sortFocus.takeIf { index < COLUMNS }),
                 )
             }
             if (paged.showsFooter) {
@@ -362,7 +374,7 @@ private fun TrackList(
     onLoadMore: () -> Unit,
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
-    tabsFocus: FocusRequester,
+    sortFocus: FocusRequester,
 ) {
     val state = rememberLazyListState()
     val paged = rememberPagedItems(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, onItem, onLoadMore)
@@ -390,7 +402,7 @@ private fun TrackList(
                     number = null,
                     onClick = { paged.open(track) },
                     actions = trackActions,
-                    modifier = paged.item(track).leadsUpTo(tabsFocus, first = index == 0),
+                    modifier = paged.item(track).groupLeadsUp(sortFocus.takeIf { index == 0 }),
                 )
             }
             if (paged.showsFooter) {

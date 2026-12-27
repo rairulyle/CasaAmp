@@ -70,6 +70,7 @@ fun CasaPill(
     textColor: Color? = null,
     icon: ImageVector? = null,
     iconTint: Color? = null,
+    endIcon: ImageVector? = null,
     selected: Boolean? = null,
     colors: ClickableSurfaceColors? = null,
 ) {
@@ -97,7 +98,15 @@ fun CasaPill(
                     modifier = Modifier.size(pillIconSize),
                 )
             }
-            Text(text = text, style = style, color = textColor ?: Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = text,
+                style = style,
+                color = textColor ?: Color.Unspecified,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            endIcon?.let { Icon(imageVector = it, contentDescription = null, modifier = Modifier.size(pillIconSize)) }
         }
     }
 }

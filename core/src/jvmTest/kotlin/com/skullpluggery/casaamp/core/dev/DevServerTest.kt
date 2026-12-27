@@ -25,6 +25,8 @@ import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.POPULAR_TRACK_LIMIT
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.library.ReleaseKind
+import com.skullpluggery.casaamp.core.library.albumPage
+import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.releaseSections
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
@@ -888,6 +890,19 @@ class DevServerTest {
         val own = library.artistTopTracks(other.itemId, other.provider)
         assertEquals(ArtistTracksKind.ARTIST, own.kind)
         assertTrue(own.tracks.isNotEmpty())
+    }
+
+    @Test
+    fun aTopTrackKnownOnlyToMusicBrainzPlaysButItsAlbumDoesNotOpen() = devTest {
+        signIn()
+        val track = library.artistTopTracks("3", "library").tracks.single { it.provider == "external" }
+        assertEquals("Rooms Above the Ferry Office", track.album?.name)
+        assertNull(track.albumPage)
+        assertEquals("3", track.artistPage?.itemId)
+        assertTrue(track.providerMappings.isEmpty())
+        selectSpeaker(DevWorld.KITCHEN)
+        assertTrue(speaker.playMedia(listOf(track.uri), PlayOption.PLAY))
+        assertNull(speaker.nowPlaying.awaitFirst { it?.title == track.name }?.albumPage)
     }
 
     @Test

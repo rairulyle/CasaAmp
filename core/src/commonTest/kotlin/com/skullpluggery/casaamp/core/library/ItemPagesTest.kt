@@ -37,6 +37,18 @@ class ItemPagesTest {
         assertNull(track.copy(album = album.copy(mediaType = MediaType.UNKNOWN)).albumPage)
     }
 
+    @Test fun aReferenceKnownOnlyByAnExternalIdDoesNotOpen() {
+        val external = track.copy(
+            itemId = "musicbrainz_recordingid:0b1f6c9e",
+            provider = "external",
+            artists = listOf(artist, guest.copy(itemId = "musicbrainz_artistid:7d2a", provider = "external")),
+            album = album.copy(itemId = "musicbrainz_albumid:3c4d", provider = "external"),
+        )
+        assertEquals(artist, external.artistPage)
+        assertNull(external.albumPage)
+        assertNull(external.copy(artists = external.artists.drop(1)).artistPage)
+    }
+
     @Test fun anItemIsTheSameUnderAnyOfItsIds() {
         val mapped = artist.copy(providerMappings = listOf(ProviderMapping(itemId = "sp-7", providerDomain = "spotify", providerInstance = "spotify--a")))
         assertTrue(mapped.isSameItemAs(artist))

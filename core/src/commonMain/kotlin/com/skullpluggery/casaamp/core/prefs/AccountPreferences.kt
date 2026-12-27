@@ -14,6 +14,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 
 private const val ACCOUNT_CHOICES_KEY = "account_choices"
+private const val RECENT_SEARCH_LIMIT = 8
 private const val DEVICE_ALBUM_SORT_KEY = "album_sort"
 
 /* What one account chose on this device. Only what differs from a default is kept. */
@@ -21,8 +22,13 @@ private const val DEVICE_ALBUM_SORT_KEY = "album_sort"
 data class AccountChoices(
     private val sorts: Map<String, String> = emptyMap(),
     val statsPeriod: String? = null,
+    val recentSearches: List<String> = emptyList(),
 ) {
     fun sort(section: SortSection): SortOrder = section.orderOf(sorts[section.key])
+
+    /* The latest first; the same words in other capitals are the same search. */
+    fun withSearch(query: String): AccountChoices =
+        copy(recentSearches = (listOf(query) + recentSearches.filterNot { it.equals(query, ignoreCase = true) }).take(RECENT_SEARCH_LIMIT))
 
     fun withSort(section: SortSection, order: SortOrder): AccountChoices =
         copy(sorts = if (order == section.default) sorts - section.key else sorts + (section.key to order.key))

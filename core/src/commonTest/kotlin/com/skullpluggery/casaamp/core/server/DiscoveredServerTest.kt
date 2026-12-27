@@ -75,6 +75,12 @@ class DiscoveredServerTest {
         assertEquals("Cafe\u0301 Z\u0336\u0336oe", server.name)
     }
 
+    @Test fun stackedMarksOutsideTheBasicPlaneAreCapped() {
+        val mark = "\uD834\uDD65"
+        val server = discoveredServerOf("192.0.2.20", 8095, announced + ("name" to "Z" + mark.repeat(20) + " \uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5"))!!
+        assertEquals("Z$mark$mark \uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5", server.name)
+    }
+
     @Test fun aBlankVersionIsNoVersion() {
         assertNull(discoveredServerOf("192.0.2.20", 8095, announced - "server_version")?.version)
         assertNull(discoveredServerOf("192.0.2.20", 8095, announced + ("server_version" to ""))?.version)

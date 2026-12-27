@@ -122,7 +122,7 @@ private fun Shelf(row: HomeRow, items: Loadable<List<MediaItem>>, baseUrl: Strin
 }
 
 private val previewRows = listOf("Recently played", "Recently added albums", "Random artists").map {
-    HomeRow(itemId = it, provider = "recommendations", name = it, subtitle = null, enabledByDefault = true)
+    HomeRow(itemId = it, provider = "recommendations", name = it, subtitle = null)
 }
 
 @Composable

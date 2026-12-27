@@ -66,14 +66,13 @@ class LibraryRepositoryTest {
 
     private fun array(vararg json: String) = maJson.parseToJsonElement(json.joinToString(",", "[", "]")).jsonArray
 
-    @Test fun homeRowsPutDefaultRowsFirst() = runTest {
+    @Test fun homeRowsLeaveOutRowsThatAreOffByDefault() = runTest {
         reply("music/recommendations", Fixtures.RECOMMENDATIONS)
         val rows = repository().homeRows()
         assertEquals(
             listOf(
-                HomeRow("recently_played", "recommendations", "Recently played", null, enabledByDefault = true),
-                HomeRow("made_for_you", "spotify--abc", "Made for you", "Mixes picked for you", enabledByDefault = true),
-                HomeRow("forgotten_albums", "recommendations", "Forgotten albums", null, enabledByDefault = false),
+                HomeRow("recently_played", "recommendations", "Recently played", null),
+                HomeRow("made_for_you", "spotify--abc", "Made for you", "Mixes picked for you"),
             ),
             rows,
         )
@@ -85,7 +84,7 @@ class LibraryRepositoryTest {
             "music/recommendations/items",
             "[${Fixtures.ALBUM_SUMMARY},${Fixtures.FOLDER_ITEM},${Fixtures.TRACK_WITHOUT_ALBUM}]",
         )
-        val row = HomeRow("made_for_you", "spotify--abc", "Made for you", null, enabledByDefault = true)
+        val row = HomeRow("made_for_you", "spotify--abc", "Made for you", null)
         val items = repository().rowItems(row)
         assertEquals(listOf("21", "31"), items.map { it.itemId })
         assertEquals(
@@ -98,7 +97,7 @@ class LibraryRepositoryTest {
         fun item(id: String, type: String) = """{"item_id":"$id","provider":"library","name":"$id","uri":"library://$type/$id","media_type":"$type"}"""
         val kinds = listOf("artist", "album", "playlist", "track", "radio", "podcast", "audiobook", "genre", "folder", "unknown")
         reply("music/recommendations/items", kinds.joinToString(",", "[", "]") { item(it, it) })
-        val row = HomeRow("recently_played", "recommendations", "Recently played", null, enabledByDefault = true)
+        val row = HomeRow("recently_played", "recommendations", "Recently played", null)
         assertEquals(listOf("artist", "album", "playlist", "track", "radio"), repository().rowItems(row).map { it.itemId })
     }
 
@@ -110,7 +109,7 @@ class LibraryRepositoryTest {
         reply("music/albums/album_tracks", twice)
         reply("music/search", """{"albums":$twice,"tracks":$twice}""")
         val repository = repository()
-        val row = HomeRow("recently_played", "recommendations", "Recently played", null, enabledByDefault = true)
+        val row = HomeRow("recently_played", "recommendations", "Recently played", null)
         val search = repository.search("mid")
         val keyedByUri = listOf(
             repository.rowItems(row),
@@ -291,7 +290,7 @@ class LibraryRepositoryTest {
 
         val full = repository.item(MediaType.ALBUM, "21", "library")
         val summary = repository.library(LibraryKind.ALBUMS, 0, 100).items.single()
-        val mapping = repository.rowItems(HomeRow("recently_played", "recommendations", "Recently played", null, true)).single()
+        val mapping = repository.rowItems(HomeRow("recently_played", "recommendations", "Recently played", null)).single()
         assertEquals(listOf("Midnight Avenue"), listOf(full, summary, mapping).map { it.name }.distinct())
         assertEquals(listOf(MediaType.ALBUM), listOf(full, summary, mapping).map { it.mediaType }.distinct())
         assertEquals("/music/midnight-thumb.jpg", full.art?.path)

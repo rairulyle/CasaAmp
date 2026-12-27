@@ -133,7 +133,6 @@
         <item quantity="one">%d release</item>
         <item quantity="other">%d releases</item>
     </plurals>
-    <string name="card_playlist">Playlist</string>
     <string name="card_radio">Radio</string>
     <string name="playback_playing_next">Plays next</string>
     <string name="playback_added_to_queue">Added to queue</string>

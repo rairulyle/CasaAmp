@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,7 +60,6 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
@@ -88,10 +86,8 @@ private val MediaItem.playsOnClick get() = mediaType == MediaType.TRACK || media
 @Composable
 private fun shapeOf(item: MediaItem): Shape = if (item.mediaType == MediaType.ARTIST) CircleShape else CasaTheme.shapes.card
 
-@Composable
 private fun secondLineOf(item: MediaItem): String = when (item.mediaType) {
-    MediaType.PLAYLIST -> stringResource(R.string.card_playlist)
-    MediaType.RADIO -> stringResource(R.string.card_radio)
+    MediaType.PLAYLIST -> item.owner
     else -> item.artistNames.ifEmpty { item.year?.toString().orEmpty() }
 }
 

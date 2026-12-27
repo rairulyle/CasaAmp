@@ -11,7 +11,7 @@ import com.skullpluggery.casaamp.core.audio.PathStage
 import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.audio.ServerSetting
-import com.skullpluggery.casaamp.core.audio.stars
+import com.skullpluggery.casaamp.core.audio.isLossy
 import com.skullpluggery.casaamp.core.audio.tierOf
 import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
@@ -38,21 +38,21 @@ sealed interface PathFactRow {
 
 data class PathStageRows(val heading: String, val facts: List<PathFactRow>)
 
-/* `limits` is whether this change is what holds the verdict down. */
-data class PathChange(val text: String, val limits: Boolean, val fix: PathFixAction? = null)
+/* `cost` is the stars this change takes off. */
+data class PathChange(val text: String, val cost: Double, val fix: PathFixAction? = null)
 
 data class PathFixAction(val label: String, val fix: PathFix)
 
 /* `stars` is null where the path cannot be judged. */
-data class PathSheet(val verdict: String, val subtitle: String?, val stars: Int?, val changes: List<PathChange>, val stages: List<PathStageRows>)
+data class PathSheet(val verdict: String, val subtitle: String?, val stars: Double?, val changes: List<PathChange>, val stages: List<PathStageRows>)
 
 /* A stage says only what neither `changes` nor another stage says, and is left out when that is nothing. */
 fun pathSheetOf(path: AudioPath, s: Strings, fixes: Map<NotBitPerfectReason, PathFix> = emptyMap()): PathSheet = PathSheet(
     verdict = s.get(path.verdict?.let(::verdictText) ?: R.string.audio_verdict_unknown),
     subtitle = path.verdict?.let { subtitleText(path.limitedAt, s) },
-    stars = path.verdict?.stars,
-    changes = path.reasons.map { reason ->
-        PathChange(reasonText(reason, s), limits = path.isLimitedBy(reason), fix = fixes[reason]?.let { PathFixAction(fixText(it, s), it) })
+    stars = path.stars,
+    changes = path.reasons.zip(path.starCosts) { reason, cost ->
+        PathChange(reasonText(reason, s), cost, fix = fixes[reason]?.let { PathFixAction(fixText(it, s), it) })
     },
     stages = path.stages.map { stageRows(it, path, s) }.filter { it.facts.isNotEmpty() },
 )
@@ -71,12 +71,10 @@ fun verdictText(verdict: PathVerdict): Int = when (verdict) {
     PathVerdict.POOR -> R.string.audio_verdict_poor
 }
 
-/* A lossy source or delivery always limits more than what is done to the audio, so the two never mix. */
 private fun subtitleText(places: List<PathPlace>, s: Strings): String {
     val names = places.map { s.get(placeText(it)) }.ifEmpty { listOf(s.get(R.string.audio_place_dac)) }
-    val lossy = places.any { it == PathPlace.SOURCE || it == PathPlace.DELIVERY }
     return s.get(
-        if (lossy) R.string.audio_limited_by else R.string.audio_handled_by,
+        if (places.any { it.isLossy }) R.string.audio_limited_by else R.string.audio_handled_by,
         names.reduce { first, second -> s.get(R.string.audio_two_places, first, second) },
     )
 }
@@ -111,7 +109,7 @@ fun reasonText(reason: NotBitPerfectReason, s: Strings): String = when (reason) 
         else -> s.get(R.string.audio_reason_one_channel, reason.channel)
     }
     NotBitPerfectReason.Dsp -> s.get(R.string.audio_dsp)
-    is NotBitPerfectReason.PlaybackSpeed -> s.get(R.string.audio_reason_speed, String.format(Locale.ROOT, "%.2f", reason.speed).trimEnd('0').trimEnd('.'))
+    is NotBitPerfectReason.PlaybackSpeed -> s.get(R.string.audio_reason_speed, shortNumber(reason.speed))
     NotBitPerfectReason.Overlay -> s.get(R.string.audio_reason_overlay)
     is NotBitPerfectReason.OutputResampled -> s.get(R.string.audio_reason_output, rates(reason.from, reason.to, s))
     is NotBitPerfectReason.OutputReducedDepth -> s.get(R.string.audio_reason_output, depths(reason.from, reason.to, s))
@@ -124,6 +122,8 @@ fun reasonText(reason: NotBitPerfectReason, s: Strings): String = when (reason) 
     NotBitPerfectReason.OutputNotDetected -> s.get(R.string.audio_reason_output_not_detected)
     NotBitPerfectReason.OutputDepthUnreported -> s.get(R.string.audio_reason_output_depth_unreported)
 }
+
+fun shortNumber(value: Double): String = String.format(Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.')
 
 private fun fixText(fix: PathFix, s: Strings): String = when (fix) {
     PathFix.MatchOutput -> s.get(R.string.audio_fix_open_settings, s.get(R.string.settings_category_this_device))

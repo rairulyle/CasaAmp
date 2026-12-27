@@ -35,7 +35,6 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -175,9 +174,10 @@ fun SettingEditRow(
     }
 }
 
+@Preview(device = "id:tv_1080p")
 @Composable
-private fun SettingRowsPreview(spec: ThemeSpec) {
-    CasaThemePreview(spec) {
+private fun SettingRowsPreview() {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Column(
                 modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal),
@@ -206,11 +206,3 @@ private fun SettingRowsPreview(spec: ThemeSpec) {
 }
 
 private val previewWidth = 640.dp
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun SettingRowsDynamicPreview() = SettingRowsPreview(Themes.dynamic)
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun SettingRowsVinylPreview() = SettingRowsPreview(Themes.vinyl)

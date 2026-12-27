@@ -34,7 +34,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.theme.ThemeSpec
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -138,9 +137,10 @@ private suspend fun LazyListState.scrollStep(distance: Float, motion: Boolean) {
     if (motion) animateScrollBy(distance) else scrollBy(distance)
 }
 
+@Preview(device = "id:tv_1080p")
 @Composable
-private fun LicencesPreview(spec: ThemeSpec) {
-    CasaThemePreview(spec) {
+private fun LicencesPreview() {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
                 TextPage(
@@ -154,11 +154,3 @@ private fun LicencesPreview(spec: ThemeSpec) {
         }
     }
 }
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun LicencesDynamicPreview() = LicencesPreview(Themes.dynamic)
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun LicencesVinylPreview() = LicencesPreview(Themes.vinyl)

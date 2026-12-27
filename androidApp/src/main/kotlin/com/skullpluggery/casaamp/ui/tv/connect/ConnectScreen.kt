@@ -207,15 +207,6 @@ private fun ConnectOtherDeviceExpiredPreview() = ConnectPreview(
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun ConnectOtherDeviceExpiredVinylPreview() = ConnectPreview(
-    ConnectViewModel.UiState(),
-    address = "https://music.example.com",
-    otherDevice = DeviceSignIn.State.Expired,
-    spec = Themes.vinyl,
-)
-
-@Preview(device = "id:tv_1080p")
-@Composable
 private fun ConnectOtherDeviceUnavailablePreview() = ConnectPreview(
     ConnectViewModel.UiState(),
     address = "https://music.example.com",

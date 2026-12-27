@@ -322,8 +322,8 @@ private val previewActions = SettingsActions(
 )
 
 @Composable
-private fun SettingsPreview(values: SettingsValues, spec: ThemeSpec = Themes.dynamic) {
-    CasaThemePreview(spec) {
+private fun SettingsPreview(values: SettingsValues) {
+    CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
                 SettingsScreen(values, previewActions)
@@ -335,10 +335,6 @@ private fun SettingsPreview(values: SettingsValues, spec: ThemeSpec = Themes.dyn
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SettingsReadyPreview() = SettingsPreview(previewValues)
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun SettingsVinylPreview() = SettingsPreview(previewValues, Themes.vinyl)
 
 @Preview(device = "id:tv_1080p")
 @Composable

@@ -262,7 +262,7 @@ This is the first build that sends PCM through your speakers. A format mismatch 
 1. **Before the first play, turn the receiver down to a low level.**
 2. `adb shell am force-stop com.skullpluggery.casaamp`, open CasaAmp, and as the first play after the start, play a FLAC album at 44.1 kHz on this TV.
 3. Expected: clean music at the low level, starting within two seconds of pressing play, with no pause and no message. Then raise the receiver to your usual level.
-4. Failure (noise, distortion, crackle, music at the wrong speed, or anything else wrong): **turn the receiver down first.** Then, in CasaAmp's Settings, switch "Match this device's audio output" to Off, and write down what you heard. In a debug or perf build, also copy the `CasaAmp.Output` and `CasaAmp.Speaker` `request` lines from the log.
+4. Failure (noise, distortion, crackle, music at the wrong speed, or anything else wrong): **turn the receiver down first.** Then, in CasaAmp's Settings, under "This device", switch "Match this device's audio output" to Off, and write down what you heard. In a debug or perf build, also copy the `CasaAmp.Output` and `CasaAmp.Speaker` `request` lines from the log.
 5. Expected in the log (debug and perf builds only, because release builds write no app log), in this order:
    - `CasaAmp.Output` `output 48000 Hz, 16 bit, fromDevice=true`
    - `CasaAmp.Speaker` `request PCM 16 bit`
@@ -272,7 +272,7 @@ This is the first build that sends PCM through your speakers. A format mismatch 
 6. Failure: `setupMs` over 2000, `Correction late` or `Audio loop gap` lines in the first seconds, or a pause. Note the `clock=` value of the `First audio` line, and count the `concurrent copying GC` lines from the `art` tag in the same seconds.
 7. In Music Assistant, open this TV's player and look at what it streams. Expected: PCM at 48 kHz and 16 bits for the 44.1 kHz track, so the server made the one resample. If the receiver shows the incoming format, it shows PCM 48 kHz.
 8. Set CasaAmp's volume for this TV to 80, then back to 100. Expected: no click and no gap.
-9. In CasaAmp's Settings, under Theme, switch "Match this device's audio output" to Off. Expected: a short break while the speaker reconnects, then the same track as FLAC, sounding the same. In the log: `request FLAC 24 bit` and `AudioTrack opened: 44100Hz 2ch 24bit`, the behaviour from before this change. Switch it back On: another short break, then PCM again (`request PCM 16 bit`). The setting is kept after a restart of the app.
+9. In CasaAmp's Settings, under "This device", switch "Match this device's audio output" to Off. Expected: a short break while the speaker reconnects, then the same track as FLAC, sounding the same. In the log: `request FLAC 24 bit` and `AudioTrack opened: 44100Hz 2ch 24bit`, the behaviour from before this change. Switch it back On: another short break, then PCM again (`request PCM 16 bit`). The setting is kept after a restart of the app.
 10. If a FLAC stream's decoder fails (matching Off): the music comes back at the same place within a few seconds with no message (log: `restarting this TV's stream: decoder failed`). A second failure within 30 seconds pauses the TV with "This device had trouble playing this stream. Paused."
 11. If you prefer FLAC over the network at 48 kHz, Music Assistant can do it on its own. Switch the matching Off (step 9). Then, in Music Assistant's advanced settings for this TV's player, choose the preferred Sendspin format FLAC 48 kHz, or set the flow mode sample rate to 48000. The server then resamples to 48 kHz, and Android's mixer reduces the 24 bits to 16 itself, without dither. CasaAmp never changes these server settings.
 
@@ -314,20 +314,20 @@ Use the perf or debug build with this TV as the speaker, Dynamic and then Vinyl.
 
 Use the debug or perf build, Dynamic and then Vinyl. The emulator sees announcements only from some networks, so this is checked here.
 
-1. Sign out (Settings, "Signed in as", OK twice). Expected on the Connect screen: the refresh button at the right of the address field and "Looking for servers…" under it, and within a few seconds your server in a list under the field: its name on the first line, and on the second its address in full ("http://<its address>:<port>") with its Music Assistant version beside it. The scan ends after about five seconds; the refresh icon then stops turning and nothing on the screen moves while focus rests on the refresh button.
+1. Sign out (Settings, Account, "Sign out", OK twice). Expected on the Connect screen: the refresh button at the right of the address field and "Looking for servers…" under it, and within a few seconds your server in a list under the field: its name on the first line, and on the second its address in full ("http://<its address>:<port>") with its Music Assistant version beside it. The scan ends after about five seconds; the refresh icon then stops turning and nothing on the screen moves while focus rests on the refresh button.
 2. Press Right from the address field. Expected: focus moves to the refresh button; Left brings it back to the field.
 3. Press Down from the address field to your server's row, then OK. Expected: the field holds that address and focus moves to Username. Nothing connects by itself.
 4. Sign in with that address. Expected: it works as with a typed address.
 5. Sign out again, go to the refresh button and press OK. Expected: "Looking for servers…" while the icon turns; your server stays listed during the scan.
 6. Type an address over the field (for example your server's public name). Expected: the typed text stays; a scan never replaces it, only picking a row does.
-7. Signed in, open Settings, "Server address", OK. Expected: the field opens with the current address, a scan starts, and only the server you are signed in to can be listed (a found server with another id is left out, because the stored sign-in works only there). Picking it puts its address in the field and returns focus to the field; confirming with the keyboard's Done checks and switches as before.
+7. Signed in, open Settings, Account, "Server address", OK. Expected: the field opens with the current address, a scan starts, and only the server you are signed in to can be listed (a found server with another id is left out, because the stored sign-in works only there). Picking it puts its address in the field and returns focus to the field; confirming with the keyboard's Done checks and switches as before.
 8. Connect this TV to another network (or a guest network that hides other devices) and open the Connect screen. Expected: after the scan, "No servers found on this network. Type the address instead.", and typing an address still works.
 
 ## 31. Sign in from another device
 
 You need a phone, tablet or computer with a camera or a browser, on the same Wi-Fi as the TV.
 
-1. Sign out (Settings, "Signed in as", OK twice). On the Connect screen, pick your server from the list or type its address. Expected: within about a second, beside the fields, "Or sign in from another device", a QR code, its address in text ("http://<the TV's address>:<port>/<eight characters>") and "Waiting for the other device…". Nothing on the screen moves while you wait.
+1. Sign out (Settings, Account, "Sign out", OK twice). On the Connect screen, pick your server from the list or type its address. Expected: within about a second, beside the fields, "Or sign in from another device", a QR code, its address in text ("http://<the TV's address>:<port>/<eight characters>") and "Waiting for the other device…". Nothing on the screen moves while you wait.
 2. Scan the code with the other device's camera (or type the address into its browser). Expected: a page "Sign in to CasaAmp" with your server's name and address, a username and a password field. A password manager offers to fill them.
 3. Reload the page three times. Expected: it opens each time and the TV keeps showing the same code (not "This code has expired.").
 4. Sign in on that page with your Music Assistant account. Expected: the page says "Signed in. Go back to CasaAmp."; the TV shows "Signing in…" and then Home, signed in as your user. The code on the TV is gone.

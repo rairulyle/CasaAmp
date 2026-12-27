@@ -53,6 +53,9 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val iconSize = 24.dp
 
+/* Under the row's label: past its icon, less the list's own margin. */
+private val optionIndent = CasaSpace.medium + iconSize + CasaSpace.medium - CasaSpace.small
+
 /* What a choice is called and, where there is more than one to choose from, how it differs. */
 internal class LookWords(@StringRes val name: Int, @StringRes val description: Int? = null)
 
@@ -145,7 +148,7 @@ private fun LookOption(words: LookWords, current: Boolean, onClick: () -> Unit, 
         scale = CasaFocus.wideScale,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = CasaSpace.medium, vertical = CasaSpace.control),
+            modifier = Modifier.padding(start = optionIndent, top = CasaSpace.control, end = CasaSpace.small, bottom = CasaSpace.control),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -59,6 +59,7 @@ private val titleLine = 38.dp
 private val namesLine = 38.dp
 private val qualityLine = 44.dp
 private val buttonsLabel = 32.dp
+private val sourceLine = 26.dp
 private val barAndTransport = 96.dp
 private val buttonsRoom = CasaSpace.small * 2
 
@@ -173,7 +174,8 @@ data class WindowLayout(
             else -> height - edges.top - edges.bottom
         }
 
-    /* The column in full: a title and names of three lines, and a line above the buttons that names them. */
+    /* The column in full: a title and names of three lines, and a line above the buttons that names them. What the music
+       plays from stands above the title only where there is room besides. */
     private val columnInFull get() = (titleLine + namesLine * 2 + qualityLine + buttonsLabel) * fontScale + buttonRows + buttonsRoom + barAndTransport
     private val columnAtLeast get() = (titleLine + namesLine + qualityLine) * fontScale + buttonRows + buttonsRoom + barAndTransport
     private val buttonRows get() = if (sideButtonsPerRow == Int.MAX_VALUE) TouchTarget else TouchTarget * 2 + CasaSpace.small
@@ -181,6 +183,7 @@ data class WindowLayout(
     /* Too low for all of it, the column keeps one line for the title and one for the names, and drops the one above the
        buttons. Lower still it scrolls, with the buttons' room kept, so no control is ever squeezed. */
     val columnShort get() = columnRoom < columnInFull
+    val columnHoldsSource get() = columnRoom >= columnInFull + sourceLine * fontScale
     val columnScrolls get() = columnRoom < columnAtLeast
     val columnMiddle get() = buttonRows + buttonsRoom
 

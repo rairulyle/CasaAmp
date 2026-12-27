@@ -108,6 +108,15 @@ class WindowLayoutTest {
         }
     }
 
+    @Test fun whatTheMusicPlaysFromNeverTakesTheControlsRoom() {
+        val sizes = phones + tv + touched(369.dp, 440.dp) + touched(640.dp, 360.dp)
+        listOf(1f, 1.3f).flatMap { scale -> sizes.map { it.copy(fontScale = scale) } }.filter { it.columnHoldsSource }.forEach {
+            assertTrue(middleOf(it) - 26.dp * it.fontScale >= it.columnMiddle, "$it")
+        }
+        assertTrue(tv.columnHoldsSource && cover.columnHoldsSource)
+        assertFalse(coverSideways.columnHoldsSource)
+    }
+
     /* What the title, names, quality and the transport leave between them, at their tallest for that window. */
     private fun middleOf(layout: WindowLayout): Dp {
         val art = if (layout.artAbove && layout.artShown) layout.artMaxHeight + CasaSpace.medium else 0.dp

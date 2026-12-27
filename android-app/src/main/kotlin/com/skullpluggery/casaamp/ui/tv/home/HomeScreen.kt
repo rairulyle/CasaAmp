@@ -143,7 +143,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                                             open()
                                         },
                                         takesFocusBack = { restoreKey == titleKey && !memory.holdsFocus },
-                                        modifier = memory.child(titleKey, restoreKey),
+                                        modifier = memory.child(titleKey, restoreKey, leftAs = shelf.key),
                                     )
                                 },
                                 rowModifier = memory.child(shelf.key, restoreKey),

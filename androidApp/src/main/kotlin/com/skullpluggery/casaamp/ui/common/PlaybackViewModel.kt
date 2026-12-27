@@ -37,7 +37,9 @@ enum class MessageTone { Error, Info }
 
 data class PlaybackMessage(@StringRes val text: Int, val tone: MessageTone)
 
-internal fun playMediaMessage(started: Boolean, @StringRes done: Int?): PlaybackMessage? = when {
+/* `connecting` is while it is still open which speaker is selected: the list is on its way, or this device's own player. */
+internal fun playMediaMessage(started: Boolean, connecting: Boolean, @StringRes done: Int?): PlaybackMessage? = when {
+    !started && connecting -> PlaybackMessage(R.string.playback_still_connecting, MessageTone.Error)
     !started -> PlaybackMessage(R.string.playback_pick_speaker, MessageTone.Error)
     done != null -> PlaybackMessage(done, MessageTone.Info)
     else -> null
@@ -69,12 +71,13 @@ internal fun noSpeakerMessage(loaded: Boolean, noneListed: Boolean, waitingForOw
 internal suspend fun startPlay(
     option: PlayOption,
     @StringRes done: Int?,
+    connecting: () -> Boolean,
     play: suspend () -> Boolean,
     show: (PlaybackMessage) -> Unit,
     played: (PlayOption) -> Unit,
 ) {
     val started = play()
-    playMediaMessage(started, done)?.let(show)
+    playMediaMessage(started, connecting(), done)?.let(show)
     if (started) played(option)
 }
 
@@ -160,7 +163,14 @@ class PlaybackViewModel(
     }
 
     fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, @StringRes done: Int? = null) = act {
-        startPlay(option, done, play = { this.playMedia(uris, option, startItem) }, show = ::show, played = { _played.tryEmit(it) })
+        startPlay(
+            option = option,
+            done = done,
+            connecting = { !speakersLoaded.value || waitingForOwn.value },
+            play = { playMedia(uris, option, startItem) },
+            show = ::show,
+            played = { _played.tryEmit(it) },
+        )
     }
 
     private fun show(message: PlaybackMessage) {

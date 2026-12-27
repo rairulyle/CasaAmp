@@ -12,20 +12,28 @@ class PlaybackMessageTest {
     fun aStartedCommandConfirmsInTheInfoTone() {
         assertEquals(
             PlaybackMessage(R.string.playback_added_to_queue, MessageTone.Info),
-            playMediaMessage(started = true, done = R.string.playback_added_to_queue),
+            playMediaMessage(started = true, connecting = false, done = R.string.playback_added_to_queue),
         )
     }
 
     @Test
     fun aStartedCommandWithoutAConfirmationShowsNothing() {
-        assertNull(playMediaMessage(started = true, done = null))
+        assertNull(playMediaMessage(started = true, connecting = true, done = null))
     }
 
     @Test
     fun noSpeakerIsAnErrorEvenWhenAConfirmationWasAsked() {
         assertEquals(
             PlaybackMessage(R.string.playback_pick_speaker, MessageTone.Error),
-            playMediaMessage(started = false, done = R.string.playback_playing_next),
+            playMediaMessage(started = false, connecting = false, done = R.string.playback_playing_next),
+        )
+    }
+
+    @Test
+    fun aPlayWhileTheSpeakerIsStillConnectingSaysSo() {
+        assertEquals(
+            PlaybackMessage(R.string.playback_still_connecting, MessageTone.Error),
+            playMediaMessage(started = false, connecting = true, done = null),
         )
     }
 

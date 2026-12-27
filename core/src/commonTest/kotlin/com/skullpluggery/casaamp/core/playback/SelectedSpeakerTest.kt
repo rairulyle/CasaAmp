@@ -901,6 +901,17 @@ class SelectedSpeakerTest {
         assertEquals(expected, sentArgs("player_queues/play_media").single())
     }
 
+    @Test fun shuffledPlaySaysSoInTheSameCommand() = runTest {
+        speaker().playMedia(listOf("library://album/21"), PlayOption.REPLACE, shuffled = true)
+        val expected = buildJsonObject {
+            put("queue_id", "living")
+            put("media", "library://album/21")
+            put("option", "replace")
+            put("shuffle", true)
+        }
+        assertEquals(listOf("player_queues/play_media" to expected), sent.toList())
+    }
+
     @Test fun playMediaWithNoSpeakerReturnsFalseAndSendsNothing() = runTest {
         playersJson = players(Fixtures.OFFICE_HIDDEN)
         val speaker = speaker()

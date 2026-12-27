@@ -11,6 +11,7 @@ class ItemActionsTest {
     private val done = mutableListOf<String>()
     private val actions = ItemActions(
         play = { done += "play" },
+        shuffle = { done += "shuffle" },
         playNext = { done += "next" },
         addToQueue = { done += "queue" },
         playTrack = {},
@@ -24,6 +25,7 @@ class ItemActionsTest {
         val held = actions.heldBy(PlayBlock { now }.apply { start() })
         val pressAll = {
             held.play()
+            held.shuffle()
             held.playNext()
             held.addToQueue()
         }
@@ -35,6 +37,6 @@ class ItemActionsTest {
         assertEquals(listOf("open"), done)
         now += 1
         pressAll()
-        assertEquals(listOf("open", "play", "next", "queue"), done)
+        assertEquals(listOf("open", "play", "shuffle", "next", "queue"), done)
     }
 }

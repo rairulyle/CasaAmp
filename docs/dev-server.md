@@ -10,7 +10,7 @@ A fake Music Assistant 2.10.16 server for checks on the emulator, so browsing, p
 
 - Serves `http://127.0.0.1:8095`, bound to loopback only. The emulator reaches it as `http://10.0.2.2:8095`; enter that address on the sign-in screen.
 - To sign in from another device on the emulator (the code on Connect), the browser on this computer and the app must use the same server address, so the emulator reaches the dev server at the computer's loopback address instead: `adb -s emulator-5554 reverse tcp:8095 tcp:8095`, then enter `http://127.0.0.1:8095` on Connect. Remove it afterwards with `adb -s emulator-5554 reverse --remove tcp:8095`.
-- Sign in with username `demo`, password `demo` ("Demo Listener", no avatar, sees every speaker), or `guest`, `guest` ("Marlo Quist", with an avatar the dev server serves, sees only Bedroom and Kitchen through its `player_filter`), so switching accounts shows other speakers and other music, or `visitor`, `visitor` ("Wren Calloway", the guest role of Music Assistant 2.11: sees and browses everything, but every playback, volume, queue and grouping command gets error 22). These are fixed test values, not secrets.
+- Sign in with username `demo`, password `demo` ("Demo Listener", no avatar, sees every speaker), or `guest`, `guest` ("Marlo Quist", with an avatar the dev server serves, sees only Bedroom and Kitchen through its `player_filter`), so switching accounts shows other speakers and other music, or `visitor`, `visitor` ("Wren Calloway", the guest role of Music Assistant 2.11: sees and browses everything, but every playback, volume, queue and grouping command, and every audio setting, gets error 22). `demo` is an admin; `guest` has the user role, which controls queues but gets 22 for normalisation and DSP. These are fixed test values, not secrets.
 - `CASAAMP_DEV_PORT=9000` picks another port.
 - A second copy can run at the same time on another port, for checking an address change: start `CASAAMP_DEV_PORT=8096 ./gradlew :core:devServer` in a second terminal while the first runs, then change the address in Settings from `http://10.0.2.2:8095` to `http://10.0.2.2:8096`. Both copies accept every token either one issued (with the same token epoch), so the change succeeds without signing in again; stopping the second copy before the check gives the "unreachable" case.
 - `CASAAMP_DEV_BIG_QUEUE=1` gives Kitchen a 1,200-item queue (the start of the 1,300-track playlist, stopped at item 641) for paging checks.
@@ -90,11 +90,21 @@ Each track's stream and its listing follow its id, in a cycle of ten, so Living 
 | 3 | Spotify, Ogg Vorbis 320 kbps | FLAC 16/44.1 from Spotify, untouched, bit-perfect | Bit-perfect: the listing says lossy, the stream is lossless |
 | 4 | Dev Files, the album's FLAC | the same, untouched, bit-perfect | Bit-perfect (Living Room starts here) |
 | 5 | Dev Files, FLAC 24/96 | the same FLAC 24/96, delivered FLAC 24/48 | Good: resampled |
-| 6 | Dev Files, the album's FLAC | float processing, a parametric EQ and −2 dB output gain, normalisation −6.2 dB | Good: DSP, normalisation (Bedroom is paused on track 16, this case) |
+| 6 | Dev Files, the album's FLAC | float processing, a parametric EQ and −2 dB output gain, normalisation −6.2 dB | Good: DSP, normalisation (Bedroom is paused on track 16, this case, there also at speed 1.25× and with ambient sound) |
 | 7 | Dev Files, the album's FLAC | float processing, standard crossfade | Excellent: crossfade |
 | 8 | two mappings: Spotify Ogg 320 and Dev Files FLAC 24/96 | FLAC 24/96, untouched, bit-perfect | Bit-perfect, a hi-res source; the list shows the FLAC, the better mapping |
 | 9 | Dev Files, the album's FLAC | delivered as PCM `s16le` 48 kHz 16-bit | Good: the server's one conversion to a 48 kHz 16-bit output: resampled and/or reduced depth by the server, nothing more on a 48/16 output |
 | 10 | Spotify, Ogg Vorbis 320 kbps | Ogg Vorbis 320 kbps, delivered FLAC 16/44.1 | Fair: lossy source (320 kbps) |
+
+These settings start on, belong to a speaker or its queue, and can be changed from the audio path panel; the stream details then follow, up to bit-perfect once nothing is left. They come back when the server restarts.
+
+| Setting | Command | Shows |
+|---|---|---|
+| Normalisation, per queue | `config/player_queues/save` | at once |
+| DSP, per speaker (a grouped speaker keeps its own) | `config/players/dsp/get`, `config/players/dsp/save` | at once |
+| Crossfade, per queue | `player_queues/crossfade` | from the next track, as on the real server; the queue's `crossfade_enabled` at once |
+| Speed, per queue item (Bedroom's) | `player_queues/set_playback_speed` | at once |
+| Ambient sound, per queue (Bedroom's) | `player_queues/overlay` | at once |
 
 Radio stations stream MP3 at 128 kbps from RadioBrowser (Poor). Albums list the album's FLAC from Dev Files; playlists, artists and radios keep their single mapping.
 
@@ -106,9 +116,11 @@ Radio stations stream MP3 at 128 kbps from RadioBrowser (Poor). Albums list the 
 - Errors: a command before `auth` gets 20, a bad token 23, a playback or queue command of the visitor 22, an unknown command 12, an unavailable player 10, an empty queue 8, a seek past the end 12.
 - `providers` (no filter by type).
 - `providers/manifests` (`domain`, `icon`, `icon_images` and the other manifest keys) and `providers/icon` (`provider` a domain or instance id, `variant` default `default`): a data URI, or null for a variant the provider has no file for.
+- `auth/me` and `auth/scopes` (what each role may do, with the 2.11 scopes of the guest role).
+- `config/player_queues/save` (only `values.volume_normalization`; answers nothing), `config/players/dsp/get` and `save` (the whole DSP setup, with `player_dsp_config_updated`). An admin only.
 - `players/all`, `players/cmd/play_pause`, `volume_set`, `volume_mute`, `set_members`.
 - `players/sleep_timer/set` (`seconds`, or `mode` `end_of_item` as 2.11 has it), `get` and `clear`: they go to the group leader, a timer set before a speaker joined stays on that speaker, and a timer shows as `sleep_timer_expires_at` and `sleep_timer_mode` on the player and stops what it plays along with.
-- `player_queues/all`, `items` (`limit`, `offset`), `play_pause`, `next`, `previous`, `skip`, `seek`, `play_index`, `shuffle`, `repeat`, `move_item`, `delete_item` (12 for an item that was played or is playing, as 2.11 refuses it), `clear`, `transfer`.
+- `player_queues/all`, `items` (`limit`, `offset`), `play_pause`, `next`, `previous`, `skip`, `seek`, `play_index`, `shuffle`, `repeat`, `move_item`, `delete_item` (12 for an item that was played or is playing, as 2.11 refuses it), `clear`, `transfer`, `crossfade`, `set_playback_speed` (for any track, while the real server takes only audiobooks and podcast episodes), `overlay` (`enabled` only).
 - `player_queues/play_media`: `media` as a uri, an item object with a `uri`, or a list of those. An artist plays the artist's tracks, an album or playlist its tracks in order, a track or radio station itself. `option`: `play` inserts after the current item and starts it, `replace` replaces the queue and starts at the first item, `next` inserts after the current item without changing what plays, `replace_next` replaces what comes after the current item, `add` appends (no `option` means `play`). `start_item` (an item id or uri) starts at that track within what was resolved. `shuffle` true shuffles what `play` and `replace` start and leaves the queue's shuffle on; without it a queue whose shuffle is on shuffles too, except for an album, which turns it off. A `radio_playlist://playlist/<uri>` (an endless mix; `radio_mode` true makes one of every uri) plays 5 tracks of that item and 20 others: a single batch, while the real server goes on for as long as it plays. As there, the queue is then `is_dynamic`, and `shuffle` and `repeat` get 12. A bad uri gets 14, an unknown item 2. A radio station never ends and cannot be seeked.
 - `music/recommendations`, `music/recommendations/items` (`provider` and `item_id`, both required: a missing one gets 3; an unknown row or a provider other than `recommendations` gets an empty list). As on the real server, Recently added albums sends summary albums (artists, provider mappings, artwork in `metadata.images`, no top-level `image`); the other rows send item mappings (a top-level `image`, no artists).
 - Whole numbers sent as floats, as real providers pass them on: a third of the tracks' durations go out as `30.4` and a third as `30.0`, every 44.1 kHz `sample_rate` as `44100.0` (as Qobuz listings send it), the years of odd-year albums as `2021.0` and the disc numbers of even-numbered tracks as `1.0`.
@@ -130,7 +142,7 @@ Radio stations stream MP3 at 128 kbps from RadioBrowser (Poor). Albums list the 
 
 ## What it does not imitate
 
-- Audio. Nothing plays; time just passes.
+- Audio. Nothing plays; time just passes. A setting that restarts the music on the real server only shows its new state here.
 - Every command not listed above (they get error 12), including favourites, playlist editing, browse, podcasts and audiobooks. Playing something does not change Recently played.
 - Group players (sync groups and universal groups), a leader handing its group over when it leaves, group volume commands, player options, Sendspin.
 - The lyrics lookup's normalising (LRC text found in the plain field is not moved to `lrc`).

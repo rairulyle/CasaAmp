@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.ProviderMapping
+import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -265,6 +266,31 @@ class LibraryRepositoryTest {
             listOf("music/artists/library_items" to args { put("limit", 96); put("offset", 0); put("order_by", "sort_name"); put("favorite", true) }),
             sent.toList(),
         )
+    }
+
+    @Test fun aSourceAsksForAllItsAccounts() = runTest {
+        reply("music/tracks/library_items", "[]")
+        repository().library(LibraryKind.TRACKS, 0, 96, source = SourceOption("tidal", provider = null, instances = listOf("tidal--1", "tidal--2")))
+        assertEquals("""["tidal--1","tidal--2"]""", sent.single().second?.get("provider").toString())
+    }
+
+    @Test fun onlySourcesWithItemsInTheLibraryAreOffered() = runTest {
+        server.on("music/albums/library_items") { args ->
+            sent += "music/albums/library_items" to args
+            when (args?.get("provider").toString()) {
+                """["qobuz--1"]""" -> Reply.Fail(22, "no permission")
+                """["empty--1"]""" -> Reply.Ok(array())
+                else -> Reply.Ok(array(Fixtures.ALBUM_SUMMARY))
+            }
+        }
+        val instances = listOf("empty--1", "files--1", "qobuz--1", "spotify--1")
+        val names = ProviderNames(instances.associateWith { it }, emptyMap(), music = instances.toSet())
+        val repository = repository()
+        assertEquals(listOf("files--1", "spotify--1"), repository.librarySources(LibraryKind.ALBUMS, names).map { it.key })
+        sent.clear()
+        assertEquals(emptyList(), repository.librarySources(LibraryKind.GENRES, names))
+        assertEquals(emptyList(), repository.librarySources(LibraryKind.ALBUMS, ProviderNames(mapOf("files--1" to "Files"), emptyMap(), music = setOf("files--1"))))
+        assertEquals(emptyList(), sent.toList())
     }
 
     @Test fun onlyPlaylistsTheServerLetsEditTakeATrack() = runTest {

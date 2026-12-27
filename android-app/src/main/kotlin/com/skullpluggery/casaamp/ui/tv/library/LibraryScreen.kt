@@ -90,6 +90,7 @@ import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.SortControl
+import com.skullpluggery.casaamp.ui.common.SourceButton
 import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.bottomCut
@@ -125,8 +126,9 @@ private const val SKELETON_GRID_ROWS = 2
 private const val GENRE_TILE_ASPECT = 16f / 9f
 private const val RELOADING_ALPHA = 0.4f
 private val tabsHeight = 56.dp
-private val likedOnlySize = 40.dp
-private val likedOnlyIconSize = 20.dp
+private val tabGap = 3.dp
+private val iconChipSize = 40.dp
+private val iconChipIconSize = 20.dp
 
 private val LibraryKind.label: Int
     @StringRes get() = when (this) {
@@ -168,6 +170,7 @@ fun LibraryScreen(
     onLoadMore: () -> Unit,
     onLoadBefore: () -> Unit,
     onSort: (SortOrder) -> Unit,
+    onSource: (String?) -> Unit,
     onLikedOnly: (Boolean) -> Unit,
     onJump: (String) -> Unit,
     onToTop: () -> Unit,
@@ -218,6 +221,10 @@ fun LibraryScreen(
                 jumpedFrom = null
                 onSort(it)
             },
+            onSource = {
+                jumpedFrom = null
+                onSource(it)
+            },
             onLikedOnly = onLikedOnly,
             onJump = {
                 jumpedFrom = tab.load
@@ -258,6 +265,7 @@ private fun LibraryTabs(
     onSelect: (LibraryKind) -> Unit,
     onOpen: (LibraryKind) -> Unit,
     onSort: (SortOrder) -> Unit,
+    onSource: (String?) -> Unit,
     onLikedOnly: (Boolean) -> Unit,
     onJump: (String) -> Unit,
     onChips: (Boolean) -> Unit,
@@ -277,7 +285,7 @@ private fun LibraryTabs(
                 .focusRequester(tabsFocus)
                 .focusRestorer(selectedFocus)
                 .focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+            horizontalArrangement = Arrangement.spacedBy(tabGap),
         ) {
             LibraryKind.entries.forEach { kind ->
                 CasaPill(
@@ -301,11 +309,12 @@ private fun LibraryTabs(
                 icon = likeIcon(tab.likedOnly),
                 contentDescription = stringResource(R.string.library_liked_only),
                 onClick = { onLikedOnly(!tab.likedOnly) },
-                size = likedOnlySize,
-                iconSize = likedOnlyIconSize,
+                size = iconChipSize,
+                iconSize = iconChipIconSize,
                 tint = if (tab.likedOnly) CasaTheme.colors.accent else null,
                 modifier = Modifier.focusRequester(likedOnlyFocus).semantics { selected = tab.likedOnly },
             )
+            if (tab.source.options.isNotEmpty()) SourceButton(source = tab.source, onChoose = onSource, size = iconChipSize, iconSize = iconChipIconSize)
             SortControl(sort = SortChoice(tab.kind.sorts, tab.order), onChoose = onSort, modifier = Modifier.focusRequester(sortFocus).focusGroup())
         }
     }
@@ -682,7 +691,7 @@ private fun previewTab(kind: LibraryKind, items: List<MediaItem>, loading: Boole
 private fun LibraryPreview(tab: LibraryTab) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onLoadBefore = {}, onSort = {}, onLikedOnly = {}, onJump = {}, onToTop = {}, onItem = {}, trackActions = previewMediaActions)
+            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onLoadBefore = {}, onSort = {}, onSource = {}, onLikedOnly = {}, onJump = {}, onToTop = {}, onItem = {}, trackActions = previewMediaActions)
         }
     }
 }

@@ -883,7 +883,7 @@ class DevServerTest {
         LibraryKind.entries.forEach { kind ->
             val byName = library.library(kind, 0, 1_000).items
             kind.sorts.options.forEach { order ->
-                val sorted = library.library(kind, 0, 1_000, order).items
+                val sorted = library.library(kind, 0, 1_000, order, seed = 1).items
                 assertEquals(byName.toSet(), sorted.toSet(), "$kind $order")
                 if (order != kind.sorts.default) assertNotEquals(byName, sorted, "$kind $order")
             }
@@ -894,6 +894,15 @@ class DevServerTest {
         assertEquals(artists.sorted(), artists)
         val unsupported = buildJsonObject { put("order_by", "year_desc") }
         assertEquals(3, errorCodeOf { client.call("music/tracks/library_items", unsupported) })
+    }
+
+    @Test
+    fun aRandomLibraryKeepsItsShuffleAcrossPages() = devTest {
+        signIn()
+        suspend fun albums(offset: Int, limit: Int, seed: Int) = library.library(LibraryKind.ALBUMS, offset, limit, SortOrder.RANDOM, seed = seed).items
+        val whole = albums(0, 100, seed = 7)
+        assertEquals(whole, albums(0, 40, seed = 7) + albums(40, 60, seed = 7))
+        assertNotEquals(whole, albums(0, 100, seed = 8))
     }
 
     @Test

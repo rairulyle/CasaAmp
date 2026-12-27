@@ -170,6 +170,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         order: SortOrder = kind.sorts.default,
         likedOnly: Boolean = false,
         source: SourceOption? = null,
+        seed: Int? = null,
     ): Page<MediaItem> {
         val reply = client.call(
             "music/${kind.path}/library_items",
@@ -177,6 +178,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
                 put("limit", limit)
                 put("offset", offset)
                 put("order_by", kind.orderBy(order))
+                if (seed != null) put("random_seed", seed)
                 putFilter(kind, likedOnly, source)
             },
         )

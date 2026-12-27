@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.library
 
+import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import kotlin.test.Test
@@ -70,15 +71,24 @@ class SortOrderTest {
 
     @Test fun everyLibraryOrderIsAKeyMusicAssistantTakesForThatList() {
         val expected = mapOf(
-            LibraryKind.ARTISTS to listOf("sort_name", "sort_name_desc", "timestamp_added_desc", "play_count_desc", "last_played_desc"),
-            LibraryKind.ALBUMS to listOf("sort_name", "year_desc", "timestamp_added_desc", "play_count_desc", "last_played_desc", "album_artist_name"),
-            LibraryKind.PLAYLISTS to listOf("sort_name", "timestamp_added_desc", "play_count_desc", "last_played_desc"),
-            LibraryKind.TRACKS to listOf("sort_name", "timestamp_added_desc", "play_count_desc", "last_played_desc", "track_artist_name"),
-            LibraryKind.RADIO to listOf("sort_name", "timestamp_added_desc", "last_played_desc"),
-            LibraryKind.GENRES to listOf("sort_name", "sort_name_desc"),
+            LibraryKind.ARTISTS to listOf("sort_name", "sort_name_desc", "timestamp_added_desc", "play_count_desc", "last_played_desc", "random"),
+            LibraryKind.ALBUMS to listOf("sort_name", "year_desc", "timestamp_added_desc", "play_count_desc", "last_played_desc", "album_artist_name", "random"),
+            LibraryKind.PLAYLISTS to listOf("sort_name", "timestamp_added_desc", "play_count_desc", "last_played_desc", "random"),
+            LibraryKind.TRACKS to listOf("sort_name", "timestamp_added_desc", "play_count_desc", "last_played_desc", "track_artist_name", "random"),
+            LibraryKind.RADIO to listOf("sort_name", "timestamp_added_desc", "last_played_desc", "random"),
+            LibraryKind.GENRES to listOf("sort_name", "sort_name_desc", "random"),
         )
         assertEquals(expected, LibraryKind.entries.associateWith { kind -> kind.sorts.options.map(kind::orderBy) })
     }
+
+    @Test fun randomIsOfferedOnlyWhereTheServerKeepsItAcrossPages() {
+        fun options(version: String) = SortSection.LIBRARY_ALBUMS.optionsOn(ServerInfo("srv", version, 65, "Home"))
+        assertEquals(SortSection.LIBRARY_ALBUMS.options, options("2.11.0"))
+        assertEquals(SortSection.LIBRARY_ALBUMS.options - SortOrder.RANDOM, options("2.10.16"))
+        assertEquals(options("2.10.16"), SortSection.LIBRARY_ALBUMS.optionsOn(null))
+    }
+
+    @Test fun onlyRandomNeedsASeed() = assertEquals(listOf(SortOrder.RANDOM), SortOrder.entries.filter { it.newSeed() != null })
 
     @Test fun artistTracksKeepTheServersRankingWithinAYear() {
         fun track(name: String, year: Int?) = MediaItem(itemId = name, name = name, mediaType = MediaType.TRACK, album = album("On $name", year))

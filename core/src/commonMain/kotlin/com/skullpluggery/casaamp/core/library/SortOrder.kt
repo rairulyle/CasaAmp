@@ -1,6 +1,9 @@
 package com.skullpluggery.casaamp.core.library
 
+import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.session.isAtLeast
+import kotlin.random.Random
 
 /* `key` is how a choice is stored; `orderBy` is Music Assistant's own sort key, null for an order only the app makes.
    2.11 prefers `sort_field` with `sort_direction`, but still takes these keys, the only ones 2.10 knows. */
@@ -14,31 +17,40 @@ enum class SortOrder(val key: String, internal val orderBy: String? = null) {
     RECENTLY_PLAYED("recently_played", "last_played_desc"),
     ARTIST("artist"),
     MOST_POPULAR("most_popular"),
+    RANDOM("random", "random"),
 }
 
-/* Playing something moves it in these, so a list read page by page can miss what moved up past the pages it has. */
-val SortOrder.changesWithPlayback: Boolean get() = this == SortOrder.MOST_PLAYED || this == SortOrder.RECENTLY_PLAYED
+/* Playing something moves it in the first two, so a list read page by page can miss what moved up past the pages it has.
+   Random is shuffled anew. */
+val SortOrder.isReadAnewOnReturn: Boolean
+    get() = this == SortOrder.MOST_PLAYED || this == SortOrder.RECENTLY_PLAYED || this == SortOrder.RANDOM
+
+/* One for all the pages of a list keeps them one shuffle; null for an order that needs none. */
+fun SortOrder.newSeed(): Int? = if (this == SortOrder.RANDOM) Random.nextInt(1, Int.MAX_VALUE) else null
 
 /* Every list with an order of its own; the first of its `options` is the default. */
 enum class SortSection(val key: String, vararg orders: SortOrder) {
     LIBRARY_ARTISTS(
         "library.artists",
         SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED,
+        SortOrder.RANDOM,
     ),
     LIBRARY_ALBUMS(
         "library.albums",
         SortOrder.NAME_A_TO_Z, SortOrder.NEWEST_FIRST, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED, SortOrder.ARTIST,
+        SortOrder.RANDOM,
     ),
     LIBRARY_TRACKS(
         "library.tracks",
         SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED, SortOrder.ARTIST,
+        SortOrder.RANDOM,
     ),
     LIBRARY_PLAYLISTS(
         "library.playlists",
-        SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED,
+        SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED, SortOrder.RANDOM,
     ),
-    LIBRARY_RADIO("library.radio", SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.RECENTLY_PLAYED),
-    LIBRARY_GENRES("library.genres", SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A),
+    LIBRARY_RADIO("library.radio", SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.RECENTLY_PLAYED, SortOrder.RANDOM),
+    LIBRARY_GENRES("library.genres", SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A, SortOrder.RANDOM),
     ARTIST_POPULAR("artist.popular", SortOrder.MOST_POPULAR, SortOrder.NEWEST_FIRST, SortOrder.NAME_A_TO_Z),
     ARTIST_TRACKS("artist.tracks", SortOrder.NEWEST_FIRST, SortOrder.NAME_A_TO_Z),
     ARTIST_ALBUMS("artist.albums", *releaseOrders),
@@ -49,6 +61,9 @@ enum class SortSection(val key: String, vararg orders: SortOrder) {
     val default: SortOrder get() = options.first()
 
     fun orderOf(key: String?): SortOrder = options.firstOrNull { it.key == key } ?: default
+
+    /* 2.10 takes no seed and has no second page of a random list. */
+    fun optionsOn(server: ServerInfo?): List<SortOrder> = if (server?.isAtLeast(VERSION_2_11) == true) options else options - SortOrder.RANDOM
 }
 
 private val releaseOrders = arrayOf(

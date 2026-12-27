@@ -11,11 +11,15 @@ import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.PathFix
+import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.audio.PathStage
 import com.skullpluggery.casaamp.core.audio.PathVerdict
+import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.audio.audioPathOf
+import com.skullpluggery.casaamp.core.audio.pathFixesOf
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.audio.qualityLineOf
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
@@ -43,6 +47,7 @@ import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.playback.GroupChoice
 import com.skullpluggery.casaamp.core.playback.Membership
+import com.skullpluggery.casaamp.core.playback.PlayingStream
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
@@ -546,6 +551,58 @@ class DevServerTest {
         assertEquals(null, stream(11).audioProcessing)
         val radio = maJson.decodeFromJsonElement(QueueItem.serializer(), itemJson("q", Item("r", library.radios.first()), 0, listOf("p")))
         assertEquals(PathVerdict.POOR, audioPathOf(radio.streamDetails, "p", "p", null, names)!!.verdict)
+    }
+
+    private fun reasonsAt(playing: PlayingStream?) =
+        playing?.let { audioPathOf(it.details, it.speakerId, it.leaderId, null, ProviderNames.NONE)?.reasons }
+
+    private suspend fun fixAll(vararg settings: ServerSetting) {
+        val fixes = PathFixes(client, session, players, queues, scope)
+        val playing = speaker.playingStream.value!!
+        val scopes = fixes.scopes.awaitFirst { it != null }
+        val offered = pathFixesOf(reasonsAt(playing)!!, playing, players.players.value, scopes, matchingHelps = false)
+        assertEquals(settings.toSet(), offered.values.map { (it as PathFix.Server).setting }.toSet())
+        offered.values.forEach { fixes.apply(it as PathFix.Server) }
+    }
+
+    @Test
+    fun everyFixTakesItsChangeOutOfThePath() = devTest {
+        signIn()
+        speaker.speakers.awaitFirst { it.isNotEmpty() }
+        speaker.select(DevWorld.BEDROOM)
+        speaker.playingStream.awaitFirst { it?.speakerId == DevWorld.BEDROOM }
+        assertEquals(
+            listOf(NotBitPerfectReason.Dsp, NotBitPerfectReason.PlaybackSpeed(1.25), NotBitPerfectReason.Overlay, NotBitPerfectReason.Normalisation),
+            reasonsAt(speaker.playingStream.value),
+        )
+        fixAll(ServerSetting.DSP, ServerSetting.SPEED, ServerSetting.AMBIENT_SOUND, ServerSetting.NORMALISATION)
+        speaker.playingStream.awaitFirst { reasonsAt(it) == emptyList<NotBitPerfectReason>() }
+    }
+
+    @Test
+    fun crossfadeGoesWithTheNextTrack() = devTest {
+        signIn()
+        val crossfade = listOf(NotBitPerfectReason.Crossfade)
+        speaker.playingStream.awaitFirst { it != null }
+        speaker.play(queueItems(DevWorld.LIVING_ROOM)[6].queueItemId)
+        speaker.playingStream.awaitFirst { reasonsAt(it) == crossfade }
+        fixAll(ServerSetting.CROSSFADE)
+        assertEquals(crossfade, reasonsAt(speaker.playingStream.value))
+        speaker.play(queueItems(DevWorld.LIVING_ROOM)[6].queueItemId)
+        speaker.playingStream.awaitFirst { reasonsAt(it) == emptyList<NotBitPerfectReason>() }
+    }
+
+    @Test
+    fun onlyAnAdminChangesThePlayerSettings() = devTest {
+        session.start()
+        assertEquals(SignInResult.Success, session.signIn(baseUrl, DEV_GUEST_USERNAME, DEV_GUEST_PASSWORD))
+        players.players.awaitFirst { it.isNotEmpty() }
+        assertEquals(22, errorCodeOf { queues.turnOffNormalisation(DevWorld.BEDROOM) })
+        assertEquals(22, errorCodeOf { players.turnOffDsp(DevWorld.BEDROOM) })
+        queues.turnOffCrossfade(DevWorld.BEDROOM)
+        session.leave()
+        assertEquals(SignInResult.Success, session.signIn(baseUrl, DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD))
+        assertEquals(22, errorCodeOf { queues.turnOffCrossfade(DevWorld.BEDROOM) })
     }
 
     @Test

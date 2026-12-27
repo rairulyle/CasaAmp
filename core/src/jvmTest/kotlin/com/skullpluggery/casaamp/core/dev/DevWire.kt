@@ -134,7 +134,7 @@ private fun wireSeconds(media: Playable): JsonPrimitive {
     }
 }
 
-internal fun queueJson(queue: Queue, owner: Speaker): JsonObject {
+internal fun queueJson(queue: Queue, owner: Speaker, processing: Processing): JsonObject {
     val current = queue.current
     val nextIndex = queue.currentIndex?.plus(1)
     val next = nextIndex?.let(queue.items::getOrNull)
@@ -146,10 +146,10 @@ internal fun queueJson(queue: Queue, owner: Speaker): JsonObject {
         put("items", queue.items.size)
         put("shuffle_enabled", queue.shuffle)
         put("repeat_mode", queue.repeat)
-        put("crossfade_enabled", false)
+        put("crossfade_enabled", queue.crossfade)
         put("autoplay_enabled", false)
         put("dont_stop_the_music_enabled", false)
-        put("overlay_enabled", false)
+        put("overlay_enabled", queue.ambientSound)
         put("overlay_source", JsonNull)
         put("overlay_volume", 100)
         put("smart_fades_active", false)
@@ -159,9 +159,9 @@ internal fun queueJson(queue: Queue, owner: Speaker): JsonObject {
         put("ended", false)
         put("elapsed_time", queue.elapsed)
         put("elapsed_time_last_updated", queue.lastUpdated)
-        put("playback_speed", 1.0)
+        put("playback_speed", current?.speed ?: 1.0)
         put("state", queue.state.wire)
-        put("current_item", current?.let { itemJson(queue.queueId, it, queue.currentIndex!!, outputPlayerIds(owner)) } ?: JsonNull)
+        put("current_item", current?.let { itemJson(queue.queueId, it, queue.currentIndex!!, outputPlayerIds(owner), processing) } ?: JsonNull)
         put("next_item", next?.let { itemJson(queue.queueId, it, nextIndex) } ?: JsonNull)
         putJsonArray("sources") {}
         put("flow_mode", false)
@@ -175,14 +175,20 @@ internal fun queueJson(queue: Queue, owner: Speaker): JsonObject {
 /* As on the real server, only the item that plays carries its processing chain, listed under [playerIds]. */
 internal fun outputPlayerIds(owner: Speaker): List<String> = (listOf(owner.playerId) + owner.groupMembers).distinct()
 
-internal fun itemJson(queueId: String, item: Item, index: Int, playerIds: List<String>? = null) = buildJsonObject {
+internal fun itemJson(
+    queueId: String,
+    item: Item,
+    index: Int,
+    playerIds: List<String>? = null,
+    processing: Processing = Processing(),
+) = buildJsonObject {
     val media = item.media
     put("queue_id", queueId)
     put("queue_item_id", item.queueItemId)
     put("name", if (media is Track) "${media.artist.name} - ${media.name}" else media.name)
     put("duration", wireSeconds(media))
     put("sort_index", index)
-    put("streamdetails", streamDetailsJson(media, playerIds))
+    put("streamdetails", streamDetailsJson(media, playerIds, processing))
     put("media_item", fullJson(media))
     put("image", media.art?.let(::artJson) ?: JsonNull)
     put("index", index)
@@ -190,7 +196,7 @@ internal fun itemJson(queueId: String, item: Item, index: Int, playerIds: List<S
     putJsonObject("extra_attributes") {}
 }
 
-private fun streamDetailsJson(media: Playable, playerIds: List<String>?) = buildJsonObject {
+private fun streamDetailsJson(media: Playable, playerIds: List<String>?, processing: Processing) = buildJsonObject {
     val stream = streamOf(media)
     put("provider", stream.provider)
     put("item_id", media.itemId)
@@ -204,7 +210,7 @@ private fun streamDetailsJson(media: Playable, playerIds: List<String>?) = build
     put("loudness_album", JsonNull)
     put("prefer_album_loudness", false)
     put("target_loudness", JsonNull)
-    put("audio_processing", playerIds?.let(stream::chainJson) ?: JsonNull)
+    put("audio_processing", playerIds?.let { stream.chainJson(it, processing) } ?: JsonNull)
     put("stream_title", JsonNull)
 }
 

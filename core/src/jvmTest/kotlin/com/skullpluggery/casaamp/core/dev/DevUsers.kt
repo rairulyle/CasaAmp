@@ -22,7 +22,20 @@ internal val GUEST_AVATAR_ID = "a7".repeat(32)
 
 private val playerCommands = setOf("players/all", "player_queues/all")
 private val playerReads = playerCommands + "player_queues/items"
+private val playerSettings = setOf("config/player_queues/save", "config/players/dsp/save")
 private const val GUEST_ROLE = "guest"
+private const val USER_ROLE = "user"
+private const val ADMIN_ROLE = "admin"
+
+/* As far as the commands here ask for them. From 2.11 the server's guest role reads players and queues but controls neither. */
+private val guestScopes = listOf("config.players.read", "library.read", "players.read", "providers.read", "queues.read")
+private val roleScopes = mapOf(
+    ADMIN_ROLE to listOf("*"),
+    USER_ROLE to guestScopes + listOf("library.write", "players.control", "queues.control"),
+    GUEST_ROLE to guestScopes,
+)
+
+internal val roleScopesJson = JsonObject(roleScopes.mapValues { (_, scopes) -> JsonArray(scopes.map(::JsonPrimitive)) })
 
 /* `players` is the server's `player_filter`: the speakers the user may see, empty for all. */
 internal class DevUser(
@@ -40,9 +53,16 @@ internal class DevUser(
 
     fun owns(token: String, prefix: String) = token.startsWith(prefix + tokenMark)
 
-    /* From 2.11 the server's guest role reads players and queues but controls neither. */
-    fun mayRun(command: String) =
-        role != GUEST_ROLE || command in playerReads || !(command.startsWith("players/") || command.startsWith("player_queues/"))
+    fun mayRun(command: String): Boolean {
+        val scope = when {
+            command in playerReads -> return true
+            command in playerSettings -> "config.players.write"
+            command.startsWith("players/") -> "players.control"
+            command.startsWith("player_queues/") -> "queues.control"
+            else -> return true
+        }
+        return roleScopes.getValue(role).any { it == scope || it == "*" }
+    }
 
     fun sees(playerId: String?) = players.isEmpty() || playerId in players
 
@@ -73,11 +93,11 @@ internal val devUsers = listOf(
         DEV_GUEST_USERNAME,
         DEV_GUEST_PASSWORD,
         displayName = "Marlo Quist",
-        role = "user",
+        role = USER_ROLE,
         avatarId = GUEST_AVATAR_ID,
         tokenMark = "guest-",
         players = listOf(DevWorld.BEDROOM, DevWorld.KITCHEN),
     ),
     DevUser(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD, displayName = "Wren Calloway", role = GUEST_ROLE, tokenMark = "visitor-"),
-    DevUser(DEV_USERNAME, DEV_PASSWORD, displayName = "Demo Listener", role = "admin"),
+    DevUser(DEV_USERNAME, DEV_PASSWORD, displayName = "Demo Listener", role = ADMIN_ROLE),
 )

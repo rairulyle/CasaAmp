@@ -71,7 +71,7 @@ import kotlinx.coroutines.launch
 
 private val fieldMaxWidth = 720.dp
 private val recentMaxWidth = 360.dp
-private val searchCardWidth = 128.dp
+private val searchCardWidth = 116.dp
 private val shelfSpacing = CasaSpace.small
 private const val SKELETON_SHELVES = 2
 private const val STALE_ALPHA = 0.4f

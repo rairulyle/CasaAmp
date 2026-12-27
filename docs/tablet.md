@@ -35,10 +35,12 @@ Now playing, by the window's shape:
 
 | Window | Cover | Vinyl |
 |---|---|---|
-| wide, and at least 700 × 520 dp | as on a TV: the text over the cover, the lyrics beside it | the turntable to the window's edges where the text keeps 340 dp, else as a tile |
+| wide, and at least 700 × 520 dp | as on a TV: the text over the cover, the lyrics beside it | the turntable as high as the window where the text keeps 340 dp, else filling the left 44% of the window |
 | wide and lower | the cover at the left, the text beside it | the turntable at the left |
-| upright | the cover above the text | the turntable as a tile above the text |
-| half open | the cover in one half, the text and controls in the other: beside each other as a book, above and below as a laptop | the same, with the turntable as a tile |
+| upright | the cover above the text | the turntable above the text, from side to side and under the status bar |
+| half open | the cover in one half, the text and controls in the other: beside each other as a book, above and below as a laptop | the same, with the turntable filling its half from the window's edges to the fold |
+
+The turntable never stands in a box: in a place of another shape than a TV's half it is as large as fits with its arm whole, at the right, and its plinth reaches on to the other edges.
 
 The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it. Where the text and the controls still lack height, the title and the names keep one line each and the line above the buttons goes; lower still they scroll. No control is squeezed below 48 dp of room.
 

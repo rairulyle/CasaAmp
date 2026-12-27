@@ -232,4 +232,30 @@ class QualityLineTest {
         assertEquals(QualityTier.LOSSLESS, quality.tier)
         assertNull(quality.source?.name)
     }
+
+    private val unlistedAlbum = track(mapping(AudioFormat("?", 44100, 16), instance = "filesystem_local--x")).copy(mediaType = MediaType.ALBUM)
+
+    private fun albumOf(vararg formats: AudioFormat) = albumQualityOf(unlistedAlbum, formats.map { track(mapping(it)) }, PROVIDERS)
+
+    @Test fun anAlbumsOwnFormatWinsOverItsTracks() {
+        val album = track(mapping(FLAC_16_44)).copy(mediaType = MediaType.ALBUM)
+        assertEquals(listedQualityOf(album, PROVIDERS), albumQualityOf(album, listOf(track(mapping(FLAC_24_96))), PROVIDERS))
+    }
+
+    @Test fun anAlbumWithoutAFormatTakesTheOneItsTracksShare() {
+        assertEquals(listed(FLAC_24_96), albumOf(FLAC_24_96, FLAC_24_96))
+        assertEquals(QualityTier.HI_RES, albumOf(FLAC_24_96, FLAC_24_96)?.tier)
+    }
+
+    @Test fun anAlbumOfMixedTracksTakesTheLowest() {
+        assertEquals(listed(FLAC_16_44), albumOf(FLAC_24_96, FLAC_16_44, FLAC_24_96))
+        assertEquals(listed(AudioFormat("flac", 48000, 24)), albumOf(FLAC_24_96, AudioFormat("flac", 48000, 24)))
+        assertEquals(listed(OGG_320), albumOf(FLAC_16_44, OGG_320, FLAC_24_96))
+    }
+
+    @Test fun tracksWithoutAFormatSayNothingAboutTheAlbum() {
+        assertEquals(listed(FLAC_24_96), albumOf(AudioFormat("?", 44100, 16), FLAC_24_96))
+        assertNull(albumOf(AudioFormat("?", 44100, 16)))
+        assertNull(albumOf())
+    }
 }

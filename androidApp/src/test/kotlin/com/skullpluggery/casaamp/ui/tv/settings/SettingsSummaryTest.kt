@@ -18,6 +18,7 @@ class SettingsSummaryTest {
         addressCheck = AddressCheck.Idle,
         servers = ServerPickerState.Ui(),
         speakerName = "Den",
+        speakerCannotConnect = false,
         themes = Themes.all,
         theme = Themes.dynamic.id,
         openNowPlayingOnPlay = true,

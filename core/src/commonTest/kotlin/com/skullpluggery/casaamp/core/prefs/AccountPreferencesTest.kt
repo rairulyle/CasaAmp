@@ -81,6 +81,19 @@ class AccountPreferencesTest {
         assertFalse(settings.hasKey(DEVICE_SORT))
     }
 
+    @Test fun recentSearchesAreTheLastEightTheLatestFirst() {
+        val searched = (1..9).fold(AccountChoices()) { choices, i -> choices.withSearch("search $i") }
+        assertEquals((9 downTo 2).map { "search $it" }, searched.recentSearches)
+        assertEquals(listOf("Search 5", "search 9", "search 8"), searched.withSearch("Search 5").recentSearches.take(3))
+        assertEquals(8, searched.withSearch("Search 5").recentSearches.size)
+    }
+
+    @Test fun recentSearchesAreStoredPerAccount() {
+        preferences.update(demo.id) { it.withSearch("quill") }
+        assertEquals(listOf("quill"), AccountPreferences(settings).of(demo.id).recentSearches)
+        assertEquals(emptyList(), AccountPreferences(settings).of(guest.id).recentSearches)
+    }
+
     @Test fun aStoredTextThatCannotBeReadGivesTheDefaults() {
         settings.putString("account_choices", "not json")
         assertEquals(AccountChoices(), AccountPreferences(settings).of(demo.id))

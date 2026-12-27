@@ -108,7 +108,6 @@ import kotlinx.coroutines.launch
 
 private val headerArtSize = 256.dp
 
-/* As tall as the pills beside it. */
 private val likeButtonSize = 40.dp
 private val likeIconSize = 20.dp
 
@@ -475,6 +474,7 @@ private fun Header(
                 modifier = buttonsModifier,
                 horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.control),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 CasaPill(
                     text = stringResource(R.string.action_play),

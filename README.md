@@ -93,7 +93,7 @@ Set `JAVA_HOME` to Android Studio's `jbr` folder, then:
 | `vendor/sendspin-kmp` | The Sendspin audio client from Music Assistant's mobile app |
 | `docs` | Design notes, the fake development server, and the checklist for a real TV |
 
-`docs/dev-server.md` describes a fake Music Assistant server for development without a real one. `docs/releasing.md` describes how builds are published.
+`docs/dev-server.md` describes a fake Music Assistant server for development without a real one. `docs/releasing.md` describes how builds are published. `docs/tablet.md` describes the app on a phone, tablet or foldable.
 
 ## Credits
 

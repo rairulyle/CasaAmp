@@ -155,7 +155,7 @@ The test `ThemeMappingTest.anotherThemeNeedsOnlyASpec` maps another theme, and e
 
 These are app code, not theme choices, so that every theme stays usable from a sofa with a remote:
 
-- **Layouts.** Where things sit on each screen belongs to the screens and to the look chosen for them (see "Looks").
+- **Layouts.** Where things sit on each screen belongs to the screens, to the look chosen for them (see "Looks") and to the window (`docs/tablet.md`).
 - **Type sizes and spacing** (`CasaType`, `CasaSpace`). They are sized for reading at TV distance.
 - **D-pad behaviour**: what is focusable, where focus goes, what each key does, how far a focused item grows (5%, 2% for wide rows) and the focus ring's width (3 dp).
 - **The quality badges.** The gold `HI-RES` and silver `LOSSLESS` badges (`theme/.../QualityBadge.kt`) keep fixed colours in every theme, drawn in code in CasaAmp's own shape; `QualityBadgeTest` checks the gold lettering on its fill, the gold fill and edge against every theme's fills and the brightest art, and that the silver lettering reads wherever secondary text does.

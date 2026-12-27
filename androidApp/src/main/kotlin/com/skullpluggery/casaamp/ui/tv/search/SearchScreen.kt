@@ -146,6 +146,7 @@ fun SearchScreen(
         when (request) {
             SearchRequest.Field -> Unit
             SearchRequest.Voice -> voice.start()
+            is SearchRequest.Text -> onSearchFor(request.query)
         }
     }
     ReportScroll(state)

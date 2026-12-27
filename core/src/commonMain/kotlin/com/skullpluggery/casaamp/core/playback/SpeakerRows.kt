@@ -41,11 +41,12 @@ internal fun speakerRows(
 ): List<SpeakerRow> {
     return listed.map { player ->
         val isSelected = player.playerId == selected?.playerId
+        val playsWithSelected = selected != null && groupLeaderOf(player, all).playerId == groupLeaderOf(selected, all).playerId
         SpeakerRow(
             player = player,
             selected = isSelected,
             followerCount = followersOf(player).size,
-            canReceiveQueue = hasMusic && player.available && !isSelected,
+            canReceiveQueue = hasMusic && player.available && !playsWithSelected,
             status = statusOf(player, all),
             isOwn = player.playerId == ownId,
         )

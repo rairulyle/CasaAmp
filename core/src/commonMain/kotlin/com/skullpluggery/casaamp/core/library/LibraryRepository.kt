@@ -74,9 +74,16 @@ internal fun LibraryKind.orderBy(order: SortOrder): String = when {
 /* From 2.11 the server cuts the lists of an artist, album or playlist at 500 unless asked for 0, which means all.
    Before that they took no limit and ignore one. */
 private const val NO_LIMIT = 0
+
+/* From 2.11 a music service can list an artist's releases about a hundred at a time, less the audiobooks among them,
+   and no limit gives only those loaded so far. A request past them, newest first, loads at most two pages more. */
+private const val FEWEST_OF_A_FULL_PAGE = 50
+private const val OLDER_RELEASES = 500
+private const val MOST_OLDER_REQUESTS = 10
 internal const val LIBRARY = "library"
 
 internal const val VERSION_2_11 = "2.11.0"
+private const val ARTIST_ALBUMS = "music/artists/artist_albums"
 private const val APPEARS_ON_LIMIT = 50
 private const val SIMILAR_LIMIT = 20
 private const val GENRE_SHELF_LIMIT = 25
@@ -227,8 +234,29 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
     suspend fun albumTracks(itemId: String, provider: String): List<MediaItem> =
         children("music/albums/album_tracks", itemId, provider)
 
-    suspend fun artistAlbums(itemId: String, provider: String): List<MediaItem> =
-        children("music/artists/artist_albums", itemId, provider).distinctUris()
+    suspend fun artistAlbums(itemId: String, provider: String): List<MediaItem> {
+        val listed = children(ARTIST_ALBUMS, itemId, provider)
+        val mayHaveOlder = provider != LIBRARY && listed.size >= FEWEST_OF_A_FULL_PAGE && client.serverHas(VERSION_2_11)
+        return (if (mayHaveOlder) withOlderReleases(itemId, provider, listed) else listed).distinctUris()
+    }
+
+    /* What is loaded stands when a request for more fails, as the server keeps what a service gave before it failed. */
+    private tailrec suspend fun withOlderReleases(
+        itemId: String,
+        provider: String,
+        loaded: List<MediaItem>,
+        requestsLeft: Int = MOST_OLDER_REQUESTS,
+    ): List<MediaItem> {
+        if (requestsLeft == 0) return loaded
+        val older = attempt {
+            children(ARTIST_ALBUMS, itemId, provider, OLDER_RELEASES) {
+                put("offset", loaded.size)
+                put("sort_field", "release_date")
+                put("sort_direction", "desc")
+            }
+        }
+        return if (older.isNullOrEmpty()) loaded else withOlderReleases(itemId, provider, loaded + older, requestsLeft - 1)
+    }
 
     /* The server's top tracks; without any (an artist only in local files, say), the artist's own tracks. */
     suspend fun artistTopTracks(itemId: String, provider: String): ArtistTracks {
@@ -330,8 +358,18 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         )
     }
 
-    private suspend fun children(command: String, itemId: String, provider: String, limit: Int = NO_LIMIT): List<MediaItem> {
-        val reply = client.call(command, JsonObject(itemArgs(itemId, provider) + ("limit" to JsonPrimitive(limit))))
+    private suspend fun children(
+        command: String,
+        itemId: String,
+        provider: String,
+        limit: Int = NO_LIMIT,
+        page: JsonObjectBuilder.() -> Unit = {},
+    ): List<MediaItem> {
+        val args = buildJsonObject {
+            put("limit", limit)
+            page()
+        }
+        val reply = client.call(command, JsonObject(itemArgs(itemId, provider) + args))
         return decoded { decodeList(reply) }
     }
 

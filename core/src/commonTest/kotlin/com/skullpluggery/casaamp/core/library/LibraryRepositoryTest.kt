@@ -16,11 +16,13 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -402,6 +404,90 @@ class LibraryRepositoryTest {
         assertTrue(lists.all { list -> list.single().itemId == "31" })
         val expected = args { put("item_id", "21"); put("provider_instance_id_or_domain", "library"); put("limit", 0) }
         assertEquals(commands.map { it to expected }, sent.toList())
+    }
+
+    private fun releases(count: Int) = List(count) {
+        maJson.parseToJsonElement(
+            """{"item_id":"r$it","provider":"deezer--a","name":"Release $it","uri":"deezer--a://album/r$it","media_type":"album"}""",
+        )
+    }
+
+    private fun serveReleases(count: Int, pageSize: Int = 100, failsAt: Int? = null) = server.on("music/artists/artist_albums") { args ->
+        sent += "music/artists/artist_albums" to args
+        val offset = args?.get("offset")?.jsonPrimitive?.int ?: 0
+        if (offset == failsAt) Reply.Fail(999, "busy") else Reply.Ok(JsonArray(releases(count).drop(offset).take(pageSize)))
+    }
+
+    private fun offsets() = sent.map { (_, args) -> args?.get("offset")?.jsonPrimitive?.int }
+
+    private fun releaseIds(count: Int) = List(count) { "r$it" }
+
+    @Test fun aServicesReleasesAreReadUntilThereAreNoOlderOnes() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_11_1
+        serveReleases(250)
+        assertEquals(releaseIds(250), repository().artistAlbums("a", "deezer--a").map { it.itemId })
+        assertEquals(listOf(null, 100, 200, 250), offsets())
+        assertEquals(
+            args {
+                put("item_id", "a"); put("provider_instance_id_or_domain", "deezer--a"); put("limit", 500)
+                put("offset", 100); put("sort_field", "release_date"); put("sort_direction", "desc")
+            },
+            sent[1].second,
+        )
+    }
+
+    @Test fun releasesThatFillTheirPagesExactlyAreAllRead() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_11_1
+        serveReleases(200)
+        assertEquals(releaseIds(200), repository().artistAlbums("a", "deezer--a").map { it.itemId })
+        assertEquals(listOf(null, 100, 200), offsets())
+    }
+
+    @Test fun olderReleasesThatFailLeaveTheLoadedOnes() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_11_1
+        serveReleases(250, failsAt = 200)
+        assertEquals(releaseIds(200), repository().artistAlbums("a", "deezer--a").map { it.itemId })
+    }
+
+    @Test fun olderReleasesStopAtAMaximum() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_11_1
+        serveReleases(5_000)
+        assertEquals(1_100, repository().artistAlbums("a", "deezer--a").size)
+    }
+
+    @Test fun aShortOrEmptyServiceListingIsReadOnce() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_11_1
+        serveReleases(12)
+        val repository = repository()
+        assertEquals(12, repository.artistAlbums("a", "deezer--a").size)
+        serveReleases(0)
+        assertEquals(emptyList(), repository.artistAlbums("a", "deezer--a"))
+        assertEquals(listOf(null, null), offsets())
+    }
+
+    @Test fun theLibrarysReleasesAreReadOnce() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_11_1
+        serveReleases(600, pageSize = 600)
+        assertEquals(600, repository().artistAlbums("a", "library").size)
+        assertEquals(listOf(null), offsets())
+    }
+
+    @Test fun anOlderServerIsNotAskedForOlderReleases() = runTest {
+        serveReleases(250)
+        assertEquals(100, repository().artistAlbums("a", "deezer--a").size)
+        assertEquals(listOf(null), offsets())
+    }
+
+    @Test fun aLongPlaylistInOneReplyAndAnEmptyOneAreReadOnce() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_11_1
+        val tracks = List(1_000) { maJson.parseToJsonElement(Fixtures.playlistTrack(it + 1)) }
+        answer("music/playlists/playlist_tracks") { Reply.Ok(JsonArray(tracks)) }
+        val repository = repository()
+        assertEquals(1_000, repository.playlistTracks("8", "library").size)
+        reply("music/playlists/playlist_tracks", "[]")
+        assertEquals(emptyList(), repository.playlistTracks("8", "library"))
+        val expected = args { put("item_id", "8"); put("provider_instance_id_or_domain", "library"); put("limit", 0) }
+        assertEquals(listOf(expected, expected), sent.map { it.second })
     }
 
     @Test fun playlistTracksJoinsChunkedReply() = runTest {

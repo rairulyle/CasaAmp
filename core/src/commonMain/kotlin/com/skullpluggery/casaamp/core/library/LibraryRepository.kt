@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -60,6 +61,10 @@ private data class RecommendationFolder(
 )
 
 private const val INVALID_DATA = 3
+
+/* From 2.11 the server cuts the lists of an artist, album or playlist at 500 unless asked for 0, which means all.
+   Before that they took no limit and ignore one. */
+private const val NO_LIMIT = 0
 internal const val LIBRARY = "library"
 
 private val handledTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO)
@@ -188,14 +193,15 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
     suspend fun playlistTracks(itemId: String, provider: String): List<MediaItem> =
         children("music/playlists/playlist_tracks", itemId, provider)
 
-    /* A long playlist comes in chunks of 500; only the first is read, the rest of the reply is dropped. */
+    /* Without a limit Music Assistant 2.11 sends the first 500; 2.10 sends all in chunks of 500, of which only the
+       first is read. */
     suspend fun firstPlaylistTracks(itemId: String, provider: String): List<MediaItem> {
         val reply = client.callFirstChunk("music/playlists/playlist_tracks", itemArgs(itemId, provider))
         return decoded { decodeList(reply) }
     }
 
     private suspend fun children(command: String, itemId: String, provider: String): List<MediaItem> {
-        val reply = client.call(command, itemArgs(itemId, provider))
+        val reply = client.call(command, JsonObject(itemArgs(itemId, provider) + ("limit" to JsonPrimitive(NO_LIMIT))))
         return decoded { decodeList(reply) }
     }
 

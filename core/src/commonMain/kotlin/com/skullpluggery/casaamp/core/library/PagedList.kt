@@ -18,7 +18,8 @@ class PagedList<T>(
     start: Int = 0,
     private val fetch: suspend (offset: Int, limit: Int) -> Page<T>,
 ) {
-    /* `items` are the server's from `start` up to `offset`. */
+    /* `items` are the server's from `start` up to `offset`; the first `addedBefore` came in front of those the list opened
+       with, which can be fewer than was asked for. */
     data class State<T>(
         val items: List<T> = emptyList(),
         val loading: Boolean = false,
@@ -27,6 +28,7 @@ class PagedList<T>(
         val offset: Int = 0,
         val start: Int = 0,
         val failedBefore: Boolean = false,
+        val addedBefore: Int = 0,
     )
 
     private val _state = MutableStateFlow(State<T>(offset = start, start = start))
@@ -79,7 +81,10 @@ class PagedList<T>(
                 _state.update { it.copy(failedBefore = true) }
                 return
             }
-            _state.update { it.copy(items = it.newOf(page) + it.items, start = start) }
+            _state.update {
+                val added = it.newOf(page)
+                it.copy(items = added + it.items, start = start, addedBefore = it.addedBefore + added.size)
+            }
         } finally {
             loadingBefore.unlock()
         }

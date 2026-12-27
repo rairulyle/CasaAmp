@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,6 +114,7 @@ private const val COLUMNS = LIBRARY_COLUMNS
 private const val LOAD_MORE_ROWS = 2
 private const val LOAD_AHEAD = LOAD_MORE_ROWS * COLUMNS
 private const val HEADER_KEY = "header"
+private const val LEAD_KEY = "lead"
 private const val FOOTER_KEY = "footer"
 private const val JUMP_FOCUS_FRAMES = 30
 private const val SKELETON_GRID_ROWS = 2
@@ -241,10 +244,17 @@ private fun LibraryTabs(
     modifier: Modifier,
 ) {
     val selectedFocus = remember { FocusRequester() }
-    Box(modifier = modifier.fillMaxWidth().height(tabsHeight).padding(horizontal = CasaSpace.control)) {
+    Row(
+        modifier = modifier.fillMaxWidth().height(tabsHeight).padding(end = CasaSpace.control),
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        /* They fit in English at the usual text size; else the tabs scroll and the chips stay whole. */
         Row(
             modifier = Modifier
-                .align(Alignment.CenterStart)
+                .weight(1f)
+                .horizontalScroll(rememberScrollState())
+                .padding(start = CasaSpace.control, end = CasaSpace.small)
                 .focusRequester(tabsFocus)
                 .focusRestorer(selectedFocus)
                 .focusGroup(),
@@ -262,7 +272,7 @@ private fun LibraryTabs(
             }
         }
         Row(
-            modifier = Modifier.align(Alignment.CenterEnd).onFocusChanged { onChips(it.hasFocus) },
+            modifier = Modifier.onFocusChanged { onChips(it.hasFocus) },
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -379,7 +389,7 @@ private class PagedItems(
 @Composable
 private fun rememberPagedItems(
     tab: LibraryTab,
-    firstVisibleKey: () -> Any?,
+    visibleKeys: () -> List<Any>,
     lastVisible: () -> Int,
     onItem: (MediaItem) -> Unit,
     paging: Paging,
@@ -399,12 +409,16 @@ private fun rememberPagedItems(
     LaunchedEffect(page.start, page.failedBefore) {
         if (page.start == 0 || page.failedBefore) return@LaunchedEffect
         val nearStart = page.items.take(LOAD_AHEAD).map { it.uri }.toSet()
-        snapshotFlow(firstVisibleKey).first { it in nearStart }
+        snapshotFlow(visibleKeys).first { keys -> keys.any { it in nearStart } }
         paging.before()
     }
     val restoreKey = memory.savedKey { key -> page.items.any { it.uri == key } } ?: page.items[tab.openAt].uri
     return PagedItems(page, memory, restoreKey, firstItemFocus, lastItemFocus, retryBeforeFocus, onItem, paging)
 }
+
+/* Pages in front come in whole rows, unless one lost an item that repeats or cannot be read: the first row then starts
+   further right, so no card below changes its column. */
+internal fun leadOf(addedBefore: Int): Int = (COLUMNS - addedBefore % COLUMNS) % COLUMNS
 
 private val LibraryTab.openAt: Int get() = (from - page.start).coerceIn(page.items.indices)
 
@@ -447,11 +461,12 @@ private fun CardGrid(
     val state = rememberLazyGridState(initialFirstVisibleItemIndex = tab.openAt)
     val paged = rememberPagedItems(
         tab = tab,
-        firstVisibleKey = { state.layoutInfo.visibleItemsInfo.firstOrNull()?.key },
+        visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } },
         lastVisible = { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 },
         onItem = onItem,
         paging = paging,
     )
+    val lead = leadOf(page.addedBefore)
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
     ReportTop(page, paging) { ReportScroll(state) }
     AlignedScrolling(state, pinned = true) { endRoom ->
@@ -474,8 +489,12 @@ private fun CardGrid(
             if (page.failedBefore) {
                 item(key = HEADER_KEY, span = { GridItemSpan(maxLineSpan) }, contentType = HEADER_KEY) { paged.Header() }
             }
+            if (lead > 0) {
+                item(key = LEAD_KEY, span = { GridItemSpan(lead) }, contentType = LEAD_KEY) { Spacer(modifier = Modifier) }
+            }
             itemsIndexed(page.items, key = { _, item -> item.uri }, contentType = { _, _ -> "card" }) { index, item ->
-                val modifier = Modifier.fillMaxWidth().then(paged.item(item)).leadsUp(if (index < COLUMNS) paged.above(if (index < COLUMNS / 2) tabsFocus else sortFocus) else null)
+                val place = lead + index
+                val modifier = Modifier.fillMaxWidth().then(paged.item(item)).leadsUp(if (place < COLUMNS) paged.above(if (place < COLUMNS / 2) tabsFocus else sortFocus) else null)
                 if (item.mediaType == MediaType.GENRE) {
                     GenreTile(item, onClick = { paged.open(item) }, modifier = modifier)
                 } else {
@@ -504,7 +523,7 @@ private fun TrackList(
     val state = rememberLazyListState(initialFirstVisibleItemIndex = tab.openAt)
     val paged = rememberPagedItems(
         tab = tab,
-        firstVisibleKey = { state.layoutInfo.visibleItemsInfo.firstOrNull()?.key },
+        visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } },
         lastVisible = { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 },
         onItem = onItem,
         paging = paging,

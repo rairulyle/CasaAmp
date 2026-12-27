@@ -102,6 +102,15 @@ class AccountPreferencesTest {
         assertEquals(LibraryKind.ARTISTS, AccountPreferences(settings).of(guest.id).libraryKind)
     }
 
+    @Test fun aChangeOfAllAccountsKeepsWhatElseTheyChose() {
+        preferences.update(demo.id) { it.copy(speaker = "old", statsPeriod = "week") }
+        preferences.update(guest.id) { it.copy(speaker = "kitchen") }
+        preferences.updateAll { if (it.speaker == "old") it.copy(speaker = "new") else it }
+        val again = AccountPreferences(settings)
+        assertEquals(AccountChoices(speaker = "new", statsPeriod = "week"), again.of(demo.id))
+        assertEquals("kitchen", again.of(guest.id).speaker)
+    }
+
     @Test fun aStoredTextThatCannotBeReadGivesTheDefaults() {
         settings.putString("account_choices", "not json")
         assertEquals(AccountChoices(), AccountPreferences(settings).of(demo.id))

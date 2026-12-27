@@ -147,6 +147,7 @@ val appModule = module {
             clock = get(),
             session = get(),
             settings = SharedPreferencesSettings(androidContext().getSharedPreferences("player", Context.MODE_PRIVATE)),
+            preferences = get<Preferences>().accounts,
             scope = get(),
         )
     }

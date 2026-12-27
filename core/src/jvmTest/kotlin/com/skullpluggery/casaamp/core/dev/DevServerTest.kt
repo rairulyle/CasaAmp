@@ -55,6 +55,7 @@ import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
 import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.prefs.AccountPreferences
 import com.skullpluggery.casaamp.core.providers.ProviderIconRef
 import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
 import com.skullpluggery.casaamp.core.providers.ProviderNames
@@ -140,7 +141,7 @@ class DevServerTest {
     private val clock = ServerClock(client, session, scope) { System.currentTimeMillis() / 1000.0 }
     private val players = PlayersRepository(client, session, scope)
     private val queues = QueuesRepository(client, session, clock, scope)
-    private val speaker = SelectedSpeaker(players, queues, clock, session, MapSettings(), scope)
+    private val speaker = SelectedSpeaker(players, queues, clock, session, MapSettings(), AccountPreferences(MapSettings()), scope)
     private val library = LibraryRepository(client)
     private val baseUrl = "http://127.0.0.1:${server.boundPort}"
 

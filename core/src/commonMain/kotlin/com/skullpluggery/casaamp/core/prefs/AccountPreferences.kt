@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.session.Account
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
@@ -25,6 +26,8 @@ data class AccountChoices(
     val statsPeriod: String? = null,
     val recentSearches: List<String> = emptyList(),
     private val libraryTab: String? = null,
+    /* The id of the speaker the user chose; null until one was. */
+    val speaker: String? = null,
 ) {
     val libraryKind: LibraryKind get() = LibraryKind.entries.firstOrNull { it.path == libraryTab } ?: LibraryKind.ARTISTS
 
@@ -50,18 +53,21 @@ class AccountPreferences(private val settings: Settings) {
 
     fun choices(accountId: String): Flow<AccountChoices> = all.map { it.of(accountId) }.distinctUntilChanged()
 
-    fun update(accountId: String, change: (AccountChoices) -> AccountChoices) {
-        val changed = change(of(accountId))
-        if (changed != of(accountId)) save(all.value + (accountId to changed))
+    fun update(accountId: String, change: (AccountChoices) -> AccountChoices) = save { stored ->
+        val changed = change(stored.of(accountId))
+        if (changed == stored.of(accountId)) stored else stored + (accountId to changed)
     }
+
+    fun updateAll(change: (AccountChoices) -> AccountChoices) = save { stored -> stored.mapValues { (_, choices) -> change(choices) } }
 
     /* Forgets the accounts that left this device. An account known by its address until its server's id was learned
        keeps its choices under its new id. To be called with the accounts as stored, never before they are loaded. */
     fun accountsChanged(accounts: List<Account>) {
-        val kept = accounts.mapNotNull { account ->
-            (all.value[account.id] ?: all.value["${account.baseUrl}/${account.username}"])?.let { account.id to it }
-        }.toMap()
-        if (kept != all.value) save(kept)
+        save { stored ->
+            accounts.mapNotNull { account ->
+                (stored[account.id] ?: stored["${account.baseUrl}/${account.username}"])?.let { account.id to it }
+            }.toMap()
+        }
         accounts.firstOrNull { it.active }?.let { adoptDeviceSort(it.id) }
     }
 
@@ -81,8 +87,10 @@ class AccountPreferences(private val settings: Settings) {
         ?.let { runCatching { maJson.decodeFromString(storedChoices, it) }.getOrNull() }
         .orEmpty()
 
-    private fun save(choices: Map<String, AccountChoices>) {
-        settings.putString(ACCOUNT_CHOICES_KEY, maJson.encodeToString(storedChoices, choices))
-        all.value = choices
+    /* Called from more than one thread. */
+    private fun save(change: (Map<String, AccountChoices>) -> Map<String, AccountChoices>) {
+        val before = all.getAndUpdate(change)
+        val now = all.value
+        if (now != before) settings.putString(ACCOUNT_CHOICES_KEY, maJson.encodeToString(storedChoices, now))
     }
 }

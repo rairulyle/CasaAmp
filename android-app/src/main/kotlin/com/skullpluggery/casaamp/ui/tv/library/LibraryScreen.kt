@@ -111,9 +111,10 @@ import com.skullpluggery.casaamp.ui.tv.frame.heroTextHeight
 import kotlinx.coroutines.flow.first
 
 private const val COLUMNS = LIBRARY_COLUMNS
-private const val LOAD_MORE_ROWS = 2
+private const val LOAD_MORE_ROWS = 6
 private const val LOAD_AHEAD = LOAD_MORE_ROWS * COLUMNS
 private const val HEADER_KEY = "header"
+private const val CARD_TYPE = "card"
 private const val LEAD_KEY = "lead"
 private const val FOOTER_KEY = "footer"
 private const val JUMP_FOCUS_FRAMES = 30
@@ -322,15 +323,15 @@ private fun TabContent(
     }
 }
 
-/* What the card grid and the track list share: focus memory by uri, the items at both ends (the Retry beside one
-   puts focus back on it) and loading a page when an end comes into view. */
+/* What the card grid and the track list share: focus memory by uri, focus on any item by its uri (the Retry at an end
+   puts it back on the item beside it) and loading a page when an end comes near. */
 private class PagedItems(
     val page: PagedList.State<MediaItem>,
     private val memory: FocusMemory,
     private val restoreKey: String,
-    private val firstItemFocus: FocusRequester,
-    private val lastItemFocus: FocusRequester,
+    private val itemFocus: MutableMap<String, FocusRequester>,
     private val retryBeforeFocus: FocusRequester,
+    private val retryMoreFocus: FocusRequester,
     private val onItem: (MediaItem) -> Unit,
     private val paging: Paging,
 ) {
@@ -338,9 +339,18 @@ private class PagedItems(
 
     fun list(): Modifier = Modifier.remembersFocus(memory, restoreKey)
 
-    fun item(item: MediaItem): Modifier = memory.child(item.uri, restoreKey)
-        .then(if (item.uri == page.items.first().uri) Modifier.focusRequester(firstItemFocus) else Modifier)
-        .then(if (item.uri == page.items.last().uri) Modifier.focusRequester(lastItemFocus) else Modifier)
+    private fun focusOf(item: MediaItem): FocusRequester = itemFocus.getOrPut(item.uri) { FocusRequester() }
+
+    fun item(item: MediaItem): Modifier = memory.child(item.uri, restoreKey).focusRequester(focusOf(item))
+
+    fun focus(index: Int) = focusOf(page.items[index]).tryRequestFocus()
+
+    /* Whether focus stays where it is past the loaded rows: it leaves at the list's real first row, and goes to a Retry. */
+    fun stopsAtEnd(up: Boolean): Boolean {
+        if (!up && page.failed) retryMoreFocus.tryRequestFocus()
+        if (up && page.failedBefore) retryBeforeFocus.tryRequestFocus()
+        return !up || page.start > 0
+    }
 
     /* Where Up goes from the first row there is: to `top` only once that is the list's real first row. */
     fun above(top: FocusRequester): FocusRequester = when {
@@ -360,7 +370,7 @@ private class PagedItems(
             CasaPill(
                 text = stringResource(R.string.action_retry),
                 onClick = {
-                    firstItemFocus.tryRequestFocus()
+                    focus(0)
                     paging.before()
                 },
                 modifier = Modifier.focusRequester(retryBeforeFocus),
@@ -375,9 +385,10 @@ private class PagedItems(
                 CasaPill(
                     text = stringResource(R.string.action_retry),
                     onClick = {
-                        lastItemFocus.tryRequestFocus()
+                        focus(page.items.lastIndex)
                         paging.more()
                     },
+                    modifier = Modifier.focusRequester(retryMoreFocus),
                 )
             } else {
                 Text(text = stringResource(R.string.library_loading), style = CasaType.caption, color = CasaTheme.colors.textTertiary)
@@ -396,9 +407,9 @@ private fun rememberPagedItems(
 ): PagedItems {
     val page = tab.page
     val memory = rememberFocusMemory()
-    val firstItemFocus = remember { FocusRequester() }
-    val lastItemFocus = remember { FocusRequester() }
+    val itemFocus = remember { mutableMapOf<String, FocusRequester>() }
     val retryBeforeFocus = remember { FocusRequester() }
+    val retryMoreFocus = remember { FocusRequester() }
     val count = page.items.size
     LaunchedEffect(page.start, page.offset, page.endReached, page.failed) {
         if (page.endReached || page.failed) return@LaunchedEffect
@@ -413,7 +424,7 @@ private fun rememberPagedItems(
         paging.before()
     }
     val restoreKey = memory.savedKey { key -> page.items.any { it.uri == key } } ?: page.items[tab.openAt].uri
-    return PagedItems(page, memory, restoreKey, firstItemFocus, lastItemFocus, retryBeforeFocus, onItem, paging)
+    return PagedItems(page, memory, restoreKey, itemFocus, retryBeforeFocus, retryMoreFocus, onItem, paging)
 }
 
 /* Pages in front come in whole rows, unless one lost an item that repeats or cannot be read: the first row then starts
@@ -468,6 +479,12 @@ private fun CardGrid(
     )
     val lead = leadOf(page.addedBefore)
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
+    val step = { index: Int, up: Boolean ->
+        val row = (lead + index) / COLUMNS + (if (page.failedBefore) 1 else 0) + (if (up) -1 else 1)
+        if (row >= 0) state.layOutRow(row, CARD_TYPE)
+        val next = cardBeside(index, up, lead, page.items.size)
+        if (next == null) paged.stopsAtEnd(up) else true.also { paged.focus(next) }
+    }
     ReportTop(page, paging) { ReportScroll(state) }
     AlignedScrolling(state, pinned = true) { endRoom ->
         LazyVerticalGrid(
@@ -492,9 +509,13 @@ private fun CardGrid(
             if (lead > 0) {
                 item(key = LEAD_KEY, span = { GridItemSpan(lead) }, contentType = LEAD_KEY) { Spacer(modifier = Modifier) }
             }
-            itemsIndexed(page.items, key = { _, item -> item.uri }, contentType = { _, _ -> "card" }) { index, item ->
+            itemsIndexed(page.items, key = { _, item -> item.uri }, contentType = { _, _ -> CARD_TYPE }) { index, item ->
                 val place = lead + index
-                val modifier = Modifier.fillMaxWidth().then(paged.item(item)).leadsUp(if (place < COLUMNS) paged.above(if (place < COLUMNS / 2) tabsFocus else sortFocus) else null)
+                val modifier = Modifier
+                    .fillMaxWidth()
+                    .then(paged.item(item))
+                    .leadsUp(if (place < COLUMNS) paged.above(if (place < COLUMNS / 2) tabsFocus else sortFocus) else null)
+                    .stepsRows { up -> step(index, up) }
                 if (item.mediaType == MediaType.GENRE) {
                     GenreTile(item, onClick = { paged.open(item) }, modifier = modifier)
                 } else {

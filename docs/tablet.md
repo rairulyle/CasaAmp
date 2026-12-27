@@ -26,7 +26,7 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 | 960 × 540 dp (a TV) | every value is the one the screens were designed with |
 | under 760 dp wide | Home, Search, Library and Stats go to a bar at the bottom, under a full-width compact player; the speaker and the account stay at the top right |
 | under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
-| under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Library's heart, letters and order go under the tabs; Stats' figures stand two in a row |
+| under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Library's heart, letters, source and order go under the tabs; Stats' figures stand two in a row |
 | under 480 dp high | Home and Library have no hero |
 | half open, as a book | the destinations at the bottom, two on each side of the fold; the compact player, the panels and Settings' two panes each keep to one side |
 | Library | as many columns as fit cards of a TV's size, at least two |

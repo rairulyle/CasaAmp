@@ -1070,6 +1070,16 @@ class DevServerTest {
     }
 
     @Test
+    fun theLibraryCanBeNarrowedToWhatAServiceGaveIt() = devTest {
+        signIn()
+        val names = ProvidersRepository(client, session, scope).names.awaitFirst { it != ProviderNames.NONE }
+        val sources = library.librarySources(LibraryKind.ALBUMS, names)
+        assertEquals(listOf("filesystem_local--dev", "spotify"), sources.map { it.key })
+        assertEquals(setOf("Weather for Two", "Attic Light", "Borrowed Staircase"), library.library(LibraryKind.ALBUMS, 0, 100, source = sources.last()).items.map { it.name }.toSet())
+        assertEquals(emptyList(), library.librarySources(LibraryKind.RADIO, names))
+    }
+
+    @Test
     fun theArtistOpenedFromItsSpotifyItemIsTheLibrarysWithItsLibraryOnlyAlbums() = devTest {
         signIn()
         val artist = library.item(MediaType.ARTIST, "sp-artist-2", "spotify--dev")

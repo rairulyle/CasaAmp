@@ -54,6 +54,7 @@ data class ProviderNames(
     private val domains: Map<String, String> = emptyMap(),
     private val iconVariants: Map<String, Set<ProviderIconVariant>> = emptyMap(),
     private val serverId: String = "",
+    private val music: Set<String> = emptySet(),
 ) {
     fun nameOf(instanceOrDomain: String): String? = byInstance[instanceOrDomain] ?: byDomain[instanceOrDomain]
 
@@ -68,6 +69,8 @@ data class ProviderNames(
         .groupBy { if (isNonStreaming(it)) it else domains[it] ?: it }
         .mapNotNull { (key, accounts) -> sourceOf(accounts.min())?.let { SourceOption(key, it, accounts) } }
         .sortedBy { it.provider?.name?.lowercase() }
+
+    fun musicSources(): List<SourceOption> = sourcesOf(music)
 
     internal fun isNonStreaming(instanceId: String): Boolean = instanceId in nonStreaming
 
@@ -93,6 +96,7 @@ private fun namesOf(providers: List<ProviderInstance>, manifests: List<ProviderM
         domains = providers.filter { it.domain.isNotBlank() }.associate { it.instanceId to it.domain },
         iconVariants = manifests.associate { manifest -> manifest.domain to manifest.iconImages.mapNotNull(ProviderIconVariant::fromWire).toSet() },
         serverId = serverId,
+        music = providers.filter { it.type == MUSIC }.map { it.instanceId }.toSet(),
     )
 }
 

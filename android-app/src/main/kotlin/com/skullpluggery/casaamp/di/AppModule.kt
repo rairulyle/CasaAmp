@@ -265,7 +265,7 @@ val appModule = module {
         )
     }
     viewModel { HomeViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
-    viewModel { LibraryViewModel(library = get<LibraryRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }
+    viewModel { LibraryViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }
     viewModel { StatsViewModel.of(get<StatisticsRepository>(), get<Preferences>(), get<MaSession>()) }
     viewModel { SearchViewModel(library = get<LibraryRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }
     viewModel { (destination: Destination.Item) ->

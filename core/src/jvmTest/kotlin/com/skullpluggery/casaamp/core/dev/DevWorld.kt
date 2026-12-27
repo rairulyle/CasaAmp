@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
@@ -21,7 +22,12 @@ private val webFeatures = speakerFeatures - "set_members"
 
 internal enum class State(val wire: String) { IDLE("idle"), PAUSED("paused"), PLAYING("playing") }
 
-internal class Item(val queueItemId: String, val media: Playable)
+internal class Item(val queueItemId: String, val media: Playable) {
+    var speed = 1.0
+
+    /* The queue's crossfade when this item started, which it keeps. */
+    var crossfades = true
+}
 
 internal class Speaker(
     val playerId: String,
@@ -40,6 +46,7 @@ internal class Speaker(
     var syncedTo: String? = null
     var sleepsAt: Double? = null
     var sleepsAtEnd = false
+    var dsp: JsonObject = dspConfigJson
     val sleeps: Boolean get() = sleepsAtEnd || sleepsAt != null
     val activeSource: String get() = syncedTo ?: playerId
 }
@@ -52,9 +59,21 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
     var shuffle = false
     var repeat = "off"
     var dynamic = false
+    var normalisation = true
+    var crossfade = true
+    var ambientSound = false
     val current: Item? get() = currentIndex?.let(items::getOrNull)
+    private val speed: Double get() = current?.speed ?: 1.0
 
-    fun position(at: Double) = if (state == State.PLAYING) elapsed + (at - lastUpdated) else elapsed
+    fun position(at: Double) = if (state == State.PLAYING) elapsed + (at - lastUpdated) * speed else elapsed
+
+    fun endsAt(duration: Int) = lastUpdated + (duration - elapsed) / speed
+
+    fun begin(index: Int, position: Double = 0.0) {
+        currentIndex = index
+        elapsed = position
+        current?.crossfades = crossfade
+    }
 }
 
 class DevWorld(
@@ -92,6 +111,8 @@ class DevWorld(
             state = State.PAUSED
             elapsed = 12.0
             lastUpdated = started
+            ambientSound = true
+            items[1].speed = 1.25
         }
         if (bigQueue) {
             queues.getValue(KITCHEN).apply {
@@ -163,8 +184,7 @@ class DevWorld(
     fun asMixes(media: JsonElement) = JsonArray(mediaUris(media).map { JsonPrimitive(if (it.startsWith(ENDLESS_MIX)) it else ENDLESS_MIX + it) })
 
     private fun loadAndStart(queue: Queue, index: Int) {
-        queue.currentIndex = index
-        queue.elapsed = 0.0
+        queue.begin(index)
         queue.lastUpdated = now()
         queue.state = State.PLAYING
         queueItemsUpdated(queue)
@@ -187,9 +207,10 @@ class DevWorld(
     fun items(queueId: String, limit: Int, offset: Int): JsonArray = synchronized(lock) {
         val queue = queues[queueId] ?: return@synchronized JsonArray(emptyList())
         val playing = outputPlayerIds(speakers.getValue(queueId))
+        val processing = processingOf(queue)
         JsonArray(
             queue.items.withIndex().drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0))
-                .map { (index, item) -> itemJson(queue.queueId, item, index, playing.takeIf { index == queue.currentIndex }) },
+                .map { (index, item) -> itemJson(queue.queueId, item, index, playing.takeIf { index == queue.currentIndex }, processing) },
         )
     }
 
@@ -211,7 +232,7 @@ class DevWorld(
         while (queue.state == State.PLAYING) {
             val duration = queue.current?.media?.duration ?: break
             if (queue.position(at) < duration) break
-            val endedAt = queue.lastUpdated + (duration - queue.elapsed)
+            val endedAt = queue.endsAt(duration)
             val index = queue.currentIndex!!
             val next = when {
                 queue.repeat == "one" -> index
@@ -223,8 +244,7 @@ class DevWorld(
                 queue.state = State.IDLE
                 queue.elapsed = 0.0
             } else {
-                queue.currentIndex = next
-                queue.elapsed = 0.0
+                queue.begin(next)
             }
             queue.lastUpdated = endedAt
             changed = true
@@ -330,6 +350,52 @@ class DevWorld(
         if (queue.dynamic && mode != queue.repeat) throw DevError(12, "Cannot change repeat while the queue is in dynamic mode")
         queue.repeat = mode
         queueUpdated(queue)
+    }
+
+    /* As the real server, the track that plays keeps the crossfade it started with; the queue says at once. */
+    fun queueCrossfade(queueId: String, enabled: Boolean) = synchronized(lock) {
+        val queue = controllable(queueId)
+        queue.crossfade = enabled
+        queueUpdated(queue)
+    }
+
+    /* The real server takes another speed only for audiobooks and podcast episodes, which this one has none of. */
+    fun queueSpeed(queueId: String, speed: Double) = synchronized(lock) {
+        val queue = controllable(queueId)
+        if (speed !in 0.5..3.0) throw DevError(3, "Playback speed must be between 0.5 and 3.0, got $speed")
+        val item = queue.current ?: throw DevError(8, "Cannot set playback speed: queue is empty")
+        settled(queue)
+        item.speed = speed
+        queueUpdated(queue)
+    }
+
+    fun queueAmbientSound(queueId: String, enabled: Boolean) = synchronized(lock) {
+        val queue = controllable(queueId)
+        queue.ambientSound = enabled
+        queueUpdated(queue)
+    }
+
+    /* Nothing plays here, so what restarts the music on the real server only shows the new state. */
+    fun queueConfigSave(queueId: String, values: JsonObject) = synchronized(lock) {
+        val queue = controllable(queueId)
+        (values["volume_normalization"] as? JsonPrimitive)?.let { queue.normalisation = it.content != "disabled" }
+        queueUpdated(queue)
+    }
+
+    fun dspConfig(playerId: String): JsonObject = synchronized(lock) { usable(playerId).dsp }
+
+    fun dspConfigSave(playerId: String, config: JsonObject): JsonObject = synchronized(lock) {
+        val player = usable(playerId)
+        player.dsp = config
+        event("player_dsp_config_updated", playerId, config)
+        queueUpdated(queues.getValue(player.activeSource))
+        config
+    }
+
+    private fun settled(queue: Queue) {
+        val at = now()
+        queue.elapsed = queue.position(at)
+        queue.lastUpdated = at
     }
 
     fun queueMoveItem(queueId: String, queueItemId: String, shift: Int) = synchronized(lock) {
@@ -477,17 +543,14 @@ class DevWorld(
     }
 
     private fun pause(queue: Queue) {
-        val at = now()
-        queue.elapsed = queue.position(at)
-        queue.lastUpdated = at
+        settled(queue)
         queue.state = State.PAUSED
         queueUpdated(queue)
         playersOf(queue).forEach(::playerUpdated)
     }
 
     private fun startAt(queue: Queue, index: Int, position: Double = 0.0) {
-        queue.currentIndex = index
-        queue.elapsed = position
+        queue.begin(index, position)
         queue.lastUpdated = now()
         queue.state = State.PLAYING
         queueUpdated(queue)
@@ -528,7 +591,15 @@ class DevWorld(
 
     private fun playerJson(player: Speaker) = playerJson(player, queues.getValue(player.activeSource), groupVolume(player), canGroupWith(player))
 
-    private fun queueJson(queue: Queue) = queueJson(queue, speakers.getValue(queue.queueId))
+    private fun queueJson(queue: Queue) = queueJson(queue, speakers.getValue(queue.queueId), processingOf(queue))
+
+    private fun processingOf(queue: Queue) = Processing(
+        normalisation = queue.normalisation,
+        crossfade = queue.current?.crossfades ?: queue.crossfade,
+        speed = queue.current?.speed ?: 1.0,
+        ambientSound = queue.ambientSound,
+        dspOff = speakers.values.filter { (it.dsp["enabled"] as? JsonPrimitive)?.booleanOrNull != true }.map { it.playerId }.toSet(),
+    )
 
     private fun groupVolume(player: Speaker): Int {
         val members = player.groupMembers.ifEmpty { listOf(player.playerId) }.map(speakers::getValue)

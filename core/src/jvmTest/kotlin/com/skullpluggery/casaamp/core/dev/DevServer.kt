@@ -41,6 +41,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import java.util.concurrent.ConcurrentHashMap
@@ -130,6 +131,15 @@ class DevServer(
         },
         "player_queues/shuffle" to action { args -> world.queueShuffle(args.text("queue_id"), args.flag("shuffle_enabled")) },
         "player_queues/repeat" to action { args -> world.queueRepeat(args.text("queue_id"), args.text("repeat_mode")) },
+        "player_queues/crossfade" to action { args -> world.queueCrossfade(args.text("queue_id"), args.flag("crossfade_enabled")) },
+        "player_queues/set_playback_speed" to action { args ->
+            world.queueSpeed(args.text("queue_id"), args.primitive("speed").doubleOrNull ?: throw missing("speed"))
+        },
+        "player_queues/overlay" to action { args -> world.queueAmbientSound(args.text("queue_id"), args.flag("enabled")) },
+        "config/player_queues/save" to action { args -> world.queueConfigSave(args.text("queue_id"), args.child("values")) },
+        "config/players/dsp/get" to { args -> world.dspConfig(args.text("player_id")) },
+        "config/players/dsp/save" to { args -> world.dspConfigSave(args.text("player_id"), args.child("config")) },
+        "auth/scopes" to { _ -> roleScopesJson },
         "player_queues/move_item" to action { args ->
             world.queueMoveItem(args.text("queue_id"), args.text("queue_item_id"), args.number("pos_shift", 1))
         },
@@ -195,9 +205,9 @@ class DevServer(
         },
     )
 
-    private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "time")
+    private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "auth/me", "time")
     private val readCommands =
-        sessionCommands + setOf("players/all", "providers", "providers/manifests", "providers/icon", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
+        sessionCommands + setOf("auth/scopes", "players/all", "providers", "providers/manifests", "providers/icon", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
 
     fun start() {
         val started = embeddedServer(CIO, port = port, host = "127.0.0.1") { module() }.start(wait = false)
@@ -392,6 +402,8 @@ class DevServer(
                 if (command == "auth/logout") {
                     revokedTokens += connection.token!!
                     null
+                } else if (command == "auth/me") {
+                    connection.user!!.json(url)
                 } else {
                     if (!connection.user!!.mayRun(command)) throw DevError(22, "This command requires another scope")
                     statisticsCommands[command]?.invoke(connection.user!!, args)
@@ -440,6 +452,8 @@ class DevServer(
 private fun missing(name: String) = DevError(3, "Missing argument: $name")
 
 private fun JsonObject.primitive(name: String): JsonPrimitive = this[name] as? JsonPrimitive ?: throw missing(name)
+
+private fun JsonObject.child(name: String): JsonObject = this[name] as? JsonObject ?: throw missing(name)
 
 private fun JsonObject.text(name: String): String = primitive(name).takeIf { it.isString }?.content ?: throw missing(name)
 

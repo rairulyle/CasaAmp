@@ -111,6 +111,16 @@ internal fun mappingsOf(track: Track): List<Mapping> = when (pathCaseOf(track)) 
     else -> listOf(Mapping(FILES, track.format))
 }
 
+/* What the settings of a queue and its speakers leave of a track's processing, or add to it. */
+internal class Processing(
+    val normalisation: Boolean = true,
+    val crossfade: Boolean = true,
+    val speed: Double = 1.0,
+    val ambientSound: Boolean = false,
+    val dspOff: Set<String> = emptySet(),
+)
+
+/* `bitPerfect` is whether it would be without the processing. */
 internal class Chain(
     val input: String,
     val pcm: Format,
@@ -123,7 +133,7 @@ internal class Chain(
 )
 
 internal class DevStream(val provider: String, val source: Format, private val chain: Chain?) {
-    fun chainJson(playerIds: List<String>): JsonElement = chain?.let { chainJson(it, playerIds) } ?: JsonNull
+    fun chainJson(playerIds: List<String>, processing: Processing): JsonElement = chain?.let { chainJson(it, playerIds, processing) } ?: JsonNull
 }
 
 private fun losslessRating(format: Format) = if (format.bitDepth > 16 || format.sampleRate > 48_000) "hi_res" else "lossless"
@@ -149,46 +159,64 @@ internal fun streamOf(media: Playable): DevStream {
             FILES, HI_RES, Chain("hi_res", Format("s24le", 48_000, 24), Format("flac", 48_000, 24), "hi_res", false),
         )
         PathCase.DSP_AND_NORMALISATION -> DevStream(
-            provider, own, Chain(rating, FLOAT_48.copy(sampleRate = own.sampleRate), own, rating, false, normalisedGain = -6.2, equaliser = true),
+            provider, own, Chain(rating, pcmOf(own), own, rating, true, normalisedGain = -6.2, equaliser = true),
         )
         PathCase.CROSSFADE -> DevStream(
-            provider, own, Chain(rating, FLOAT_48.copy(sampleRate = own.sampleRate), own, rating, false, crossfade = "standard_crossfade"),
+            provider, own, Chain(rating, pcmOf(own), own, rating, true, crossfade = "standard_crossfade"),
         )
         PathCase.MATCHED_PCM -> DevStream(provider, own, Chain(rating, pcmOf(own), PCM_48, "lossless", false))
     }
 }
 
-private fun chainJson(chain: Chain, playerIds: List<String>) = buildJsonObject {
+private fun chainJson(chain: Chain, playerIds: List<String>, processing: Processing) = buildJsonObject {
+    val gain = chain.normalisedGain?.takeIf { processing.normalisation }
+    val crossfade = if (processing.crossfade) chain.crossfade else "disabled"
+    val equalised = playerIds.filter { chain.equaliser && it !in processing.dspOff }
+    val queueProcesses = gain != null || crossfade != "disabled" || processing.speed != 1.0 || processing.ambientSound
     putJsonObject("input_fidelity") {
         put("quality", chain.input)
         put("bit_perfect", JsonNull)
     }
     putJsonObject("queue_processing") {
-        put("pcm_format", audioFormatJson(chain.pcm))
-        put("normalization", chain.normalisedGain?.let(::normalisationJson) ?: JsonNull)
-        put("playback_speed", 1.0)
-        put("crossfade_mode", chain.crossfade)
-        put("overlay_active", false)
+        put("pcm_format", audioFormatJson(if (queueProcesses || equalised.isNotEmpty()) FLOAT_48.copy(sampleRate = chain.pcm.sampleRate) else chain.pcm))
+        put("normalization", gain?.let(::normalisationJson) ?: JsonNull)
+        put("playback_speed", processing.speed)
+        put("crossfade_mode", crossfade)
+        put("overlay_active", processing.ambientSound)
     }
     putJsonArray("outputs") {
-        addJsonObject {
-            putJsonArray("player_ids") { playerIds.forEach(::add) }
-            putJsonObject("dsp") {
-                put("state", if (chain.equaliser) "enabled" else "disabled")
-                put("input_gain", 0.0)
-                putJsonArray("filters") { if (chain.equaliser) add(equaliserJson) }
-                put("output_gain", if (chain.equaliser) -2.0 else 0.0)
-                put("preset_id", JsonNull)
-            }
-            put("source_channel", JsonNull)
-            put("output_format", audioFormatJson(chain.delivered))
-            putJsonObject("fidelity") {
-                put("quality", chain.output)
-                put("bit_perfect", chain.bitPerfect)
+        playerIds.groupBy { it in equalised }.forEach { (withDsp, ids) ->
+            addJsonObject {
+                putJsonArray("player_ids") { ids.forEach(::add) }
+                putJsonObject("dsp") {
+                    put("state", if (withDsp) "enabled" else "disabled")
+                    put("input_gain", 0.0)
+                    putJsonArray("filters") { if (withDsp) add(equaliserJson) }
+                    put("output_gain", if (withDsp) EQUALISER_GAIN else 0.0)
+                    put("preset_id", JsonNull)
+                }
+                put("source_channel", JsonNull)
+                put("output_format", audioFormatJson(chain.delivered))
+                putJsonObject("fidelity") {
+                    put("quality", chain.output)
+                    put("bit_perfect", chain.bitPerfect && !queueProcesses && !withDsp)
+                }
             }
         }
     }
 }
+
+private const val EQUALISER_GAIN = -2.0
+
+/* `config/players/dsp/get` as a speaker starts out: switched on, though only some tracks show it. */
+internal val dspConfigJson: JsonObject
+    get() = buildJsonObject {
+        put("enabled", true)
+        putJsonArray("filters") { add(equaliserJson) }
+        put("input_gain", 0.0)
+        put("output_gain", EQUALISER_GAIN)
+        put("preset_id", JsonNull)
+    }
 
 private fun normalisationJson(gain: Double): JsonObject = buildJsonObject {
     put("mode", "measurement_only")

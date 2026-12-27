@@ -11,6 +11,7 @@ import com.skullpluggery.casaamp.core.library.GenreShelf
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
+import com.skullpluggery.casaamp.core.library.TrackRows
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -89,6 +90,13 @@ private class FakeItemLibrary {
         return albumRowsReply()
     }
 
+    var trackRowsReply: suspend () -> TrackRows = { TrackRows(similar = sampleAlbumTracks) }
+
+    suspend fun trackRows(track: MediaItem): TrackRows {
+        calls += "trackRows ${track.itemId} ${track.provider}"
+        return trackRowsReply()
+    }
+
     suspend fun artistReleases(id: String, provider: String, artist: suspend () -> MediaItem?, lists: (String) -> Boolean): ArtistReleases {
         calls += "artistReleases $id $provider"
         mappingsSeen += artist()?.providerMappings.orEmpty()
@@ -149,6 +157,7 @@ class ItemViewModelTest {
         loadItem = library::item,
         albumTracks = library::albumTracks,
         loadAlbumRows = library::albumRows,
+        loadTrackRows = library::trackRows,
         artistReleases = library::artistReleases,
         artistTopTracks = library::artistTopTracks,
         playlistTracks = library::playlistTracks,
@@ -224,6 +233,29 @@ class ItemViewModelTest {
         session.value = ready(3)
         advanceUntilIdle()
         assertEquals(2, library.calls.count { it.startsWith("albumRows") })
+    }
+
+    @Test
+    fun aTrackLoadsItsRowsAfterItsHeader() = runTest(dispatcher) {
+        library.itemReply = { type, _ -> mediaItem(type, "lib1") }
+        val viewModel = viewModel(destinationOf(MediaType.TRACK, "sp1").copy(provider = "spotify--x"))
+        advanceUntilIdle()
+        assertEquals(listOf("item TRACK sp1 spotify--x", "trackRows lib1 library"), library.calls)
+        assertEquals(TrackRows(similar = sampleAlbumTracks), viewModel.trackRows.value)
+        assertEquals(Loadable.Ready(emptyList()), viewModel.tracks.value)
+    }
+
+    @Test
+    fun aTracksRowsAreAskedForAgainOnANewConnectionOnlyWhileThereAreNone() = runTest(dispatcher) {
+        library.trackRowsReply = { TrackRows() }
+        val viewModel = viewModel(destinationOf(MediaType.TRACK, "t1"))
+        library.trackRowsReply = { TrackRows(versions = sampleAlbumTracks) }
+        session.value = ready(2)
+        advanceUntilIdle()
+        assertEquals(sampleAlbumTracks, viewModel.trackRows.value.versions)
+        session.value = ready(3)
+        advanceUntilIdle()
+        assertEquals(2, library.calls.count { it.startsWith("trackRows") })
     }
 
     @Test

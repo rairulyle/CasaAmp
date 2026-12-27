@@ -15,6 +15,7 @@ import com.skullpluggery.casaamp.core.library.SortChoice
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
 import com.skullpluggery.casaamp.core.library.SourceChoice
+import com.skullpluggery.casaamp.core.library.TrackRows
 import com.skullpluggery.casaamp.core.library.albumsNotAmong
 import com.skullpluggery.casaamp.core.library.artistTracksInOrder
 import com.skullpluggery.casaamp.core.library.releaseSections
@@ -64,6 +65,7 @@ class ItemViewModel(
     private val loadItem: suspend (MediaType, String, String) -> MediaItem,
     private val albumTracks: Children,
     private val loadAlbumRows: suspend (album: MediaItem, listsArtistAlbums: (String) -> Boolean) -> AlbumRows,
+    private val loadTrackRows: suspend (track: MediaItem) -> TrackRows,
     private val artistReleases: Releases,
     private val artistTopTracks: suspend (itemId: String, provider: String) -> ArtistTracks,
     private val playlistTracks: Children,
@@ -88,6 +90,7 @@ class ItemViewModel(
         loadItem = library::item,
         albumTracks = library::albumTracks,
         loadAlbumRows = library::albumRows,
+        loadTrackRows = library::trackRows,
         artistReleases = library::artistReleases,
         artistTopTracks = library::artistTopTracks,
         playlistTracks = library::playlistTracks,
@@ -102,7 +105,7 @@ class ItemViewModel(
     )
 
     private val isArtist = destination.mediaType == MediaType.ARTIST
-    private val hasExtras = isArtist || destination.mediaType == MediaType.ALBUM
+    private val hasExtras = isArtist || destination.mediaType == MediaType.ALBUM || destination.mediaType == MediaType.TRACK
 
     private val _header = MutableStateFlow(destination.toMediaItem())
     val header: StateFlow<MediaItem> = _header.asStateFlow()
@@ -164,6 +167,9 @@ class ItemViewModel(
     private val _albumRows = MutableStateFlow(AlbumRows())
     val albumRows: StateFlow<AlbumRows> = _albumRows.asStateFlow()
 
+    private val _trackRows = MutableStateFlow(TrackRows())
+    val trackRows: StateFlow<TrackRows> = _trackRows.asStateFlow()
+
     private val _genre = MutableStateFlow<Loadable<List<GenreShelf>>?>(null)
 
     /** Null on the page of anything else. */
@@ -223,7 +229,9 @@ class ItemViewModel(
             headerJob?.join()
             when {
                 isArtist -> loadArtistShelves(_header.value)
-                headerLoaded && _albumRows.value == AlbumRows() -> _albumRows.value = loadAlbumRows(_header.value, providers.value::listsArtistAlbums)
+                !headerLoaded -> Unit
+                destination.mediaType == MediaType.TRACK -> if (_trackRows.value == TrackRows()) _trackRows.value = loadTrackRows(_header.value)
+                _albumRows.value == AlbumRows() -> _albumRows.value = loadAlbumRows(_header.value, providers.value::listsArtistAlbums)
             }
         }
     }

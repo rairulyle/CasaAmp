@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.releaseKindOf
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.detailsLine
 
 private const val SECONDS_PER_HOUR = 3600
 private const val SECONDS_PER_MINUTE = 60
@@ -28,6 +29,9 @@ private fun trackSummary(tracks: List<MediaItem>?, trackCount: (Int) -> String):
 fun albumMetaLine(album: MediaItem, tracks: List<MediaItem>?, trackCount: (Int) -> String): String =
     (listOfNotNull(album.year?.toString()) + trackSummary(tracks, trackCount))
         .joinToString(DETAIL_SEPARATOR)
+
+fun trackMetaLine(track: MediaItem): String =
+    detailsLine(track.version, track.duration.takeIf { it > 0 }?.let { formatTime(it.toDouble()) })
 
 fun playlistMetaLine(tracks: List<MediaItem>?, trackCount: (Int) -> String): String =
     trackSummary(tracks, trackCount).joinToString(DETAIL_SEPARATOR)

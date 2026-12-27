@@ -129,6 +129,7 @@
     <string name="item_other_versions">Other versions</string>
     <string name="item_more_from">More from %1$s</string>
     <string name="item_similar_artists">Similar artists</string>
+    <string name="item_similar_tracks">Similar tracks</string>
     <string name="item_popular">Popular</string>
     <string name="item_tracks">Tracks</string>
     <string name="sort_by">Sort by: %1$s</string>

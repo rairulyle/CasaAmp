@@ -666,13 +666,14 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val guestOn by viewModel.guestOn.collectAsStateWithLifecycle()
     val similar by viewModel.similar.collectAsStateWithLifecycle()
     val albumRows by viewModel.albumRows.collectAsStateWithLifecycle()
+    val trackRows by viewModel.trackRows.collectAsStateWithLifecycle()
     val genre by viewModel.genre.collectAsStateWithLifecycle()
     RefreshLike(header, playback::refreshLike)
     val trackActions = rememberTrackActions(playback, onNavigate, page = header)
     val uri = destination.uri
     val actions = remember(playback, viewModel, trackActions) {
         ItemActions(
-            play = { playback.playMedia(listOf(uri), PlayOption.REPLACE) },
+            play = { playback.playMedia(listOf(uri), defaultPlayOption(destination.mediaType)) },
             shuffle = { playback.playMedia(listOf(uri), PlayOption.REPLACE, shuffled = true) },
             playNext = { playback.playMedia(listOf(uri), PlayOption.NEXT, done = R.string.playback_playing_next) },
             addToQueue = { playback.playMedia(listOf(uri), PlayOption.ADD, done = R.string.playback_added_to_queue) },
@@ -704,6 +705,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
         guestOn = guestOn,
         similar = similar,
         albumRows = albumRows,
+        trackRows = trackRows,
         genre = genre,
     )
 }

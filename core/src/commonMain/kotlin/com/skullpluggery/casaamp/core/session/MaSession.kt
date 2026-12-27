@@ -420,6 +420,7 @@ class MaSession(
                 /* A stored account that was removed while it was being switched to stays removed. */
                 if (granted.resumed != null && stored.find(granted.resumed.id) == null) return@withLock false
                 save(stored.activating(session))
+                stored.sameAs(session)?.takeIf { it.token != session.token }?.let { replaced -> scope.launch { revoke(replaced) } }
                 // Before the state: whoever sees Ready may ask for the token at once.
                 current.value = session
                 _state.value = if (granted.authenticated && client.state.value == connection) {

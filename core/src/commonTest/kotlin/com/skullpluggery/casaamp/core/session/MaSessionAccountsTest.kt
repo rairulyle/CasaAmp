@@ -109,6 +109,23 @@ class MaSessionAccountsTest {
         assertEquals(StoredAccounts(listOf(dev, guest), dev.id), store.load())
     }
 
+    @Test fun signingInAgainEndsTheSignInItReplaces() = runTest {
+        val session = started(dev.copy(token = "tok-earlier"), guest)
+        session.leave()
+        assertEquals(SignInResult.Success, session.signIn(URL, "dev", "pw")); runCurrent()
+        assertEquals(StoredAccounts(listOf(dev, guest), dev.id), store.load())
+        assertEquals(listOf("auth" to "tok-earlier", "auth/logout" to null), framesAt(URL_WS).takeLast(2).map { (command, args) -> command to args?.get("token")?.jsonPrimitive?.content })
+        assertEquals("dev", session.ready.username)
+        assertEquals("tok-dev", session.accessToken(URL))
+    }
+
+    @Test fun switchingToAnAccountDoesNotEndItsSignIn() = runTest {
+        val session = started(dev, guest)
+        session.use(guest.id); runCurrent()
+        session.use(dev.id); runCurrent()
+        assertFalse("auth/logout" in commandsAt(URL_WS))
+    }
+
     @Test fun useAuthenticatesWithThatAccountsOwnToken() = runTest {
         val session = started(dev, guest)
         assertEquals(SignInResult.Success, session.use(guest.id))

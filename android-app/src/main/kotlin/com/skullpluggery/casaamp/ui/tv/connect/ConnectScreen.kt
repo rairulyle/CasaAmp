@@ -7,9 +7,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -25,7 +30,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
@@ -37,8 +41,10 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ServerPicker
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -87,10 +93,10 @@ fun ConnectScreen(
         if (ui.error != null) passwordFocus.requestFocus()
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background), contentAlignment = Alignment.Center) {
-        Row(horizontalArrangement = Arrangement.spacedBy(otherDeviceGap), verticalAlignment = Alignment.CenterVertically) {
+    FormArea {
+        FormAndCode {
             Column(
-                modifier = Modifier.width(formMaxWidth),
+                modifier = Modifier.widthIn(max = formMaxWidth).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
             ) {
                 Text(text = stringResource(if (adding) R.string.accounts_add else R.string.connect_title), style = CasaType.screenTitle, color = CasaTheme.colors.text)
@@ -114,7 +120,7 @@ fun ConnectScreen(
                 /* The error sits beside Sign in rather than under the password: with found servers listed the
                    form has no height to spare, and a two-line error there pushed it past the safe area. */
                 Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.large), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
+                    CasaSurface(
                         onClick = onSignIn,
                         modifier = Modifier.focusRequester(button),
                         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
@@ -141,6 +147,30 @@ fun ConnectScreen(
                 }
             }
         }
+    }
+}
+
+/* On a touched device it scrolls, so that the keyboard hides no field. */
+@Composable
+private fun FormArea(content: @Composable () -> Unit) {
+    val layout = LocalWindowLayout.current
+    val area = Modifier.fillMaxSize().background(CasaTheme.colors.background)
+    if (layout.television) {
+        Box(modifier = area, contentAlignment = Alignment.Center) { content() }
+        return
+    }
+    val margins = with(layout.textEdges) { Modifier.padding(start = start, end = end, top = top, bottom = bottom) }
+    Box(modifier = area.imePadding(), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.verticalScroll(rememberScrollState()).then(margins)) { content() }
+    }
+}
+
+@Composable
+private fun FormAndCode(content: @Composable () -> Unit) {
+    if (LocalWindowLayout.current.connectBeside) {
+        Row(horizontalArrangement = Arrangement.spacedBy(otherDeviceGap), verticalAlignment = Alignment.CenterVertically) { content() }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(otherDeviceGap)) { content() }
     }
 }
 

@@ -7,8 +7,8 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,6 +40,7 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.bottomCut
@@ -103,10 +104,11 @@ fun TextPage(title: String, paragraphs: List<String>, action: (@Composable (Modi
     val motion = LocalEffects.current.motion
     ReportScroll(listState)
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
+        FlowRow(
             modifier = Modifier.padding(top = ScrollRoom, bottom = CasaSpace.medium),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text = title, style = CasaType.screenTitle, color = CasaTheme.colors.text)
             action?.invoke(Modifier.widthIn(max = actionMaxWidth))
@@ -128,7 +130,7 @@ fun TextPage(title: String, paragraphs: List<String>, action: (@Composable (Modi
                     true
                 }
                 .focusable(),
-            contentPadding = PaddingValues(bottom = CasaSpace.edgeVertical),
+            contentPadding = PaddingValues(bottom = LocalWindowLayout.current.edges.bottom),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         ) {
             items(paragraphs) { paragraph ->

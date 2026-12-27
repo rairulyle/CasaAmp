@@ -273,6 +273,20 @@ class DevServerTest {
     }
 
     @Test
+    fun theGroupsVolumeMovesEveryMember() = devTest {
+        signIn()
+        selectSpeaker(DevWorld.LIVING_ROOM)
+        val alone = speaker.group.awaitFirst { it != null }!!
+        assertNull(alone.volume)
+        speaker.toggleGroup(DevWorld.LIVING_ROOM, speaker.awaitChoice(DevWorld.KITCHEN, Membership.OUT))
+        speaker.group.awaitFirst { it?.volume == 35 }
+        speaker.changeGroupVolume(5)
+        speaker.changeGroupVolume(5)
+        speaker.group.awaitFirst { it?.volume == 45 }
+        assertTrue(players.awaitPlayer(DevWorld.KITCHEN) { it.volumeLevel != 20 }.volumeLevel!! in 25..40)
+    }
+
+    @Test
     fun aSpeakerThatPlaysAlongCanGroupWithNoneAndMovesBetweenGroups() = devTest {
         signIn()
         players.setMembers(DevWorld.LIVING_ROOM, add = listOf(DevWorld.KITCHEN))

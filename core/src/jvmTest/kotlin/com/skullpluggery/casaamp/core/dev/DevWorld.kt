@@ -514,6 +514,24 @@ class DevWorld(
         if ("volume_set" !in player.features) throw DevError(9, "Player ${player.name} does not support volume")
         player.volume = level.coerceIn(0, 100)
         playerUpdated(player)
+        player.syncedTo?.let { playerUpdated(speakers.getValue(it)) }
+    }
+
+    /* As the real server: every member moves towards 100 or 0 by the same part of its way, so the balance stays. It goes
+       by the levels of the first of a run of changes; here each counts from the last. */
+    fun groupVolumeSet(playerId: String, level: Int) = synchronized(lock) {
+        val leader = speakers.getValue(usable(playerId).activeSource)
+        val members = leader.groupMembers.ifEmpty { listOf(leader.playerId) }.map(speakers::getValue)
+        val loudest = members.maxOf { it.volume }
+        val target = level.coerceIn(0, 100)
+        members.forEach {
+            it.volume = when {
+                target >= loudest && loudest < 100 -> it.volume + (100 - it.volume) * (target - loudest) / (100 - loudest)
+                target < loudest -> it.volume * target / loudest
+                else -> it.volume
+            }
+        }
+        members.forEach(::playerUpdated)
     }
 
     fun volumeMute(playerId: String, muted: Boolean) = synchronized(lock) {
@@ -646,7 +664,7 @@ class DevWorld(
 
     private fun groupVolume(player: Speaker): Int {
         val members = player.groupMembers.ifEmpty { listOf(player.playerId) }.map(speakers::getValue)
-        return members.sumOf { it.volume } / members.size
+        return members.maxOf { it.volume }
     }
 
     private fun queueUpdated(queue: Queue) = event("queue_updated", queue.queueId, queueJson(queue))

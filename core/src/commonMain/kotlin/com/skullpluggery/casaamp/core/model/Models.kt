@@ -188,6 +188,8 @@ data class Player(
     @SerialName("playback_state") val playbackState: PlaybackState = PlaybackState.UNKNOWN,
     @SerialName("volume_level") val volumeLevel: Int? = null,
     @SerialName("volume_muted") val volumeMuted: Boolean? = null,
+    /* The level of the loudest member. */
+    @SerialName("group_volume") val groupVolume: Int? = null,
     @SerialName("group_members") val groupMembers: List<String> = emptyList(),
     @SerialName("static_group_members") val staticGroupMembers: List<String> = emptyList(),
     @SerialName("can_group_with") val canGroupWith: List<String> = emptyList(),

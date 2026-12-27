@@ -212,6 +212,28 @@ class ModelsTest {
         assertEquals(emptyList(), maJson.decodeFromString<MediaItem>("""{"item_id":"1"}""").providerMappings)
     }
 
+    @Test fun oneMalformedArtistOrImageDoesNotCostTheItem() {
+        val item = maJson.decodeFromString<MediaItem>(
+            """{"item_id":"1","name":"Kept","artists":[{"name":"No id"},{"item_id":"5","name":"The Lanterns"}],""" +
+                """"metadata":{"images":[{"type":"thumb","path":["odd"]},{"type":"thumb","path":"/a.jpg","provider":"p"}],"lyrics":"la"}}""",
+        )
+        assertEquals("The Lanterns", item.artistNames)
+        assertEquals(thumb("/a.jpg"), item.art)
+        assertEquals("la", item.metadata?.lyrics)
+        assertEquals(emptyList(), maJson.decodeFromString<MediaItem>("""{"item_id":"1","artists":null}""").artists)
+    }
+
+    @Test fun unreadableElementsAreCounted() {
+        val seen = mutableListOf<Pair<String, Int>>()
+        onUnreadable = { type, count -> seen += type to count }
+        try {
+            decodeList<MediaItem>(parse("""[{"item_id":"1","artists":[{"name":"No id"}]},{"name":"No id"},7]"""))
+        } finally {
+            onUnreadable = null
+        }
+        assertEquals(listOf("MediaItem" to 1, "MediaItem" to 2), seen)
+    }
+
     @Test fun oneMalformedProviderMappingDoesNotCostTheItem() {
         val good = """{"item_id":"a","provider_domain":"qobuz","provider_instance":"qobuz--1","audio_format":{"content_type":"flac"}}"""
         val item = maJson.decodeFromString<MediaItem>(

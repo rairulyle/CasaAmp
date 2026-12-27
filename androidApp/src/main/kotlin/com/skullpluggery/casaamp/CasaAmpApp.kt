@@ -8,6 +8,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.serviceLoaderEnabled
+import com.skullpluggery.casaamp.core.model.onUnreadable
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
@@ -35,6 +36,7 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         // The audio module can log the server's host when a connection fails: keep it out of release logs.
         if (!BuildConfig.APP_LOGS) Logger.setLogWriters(emptyList())
+        onUnreadable = { type, count -> playbackLog("Decoding").w { "$count unreadable $type left out" } }
         startKoin {
             androidContext(this@CasaAmpApp)
             modules(appModule)

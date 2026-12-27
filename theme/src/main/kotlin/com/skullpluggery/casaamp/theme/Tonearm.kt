@@ -129,7 +129,7 @@ private fun restingArmArea(size: Size): Rect {
 
 /* The arm swings onto the groove when music plays and back to its rest when it stops, then follows the track in
    visible steps. Its shadow and the arm are drawn once at rest and only turned about the pivot, so following the
-   track never redraws them. */
+   track never redraws them. The shadow is only the arm's shape, the same in every look. */
 @Composable
 internal fun Tonearm(playing: Boolean, progress: () -> Float, look: TurntableLook) {
     val angle = rememberArmAngle(playing, progress)
@@ -141,7 +141,7 @@ internal fun Tonearm(playing: Boolean, progress: () -> Float, look: TurntableLoo
                 translationX = armShadowOffset.x * size.height
                 translationY = armShadowOffset.y * size.height
             }
-            .baked(key = look, alpha = ARM_SHADOW_ALPHA, region = ::restingArmArea) { drawTonearm(look, silhouette = true) },
+            .baked(key = Unit, alpha = ARM_SHADOW_ALPHA, region = ::restingArmArea) { drawTonearm(look, silhouette = true) },
     )
     Box(
         modifier = Modifier

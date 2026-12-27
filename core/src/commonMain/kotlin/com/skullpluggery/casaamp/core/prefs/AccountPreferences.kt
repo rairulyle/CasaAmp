@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
 import com.skullpluggery.casaamp.core.session.Account
@@ -23,7 +24,12 @@ data class AccountChoices(
     private val sorts: Map<String, String> = emptyMap(),
     val statsPeriod: String? = null,
     val recentSearches: List<String> = emptyList(),
+    private val libraryTab: String? = null,
 ) {
+    val libraryKind: LibraryKind get() = LibraryKind.entries.firstOrNull { it.path == libraryTab } ?: LibraryKind.ARTISTS
+
+    fun withLibraryKind(kind: LibraryKind): AccountChoices = copy(libraryTab = kind.path)
+
     fun sort(section: SortSection): SortOrder = section.orderOf(sorts[section.key])
 
     /* The latest first; the same words in other capitals are the same search. */
@@ -44,8 +50,10 @@ class AccountPreferences(private val settings: Settings) {
 
     fun choices(accountId: String): Flow<AccountChoices> = all.map { it.of(accountId) }.distinctUntilChanged()
 
-    fun update(accountId: String, change: (AccountChoices) -> AccountChoices) =
-        save(all.value + (accountId to change(of(accountId))))
+    fun update(accountId: String, change: (AccountChoices) -> AccountChoices) {
+        val changed = change(of(accountId))
+        if (changed != of(accountId)) save(all.value + (accountId to changed))
+    }
 
     /* Forgets the accounts that left this device. An account known by its address until its server's id was learned
        keeps its choices under its new id. To be called with the accounts as stored, never before they are loaded. */

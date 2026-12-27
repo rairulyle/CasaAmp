@@ -417,7 +417,28 @@ Only the decisions behind these steps are tested (which key does what, no recogn
 10. Tell the assistant "search for" an artist "in CasaAmp", and "play" an artist "on CasaAmp". Write down what happens. The first may open CasaAmp's search, or the assistant may keep it to itself; the second is not supported and must not start anything in CasaAmp.
 11. In the TV's Developer options turn on "Don't keep activities", which makes the system throw CasaAmp's screen away under another app's. Do step 2 again. Expected: CasaAmp comes back on Search with the words and their results. Turn the option off again.
 
-## 37. Wrap up
+## 37. Home rows, Autoplay, likes, playlists, genres and jumping to a letter
+
+None of this has been seen on a screen yet: it was built with tests and previews only. Steps marked (2.11) show nothing on an older server, and no error either.
+
+1. In Music Assistant's web UI open Discover, edit it, hide one row, turn on one that is off and move one to the top. Open Home here. Expected: the same rows in the same order (the web's players and top picks are not rows here). From 2.11 Home follows a change while it is open; before, at the next start. Another account that never edited Discover: Home as it always was.
+2. Play an album and open the queue. Go to its end. Expected: a row "Autoplay when queue ends" with the switch Settings uses, after the last track you picked. (2.11) Near the end of the album tracks appear under that row: switch it off and they go; on, and new ones come within about 10 seconds. While the queue repeats, and in an endless mix, the row is not there.
+3. Do step 2 for a speaker that plays along in a group. Expected: the same row and state as in its leader's queue.
+4. In the queue press Save. Expected: "Saved as a playlist", and a playlist "Queue · " with the date and time under Library, Playlists after going away from the tab and starting the app again. Press Clear once: Save gives way to "Press again to clear", and nothing is cut off.
+5. Open an artist from a music service and scroll to the end. Expected: the page is as quick as before; "Similar artists" comes a moment later when a service knows any, and (2.11) "Appears on" with compilations and guest albums, none of which is already in a shelf above. OK opens the card, Back returns to it. An artist only in local files may have neither.
+6. (2.11) Library, Tracks or a large Albums tab, order "A to Z": press "Jump to". Expected: letters seven to a row, those without music dimmed and skipped. Press OK on R. Expected: the list dims, then the first item at R has focus. Hold Up: it goes on into Q and P without a jump, a gap or a card changing its column. Hold Down: S follows. Back: the real top of the list. Repeat with "Z to A". Check a name that starts with a digit under "#", and that no chip shows for "By artist" or on Playlists.
+7. In now playing press the heart. Expected: it fills, and the web UI shows the track as liked. Take it back there: the heart empties here within a second. Next track: the heart is right for it. The library keeps a track whose like was taken back.
+8. Like an album from a service that is not in your library. Expected: "Liked and added to your library", and it is there. Say whether the service's own app shows the like too. **On 2.10, with Apple Music or Plex: taking a like back is sent on as a dislike or a low rating; that is what that server does for every client.**
+9. Likes are each account's own from 2.11, and one set for the whole server before. With two accounts, check which you have.
+10. In Library press the heart beside the order. Expected: only what is liked, in the same order, and "Nothing here is liked yet." for a tab without any. Artists here include those without an album in the library.
+11. On a track's row press Right and choose "Add to playlist"; do the same in now playing, in both looks. Expected: your playlists, the last played first, scrolling when there are many; OK says "Added to the playlist" and focus is where it was. The controls stay while the list is open. Add the same track again: the same words, but the playlist keeps it once.
+12. In now playing, in Vinyl, count the buttons beside the record: eight, none cut off or touching. In Cover the column of eight fits the height. The audio path opens from the quality line in both; it has no button of its own any more.
+13. Hold OK on a card on Home, in Search, Library and on an artist's page. Expected: after about half a second a menu under the card; letting go does nothing. Down and OK runs the choice. Then a short press on the same card opens or plays it at once, the first time. Keep OK held for three seconds: still only the menu.
+14. Group two speakers and open Speakers. Expected: "Group volume" under "Play together", at the level of the louder one. **Start low.** Up and down move both and keep the balance; hold a button: it runs smoothly and does not jump back. Take the speaker out: the row goes, and focus is on a speaker.
+15. Library, Genres. Expected: names on tiles, and all six tabs, "Jump to", the heart and the order fit on one line on every tab. OK opens a page with Play and shelves of what the genre holds; Play plays the genre. Write down whether the list is useful: it is as good as the tags and services behind it.
+16. With a guest account, press the heart, "Add to playlist" and Save. Expected: "This account can't change the library." each time, and nothing changes.
+
+## 38. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`

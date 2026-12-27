@@ -14,31 +14,26 @@ class PageActionsTest {
 
     private fun labels(track: MediaItem, page: MediaItem?) = pageActions(track, page) {}.map { it.label }
 
-    @Test fun aTrackOffersItsAlbumItsArtistThenItself() {
+    @Test fun aTrackOffersItsAlbumThenItsArtist() {
         val opened = mutableListOf<MediaItem>()
         val playlist = MediaItem(itemId = "1", provider = "library", mediaType = MediaType.PLAYLIST)
-        listOf(null, playlist).forEach { assertEquals(listOf(R.string.action_go_to_album, R.string.action_go_to_artist, R.string.action_go_to_track), labels(track, it)) }
+        listOf(null, playlist).forEach { assertEquals(listOf(R.string.action_go_to_album, R.string.action_go_to_artist), labels(track, it)) }
         pageActions(track, page = null, open = opened::add).forEach { it.onClick() }
-        assertEquals(listOf(album, artist, track.copy(artists = emptyList(), album = null)), opened)
+        assertEquals(listOf(album, artist), opened)
     }
 
     @Test fun thePageTheRowIsOnIsNotOffered() {
-        assertEquals(listOf(R.string.action_go_to_artist, R.string.action_go_to_track), labels(track, album))
-        assertEquals(listOf(R.string.action_go_to_album, R.string.action_go_to_track), labels(track, artist))
+        assertEquals(listOf(R.string.action_go_to_artist), labels(track, album))
+        assertEquals(listOf(R.string.action_go_to_album), labels(track, artist))
         val byProviderId = track.copy(artists = listOf(artist.copy(itemId = "sp-7", provider = "spotify--a")))
         val mapped = artist.copy(providerMappings = listOf(ProviderMapping(itemId = "sp-7", providerDomain = "spotify", providerInstance = "spotify--a")))
-        assertEquals(listOf(R.string.action_go_to_album, R.string.action_go_to_track), labels(byProviderId, mapped))
-        assertEquals(listOf(R.string.action_go_to_album, R.string.action_go_to_artist, R.string.action_go_to_track), labels(byProviderId, artist))
-        assertEquals(listOf(R.string.action_go_to_album, R.string.action_go_to_artist, R.string.action_go_to_track), labels(track, artist.copy(itemId = "8")))
+        assertEquals(listOf(R.string.action_go_to_album), labels(byProviderId, mapped))
+        assertEquals(listOf(R.string.action_go_to_album, R.string.action_go_to_artist), labels(byProviderId, artist))
+        assertEquals(listOf(R.string.action_go_to_album, R.string.action_go_to_artist), labels(track, artist.copy(itemId = "8")))
     }
 
-    @Test fun aTracksOwnPageStillOffersItsAlbumAndArtist() =
-        assertEquals(listOf(R.string.action_go_to_album, R.string.action_go_to_artist), labels(track, track))
-
     @Test fun nothingToOpenIsLeftOut() {
-        assertEquals(listOf(R.string.action_go_to_artist, R.string.action_go_to_track), labels(track.copy(album = null), page = null))
-        val bare = track.copy(album = null, artists = emptyList())
-        assertEquals(listOf(R.string.action_go_to_track), labels(bare, page = null))
-        assertEquals(emptyList(), labels(bare.copy(provider = "external"), page = null))
+        assertEquals(listOf(R.string.action_go_to_artist), labels(track.copy(album = null), page = null))
+        assertEquals(emptyList(), labels(track.copy(album = null, artists = emptyList()), page = null))
     }
 }

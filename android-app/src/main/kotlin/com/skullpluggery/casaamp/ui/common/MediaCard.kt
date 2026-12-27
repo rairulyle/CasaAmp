@@ -140,7 +140,7 @@ fun MediaCard(
         if (cardActions == null) {
             picture(Modifier, null)
         } else {
-            MenuAnchor(menu = { close -> ItemMenu(item, cardActions, close) }, staysVisible = true) { open ->
+            MenuAnchor(menu = { close -> ItemMenu(item, cardActions, offersDislike = true, close) }, staysVisible = true) { open ->
                 picture(Modifier.clickOrHold(onClick = onClick, onHold = open), open)
             }
         }

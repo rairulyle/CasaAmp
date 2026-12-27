@@ -50,6 +50,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
 import com.skullpluggery.casaamp.ui.tv.frame.heroTextHeight
 
 private const val SKELETON_SHELVES = 3
+private const val TOP_ARTISTS_KEY = "top_artists"
 private val shelfSpacing = CasaSpace.small
 
 private val HomeRow.key get() = "$provider/$itemId"
@@ -65,7 +66,15 @@ private class Shelf(val key: String, val title: String, val items: Loadable<List
 }
 
 @Composable
-fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaItem) -> Unit, onRow: (HomeRow) -> Unit, onRetry: () -> Unit) {
+fun HomeScreen(
+    rows: Loadable<List<HomeShelf>>,
+    topArtists: List<MediaItem>,
+    baseUrl: String,
+    onItem: (MediaItem) -> Unit,
+    onRow: (HomeRow) -> Unit,
+    onStats: () -> Unit,
+    onRetry: () -> Unit,
+) {
     when (rows) {
         Loadable.Loading -> Column(
             modifier = Modifier
@@ -84,7 +93,9 @@ fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaI
             val shelves = rows.value.map { shelf ->
                 Shelf(shelf.row.key, shelf.row.name, shelf.items, onTitle = if (shelf.hasMore) ({ onRow(shelf.row) }) else null)
             }
-            if (shelves.isEmpty()) ScreenMessage(stringResource(R.string.home_empty)) else Shelves(shelves, baseUrl, onItem)
+            val listened = Shelf(TOP_ARTISTS_KEY, stringResource(R.string.home_top_artists), Loadable.Ready(topArtists), onStats).takeIf { topArtists.isNotEmpty() }
+            val shown = shelves + listOfNotNull(listened)
+            if (shown.isEmpty()) ScreenMessage(stringResource(R.string.home_empty)) else Shelves(shown, baseUrl, onItem)
         }
     }
 }
@@ -155,7 +166,7 @@ private val previewRows = listOf("Recently played", "Recently added albums", "Ra
 private fun HomePreview(rows: Loadable<List<HomeShelf>>) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            HomeScreen(rows = rows, baseUrl = "", onItem = {}, onRow = {}, onRetry = {})
+            HomeScreen(rows = rows, topArtists = emptyList(), baseUrl = "", onItem = {}, onRow = {}, onStats = {}, onRetry = {})
         }
     }
 }

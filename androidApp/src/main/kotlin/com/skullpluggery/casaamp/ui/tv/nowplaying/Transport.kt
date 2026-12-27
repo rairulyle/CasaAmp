@@ -14,15 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.theme.CasaSpace
-import com.skullpluggery.casaamp.theme.SurfaceKind
-import com.skullpluggery.casaamp.theme.ThemedSurface
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 
 val TransportHeight = 64.dp
@@ -78,17 +75,4 @@ private fun TransportButton(
     iconSize: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) = ControlIconButton(icon, stringResource(label), onClick, size, iconSize, modifier)
-
-@Composable
-internal fun ControlIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-    size: Dp,
-    iconSize: Dp,
-    modifier: Modifier = Modifier,
-    tint: Color? = null,
-) = ThemedSurface(SurfaceKind.CONTROL) {
-    CasaIconButton(icon, contentDescription, onClick, size, iconSize, modifier, tint = tint)
-}
+) = CasaIconButton(icon, stringResource(label), onClick, size, iconSize, modifier)

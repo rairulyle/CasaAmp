@@ -3,7 +3,6 @@ package com.skullpluggery.casaamp.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
-import com.skullpluggery.casaamp.core.theme.ThemePalette
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -17,15 +16,10 @@ private fun contrast(a: Color, b: Color): Float {
 
 /* The hero is not shaded under the bar: the items' backings alone keep the text readable over pure white art. */
 class BarOverHeroTest {
-    private val palettes = listOf("Dynamic" to Themes.dynamic, "Glass" to Themes.glass).flatMap { (theme, spec) ->
-        when (spec.palette) {
-            is ThemePalette.Fixed -> listOf(theme to themeColors(spec, fromArtwork = null))
-            is ThemePalette.FromArtwork -> (listOf(null) + seeds).map { seed -> "$theme $seed" to themeColors(spec, seed?.let(::artworkPalette)) }
-        }
-    }
+    private val palettes = (listOf(null) + seeds).map { seed -> "seed $seed" to themeColors(Themes.dynamic, seed?.let(::artworkPalette)) }
 
     @Test
-    fun theBarsTextReadsOverTheBrightestHeroInEveryTheme() {
+    fun theBarsTextReadsOverTheBrightestHeroInEveryPalette() {
         palettes.forEach { (name, colors) ->
             listOf(Color.Black, Color.White).forEach { art ->
                 val resting = colors.overArt.compositeOver(art)

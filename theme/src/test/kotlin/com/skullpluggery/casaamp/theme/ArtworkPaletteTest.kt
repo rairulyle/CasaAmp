@@ -1,15 +1,9 @@
 package com.skullpluggery.casaamp.theme
 
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageBitmapConfig
-import androidx.compose.ui.graphics.colorspace.ColorSpace
-import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import com.materialkolor.hct.Hct
 import com.materialkolor.quantize.QuantizerCelebi
 import com.materialkolor.scheme.SchemeTonalSpot
-import com.skullpluggery.casaamp.core.theme.SurfaceStyle
 import com.skullpluggery.casaamp.core.theme.ThemeColors
-import com.skullpluggery.casaamp.core.theme.ThemePalette
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.math.abs
 import kotlin.math.min
@@ -23,19 +17,8 @@ import kotlin.test.assertTrue
 class ArtworkPaletteTest {
     private val size = ART_PX * ART_PX
     private val fallback = 0xFF6750A4.toInt()
-    private val fromArtwork = ThemePalette.FromArtwork(fallbackSeed = fallback)
 
-    private object FakeBitmap : ImageBitmap {
-        override val width = 1
-        override val height = 1
-        override val colorSpace: ColorSpace = ColorSpaces.Srgb
-        override val hasAlpha = false
-        override val config = ImageBitmapConfig.Argb8888
-        override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) = Unit
-        override fun prepareToDraw() = Unit
-    }
-
-    private fun look(palette: ThemeColors) = ArtworkLook(FakeBitmap, textLuminance = 0.5f, centredTextLuminance = 0.5f, lyricsLuminance = 0.5f, palette = palette)
+    private fun look(palette: ThemeColors) = ArtworkLook(textLuminance = 0.5f, centredTextLuminance = 0.5f, palette = palette)
 
     @Test
     fun seedOfASolidImageIsThatHue() {
@@ -128,11 +111,11 @@ class ArtworkPaletteTest {
         }
     }
 
-    /* Text sits on the background, panels, buttons, focused rows and the top of a tonal backdrop. */
+    /* Text sits on the background, panels, buttons, focused rows and the top of the backdrop. */
     @Test
     fun everyTextRoleHasAtLeast4Point5ToOneOnEveryFillTextCanSitOn() {
         seeds().forEach { seed ->
-            val colors = casaColors(artworkPalette(seed), SurfaceStyle.TONAL)
+            val colors = casaColors(artworkPalette(seed))
             val fills = listOf(colors.background, colors.surface, colors.surfaceFocused, colors.fill, colors.fillFocused, colors.tonalTop)
             listOf(colors.text, colors.textSecondary, colors.textTertiary).forEach { role ->
                 fills.forEach { under ->
@@ -149,7 +132,7 @@ class ArtworkPaletteTest {
     @Test
     fun accentAndFocusStandOutAndFocusedFillsAreAStepUp() {
         seeds().forEach { seed ->
-            val colors = casaColors(artworkPalette(seed), SurfaceStyle.TONAL)
+            val colors = casaColors(artworkPalette(seed))
             listOf(colors.background, colors.surface, colors.fill, colors.tonalTop).forEach { under ->
                 assertTrue(contrast(colors.accent.argb(), under.argb()) >= 3.0, "seed ${hex(seed)}: accent on ${hex(under.argb())}")
                 assertTrue(contrast(colors.focus.argb(), under.argb()) >= 3.0, "seed ${hex(seed)}: focus on ${hex(under.argb())}")
@@ -161,9 +144,9 @@ class ArtworkPaletteTest {
     }
 
     @Test
-    fun theTonalBackdropCarriesTheMusicsHue() {
+    fun theBackdropCarriesTheMusicsHue() {
         val seed = Hct.from(150.0, 60.0, 50.0).toInt()
-        val colors = casaColors(artworkPalette(seed), SurfaceStyle.TONAL)
+        val colors = casaColors(artworkPalette(seed))
         val top = Hct.fromInt(colors.tonalTop.argb())
         assertTrue(top.chroma >= 12.0, "top chroma ${top.chroma}")
         assertTrue(top.tone <= 18.0, "top tone ${top.tone}")
@@ -216,26 +199,25 @@ class ArtworkPaletteTest {
 
     @Test
     fun aBackdropWithoutAHueIsDarker() {
-        val tone = { seed: Long -> Hct.fromInt(casaColors(artworkPalette(seed.toInt()), SurfaceStyle.TONAL).tonalTop.argb()).tone }
+        val tone = { seed: Long -> Hct.fromInt(casaColors(artworkPalette(seed.toInt())).tonalTop.argb()).tone }
         listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080).forEach { assertEquals(11.0, tone(it), 0.6) }
         assertEquals(16.0, tone(0xFF1565C0), 0.6)
     }
 
     @Test
     fun fallbackSeedIsUsedWithoutArtwork() {
-        assertNull(artworkColors(fromArtwork, ArtworkStatus.None))
-        assertNull(artworkColors(fromArtwork, ArtworkStatus.Loading(previous = null)))
-        val spec = Themes.glass.copy(palette = fromArtwork)
-        assertEquals(artworkPalette(fallback), spec.paletteColors(fromArtwork = null))
+        assertNull(artworkColors(ArtworkStatus.None))
+        assertNull(artworkColors(ArtworkStatus.Loading(previous = null)))
+        assertEquals(casaColors(artworkPalette(fallback)).accent, themeColors(Themes.dynamic.copy(fallbackSeed = fallback), fromArtwork = null).accent)
     }
 
     @Test
     fun thePaletteReadWithTheArtworkIsUsedAndKeptWhileTheNextLoads() {
         val first = artworkPalette(0xFF112233.toInt())
         val second = artworkPalette(0xFF445566.toInt())
-        assertEquals(first, artworkColors(fromArtwork, ArtworkStatus.Loading(previous = look(first))))
-        assertEquals(second, artworkColors(fromArtwork, ArtworkStatus.Loaded(look(second))))
-        assertEquals(second, Themes.glass.copy(palette = fromArtwork).paletteColors(fromArtwork = second))
+        assertEquals(first, artworkColors(ArtworkStatus.Loading(previous = look(first))))
+        assertEquals(second, artworkColors(ArtworkStatus.Loaded(look(second))))
+        assertEquals(casaColors(second).accent, themeColors(Themes.dynamic, fromArtwork = second).accent)
     }
 
     /* The scheme is built where the artwork is read, off the main thread; composition only picks it up. */
@@ -243,13 +225,6 @@ class ArtworkPaletteTest {
     fun aLookCarriesThePaletteOfItsPixels() {
         val pixels = IntArray(size) { 0xFF1565C0.toInt() }
         assertEquals(artworkPalette(seedOf(pixels)), artworkLookPalette(pixels))
-    }
-
-    @Test
-    fun aFixedPaletteIgnoresTheArtwork() {
-        val other = artworkPalette(0xFF445566.toInt())
-        assertNull(artworkColors(Themes.glass.palette, ArtworkStatus.Loaded(look(other))))
-        assertEquals((Themes.glass.palette as ThemePalette.Fixed).colors, Themes.glass.paletteColors(fromArtwork = other))
     }
 
     private fun seeds(): List<Int> =

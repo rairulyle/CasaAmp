@@ -1,9 +1,5 @@
 package com.skullpluggery.casaamp.theme
 
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageBitmapConfig
-import androidx.compose.ui.graphics.colorspace.ColorSpace
-import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -16,7 +12,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -28,16 +23,6 @@ class CrossfadeTest {
             delay(16)
             return onFrame(currentTime * 1_000_000)
         }
-    }
-
-    private class FakeBitmap : ImageBitmap {
-        override val width = 1
-        override val height = 1
-        override val colorSpace: ColorSpace = ColorSpaces.Srgb
-        override val hasAlpha = false
-        override val config = ImageBitmapConfig.Argb8888
-        override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) = Unit
-        override fun prepareToDraw() = Unit
     }
 
     @Test
@@ -79,15 +64,6 @@ class CrossfadeTest {
         assertEquals("new", fade.above)
         assertNull(fade.below)
         assertEquals(1f, fade.fade)
-    }
-
-    @Test
-    fun onlyAnotherArtworkCrossfades() {
-        val shown = FakeBitmap()
-        assertFalse(isNewArtwork(shown, shown))
-        assertTrue(isNewArtwork(FakeBitmap(), shown))
-        assertTrue(isNewArtwork(null, shown))
-        assertFalse(isNewArtwork(null, null))
     }
 
     private fun TestScope.cutShortAfter(millis: Long): Crossfade<String> {
@@ -252,28 +228,6 @@ class CrossfadeTest {
         runCurrent()
         assertTrue(running.isCompleted)
         assertEquals(0L, currentTime)
-    }
-
-    @Test
-    fun aValueShownInTurnWaitsForTheFadeInFlightEvenWhenThatCallerLeaves() = runTest {
-        val fade = Crossfade<String>()
-        fade.show("a", crossfade = false)
-        val first = launch(frames()) { fade.showInTurn("b") { true } }
-        advanceTimeBy(300)
-        first.cancel()
-        val second = launch(frames()) { fade.showInTurn("c") { true } }
-        runCurrent()
-        val midway = fade.fade
-        assertEquals("b", fade.above)
-        assertEquals("a", fade.below)
-        advanceTimeBy(100)
-        assertTrue(fade.fade > midway, "b keeps fading in: $midway then ${fade.fade}")
-        advanceTimeBy(250)
-        assertEquals("c", fade.above)
-        assertEquals("b", fade.below)
-        advanceTimeBy(1_000)
-        assertEquals(listOf("c" to 1f), fade.shown())
-        second.join()
     }
 
     @Test

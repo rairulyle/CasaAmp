@@ -43,6 +43,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.overArtCurrent
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.MenuAnchor
 import com.skullpluggery.casaamp.ui.common.MenuContent
@@ -265,7 +266,7 @@ private fun SideButton(
                 modifier = Modifier.widthIn(max = labelMaxWidth).then(if (labels.place == SideLabels.OverLyrics) Modifier.labelBacking() else Modifier),
             )
         }
-        ControlIconButton(
+        CasaIconButton(
             icon = icon,
             contentDescription = label,
             onClick = onClick,

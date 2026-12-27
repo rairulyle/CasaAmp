@@ -173,6 +173,8 @@ private suspend fun load(context: Context, url: String, box: IntSize, baking: Tr
     SingletonImageLoader.get(context).execute(request) as? SuccessResult
 }
 
+internal class Pixels(val argb: IntArray, val width: Int, val height: Int)
+
 /* The hero's crop and fade, baked for a box of this size on screen. */
 internal data class HeroFade(val boxWidth: Int, val boxHeight: Int) : Transformation() {
     override val cacheKey = "HeroFade($boxWidth,$boxHeight)"
@@ -404,7 +406,7 @@ private val notePath by lazy {
 @Composable
 private fun CoverArtPreview(artUrl: String?) = CasaThemePreview(Themes.dynamic) {
     Box(modifier = Modifier.fillMaxSize()) {
-        ThemedBackdrop(browsing = false)
+        ThemedBackdrop()
         CoverArt(artUrl = artUrl, modifier = Modifier.fillMaxHeight().fillMaxWidth(0.52f))
     }
 }
@@ -421,7 +423,7 @@ private fun CoverArtNoArtPreview() = CoverArtPreview(null)
 @Composable
 private fun HeroArtPreview() = CasaThemePreview(Themes.dynamic) {
     Box(modifier = Modifier.fillMaxSize()) {
-        ThemedBackdrop(browsing = true)
+        ThemedBackdrop()
         HeroArt(targetUrl = "preview", shownUrl = "preview", onLoaded = {}, onFailed = {}, modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT))
     }
 }

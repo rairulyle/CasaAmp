@@ -72,7 +72,7 @@ class PreviewCovers : PreviewParameterProvider<PreviewCover> {
 
 private fun previewLook(art: ImageBitmap): ArtworkLook {
     val pixels = IntArray(art.width * art.height).also { art.readPixels(it) }
-    return ArtworkLook(backdrop = art, textLuminance = 0.5f, centredTextLuminance = 0.5f, lyricsLuminance = 0.5f, palette = artworkLookPalette(pixels))
+    return ArtworkLook(textLuminance = 0.5f, centredTextLuminance = 0.5f, palette = artworkLookPalette(pixels))
 }
 
 /* For previews: the theme with `cover` as every artwork and the source of its colours, since a preview loads no image. */
@@ -84,7 +84,7 @@ fun CasaThemePreview(spec: ThemeSpec, cover: PreviewCover = PreviewCover.GRADIEN
     CasaTheme(spec = spec, artUrl = null, reduceEffects = false) {
         CompositionLocalProvider(
             LocalArtwork provides status,
-            LocalCasaColors provides remember(spec, status) { themeColors(spec, artworkColors(spec.palette, status)) },
+            LocalCasaColors provides remember(spec, status) { themeColors(spec, artworkColors(status)) },
             LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { (art ?: previewArt(PREVIEW_FROM, PREVIEW_TO)).asAndroidBitmap().asImage() },
             content = content,
         )

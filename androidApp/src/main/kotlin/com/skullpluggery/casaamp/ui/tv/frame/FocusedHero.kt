@@ -132,7 +132,7 @@ private fun HeroPreview(hero: Hero?) {
     CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
-                ThemedBackdrop(browsing = true)
+                ThemedBackdrop()
                 FocusedHeroImage(target = hero, shown = hero, visible = true, onLoaded = {}, onFailed = {})
                 HeroText(hero = hero, height = previewTextHeight(), modifier = Modifier.padding(start = CasaSpace.edgeHorizontal))
             }

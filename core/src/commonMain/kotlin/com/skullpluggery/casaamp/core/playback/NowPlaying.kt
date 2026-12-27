@@ -39,7 +39,9 @@ data class NowPlaying(
     val albumPage: MediaItem?,
     /* An endless mix orders itself: the server refuses to change its shuffle and repeat. */
     val ordersItself: Boolean = false,
+    val playingItem: MediaItem? = null,
 ) {
+    val isRadio: Boolean get() = playingItem?.mediaType == MediaType.RADIO
     val subtitle: String get() = detailsLine(artist, album)
 
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
@@ -89,8 +91,13 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
         artistPage = item?.mediaItem?.artistPage,
         albumPage = item?.mediaItem?.albumPage,
         ordersItself = queue?.isDynamic ?: false,
+        playingItem = item?.mediaItem?.identity,
     )
 }
+
+/* Only what tells whether an item listed somewhere is this one. */
+private val MediaItem.identity: MediaItem
+    get() = MediaItem(itemId = itemId, provider = provider, name = name, uri = uri, mediaType = mediaType, providerMappings = providerMappings)
 
 internal fun playingStreamOf(source: PlaybackSource): PlayingStream? =
     source.transportQueue?.currentItem?.streamDetails?.let {

@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.library.isSameItemAs
 import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.AudioProcessing
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -297,6 +298,7 @@ class SelectedSpeakerTest {
         backgroundScope.launch { speaker.nowPlaying.collect { seen += it } }
         runCurrent()
         assertEquals("2" to "library", speaker.nowPlaying.value?.trackRef)
+        assertEquals(false, speaker.nowPlaying.value?.isRadio)
         event("player_updated", "living", Fixtures.LIVING_ROOM.replace("\"volume_level\":35", "\"volume_level\":40"))
         event("queue_time_updated", "living", "41.0")
         assertEquals(1, seen.size)
@@ -306,6 +308,17 @@ class SelectedSpeakerTest {
         event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace(Fixtures.CURRENT_ITEM, radioMedia))
         assertEquals("Neon Rain", speaker.nowPlaying.value?.title)
         assertNull(speaker.nowPlaying.value?.trackRef)
+        assertEquals(true, speaker.nowPlaying.value?.isRadio)
+    }
+
+    @Test fun thePlayingItemIsKnownByAnyOfItsProviderIds() = runTest {
+        val mapping = """{"item_id":"sp-2","provider_domain":"spotify","provider_instance":"spotify--1"}"""
+        queuesJson = Fixtures.QUEUES.replace("\"media_type\":\"track\",\"provider_mappings\":[]", "\"media_type\":\"track\",\"provider_mappings\":[$mapping]")
+        val playing = speaker().nowPlaying.value!!.playingItem!!
+        val track = MediaItem(itemId = "2", provider = "library", name = "Neon Rain", mediaType = MediaType.TRACK)
+        assertTrue(playing.isSameItemAs(track))
+        assertTrue(playing.isSameItemAs(track.copy(itemId = "sp-2", provider = "spotify--1")))
+        assertFalse(playing.isSameItemAs(track.copy(itemId = "3")))
     }
 
     @Test fun theArtistAndAlbumPagesComeFromTheQueueItem() = runTest {

@@ -519,7 +519,18 @@ class DevWorld(
 
     /* As the real server: every member moves towards 100 or 0 by the same part of its way, so the balance stays. It goes
        by the levels of the first of a run of changes; here each counts from the last. */
-    fun groupVolumeSet(playerId: String, level: Int) = synchronized(lock) {
+    fun groupVolumeStep(playerId: String, direction: Int) = synchronized(lock) {
+        val leader = speakers.getValue(usable(playerId).activeSource)
+        val level = groupVolume(leader)
+        val step = when (level) {
+            in 0..9, in 91..100 -> 1
+            in 10..29, in 71..90 -> 2
+            else -> 3
+        }
+        groupVolumeSet(leader.playerId, level + direction * step)
+    }
+
+    private fun groupVolumeSet(playerId: String, level: Int) {
         val leader = speakers.getValue(usable(playerId).activeSource)
         val members = leader.groupMembers.ifEmpty { listOf(leader.playerId) }.map(speakers::getValue)
         val loudest = members.maxOf { it.volume }

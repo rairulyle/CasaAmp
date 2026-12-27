@@ -102,7 +102,7 @@ private val levelNumberWidth = 32.dp
 class SpeakerActions(
     val select: (String) -> Unit,
     val changeVolume: (String, Int) -> Unit,
-    val changeGroupVolume: (Int) -> Unit,
+    val stepGroupVolume: (up: Boolean) -> Unit,
     val toggleMuted: (String) -> Unit,
     val toggleGroup: (leaderId: String, choice: GroupChoice) -> Unit,
     val moveQueueTo: (String) -> Unit,
@@ -195,7 +195,7 @@ private fun ColumnScope.SpeakersContent(
                 shown.volume?.let { level ->
                     GroupVolume(
                         level = level,
-                        onChange = actions.changeGroupVolume,
+                        onStep = actions.stepGroupVolume,
                         modifier = Modifier.onFocusChanged { if (it.hasFocus) focusedChoice = GROUP_VOLUME },
                     )
                 }
@@ -244,7 +244,7 @@ private fun SpeakerCard(
                 VolumeControls(
                     level = player.volumeLevel,
                     muted = player.volumeMuted == true,
-                    onChange = { delta -> actions.changeVolume(id, delta) },
+                    onStep = { up -> actions.changeVolume(id, if (up) VOLUME_STEP else -VOLUME_STEP) },
                     onToggleMuted = { actions.toggleMuted(id) },
                     firstModifier = Modifier.focusRequester(volumeDownFocus).focusProperties { left = rowFocus },
                 )
@@ -282,10 +282,10 @@ private fun GroupTitle(leaderName: String) {
 }
 
 @Composable
-private fun GroupVolume(level: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun GroupVolume(level: Int, onStep: (up: Boolean) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier.padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         Text(text = stringResource(R.string.speaker_group_volume), style = CasaType.body, color = CasaTheme.colors.text)
-        VolumeControls(level = level, muted = false, onChange = onChange)
+        VolumeControls(level = level, muted = false, onStep = onStep)
     }
 }
 
@@ -483,7 +483,7 @@ private fun speakerStatus(status: SpeakerStatus): String = when (status) {
 private fun VolumeControls(
     level: Int?,
     muted: Boolean,
-    onChange: (Int) -> Unit,
+    onStep: (up: Boolean) -> Unit,
     onToggleMuted: (() -> Unit)? = null,
     firstModifier: Modifier = Modifier,
 ) {
@@ -494,7 +494,7 @@ private fun VolumeControls(
         ControlButton(
             icon = Icons.Rounded.Remove,
             label = R.string.speaker_volume_down,
-            onClick = { onChange(-VOLUME_STEP) },
+            onClick = { onStep(false) },
             repeats = true,
             modifier = firstModifier,
         )
@@ -502,7 +502,7 @@ private fun VolumeControls(
         ControlButton(
             icon = Icons.Rounded.Add,
             label = R.string.speaker_volume_up,
-            onClick = { onChange(VOLUME_STEP) },
+            onClick = { onStep(true) },
             repeats = true,
         )
         onToggleMuted?.let {
@@ -640,7 +640,8 @@ private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? 
 private fun SpeakersPanelGroupedPreview() = SpeakersPanelPreview(
     speakers = previewSpeakers.drop(1),
     group = SpeakerGroup(
-        leader = previewSpeakers[2].player.let { it.copy(groupMembers = listOf(it.playerId, previewSpeakers[1].player.playerId), groupVolume = 35) },
+        leader = previewSpeakers[2].player,
+        volume = 35,
         choices = listOf(Membership.OUT, Membership.IN).zip(previewSpeakers) { membership, row -> GroupChoice(row.player, membership, row.status, row.isOwn) },
     ),
 )

@@ -30,3 +30,7 @@ fun requestFor(output: OutputFormat?, canPlay24Bit: Boolean, matchOutput: Boolea
         flac.copy(bitDepth = BASE_DEPTH)
     }
 }
+
+/* Whether the matching is off and would change what this device asks for. */
+fun matchingHelps(output: OutputFormat?, matchOutput: Boolean): Boolean =
+    !matchOutput && requestFor(output, canPlay24Bit = true, matchOutput = true) != requestFor(output, canPlay24Bit = true, matchOutput = false)

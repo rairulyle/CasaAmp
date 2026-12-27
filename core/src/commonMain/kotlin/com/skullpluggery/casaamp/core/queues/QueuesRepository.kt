@@ -32,6 +32,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import kotlin.concurrent.Volatile
 
 class QueuesRepository(
@@ -131,6 +132,18 @@ class QueuesRepository(
             },
         )
     }
+
+    /* A setting of the queue itself, over the server's default for every queue; music that plays restarts where it was. */
+    suspend fun turnOffNormalisation(queueId: String) {
+        client.call("config/player_queues/save", queueArgs(queueId) { putJsonObject("values") { put("volume_normalization", "disabled") } })
+    }
+
+    /* The item that plays keeps the crossfade it started with. */
+    suspend fun turnOffCrossfade(queueId: String) = command("crossfade", queueId) { put("crossfade_enabled", false) }
+
+    suspend fun resetSpeed(queueId: String) = command("set_playback_speed", queueId) { put("speed", 1.0) }
+
+    suspend fun turnOffAmbientSound(queueId: String) = command("overlay", queueId) { put("enabled", false) }
 
     private suspend fun command(name: String, queueId: String, extra: JsonObjectBuilder.() -> Unit = {}) {
         client.call("player_queues/$name", queueArgs(queueId, extra))

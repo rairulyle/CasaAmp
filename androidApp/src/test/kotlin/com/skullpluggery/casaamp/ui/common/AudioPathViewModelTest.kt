@@ -42,7 +42,7 @@ private val details = StreamDetails(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AudioPathViewModelTest {
-    private val stream = MutableStateFlow<PlayingStream?>(PlayingStream(details, "tv", "tv"))
+    private val stream = MutableStateFlow<PlayingStream?>(PlayingStream(details, "tv", "tv", "tv"))
     private val own = MutableStateFlow(false)
     private val stage = MutableStateFlow<LocalStage?>(null)
     private val names = MutableStateFlow(ProviderNames.NONE)

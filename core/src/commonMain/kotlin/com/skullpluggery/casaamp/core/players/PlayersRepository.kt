@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.players
 
+import com.skullpluggery.casaamp.core.api.INVALID_DATA
 import com.skullpluggery.casaamp.core.api.Incoming
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
@@ -27,6 +28,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -117,6 +119,15 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
         false
     } catch (_: NotConnectedException) {
         false
+    }
+
+    /* The server replaces the whole DSP setup, so it gets its own back with only the switch changed. */
+    suspend fun turnOffDsp(playerId: String) {
+        val config = client.call("config/players/dsp/get", playerArgs(playerId)) as? JsonObject ?: throw MaException(INVALID_DATA, details = null)
+        client.call(
+            "config/players/dsp/save",
+            playerArgs(playerId) { put("config", JsonObject(config + ("enabled" to JsonPrimitive(false)))) },
+        )
     }
 
     suspend fun refresh() {

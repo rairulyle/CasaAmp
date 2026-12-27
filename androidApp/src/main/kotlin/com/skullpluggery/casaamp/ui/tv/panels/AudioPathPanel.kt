@@ -195,7 +195,7 @@ private fun Section(heading: String, trailing: @Composable () -> Unit = {}, cont
 private fun Changes(changes: List<PathChange>, starsLost: Int?) {
     Section(stringResource(R.string.audio_path_changes), trailing = { starsLost?.takeIf { it > 0 }?.let { StarsLost(it) } }) {
         changes.forEach { change ->
-            Text(text = change.text, style = CasaType.body, color = if (change.limits) CasaTheme.colors.text else CasaTheme.colors.textSecondary)
+            Text(text = change.text, style = CasaType.body, color = if (change.limits) CasaTheme.colors.text else CasaTheme.colors.textTertiary)
         }
     }
 }

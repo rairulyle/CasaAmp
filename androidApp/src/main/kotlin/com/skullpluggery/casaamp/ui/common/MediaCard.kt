@@ -75,7 +75,8 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import kotlin.math.floor
 
-val MediaCardWidth = 160.dp
+/* Five whole cards fit beside each other, and part of a sixth, which says that the shelf goes on. */
+val MediaCardWidth = 144.dp
 private val playGlyphSize = 36.dp
 private val playIconSize = 22.dp
 private val skeletonTitleWidth = 220.dp

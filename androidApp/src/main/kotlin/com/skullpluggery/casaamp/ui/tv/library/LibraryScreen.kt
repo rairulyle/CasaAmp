@@ -19,9 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -166,7 +166,7 @@ fun LibraryScreen(
                 .alpha(if (tab.reloading) RELOADING_ALPHA else 1f),
         ) {
             tabStates.SaveableStateProvider("${tab.kind}/${tab.load}") {
-                TabContent(tab, baseUrl, onLoadMore, onItem, trackActions) {
+                TabContent(tab, baseUrl, onLoadMore, onItem, trackActions, tabsFocus) {
                     tabsFocus.tryRequestFocus()
                     onLoadMore()
                 }
@@ -232,15 +232,16 @@ private fun TabContent(
     onLoadMore: () -> Unit,
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
+    tabsFocus: FocusRequester,
     onRetryFirstPage: () -> Unit,
 ) {
     val page = tab.page
     when {
         page.items.isNotEmpty() ->
             if (tab.kind == LibraryKind.TRACKS) {
-                TrackList(page, baseUrl, onLoadMore, onItem, trackActions)
+                TrackList(page, baseUrl, onLoadMore, onItem, trackActions, tabsFocus)
             } else {
-                CardGrid(page, baseUrl, onLoadMore, onItem)
+                CardGrid(page, baseUrl, onLoadMore, onItem, tabsFocus)
             }
         page.failed -> ScreenMessage(stringResource(R.string.library_failed)) {
             CasaPill(text = stringResource(R.string.action_retry), onClick = onRetryFirstPage)
@@ -310,9 +311,12 @@ private fun rememberPagedItems(
     return PagedItems(page, memory, restoreKey, lastItemFocus, onItem, onLoadMore)
 }
 
+/* While the content still scrolls the first row stands over the tabs, and a second quick Up would look past them. */
+private fun Modifier.leadsUpTo(tabs: FocusRequester, first: Boolean): Modifier = if (first) focusProperties { up = tabs } else this
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMore: () -> Unit, onItem: (MediaItem) -> Unit) {
+private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMore: () -> Unit, onItem: (MediaItem) -> Unit, tabsFocus: FocusRequester) {
     val state = rememberLazyGridState()
     val paged = rememberPagedItems(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, onItem, onLoadMore)
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
@@ -334,13 +338,13 @@ private fun CardGrid(page: PagedList.State<MediaItem>, baseUrl: String, onLoadMo
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         ) {
-            items(page.items, key = { it.uri }, contentType = { "card" }) { item ->
+            itemsIndexed(page.items, key = { _, item -> item.uri }, contentType = { _, _ -> "card" }) { index, item ->
                 val url = remember(baseUrl, item) { artworkUrl(baseUrl, item.art, ArtSize.S256) }
                 MediaCard(
                     item = item,
                     artUrl = url,
                     onClick = { paged.open(item) },
-                    modifier = Modifier.fillMaxWidth().then(paged.item(item)),
+                    modifier = Modifier.fillMaxWidth().then(paged.item(item)).leadsUpTo(tabsFocus, first = index < COLUMNS),
                 )
             }
             if (paged.showsFooter) {
@@ -358,6 +362,7 @@ private fun TrackList(
     onLoadMore: () -> Unit,
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
+    tabsFocus: FocusRequester,
 ) {
     val state = rememberLazyListState()
     val paged = rememberPagedItems(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, onItem, onLoadMore)
@@ -377,7 +382,7 @@ private fun TrackList(
             ),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
-            items(page.items, key = { it.uri }, contentType = { "track" }) { track ->
+            itemsIndexed(page.items, key = { _, track -> track.uri }, contentType = { _, _ -> "track" }) { index, track ->
                 val url = remember(baseUrl, track) { artworkUrl(baseUrl, track.art, ArtSize.S160) }
                 TrackRow(
                     track = track,
@@ -385,7 +390,7 @@ private fun TrackList(
                     number = null,
                     onClick = { paged.open(track) },
                     actions = trackActions,
-                    modifier = paged.item(track),
+                    modifier = paged.item(track).leadsUpTo(tabsFocus, first = index == 0),
                 )
             }
             if (paged.showsFooter) {

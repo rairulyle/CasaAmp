@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.userRole
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,7 +50,7 @@ class PathFixes(
 
     /* From 2.11 a role can be one an admin made up, so only the server's own table says what it grants. */
     private suspend fun grantedScopes(): Set<String>? = try {
-        val role = ((client.call("auth/me") as? JsonObject)?.get("role") as? JsonPrimitive)?.contentOrNull
+        val role = client.userRole()
         (client.call("auth/scopes") as? JsonObject)?.get(role)?.let { granted ->
             (granted as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet()
         }

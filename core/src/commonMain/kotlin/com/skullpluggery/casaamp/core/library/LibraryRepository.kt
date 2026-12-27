@@ -75,6 +75,8 @@ internal const val LIBRARY = "library"
 internal const val VERSION_2_11 = "2.11.0"
 private const val APPEARS_ON_LIMIT = 50
 private const val SIMILAR_LIMIT = 20
+private const val FIRST_PLAYLISTS = 500
+private const val EDITABLE_PLAYLISTS_SHOWN = 50
 
 private val handledTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO)
 
@@ -259,6 +261,21 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
     suspend fun firstPlaylistTracks(itemId: String, provider: String): List<MediaItem> {
         val reply = client.callFirstChunk("music/playlists/playlist_tracks", itemArgs(itemId, provider))
         return decoded { decodeList(reply) }
+    }
+
+    /* The playlists a track can be added to, the last played first. */
+    suspend fun editablePlaylists(): List<MediaItem> =
+        library(LibraryKind.PLAYLISTS, 0, FIRST_PLAYLISTS, SortOrder.RECENTLY_PLAYED).items.filter { it.isEditable }.take(EDITABLE_PLAYLISTS_SHOWN)
+
+    /* The server does this in the background, and leaves out a track the playlist already has. */
+    suspend fun addToPlaylist(playlist: MediaItem, track: MediaItem) {
+        client.call(
+            "music/playlists/add_playlist_tracks",
+            buildJsonObject {
+                put("db_playlist_id", playlist.itemId)
+                putJsonArray("uris") { add(track.uri) }
+            },
+        )
     }
 
     private suspend fun children(command: String, itemId: String, provider: String, limit: Int = NO_LIMIT): List<MediaItem> {

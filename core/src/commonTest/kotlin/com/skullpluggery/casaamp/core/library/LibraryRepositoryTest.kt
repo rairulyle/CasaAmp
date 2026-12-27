@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -239,6 +240,18 @@ class LibraryRepositoryTest {
             listOf("music/artists/library_items" to args { put("limit", 96); put("offset", 0); put("order_by", "sort_name"); put("favorite", true) }),
             sent.toList(),
         )
+    }
+
+    @Test fun onlyPlaylistsTheServerLetsEditTakeATrack() = runTest {
+        fun playlist(id: String, editable: Boolean) = """{"item_id":"$id","provider":"library","name":"$id","uri":"library://playlist/$id","media_type":"playlist","is_editable":$editable}"""
+        reply("music/playlists/library_items", "[${playlist("1", false)},${playlist("2", true)}]")
+        reply("music/playlists/add_playlist_tracks", "{}")
+        val repository = repository()
+        val playlist = repository.editablePlaylists().single()
+        repository.addToPlaylist(playlist, MediaItem("t1", "spotify--x", uri = "spotify--x://track/t1"))
+        assertEquals("2", playlist.itemId)
+        assertEquals(JsonPrimitive("last_played_desc"), sent.first().second?.get("order_by"))
+        assertEquals(args { put("db_playlist_id", "2"); putJsonArray("uris") { add("spotify--x://track/t1") } }, sent.last().second)
     }
 
     @Test fun libraryCountsItemsItCouldNotDecode() = runTest {

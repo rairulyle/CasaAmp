@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.security.MessageDigest
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.random.Random
 
 internal data class Format(
@@ -90,8 +91,10 @@ internal class Radio(itemId: String, name: String, art: Art?) : Playable(itemId,
     override val format: Format = radioFormat
 }
 
-internal class Playlist(itemId: String, name: String, art: Art?, val tracks: List<Track>) :
-    LibraryItem(itemId, name, "playlist", art)
+internal class Playlist(itemId: String, name: String, art: Art?, tracks: List<Track>, val editable: Boolean = true) :
+    LibraryItem(itemId, name, "playlist", art) {
+    val tracks: MutableList<Track> = CopyOnWriteArrayList(tracks)
+}
 
 internal class Row(
     val itemId: String,
@@ -116,6 +119,7 @@ private const val SLEEVELESS_PLAYLIST = "Mixtape Without a Sleeve"
 private const val BARE_PLAYLIST = "Unlabelled Field Recordings"
 private const val SLEEVELESS_SIZE = 12
 private const val BIG_PLAYLIST = "6"
+private const val READ_ONLY_PLAYLIST = "3"
 private const val GUEST_TRACK_NUMBER = 3
 
 private class FixedAlbum(val title: String, val artistIndex: Int)
@@ -248,15 +252,24 @@ class DevLibrary(big: Boolean = false) {
         Track("musicbrainz_recordingid:7c1e5a52-0000-4000-8000-000000000002", "Last Boat to Velmora", artist, album, 1, 1, 31, null)
     }
 
-    internal val playlists: List<Playlist> = playlistSpecs.mapIndexed { i, (name, size) ->
+    internal val playlists: MutableList<Playlist> = CopyOnWriteArrayList(playlistSpecs.mapIndexed { i, (name, size) ->
         val id = "${i + 1}"
         val order = Random(SEED + i)
         val picked = generateSequence { generatedTracks.shuffled(order) }.flatten().take(size).toList()
-        Playlist(id, name, Art("playlists/$id.png"), picked)
+        Playlist(id, name, Art("playlists/$id.png"), picked, editable = id != READ_ONLY_PLAYLIST)
     } + listOf(
         Playlist("7", SLEEVELESS_PLAYLIST, null, generatedTracks.filter { it.art != null }.shuffled(Random(SEED + 7)).take(SLEEVELESS_SIZE)),
         Playlist("8", BARE_PLAYLIST, null, generatedTracks.filter { it.art == null }),
-    )
+    ))
+
+    /* As the real server: a track the playlist already has is left out without a word. */
+    fun addToPlaylist(playlistId: String, uris: List<String>) {
+        val playlist = playlist(playlistId)
+        if (!playlist.editable) throw DevError(3, "Playlist ${playlist.name} is not editable")
+        uris.flatMap(::resolve).filterIsInstance<Track>().forEach { track -> if (playlist.tracks.none { it.uri == track.uri }) playlist.tracks += track }
+    }
+
+    fun createPlaylist(name: String): String = "${playlists.size + 1}".also { playlists += Playlist(it, name, null, emptyList()) }
 
     internal val radios: List<Radio> = radioNames.mapIndexed { i, name ->
         val id = "${i + 1}"

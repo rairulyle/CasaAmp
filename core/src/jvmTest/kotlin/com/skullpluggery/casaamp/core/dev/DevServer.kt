@@ -148,6 +148,8 @@ class DevServer(
         "player_queues/delete_item" to action { args ->
             world.queueDeleteItem(args.text("queue_id"), args.primitive("item_id_or_index"))
         },
+        "player_queues/save_as_playlist" to action { args -> world.queueSave(args.text("queue_id"), args.text("name")) },
+        "music/playlists/add_playlist_tracks" to action { args -> library.addToPlaylist(args.text("db_playlist_id"), args.texts("uris")) },
         "player_queues/clear" to action { args -> world.queueClear(args.text("queue_id")) },
         "player_queues/transfer" to action { args ->
             world.queueTransfer(args.text("source_queue_id"), args.text("target_queue_id"), args.bool("auto_play"))
@@ -370,7 +372,7 @@ class DevServer(
     private fun answer(connection: Connection, messageId: String, message: JsonObject) {
         val command = (message["command"] as? JsonPrimitive)?.content.orEmpty()
         val args = message["args"] as? JsonObject ?: JsonObject(emptyMap())
-        if (command !in readCommands && (!command.startsWith("music/") || command.startsWith("music/favorites/")) && command !in statisticsCommands) println("$command $args")
+        if (command !in readCommands && (!command.startsWith("music/") || command.startsWith("music/favorites/") || "add_" in command) && command !in statisticsCommands) println("$command $args")
         val held = if (eventDelayMillis > 0) mutableListOf<JsonObject>() else null
         heldEvents.set(held)
         val replies = try {

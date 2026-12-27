@@ -51,7 +51,13 @@ val ExpandableRowHeight = 64.dp
 private val actionSize = 40.dp
 private val actionIconSize = 20.dp
 
-class RowAction(val icon: ImageVector, @StringRes val label: Int, val onClick: () -> Unit, val enabled: Boolean = true)
+class RowAction(
+    val icon: ImageVector,
+    @StringRes val label: Int,
+    val onClick: () -> Unit = {},
+    val enabled: Boolean = true,
+    val menu: MenuContent? = null,
+)
 
 /* A list row whose actions open below it on Right. Focus going back to the row, leaving the row, or
    Back closes them; focus starts on `firstActionFocus` when they open. */
@@ -146,17 +152,20 @@ fun RowActions(actions: List<RowAction>, firstFocus: FocusRequester, rowFocus: F
         Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
             actions.forEachIndexed { index, action ->
                 val entry = if (index == 0) Modifier.focusProperties { left = rowFocus } else Modifier
-                CasaIconButton(
-                    icon = action.icon,
-                    contentDescription = stringResource(action.label),
-                    onClick = action.onClick,
-                    size = actionSize,
-                    iconSize = actionIconSize,
-                    enabled = action.enabled,
-                    modifier = entry
-                        .then(if (index == firstEnabled) Modifier.focusRequester(firstFocus) else Modifier)
-                        .onFocusChanged { if (it.isFocused) focused = index },
-                )
+                val button: @Composable (() -> Unit) -> Unit = { onClick ->
+                    CasaIconButton(
+                        icon = action.icon,
+                        contentDescription = stringResource(action.label),
+                        onClick = onClick,
+                        size = actionSize,
+                        iconSize = actionIconSize,
+                        enabled = action.enabled,
+                        modifier = entry
+                            .then(if (index == firstEnabled) Modifier.focusRequester(firstFocus) else Modifier)
+                            .onFocusChanged { if (it.isFocused) focused = index },
+                    )
+                }
+                if (action.menu == null) button(action.onClick) else MenuAnchor(action.menu, control = button)
             }
             if (!labelBelow) label()
         }

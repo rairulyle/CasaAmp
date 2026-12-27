@@ -452,6 +452,13 @@ class DevWorld(
         queueItemsUpdated(queue)
     }
 
+    /* As the real server, which refuses a queue with nothing a playlist can hold. */
+    fun queueSave(queueId: String, name: String) = synchronized(lock) {
+        val uris = controllable(queueId).items.map { it.media }.filterIsInstance<Track>().map { it.uri }
+        if (uris.isEmpty()) throw DevError(3, "No valid items in queue to save as playlist.")
+        library.addToPlaylist(library.createPlaylist(name), uris)
+    }
+
     fun queueClear(queueId: String) = synchronized(lock) { clear(controllable(queueId)) }
 
     fun queueTransfer(sourceQueueId: String, targetQueueId: String, autoPlay: Boolean?) = synchronized(lock) {

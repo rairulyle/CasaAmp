@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,20 +77,30 @@ fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content:
     }
 }
 
-/* A chip that drops a menu under it; `menu` is given what closes it. */
+typealias MenuContent = @Composable ColumnScope.(close: () -> Unit) -> Unit
+
+/* A control that drops a menu under it; `menu` is given what closes it. A menu that covers the control hides it: its
+   focus ring would show around the menu's corners. */
 @Composable
-fun MenuChip(text: String, modifier: Modifier = Modifier, description: String = text, menu: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+fun MenuAnchor(menu: MenuContent, modifier: Modifier = Modifier, onOpen: (Boolean) -> Unit = {}, control: @Composable (open: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     var covered by remember { mutableStateOf(false) }
+    if (open) {
+        DisposableEffect(Unit) {
+            onOpen(true)
+            onDispose { onOpen(false) }
+        }
+    }
     Box(modifier = modifier) {
-        CasaPill(
-            text = text,
-            onClick = { open = true },
-            endIcon = Icons.Rounded.ExpandMore,
-            /* Its focus ring would show around the menu's corners. */
-            modifier = Modifier.semantics { contentDescription = description }.alpha(if (open && covered) 0f else 1f),
-        )
+        Box(modifier = Modifier.alpha(if (open && covered) 0f else 1f)) { control { open = true } }
         if (open) AnchoredMenu(onClose = { open = false }, onCovers = { covered = it }) { menu { open = false } }
+    }
+}
+
+@Composable
+fun MenuChip(text: String, modifier: Modifier = Modifier, description: String = text, menu: MenuContent) {
+    MenuAnchor(menu, modifier) { open ->
+        CasaPill(text = text, onClick = open, endIcon = Icons.Rounded.ExpandMore, modifier = Modifier.semantics { contentDescription = description })
     }
 }
 

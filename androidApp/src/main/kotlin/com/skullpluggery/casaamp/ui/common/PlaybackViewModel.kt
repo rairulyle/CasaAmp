@@ -10,7 +10,9 @@ import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.KnownLikes
+import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.PlayOption
@@ -125,6 +127,7 @@ class PlaybackViewModel(
     private val localSpeaker: LocalSpeaker,
     private val pathFixes: PathFixes,
     private val likes: Likes,
+    private val library: LibraryRepository,
 ) : ViewModel() {
     val knownLikes: StateFlow<KnownLikes> = likes.known
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
@@ -186,6 +189,13 @@ class PlaybackViewModel(
     }
 
     suspend fun refreshLike(item: MediaItem) = likes.refresh(item)
+
+    val playlists = PlaylistChoice(editable = { attempt { library.editablePlaylists() } }) { track, playlist ->
+        attempt(::libraryFailureMessage) {
+            library.addToPlaylist(playlist, track)
+            show(PlaybackMessage(R.string.playback_added_to_playlist, MessageTone.Info))
+        }
+    }
 
     private fun attempt(failure: (Exception) -> PlaybackMessage, block: suspend () -> Unit) {
         viewModelScope.launch {

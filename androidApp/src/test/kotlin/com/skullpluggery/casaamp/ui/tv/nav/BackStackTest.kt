@@ -15,6 +15,7 @@ class BackStackTest {
 
     @Test fun aSectionStandsOnHome() {
         assertEquals(listOf<NavKey>(home, Destination.Library), after(Destination.Search, album, Destination.Library))
+        assertEquals(listOf<NavKey>(home, Destination.Stats), after(Destination.Library, album, Destination.Stats))
         assertEquals(listOf<NavKey>(home), after(Destination.Library, album, home))
     }
 

@@ -6,7 +6,7 @@ import androidx.navigation3.runtime.NavKey
    left. Two entries of one page would share their saved state, and pages that lead to each other would pile up under Back. */
 internal fun List<NavKey>.opening(destination: Destination): List<NavKey> = when (destination) {
     Destination.Home -> listOf(Destination.Home)
-    Destination.Search, Destination.Library, Destination.Settings -> listOf(Destination.Home, destination)
+    Destination.Search, Destination.Library, Destination.Stats, Destination.Settings -> listOf(Destination.Home, destination)
     Destination.Accounts, Destination.NowPlaying, Destination.Licences, Destination.Gpl, is Destination.Item -> {
         val (same, others) = partition { it.isSamePageAs(destination) }
         others + (same.lastOrNull() ?: destination)

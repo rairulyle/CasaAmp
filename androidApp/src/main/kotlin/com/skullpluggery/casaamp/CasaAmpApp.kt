@@ -32,10 +32,14 @@ import kotlinx.coroutines.plus
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
+import kotlin.random.Random
 
 class CasaAmpApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
+        /* kotlin.random.Random initialises lazily, and two threads doing it at once (the audio link's
+           crypto here and the first WebSocket nonce on a network thread) can deadlock at start. */
+        Random.nextInt()
         // The audio module can log the server's host when a connection fails: keep it out of release logs.
         if (!BuildConfig.APP_LOGS) Logger.setLogWriters(emptyList())
         onUnreadable = { type, count -> playbackLog("Decoding").w { "$count unreadable $type left out" } }

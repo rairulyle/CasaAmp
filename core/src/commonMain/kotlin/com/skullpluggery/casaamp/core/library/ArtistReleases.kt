@@ -87,9 +87,8 @@ fun mergeArtistAlbums(library: List<MediaItem>, providerListings: List<List<Medi
         if (shown.any { it.isSameAlbumAs(candidate) }) shown else shown + candidate
     }
 
-/* The albums an artist is only a guest on, without any that is already among its releases. */
-fun guestAlbums(appearsOn: List<MediaItem>, releases: List<MediaItem>): List<MediaItem> =
-    mergeArtistAlbums(releases, listOf(appearsOn)).drop(releases.size)
+fun albumsNotAmong(known: List<MediaItem>, albums: List<MediaItem>): List<MediaItem> =
+    mergeArtistAlbums(known, listOf(albums)).drop(known.size)
 
 private fun MediaItem.isItem(other: MediaItem): Boolean =
     uri == other.uri || providerMappings.any { it.providerInstance == other.provider && it.itemId == other.itemId }

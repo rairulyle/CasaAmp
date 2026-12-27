@@ -36,10 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -91,6 +93,7 @@ import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.QualityClass
 import com.skullpluggery.casaamp.ui.common.pathSheetOf
 import com.skullpluggery.casaamp.ui.common.rememberStrings
+import com.skullpluggery.casaamp.ui.common.shortNumber
 import com.skullpluggery.casaamp.ui.common.tierLabel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
@@ -99,6 +102,7 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val verdictStarSize = 30.dp
 private val changeStarSize = 18.dp
+private const val HALF_STAR = 0.5
 
 @Composable
 fun AudioPathPanel(
@@ -145,11 +149,10 @@ private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, vis
             Block(sheet, Modifier.focusRequester(first)) { Summary(sheet) }
             if (sheet.changes.isNotEmpty()) {
                 Divider()
-                val starsLost = sheet.stars?.let { MAX_STARS - it }
                 if (sheet.changes.any { it.fix != null }) {
-                    Box(modifier = Modifier.padding(vertical = CasaSpace.control)) { Changes(sheet.changes, starsLost, inset = CasaSpace.control, onFix) }
+                    Box(modifier = Modifier.padding(vertical = CasaSpace.control)) { Changes(sheet.changes, inset = CasaSpace.control, onFix) }
                 } else {
-                    Block(sheet) { Changes(sheet.changes, starsLost, inset = 0.dp, onFix) }
+                    Block(sheet) { Changes(sheet.changes, inset = 0.dp, onFix) }
                 }
             }
             sheet.stages.forEach { stage ->
@@ -198,9 +201,9 @@ private fun Divider() {
 
 @Composable
 private fun Summary(sheet: PathSheet) {
-    val description = sheet.stars?.let { stringResource(R.string.audio_verdict_stars, it, MAX_STARS, sheet.verdict) } ?: sheet.verdict
+    val description = sheet.stars?.let { stringResource(R.string.audio_verdict_stars, shortNumber(it), MAX_STARS, sheet.verdict) } ?: sheet.verdict
     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-        Stars(filled = sheet.stars ?: 0, modifier = Modifier.offset(x = -verdictStarSize / 12).clearAndSetSemantics { contentDescription = description })
+        Stars(filled = sheet.stars ?: 0.0, modifier = Modifier.offset(x = -verdictStarSize / 12).clearAndSetSemantics { contentDescription = description })
         Column {
             Text(text = sheet.verdict, style = CasaType.hero, color = CasaTheme.colors.text, modifier = Modifier.clearAndSetSemantics {})
             sheet.subtitle?.let { Text(text = it, style = CasaType.body, color = CasaTheme.colors.textSecondary) }
@@ -210,14 +213,25 @@ private fun Summary(sheet: PathSheet) {
 
 /* The icon keeps a twelfth of its size free at each side, which would set the row off from the text under it. */
 @Composable
-private fun Stars(filled: Int, modifier: Modifier) {
+private fun Stars(filled: Double, modifier: Modifier) {
     Row(modifier = modifier) {
-        repeat(MAX_STARS) { index -> Star(verdictStarSize, if (index < filled) CasaTheme.colors.accent else CasaTheme.colors.track) }
+        repeat(MAX_STARS) { index -> RatingStar(fill = (filled - index).coerceIn(0.0, 1.0).toFloat()) }
     }
 }
 
 @Composable
-private fun Star(size: Dp, color: Color) = Icon(imageVector = Icons.Rounded.Star, contentDescription = null, tint = color, modifier = Modifier.size(size))
+private fun RatingStar(fill: Float) {
+    Box {
+        if (fill < 1f) Star(verdictStarSize, CasaTheme.colors.track)
+        if (fill > 0f) {
+            Star(verdictStarSize, CasaTheme.colors.accent, Modifier.drawWithContent { clipRect(right = size.width * fill) { this@drawWithContent.drawContent() } })
+        }
+    }
+}
+
+@Composable
+private fun Star(size: Dp, color: Color, modifier: Modifier = Modifier) =
+    Icon(imageVector = Icons.Rounded.Star, contentDescription = null, tint = color, modifier = modifier.size(size))
 
 @Composable
 private fun Quality(quality: QualityClass) = when (quality) {
@@ -226,37 +240,48 @@ private fun Quality(quality: QualityClass) = when (quality) {
 }
 
 @Composable
-private fun Heading(text: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(text = text.uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary, modifier = Modifier.weight(1f))
-        trailing()
-    }
-}
+private fun Heading(text: String, modifier: Modifier = Modifier) =
+    Text(text = text.uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary, modifier = modifier)
 
 @Composable
-private fun Changes(changes: List<PathChange>, starsLost: Int?, inset: Dp, onFix: (PathFix) -> Unit) {
+private fun Changes(changes: List<PathChange>, inset: Dp, onFix: (PathFix) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small / 2)) {
-        Heading(stringResource(R.string.audio_path_changes), Modifier.padding(horizontal = inset)) { starsLost?.takeIf { it > 0 }?.let { StarsLost(it) } }
-        changes.forEach { change ->
+        Heading(stringResource(R.string.audio_path_changes), Modifier.padding(horizontal = inset))
+        val someFixable = changes.any { it.fix != null }
+        changes.forEachIndexed { index, change ->
             key(change.fix ?: change.text) {
                 val row = Modifier.padding(horizontal = inset, vertical = CasaSpace.small / 2)
-                val text = @Composable { modifier: Modifier ->
-                    Text(
-                        text = change.text,
-                        style = CasaType.body,
-                        color = if (change.limits) CasaTheme.colors.text else CasaTheme.colors.textTertiary,
-                        modifier = modifier,
-                    )
+                val color = when {
+                    index == 0 -> CasaTheme.colors.text
+                    change.cost > 0 -> CasaTheme.colors.textSecondary
+                    else -> CasaTheme.colors.textTertiary
                 }
-                if (change.fix == null) text(row) else FixableRow(change.fix, onFix, row) { text(Modifier.weight(1f)) }
+                val content: @Composable RowScope.() -> Unit = {
+                    Text(text = change.text, style = CasaType.body, color = color, modifier = Modifier.weight(1f))
+                    if (change.cost > 0) StarsLost(change.cost, color)
+                    if (someFixable) FixArrow(shown = change.fix != null)
+                }
+                if (change.fix == null) {
+                    Row(modifier = row, verticalAlignment = Alignment.CenterVertically) { content() }
+                } else {
+                    FixableRow(change.fix, onFix, row, content)
+                }
             }
         }
     }
 }
 
+/* Its room is kept on the rows without one, so the costs stay in one column. */
+@Composable
+private fun FixArrow(shown: Boolean) {
+    Box(modifier = Modifier.size(changeStarSize)) {
+        if (shown) Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = CasaTheme.colors.textSecondary)
+    }
+}
+
 /* What this account may not change opens no menu: `onFix` then only says so. */
 @Composable
-private fun FixableRow(action: PathFixAction, onFix: (PathFix) -> Unit, modifier: Modifier, text: @Composable RowScope.() -> Unit) {
+private fun FixableRow(action: PathFixAction, onFix: (PathFix) -> Unit, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
     var open by remember { mutableStateOf(false) }
     val refused = (action.fix as? PathFix.Server)?.allowed == false
     Box {
@@ -268,8 +293,7 @@ private fun FixableRow(action: PathFixAction, onFix: (PathFix) -> Unit, modifier
                 .then(modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            text()
-            Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = CasaTheme.colors.textSecondary, modifier = Modifier.size(changeStarSize))
+            content()
         }
         if (open) {
             val first = remember { FocusRequester() }
@@ -289,11 +313,11 @@ private fun FixableRow(action: PathFixAction, onFix: (PathFix) -> Unit, modifier
 }
 
 @Composable
-private fun StarsLost(count: Int) {
-    val description = stringResource(R.string.audio_stars_lost, count, MAX_STARS)
+private fun StarsLost(cost: Double, color: Color) {
+    val description = stringResource(R.string.audio_stars_lost, shortNumber(cost), MAX_STARS)
     Row(modifier = Modifier.clearAndSetSemantics { contentDescription = description }, verticalAlignment = Alignment.CenterVertically) {
-        Text(text = "\u2212$count", style = CasaType.body, color = CasaTheme.colors.text)
-        Star(changeStarSize, CasaTheme.colors.text)
+        Text(text = "\u2212" + if (cost == HALF_STAR) "\u00BD" else shortNumber(cost), style = CasaType.body, color = color)
+        Star(changeStarSize, color)
     }
 }
 
@@ -378,7 +402,7 @@ private fun AudioPathBitPerfectPreview() = AudioPathPreview(
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun AudioPathExcellentPreview() = AudioPathPreview(
-    audioPathOf(previewStream(cd, bitPerfect = false, normalisedGain = -6.2), "living", "living", previewDevice(output = null, volume = 80), previewNames),
+    audioPathOf(previewStream(cd, bitPerfect = false, normalisedGain = -6.2), "living", "living", previewDevice(OutputFormat(44100, 16, fromDevice = true), volume = 80), previewNames),
 )
 
 @Preview(device = "id:tv_1080p")

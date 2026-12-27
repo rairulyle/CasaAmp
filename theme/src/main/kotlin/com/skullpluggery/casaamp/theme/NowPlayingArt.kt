@@ -20,7 +20,7 @@ fun NowPlayingArt(
     progress: () -> Float = { 0f },
 ) {
     when (look) {
-        NowPlayingLook.DYNAMIC -> CoverArt(artUrl = artUrl, centred = centred, modifier = modifier)
+        NowPlayingLook.COVER -> CoverArt(artUrl = artUrl, centred = centred, modifier = modifier)
         NowPlayingLook.VINYL -> Turntable(artUrl = artUrl, names = names, playing = playing, progress = progress, modifier = modifier)
     }
 }

@@ -52,7 +52,7 @@ class SettingsViewModelTest {
     @Test
     fun choosingALookStoresItAndUpdatesTheState() = runTest(dispatcher) {
         val viewModel = viewModel()
-        assertEquals(NowPlayingLook.DYNAMIC, viewModel.nowPlayingLook.value)
+        assertEquals(NowPlayingLook.COVER, viewModel.nowPlayingLook.value)
         viewModel.setNowPlayingLook(NowPlayingLook.VINYL)
         assertEquals(NowPlayingLook.VINYL, viewModel.nowPlayingLook.value)
         assertEquals(NowPlayingLook.VINYL, Preferences(settings).nowPlayingLook.value)

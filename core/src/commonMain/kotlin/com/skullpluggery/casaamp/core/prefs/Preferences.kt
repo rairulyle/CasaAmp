@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.statistics.StatsPeriod
+import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
@@ -54,10 +55,12 @@ class Preferences(private val settings: Settings) {
     private val nowPlayingWhenIdle = Flag("now_playing_when_idle", default = true)
     private val signInOnStart = Flag("auto_sign_in", default = true)
 
-    private val home = Choice("home_look", HomeLook.entries, HomeLook.DYNAMIC)
-    private val nowPlaying = Choice(NOW_PLAYING_LOOK_KEY, NowPlayingLook.entries, NowPlayingLook.DYNAMIC)
-    private val library = Choice("library_look", LibraryLook.entries, LibraryLook.DYNAMIC)
+    private val colors = Choice("color_source", ColorSource.entries, ColorSource.DYNAMIC)
+    private val home = Choice("home_look", HomeLook.entries, HomeLook.STANDARD)
+    private val nowPlaying = Choice(NOW_PLAYING_LOOK_KEY, NowPlayingLook.entries, NowPlayingLook.COVER)
+    private val library = Choice("library_look", LibraryLook.entries, LibraryLook.STANDARD)
 
+    val colorSource: StateFlow<ColorSource> = colors.value
     val homeLook: StateFlow<HomeLook> = home.value
     val nowPlayingLook: StateFlow<NowPlayingLook> = nowPlaying.value
     val libraryLook: StateFlow<LibraryLook> = library.value
@@ -75,6 +78,7 @@ class Preferences(private val settings: Settings) {
 
     fun setStatsPeriod(accountId: String, period: StatsPeriod) = accounts.update(accountId) { it.copy(statsPeriod = period.key) }
 
+    fun setColorSource(source: ColorSource) = colors.set(source)
     fun setHomeLook(look: HomeLook) = home.set(look)
     fun setNowPlayingLook(look: NowPlayingLook) = nowPlaying.set(look)
     fun setLibraryLook(look: LibraryLook) = library.set(look)

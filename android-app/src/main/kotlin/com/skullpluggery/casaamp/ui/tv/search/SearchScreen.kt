@@ -63,6 +63,7 @@ import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.FieldButtonIconSize
 import com.skullpluggery.casaamp.ui.common.FieldButtonSize
 import com.skullpluggery.casaamp.ui.common.Loadable
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
@@ -72,6 +73,7 @@ import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.VoiceButton
 import com.skullpluggery.casaamp.ui.common.VoiceInput
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
+import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.previewItem
@@ -142,6 +144,7 @@ fun SearchScreen(
             fieldFocus.tryRequestFocus()
         }
     }
+    val touch = byTouch()
     val window = LocalWindowInfo.current
     LaunchedEffect(request) {
         if (request == null) return@LaunchedEffect
@@ -161,7 +164,7 @@ fun SearchScreen(
         LazyColumn(
             state = state,
             modifier = Modifier
-                .bleedToEnd(CasaSpace.edgeHorizontal)
+                .bleedToEnd(LocalWindowLayout.current.edges.end)
                 .fillMaxSize()
                 .scrollEdges(shelfSpacing, state::bottomCut)
                 .onFocusChanged { if (!it.hasFocus) memory.left() }
@@ -226,11 +229,11 @@ fun SearchScreen(
                     RecentSearches(
                         recent = recent,
                         onRecent = {
-                            fieldFocus.tryRequestFocus()
+                            if (!touch) fieldFocus.tryRequestFocus()
                             onSearchFor(it)
                         },
                         onClear = {
-                            fieldFocus.tryRequestFocus()
+                            if (!touch) fieldFocus.tryRequestFocus()
                             onClearRecent()
                         },
                     )

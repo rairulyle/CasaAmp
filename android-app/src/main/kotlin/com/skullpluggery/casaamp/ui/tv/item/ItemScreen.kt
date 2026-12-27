@@ -68,6 +68,7 @@ import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.ReportScroll
@@ -106,13 +107,14 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.launch
 
-private val headerArtSize = 256.dp
 
 private val likeButtonSize = 40.dp
 private val likeIconSize = 20.dp
 
 /* The list runs on to the screen's right edge so a shelf's last card does; everything else stays in the frame. */
-private val inFrame = Modifier.padding(end = CasaSpace.edgeHorizontal)
+private val inFrame: Modifier
+    @Composable get() = Modifier.padding(end = LocalWindowLayout.current.edges.end)
+
 private const val HEADER_KEY = "header"
 private const val ARTIST_KEY = "artist"
 private const val RELEASES_STATE_KEY = "releases-state"
@@ -254,7 +256,7 @@ fun ItemScreen(
         LazyColumn(
             state = state,
             modifier = Modifier
-                .bleedToEnd(CasaSpace.edgeHorizontal)
+                .bleedToEnd(LocalWindowLayout.current.edges.end)
                 .fillMaxSize()
                 .scrollEdges(CasaSpace.small, state::bottomCut)
                 .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }, fallback = playFocus),
@@ -427,23 +429,22 @@ private fun Header(
         MediaType.PLAYLIST -> R.string.item_kind_playlist
         else -> albumKindOf(header.albumType)
     }
-    Row(
+    val artSize = LocalWindowLayout.current.itemArtSize
+    ArtAndDetails(
         modifier = inFrame
             .padding(horizontal = CasaSpace.control)
             .padding(bottom = if (header.mediaType == MediaType.ARTIST) 0.dp else CasaSpace.medium)
             .focusGroup(),
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
-        verticalAlignment = Alignment.Bottom,
-    ) {
+    ) { detailsModifier ->
         /* Few genres have a picture. */
         if (header.mediaType != MediaType.GENRE || artUrl != null) {
             Artwork(
                 url = artUrl,
-                modifier = Modifier.size(headerArtSize),
+                modifier = Modifier.size(artSize),
                 shape = if (header.mediaType == MediaType.ARTIST) CircleShape else CasaTheme.shapes.art,
             )
         }
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = detailsModifier) {
             Text(text = stringResource(kind).uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary)
             Spacer(modifier = Modifier.height(CasaSpace.small))
             FittedText(text = header.name, fits = HeroNameFits, color = CasaTheme.colors.text)
@@ -501,6 +502,15 @@ private fun Header(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ArtAndDetails(modifier: Modifier, content: @Composable (detailsModifier: Modifier) -> Unit) {
+    if (LocalWindowLayout.current.compact) {
+        Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(CasaSpace.large)) { content(Modifier.fillMaxWidth()) }
+    } else {
+        Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(CasaSpace.large), verticalAlignment = Alignment.Bottom) { content(Modifier.weight(1f)) }
     }
 }
 

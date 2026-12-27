@@ -7,15 +7,14 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import com.skullpluggery.casaamp.ui.common.LIBRARY_COLUMNS
 
 /* The card above or below in the same column, or the nearest where that row is shorter; null where no row is loaded. */
-internal fun cardBeside(index: Int, up: Boolean, lead: Int, count: Int): Int? {
-    val row = (lead + index) / LIBRARY_COLUMNS
-    val lastRow = (lead + count - 1) / LIBRARY_COLUMNS
+internal fun cardBeside(index: Int, up: Boolean, lead: Int, count: Int, columns: Int): Int? {
+    val row = (lead + index) / columns
+    val lastRow = (lead + count - 1) / columns
     return when {
-        up -> (index - LIBRARY_COLUMNS).coerceAtLeast(0).takeIf { row > 0 }
-        else -> (index + LIBRARY_COLUMNS).coerceAtMost(count - 1).takeIf { row < lastRow }
+        up -> (index - columns).coerceAtLeast(0).takeIf { row > 0 }
+        else -> (index + columns).coerceAtMost(count - 1).takeIf { row < lastRow }
     }
 }
 

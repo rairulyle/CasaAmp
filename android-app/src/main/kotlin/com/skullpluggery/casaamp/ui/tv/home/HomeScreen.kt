@@ -27,6 +27,7 @@ import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.HomeShelf
 import com.skullpluggery.casaamp.ui.common.Loadable
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
@@ -41,6 +42,7 @@ import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.tv.frame.HeroByTouch
 import com.skullpluggery.casaamp.ui.tv.frame.HeroText
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
@@ -59,7 +61,7 @@ fun HomeScreen(rows: Loadable<List<HomeShelf>>, baseUrl: String, onItem: (MediaI
         Loadable.Loading -> Column(
             modifier = Modifier
                 .padding(top = heroTextHeight(LocalFrame.current.barHeight))
-                .bleedToEnd(CasaSpace.edgeHorizontal)
+                .bleedToEnd(LocalWindowLayout.current.edges.end)
                 .fillMaxSize()
                 .skeletonOverflow(),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
@@ -83,6 +85,7 @@ private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaIte
     val hero = LocalHero.current
     val heroHeight = heroTextHeight(LocalFrame.current.barHeight)
     ReportScroll(state)
+    HeroByTouch(shelves.firstNotNullOfOrNull { (it.items as? Loadable.Ready)?.value?.firstOrNull() })
     Box(modifier = Modifier.fillMaxSize()) {
         HeroText(hero = hero(), height = heroHeight)
         /* Only what is under the hero scrolls. The list's room for the focus ring reaches into the space under the text. */
@@ -91,7 +94,7 @@ private fun Shelves(shelves: List<HomeShelf>, baseUrl: String, onItem: (MediaIte
                 LazyColumn(
                     state = state,
                     modifier = Modifier
-                        .bleedToEnd(CasaSpace.edgeHorizontal)
+                        .bleedToEnd(LocalWindowLayout.current.edges.end)
                         .fillMaxSize()
                         .scrollEdges(shelfSpacing, state::bottomCut)
                         .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),

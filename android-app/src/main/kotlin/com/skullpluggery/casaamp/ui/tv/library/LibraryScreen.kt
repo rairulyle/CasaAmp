@@ -60,7 +60,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
@@ -78,11 +77,13 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FocusMemory
 import com.skullpluggery.casaamp.ui.common.JumpControl
 import com.skullpluggery.casaamp.ui.common.LIBRARY_COLUMNS
 import com.skullpluggery.casaamp.ui.common.LibraryTab
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaCard
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
@@ -106,15 +107,15 @@ import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.tv.frame.HeroByTouch
 import com.skullpluggery.casaamp.ui.tv.frame.HeroText
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
 import com.skullpluggery.casaamp.ui.tv.frame.heroTextHeight
 import kotlinx.coroutines.flow.first
 
-private const val COLUMNS = LIBRARY_COLUMNS
 private const val LOAD_MORE_ROWS = 6
-private const val LOAD_AHEAD = LOAD_MORE_ROWS * COLUMNS
+private const val LOAD_AHEAD = LOAD_MORE_ROWS * LIBRARY_COLUMNS
 private const val HEADER_KEY = "header"
 private const val CARD_TYPE = "card"
 private const val LEAD_KEY = "lead"
@@ -204,6 +205,7 @@ fun LibraryScreen(
             .focusRestorer(if (lastArea == LibraryArea.Content && !entersFirstRow()) listFocus else tabsFocus)
             .focusGroup(),
     ) {
+        HeroByTouch(tab.page.items.firstOrNull())
         HeroText(hero = hero(), height = heroHeight)
         LibraryTabs(
             tab = tab,
@@ -266,15 +268,10 @@ private fun LibraryTabs(
     modifier: Modifier,
 ) {
     val selectedFocus = remember { FocusRequester() }
-    Row(
-        modifier = modifier.fillMaxWidth().height(tabsHeight).padding(end = CasaSpace.control),
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    TabsAndChips(modifier) { tabsModifier ->
         /* They fit in English at the usual text size; else the tabs scroll and the chips stay whole. */
         Row(
-            modifier = Modifier
-                .weight(1f)
+            modifier = tabsModifier
                 .horizontalScroll(rememberScrollState())
                 .padding(start = CasaSpace.control, end = CasaSpace.small)
                 .focusRequester(tabsFocus)
@@ -310,6 +307,24 @@ private fun LibraryTabs(
                 modifier = Modifier.focusRequester(likedOnlyFocus).semantics { selected = tab.likedOnly },
             )
             SortControl(sort = SortChoice(tab.kind.sorts, tab.order), onChoose = onSort, modifier = Modifier.focusRequester(sortFocus).focusGroup())
+        }
+    }
+}
+
+/* In a compact window the chips stand under the tabs, which would have no room left beside them. */
+@Composable
+private fun TabsAndChips(modifier: Modifier, content: @Composable (tabsModifier: Modifier) -> Unit) {
+    if (LocalWindowLayout.current.compact) {
+        Column(modifier = modifier.fillMaxWidth().padding(end = CasaSpace.control), verticalArrangement = Arrangement.spacedBy(CasaSpace.small), horizontalAlignment = Alignment.End) {
+            content(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth().height(tabsHeight).padding(end = CasaSpace.control),
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            content(Modifier.weight(1f))
         }
     }
 }
@@ -449,9 +464,9 @@ private fun rememberPagedItems(
     return PagedItems(page, memory, restoreKey, itemFocus, retryBeforeFocus, retryMoreFocus, onItem, paging)
 }
 
-/* Pages in front come in whole rows, unless one lost an item that repeats or cannot be read: the first row then starts
+/* Pages in front come in whole rows of LIBRARY_COLUMNS, unless one lost an item that repeats or cannot be read: the first row then starts
    further right, so no card below changes its column. */
-internal fun leadOf(addedBefore: Int): Int = (COLUMNS - addedBefore % COLUMNS) % COLUMNS
+internal fun leadOf(addedBefore: Int, columns: Int): Int = (columns - addedBefore % columns) % columns
 
 private val LibraryTab.openAt: Int get() = (from - page.start).coerceIn(page.items.indices)
 
@@ -500,18 +515,19 @@ private fun CardGrid(
         onItem = onItem,
         paging = paging,
     )
-    val lead = leadOf(page.addedBefore)
+    val columns = LocalWindowLayout.current.libraryColumns
+    val lead = leadOf(page.addedBefore, columns)
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
     val step = { index: Int, up: Boolean ->
-        val row = (lead + index) / COLUMNS + (if (page.failedBefore) 1 else 0) + (if (up) -1 else 1)
+        val row = (lead + index) / columns + (if (page.failedBefore) 1 else 0) + (if (up) -1 else 1)
         if (row >= 0) state.layOutRow(row, CARD_TYPE)
-        val next = cardBeside(index, up, lead, page.items.size)
+        val next = cardBeside(index, up, lead, page.items.size, columns)
         if (next == null) paged.stopsAtEnd(up) else true.also { paged.focus(next) }
     }
     ReportTop(page, paging) { ReportScroll(state) }
     AlignedScrolling(state, pinned = true) { endRoom ->
         LazyVerticalGrid(
-            columns = GridCells.Fixed(COLUMNS),
+            columns = GridCells.Fixed(columns),
             state = state,
             modifier = Modifier
                 .fillMaxSize()
@@ -537,7 +553,7 @@ private fun CardGrid(
                 val modifier = Modifier
                     .fillMaxWidth()
                     .then(paged.item(item))
-                    .leadsUp(if (place < COLUMNS) paged.above(if (place < COLUMNS / 2 && index < page.items.lastIndex) tabsFocus else sortFocus) else null)
+                    .leadsUp(if (place < columns) paged.above(if (place < columns / 2 && index < page.items.lastIndex) tabsFocus else sortFocus) else null)
                     .stepsRows { up -> step(index, up) }
                 if (item.mediaType == MediaType.GENRE) {
                     GenreTile(item, onClick = { paged.open(item) }, modifier = modifier)
@@ -612,7 +628,7 @@ private fun TrackList(
 /* A name on its own: few genres have a picture, and a grid of placeholders says nothing. */
 @Composable
 private fun GenreTile(genre: MediaItem, onClick: () -> Unit, modifier: Modifier) {
-    Surface(
+    CasaSurface(
         onClick = onClick,
         modifier = modifier.aspectRatio(GENRE_TILE_ASPECT).reportsFocus(genre),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
@@ -643,7 +659,7 @@ private fun SkeletonGrid(shape: Shape, aspect: Float = 1f, named: Boolean = true
     ) {
         repeat(SKELETON_GRID_ROWS) {
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
-                repeat(COLUMNS) {
+                repeat(LocalWindowLayout.current.libraryColumns) {
                     Column(modifier = Modifier.weight(1f)) {
                         Box(modifier = Modifier.fillMaxWidth().aspectRatio(aspect).background(CasaTheme.colors.fill, shape))
                         if (named) Spacer(modifier = Modifier.height(CasaSpace.control))

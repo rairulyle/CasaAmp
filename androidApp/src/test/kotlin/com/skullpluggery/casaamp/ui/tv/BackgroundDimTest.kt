@@ -9,7 +9,7 @@ class BackgroundDimTest {
     @Test
     fun nowPlayingIsLighterThanBrowsing() {
         assertFalse(backdropBrowsing(Destination.NowPlaying))
-        listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Settings, null).forEach {
+        listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Stats, Destination.Settings, null).forEach {
             assertTrue(backdropBrowsing(it))
         }
     }

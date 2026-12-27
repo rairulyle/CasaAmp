@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
@@ -74,6 +75,7 @@ private val places = listOf(
     Place(BarItem.Home, Destination.Home, Icons.Rounded.Home, R.string.nav_home),
     Place(BarItem.Search, Destination.Search, Icons.Rounded.Search, R.string.nav_search),
     Place(BarItem.Library, Destination.Library, Icons.Rounded.LibraryMusic, R.string.nav_library),
+    Place(BarItem.Stats, Destination.Stats, Icons.Rounded.BarChart, R.string.nav_stats),
 )
 
 /* The bar and the screen under it share focus through this: the bar lives above the navigation, so it keeps
@@ -103,7 +105,7 @@ class FrameState {
 
 val LocalFrame = staticCompositionLocalOf { FrameState() }
 
-private val barGap = CasaSpace.large
+private val barGap = CasaSpace.medium
 
 /* Between the bar and the content under it: room for a focused item's ring and growth. */
 val BarGap = CasaSpace.small
@@ -145,7 +147,8 @@ fun TopBar(
     }
     /* The compact player's place is kept while it is away, so the destinations do not move when it comes or
        goes. They stand in the middle when there is room; a speaker label too long for the room beside them
-       pushes them left, and is cut only when they can go no further. */
+       pushes them left, and is cut only when they can go no further. Only the current destination shows its
+       icon: with all four there is no room for the speaker label. */
     Layout(
         modifier = modifier
             .fillMaxWidth()
@@ -166,7 +169,7 @@ fun TopBar(
                 places.forEach { place ->
                     CasaPill(
                         text = stringResource(place.label),
-                        icon = place.icon,
+                        icon = place.icon.takeIf { place.destination == section },
                         selected = place.destination == section,
                         colors = CasaFocus.overArt(current = place.destination == section),
                         onClick = { onPress(place.item) },
@@ -303,6 +306,10 @@ private fun TopBarSearchDynamicPreview() = TopBarPreview(Themes.dynamic, Destina
 @Preview(widthDp = 960)
 @Composable
 private fun TopBarLibraryNothingQueuedVinylPreview() = TopBarPreview(Themes.vinyl, Destination.Library, track = null)
+
+@Preview(widthDp = 960)
+@Composable
+private fun TopBarStatsVinylPreview() = TopBarPreview(Themes.vinyl, Destination.Stats, previewNowPlaying)
 
 @Preview(widthDp = 960)
 @Composable

@@ -27,6 +27,7 @@ import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.core.statistics.StatisticsRepository
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
 import com.skullpluggery.casaamp.signin.DeviceSignIn
@@ -56,6 +57,7 @@ import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
+import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -75,6 +77,7 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 private val sendspinHttp = named("sendspin")
@@ -104,6 +107,9 @@ private fun deviceSignInTexts(context: Context, serverBaseUrl: String) = DeviceS
     orphaned = context.getString(R.string.other_device_page_orphaned),
 )
 
+/* A device set to a bare offset names its zone "GMT+08:00", which the server refuses. */
+private fun zoneName(): String = TimeZone.getDefault().id.takeIf { it in TimeZone.getAvailableIDs() } ?: "UTC"
+
 val appModule = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single {
@@ -123,6 +129,7 @@ val appModule = module {
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
     single { LibraryRepository(get()) }
+    single { StatisticsRepository(get(), get(), timeZone = ::zoneName) }
     single { ProvidersRepository(get(), get(), get()) }
     single { LyricsRepository(get(), baseUrl = { get<MaSession>().state.value.baseUrl }) }
     single { Preferences(SharedPreferencesSettings(androidContext().getSharedPreferences("preferences", Context.MODE_PRIVATE))) }
@@ -245,6 +252,7 @@ val appModule = module {
     }
     viewModel { HomeViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
     viewModel { LibraryViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
+    viewModel { StatsViewModel.of(get<StatisticsRepository>(), get<Preferences>(), get<MaSession>()) }
     viewModel { SearchViewModel(library = get<LibraryRepository>(), session = get<MaSession>()) }
     viewModel { (destination: Destination.Item) ->
         ItemViewModel(

@@ -34,10 +34,10 @@ class TopBarSpeakerLabelTest {
         return ceil(measured!!.stringWidth(strings.getValue(name)) * SPARE).toInt()
     }
 
-    private fun pill(text: Int, icon: Int? = null) = PADDING + (icon?.let { it + SPACING } ?: 0) + text + PADDING
+    private fun pill(text: Int) = PADDING + text + PADDING
 
     private fun speakerTextRoom(): Int {
-        val centre = listOf("nav_home", "nav_search", "nav_library").sumOf { pill(textWidth(it), PILL_ICON) } + 2 * SPACING
+        val centre = listOf("nav_home", "nav_search", "nav_library", "nav_stats").sumOf { pill(textWidth(it)) } + PILL_ICON + SPACING + 3 * SPACING
         val right = rightRoom(BAR_WIDTH, MiniPlayerWidth.value.toInt(), centre, BAR_GAP)
         val pillRoom = right - BarItemHeight.value.toInt() - BAR_GAP
         return minOf(pillRoom - pill(0), speakerTextMaxWidth.value.toInt())
@@ -61,7 +61,7 @@ class TopBarSpeakerLabelTest {
 
     private companion object {
         const val BAR_WIDTH = 960 - 2 * 48
-        const val BAR_GAP = 24
+        const val BAR_GAP = 16
         const val PADDING = 16
         const val SPACING = 8
         const val PILL_ICON = 18

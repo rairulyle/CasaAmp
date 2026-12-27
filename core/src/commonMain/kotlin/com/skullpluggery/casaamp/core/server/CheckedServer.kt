@@ -30,7 +30,7 @@ fun Flow<String>.checkedServers(info: suspend (baseUrl: String) -> ServerInfo?, 
             emit(ServerCheck(checking = baseUrl != null))
             if (baseUrl == null) return@transformLatest
             delay(settle)
-            val server = info(baseUrl)?.takeIf(::isServerSupported)
+            val server = info(baseUrl)?.takeIf { isServerSupported(it) && it.serverId.isNotBlank() }
             emit(ServerCheck(server?.let { CheckedServer(baseUrl, cleanText(it.name, MAX_SERVER_NAME_LENGTH) ?: Url(baseUrl).host, it.serverId) }))
         }
         .distinctUntilChanged()

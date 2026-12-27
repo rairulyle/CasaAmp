@@ -166,10 +166,11 @@ private fun isServer(serverId: String?, server: ServerInfo) = !serverId.isNullOr
 
 /* For a connection opened for the session's own address. A session stored before server ids were kept learns its
    server's id from the first server that accepts its token there. */
-private fun StoredSession.mayGoTo(server: ServerInfo) = serverId == null || isServer(serverId, server)
+private fun StoredSession.mayGoTo(server: ServerInfo) =
+    if (serverId == null) server.serverId.isNotBlank() else isServer(serverId, server)
 
 private fun StoredSession.learned(user: User?, server: ServerInfo) = copy(
-    serverId = serverId ?: server.serverId.ifBlank { null },
+    serverId = serverId ?: server.serverId,
     displayName = if (user == null) displayName else user.displayName,
     avatarUrl = if (user == null) avatarUrl else user.avatarUrl,
 )
@@ -460,6 +461,8 @@ class MaSession(
             client.state.filterIsInstance<ConnectionState.Connected>().first()
         } ?: throw SignInFailure(SignInError.UNREACHABLE)
         if (!isServerSupported(connected.server)) throw SignInFailure(SignInError.SERVER_TOO_OLD)
+        // Without an id nothing could tell later whether the token still goes to the server that issued it.
+        if (connected.server.serverId.isBlank()) throw SignInFailure(SignInError.FAILED)
         return connected
     }
 
@@ -493,7 +496,7 @@ class MaSession(
     }
 
     private fun newSession(connected: ConnectionState.Connected, username: String, token: String, user: User?) =
-        StoredSession(connected.baseUrl, username, token, connected.server.serverId.ifBlank { null }, user?.displayName, user?.avatarUrl)
+        StoredSession(connected.baseUrl, username, token, connected.server.serverId, user?.displayName, user?.avatarUrl)
 
     private suspend fun resume(connected: ConnectionState.Connected, session: StoredSession): Grant {
         if (!session.mayGoTo(connected.server)) throw SignInFailure(SignInError.FAILED)

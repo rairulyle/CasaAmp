@@ -761,6 +761,18 @@ class MaSessionTest {
         assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "srv", HANDED_TOKEN))
     }
 
+    @Test fun aServerWithoutAnIdGetsNeitherAPasswordNorAToken() = runTest {
+        server.helloJson = """{"server_id":"","server_version":"2.10.16","schema_version":65}"""
+        server.acceptLogin()
+        val session = newSession(); session.start()
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.signIn(URL, "dev", "pw"))
+        assertEquals(SignInResult.Failed(SignInError.FAILED), session.signInWithToken(URL, "", HANDED_TOKEN)); runCurrent()
+        keep(StoredSession(URL, "dev", "tok-1"))
+        val restarted = newSession(); restarted.start(); runCurrent()
+        assertIs<SessionState.SignedOut>(restarted.state.value)
+        assertTrue(server.received.isEmpty(), "frames: ${server.received}")
+    }
+
     @Test fun commandsWaitForTheServerToBeCheckedOnAReconnect() = runTest {
         val client = MaClient(server, backgroundScope)
         val session = newSession(client)
@@ -802,15 +814,6 @@ class MaSessionTest {
         assertEquals(ChangeAddressResult.Failed(ChangeAddressError.NOT_ACCEPTED), session.changeAddress(OTHER))
         assertEquals(1, authsAt(OTHER_WS).size)
         assertIs<SessionState.SignedOut>(session.state.value)
-    }
-
-    @Test fun aServerWithABlankIdCanBeSignedInToAndReconnectedTo() = runTest {
-        server.helloJson = """{"server_id":"","server_version":"2.10.16","schema_version":65}"""
-        val session = signedInSession(); runCurrent()
-        assertIs<SessionState.Ready>(session.state.value)
-        assertEquals(StoredSession(URL, "dev", "tok-1"), stored())
-        server.drop(); advanceTimeBy(2_000); runCurrent()
-        assertIs<SessionState.Ready>(session.state.value)
     }
 
     @Test fun signInWithTokenRejectedKeepsAnEarlierPrefill() = runTest {

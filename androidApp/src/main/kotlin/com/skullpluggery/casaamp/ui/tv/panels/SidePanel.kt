@@ -59,7 +59,7 @@ import kotlin.math.roundToInt
 
 private const val WIDTH_FRACTION = 0.4f
 private const val SLIDE_MILLIS = 240
-private val fadeLength = 32.dp
+internal val fadeLength = 32.dp
 
 /* Lines up a panel's own text with what its rows hold: the list's room for their focus and their own padding. */
 val PanelIndent = CasaSpace.small * 2

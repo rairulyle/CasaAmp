@@ -1,12 +1,17 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,10 +23,13 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,6 +40,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -45,7 +54,10 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.AudioPath
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.MAX_STARS
+import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.PathFix
+import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.model.AudioFidelity
 import com.skullpluggery.casaamp.core.model.AudioFormat
@@ -68,8 +80,11 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.QualityBadge
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
+import com.skullpluggery.casaamp.ui.common.AnchoredMenu
+import com.skullpluggery.casaamp.ui.common.MenuRow
 import com.skullpluggery.casaamp.ui.common.PathChange
 import com.skullpluggery.casaamp.ui.common.PathFactRow
+import com.skullpluggery.casaamp.ui.common.PathFixAction
 import com.skullpluggery.casaamp.ui.common.PathSheet
 import com.skullpluggery.casaamp.ui.common.PathStageRows
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
@@ -78,6 +93,7 @@ import com.skullpluggery.casaamp.ui.common.pathSheetOf
 import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.tierLabel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.focusRing
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
@@ -85,7 +101,14 @@ private val verdictStarSize = 30.dp
 private val changeStarSize = 18.dp
 
 @Composable
-fun AudioPathPanel(visible: Boolean, path: AudioPath?, message: PlaybackMessage?, onClose: () -> Unit) {
+fun AudioPathPanel(
+    visible: Boolean,
+    path: AudioPath?,
+    fixes: Map<NotBitPerfectReason, PathFix>,
+    message: PlaybackMessage?,
+    onFix: (PathFix) -> Unit,
+    onClose: () -> Unit,
+) {
     SidePanel(visible = visible, title = stringResource(R.string.audio_path_title), message = message, onClose = onClose) {
         val first = remember { FocusRequester() }
         LaunchedEffect(path == null, visible) { if (visible) first.tryRequestFocus() }
@@ -93,38 +116,57 @@ fun AudioPathPanel(visible: Boolean, path: AudioPath?, message: PlaybackMessage?
             PanelMessage(text = stringResource(R.string.audio_path_nothing), focus = first)
         } else {
             val strings = rememberStrings()
-            val sheet = remember(path, strings) { pathSheetOf(path, strings) }
-            PathContent(sheet, first, visible)
+            val sheet = remember(path, fixes, strings) { pathSheetOf(path, strings, fixes) }
+            PathContent(sheet, first, visible, onFix)
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, visible: Boolean) {
+private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, visible: Boolean, onFix: (PathFix) -> Unit) {
     val scroll = rememberScrollState()
     /* A new path can drop the block that held focus (the changes, a stage); focus then goes back to the top. */
     var focusInside by remember { mutableStateOf(false) }
     val heldWhenChanged = remember(sheet) { focusInside }
     LaunchedEffect(sheet) { if (visible && heldWhenChanged && !focusInside) first.tryRequestFocus() }
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .onFocusChanged { focusInside = it.hasFocus }
-            .fillMaxWidth()
-            .fadingEdges(top = scroll.canScrollBackward, bottom = scroll.canScrollForward)
-            .verticalScroll(scroll)
-            .padding(CasaSpace.small),
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-    ) {
-        Block(sheet, Modifier.focusRequester(first)) { Summary(sheet) }
-        if (sheet.changes.isNotEmpty()) {
-            Divider()
-            Block(sheet) { Changes(sheet.changes, starsLost = sheet.stars?.let { MAX_STARS - it }) }
+    val scrolling = with(LocalDensity.current) { remember(this) { ScrollOnlyAsNeeded(margin = fadeLength.toPx()) } }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides scrolling) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .onFocusChanged { focusInside = it.hasFocus }
+                .fillMaxWidth()
+                .fadingEdges(top = scroll.canScrollBackward, bottom = scroll.canScrollForward)
+                .verticalScroll(scroll)
+                .padding(CasaSpace.small),
+            verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+        ) {
+            Block(sheet, Modifier.focusRequester(first)) { Summary(sheet) }
+            if (sheet.changes.isNotEmpty()) {
+                Divider()
+                val starsLost = sheet.stars?.let { MAX_STARS - it }
+                if (sheet.changes.any { it.fix != null }) {
+                    Box(modifier = Modifier.padding(vertical = CasaSpace.control)) { Changes(sheet.changes, starsLost, inset = CasaSpace.control, onFix) }
+                } else {
+                    Block(sheet) { Changes(sheet.changes, starsLost, inset = 0.dp, onFix) }
+                }
+            }
+            sheet.stages.forEach { stage ->
+                Divider()
+                Block(sheet) { Stage(stage) }
+            }
         }
-        sheet.stages.forEach { stage ->
-            Divider()
-            Block(sheet) { Stage(stage) }
-        }
+    }
+}
+
+/* The rating stays in view while its changes are walked through, where a TV list would move every focused row to one height. */
+@OptIn(ExperimentalFoundationApi::class)
+private class ScrollOnlyAsNeeded(private val margin: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val below = offset + size + margin - containerSize
+        val above = offset - margin
+        return if (above < 0) above else below.coerceIn(0f, above)
     }
 }
 
@@ -184,21 +226,64 @@ private fun Quality(quality: QualityClass) = when (quality) {
 }
 
 @Composable
-private fun Section(heading: String, trailing: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = heading.uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary, modifier = Modifier.weight(1f))
-            trailing()
-        }
-        content()
+private fun Heading(text: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(text = text.uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary, modifier = Modifier.weight(1f))
+        trailing()
     }
 }
 
 @Composable
-private fun Changes(changes: List<PathChange>, starsLost: Int?) {
-    Section(stringResource(R.string.audio_path_changes), trailing = { starsLost?.takeIf { it > 0 }?.let { StarsLost(it) } }) {
+private fun Changes(changes: List<PathChange>, starsLost: Int?, inset: Dp, onFix: (PathFix) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small / 2)) {
+        Heading(stringResource(R.string.audio_path_changes), Modifier.padding(horizontal = inset)) { starsLost?.takeIf { it > 0 }?.let { StarsLost(it) } }
         changes.forEach { change ->
-            Text(text = change.text, style = CasaType.body, color = if (change.limits) CasaTheme.colors.text else CasaTheme.colors.textTertiary)
+            key(change.fix ?: change.text) {
+                val row = Modifier.padding(horizontal = inset, vertical = CasaSpace.small / 2)
+                val text = @Composable { modifier: Modifier ->
+                    Text(
+                        text = change.text,
+                        style = CasaType.body,
+                        color = if (change.limits) CasaTheme.colors.text else CasaTheme.colors.textTertiary,
+                        modifier = modifier,
+                    )
+                }
+                if (change.fix == null) text(row) else FixableRow(change.fix, onFix, row) { text(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/* What this account may not change opens no menu: `onFix` then only says so. */
+@Composable
+private fun FixableRow(action: PathFixAction, onFix: (PathFix) -> Unit, modifier: Modifier, text: @Composable RowScope.() -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val refused = (action.fix as? PathFix.Server)?.allowed == false
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRing(CasaTheme.shapes.card, focusedScale = 1f)
+                .clickable(interactionSource = null, indication = null, onClickLabel = action.label) { if (refused) onFix(action.fix) else open = true }
+                .then(modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            text()
+            Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = CasaTheme.colors.textSecondary, modifier = Modifier.size(changeStarSize))
+        }
+        if (open) {
+            val first = remember { FocusRequester() }
+            AnchoredMenu(onClose = { open = false }) {
+                InitialFocusEffect { first.tryRequestFocus() }
+                MenuRow(
+                    text = action.label,
+                    onClick = {
+                        open = false
+                        onFix(action.fix)
+                    },
+                    modifier = Modifier.focusRequester(first),
+                )
+            }
         }
     }
 }
@@ -214,7 +299,8 @@ private fun StarsLost(count: Int) {
 
 @Composable
 private fun Stage(stage: PathStageRows) {
-    Section(stage.heading) {
+    Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+        Heading(stage.heading)
         stage.facts.forEach { FactRow(it) }
     }
 }
@@ -265,6 +351,10 @@ private fun previewStream(
 
 private val cd = AudioFormat("flac", 44100, 16)
 
+private val previewFixes = mapOf<NotBitPerfectReason, PathFix>(
+    NotBitPerfectReason.Normalisation to PathFix.Server(ServerSetting.NORMALISATION, "living", "Living Room", allowed = true),
+)
+
 private fun previewDevice(output: OutputFormat?, volume: Int = 100) = LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, volume, muted = false)
 
 @Composable
@@ -273,7 +363,7 @@ private fun AudioPathPreview(path: AudioPath?) {
         CasaAmpTheme {
             Box(modifier = Modifier.fillMaxSize()) {
                 ThemedBackdrop(browsing = false)
-                AudioPathPanel(visible = true, path = path, message = null, onClose = {})
+                AudioPathPanel(visible = true, path = path, fixes = previewFixes, message = null, onFix = {}, onClose = {})
             }
         }
     }

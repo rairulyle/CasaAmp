@@ -5,10 +5,12 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.AudioPath
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
+import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathPlace
 import com.skullpluggery.casaamp.core.audio.PathStage
 import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.QualityTier
+import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.audio.stars
 import com.skullpluggery.casaamp.core.audio.tierOf
 import com.skullpluggery.casaamp.core.model.AudioQuality
@@ -37,17 +39,21 @@ sealed interface PathFactRow {
 data class PathStageRows(val heading: String, val facts: List<PathFactRow>)
 
 /* `limits` is whether this change is what holds the verdict down. */
-data class PathChange(val text: String, val limits: Boolean)
+data class PathChange(val text: String, val limits: Boolean, val fix: PathFixAction? = null)
+
+data class PathFixAction(val label: String, val fix: PathFix)
 
 /* `stars` is null where the path cannot be judged. */
 data class PathSheet(val verdict: String, val subtitle: String?, val stars: Int?, val changes: List<PathChange>, val stages: List<PathStageRows>)
 
 /* A stage says only what neither `changes` nor another stage says, and is left out when that is nothing. */
-fun pathSheetOf(path: AudioPath, s: Strings): PathSheet = PathSheet(
+fun pathSheetOf(path: AudioPath, s: Strings, fixes: Map<NotBitPerfectReason, PathFix> = emptyMap()): PathSheet = PathSheet(
     verdict = s.get(path.verdict?.let(::verdictText) ?: R.string.audio_verdict_unknown),
     subtitle = path.verdict?.let { subtitleText(path.limitedAt, s) },
     stars = path.verdict?.stars,
-    changes = path.reasons.map { PathChange(reasonText(it, s), limits = path.isLimitedBy(it)) },
+    changes = path.reasons.map { reason ->
+        PathChange(reasonText(reason, s), limits = path.isLimitedBy(reason), fix = fixes[reason]?.let { PathFixAction(fixText(it, s), it) })
+    },
     stages = path.stages.map { stageRows(it, path, s) }.filter { it.facts.isNotEmpty() },
 )
 
@@ -117,6 +123,20 @@ fun reasonText(reason: NotBitPerfectReason, s: Strings): String = when (reason) 
     NotBitPerfectReason.ServerUnconfirmed -> s.get(R.string.audio_reason_server_unconfirmed)
     NotBitPerfectReason.OutputNotDetected -> s.get(R.string.audio_reason_output_not_detected)
     NotBitPerfectReason.OutputDepthUnreported -> s.get(R.string.audio_reason_output_depth_unreported)
+}
+
+private fun fixText(fix: PathFix, s: Strings): String = when (fix) {
+    PathFix.MatchOutput -> s.get(R.string.audio_fix_open_settings, s.get(R.string.settings_category_this_device))
+    is PathFix.Server -> s.get(
+        when (fix.setting) {
+            ServerSetting.NORMALISATION -> R.string.audio_fix_normalisation
+            ServerSetting.DSP -> R.string.audio_fix_dsp
+            ServerSetting.CROSSFADE -> R.string.audio_fix_crossfade
+            ServerSetting.SPEED -> R.string.audio_fix_speed
+            ServerSetting.AMBIENT_SOUND -> R.string.audio_fix_ambient_sound
+        },
+        fix.playerName,
+    )
 }
 
 private fun stageRows(stage: PathStage, path: AudioPath, s: Strings): PathStageRows {

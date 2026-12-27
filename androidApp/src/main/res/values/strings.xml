@@ -351,6 +351,14 @@
     <string name="audio_filter_unknown">Another filter</string>
     <string name="audio_path_title">Audio path</string>
     <string name="audio_path_changes">Changes</string>
+    <string name="audio_fix_normalisation">Turn off normalisation for %1$s</string>
+    <string name="audio_fix_dsp">Turn off DSP for %1$s</string>
+    <string name="audio_fix_crossfade">Turn off crossfade for %1$s</string>
+    <string name="audio_fix_speed">Set speed to 1× for %1$s</string>
+    <string name="audio_fix_ambient_sound">Turn off ambient sound for %1$s</string>
+    <string name="audio_fix_open_settings">Open %1$s settings</string>
+    <string name="audio_fix_not_allowed">This setting is in Music Assistant, and this account can\'t change it.</string>
+    <string name="audio_fix_next_track">Off from the next track.</string>
     <string name="audio_path_nothing">Nothing is playing from a queue.</string>
     <string name="audio_stage_source">Source</string>
     <string name="audio_stage_server">Music Assistant</string>

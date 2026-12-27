@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.audio.PathFix
+import com.skullpluggery.casaamp.core.audio.PathFixes
+import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.Player
@@ -55,6 +58,11 @@ internal fun failureMessage(error: Exception): PlaybackMessage = PlaybackMessage
     },
     tone = MessageTone.Error,
 )
+
+private val fixNotAllowed = PlaybackMessage(R.string.audio_fix_not_allowed, MessageTone.Error)
+
+internal fun fixFailureMessage(error: Exception): PlaybackMessage =
+    if (error is MaException && error.isPermissionDenied) fixNotAllowed else failureMessage(error)
 
 /* The message on the screen itself. An open panel dims the screen and shows the message in its place; while the
    reconnect banner shows, it already says what the not-connected message would. */
@@ -109,6 +117,7 @@ data class SpeakersView(val rows: List<SpeakerRow>, val thisTv: ThisTvRow?)
 class PlaybackViewModel(
     private val speaker: SelectedSpeaker,
     private val localSpeaker: LocalSpeaker,
+    private val pathFixes: PathFixes,
 ) : ViewModel() {
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
     val backgroundArt: StateFlow<String?> = speaker.nowPlaying
@@ -154,14 +163,24 @@ class PlaybackViewModel(
 
     fun retryThisTv() = localSpeaker.checkConnection()
 
-    fun act(block: suspend SelectedSpeaker.() -> Unit) {
+    fun act(block: suspend SelectedSpeaker.() -> Unit) = attempt(::failureMessage) { speaker.block() }
+
+    fun fix(fix: PathFix.Server) {
+        if (!fix.allowed) return show(fixNotAllowed)
+        attempt(::fixFailureMessage) {
+            pathFixes.apply(fix)
+            if (fix.setting == ServerSetting.CROSSFADE) show(PlaybackMessage(R.string.audio_fix_next_track, MessageTone.Info))
+        }
+    }
+
+    private fun attempt(failure: (Exception) -> PlaybackMessage, block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                speaker.block()
+                block()
             } catch (error: MaException) {
-                show(failureMessage(error))
+                show(failure(error))
             } catch (error: NotConnectedException) {
-                show(failureMessage(error))
+                show(failure(error))
             }
         }
     }

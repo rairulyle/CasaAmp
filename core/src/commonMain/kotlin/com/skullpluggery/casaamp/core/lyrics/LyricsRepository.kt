@@ -28,16 +28,17 @@ class LyricsRepository(
     private val lock = Mutex()
     private val cache = LinkedHashMap<String, Lyrics>()
 
-    /* Item ids are the server's own database ids, so the same id on another server is another track. */
-    suspend fun lyrics(itemId: String, provider: String): Lyrics {
+    /* Null when the server could not be asked. Item ids are the server's own database ids, so the same id on another
+       server is another track. */
+    suspend fun lyrics(itemId: String, provider: String): Lyrics? {
         val key = "${baseUrl()}/$provider/$itemId"
         lock.withLock { cache.remove(key)?.also { cache[key] = it } }?.let { return it }
         val found = try {
             fetch(itemId, provider)
         } catch (_: MaException) {
-            return Lyrics.None
+            return null
         } catch (_: NotConnectedException) {
-            return Lyrics.None
+            return null
         }
         lock.withLock {
             cache[key] = found

@@ -27,6 +27,7 @@ import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.core.statistics.StatisticsRepository
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
@@ -235,6 +236,7 @@ val appModule = module {
             nowPlaying = get<SelectedSpeaker>().nowPlaying,
             server = get<MaSession>().state.map { it.baseUrl },
             showLyrics = get<Preferences>().showLyrics,
+            newConnections = get<MaSession>().state::newConnections,
             fetch = get<LyricsRepository>()::lyrics,
         )
     }

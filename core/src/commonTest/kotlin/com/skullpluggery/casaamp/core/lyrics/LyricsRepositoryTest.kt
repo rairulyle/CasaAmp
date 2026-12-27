@@ -91,12 +91,12 @@ class LyricsRepositoryTest {
         assertEquals(4, commands().size)
     }
 
-    @Test fun failureGivesNoneAndIsNotCached() = runTest {
+    @Test fun failureGivesNullAndIsNotCached() = runTest {
         val repository = repository()
-        assertEquals(Lyrics.None, repository.lyrics("1", "library"))
+        assertEquals(null, repository.lyrics("1", "library"))
         tracks["1"] = trackJson("1", """{"images":[]}""")
         lookup = Reply.Fail(999, "lookup failed")
-        assertEquals(Lyrics.None, repository.lyrics("1", "library"))
+        assertEquals(null, repository.lyrics("1", "library"))
         lookup = Reply.Ok(maJson.parseToJsonElement("""[null, "[00:01.00]at last"]"""))
         assertEquals(Lyrics.Synced(listOf(LyricLine(1_000, "at last"))), repository.lyrics("1", "library"))
         assertEquals(5, commands().size)
@@ -127,11 +127,11 @@ class LyricsRepositoryTest {
         assertEquals(102, commands().size)
     }
 
-    @Test fun notConnectedGivesNone() = runTest {
+    @Test fun notConnectedGivesNull() = runTest {
         tracks["1"] = trackJson("1", """{"lrc_lyrics":"[00:01.00]one"}""")
         val repository = repository()
         server.refuse = true; server.drop(); runCurrent()
-        assertEquals(Lyrics.None, repository.lyrics("1", "library"))
+        assertEquals(null, repository.lyrics("1", "library"))
         server.refuse = false
     }
 }

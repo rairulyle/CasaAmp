@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.library.AlbumSort
+import com.skullpluggery.casaamp.core.statistics.StatsPeriod
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,6 +50,12 @@ class PreferencesTest {
         preferences.setAutoSignIn(false)
         assertEquals(false, preferences.autoSignIn.value)
         assertEquals(false, Preferences(settings).autoSignIn.value)
+    }
+
+    @Test fun theStatsPeriodIsKeptPerAccount() {
+        Preferences(settings).setStatsPeriod("srv/dev", StatsPeriod.ALL_TIME)
+        assertEquals(StatsPeriod.ALL_TIME, Preferences(settings).statsPeriod("srv/dev"))
+        assertEquals(StatsPeriod.default, Preferences(settings).statsPeriod("srv/other"))
     }
 
     @Test fun themeDefaultsToTheDefaultTheme() = assertEquals(Themes.default.id, Preferences(settings).theme.value)

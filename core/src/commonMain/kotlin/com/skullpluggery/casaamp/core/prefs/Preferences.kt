@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.library.AlbumSort
+import com.skullpluggery.casaamp.core.statistics.StatsPeriod
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 private const val THEME_KEY = "theme"
 private const val ALBUM_SORT_KEY = "album_sort"
+private const val STATS_PERIOD_KEY = "stats_period"
 
 class Preferences(private val settings: Settings) {
     private inner class Flag(private val key: String, default: Boolean) {
@@ -53,6 +55,11 @@ class Preferences(private val settings: Settings) {
         settings.putString(ALBUM_SORT_KEY, sort.key)
         chosenAlbumSort.value = sort
     }
+
+    /* `accountId` is an `Account.id`: every account on this device keeps its own choice. */
+    fun statsPeriod(accountId: String): StatsPeriod = StatsPeriod.fromKey(settings.getStringOrNull("$STATS_PERIOD_KEY/$accountId"))
+
+    fun setStatsPeriod(accountId: String, period: StatsPeriod) = settings.putString("$STATS_PERIOD_KEY/$accountId", period.key)
 
     fun setShowLyrics(on: Boolean) = lyrics.set(on)
     fun setReduceEffects(on: Boolean) = effects.set(on)

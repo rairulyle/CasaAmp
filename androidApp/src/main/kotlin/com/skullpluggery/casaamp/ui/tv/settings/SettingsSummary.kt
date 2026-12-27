@@ -12,7 +12,7 @@ fun SettingsCategory.summary(values: SettingsValues, s: Strings): String = when 
         s.get(if (values.showLyrics) R.string.settings_summary_lyrics_on else R.string.settings_summary_lyrics_off),
     )
     SettingsCategory.Appearance -> detailsLine(
-        s.get(values.homeLook.words.name),
+        s.get(values.colorSource.words.name),
         s.get(R.string.settings_summary_vinyl_player).takeIf { values.nowPlayingLook == NowPlayingLook.VINYL },
         s.get(R.string.settings_summary_effects_reduced).takeIf { values.reduceEffects },
     )

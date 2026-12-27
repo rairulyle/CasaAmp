@@ -254,7 +254,8 @@
     <string name="settings_sign_out_confirm">Sign out?</string>
     <string name="settings_sign_out_confirm_help">Press OK again to sign out, or Back to stay signed in.</string>
     <string name="settings_signing_out">Signing out…</string>
-    <string name="settings_look_current">Current look</string>
+    <string name="settings_colours">Colours</string>
+    <string name="settings_look_current">Current choice</string>
     <string name="settings_open_now_playing_on_play">Open now playing when music starts</string>
     <string name="settings_open_now_playing_on_play_help">When you play an album, playlist, track or station</string>
     <string name="settings_now_playing_when_idle">Show now playing after a minute</string>
@@ -286,10 +287,12 @@
     <string name="licences_gpl_title">GNU General Public License, version 3</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
-    <string name="look_dynamic">Dynamic</string>
+    <string name="colours_dynamic">Dynamic</string>
+    <string name="look_standard">Standard</string>
+    <string name="look_cover">Cover</string>
     <string name="look_vinyl">Vinyl</string>
-    <string name="look_now_playing_dynamic_description">A large cover</string>
-    <string name="look_now_playing_vinyl_description">A spinning record</string>
+    <string name="look_cover_description">The artwork, large</string>
+    <string name="look_vinyl_description">A spinning record</string>
     <string name="badge_hi_res">HI-RES</string>
     <string name="badge_lossless">LOSSLESS</string>
     <string name="audio_bits">%1$d-bit</string>

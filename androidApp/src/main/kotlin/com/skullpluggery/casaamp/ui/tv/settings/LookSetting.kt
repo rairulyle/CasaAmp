@@ -37,6 +37,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
@@ -52,26 +53,31 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val iconSize = 24.dp
 
-/* What a look is called and, where there is more than one to choose from, how it differs. */
+/* What a choice is called and, where there is more than one to choose from, how it differs. */
 internal class LookWords(@StringRes val name: Int, @StringRes val description: Int? = null)
+
+internal val ColorSource.words: LookWords
+    get() = when (this) {
+        ColorSource.DYNAMIC -> LookWords(R.string.colours_dynamic)
+    }
 
 internal val HomeLook.words: LookWords
     get() = when (this) {
-        HomeLook.DYNAMIC -> LookWords(R.string.look_dynamic)
+        HomeLook.STANDARD -> LookWords(R.string.look_standard)
     }
 
 internal val NowPlayingLook.words: LookWords
     get() = when (this) {
-        NowPlayingLook.DYNAMIC -> LookWords(R.string.look_dynamic, R.string.look_now_playing_dynamic_description)
-        NowPlayingLook.VINYL -> LookWords(R.string.look_vinyl, R.string.look_now_playing_vinyl_description)
+        NowPlayingLook.COVER -> LookWords(R.string.look_cover, R.string.look_cover_description)
+        NowPlayingLook.VINYL -> LookWords(R.string.look_vinyl, R.string.look_vinyl_description)
     }
 
 internal val LibraryLook.words: LookWords
     get() = when (this) {
-        LibraryLook.DYNAMIC -> LookWords(R.string.look_dynamic)
+        LibraryLook.STANDARD -> LookWords(R.string.look_standard)
     }
 
-/* With a single look there is nothing to open: the row then only shows it, as Version does. */
+/* With a single choice there is nothing to open: the row then only shows it, as Version does. */
 @Composable
 internal fun <T : Any> LookSetting(
     icon: ImageVector,
@@ -190,7 +196,7 @@ private val previewWidth = 536.dp
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun LookSettingClosedPreview() = LookSettingPreview(NowPlayingLook.DYNAMIC, open = false)
+private fun LookSettingClosedPreview() = LookSettingPreview(NowPlayingLook.COVER, open = false)
 
 @Preview(device = "id:tv_1080p")
 @Composable

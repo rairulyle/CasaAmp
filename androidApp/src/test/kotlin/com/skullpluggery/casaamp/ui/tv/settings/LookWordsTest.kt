@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.settings
 
+import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
@@ -12,8 +13,9 @@ class LookWordsTest {
 
     @Test
     fun aLookSaysHowItDiffersWhereThereIsAChoice() {
-        assertEquals(listOf("Dynamic" to "A large cover", "Vinyl" to "A spinning record"), NowPlayingLook.entries.map { it.words.english() })
-        assertEquals(listOf("Dynamic" to null), HomeLook.entries.map { it.words.english() })
-        assertEquals(listOf("Dynamic" to null), LibraryLook.entries.map { it.words.english() })
+        assertEquals(listOf("Cover" to "The artwork, large", "Vinyl" to "A spinning record"), NowPlayingLook.entries.map { it.words.english() })
+        assertEquals(listOf("Dynamic" to null), ColorSource.entries.map { it.words.english() })
+        assertEquals(listOf("Standard" to null), HomeLook.entries.map { it.words.english() })
+        assertEquals(listOf("Standard" to null), LibraryLook.entries.map { it.words.english() })
     }
 }

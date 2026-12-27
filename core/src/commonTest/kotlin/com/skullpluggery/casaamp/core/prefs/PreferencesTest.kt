@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.statistics.StatsPeriod
+import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
@@ -13,7 +14,7 @@ class PreferencesTest {
 
     private fun Preferences.values() = listOf(showLyrics.value, reduceEffects.value, matchOutput.value)
 
-    @Test fun defaults() = assertEquals(listOf(true, false, true), Preferences(settings).values())
+    @Test fun flagDefaults() = assertEquals(listOf(true, false, true), Preferences(settings).values())
 
     @Test fun setAndReadBack() {
         val preferences = Preferences(settings)
@@ -57,32 +58,33 @@ class PreferencesTest {
         assertEquals(StatsPeriod.default, Preferences(settings).statsPeriod("srv/other"))
     }
 
-    private fun Preferences.looks() = listOf(homeLook.value, nowPlayingLook.value, libraryLook.value)
+    private fun Preferences.looks() = listOf(colorSource.value, homeLook.value, nowPlayingLook.value, libraryLook.value)
 
-    private val allDynamic = listOf(HomeLook.DYNAMIC, NowPlayingLook.DYNAMIC, LibraryLook.DYNAMIC)
-    private val vinylPlayer = listOf(HomeLook.DYNAMIC, NowPlayingLook.VINYL, LibraryLook.DYNAMIC)
+    private val defaults = listOf(ColorSource.DYNAMIC, HomeLook.STANDARD, NowPlayingLook.COVER, LibraryLook.STANDARD)
+    private val vinylPlayer = listOf(ColorSource.DYNAMIC, HomeLook.STANDARD, NowPlayingLook.VINYL, LibraryLook.STANDARD)
 
-    @Test fun everyLookStartsDynamic() {
-        assertEquals(allDynamic, Preferences(settings).looks())
+    @Test fun everyLookStartsWithItsFirstChoice() {
+        assertEquals(defaults, Preferences(settings).looks())
         assertEquals(emptySet(), settings.keys)
     }
 
-    @Test fun eachLookIsStoredApart() {
+    @Test fun coloursAndEachLookAreStoredApart() {
         val preferences = Preferences(settings)
-        preferences.setHomeLook(HomeLook.DYNAMIC)
+        preferences.setColorSource(ColorSource.DYNAMIC)
+        preferences.setHomeLook(HomeLook.STANDARD)
         preferences.setNowPlayingLook(NowPlayingLook.VINYL)
-        preferences.setLibraryLook(LibraryLook.DYNAMIC)
+        preferences.setLibraryLook(LibraryLook.STANDARD)
         assertEquals(vinylPlayer, preferences.looks())
         assertEquals(vinylPlayer, Preferences(settings).looks())
         assertEquals(
-            mapOf("home_look" to "dynamic", "now_playing_look" to "vinyl", "library_look" to "dynamic"),
+            mapOf("color_source" to "dynamic", "home_look" to "standard", "now_playing_look" to "vinyl", "library_look" to "standard"),
             settings.keys.associateWith { settings.getStringOrNull(it) },
         )
     }
 
-    @Test fun aLookFromALaterVersionShowsDynamicAndIsKept() {
+    @Test fun aLookFromALaterVersionShowsTheDefaultAndIsKept() {
         settings.putString("now_playing_look", "cassette")
-        assertEquals(allDynamic, Preferences(settings).looks())
+        assertEquals(defaults, Preferences(settings).looks())
         assertEquals("cassette", settings.getStringOrNull("now_playing_look"))
     }
 
@@ -93,18 +95,18 @@ class PreferencesTest {
         assertEquals(vinylPlayer, Preferences(settings).looks())
     }
 
-    @Test fun everyOtherOldThemeBecomesDynamicEverywhere() {
+    @Test fun everyOtherOldThemeBecomesTheDefaults() {
         listOf("dynamic", "glass", "material-you", "").forEach { old ->
             settings.putString("theme", old)
-            assertEquals(allDynamic, Preferences(settings).looks(), old)
+            assertEquals(defaults, Preferences(settings).looks(), old)
             assertEquals(emptySet(), settings.keys, old)
         }
     }
 
     @Test fun theOldThemeIsSplitOnlyOnce() {
         settings.putString("theme", "vinyl")
-        Preferences(settings).setNowPlayingLook(NowPlayingLook.DYNAMIC)
-        assertEquals(allDynamic, Preferences(settings).looks())
+        Preferences(settings).setNowPlayingLook(NowPlayingLook.COVER)
+        assertEquals(defaults, Preferences(settings).looks())
     }
 
     @Test fun openNowPlayingOnPlayDefaultsOnAndIsStored() {

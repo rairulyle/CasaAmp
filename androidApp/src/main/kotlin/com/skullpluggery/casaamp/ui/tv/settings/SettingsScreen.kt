@@ -53,6 +53,7 @@ import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
@@ -96,6 +97,7 @@ data class SettingsValues(
     val servers: ServerPickerState.Ui,
     val speakerName: String,
     val speakerCannotConnect: Boolean,
+    val colorSource: ColorSource,
     val homeLook: HomeLook,
     val nowPlayingLook: NowPlayingLook,
     val libraryLook: LibraryLook,
@@ -114,6 +116,7 @@ class SettingsActions(
     val forgetAddressFailure: () -> Unit,
     val findServers: () -> Unit,
     val rename: (String) -> Boolean,
+    val setColorSource: (ColorSource) -> Unit,
     val setHomeLook: (HomeLook) -> Unit,
     val setNowPlayingLook: (NowPlayingLook) -> Unit,
     val setLibraryLook: (LibraryLook) -> Unit,
@@ -342,6 +345,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.NowPlayingWhenIdle ->
             toggle(R.string.settings_now_playing_when_idle_help, values.showNowPlayingWhenIdle, actions.setShowNowPlayingWhenIdle)
         Setting.ShowLyrics -> toggle(R.string.settings_show_lyrics_help, values.showLyrics, actions.setShowLyrics)
+        Setting.Colors -> LookSetting(icon, label, ColorSource.entries, values.colorSource, { it.words }, actions.setColorSource, modifier)
         Setting.HomeLook -> LookSetting(icon, label, HomeLook.entries, values.homeLook, { it.words }, actions.setHomeLook, modifier)
         Setting.NowPlayingLook ->
             LookSetting(icon, label, NowPlayingLook.entries, values.nowPlayingLook, { it.words }, actions.setNowPlayingLook, modifier)
@@ -453,9 +457,10 @@ private val previewValues = SettingsValues(
     servers = ServerPickerState.Ui(),
     speakerName = "Den",
     speakerCannotConnect = true,
-    homeLook = HomeLook.DYNAMIC,
+    colorSource = ColorSource.DYNAMIC,
+    homeLook = HomeLook.STANDARD,
     nowPlayingLook = NowPlayingLook.VINYL,
-    libraryLook = LibraryLook.DYNAMIC,
+    libraryLook = LibraryLook.STANDARD,
     openNowPlayingOnPlay = true,
     showNowPlayingWhenIdle = false,
     showLyrics = true,
@@ -471,6 +476,7 @@ private val previewActions = SettingsActions(
     forgetAddressFailure = {},
     findServers = {},
     rename = { true },
+    setColorSource = {},
     setHomeLook = {},
     setNowPlayingLook = {},
     setLibraryLook = {},

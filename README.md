@@ -15,7 +15,7 @@ A Music Assistant client for the living room. Built for Android TV and a remote,
   <img src="docs/readme/now-playing-vinyl.jpg" alt="Now playing in the Vinyl look" width="49%" />
 </p>
 <p align="center">
-  <img src="docs/readme/library.jpg" alt="Library with its sort menu open" width="49%" />
+  <img src="docs/readme/library.jpg" alt="Library, coloured by the focused album" width="49%" />
   <img src="docs/readme/audio-path.jpg" alt="The audio path panel" width="49%" />
 </p>
 

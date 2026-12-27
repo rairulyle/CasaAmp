@@ -111,8 +111,8 @@ import kotlin.math.roundToInt
 
 private const val COVER_WIDTH_FRACTION = 0.52f
 private const val DETAILS_WIDTH_FRACTION = 0.46f
-private const val LYRICS_START_FRACTION = 0.54f
-private const val LYRICS_WIDTH_FRACTION = 0.345f
+private const val LYRICS_START_FRACTION = 0.525f
+private const val LYRICS_WIDTH_FRACTION = 0.36f
 private const val TITLE_MAX_LINES = 2
 private const val TITLE_BLOCK_MAX_LINES = 3
 private val messageMaxWidth = 480.dp
@@ -407,7 +407,7 @@ private fun TrackView.VinylLayout() {
                 Message(modifier = Modifier.align(Alignment.TopStart).padding(vertical = CasaSpace.medium))
                 sideButtons(
                     Modifier
-                        .align(Alignment.BottomEnd)
+                        .align(Alignment.BottomStart)
                         .padding(vertical = CasaSpace.small)
                         .focusProperties {
                             if (track.hasQueue) up = quality.focus
@@ -536,6 +536,8 @@ private fun TrackView.Playback(aboveBar: FocusRequester?) {
             modifier = Modifier.focusRequester(barFocus).focusProperties { aboveBar?.let { up = it } },
         )
         Spacer(modifier = Modifier.height(CasaSpace.small))
+    } else {
+        Spacer(modifier = Modifier.height(CasaSpace.medium))
     }
     TimeRow(
         track = track,

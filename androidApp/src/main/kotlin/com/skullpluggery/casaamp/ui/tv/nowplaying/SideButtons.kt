@@ -154,7 +154,7 @@ private class LabelPlace(val place: SideLabels, val focused: MutableState<String
 
 @Composable
 private fun Arranged(labels: SideLabels, line: String, named: Boolean, modifier: Modifier, buttons: @Composable () -> Unit) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small), horizontalAlignment = Alignment.End) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small), horizontalAlignment = if (labels == SideLabels.AboveRow) Alignment.Start else Alignment.End) {
         if (labels == SideLabels.AboveRow) {
             Text(
                 text = line,

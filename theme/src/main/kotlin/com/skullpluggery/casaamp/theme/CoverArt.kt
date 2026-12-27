@@ -80,6 +80,9 @@ internal const val HERO_MAX_SCALE = 1.2f
 private const val PLACEHOLDER_ICON_FRACTION = 0.3f
 private const val FADE_STOPS = 16
 
+/* A cover brighter than this on average is dimmed to it: a plain white one would light up the room. */
+private const val BRIGHTEST_MEAN = 0.82f
+
 /* The hero's box on a browse screen, as fractions of the screen: at its top right. The artwork fills the
    box's width and is cropped to its height. */
 const val HERO_WIDTH = 0.6f
@@ -181,7 +184,7 @@ internal data class HeroFade(val boxWidth: Int, val boxHeight: Int) : Transforma
         val argb = IntArray(width * height)
         input.getPixels(argb, 0, width, 0, rows.first, width, height)
         val placed = heroPlacement(width.toFloat(), height.toFloat(), boxWidth.toFloat())
-        val faded = fadeHero(Pixels(argb, width, height), placed, boxHeight.toFloat())
+        val faded = fadeHero(calmed(Pixels(argb, width, height)), placed, boxHeight.toFloat())
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { setPixels(faded.argb, 0, width, 0, 0, width, height) }
     }
 }
@@ -281,7 +284,7 @@ internal data class CoverFade(val shape: FadeShape) : Transformation() {
         val (width, height) = coverCrop(input.width, input.height, aspect)
         val argb = IntArray(width * height)
         input.getPixels(argb, 0, width, (input.width - width) / 2, (input.height - height) / 2, width, height)
-        val faded = fadeCover(Pixels(argb, width, height), shape)
+        val faded = fadeCover(calmed(Pixels(argb, width, height)), shape)
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { setPixels(faded.argb, 0, width, 0, 0, width, height) }
     }
 }
@@ -313,6 +316,21 @@ internal fun dithered(value: Float, x: Int, y: Int): Int {
 }
 
 private fun fraction(value: Float) = value - floor(value)
+
+internal fun calmed(image: Pixels): Pixels {
+    val mean = image.argb.sumOf { ((it shr 16 and 0xFF) + (it shr 8 and 0xFF) + (it and 0xFF)).toLong() } / (3f * 255 * image.argb.size)
+    if (mean <= BRIGHTEST_MEAN) return image
+    val scale = BRIGHTEST_MEAN / mean
+    val dim = IntArray(256) { (it * scale).roundToInt() }
+    return Pixels(
+        IntArray(image.argb.size) { i ->
+            val argb = image.argb[i]
+            (argb and (0xFF shl 24)) or (dim[argb shr 16 and 0xFF] shl 16) or (dim[argb shr 8 and 0xFF] shl 8) or dim[argb and 0xFF]
+        },
+        image.width,
+        image.height,
+    )
+}
 
 /* How much of the cover shows at `x`, `y` (fractions of its box), as the gradients interpolate their stops. */
 internal fun coverFadeAlpha(x: Float, y: Float, shape: FadeShape): Float = alphaAt(acrossStops(shape), x) * alphaAt(downStops, y)

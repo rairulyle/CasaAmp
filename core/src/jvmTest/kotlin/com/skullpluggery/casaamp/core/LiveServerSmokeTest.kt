@@ -97,7 +97,7 @@ class LiveServerSmokeTest {
     fun realServerRejectsAnInvalidToken() = liveTest {
         client.connect(ServerAddress.parse(url)!!)
         try {
-            step("connect") { withTimeout(10.seconds) { client.state.filterIsInstance<ConnectionState.Connected>().first() } }
+            val connected = step("connect") { withTimeout(10.seconds) { client.state.filterIsInstance<ConnectionState.Connected>().first() } }
             val code = step("auth") {
                 try {
                     client.call(
@@ -106,6 +106,7 @@ class LiveServerSmokeTest {
                             put("token", "casaamp-invalid-token")
                             put("device_name", "casaamp-smoke-test")
                         },
+                        on = connected,
                     )
                     null
                 } catch (e: MaException) {

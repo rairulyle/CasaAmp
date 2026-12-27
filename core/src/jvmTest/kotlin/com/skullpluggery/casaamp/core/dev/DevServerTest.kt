@@ -399,25 +399,25 @@ class DevServerTest {
 
     @Test
     fun commandBeforeAuthIsRejectedWith20() = devTest {
-        connectWithoutAuth()
-        assertEquals(20, errorCodeOf { client.call("players/all") })
-        assertTrue(client.call("time")!!.jsonPrimitive.content.toDouble() > 0)
+        val connected = connectWithoutAuth()
+        assertEquals(20, errorCodeOf { client.call("players/all", on = connected) })
+        assertTrue(client.call("time", on = connected)!!.jsonPrimitive.content.toDouble() > 0)
     }
 
     @Test
     fun wrongTokenIsRejectedWith23() = devTest {
-        connectWithoutAuth()
-        assertEquals(23, errorCodeOf { client.call("auth", buildJsonObject { put("token", "not-a-dev-token") }) })
+        val connected = connectWithoutAuth()
+        assertEquals(23, errorCodeOf { client.call("auth", buildJsonObject { put("token", "not-a-dev-token") }, on = connected) })
     }
 
     @Test
     fun tokensFromAnotherTokenEpochAreRejected() = devTest {
-        connectWithoutAuth()
+        val connected = connectWithoutAuth()
         val login = buildJsonObject {
             put("username", "demo")
             put("password", "demo")
         }
-        val token = client.call("auth/login", login)!!.jsonObject.getValue("access_token").jsonPrimitive.content
+        val token = client.call("auth/login", login, on = connected)!!.jsonObject.getValue("access_token").jsonPrimitive.content
         withServer(DevServer(0, tokenEpoch = "2")) { otherClient ->
             assertEquals(23, errorCodeOf { otherClient.call("auth", buildJsonObject { put("token", token) }) })
         }
@@ -1262,9 +1262,9 @@ class DevServerTest {
         speaker.selected.awaitFirst { it?.playerId == playerId }
     }
 
-    private suspend fun connectWithoutAuth() {
+    private suspend fun connectWithoutAuth(): ConnectionState.Connected {
         client.connect(ServerAddress.parse(baseUrl)!!)
-        client.state.filterIsInstance<ConnectionState.Connected>().first()
+        return client.state.filterIsInstance<ConnectionState.Connected>().first()
     }
 
     private suspend fun withServer(other: DevServer, block: suspend (MaClient) -> Unit) {

@@ -533,7 +533,19 @@ class LocalSpeakerTest {
         h.failPause = true
         h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
         assertEquals(listOf("pause"), h.calls)
-        assertEquals(listOf(R.string.speaker_paused_decoder_failed), said)
+        assertEquals(listOf(R.string.speaker_stopped_decoder_failed), said)
+    }
+
+    @Test
+    fun aStopWhosePauseFailsDoesNotSayPaused() = test { h ->
+        val said = mutableListOf<Int>()
+        backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.failPause = true
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.Starved))
+        assertEquals(listOf(R.string.speaker_stopped_starved), said)
     }
 
     @Test

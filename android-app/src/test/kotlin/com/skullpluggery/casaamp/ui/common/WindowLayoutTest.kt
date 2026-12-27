@@ -98,7 +98,48 @@ class WindowLayoutTest {
         assertEquals(listOf(Int.MAX_VALUE, Int.MAX_VALUE, 4, Int.MAX_VALUE, 4, Int.MAX_VALUE), phones.map { it.sideButtonsPerRow })
     }
 
-    @Test fun whatAFingerPressesIsLargeEnough() {
-        phones.forEach { assertTrue(it.menuRowHeight >= 48.dp) }
+    @Test fun nowPlayingsControlsKeepTheirHeightInEveryWindow() {
+        val sizes = phones + listOf(touched(369.dp, 440.dp), touched(640.dp, 360.dp), touched(480.dp, 300.dp), touched(823.dp, 233.dp), touched(1200.dp, 800.dp))
+        listOf(1f, 1.3f).forEach { scale ->
+            sizes.map { it.copy(fontScale = scale) }.forEach { layout ->
+                val rows = if (layout.sideButtonsPerRow == Int.MAX_VALUE) 1 else 2
+                assertTrue(layout.columnMiddle >= TouchTarget * rows, "$layout")
+                assertTrue(layout.columnScrolls || middleOf(layout) >= layout.columnMiddle, "${middleOf(layout)} left for the buttons in $layout")
+            }
+        }
+    }
+
+    /* What the title, names, quality and the transport leave between them, at their tallest for that window. */
+    private fun middleOf(layout: WindowLayout): Dp {
+        val art = if (layout.artAbove && layout.artShown) layout.artMaxHeight + CasaSpace.medium else 0.dp
+        val words = (if (layout.columnShort) 38 + 38 + 44 else 38 + 76 + 44 + 32).dp * layout.fontScale
+        return layout.height - layout.edges.top - layout.edges.bottom - art - words - 96.dp
+    }
+
+    @Test fun aPhoneHeldSidewaysShowsAllWithoutScrolling() {
+        assertTrue(coverSideways.columnShort)
+        assertFalse(coverSideways.columnScrolls)
+        assertFalse(tv.columnShort || tv.columnScrolls)
+        assertFalse(unfoldedLandscape.columnShort || unfoldedPortrait.columnShort || cover.columnShort)
+    }
+
+    private val book = unfoldedLandscape.copy(hinge = Hinge(upright = true, start = 408.dp, end = 415.dp))
+    private val laptop = unfoldedPortrait.copy(hinge = Hinge(upright = false, start = 408.dp, end = 415.dp))
+
+    @Test fun aBookKeepsItsControlsToOneSideOfTheFold() {
+        assertTrue(book.sectionsBelow)
+        assertTrue(book.width - book.edges.end - book.playerEnd <= 408.dp)
+        assertEquals(415.dp, book.width - book.panelWidth)
+        assertTrue(book.settingsPanes)
+        val categoriesEnd = book.edges.start + CasaSpace.control + book.settingsCategoriesWidth
+        assertTrue(categoriesEnd <= 408.dp && categoriesEnd + book.settingsPanesGap >= 415.dp)
+        assertEquals(4, book.sideButtonsPerRow)
+        assertFalse(book.artAbove || book.coverBehindText || book.deckToEdges)
+    }
+
+    @Test fun aLaptopHasTheArtworkUprightAndTheControlsFlat() {
+        assertTrue(laptop.artAbove && laptop.artShown)
+        assertFalse(laptop.coverBehindText || laptop.columnScrolls)
+        assertEquals(unfoldedPortrait.panelWidth, laptop.panelWidth)
     }
 }

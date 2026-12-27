@@ -261,7 +261,7 @@ fun BottomBar(section: Destination, track: NowPlaying?, tier: QualityTier?, sile
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
         if (track != null) {
-            MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = frame.follows(BarItem.Player).fillMaxWidth())
+            MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = frame.follows(BarItem.Player).padding(end = LocalWindowLayout.current.playerEnd).fillMaxWidth())
         }
         Row(modifier = Modifier.fillMaxWidth()) {
             places.forEach { place ->

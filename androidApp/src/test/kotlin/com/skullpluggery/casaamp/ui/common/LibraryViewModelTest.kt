@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.library.LetterStart
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.library.SortOrder
@@ -26,7 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private const val PAGE = 100
+private const val PAGE = 96
 private const val TAB_REST = 251L
 
 private val SERVER = ServerInfo("srv", "2.10.16", 65, "Home")
@@ -41,7 +42,15 @@ private class FakeLibraryPages {
     val sizes = mutableMapOf(LibraryKind.ARTISTS to 24, LibraryKind.ALBUMS to 60, LibraryKind.TRACKS to 250)
     val calls = mutableListOf<Triple<LibraryKind, Int, Int>>()
     val orders = mutableListOf<SortOrder>()
+    var letters = emptyList<LetterStart>()
+    var letterCalls = 0
     var failNext = false
+
+    suspend fun letterIndex(kind: LibraryKind, order: SortOrder): List<LetterStart> {
+        letterCalls++
+        return letters.takeIf { kind == LibraryKind.TRACKS && order == SortOrder.NAME_A_TO_Z }.orEmpty()
+    }
+
     var hold: CompletableDeferred<Unit>? = null
 
     suspend fun library(kind: LibraryKind, offset: Int, limit: Int, order: SortOrder): Page<MediaItem> {
@@ -74,6 +83,7 @@ class LibraryViewModelTest {
 
     private fun TestScope.viewModel() = LibraryViewModel(
         fetch = library::library,
+        letterIndex = library::letterIndex,
         storedOrder = { stored[it] ?: it.sorts.default },
         storeOrder = { kind, order -> stored[kind] = order },
         storedKind = lastTab,
@@ -106,7 +116,7 @@ class LibraryViewModelTest {
 
         viewModel.select(LibraryKind.TRACKS)
         advanceTimeBy(TAB_REST)
-        assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 0, 200), viewModel.tab.value)
+        assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 0, 2 * PAGE), viewModel.tab.value)
         assertEquals(3, library.calls.size)
     }
 
@@ -123,7 +133,7 @@ class LibraryViewModelTest {
         runCurrent()
 
         assertEquals(
-            listOf(0, 100, 200).map { Triple(LibraryKind.ARTISTS, it, PAGE) },
+            listOf(0, PAGE, 2 * PAGE).map { Triple(LibraryKind.ARTISTS, it, PAGE) },
             library.calls,
         )
         val page = viewModel.tab.value.page
@@ -243,7 +253,7 @@ class LibraryViewModelTest {
         runCurrent()
         hold.complete(Unit)
         runCurrent()
-        assertTab(LibraryKind.ARTISTS, itemsOf(LibraryKind.ARTISTS, 0, 100), viewModel.tab.value)
+        assertTab(LibraryKind.ARTISTS, itemsOf(LibraryKind.ARTISTS, 0, PAGE), viewModel.tab.value)
     }
 
     @Test
@@ -278,6 +288,62 @@ class LibraryViewModelTest {
         assertFalse(viewModel.tab.value.reloading)
         assertTab(LibraryKind.ALBUMS, itemsOf(LibraryKind.ALBUMS, 0, 60), viewModel.tab.value)
         assertEquals(listOf(LibraryKind.ARTISTS, LibraryKind.ALBUMS, LibraryKind.ALBUMS), library.calls.map { it.first })
+    }
+
+    private fun TestScope.tracksWithLetters(): LibraryViewModel {
+        library.letters = listOf(LetterStart("A", 0), LetterStart("R", 200))
+        return viewModel().also {
+            it.open(LibraryKind.TRACKS)
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun aLetterOpensTheListThereAndItGrowsBothWays() = runTest(dispatcher) {
+        val viewModel = tracksWithLetters()
+        assertEquals(listOf("A", "R"), viewModel.tab.value.letters.map { it.letter })
+
+        viewModel.jumpTo("R")
+        runCurrent()
+        val tab = viewModel.tab.value
+        assertEquals(Triple(1, 200, 198), Triple(tab.load, tab.from, tab.page.start))
+        assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 198, 52), tab)
+
+        viewModel.loadBefore()
+        runCurrent()
+        assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 102, 148), viewModel.tab.value)
+
+        viewModel.toTop()
+        runCurrent()
+        assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 0, PAGE), viewModel.tab.value)
+        assertEquals(0, viewModel.tab.value.from)
+        assertEquals(2, viewModel.tab.value.letters.size)
+    }
+
+    @Test
+    fun aJumpUsesTheIndexOfNow() = runTest(dispatcher) {
+        val viewModel = tracksWithLetters()
+        library.letters = listOf(LetterStart("A", 0), LetterStart("R", 216))
+        viewModel.jumpTo("R")
+        runCurrent()
+        assertEquals(216, viewModel.tab.value.from)
+    }
+
+    @Test
+    fun anotherOrderAfterAJumpStartsAtTheTopWithoutLetters() = runTest(dispatcher) {
+        val viewModel = tracksWithLetters()
+        viewModel.jumpTo("R")
+        runCurrent()
+        viewModel.sort(SortOrder.ARTIST)
+        runCurrent()
+        assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 0, PAGE), viewModel.tab.value)
+        assertEquals(emptyList(), viewModel.tab.value.letters)
+    }
+
+    @Test
+    fun aListOnOnePageIsNotAskedForLetters() = runTest(dispatcher) {
+        viewModel()
+        assertEquals(0, library.letterCalls)
     }
 
     @Test

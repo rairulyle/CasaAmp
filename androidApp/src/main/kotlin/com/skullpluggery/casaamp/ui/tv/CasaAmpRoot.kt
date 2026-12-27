@@ -581,7 +581,10 @@ private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) 
         onSelect = viewModel::select,
         onOpen = viewModel::open,
         onLoadMore = viewModel::loadMore,
+        onLoadBefore = viewModel::loadBefore,
         onSort = viewModel::sort,
+        onJump = viewModel::jumpTo,
+        onToTop = viewModel::toTop,
         onItem = { item -> openOrPlay(item, playback, onNavigate) },
         trackActions = rememberTrackActions(playback, onNavigate),
     )

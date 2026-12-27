@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -55,6 +56,9 @@ enum class LibraryKind(val path: String, val sorts: SortSection) {
     RADIO("radios", SortSection.LIBRARY_RADIO),
 }
 
+@Serializable
+data class LetterStart(val letter: String, val offset: Int)
+
 /* 2.10 has a sort key of its own for the artist of an album and of a track. */
 internal fun LibraryKind.orderBy(order: SortOrder): String = when {
     order != SortOrder.ARTIST -> checkNotNull(order.orderBy) { "$path has no order $order" }
@@ -67,11 +71,13 @@ internal fun LibraryKind.orderBy(order: SortOrder): String = when {
 private const val NO_LIMIT = 0
 internal const val LIBRARY = "library"
 
-private const val APPEARS_ON_VERSION = "2.11.0"
+private const val VERSION_2_11 = "2.11.0"
 private const val APPEARS_ON_LIMIT = 50
 private const val SIMILAR_LIMIT = 20
 
 private val handledTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO)
+
+private val lettered = setOf(LibraryKind.ARTISTS, LibraryKind.ALBUMS, LibraryKind.TRACKS)
 
 private val searchedTypes = listOf("artist", "album", "track", "playlist", "radio")
 
@@ -123,6 +129,26 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             },
         )
         return decoded { Page(decodeList<MediaItem>(reply).distinctUris(), (reply as? JsonArray)?.size ?: 0) }
+    }
+
+    /* Where each letter begins in the list `library` gives for the same order. Empty for a list the server has no index
+       of: any but these three, any order but by name, and every list before 2.11. */
+    suspend fun letterIndex(kind: LibraryKind, order: SortOrder): List<LetterStart> {
+        val direction = when (order) {
+            SortOrder.NAME_A_TO_Z -> "asc"
+            SortOrder.NAME_Z_TO_A -> "desc"
+            else -> return emptyList()
+        }
+        if (kind !in lettered || !serverHas(VERSION_2_11)) return emptyList()
+        val reply = client.call(
+            "music/${kind.path}/letter_index",
+            buildJsonObject {
+                put("sort_field", "sort_name")
+                put("sort_direction", direction)
+                if (kind == LibraryKind.ARTISTS) put("album_artists_only", true)
+            },
+        )
+        return decoded { decodeList(reply) }
     }
 
     suspend fun search(query: String, limit: Int = 10): SearchResults {
@@ -199,7 +225,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
 
     /* Newest first. The server knows them only for an artist in the library. */
     suspend fun appearsOn(itemId: String, provider: String): List<MediaItem> =
-        if (provider == LIBRARY && serverHas(APPEARS_ON_VERSION)) {
+        if (provider == LIBRARY && serverHas(VERSION_2_11)) {
             children("music/artists/artist_appears_on", itemId, provider, APPEARS_ON_LIMIT).distinctUris()
         } else {
             emptyList()

@@ -31,6 +31,65 @@ class PagedListTest {
         assertEquals(listOf(0 to 3, 3 to 3), requests)
     }
 
+    private fun startingAt(start: Int, total: Int) = PagedList(3, start = start) { offset, limit ->
+        requests += offset to limit
+        pageOf((offset until minOf(offset + limit, total)).toList())
+    }
+
+    @Test fun aListThatStartsFurtherOnGrowsBothWaysWithoutGapsOrRepeats() = runTest {
+        val paged = startingAt(start = 5, total = 10)
+        assertEquals(PagedList.State(offset = 5, start = 5), paged.state.value)
+        paged.loadMore()
+        assertEquals(PagedList.State(listOf(5, 6, 7), offset = 8, start = 5), paged.state.value)
+        paged.loadBefore()
+        assertEquals((2..7).toList(), paged.state.value.items)
+        paged.loadMore()
+        paged.loadBefore()
+        assertEquals(PagedList.State((0..9).toList(), endReached = true, offset = 10, start = 0), paged.state.value)
+        paged.loadBefore()
+        assertEquals(listOf(5 to 3, 2 to 3, 8 to 3, 0 to 2), requests)
+    }
+
+    @Test fun bothSidesCanLoadAtOnce() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val paged = PagedList(3, start = 6) { offset, limit ->
+            requests += offset to limit
+            if (requests.size > 1) gate.await()
+            pageOf((offset until offset + limit).toList())
+        }
+        paged.loadMore()
+        repeat(2) {
+            launch { paged.loadMore() }
+            launch { paged.loadBefore() }
+        }
+        runCurrent()
+        assertEquals(listOf(6 to 3, 9 to 3, 3 to 3), requests)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(PagedList.State((3..11).toList(), offset = 12, start = 3), paged.state.value)
+    }
+
+    @Test fun aFailureBeforeTheStartIsRetriedAndLeavesTheRest() = runTest {
+        var failing = true
+        val paged = PagedList(3, start = 4) { offset, limit ->
+            if (failing && offset < 4) throw MaException(999, "busy")
+            pageOf((offset until offset + limit).toList())
+        }
+        paged.loadMore()
+        paged.loadBefore()
+        assertEquals(PagedList.State(listOf(4, 5, 6), offset = 7, start = 4, failedBefore = true), paged.state.value)
+        failing = false
+        paged.loadBefore()
+        assertEquals(PagedList.State((1..6).toList(), offset = 7, start = 1), paged.state.value)
+    }
+
+    @Test fun anItemThatMovedAcrossTheStartIsKeptOnce() = runTest {
+        val paged = PagedList(3, start = 3) { offset, _ -> if (offset == 3) pageOf(listOf(2, 3, 4)) else pageOf(listOf(0, 1, 2)) }
+        paged.loadMore()
+        paged.loadBefore()
+        assertEquals((0..4).toList(), paged.state.value.items)
+    }
+
     @Test fun shortPageEndsTheList() = runTest {
         val paged = pagedOf(total = 5)
         paged.loadMore()

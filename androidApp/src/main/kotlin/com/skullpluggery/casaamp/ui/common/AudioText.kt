@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalResources
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.audio.DeductionReason
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
@@ -48,8 +47,6 @@ internal fun signedDecibels(db: Double): String {
         else -> text
     }
 }
-
-internal fun points(points: Int) = "$MINUS$points"
 
 fun formatText(parts: FormatParts, s: Strings, codec: Boolean = true): String = listOfNotNull(
     parts.codec.takeIf { codec },
@@ -97,22 +94,6 @@ fun ratingWords(quality: AudioQuality): Int = when (quality) {
     AudioQuality.STANDARD -> R.string.audio_rating_standard
     AudioQuality.LOW -> R.string.audio_rating_low
     AudioQuality.UNKNOWN -> R.string.audio_rating_unknown
-}
-
-@StringRes
-fun deductionText(reason: DeductionReason): Int = when (reason) {
-    DeductionReason.LOSSY_SOURCE_LOW -> R.string.audio_deduction_lossy_source_low
-    DeductionReason.LOSSY_SOURCE -> R.string.audio_deduction_lossy_source
-    DeductionReason.LOSSY_DELIVERY -> R.string.audio_deduction_lossy_delivery
-    DeductionReason.RESAMPLED -> R.string.audio_deduction_resampled
-    DeductionReason.REDUCED_DEPTH -> R.string.audio_deduction_reduced_depth
-    DeductionReason.DSP -> R.string.audio_deduction_dsp
-    DeductionReason.PLAYBACK_SPEED -> R.string.audio_deduction_speed
-    DeductionReason.NORMALISATION -> R.string.audio_deduction_normalisation
-    DeductionReason.CROSSFADE -> R.string.audio_deduction_crossfade
-    DeductionReason.IN_APP_VOLUME -> R.string.audio_deduction_volume
-    DeductionReason.OUTPUT_RESAMPLED -> R.string.audio_deduction_output_resampled
-    DeductionReason.OUTPUT_REDUCED_DEPTH -> R.string.audio_deduction_output_reduced_depth
 }
 
 @StringRes

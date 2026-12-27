@@ -54,6 +54,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.PathFactRow
 import com.skullpluggery.casaamp.ui.common.PathSheet
+import com.skullpluggery.casaamp.ui.common.PathStageRows
 import com.skullpluggery.casaamp.ui.common.pathSheetOf
 import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -78,7 +79,7 @@ fun AudioPathPanel(visible: Boolean, path: AudioPath?, onClose: () -> Unit) {
 @Composable
 private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, visible: Boolean) {
     val scroll = rememberScrollState()
-    /* A new path can drop the block that held focus (the deductions, a stage); focus then goes back to the top. */
+    /* A new path can drop the block that held focus (the reasons, a stage); focus then goes back to the top. */
     var focusInside by remember { mutableStateOf(false) }
     val heldWhenChanged = remember(sheet) { focusInside }
     LaunchedEffect(sheet) { if (visible && heldWhenChanged && !focusInside) first.tryRequestFocus() }
@@ -93,13 +94,13 @@ private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, vis
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
         Block(Modifier.focusRequester(first)) { Summary(sheet) }
+        if (sheet.reasons.isNotEmpty()) {
+            Divider()
+            Block { Reasons(sheet.reasons) }
+        }
         sheet.stages.forEach { stage ->
             Divider()
-            Block { Section(stage.heading, stage.facts, note = stage.note) }
-        }
-        if (sheet.deductions.isNotEmpty()) {
-            Divider()
-            Block { Section(stringResource(R.string.audio_path_why), sheet.deductions, longLabels = true) }
+            Block { Stage(stage) }
         }
         sheet.closing?.let {
             Divider()
@@ -127,43 +128,48 @@ private fun Divider() {
 @Composable
 private fun Summary(sheet: PathSheet) {
     Column {
-        Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-            Text(text = sheet.score, style = CasaType.hero, color = CasaTheme.colors.text, modifier = Modifier.alignByBaseline())
-            Text(
-                text = stringResource(R.string.audio_path_out_of),
-                style = CasaType.body,
-                color = CasaTheme.colors.textTertiary,
-                modifier = Modifier.alignByBaseline(),
-            )
-        }
-        Text(text = sheet.rating, style = CasaType.rowTitle, color = CasaTheme.colors.text)
-        sheet.verdict?.let {
+        Text(text = sheet.verdict, style = CasaType.hero, color = CasaTheme.colors.text)
+        Text(text = sheet.source, style = CasaType.rowTitle, color = CasaTheme.colors.text)
+        sheet.summary?.let {
             Text(text = it, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(top = CasaSpace.small))
         }
     }
 }
 
 @Composable
-private fun Section(heading: String, rows: List<PathFactRow>, note: String? = null, longLabels: Boolean = false) {
+private fun Section(heading: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         Text(text = heading.uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary)
-        rows.forEach { TableRow(it, longLabels) }
-        note?.let { Text(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary) }
+        content()
     }
 }
 
-/* The side that can be long takes what the other leaves and wraps: a fact's value, or with `longLabel` a deduction's reason. */
 @Composable
-private fun TableRow(row: PathFactRow, longLabel: Boolean) {
+private fun Reasons(reasons: List<String>) {
+    Section(stringResource(R.string.audio_path_reasons)) {
+        reasons.forEach { Text(text = it, style = CasaType.body, color = CasaTheme.colors.text) }
+    }
+}
+
+@Composable
+private fun Stage(stage: PathStageRows) {
+    Section(stage.heading) {
+        stage.facts.forEach { FactRow(it) }
+        stage.note?.let { Text(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary) }
+    }
+}
+
+/* The value can be long: it takes what the label leaves and wraps. */
+@Composable
+private fun FactRow(row: PathFactRow) {
     Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
-        val rest = Modifier.weight(1f)
-        Text(text = row.label, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = (if (longLabel) rest else Modifier).alignByBaseline())
+        Text(text = row.label, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.alignByBaseline())
         Text(
             text = row.value,
             style = CasaType.body,
             color = CasaTheme.colors.text,
             textAlign = TextAlign.End,
-            modifier = (if (longLabel) Modifier else rest).alignByBaseline(),
+            modifier = Modifier.weight(1f).alignByBaseline(),
         )
     }
 }
@@ -193,6 +199,8 @@ private fun previewStream(
 
 private val cd = AudioFormat("flac", 44100, 16)
 
+private fun previewDevice(output: OutputFormat?, volume: Int = 100) = LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, volume, muted = false)
+
 @Composable
 private fun AudioPathPreview(path: AudioPath?) {
     CasaThemePreview(Themes.dynamic) {
@@ -207,19 +215,19 @@ private fun AudioPathPreview(path: AudioPath?) {
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun AudioPathThisDeviceBitPerfectPreview() = AudioPathPreview(
-    audioPathOf(
-        previewStream(cd),
-        "living",
-        "living",
-        LocalStage(StreamQualityInfo("FLAC", 44100, 16), OutputFormat(44100, 16, fromDevice = true), 100, muted = false),
-        previewNames,
-    ),
+private fun AudioPathBitPerfectPreview() = AudioPathPreview(
+    audioPathOf(previewStream(cd), "living", "living", previewDevice(OutputFormat(44100, 16, fromDevice = true)), previewNames),
 )
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun AudioPathResampledNormalisedPreview() = AudioPathPreview(
+private fun AudioPathExcellentPreview() = AudioPathPreview(
+    audioPathOf(previewStream(cd, bitPerfect = false, normalisedGain = -6.2), "living", "living", previewDevice(output = null, volume = 80), previewNames),
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun AudioPathGoodPreview() = AudioPathPreview(
     audioPathOf(
         previewStream(AudioFormat("flac", 96000, 24), AudioFormat("flac", 48000, 24), AudioQuality.HI_RES, bitPerfect = false, normalisedGain = -6.2),
         "living",
@@ -231,17 +239,19 @@ private fun AudioPathResampledNormalisedPreview() = AudioPathPreview(
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun AudioPathLossySourcePreview() = AudioPathPreview(
+private fun AudioPathFairPreview() = AudioPathPreview(
+    audioPathOf(previewStream(AudioFormat("mp3", 44100, 16, bitRate = 320), cd, AudioQuality.STANDARD, bitPerfect = false), "living", "living", null, previewNames),
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun AudioPathPoorPreview() = AudioPathPreview(
     audioPathOf(previewStream(AudioFormat("mp3", 44100, 16, bitRate = 128), cd, AudioQuality.LOW, bitPerfect = false), "living", "living", null, previewNames),
 )
 
 @Preview(device = "id:tv_1080p")
 @Composable
-private fun AudioPathNoChainPreview() = AudioPathPreview(audioPathOf(previewStream(cd, chain = false), "living", "living", null, previewNames))
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun AudioPathAnotherSpeakerPreview() = AudioPathPreview(audioPathOf(previewStream(cd), "living", "living", null, previewNames))
+private fun AudioPathNoVerdictPreview() = AudioPathPreview(audioPathOf(previewStream(cd, chain = false), "living", "living", null, previewNames))
 
 @Preview(device = "id:tv_1080p")
 @Composable

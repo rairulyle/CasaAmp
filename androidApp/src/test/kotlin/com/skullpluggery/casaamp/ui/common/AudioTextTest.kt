@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.ui.common
 
-import com.skullpluggery.casaamp.core.audio.DeductionReason
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
@@ -55,7 +54,6 @@ class AudioTextTest {
         assertEquals("\u22126.2", signedDecibels(-6.2))
         assertEquals("+2.0", signedDecibels(2.0))
         assertEquals("0.0", signedDecibels(0.0))
-        assertEquals("\u221215", points(15))
     }
 
     @Test fun badgesAndRatingsHaveTheirWords() {
@@ -68,9 +66,6 @@ class AudioTextTest {
     }
 
     @Test fun everyTypedValueHasItsOwnWords() {
-        val reasons = DeductionReason.entries.map { s.get(deductionText(it)) }
-        assertEquals(reasons.size, reasons.toSet().size)
-        assertEquals("This device's output resamples", s.get(deductionText(DeductionReason.OUTPUT_RESAMPLED)))
         val filters = DspFilterType.entries.map { s.get(filterText(it)) }
         assertEquals(filters.size, filters.toSet().size)
         assertEquals("Live loudness levelling", s.get(normalisationText(NormalizationMode.DYNAMIC)!!))

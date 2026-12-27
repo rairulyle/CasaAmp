@@ -1,7 +1,10 @@
 package com.skullpluggery.casaamp.ui.common
 
+import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.LocalStage
+import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.model.AudioFidelity
 import com.skullpluggery.casaamp.core.model.AudioFormat
@@ -51,9 +54,9 @@ private fun PathSheet.facts(heading: String) = stages.single { it.heading == hea
 class AudioPathRowsTest {
     @Test fun anUntouchedLosslessStreamToAnotherSpeaker() {
         val sheet = sheet(stream())
-        assertEquals("100", sheet.score)
-        assertEquals("Lossless", sheet.rating)
-        assertEquals("Bit-perfect up to this speaker", sheet.verdict)
+        assertEquals("Bit-perfect", sheet.verdict)
+        assertEquals("Lossless source", sheet.source)
+        assertEquals("Nothing changes the audio between the source and the speaker, as far as CasaAmp can see.", sheet.summary)
         assertEquals(listOf("Source", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
         assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to "Lossless"), sheet.facts("Source"))
         assertEquals(
@@ -61,19 +64,20 @@ class AudioPathRowsTest {
             sheet.facts("Music Assistant"),
         )
         assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "Quality" to "Lossless", "Bit-perfect" to "Yes"), sheet.facts("Delivery"))
-        assertEquals(emptyList(), sheet.deductions)
+        assertEquals(emptyList(), sheet.reasons)
         assertNull(sheet.closing)
     }
 
     @Test fun noChainShowsADashAndOnlyTheSource() {
         val sheet = sheet(stream(chain = false))
-        assertEquals("\u2014", sheet.score)
-        assertEquals("Not enough information", sheet.rating)
-        assertNull(sheet.verdict)
+        assertEquals("\u2014", sheet.verdict)
+        assertEquals("Not enough information", sheet.source)
+        assertNull(sheet.summary)
+        assertEquals(emptyList(), sheet.reasons)
         assertEquals(listOf("Source"), sheet.stages.map { it.heading })
     }
 
-    @Test fun aResampledProcessedPathListsWhatWasDoneAndWhatItCost() {
+    @Test fun aResampledProcessedPathListsWhatChangesTheAudio() {
         val queue = untouched.copy(
             pcmFormat = AudioFormat("f32le", 96000, 32),
             normalization = Normalization(NormalizationMode.MEASUREMENT_ONLY, appliedGainDb = -6.2),
@@ -94,28 +98,28 @@ class AudioPathRowsTest {
         )
         assertEquals("96\u00A0kHz \u2192 48\u00A0kHz", sheet.facts("Delivery")["Resampled"])
         assertEquals("No", sheet.facts("Delivery")["Bit-perfect"])
-        assertNull(sheet.verdict)
+        assertNull(sheet.summary)
         assertEquals(
             listOf(
-                PathFactRow("Sample rate changed by Music Assistant", "\u221215"),
-                PathFactRow("DSP active", "\u221210"),
-                PathFactRow("Volume normalisation", "\u22125"),
-                PathFactRow("Crossfade", "\u22123"),
+                "Resampled 96\u00A0kHz \u2192 48\u00A0kHz by Music Assistant",
+                "DSP in Music Assistant",
+                "Volume normalisation in Music Assistant",
+                "Crossfade in Music Assistant",
             ),
-            sheet.deductions,
+            sheet.reasons,
         )
-        assertEquals("67", sheet.score)
+        assertEquals("Good", sheet.verdict)
+        assertEquals("Hi-res lossless source", sheet.source)
     }
 
-    @Test fun onThisDeviceAResamplingOutputIsNamedAndTheVerdictSaysWhereBitPerfectEnds() {
+    @Test fun onThisDeviceAResamplingOutputIsNamed() {
         val sheet = sheet(stream(), thisDevice(OutputFormat(48000, 16, fromDevice = true)))
         assertEquals(listOf("Source", "Music Assistant", "Delivery", "Decoder", "Volume", "Output"), sheet.stages.map { it.heading })
         assertEquals(mapOf("Output" to "48\u00A0kHz · 16-bit", "Resampled" to "44.1\u00A0kHz \u2192 48\u00A0kHz"), sheet.facts("Output"))
         assertEquals(mapOf("Decodes" to "FLAC · 16-bit · 44.1\u00A0kHz"), sheet.facts("Decoder"))
         assertEquals(mapOf("In-app volume" to "100%"), sheet.facts("Volume"))
-        assertEquals("Music Assistant delivers it bit-perfect to this device, then its output resamples", sheet.verdict)
-        assertEquals(listOf(PathFactRow("This device's output resamples", "\u221215")), sheet.deductions)
-        assertEquals("85", sheet.score)
+        assertEquals("Good", sheet.verdict)
+        assertEquals(listOf("Resampled 44.1\u00A0kHz \u2192 48\u00A0kHz by this device's output"), sheet.reasons)
         assertEquals(
             "After this device decodes the stream, Android's mixer and the sync correction can still change samples. CasaAmp can't see that part.",
             sheet.closing,
@@ -126,10 +130,11 @@ class AudioPathRowsTest {
         val sheet = sheet(stream(), thisDevice(output = null, volume = 80))
         assertEquals(mapOf("Output" to "Not detected"), sheet.facts("Output"))
         assertEquals(mapOf("In-app volume" to "80%"), sheet.facts("Volume"))
-        assertEquals("Music Assistant delivers it bit-perfect to this device, then its output isn't detected, its volume is below 100%", sheet.verdict)
+        assertEquals("Excellent", sheet.verdict)
+        assertEquals(listOf("Volume at 80% on this device", "This device's output isn't detected"), sheet.reasons)
         val deep = sheet(stream(FLAC_24_96, quality = AudioQuality.HI_RES), thisDevice(OutputFormat(96000, null, fromDevice = false)))
         assertEquals(mapOf("Output" to "96\u00A0kHz, bit depth not reported"), deep.facts("Output"))
-        assertEquals("Music Assistant delivers it bit-perfect to this device, then its output doesn't report its bit depth", deep.verdict)
+        assertEquals(listOf("This device's output doesn't report its bit depth"), deep.reasons)
     }
 
     @Test fun aMatchedOutputSaysTheServerMadeTheOneConversion() {
@@ -137,27 +142,44 @@ class AudioPathRowsTest {
         val sheet = sheet(stream(delivered = pcm, bitPerfect = false), thisDevice(OutputFormat(48000, 16, fromDevice = true)))
         assertEquals("Music Assistant made the one conversion to this output.", sheet.stages.single { it.heading == "Output" }.note)
         assertEquals(mapOf("Output" to "48\u00A0kHz · 16-bit"), sheet.facts("Output"))
-        assertNull(sheet.verdict)
+        assertEquals(listOf("Resampled 44.1\u00A0kHz \u2192 48\u00A0kHz by Music Assistant"), sheet.reasons)
     }
 
-    @Test fun theDeductionsAddUpToTheScore() {
-        val lossy = sheet(stream(AudioFormat("mp3", 44100, 16, bitRate = 128), delivered = FLAC_16_44, quality = AudioQuality.LOW, bitPerfect = false))
-        assertEquals(listOf(PathFactRow("Lossy source below 256 kbps", "\u221250")), lossy.deductions)
-        assertEquals("50", lossy.score)
-        assertEquals("Low quality", lossy.rating)
+    @Test fun aLossySourceIsNamedByItsKindBesideTheVerdict() {
+        val poor = sheet(stream(AudioFormat("mp3", 44100, 16, bitRate = 128), delivered = FLAC_16_44, quality = AudioQuality.LOW, bitPerfect = false))
+        assertEquals("Poor" to "Lossy source", poor.verdict to poor.source)
+        assertEquals(listOf("Lossy source (128\u00A0kbps)"), poor.reasons)
+        val fair = sheet(stream(AudioFormat("ogg", 44100, 16, bitRate = 320), delivered = FLAC_16_44, quality = AudioQuality.STANDARD, bitPerfect = false))
+        assertEquals("Fair" to "Lossy source", fair.verdict to fair.source)
     }
 
-    @Test fun withNoDeliveredFormatTheVerdictStillSaysWhy() {
-        val sheet = sheet(
-            stream(AudioFormat("flac", 48000, 24), delivered = null, quality = AudioQuality.HI_RES),
-            LocalStage(StreamQualityInfo("FLAC", 48000, 24), OutputFormat(48000, null, fromDevice = false), 100, muted = false),
+    @Test fun everyReasonHasItsOwnWords() {
+        val words = mapOf(
+            NotBitPerfectReason.LossySource(320, PathVerdict.FAIR) to "Lossy source (320\u00A0kbps)",
+            NotBitPerfectReason.LossySource(null, PathVerdict.POOR) to "Lossy source",
+            NotBitPerfectReason.LossyDelivery(FormatParts("AAC", lossless = false, sampleRate = 44100, bitRate = 256)) to
+                "Sent to the speaker in a lossy format (AAC · 44.1\u00A0kHz · 256\u00A0kbps)",
+            NotBitPerfectReason.LossyDelivery(null) to "Sent to the speaker in a lossy format",
+            NotBitPerfectReason.Resampled(96000, 48000) to "Resampled 96\u00A0kHz \u2192 48\u00A0kHz by Music Assistant",
+            NotBitPerfectReason.ReducedDepth(24, 16) to "Bit depth reduced 24-bit \u2192 16-bit by Music Assistant",
+            NotBitPerfectReason.ChannelsChanged(6, 2) to "Channels changed 6 \u2192 2 by Music Assistant",
+            NotBitPerfectReason.Dsp to "DSP in Music Assistant",
+            NotBitPerfectReason.PlaybackSpeed(1.25) to "Playback speed 1.25× in Music Assistant",
+            NotBitPerfectReason.Overlay to "Ambient sound mixed in by Music Assistant",
+            NotBitPerfectReason.OutputResampled(44100, 48000) to "Resampled 44.1\u00A0kHz \u2192 48\u00A0kHz by this device's output",
+            NotBitPerfectReason.OutputReducedDepth(24, 16) to "Bit depth reduced 24-bit \u2192 16-bit by this device's output",
+            NotBitPerfectReason.Normalisation to "Volume normalisation in Music Assistant",
+            NotBitPerfectReason.Crossfade to "Crossfade in Music Assistant",
+            NotBitPerfectReason.InAppVolume(80) to "Volume at 80% on this device",
+            NotBitPerfectReason.Muted to "Muted on this device",
+            NotBitPerfectReason.ServerUnconfirmed to "Music Assistant doesn't report it as bit-perfect",
+            NotBitPerfectReason.OutputNotDetected to "This device's output isn't detected",
+            NotBitPerfectReason.OutputDepthUnreported to "This device's output doesn't report its bit depth",
         )
-        assertEquals("Music Assistant delivers it bit-perfect to this device, then its output doesn't report its bit depth", sheet.verdict)
+        words.forEach { (reason, text) -> assertEquals(text, reasonText(reason, EnglishStrings)) }
     }
 
-    @Test fun noScoreMeansNoBitPerfectClaim() {
-        val sheet = sheet(StreamDetails("qobuz--a", FLAC_16_44, AudioProcessing(AudioFidelity(AudioQuality.LOSSLESS, null), null, listOf(OutputDetails(listOf("living"), null, FLAC_16_44, AudioFidelity(AudioQuality.LOSSLESS, true))))))
-        assertEquals("\u2014", sheet.score)
-        assertNull(sheet.verdict)
+    @Test fun theVerdictsAreFiveWords() {
+        assertEquals(listOf("Bit-perfect", "Excellent", "Good", "Fair", "Poor"), PathVerdict.entries.map { EnglishStrings.get(verdictText(it)) })
     }
 }

@@ -53,6 +53,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import com.skullpluggery.casaamp.BuildConfig
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
@@ -397,7 +398,17 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 onClose = closePanel,
             )
             SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, message = message, onClose = closePanel)
-            AudioPathPanelRoute(visible = panel == Panel.AudioPath, audio = audio, message = message, onClose = closePanel)
+            AudioPathPanelRoute(
+                visible = panel == Panel.AudioPath,
+                audio = audio,
+                playback = playback,
+                message = message,
+                onOpenSetting = {
+                    settingsStart = it
+                    openFromNowPlaying(Destination.Settings)
+                },
+                onClose = closePanel,
+            )
         }
     }
 }
@@ -779,9 +790,29 @@ private fun NowPlayingRoute(
 }
 
 @Composable
-private fun AudioPathPanelRoute(visible: Boolean, audio: AudioPathViewModel, message: PlaybackMessage?, onClose: () -> Unit) {
+private fun AudioPathPanelRoute(
+    visible: Boolean,
+    audio: AudioPathViewModel,
+    playback: PlaybackViewModel,
+    message: PlaybackMessage?,
+    onOpenSetting: (Setting) -> Unit,
+    onClose: () -> Unit,
+) {
     val path by audio.path.collectAsStateWithLifecycle()
-    AudioPathPanel(visible = visible, path = path, message = message, onClose = onClose)
+    val fixes by audio.fixes.collectAsStateWithLifecycle()
+    AudioPathPanel(
+        visible = visible,
+        path = path,
+        fixes = fixes,
+        message = message,
+        onFix = { fix ->
+            when (fix) {
+                is PathFix.Server -> playback.fix(fix)
+                PathFix.MatchOutput -> onOpenSetting(Setting.MatchOutput)
+            }
+        },
+        onClose = onClose,
+    )
 }
 
 @Composable

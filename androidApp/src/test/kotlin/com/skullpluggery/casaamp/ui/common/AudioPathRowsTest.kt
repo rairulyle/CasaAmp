@@ -4,8 +4,10 @@ import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.QualityTier
+import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.model.AudioFidelity
 import com.skullpluggery.casaamp.core.model.AudioFormat
@@ -201,5 +203,19 @@ class AudioPathRowsTest {
         assertEquals("limited by the source", sheet(stream(mp3, FLAC_16_44, AudioQuality.STANDARD, bitPerfect = false)).subtitle)
         assertEquals("limited by the delivery", sheet(stream(FLAC_16_44, mp3, AudioQuality.STANDARD, AudioQuality.LOSSLESS, bitPerfect = false)).subtitle)
         assertNull(sheet(stream(chain = false)).subtitle)
+    }
+
+    @Test fun aChangeSaysWhatItsFixDoesAndToWhichSpeaker() {
+        val fixes = ServerSetting.entries.map { PathFix.Server(it, "living", "Living Room", allowed = true) } + PathFix.MatchOutput
+        val normalised = untouched.copy(normalization = Normalization(NormalizationMode.MEASUREMENT_ONLY, appliedGainDb = -6.2))
+        val path = audioPathOf(stream(bitPerfect = false, queue = normalised), "living", "living", null, names)!!
+        assertEquals(
+            listOf(
+                "Turn off normalisation for Living Room", "Turn off DSP for Living Room", "Turn off crossfade for Living Room",
+                "Set speed to 1× for Living Room", "Turn off ambient sound for Living Room", "Open This device settings",
+            ),
+            fixes.map { fix -> pathSheetOf(path, EnglishStrings, mapOf(NotBitPerfectReason.Normalisation to fix)).changes.single().fix!!.label },
+        )
+        assertNull(pathSheetOf(path, EnglishStrings).changes.single().fix)
     }
 }

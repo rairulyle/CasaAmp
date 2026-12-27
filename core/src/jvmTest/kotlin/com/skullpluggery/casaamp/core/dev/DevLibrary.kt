@@ -93,7 +93,10 @@ internal class Podcast(itemId: String, name: String) : LibraryItem(itemId, name,
 
 internal class Genre(itemId: String, name: String, val items: List<LibraryItem>) : LibraryItem(itemId, name, "genre", null)
 
-internal class Radio(itemId: String, name: String, art: Art?) : Playable(itemId, name, "radio", art) {
+/* What a station plays; `track` is null for a song that nobody has. */
+internal class RadioSong(val artist: String, val title: String, val track: Track?)
+
+internal class Radio(itemId: String, name: String, art: Art?, val song: RadioSong?) : Playable(itemId, name, "radio", art) {
     override val duration: Int? = null
     override val format: Format = radioFormat
 }
@@ -305,9 +308,14 @@ class DevLibrary(big: Boolean = false) {
 
     fun createPlaylist(name: String): String = "${playlists.size + 1}".also { playlists += Playlist(it, name, null, emptyList()) }
 
+    /* The first plays a track of the library, the second one that only Spotify has, the third one that nobody has; the
+       others do not say. */
+    private val radioSongs = listOf(tracks[24], spotifyTracks.first()).map { RadioSong(it.artist.name, it.name, it) } +
+        RadioSong("The Unrecorded", "Known to Nobody", track = null)
+
     internal val radios: List<Radio> = radioNames.mapIndexed { i, name ->
         val id = "${i + 1}"
-        Radio(id, name, Art("radios/$id.png"))
+        Radio(id, name, Art("radios/$id.png"), radioSongs.getOrNull(i))
     }
 
     /* The last one has nothing, and shows only to who asks for empty ones too. */

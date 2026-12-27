@@ -10,10 +10,14 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.model.PlayerMedia
 import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.detailsLine
+
+/* The song a radio station says it plays. */
+data class StationSong(val artist: String, val title: String)
 
 /* Only what the UI reads, so StateFlow equality filters out events that change nothing shown. */
 data class NowPlaying(
@@ -41,6 +45,7 @@ data class NowPlaying(
     val ordersItself: Boolean = false,
     val playingItem: MediaItem? = null,
     val playingFrom: PlayingFrom? = null,
+    val stationSong: StationSong? = null,
 ) {
     val isRadio: Boolean get() = playingItem?.mediaType == MediaType.RADIO
 
@@ -99,8 +104,13 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
         ordersItself = queue?.isDynamic ?: false,
         playingItem = item?.mediaItem?.identity,
         playingFrom = source.transportQueue?.let(::playingFromOf),
+        stationSong = media?.takeIf { item?.mediaItem?.mediaType == MediaType.RADIO }?.let(::stationSongOf),
     )
 }
+
+/* Talk, advertisements and a station that names no songs come without an artist. */
+private fun stationSongOf(media: PlayerMedia): StationSong? =
+    if (media.artist.isNullOrBlank() || media.title.isNullOrBlank()) null else StationSong(media.artist, media.title)
 
 /* Only what tells whether an item listed somewhere is this one, and whether it is liked. */
 private val MediaItem.identity: MediaItem

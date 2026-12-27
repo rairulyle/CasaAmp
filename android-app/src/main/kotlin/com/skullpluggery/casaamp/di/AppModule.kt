@@ -15,6 +15,7 @@ import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.library.AlbumQualities
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Likes
+import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
@@ -136,6 +137,7 @@ val appModule = module {
     single { PathFixes(get(), get(), get(), get(), get()) }
     single { LibraryRepository(get()) }
     single { Likes(get(), get(), get()) }
+    single { PlayingLikes(get(), get(), get<SelectedSpeaker>().nowPlaying, get()) }
     single { SearchRequests() }
     single { StatisticsRepository(get(), get(), timeZone = ::zoneName) }
     single { ProvidersRepository(get(), get(), get()) }

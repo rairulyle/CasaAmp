@@ -219,6 +219,15 @@ class DevWorld(
         JsonArray(speakers.values.filter { returnUnavailable || it.available }.map(::playerJson))
     }
 
+    /* What plays, or what a station says it plays. */
+    internal fun playingTrack(playerId: String): Track? = synchronized(lock) {
+        when (val media = queues.getValue(usable(playerId).activeSource).current?.media) {
+            is Track -> media
+            is Radio -> media.song?.track
+            else -> null
+        }
+    }
+
     fun queues(): JsonArray = synchronized(lock) { JsonArray(queues.values.map(::queueJson)) }
 
     fun items(queueId: String, limit: Int, offset: Int): JsonArray = synchronized(lock) {

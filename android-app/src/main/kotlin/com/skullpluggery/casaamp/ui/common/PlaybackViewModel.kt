@@ -17,6 +17,8 @@ import com.skullpluggery.casaamp.core.library.KnownLikes
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.LikeOutcome
 import com.skullpluggery.casaamp.core.library.Likes
+import com.skullpluggery.casaamp.core.library.PlayingLike
+import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.Player
@@ -143,9 +145,11 @@ class PlaybackViewModel(
     private val localSpeaker: LocalSpeaker,
     private val pathFixes: PathFixes,
     private val likes: Likes,
+    private val playingLikes: PlayingLikes,
     private val library: LibraryRepository,
 ) : ViewModel() {
     val knownLikes: StateFlow<KnownLikes> = likes.known
+    val playingLike: StateFlow<PlayingLike?> = playingLikes.current
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
     val backgroundArt: StateFlow<String?> = speaker.nowPlaying
         .map { it?.takeIf { playing -> playing.title.isNotEmpty() }?.artUrl(ArtSize.S80) }
@@ -214,12 +218,15 @@ class PlaybackViewModel(
 
     fun toggleLike(item: MediaItem) = rate { likes.toggle(item) }
 
+    fun togglePlayingLike(shown: PlayingLike) = rate { playingLikes.toggle(shown) }
+
     fun toggleDislike(item: MediaItem) = rate { likes.toggleDislike(item) }
 
     private fun rate(change: suspend () -> LikeOutcome) = attempt(::libraryFailureMessage) {
         when (val outcome = change()) {
             LikeOutcome.Done -> Unit
             LikeOutcome.AddedToLibrary -> show(PlaybackMessage(R.string.playback_liked_and_added, MessageTone.Info))
+            LikeOutcome.LikedStation -> show(PlaybackMessage(R.string.playback_liked_station, MessageTone.Info))
             is LikeOutcome.WouldDislike -> show(PlaybackMessage(R.string.playback_would_dislike, MessageTone.Info, outcome.service))
         }
     }

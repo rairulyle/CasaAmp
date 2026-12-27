@@ -697,4 +697,42 @@ class LibraryRepositoryTest {
         val asked = sent.map { (_, a) -> a!!.getValue("provider_instance_id_or_domain").jsonPrimitive.content }
         assertEquals(listOf("library", "spotify--x"), asked.sorted())
     }
+
+    private val albumByHollin = MediaItem(
+        itemId = "7",
+        provider = "library",
+        name = "Weather for Two",
+        uri = "library://album/7",
+        mediaType = MediaType.ALBUM,
+        artists = listOf(MediaItem(itemId = "2", provider = "library", mediaType = MediaType.ARTIST)),
+    )
+
+    @Test fun albumRowsAskForVersionsAndTheFirstArtistsReleases() = runTest {
+        reply("music/albums/album_versions", "[" + albumJson("spotify--x", "sp8", "Weather for Two") + "]")
+        reply("music/artists/get", """{"item_id":"2","provider":"library","media_type":"artist","provider_mappings":[{"item_id":"sp2","provider_instance":"spotify--x"}]}""")
+        answerArtistAlbums { Reply.Ok(maJson.parseToJsonElement("[" + albumJson("spotify--x", "sp8", "Weather for Two") + "," + albumJson("spotify--x", "sp9", "Lantern Weather") + "]")) }
+        val rows = repository().albumRows(albumByHollin)
+        assertEquals(listOf("spotify--x://album/sp8"), rows.versions.map { it.uri })
+        assertEquals(listOf("spotify--x://album/sp9"), rows.moreFromArtist.map { it.uri })
+        assertEquals(
+            args { put("item_id", "7"); put("provider_instance_id_or_domain", "library"); put("limit", 0) },
+            sent.single { it.first == "music/albums/album_versions" }.second,
+        )
+    }
+
+    @Test fun anAlbumRowThatFailsLeavesTheOther() = runTest {
+        answer("music/albums/album_versions") { Reply.Fail(12, "Invalid command") }
+        answer("music/artists/get") { Reply.Fail(999, "boom") }
+        reply("music/artists/artist_albums", "[" + albumJson("library", "9", "Lantern Weather") + "]")
+        val rows = repository().albumRows(albumByHollin)
+        assertEquals(emptyList(), rows.versions)
+        assertEquals(listOf("library://album/9"), rows.moreFromArtist.map { it.uri })
+    }
+
+    @Test fun anAlbumWithoutAnArtistPageStillHasVersions() = runTest {
+        reply("music/albums/album_versions", "[" + albumJson("spotify--x", "sp8", "Weather for Two") + "]")
+        val rows = repository().albumRows(albumByHollin.copy(artists = emptyList()))
+        assertEquals(listOf("spotify--x://album/sp8"), rows.versions.map { it.uri })
+        assertEquals(listOf("music/albums/album_versions"), sent.map { it.first })
+    }
 }

@@ -137,7 +137,7 @@ class LocalSpeaker(
     private val listedIds: Flow<Collection<String>>,
     private val setOwnPlayerId: (String) -> Unit,
     private val refreshPlayers: suspend () -> Unit,
-    private val pauseOwn: suspend () -> Unit,
+    private val pauseOwn: suspend () -> Boolean,
     private val resumeOwn: suspend () -> Unit,
     private val volume: VolumeControl,
     private val probe: QualityProbe,
@@ -381,7 +381,7 @@ class LocalSpeaker(
     private suspend fun restart() {
         val before = ownState.value
         log.i { "restarting this TV's stream: decoder failed" }
-        if (!attempt("pause", pauseOwn)) return say(StopReason.DecoderFailed.notPaused)
+        if (!pause()) return say(StopReason.DecoderFailed.notPaused)
         val seen = withTimeoutOrNull(pauseSeenWait) { ownState.first { it == null || !it.playing || it.itemKey != before?.itemKey } }
         if (!shouldResume(before, ownState.value, pauseSeen = seen != null)) {
             log.i { "not resuming this TV: its playback changed during the restart" }
@@ -396,8 +396,15 @@ class LocalSpeaker(
 
     private suspend fun pauseFor(rule: String, reason: StopReason? = null) {
         log.i { "pausing this TV: $rule" }
-        val paused = withTimeoutOrNull(pauseReplyWait) { attempt("pause", pauseOwn) } ?: false
+        val paused = pause()
         reason?.let { say(if (paused) it.paused else it.notPaused) }
+    }
+
+    /* Later player events wait for this, so it gives up well before the call itself would. */
+    private suspend fun pause(): Boolean {
+        var sent = false
+        val done = withTimeoutOrNull(pauseReplyWait) { attempt("pause") { sent = pauseOwn() } } ?: false
+        return done && sent
     }
 
     private suspend fun attempt(what: String, action: suspend () -> Unit): Boolean = try {

@@ -268,7 +268,11 @@ class SelectedSpeaker(
         selectedSource()?.let { transport.seek(it, position) }
     }
 
-    suspend fun pauseOwn() = onOwn { transport.pause(it) }
+    /** False when this device's player is not listed, so nothing could be paused. */
+    suspend fun pauseOwn(): Boolean {
+        transport.pause(ownSource() ?: return false)
+        return true
+    }
 
     suspend fun resumeOwn() = onOwn { transport.resume(it) }
 

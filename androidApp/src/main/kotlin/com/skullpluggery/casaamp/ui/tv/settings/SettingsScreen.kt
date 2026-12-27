@@ -69,7 +69,6 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val categoriesWidth = 240.dp
-private val categoryHeight = 56.dp
 private const val HELP_LINES = 2
 
 /* A focused row grows by about 6 dp on each side (CasaFocus.FOCUSED_SCALE_WIDE) and draws its 3 dp ring
@@ -208,7 +207,7 @@ private fun Categories(selected: SettingsCategory, onSelect: (SettingsCategory) 
                 scale = CasaFocus.wideScale,
             ) {
                 Box(
-                    modifier = Modifier.heightIn(min = categoryHeight).padding(horizontal = CasaSpace.medium),
+                    modifier = Modifier.heightIn(min = ExpandableRowHeight).padding(horizontal = CasaSpace.medium),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(text = stringResource(category.label), style = CasaType.body)

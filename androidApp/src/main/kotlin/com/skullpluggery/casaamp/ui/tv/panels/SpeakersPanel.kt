@@ -195,6 +195,7 @@ private fun ColumnScope.SpeakersContent(
                     key(id) {
                         GroupChoiceCard(
                             choice = choice,
+                            leaderName = shown.leader.name,
                             onToggle = { actions.toggleGroup(shown.leader.playerId, choice) },
                             modifier = Modifier.onFocusChanged { if (it.isFocused) focusedChoice = id },
                         )
@@ -272,7 +273,7 @@ private fun GroupTitle(leaderName: String) {
 }
 
 @Composable
-private fun GroupChoiceCard(choice: GroupChoice, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+private fun GroupChoiceCard(choice: GroupChoice, leaderName: String, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val player = choice.player
     Surface(
         onClick = onToggle,
@@ -301,17 +302,17 @@ private fun GroupChoiceCard(choice: GroupChoice, onToggle: () -> Unit, modifier:
                 },
                 modifier = Modifier.size(speakerIconSize),
             )
-            SpeakerLabels(name = player.name, status = membershipText(choice), available = player.available, isOwn = choice.isOwn)
+            SpeakerLabels(name = player.name, status = membershipText(choice, leaderName), available = player.available, isOwn = choice.isOwn)
         }
     }
 }
 
 @Composable
-private fun membershipText(choice: GroupChoice): String = when (choice.membership) {
+private fun membershipText(choice: GroupChoice, leaderName: String): String = when (choice.membership) {
     Membership.JOINING -> stringResource(R.string.speaker_group_adding)
     Membership.LEAVING -> stringResource(R.string.speaker_group_removing)
     Membership.FIXED -> stringResource(R.string.speaker_group_fixed)
-    Membership.IN -> if (choice.player.available) stringResource(R.string.speaker_group_in) else speakerStatus(choice.status)
+    Membership.IN -> if (choice.player.available) stringResource(R.string.speaker_grouped_with, leaderName) else speakerStatus(choice.status)
     Membership.OUT -> speakerStatus(choice.status)
 }
 
@@ -397,7 +398,7 @@ private fun SpeakerTag(text: String, available: Boolean, modifier: Modifier = Mo
         color = if (available) CasaTheme.colors.textSecondary else CasaTheme.colors.textTertiary,
         maxLines = 1,
         modifier = modifier
-            .background(CasaTheme.colors.fill, CasaTheme.shapes.pill)
+            .background(CasaTheme.colors.track, CasaTheme.shapes.pill)
             .padding(horizontal = CasaSpace.small),
     )
 }
@@ -436,14 +437,12 @@ private fun CompactVolume(level: Int?, muted: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (muted) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
-                contentDescription = stringResource(R.string.speaker_muted),
-                tint = CasaTheme.colors.error,
-                modifier = Modifier.size(pillIconSize),
-            )
-        }
+        Icon(
+            imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+            contentDescription = stringResource(if (muted) R.string.speaker_muted else R.string.speaker_volume),
+            tint = if (muted) CasaTheme.colors.error else CasaTheme.colors.textTertiary,
+            modifier = Modifier.size(pillIconSize),
+        )
         Text(
             text = level?.toString() ?: "–",
             style = CasaType.timecode,

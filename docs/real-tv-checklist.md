@@ -251,7 +251,7 @@ A reverse proxy that does not pass `/sendspin` (only if you reach Music Assistan
 
 ## 26. Now playing: lyrics and the controls
 
-1. Play a track with synced lyrics and open now playing (Dynamic, then Vinyl). Watch a few line changes. Expected: each new line takes the centre without a stutter in the turning record (Vinyl) or the progress bar.
+1. Play a track with synced lyrics and open now playing (with the look Dynamic, then Vinyl). Watch a few line changes. Expected: each new line takes the centre without a stutter in the turning record (Vinyl) or the progress bar.
 2. Play a track with plain (unsynced) lyrics that are longer than the screen. Expected: the text moves up in steps of a line as the track plays, and the screen stays smooth between steps.
 3. With the controls hidden, press OK. Expected: the play button is a full circle at once, while the controls fade in and after, and stays one until you move away from it.
 
@@ -298,7 +298,7 @@ Notes:
 
 ## 29. Quality and the audio path
 
-Use the perf or debug build with this TV as the speaker, Dynamic and then Vinyl.
+Use the perf or debug build with this TV as the speaker, with now playing in the look Dynamic and then Vinyl.
 
 1. Play a lossless album at 44.1 kHz on this TV and open now playing. Expected at rest, under the title: a silver `LOSSLESS` badge, "FLAC · 48 kHz" and the source's icon after it (the rate this TV's output runs at; a bit depth only if the output reports one), never a gold `HI-RES` while Android's mixer plays it. The compact player in the top bar shows the same badge. Nothing on the screen moves while the music is paused.
 2. Show the controls and press Up until the quality line is focused, then OK. Expected: the audio path panel opens as a plain table. At the top five stars, filled as far as the rating goes (half stars too) and dimmed beyond it, with the verdict as one large word under them (Bit-perfect 5, Excellent 3.5 to 4, Good 2.5 to 3, Fair 1.5 to 2, Poor 0.5 to 1) and, under that, one small line saying who handles the audio ("handled by the DAC" for Bit-perfect, else "handled by Music Assistant", "handled by this device" or both, "limited by the source" or "limited by the delivery"); when Music Assistant says too little, five dimmed stars and "Not enough information". From your seat you can tell a filled star from a half and a dimmed one. For any verdict but Bit-perfect a "Changes" block comes next, one short line per change ("96 → 48 kHz", "Normalisation"), the most significant first, each ending in the stars it takes off: the first in full ("−2★"; 1 for a level change such as "Normalisation", 2 for a reshaped sound such as "96 → 48 kHz" or "DSP", 3 for lossy, 4 for low bit rate lossy), the next two half a star each ("−½★"), any further one nothing and dimmed. The costs add up to the stars missing above. What happens at this device's output starts with "Output". Then the stages Source, Music Assistant, Delivery and Output (and Decoder, only if it decodes to another format than was delivered), each a small heading over rows with the label on the left and the value on the right, the quality again as a badge. A stage says only what Changes does not, and nothing is a sentence. The Output stage has up to four rows: "Device" (the name Android reports for the receiver; left out when Android reports none, only this box's own model, or only the word HDMI), "Connection" ("HDMI", or "HDMI ARC" or "HDMI eARC"), "Running at" ("48 kHz", with a bit depth before it only if the output reports one) and "Supports" (the highest bit depth and rate the receiver tells Android it takes; left out when it tells none). Write these four down: only the real receiver shows them. Below Android 13 only "Running at" can appear. Delivery says "Via" and how Music Assistant reaches the speaker ("Sendspin" for this TV) when the server names it. A change with a small arrow can be fixed from here and takes focus by itself; the others are plain text. The last row, "Audio settings", opens Settings on "Match this device's audio output"; it is there only on this TV, and not while a change already opens that setting (step 15). Press Down to the end and Up to the top, then Back: focus returns to the quality line.
@@ -323,7 +323,7 @@ Fixing a change from the panel. These steps write settings in Music Assistant fo
 
 ## 30. Finding servers on the network
 
-Use the debug or perf build, Dynamic and then Vinyl. The emulator sees announcements only from some networks, so this is checked here.
+Use the debug or perf build. The emulator sees announcements only from some networks, so this is checked here.
 
 1. Sign out (Settings, Account, "Sign out", OK twice). Expected on the Connect screen: the refresh button at the right of the address field and "Looking for servers…" under it, and within a few seconds your server in a list under the field: its name on the first line, and on the second its address in full ("http://<its address>:<port>") with its Music Assistant version beside it. The scan ends after about five seconds; the refresh icon then stops turning and nothing on the screen moves while focus rests on the refresh button.
 2. Press Right from the address field. Expected: focus moves to the refresh button; Left brings it back to the field.
@@ -351,7 +351,7 @@ You need a phone, tablet or computer with a camera or a browser, on the same Wi-
 
 ## 32. Going to an album or an artist
 
-Use the debug or perf build, Dynamic and then Vinyl.
+Use the debug or perf build.
 
 1. Play a track from the library and open now playing. Show the controls and press Up from the play button: the progress bar, the quality line, then the artist's name under the title. Expected: the names look like plain text until one has focus, then it has the focus ring; Right goes to the album's name and Left back. Right from the album goes on to the side buttons, Down goes back to the quality line.
 2. Press OK on the artist. Expected: the artist's page, with focus on Play and the page in the artist's own colours. Back returns to now playing. The same for the album.
@@ -396,9 +396,10 @@ Sign in with an account that has a filled library; a second account helps for st
 
 1. Open Settings and press Down through the categories without OK. Expected: the rows on the right change with the category, and each category's second line says what it is set to. From your seat you can read those lines and tell a switch that is on from one that is off.
 2. Under Playback, press Right, switch "Show lyrics" Off with OK. Expected: the switch slides, and Playback's line changes to "Lyrics off". Switch it back On.
-3. Under Appearance, switch "Reduce effects" On, then switch another setting. Expected: the switch jumps instead of sliding, and Appearance's line ends in "Effects reduced". Switch it back Off.
-4. Under Account, press Down to the last row. Expected: the list scrolls to "Sign out", which stands apart. OK once: "Sign out?" with "Press OK again to sign out, or Back to stay signed in." Back: it is "Sign out" again. Back again: focus is on Account.
-5. Open "Switch account" and press Back. Expected: focus is on "Switch account".
+3. Under Appearance, Look has three rows. Press OK on Home and on Library. Expected: nothing opens, as each has one look. OK on Now playing. Expected: Dynamic and Vinyl in a list, the current one ticked; choosing the other changes the ticks and the line under Appearance ("Dynamic · Vinyl player") at once, and now playing shows it, while Home and Library stay as they were.
+4. Under Appearance, switch "Reduce effects" On, then switch another setting. Expected: the switch jumps instead of sliding, and Appearance's line ends in "Effects reduced". Switch it back Off.
+5. Under Account, press Down to the last row. Expected: the list scrolls to "Sign out", which stands apart. OK once: "Sign out?" with "Press OK again to sign out, or Back to stay signed in." Back: it is "Sign out" again. Back again: focus is on Account.
+6. Open "Switch account" and press Back. Expected: focus is on "Switch account".
 
 ## 36. Voice search and the search key
 

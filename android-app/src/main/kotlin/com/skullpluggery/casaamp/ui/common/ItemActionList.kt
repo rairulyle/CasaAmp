@@ -8,6 +8,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.canBeLiked
 import com.skullpluggery.casaamp.core.library.isSameItemAs
+import com.skullpluggery.casaamp.core.library.trackPage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.playback.hasEndlessMix
@@ -76,6 +78,8 @@ internal fun pageActions(track: MediaItem, page: MediaItem?, open: (MediaItem) -
         ?.let { RowAction(Icons.Rounded.Album, R.string.action_go_to_album, onClick = { open(it) }) },
     track.artistPage?.takeUnless { page?.isSameItemAs(it) == true }
         ?.let { RowAction(Icons.Rounded.Person, R.string.action_go_to_artist, onClick = { open(it) }) },
+    track.trackPage?.takeUnless { page?.isSameItemAs(it) == true }
+        ?.let { RowAction(Icons.Rounded.MusicNote, R.string.action_go_to_track, onClick = { open(it) }) },
 )
 
 /* In a track's row and in a card's menu. `act` runs what plays or queues, `open` what leaves the page. */

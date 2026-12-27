@@ -24,11 +24,17 @@ class FocusMemory internal constructor(private val saved: MutableState<String?>)
 
     fun savedKey(isShown: (String) -> Boolean): String? = saved.value?.takeIf(isShown)
 
-    fun child(key: String, restoreKey: String?): Modifier = Modifier
-        .onFocusChanged { if (it.hasFocus) focusedKey = key }
+    /* `leftAs` is where focus comes back to when it left from this child without opening it. */
+    fun child(key: String, restoreKey: String?, leftAs: String = key): Modifier = Modifier
+        .onFocusChanged { if (it.hasFocus) focused(leftAs) }
         .then(if (key == restoreKey) Modifier.focusRequester(target) else Modifier)
 
+    fun focused(key: String) {
+        focusedKey = key
+    }
+
     fun opened(key: String) {
+        focusedKey = key
         saved.value = key
     }
 

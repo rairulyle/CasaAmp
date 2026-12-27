@@ -459,7 +459,7 @@ private fun BarArea(
         }
         MessageChip(
             message = shownMessage(message, reconnecting, panelOpen),
-            modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = CasaSpace.edgeHorizontal, vertical = CasaSpace.edgeVertical),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(horizontal = CasaSpace.edgeHorizontal, vertical = CasaSpace.edgeVertical),
         )
     }
 }

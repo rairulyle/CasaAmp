@@ -209,6 +209,29 @@ class LibraryRepositoryTest {
         assertEquals("track_artist_name", sent.single().second?.get("order_by")?.jsonPrimitive?.content)
     }
 
+    @Test fun theLetterIndexIsAskedForTheListThatShows() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_11_1
+        LibraryKind.entries.forEach { reply("music/${it.path}/letter_index", """[{"letter":"#","offset":0},{"letter":"A","offset":4}]""") }
+        val repository = repository()
+        assertEquals(listOf(LetterStart("#", 0), LetterStart("A", 4)), repository.letterIndex(LibraryKind.ARTISTS, SortOrder.NAME_Z_TO_A))
+        repository.letterIndex(LibraryKind.TRACKS, SortOrder.NAME_A_TO_Z)
+        listOf(LibraryKind.PLAYLISTS, LibraryKind.RADIO).forEach { assertEquals(emptyList(), repository.letterIndex(it, SortOrder.NAME_A_TO_Z)) }
+        assertEquals(emptyList(), repository.letterIndex(LibraryKind.ALBUMS, SortOrder.ARTIST))
+        assertEquals(
+            listOf(
+                "music/artists/letter_index" to args { put("sort_field", "sort_name"); put("sort_direction", "desc"); put("album_artists_only", true) },
+                "music/tracks/letter_index" to args { put("sort_field", "sort_name"); put("sort_direction", "asc") },
+            ),
+            sent.toList(),
+        )
+    }
+
+    @Test fun anOldServerIsNotAskedForLetters() = runTest {
+        reply("music/albums/letter_index", """[{"letter":"A","offset":0}]""")
+        assertEquals(emptyList(), repository().letterIndex(LibraryKind.ALBUMS, SortOrder.NAME_A_TO_Z))
+        assertEquals(emptyList(), sent.toList())
+    }
+
     @Test fun libraryCountsItemsItCouldNotDecode() = runTest {
         reply("music/albums/library_items", """[${Fixtures.ALBUM_SUMMARY},{"name":"no id"},42]""")
         val page = repository().library(LibraryKind.ALBUMS, 0, 3)

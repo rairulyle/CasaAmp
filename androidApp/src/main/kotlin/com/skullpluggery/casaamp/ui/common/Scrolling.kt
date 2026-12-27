@@ -280,6 +280,19 @@ fun ReportScroll(state: LazyGridState) = ReportScroll(
     key = state,
 )
 
+/* For a list that starts further on, whose first item is not its top: `restart` loads it again from there. */
+@Composable
+fun ReportScroll(restart: () -> Unit) = ReportScroll(
+    target = {
+        object : ScrollTarget {
+            override val atTop = false
+
+            override suspend fun toTop(animated: Boolean) = restart()
+        }
+    },
+    key = Unit,
+)
+
 /* Whether focus coming into the screen should go to its first row rather than back where it was. */
 @Composable
 fun entersFirstRow(): Boolean = LocalContentScroll.current?.jumpedToTop == true

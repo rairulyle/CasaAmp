@@ -69,6 +69,7 @@
     <string name="library_empty_tracks">No tracks in your library.</string>
     <string name="library_empty_radio">No radio stations in your library.</string>
     <string name="library_failed">Couldn\'t load your library.</string>
+    <string name="library_jump">Jump to</string>
     <string name="library_loading">Loading…</string>
     <string name="stats_last_7_days">Last 7 days</string>
     <string name="stats_last_30_days">Last 30 days</string>

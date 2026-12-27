@@ -864,6 +864,28 @@ class DevServerTest {
     }
 
     @Test
+    fun aBigLibraryOpensAtALetterAndReadsBothWays() = devTest {
+        withServer(DevServer(0, bigLibrary = true, serverVersion = "2.11.1")) { other ->
+            val big = LibraryRepository(other)
+            listOf(SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A).forEach { order ->
+                val letters = big.letterIndex(LibraryKind.ALBUMS, order)
+                val whole = big.library(LibraryKind.ALBUMS, 0, 1_000, order).items
+                assertEquals(27, letters.size)
+                assertEquals(if (order == SortOrder.NAME_A_TO_Z) "#" else "Z", letters.first().letter)
+                val start = letters.first { it.letter == "R" }.offset
+                assertTrue(whole[start].sortName!!.startsWith("r") && !whole[start - 1].sortName!!.startsWith("r"))
+
+                val paged = PagedList(96, MediaItem::uri, start) { offset, limit -> big.library(LibraryKind.ALBUMS, offset, limit, order) }
+                while (!paged.state.value.endReached) paged.loadMore()
+                while (paged.state.value.start > 0) paged.loadBefore()
+                assertEquals(whole, paged.state.value.items)
+            }
+            assertEquals(emptyList(), big.letterIndex(LibraryKind.ALBUMS, SortOrder.ARTIST))
+            assertEquals(emptyList(), big.letterIndex(LibraryKind.RADIO, SortOrder.NAME_A_TO_Z))
+        }
+    }
+
+    @Test
     fun libraryHasEveryKind() = devTest {
         signIn()
         fun sortKey(name: String) =

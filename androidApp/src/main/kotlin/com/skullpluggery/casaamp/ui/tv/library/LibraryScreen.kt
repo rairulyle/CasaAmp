@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -54,6 +55,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.library.LetterStart
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.library.SortChoice
@@ -67,6 +69,8 @@ import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FocusMemory
+import com.skullpluggery.casaamp.ui.common.JumpControl
+import com.skullpluggery.casaamp.ui.common.LIBRARY_COLUMNS
 import com.skullpluggery.casaamp.ui.common.LibraryTab
 import com.skullpluggery.casaamp.ui.common.MediaCard
 import com.skullpluggery.casaamp.ui.common.ReportScroll
@@ -94,10 +98,12 @@ import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
 import com.skullpluggery.casaamp.ui.tv.frame.heroTextHeight
 import kotlinx.coroutines.flow.first
 
-private const val COLUMNS = 6
+private const val COLUMNS = LIBRARY_COLUMNS
 private const val LOAD_MORE_ROWS = 2
 private const val LOAD_AHEAD = LOAD_MORE_ROWS * COLUMNS
+private const val HEADER_KEY = "header"
 private const val FOOTER_KEY = "footer"
+private const val JUMP_FOCUS_FRAMES = 30
 private const val SKELETON_GRID_ROWS = 2
 private const val RELOADING_ALPHA = 0.4f
 private val tabsHeight = 56.dp
@@ -129,7 +135,10 @@ fun LibraryScreen(
     onSelect: (LibraryKind) -> Unit,
     onOpen: (LibraryKind) -> Unit,
     onLoadMore: () -> Unit,
+    onLoadBefore: () -> Unit,
     onSort: (SortOrder) -> Unit,
+    onJump: (String) -> Unit,
+    onToTop: () -> Unit,
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
 ) {
@@ -139,6 +148,17 @@ fun LibraryScreen(
     val sortFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
     val tabStates = rememberSaveableStateHolder()
+    /* The list a letter was picked in: focus goes to the one opened at that letter, unless it left the chip meanwhile. */
+    var jumpedFrom by remember { mutableStateOf<Int?>(null) }
+    var onChips by remember { mutableStateOf(false) }
+    LaunchedEffect(jumpedFrom, tab.load, tab.reloading) {
+        if (jumpedFrom == null || tab.load == jumpedFrom || tab.reloading) return@LaunchedEffect
+        jumpedFrom = null
+        repeat(JUMP_FOCUS_FRAMES) {
+            withFrameNanos {}
+            if (!onChips || contentFocus.tryRequestFocus()) return@LaunchedEffect
+        }
+    }
     val hero = LocalHero.current
     val heroHeight = heroTextHeight(LocalFrame.current.barHeight)
     Column(
@@ -149,14 +169,21 @@ fun LibraryScreen(
     ) {
         HeroText(hero = hero(), height = heroHeight)
         LibraryTabs(
-            selected = tab.kind,
-            sort = SortChoice(tab.kind.sorts, tab.order),
+            tab = tab,
             onSelect = onSelect,
             onOpen = {
                 onOpen(it)
                 contentFocus.tryRequestFocus()
             },
-            onSort = onSort,
+            onSort = {
+                jumpedFrom = null
+                onSort(it)
+            },
+            onJump = {
+                jumpedFrom = tab.load
+                onJump(it)
+            },
+            onChips = { onChips = it },
             tabsFocus = tabsFocus,
             sortFocus = sortFocus,
             modifier = Modifier.onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Tabs },
@@ -172,7 +199,7 @@ fun LibraryScreen(
                 .alpha(if (tab.reloading) RELOADING_ALPHA else 1f),
         ) {
             tabStates.SaveableStateProvider("${tab.kind}/${tab.load}") {
-                TabContent(tab, baseUrl, onLoadMore, onItem, trackActions, tabsFocus, sortFocus) {
+                TabContent(tab, baseUrl, Paging(onLoadMore, onLoadBefore, onToTop), onItem, trackActions, tabsFocus, sortFocus) {
                     tabsFocus.tryRequestFocus()
                     onLoadMore()
                 }
@@ -181,15 +208,16 @@ fun LibraryScreen(
     }
 }
 
-/* The order of the tab that shows stands at the end of the row. Focus selects a tab, so going there along the row ends
+/* The order of the tab that shows stands at the end of the row, after the way to a letter. Focus selects a tab, so going there along the row ends
    on the last tab and its order; Up from the list (see `leadsUp`) reaches the order of any other. */
 @Composable
 private fun LibraryTabs(
-    selected: LibraryKind,
-    sort: SortChoice,
+    tab: LibraryTab,
     onSelect: (LibraryKind) -> Unit,
     onOpen: (LibraryKind) -> Unit,
     onSort: (SortOrder) -> Unit,
+    onJump: (String) -> Unit,
+    onChips: (Boolean) -> Unit,
     tabsFocus: FocusRequester,
     sortFocus: FocusRequester,
     modifier: Modifier,
@@ -207,27 +235,31 @@ private fun LibraryTabs(
             LibraryKind.entries.forEach { kind ->
                 CasaPill(
                     text = stringResource(kind.label),
-                    selected = kind == selected,
+                    selected = kind == tab.kind,
                     onClick = { onOpen(kind) },
                     modifier = Modifier
                         .onFocusChanged { if (it.isFocused) onSelect(kind) }
-                        .then(if (kind == selected) Modifier.focusRequester(selectedFocus) else Modifier),
+                        .then(if (kind == tab.kind) Modifier.focusRequester(selectedFocus) else Modifier),
                 )
             }
         }
-        SortControl(
-            sort = sort,
-            onChoose = onSort,
-            modifier = Modifier.align(Alignment.CenterEnd).focusRequester(sortFocus).focusGroup(),
-        )
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd).onFocusChanged { onChips(it.hasFocus) },
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+        ) {
+            if (tab.letters.isNotEmpty()) JumpControl(letters = tab.letters, from = tab.from, onJump = onJump)
+            SortControl(sort = SortChoice(tab.kind.sorts, tab.order), onChoose = onSort, modifier = Modifier.focusRequester(sortFocus).focusGroup())
+        }
     }
 }
+
+private class Paging(val more: () -> Unit, val before: () -> Unit, val toTop: () -> Unit)
 
 @Composable
 private fun TabContent(
     tab: LibraryTab,
     baseUrl: String,
-    onLoadMore: () -> Unit,
+    paging: Paging,
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
     tabsFocus: FocusRequester,
@@ -238,9 +270,9 @@ private fun TabContent(
     when {
         page.items.isNotEmpty() ->
             if (tab.kind == LibraryKind.TRACKS) {
-                TrackList(page, baseUrl, onLoadMore, onItem, trackActions, sortFocus)
+                TrackList(tab, baseUrl, paging, onItem, trackActions, sortFocus)
             } else {
-                CardGrid(page, baseUrl, onLoadMore, onItem, tabsFocus, sortFocus)
+                CardGrid(tab, baseUrl, paging, onItem, tabsFocus, sortFocus)
             }
         page.failed -> ScreenMessage(stringResource(R.string.library_failed)) {
             CasaPill(text = stringResource(R.string.action_retry), onClick = onRetryFirstPage)
@@ -251,26 +283,50 @@ private fun TabContent(
     }
 }
 
-/* What the card grid and the track list share: focus memory by uri, the last item (Retry in the footer
-   puts focus back on it) and loading the next page when the end comes into view. */
+/* What the card grid and the track list share: focus memory by uri, the items at both ends (the Retry beside one
+   puts focus back on it) and loading a page when an end comes into view. */
 private class PagedItems(
     val page: PagedList.State<MediaItem>,
     private val memory: FocusMemory,
     private val restoreKey: String,
+    private val firstItemFocus: FocusRequester,
     private val lastItemFocus: FocusRequester,
+    private val retryBeforeFocus: FocusRequester,
     private val onItem: (MediaItem) -> Unit,
-    private val onLoadMore: () -> Unit,
+    private val paging: Paging,
 ) {
     val showsFooter: Boolean get() = page.failed || page.loading
 
     fun list(): Modifier = Modifier.remembersFocus(memory, restoreKey)
 
     fun item(item: MediaItem): Modifier = memory.child(item.uri, restoreKey)
+        .then(if (item.uri == page.items.first().uri) Modifier.focusRequester(firstItemFocus) else Modifier)
         .then(if (item.uri == page.items.last().uri) Modifier.focusRequester(lastItemFocus) else Modifier)
+
+    /* Where Up goes from the first row there is: to `top` only once that is the list's real first row. */
+    fun above(top: FocusRequester): FocusRequester = when {
+        page.start == 0 -> top
+        page.failedBefore -> retryBeforeFocus
+        else -> FocusRequester.Cancel
+    }
 
     fun open(item: MediaItem) {
         memory.opened(item.uri)
         onItem(item)
+    }
+
+    @Composable
+    fun Header() {
+        Box(modifier = Modifier.fillMaxWidth().padding(vertical = CasaSpace.small)) {
+            CasaPill(
+                text = stringResource(R.string.action_retry),
+                onClick = {
+                    firstItemFocus.tryRequestFocus()
+                    paging.before()
+                },
+                modifier = Modifier.focusRequester(retryBeforeFocus),
+            )
+        }
     }
 
     @Composable
@@ -281,7 +337,7 @@ private class PagedItems(
                     text = stringResource(R.string.action_retry),
                     onClick = {
                         lastItemFocus.tryRequestFocus()
-                        onLoadMore()
+                        paging.more()
                     },
                 )
             } else {
@@ -293,21 +349,40 @@ private class PagedItems(
 
 @Composable
 private fun rememberPagedItems(
-    page: PagedList.State<MediaItem>,
+    tab: LibraryTab,
+    firstVisibleKey: () -> Any?,
     lastVisible: () -> Int,
     onItem: (MediaItem) -> Unit,
-    onLoadMore: () -> Unit,
+    paging: Paging,
 ): PagedItems {
+    val page = tab.page
     val memory = rememberFocusMemory()
+    val firstItemFocus = remember { FocusRequester() }
     val lastItemFocus = remember { FocusRequester() }
+    val retryBeforeFocus = remember { FocusRequester() }
     val count = page.items.size
-    LaunchedEffect(page.offset, page.endReached, page.failed) {
+    LaunchedEffect(page.start, page.offset, page.endReached, page.failed) {
         if (page.endReached || page.failed) return@LaunchedEffect
         snapshotFlow(lastVisible).first { it >= count - LOAD_AHEAD }
-        onLoadMore()
+        paging.more()
     }
-    val restoreKey = memory.savedKey { key -> page.items.any { it.uri == key } } ?: page.items.first().uri
-    return PagedItems(page, memory, restoreKey, lastItemFocus, onItem, onLoadMore)
+    /* By key: right after a page came in front, the indices on screen are still those from before it. */
+    LaunchedEffect(page.start, page.failedBefore) {
+        if (page.start == 0 || page.failedBefore) return@LaunchedEffect
+        val nearStart = page.items.take(LOAD_AHEAD).map { it.uri }.toSet()
+        snapshotFlow(firstVisibleKey).first { it in nearStart }
+        paging.before()
+    }
+    val restoreKey = memory.savedKey { key -> page.items.any { it.uri == key } } ?: page.items[tab.openAt].uri
+    return PagedItems(page, memory, restoreKey, firstItemFocus, lastItemFocus, retryBeforeFocus, onItem, paging)
+}
+
+private val LibraryTab.openAt: Int get() = (from - page.start).coerceIn(page.items.indices)
+
+/* A list opened at a letter has no top to scroll to until all before it is loaded. */
+@Composable
+private fun ReportTop(page: PagedList.State<MediaItem>, paging: Paging, whole: @Composable () -> Unit) {
+    if (page.start > 0) ReportScroll(restart = paging.toTop) else whole()
 }
 
 /* Up from the first row: to the tabs, or from its right half to the order above it. A track's row is as wide as the list
@@ -317,22 +392,39 @@ private fun Modifier.leadsUp(to: FocusRequester?): Modifier = if (to != null) fo
 
 /* `up` is not asked of a group, which a track's row with its actions is. */
 private fun Modifier.groupLeadsUp(to: FocusRequester?): Modifier =
-    if (to != null) focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Up) to.tryRequestFocus() } } else this
+    if (to != null) {
+        focusProperties {
+            onExit = {
+                if (requestedFocusDirection == FocusDirection.Up) {
+                    if (to === FocusRequester.Cancel) cancelFocusChange() else to.tryRequestFocus()
+                }
+            }
+        }
+    } else {
+        this
+    }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CardGrid(
-    page: PagedList.State<MediaItem>,
+    tab: LibraryTab,
     baseUrl: String,
-    onLoadMore: () -> Unit,
+    paging: Paging,
     onItem: (MediaItem) -> Unit,
     tabsFocus: FocusRequester,
     sortFocus: FocusRequester,
 ) {
-    val state = rememberLazyGridState()
-    val paged = rememberPagedItems(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, onItem, onLoadMore)
+    val page = tab.page
+    val state = rememberLazyGridState(initialFirstVisibleItemIndex = tab.openAt)
+    val paged = rememberPagedItems(
+        tab = tab,
+        firstVisibleKey = { state.layoutInfo.visibleItemsInfo.firstOrNull()?.key },
+        lastVisible = { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 },
+        onItem = onItem,
+        paging = paging,
+    )
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
-    ReportScroll(state)
+    ReportTop(page, paging) { ReportScroll(state) }
     AlignedScrolling(state, pinned = true) { endRoom ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
@@ -350,13 +442,16 @@ private fun CardGrid(
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         ) {
+            if (page.failedBefore) {
+                item(key = HEADER_KEY, span = { GridItemSpan(maxLineSpan) }, contentType = HEADER_KEY) { paged.Header() }
+            }
             itemsIndexed(page.items, key = { _, item -> item.uri }, contentType = { _, _ -> "card" }) { index, item ->
                 val url = remember(baseUrl, item) { artworkUrl(baseUrl, item.art, ArtSize.S256) }
                 MediaCard(
                     item = item,
                     artUrl = url,
                     onClick = { paged.open(item) },
-                    modifier = Modifier.fillMaxWidth().then(paged.item(item)).leadsUp(if (index < COLUMNS / 2) tabsFocus else sortFocus.takeIf { index < COLUMNS }),
+                    modifier = Modifier.fillMaxWidth().then(paged.item(item)).leadsUp(if (index < COLUMNS) paged.above(if (index < COLUMNS / 2) tabsFocus else sortFocus) else null),
                 )
             }
             if (paged.showsFooter) {
@@ -369,16 +464,23 @@ private fun CardGrid(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrackList(
-    page: PagedList.State<MediaItem>,
+    tab: LibraryTab,
     baseUrl: String,
-    onLoadMore: () -> Unit,
+    paging: Paging,
     onItem: (MediaItem) -> Unit,
     trackActions: TrackActions,
     sortFocus: FocusRequester,
 ) {
-    val state = rememberLazyListState()
-    val paged = rememberPagedItems(page, { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }, onItem, onLoadMore)
-    ReportScroll(state)
+    val page = tab.page
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = tab.openAt)
+    val paged = rememberPagedItems(
+        tab = tab,
+        firstVisibleKey = { state.layoutInfo.visibleItemsInfo.firstOrNull()?.key },
+        lastVisible = { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 },
+        onItem = onItem,
+        paging = paging,
+    )
+    ReportTop(page, paging) { ReportScroll(state) }
     AlignedScrolling(state, pinned = true) { endRoom ->
         LazyColumn(
             state = state,
@@ -394,6 +496,9 @@ private fun TrackList(
             ),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
+            if (page.failedBefore) {
+                item(key = HEADER_KEY, contentType = HEADER_KEY) { paged.Header() }
+            }
             itemsIndexed(page.items, key = { _, track -> track.uri }, contentType = { _, _ -> "track" }) { index, track ->
                 val url = remember(baseUrl, track) { artworkUrl(baseUrl, track.art, ArtSize.S160) }
                 TrackRow(
@@ -402,7 +507,7 @@ private fun TrackList(
                     number = null,
                     onClick = { paged.open(track) },
                     actions = trackActions,
-                    modifier = paged.item(track).groupLeadsUp(sortFocus.takeIf { index == 0 }),
+                    modifier = paged.item(track).groupLeadsUp(if (index == 0) paged.above(sortFocus) else null),
                 )
             }
             if (paged.showsFooter) {
@@ -447,7 +552,7 @@ private fun previewTab(kind: LibraryKind, items: List<MediaItem>, loading: Boole
 private fun LibraryPreview(tab: LibraryTab) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onSort = {}, onItem = {}, trackActions = previewTrackActions)
+            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onLoadBefore = {}, onSort = {}, onJump = {}, onToTop = {}, onItem = {}, trackActions = previewTrackActions)
         }
     }
 }
@@ -455,6 +560,17 @@ private fun LibraryPreview(tab: LibraryTab) {
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun LibraryArtistsPreview() = LibraryPreview(previewTab(LibraryKind.ARTISTS, previewCards(MediaType.ARTIST, 14)))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun LibraryLettersPreview() = LibraryPreview(
+    LibraryTab(
+        LibraryKind.ARTISTS,
+        PagedList.State(previewCards(MediaType.ARTIST, 14), offset = 134, start = 120, failedBefore = true),
+        from = 122,
+        letters = listOf(LetterStart("A", 0), LetterStart("H", 122)),
+    ),
+)
 
 @Preview(device = "id:tv_1080p")
 @Composable

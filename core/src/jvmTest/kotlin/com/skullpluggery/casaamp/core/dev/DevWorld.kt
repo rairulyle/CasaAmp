@@ -87,11 +87,12 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
 
 class DevWorld(
     bigQueue: Boolean = false,
+    bigLibrary: Boolean = false,
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
     private val emit: (JsonObject) -> Unit = {},
 ) {
     private val lock = Any()
-    val library = DevLibrary()
+    val library = DevLibrary(bigLibrary)
 
     private val speakers = listOf(
         Speaker(LIVING_ROOM, "Living Room", groupsWith = listOf(SPEAKERS_PROVIDER), protocol = "AirPlay", volume = 35),

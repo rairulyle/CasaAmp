@@ -119,6 +119,32 @@ class MaSessionAccountsTest {
         assertEquals("tok-dev", session.accessToken(URL))
     }
 
+    @Test fun aReplacedSignInIsEndedAtTheAddressThatWorksNow() = runTest {
+        val session = started(dev.copy(token = "tok-earlier"), autoSignIn = false)
+        server.refusedUrls += URL_WS
+        server.helloAt[OTHER_WS] = FakeMaServer.HELLO_2_10_16
+        assertEquals(SignInResult.Success, session.signIn(OTHER, "dev", "pw")); runCurrent()
+        assertEquals("tok-earlier", tokensAt(OTHER_WS).last())
+        assertEquals("auth/logout", commandsAt(OTHER_WS).last())
+        assertFalse(URL_WS in server.openedUrls)
+        assertEquals(OTHER, session.ready.baseUrl)
+    }
+
+    @Test fun aReplacedSignInNeverGoesToAServerThatIsAnotherOneByThen() = runTest {
+        val session = started(dev.copy(token = "tok-earlier"), autoSignIn = false)
+        server.on("auth") {
+            server.helloAt[URL_WS] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}"""
+            Reply.Ok(buildJsonObject { put("authenticated", true) })
+        }
+        server.on("auth/login") {
+            server.helloAt[URL_WS] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}"""
+            Reply.Ok(buildJsonObject { put("success", true); put("access_token", "tok-dev") })
+        }
+        assertEquals(SignInResult.Success, session.signIn(URL, "dev", "pw")); runCurrent()
+        assertFalse("tok-earlier" in tokensAt(URL_WS))
+        assertEquals("dev", session.ready.username)
+    }
+
     @Test fun switchingToAnAccountDoesNotEndItsSignIn() = runTest {
         val session = started(dev, guest)
         session.use(guest.id); runCurrent()

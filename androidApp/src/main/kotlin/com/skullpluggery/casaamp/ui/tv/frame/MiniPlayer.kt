@@ -17,8 +17,13 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -68,19 +73,21 @@ internal val MessageTone.color: Color
         MessageTone.Info -> CasaTheme.colors.textSecondary
     }
 
-/* The bar's compact player: what plays and whether it plays. OK opens now playing; the glyph only shows the
-   state. On a browse screen the remote's play/pause key pauses and resumes, as everywhere in the app. */
+/* The bar's compact player: what plays and whether it plays. Names too long for it scroll once for each track and
+   again when it takes focus, then rest. OK opens now playing; the glyph only shows the state. On a browse screen the
+   remote's play/pause key pauses and resumes, as everywhere in the app. */
 @Composable
 fun MiniPlayer(track: NowPlaying, tier: QualityTier?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    var timesFocused by remember { mutableIntStateOf(0) }
     Surface(
         onClick = onOpen,
-        modifier = modifier.width(MiniPlayerWidth).height(BarItemHeight).testTag(MINI_PLAYER_TAG),
+        modifier = modifier.onFocusChanged { if (it.isFocused) timesFocused++ }.width(MiniPlayerWidth).height(BarItemHeight).testTag(MINI_PLAYER_TAG),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.overArt(),
         border = CasaFocus.border(CasaTheme.shapes.card, resting = CasaFocus.edge(CasaTheme.shapes.card)),
         scale = CasaFocus.scale,
     ) {
-        val marquee = rememberMarqueeGroup()
+        val marquee = rememberMarqueeGroup(round = Triple(track.title, track.subtitle, timesFocused))
         Row(
             modifier = Modifier.height(BarItemHeight).padding(horizontal = (BarItemHeight - artSize) / 2),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),

@@ -65,9 +65,7 @@ sealed interface NotBitPerfectReason {
 
     data class LossySource(val bitRate: Int?, override val cap: PathVerdict) : NotBitPerfectReason
 
-    data class LossyDelivery(val format: FormatParts?) : NotBitPerfectReason {
-        override val cap get() = PathVerdict.FAIR
-    }
+    data class LossyDelivery(val format: FormatParts?, override val cap: PathVerdict) : NotBitPerfectReason
 
     data class Resampled(val from: Int, val to: Int) : NotBitPerfectReason {
         override val cap get() = PathVerdict.GOOD
@@ -175,9 +173,7 @@ fun audioPathOf(
 ): AudioPath? {
     stream ?: return null
     val chain = stream.audioProcessing
-    val sourceQuality = chain?.inputFidelity?.quality?.takeUnless { it == AudioQuality.UNKNOWN }
-        ?: stream.audioFormat?.let(::ratingOf)
-        ?: AudioQuality.UNKNOWN
+    val sourceQuality = sourceQualityOf(stream.audioFormat, chain?.inputFidelity?.quality ?: AudioQuality.UNKNOWN)
     val source = PathStage.Source(stream.audioFormat?.let(::partsOf), stream.provider, providers.nameOf(stream.provider), sourceQuality)
     val output = outputFor(chain, speakerId, leaderId)
         ?: return AudioPath(verdict = null, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null)
@@ -203,6 +199,13 @@ fun audioPathOf(
         reasons = reasons.orEmpty(),
         onThisDevice = local != null,
     )
+}
+
+/* The server counts the G.711 telephone codecs as lossless, being named PCM; without a bit rate they rate as what they are. */
+private fun sourceQualityOf(source: AudioFormat?, rated: AudioQuality): AudioQuality = when {
+    source?.family == CodecFamily.LOSSY && tierOf(rated) != null -> ratingOf(source).takeUnless { it == AudioQuality.UNKNOWN } ?: AudioQuality.LOW
+    rated != AudioQuality.UNKNOWN -> rated
+    else -> source?.let(::ratingOf) ?: AudioQuality.UNKNOWN
 }
 
 private fun StreamQualityInfo.asFormat() = AudioFormat(contentType = codec.lowercase(), sampleRate = sampleRate, bitDepth = bitDepth)
@@ -245,16 +248,18 @@ private fun reasonsOf(
 ): List<NotBitPerfectReason>? {
     val delivered = output.outputFormat
     if (source == null || queue == null || delivered == null || delivered.family == CodecFamily.UNKNOWN) return null
-    val lossySource = when (sourceQuality) {
-        AudioQuality.LOW -> PathVerdict.POOR
-        AudioQuality.STANDARD -> PathVerdict.FAIR
-        AudioQuality.LOSSLESS, AudioQuality.HI_RES -> null
-        AudioQuality.UNKNOWN -> return null
-    }?.let { NotBitPerfectReason.LossySource(partsOf(source)?.bitRate, it) }
+    if (sourceQuality == AudioQuality.UNKNOWN) return null
+    val lossySource = lossyCapOf(sourceQuality)?.let { NotBitPerfectReason.LossySource(partsOf(source)?.bitRate, it) }
+    val lossyDelivery = if (delivered.family != CodecFamily.LOSSY) {
+        null
+    } else {
+        val rated = delivery.quality.takeUnless { it == AudioQuality.UNKNOWN } ?: ratingOf(delivered)
+        NotBitPerfectReason.LossyDelivery(delivery.format, lossyCapOf(rated) ?: PathVerdict.FAIR)
+    }
     val speed = queue.playbackSpeed ?: NORMAL_SPEED
     val upToDelivery = listOfNotNull(
         lossySource,
-        NotBitPerfectReason.LossyDelivery(delivery.format).takeIf { source.family == CodecFamily.LOSSLESS && delivered.family == CodecFamily.LOSSY },
+        lossyDelivery?.takeIf { lossySource == null || delivered.codec != source.codec || it.cap > lossySource.cap },
         change(delivery.resampledFrom, delivery.format?.sampleRate, NotBitPerfectReason::Resampled),
         change(delivery.depthReducedFrom, delivery.format?.bitDepth, NotBitPerfectReason::ReducedDepth),
         output.sourceChannel?.let(NotBitPerfectReason::ChannelRouting)
@@ -267,6 +272,12 @@ private fun reasonsOf(
         NotBitPerfectReason.VoiceOver.takeIf { queue.crossfadeMode == CrossfadeMode.VOICE_OVER },
     ).ifEmpty { listOfNotNull(NotBitPerfectReason.ServerUnconfirmed.takeIf { output.fidelity.bitPerfect != true }) }
     return (upToDelivery + local?.reasonsOf(outputStage).orEmpty()).sortedByDescending { it.cap }
+}
+
+private fun lossyCapOf(quality: AudioQuality): PathVerdict? = when (quality) {
+    AudioQuality.LOW -> PathVerdict.POOR
+    AudioQuality.STANDARD -> PathVerdict.FAIR
+    else -> null
 }
 
 private fun <T> change(from: Int?, to: Int?, reason: (Int, Int) -> T): T? = if (from == null || to == null) null else reason(from, to)

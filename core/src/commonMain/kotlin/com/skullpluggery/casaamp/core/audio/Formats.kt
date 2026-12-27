@@ -7,6 +7,7 @@ private const val UNKNOWN_CODEC = "?"
 internal const val CD_DEPTH = 16
 internal const val CD_MAX_RATE = 48_000
 private const val STANDARD_MIN_KBPS = 256
+private const val BITS_PER_SECOND_FROM = 10_000
 
 private val pcmCodecs = setOf(
     "pcm", "s16le", "s24le", "s32le", "f32le", "f64le", "s16be", "s24be", "s32be", "pcm_bluray", "pcm_dvd",
@@ -18,7 +19,7 @@ private val floatCodecs = setOf("f32le", "f64le")
  * the G.711 telephone codecs alaw and mulaw as PCM; those are lossy and are not counted here.
  */
 private val losslessCodecs = pcmCodecs + setOf(
-    "dsf", "flac", "aiff", "wav", "alac", "wavpack", "tak", "ape", "truehd",
+    "dsf", "flac", "aiff", "wav", "alac", "wavpack", "tak", "ape", "wmalossless", "truehd",
     "dsd_lsbf", "dsd_msbf", "dsd_lsbf_planar", "dsd_msbf_planar", "ralf",
 )
 
@@ -46,6 +47,9 @@ internal val AudioFormat.family: CodecFamily
         else -> CodecFamily.UNKNOWN
     }
 
+/* Some providers give bits per second: read as Music Assistant's get_bit_rate does (helpers/audio.py). */
+internal val AudioFormat.kbps: Int get() = if (bitRate >= BITS_PER_SECOND_FROM) bitRate / 1000 else bitRate
+
 internal val AudioFormat.isPcm: Boolean get() = codec in pcmCodecs
 
 internal val AudioFormat.isHiRes: Boolean get() = bitDepth > CD_DEPTH || sampleRate > CD_MAX_RATE
@@ -65,8 +69,8 @@ internal fun ratingOf(format: AudioFormat): AudioQuality = when (format.family) 
     CodecFamily.UNKNOWN -> AudioQuality.UNKNOWN
     CodecFamily.LOSSLESS -> if (format.isHiRes) AudioQuality.HI_RES else AudioQuality.LOSSLESS
     CodecFamily.LOSSY -> when {
-        format.bitRate <= 0 -> AudioQuality.UNKNOWN
-        format.bitRate >= STANDARD_MIN_KBPS -> AudioQuality.STANDARD
+        format.kbps <= 0 -> AudioQuality.UNKNOWN
+        format.kbps >= STANDARD_MIN_KBPS -> AudioQuality.STANDARD
         else -> AudioQuality.LOW
     }
 }
@@ -99,7 +103,7 @@ internal fun partsOf(format: AudioFormat): FormatParts? {
         lossless = lossless,
         bitDepth = format.bitDepth.takeIf { lossless && it > 0 },
         sampleRate = format.sampleRate.takeIf { it > 0 },
-        bitRate = format.bitRate.takeIf { !lossless && it > 0 },
+        bitRate = format.kbps.takeIf { !lossless && it > 0 },
         isFloat = format.isFloat,
     )
 }

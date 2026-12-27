@@ -39,15 +39,15 @@ import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
-import coil3.memory.MemoryCache
+import coil3.decode.DataSource
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import coil3.request.crossfade
 import coil3.request.transformations
 import coil3.size.Precision
 import coil3.size.Scale
@@ -56,6 +56,7 @@ import coil3.toBitmap
 import coil3.transform.Transformation
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -69,7 +70,7 @@ private const val GONE_TO_BOTTOM = 0.92f
 internal const val HERO_SOLID_FROM_LEFT = 0.6f
 private const val HERO_GONE_TO_LEFT = 0f
 /* As fractions of the screen's height: solid down to here, gone by HERO_CONTENT_TOP. */
-private const val HERO_SOLID_TO = 0.3f
+private const val HERO_SOLID_TO = 0.2f
 
 /* How much of the height a tall image loses is cut from its top: a face sits in the upper middle. */
 private const val HERO_CROP_FROM_TOP = 0.15f
@@ -77,7 +78,7 @@ private const val HERO_CROP_FROM_TOP = 0.15f
 /* An image is never drawn larger than this many times its pixels: a small artist photo would turn soft. */
 internal const val HERO_MAX_SCALE = 1.2f
 private const val PLACEHOLDER_ICON_FRACTION = 0.3f
-private const val FADE_STOPS = 8
+private const val FADE_STOPS = 16
 
 /* The hero's box on a browse screen, as fractions of the screen: at its top right. The artwork fills the
    box's width and is cropped to its height. */
@@ -154,15 +155,19 @@ fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Un
 
 internal class HeroImage(val url: String, val image: ImageBitmap)
 
-private suspend fun loadHero(context: Context, url: String, fade: HeroFade): ImageBitmap? = orNoArtwork {
+private suspend fun loadHero(context: Context, url: String, fade: HeroFade): ImageBitmap? =
+    load(context, url, IntSize(fade.boxWidth, fade.boxHeight), fade)?.image?.toBitmap()?.asImageBitmap()
+
+/* Decoded no larger than it takes to fill `box`. */
+private suspend fun load(context: Context, url: String, box: IntSize, baking: Transformation?): SuccessResult? = orNoArtwork {
     val request = ImageRequest.Builder(context)
         .data(url)
-        .size(fade.boxWidth, fade.boxHeight)
+        .size(box.width, box.height)
         .scale(Scale.FILL)
         .precision(Precision.INEXACT)
-        .transformations(fade)
+        .apply { baking?.let { transformations(it) } }
         .build()
-    (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
+    SingletonImageLoader.get(context).execute(request) as? SuccessResult
 }
 
 /* The hero's crop and fade, baked for a box of this size on screen. */
@@ -216,7 +221,7 @@ internal fun fadeHero(image: Pixels, placed: HeroPlacement, boxHeight: Float): P
     return Pixels(
         IntArray(image.argb.size) { i ->
             val argb = image.argb[i]
-            val alpha = ((argb ushr 24) * across[i % image.width] * down[i / image.width]).roundToInt()
+            val alpha = dithered((argb ushr 24) * across[i % image.width] * down[i / image.width], i % image.width, i / image.width)
             (alpha shl 24) or (argb and 0xFFFFFF)
         },
         image.width,
@@ -227,49 +232,43 @@ internal fun fadeHero(image: Pixels, placed: HeroPlacement, boxHeight: Float): P
 /* The box's width, but never past HERO_MAX_SCALE. */
 internal fun heroScale(imageWidth: Float, boxWidth: Float): Float = min(boxWidth / imageWidth, HERO_MAX_SCALE)
 
-/* Keeps showing the previous track's image until the new one has loaded, then crossfades, so a track
-   change never leaves the artwork empty. The image held is kept per fade, so a change between the centred
-   and the side cover never shows the other one's fade, nor another track's cover. A track with no artwork
-   takes this out of composition, which forgets the held images. */
+/* Keeps showing the previous track's image until the new one has loaded, then fades between them for as long as the
+   backdrop does; an image that was still at hand when there was none shows at once. Images are held per fade, so a
+   change between the centred and the side cover never shows the other one's fade, and a track with no artwork takes this
+   out of composition, which forgets them. Not AsyncImage's own crossfade: it keeps the old image whole under the new
+   one, where a faded cover lets it through, and its last frame still shows it. */
 @Composable
 internal fun HeldArtwork(
     url: String,
     modifier: Modifier = Modifier,
     fade: CoverFade? = null,
+    alpha: Float = 1f,
 ) {
     val context = LocalContext.current
-    val held = remember { mutableStateMapOf<CoverFade?, Held<MemoryCache.Key>>() }
-    var lastFade by remember { mutableStateOf<CoverFade?>(null) }
-    AsyncImage(
-        model = remember(url, fade) {
-            ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(heldPlaceholder(held, url, fade, lastFade)).crossfade(true)
-                .apply { fade?.let { transformations(it) } }
-                .build()
-        },
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        onSuccess = { result ->
-            val loaded = result.result.request.data
-            if (successFor(loaded, url)) {
-                result.result.memoryCacheKey?.let { held[fade] = Held(url, it) }
-                lastFade = fade
+    if (LocalInspectionMode.current) return AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, alpha = alpha, modifier = modifier)
+    val motion by rememberUpdatedState(LocalEffects.current.motion)
+    val images = remember(fade) { Crossfade<ImageBitmap>(fadeOut = fade != null) }
+    var box by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(url, images, box) {
+        if (box == IntSize.Zero) return@LaunchedEffect
+        val result = load(context, url, box, fade) ?: return@LaunchedEffect images.clear()
+        images.begin(result.image.toBitmap().asImageBitmap(), crossfade = motion, fromNothing = result.dataSource != DataSource.MEMORY_CACHE)
+    }
+    LaunchedEffect(images, images.above) { images.above?.let { images.run(it) } }
+    Box(
+        modifier = modifier.onSizeChanged { box = it }.drawBehind {
+            images.forEachShown { image, strength ->
+                val (width, height) = coverCrop(image.width, image.height, size.width / size.height)
+                drawImage(
+                    image,
+                    srcOffset = IntOffset((image.width - width) / 2, (image.height - height) / 2),
+                    srcSize = IntSize(width, height),
+                    dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                    alpha = alpha * strength,
+                )
             }
         },
-        modifier = modifier,
     )
-}
-
-internal class Held<K>(val url: String, val key: K)
-
-/* A request replaced before it finished can still report success; only the image asked for now counts, or a
-   new url would be held with the old image. */
-internal fun successFor(loaded: Any?, asked: String): Boolean = loaded == asked
-
-/* The image to hold while `url` loads with `fade`: this fade's last image if it shows the same track (the
-   arrangement changed back), or if this fade was the last one shown (the track changed). Otherwise nothing. */
-internal fun <K> heldPlaceholder(held: Map<CoverFade?, Held<K>>, url: String, fade: CoverFade?, lastFade: CoverFade?): K? {
-    val mine = held[fade] ?: return null
-    return mine.key.takeIf { mine.url == url || fade == lastFade }
 }
 
 /* The cover's fade, baked into the image: cropped to the shape it is shown in, as ContentScale.Crop would,
@@ -297,7 +296,7 @@ internal fun fadeCover(image: Pixels, shape: FadeShape): Pixels {
     return Pixels(
         IntArray(image.argb.size) { i ->
             val argb = image.argb[i]
-            val alpha = ((argb ushr 24) * across[i % image.width] * down[i / image.width]).roundToInt()
+            val alpha = dithered((argb ushr 24) * across[i % image.width] * down[i / image.width], i % image.width, i / image.width)
             (alpha shl 24) or (argb and 0xFFFFFF)
         },
         image.width,
@@ -305,14 +304,26 @@ internal fun fadeCover(image: Pixels, shape: FadeShape): Pixels {
     )
 }
 
+/* Rounded up or down by where the pixel is (interleaved gradient noise). A fade from left to right rounds alike down
+   a whole column, which shows as stripes on a large screen. A whole number stays as it is: a noise just under 1 would
+   round 255 up to 256, an alpha of nothing. */
+internal fun dithered(value: Float, x: Int, y: Int): Int {
+    val noise = 52.9829189f * fraction(0.06711056f * x + 0.00583715f * y)
+    return min((value + fraction(noise)).toInt(), ceil(value).toInt())
+}
+
+private fun fraction(value: Float) = value - floor(value)
+
 /* How much of the cover shows at `x`, `y` (fractions of its box), as the gradients interpolate their stops. */
 internal fun coverFadeAlpha(x: Float, y: Float, shape: FadeShape): Float = alphaAt(acrossStops(shape), x) * alphaAt(downStops, y)
 
-/* Stops as (position, alpha), positions rising. A linear fade ends in a visible line where it meets the
-   background; an eased one does not. */
-private fun easedStops(solid: Float, gone: Float): List<Pair<Float, Float>> = List(FADE_STOPS + 1) { i ->
+/* From 0 to 1 without a corner at either end: where a fade's slope changes at once, the eye sees a line. */
+internal fun eased(t: Float): Float = t * t * t * (t * (t * 6 - 15) + 10)
+
+/* Stops as (position, alpha), from 1 at `solid` to 0 at `gone`. */
+internal fun easedStops(solid: Float, gone: Float): List<Pair<Float, Float>> = List(FADE_STOPS + 1) { i ->
     val t = i.toFloat() / FADE_STOPS
-    solid + (gone - solid) * t to 1 - t * t * (3 - 2 * t)
+    solid + (gone - solid) * t to 1 - eased(t)
 }
 
 private fun acrossStops(shape: FadeShape) = when (shape) {

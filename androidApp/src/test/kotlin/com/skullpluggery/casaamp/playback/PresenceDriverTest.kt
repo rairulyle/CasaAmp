@@ -85,8 +85,10 @@ class PresenceDriverTest {
     fun playbackStoppingInTheBackgroundDropsTheSpeakerAfter60Seconds() = test { h ->
         h.foreground.value = true
         h.isPlaying.value = true
+        h.serviceInForeground.value = true
         h.foreground.value = false
         advanceTimeBy(300_000)
+        assertEquals(0, h.pauses)
         h.isPlaying.value = false
         assertEquals(present, h.presence)
         advanceTimeBy(59_999)
@@ -181,7 +183,32 @@ class PresenceDriverTest {
         assertEquals(0, h.pauses)
         advanceTimeBy(2)
         assertEquals(1, h.pauses)
-        advanceTimeBy(10_000)
+        h.isPlaying.value = false
+        advanceTimeBy(60_000)
+        assertEquals(1, h.pauses)
+    }
+
+    @Test
+    fun aPauseThatDoesNotHelpIsTriedAgainForAMinute() = test { h ->
+        h.foreground.value = true
+        h.foreground.value = false
+        h.isPlaying.value = true
+        advanceTimeBy(7_001)
+        assertEquals(2, h.pauses)
+        advanceTimeBy(600_000)
+        assertEquals(12, h.pauses)
+    }
+
+    @Test
+    fun playbackThatLosesItsForegroundServiceInTheBackgroundIsPaused() = test { h ->
+        h.foreground.value = true
+        h.isPlaying.value = true
+        h.serviceInForeground.value = true
+        h.foreground.value = false
+        advanceTimeBy(300_000)
+        assertEquals(0, h.pauses)
+        h.serviceInForeground.value = false
+        advanceTimeBy(2_001)
         assertEquals(1, h.pauses)
     }
 

@@ -93,6 +93,7 @@ class FocusedItem(
 
     private var focusedItem: MediaItem? = null
     private var focusOwner: Any? = null
+    private var focusShowsQuality = false
     private var page: Page? = null
     private var playingHero: Hero? = null
     private var settling: Job? = null
@@ -105,9 +106,10 @@ class FocusedItem(
        kept, so the playlist is asked again, after a reconnect for instance. */
     private val playlistArt = mutableMapOf<String, MediaImage?>()
 
-    override fun focused(item: MediaItem, owner: Any) {
+    override fun focused(item: MediaItem, owner: Any, showsQuality: Boolean) {
         focusedItem = item
         focusOwner = owner
+        focusShowsQuality = showsQuality
         if (page == null) settle()
     }
 
@@ -221,7 +223,7 @@ class FocusedItem(
             delay(after)
             val open = page?.item
             val item = open ?: focusedItem
-            val hero = item?.let { heroOf(it) }
+            val hero = item?.let { heroOf(it, withQuality = open != null || !focusShowsQuality) }
             followsPlaying = hero == null && (followsPlaying || (open == null && (item == null || _target.value == null)))
             if (followsPlaying) show(playingHero) else hero?.let(::show)
             if (open != null && hero == null) _colours.value = null
@@ -245,12 +247,18 @@ class FocusedItem(
         }
     }
 
-    private suspend fun heroOf(item: MediaItem): Hero? {
+    private suspend fun heroOf(item: MediaItem, withQuality: Boolean): Hero? {
         val art = item.art ?: if (item.mediaType == MediaType.PLAYLIST) playlistFallback(item) else null
         art ?: return null
         val large = artUrl(art, ArtSize.S1024) ?: return null
         val small = artUrl(art, ArtSize.S80) ?: return null
-        return Hero(name = item.name, details = heroDetails(item), largeArt = large, smallArt = small, quality = quality(item))
+        return Hero(
+            name = item.name,
+            details = heroDetails(item),
+            largeArt = large,
+            smallArt = small,
+            quality = if (withQuality) quality(item) else null,
+        )
     }
 
     private suspend fun playlistFallback(playlist: MediaItem): MediaImage? {
@@ -272,16 +280,17 @@ private class Page(val uri: String, val item: MediaItem)
 
 /* Cards and track rows report focus here on the screens that follow it; elsewhere nothing is provided and they report nothing. */
 interface FocusReporter {
-    /* `owner` is the card or row itself: one item can stand in two shelves, and its data can change while it has focus. */
-    fun focused(item: MediaItem, owner: Any)
+    /* `owner` is the card or row itself: one item can stand in two shelves, and its data can change while it has focus.
+       `showsQuality` is for one that shows the item's quality itself, so the hero does not repeat it. */
+    fun focused(item: MediaItem, owner: Any, showsQuality: Boolean = false)
     fun unfocused(owner: Any)
 }
 
 val LocalFocusReporter = staticCompositionLocalOf<FocusReporter?> { null }
 
 @Composable
-fun Modifier.reportsFocus(item: MediaItem): Modifier {
+fun Modifier.reportsFocus(item: MediaItem, showsQuality: Boolean = false): Modifier {
     val reporter = LocalFocusReporter.current ?: return this
     val owner = remember { Any() }
-    return onFocusChanged { if (it.hasFocus) reporter.focused(item, owner) else reporter.unfocused(owner) }
+    return onFocusChanged { if (it.hasFocus) reporter.focused(item, owner, showsQuality) else reporter.unfocused(owner) }
 }

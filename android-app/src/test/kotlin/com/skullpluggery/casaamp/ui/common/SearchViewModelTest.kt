@@ -6,12 +6,15 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.library.SearchResults
+import com.skullpluggery.casaamp.core.library.SourceOption
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -48,6 +51,10 @@ class SearchViewModelTest {
     private var answer: suspend (String) -> SearchResults = { resultsFor(it) }
     private val session = MutableStateFlow<SessionState>(ready(1))
     private val recent = MutableStateFlow(emptyList<String>())
+    private val options = listOf(SourceOption("library", null), SourceOption("spotify", ProviderSource("Spotify", null), listOf("spotify--1")))
+    private val offered = MutableSharedFlow<List<SourceOption>>(replay = 1)
+    private val sources = mutableListOf<String?>()
+    private var storedSource: String? = null
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -56,10 +63,14 @@ class SearchViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.viewModel() = SearchViewModel(
-        search = { query ->
+        search = { query, source ->
             calls += query
+            sources += source?.key
             answer(query)
         },
+        sources = offered,
+        storedSource = storedSource,
+        storeSource = { storedSource = it },
         recentSearches = recent,
         remember = { recent.value = listOf(it) + recent.value },
         forgetAll = { recent.value = emptyList() },
@@ -304,6 +315,55 @@ class SearchViewModelTest {
         viewModel.clearRecent()
         runCurrent()
         assertEquals(emptyList(), viewModel.recent.value)
+    }
+
+    @Test
+    fun choosingASourceSearchesItAtOnce() = runTest(dispatcher) {
+        offered.emit(options)
+        val viewModel = viewModel()
+        type(viewModel, "lan")
+        advanceUntilIdle()
+
+        viewModel.showSource("spotify")
+        runCurrent()
+        assertEquals("spotify", storedSource)
+        assertEquals(options.last(), viewModel.source.value.current)
+        assertEquals(Loadable.Ready(SearchAnswer("lan", resultsFor("lan"), "spotify")), viewModel.results.value)
+        viewModel.showSource("spotify")
+        viewModel.showSource(null)
+        advanceUntilIdle()
+        assertEquals(listOf(null, "spotify", null), sources)
+        assertEquals(emptyList(), recent.value)
+    }
+
+    @Test
+    fun choosingASourceWithoutASearchOnlyStoresIt() = runTest(dispatcher) {
+        offered.emit(options)
+        val viewModel = viewModel()
+        viewModel.showSource("library")
+        advanceUntilIdle()
+        assertEquals("library", storedSource)
+        assertEquals(emptyList(), calls)
+        assertNull(viewModel.results.value)
+    }
+
+    @Test
+    fun aStoredSourceWaitsForTheSourcesAndMeansAllOnceItIsGone() = runTest(dispatcher) {
+        storedSource = "spotify"
+        val viewModel = viewModel()
+        type(viewModel, "lan")
+        advanceUntilIdle()
+        assertEquals(Loadable.Loading, viewModel.results.value)
+        assertEquals(emptyList(), calls)
+        offered.emit(options)
+        advanceUntilIdle()
+        assertEquals(listOf<String?>("spotify"), sources)
+
+        offered.emit(options.take(1))
+        viewModel.searchNow()
+        advanceUntilIdle()
+        assertEquals(listOf("spotify", null), sources)
+        assertEquals("spotify", storedSource)
     }
 
     @Test

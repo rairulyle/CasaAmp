@@ -8,7 +8,12 @@ import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.SearchResults
+import com.skullpluggery.casaamp.core.library.SourceChoice
+import com.skullpluggery.casaamp.core.library.SourceOption
+import com.skullpluggery.casaamp.core.library.sourceChoiceOf
 import com.skullpluggery.casaamp.core.prefs.AccountPreferences
+import com.skullpluggery.casaamp.core.providers.ProviderNames
+import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.newConnections
@@ -19,6 +24,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -27,20 +35,32 @@ import kotlinx.coroutines.launch
 private const val TYPING_PAUSE_MILLIS = 400L
 private const val MIN_QUERY_LENGTH = 2
 
-data class SearchAnswer(val query: String, val results: SearchResults)
+data class SearchAnswer(val query: String, val results: SearchResults, val sourceKey: String? = null)
 
 // `attempt` makes a retry of the same text a new value.
-private data class Wanted(val text: String, val attempt: Int, val typing: Boolean)
+private data class Wanted(val text: String, val sourceKey: String?, val attempt: Int, val typing: Boolean)
 
 class SearchViewModel(
-    private val search: suspend (String) -> SearchResults,
+    private val search: suspend (String, SourceOption?) -> SearchResults,
+    private val sources: Flow<List<SourceOption>>,
+    storedSource: String?,
+    private val storeSource: (String?) -> Unit,
     recentSearches: Flow<List<String>>,
     private val remember: (String) -> Unit,
     private val forgetAll: () -> Unit,
     sessionState: StateFlow<SessionState>,
 ) : ViewModel() {
-    constructor(library: LibraryRepository, preferences: AccountPreferences, session: MaSession, accountId: String = session.accountId) : this(
-        search = { library.search(it) },
+    constructor(
+        library: LibraryRepository,
+        providers: ProvidersRepository,
+        preferences: AccountPreferences,
+        session: MaSession,
+        accountId: String = session.accountId,
+    ) : this(
+        search = { query, source -> library.search(query, source) },
+        sources = providers.names.filter { it != ProviderNames.NONE }.map { it.searchSources() },
+        storedSource = preferences.of(accountId).searchSource,
+        storeSource = { source -> preferences.update(accountId) { it.copy(searchSource = source) } },
         recentSearches = preferences.choices(accountId).map { it.recentSearches },
         remember = { query -> preferences.update(accountId) { it.withSearch(query) } },
         forgetAll = { preferences.update(accountId) { it.copy(recentSearches = emptyList()) } },
@@ -48,6 +68,9 @@ class SearchViewModel(
     )
 
     val recent: StateFlow<List<String>> = recentSearches.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val sourceKey = MutableStateFlow(storedSource)
+    val source: StateFlow<SourceChoice> = combine(sources, sourceKey, ::sourceChoiceOf).stateIn(viewModelScope, SharingStarted.Eagerly, SourceChoice())
 
     val query = TextFieldState()
 
@@ -72,16 +95,17 @@ class SearchViewModel(
                     _shown.value = null
                     return@collectLatest
                 }
-                val known = _shown.value?.takeIf { wanted.typing && it.query == wanted.text }
+                val answered = _shown.value?.takeIf { it.query == wanted.text }
+                val known = answered?.takeIf { wanted.typing && it.sourceKey == wanted.sourceKey }
                 if (known != null) {
                     _results.value = Loadable.Ready(known)
                     return@collectLatest
                 }
                 /* What is shown stops being current at the first changed letter; the search itself waits for a pause. */
                 if (_results.value != null) _results.value = Loadable.Loading
-                if (wanted.typing) delay(TYPING_PAUSE_MILLIS)
+                if (wanted.typing && answered == null) delay(TYPING_PAUSE_MILLIS)
                 _results.value = Loadable.Loading
-                val answer = attempt { search(wanted.text) }?.let { SearchAnswer(wanted.text, it) }
+                val answer = attempt { search(wanted.text, sourceOf(wanted.sourceKey)) }?.let { SearchAnswer(wanted.text, it, wanted.sourceKey) }
                 answer?.let { _shown.value = it }
                 if (answer != null && !wanted.typing && !answer.results.isEmpty) remember(answer.query)
                 _results.value = answer?.let { Loadable.Ready(it) } ?: Loadable.Failed
@@ -109,8 +133,17 @@ class SearchViewModel(
 
     fun clearRecent() = forgetAll()
 
+    fun showSource(key: String?) {
+        if (key == source.value.current?.key) return
+        sourceKey.value = key
+        storeSource(key)
+        wanted.update { it?.copy(sourceKey = key, attempt = ++attempts) }
+    }
+
+    private suspend fun sourceOf(key: String?): SourceOption? = key?.let { sourceChoiceOf(sources.first(), it).current }
+
     private fun want(text: String, typing: Boolean) {
-        wanted.value = if (text.length < MIN_QUERY_LENGTH) null else Wanted(text, ++attempts, typing)
+        wanted.value = if (text.length < MIN_QUERY_LENGTH) null else Wanted(text, sourceKey.value, ++attempts, typing)
     }
 
     private fun typed() = query.text.toString().trim()

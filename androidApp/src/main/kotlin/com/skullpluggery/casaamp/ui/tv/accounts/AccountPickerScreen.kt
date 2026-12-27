@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -61,6 +65,7 @@ import com.skullpluggery.casaamp.ui.tv.connect.message
 private val avatarSize = 128.dp
 private val accountWidth = 176.dp
 private val messageHeight = 44.dp
+private val addIconSize = 48.dp
 
 /* `Account.baseUrl` is always a scheme and an authority. */
 private val Account.host get() = baseUrl.substringAfter("://")
@@ -98,6 +103,7 @@ fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onRe
                         .onFocusChanged { if (it.isFocused) rested = account.id },
                 )
             }
+            AddItem(onClick = onAdd, modifier = Modifier.focusProperties { down = removeFocus })
         }
         Box(
             modifier = Modifier.fillMaxWidth().heightIn(min = messageHeight).semantics { liveRegion = LiveRegionMode.Polite },
@@ -108,17 +114,14 @@ fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onRe
             }
         }
         if (target != null) {
-            Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.medium), horizontalAlignment = Alignment.CenterHorizontally) {
-                RemovePill(
-                    account = target,
-                    removing = target.id == ui.removing,
-                    onRemove = { onRemove(target.id) },
-                    modifier = Modifier
-                        .focusRequester(removeFocus)
-                        .focusProperties { up = avatars[target.id] ?: FocusRequester.Default },
-                )
-                CasaPill(text = stringResource(R.string.accounts_add), onClick = onAdd)
-            }
+            RemovePill(
+                account = target,
+                removing = target.id == ui.removing,
+                onRemove = { onRemove(target.id) },
+                modifier = Modifier
+                    .focusRequester(removeFocus)
+                    .focusProperties { up = avatars[target.id] ?: FocusRequester.Default },
+            )
         }
     }
 }
@@ -133,15 +136,25 @@ private fun failureText(failure: AccountsViewModel.Failure, accounts: List<Accou
     }
 }
 
+/* Stands after the accounts, as another one to choose. */
 @Composable
-private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    var focused by remember { mutableStateOf(false) }
-    val status = when {
-        switching -> stringResource(R.string.connect_signing_in)
-        !account.signedIn -> stringResource(R.string.accounts_signed_out)
-        else -> ""
+private fun AddItem(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.accounts_add)
+    CirclePick(label = label, description = label, onClick = onClick, modifier = modifier) {
+        Icon(imageVector = Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(addIconSize).align(Alignment.Center))
     }
-    val description = listOfNotNull(account.name, account.host.takeIf { showHost }, status.ifEmpty { null }).joinToString(", ")
+}
+
+@Composable
+private fun CirclePick(
+    label: String,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    below: @Composable () -> Unit = {},
+    content: @Composable BoxScope.() -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
     Column(modifier = Modifier.width(accountWidth), horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
             onClick = onClick,
@@ -153,18 +166,37 @@ private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean,
             colors = CasaFocus.colors(),
             border = CasaFocus.border(CircleShape, aroundPicture = true),
             scale = CasaFocus.avatarScale,
-        ) {
-            Avatar(account = account, initialStyle = CasaType.hero)
-        }
+            content = content,
+        )
         Line(
-            text = account.name,
+            text = label,
             style = CasaType.rowTitle,
             color = if (focused) CasaTheme.colors.text else CasaTheme.colors.textSecondary,
             modifier = Modifier.padding(top = CasaSpace.large),
         )
-        if (showHost) Line(text = account.host, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
-        // Always there, so the screen does not move when a status comes or goes.
-        Line(text = status, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
+        below()
+    }
+}
+
+@Composable
+private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val status = when {
+        switching -> stringResource(R.string.connect_signing_in)
+        !account.signedIn -> stringResource(R.string.accounts_signed_out)
+        else -> ""
+    }
+    CirclePick(
+        label = account.name,
+        description = listOfNotNull(account.name, account.host.takeIf { showHost }, status.ifEmpty { null }).joinToString(", "),
+        onClick = onClick,
+        modifier = modifier,
+        below = {
+            if (showHost) Line(text = account.host, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
+            // Always there, so the screen does not move when a status comes or goes.
+            Line(text = status, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
+        },
+    ) {
+        Avatar(account = account, initialStyle = CasaType.hero)
     }
 }
 

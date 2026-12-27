@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!isTelevision(packageManager)) drawBehindSystemBars()
+        if (!isTelevision(this)) drawBehindSystemBars()
         if (savedInstanceState == null) takeSearch(intent)
         setContent { CasaAmpRoot() }
         lifecycleScope.launch {

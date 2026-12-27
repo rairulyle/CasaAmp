@@ -82,12 +82,14 @@ fun artworkInView(top: NavKey?, colours: String?, playing: String?): String? =
    hero stays until then. An item without a picture, or whose picture fails, shows its name at once, in the playing
    track's colours. With no card under focus the hero is the playing track, or nothing. While no hero screen is on
    top no large image is loaded: `colours` follows the palette alone, and `shown` is kept only as long as it is still
-   the target, so coming back never shows an old hero. */
+   the target, so coming back never shows an old hero. The quality of an album that lists none comes from its tracks
+   and joins its hero late, which waits for nothing and moves nothing. */
 class FocusedItem(
     private val scope: CoroutineScope,
     private val artUrl: (MediaImage, ArtSize) -> String?,
     private val firstTrackArt: suspend (playlist: MediaItem) -> MediaImage?,
     private val quality: (MediaItem) -> QualityLine? = { null },
+    private val albumQuality: suspend (MediaItem) -> QualityLine? = { null },
 ) : FocusReporter {
     private val _target = MutableStateFlow<Hero?>(null)
     val target: StateFlow<Hero?> = _target.asStateFlow()
@@ -104,6 +106,7 @@ class FocusedItem(
     private var page: Page? = null
     private var playingHero: Hero? = null
     private var settling: Job? = null
+    private var lookingUpQuality: Job? = null
     private var followsPlaying = true
     private var imageLoaded: String? = null
     private var coloursLoaded: String? = null
@@ -131,6 +134,7 @@ class FocusedItem(
         if (_heroOnTop.value == onTop) return
         _heroOnTop.value = onTop
         if (!onTop) {
+            lookingUpQuality?.cancel()
             dropOldHero()
             advance()
             return
@@ -157,7 +161,7 @@ class FocusedItem(
 
     /* The top bar opened a screen and keeps focus, so there is no card to wait for: not the open page's item either. */
     fun openedFromBar() {
-        settling?.cancel()
+        stopSettling()
         focusedItem = null
         focusOwner = null
         page = null
@@ -197,7 +201,7 @@ class FocusedItem(
         if (coloured) return reveal(hero)
         waitingForColours = scope.launch {
             delay(COLOURS_WAIT)
-            reveal(hero)
+            _target.value?.let(::reveal)
         }
     }
 
@@ -215,7 +219,7 @@ class FocusedItem(
 
     /* After signing out nothing of the last session is shown or remembered. */
     fun forget() {
-        settling?.cancel()
+        stopSettling()
         waitingForColours?.cancel()
         focusedItem = null
         focusOwner = null
@@ -227,9 +231,14 @@ class FocusedItem(
         show(null)
     }
 
-    private fun settle(after: Duration = HERO_SETTLE) {
+    private fun stopSettling() {
         settling?.cancel()
-        settling = scope.launch {
+        lookingUpQuality?.cancel()
+    }
+
+    private fun settle(after: Duration = HERO_SETTLE) {
+        stopSettling()
+        val settled = scope.launch {
             delay(after)
             val open = page?.item
             val item = open ?: focusedItem
@@ -237,6 +246,20 @@ class FocusedItem(
             followsPlaying = item == null
             show(hero ?: playingHero)
         }
+        settling = settled
+        val item = focusedItem?.takeIf { page == null && _heroOnTop.value && !focusShowsQuality } ?: return
+        lookingUpQuality = scope.launch {
+            val found = albumQuality(item) ?: return@launch
+            settled.join()
+            addQuality(found)
+        }
+    }
+
+    private fun addQuality(quality: QualityLine) {
+        val hero = _target.value ?: return
+        val complete = hero.copy(quality = quality)
+        _target.value = complete
+        if (_shown.value == hero) _shown.value = complete
     }
 
     private fun show(hero: Hero?) {

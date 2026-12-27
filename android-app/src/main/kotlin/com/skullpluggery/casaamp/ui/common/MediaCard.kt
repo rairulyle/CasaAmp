@@ -39,6 +39,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
@@ -164,9 +166,13 @@ private fun CardName(name: String, color: Color, centred: Boolean, focused: Stat
 @Composable
 private fun CardQuality(item: MediaItem, focused: State<Boolean>) {
     val providers = LocalProviderNames.current
-    val quality = remember(item, providers) { listedQualityOf(item, providers) }
+    val albums = LocalAlbumQualities.current
+    val listed = remember(item, providers) { listedQualityOf(item, providers) }
+    val fromTracks by produceState<QualityLine?>(null, albums, item, focused.value) {
+        value = if (focused.value) albums?.of(item) else null
+    }
     Box(modifier = Modifier.padding(top = CasaSpace.small / 2).height(QualityBadgeHeight)) {
-        if (focused.value) quality?.let { FittedQualityMark(it, style = CasaType.caption) }
+        if (focused.value) (listed ?: fromTracks)?.let { FittedQualityMark(it, style = CasaType.caption) }
     }
 }
 

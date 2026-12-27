@@ -208,6 +208,7 @@ class AudioPathTest {
         listOf(CrossfadeMode.STANDARD_CROSSFADE, CrossfadeMode.SMART_CROSSFADE).forEach {
             assertVerdict(PathVerdict.EXCELLENT, path(stream(queue = UNTOUCHED.copy(crossfadeMode = it), bitPerfect = false)), Reason.Crossfade)
         }
+        assertVerdict(PathVerdict.EXCELLENT, path(stream(queue = UNTOUCHED.copy(crossfadeMode = CrossfadeMode.VOICE_OVER), bitPerfect = false)), Reason.VoiceOver)
         assertVerdict(PathVerdict.EXCELLENT, path(stream(), local(volume = 80)), Reason.InAppVolume(80))
         assertVerdict(PathVerdict.EXCELLENT, path(stream(), local(muted = true)), Reason.Muted)
     }

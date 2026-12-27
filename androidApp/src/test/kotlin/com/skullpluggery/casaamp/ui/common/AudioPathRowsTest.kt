@@ -170,6 +170,7 @@ class AudioPathRowsTest {
             NotBitPerfectReason.OutputReducedDepth(24, 16) to "Bit depth reduced 24-bit \u2192 16-bit by this device's output",
             NotBitPerfectReason.Normalisation to "Volume normalisation in Music Assistant",
             NotBitPerfectReason.Crossfade to "Crossfade in Music Assistant",
+            NotBitPerfectReason.VoiceOver to "Voice-over mixed in by Music Assistant",
             NotBitPerfectReason.InAppVolume(80) to "Volume at 80% on this device",
             NotBitPerfectReason.Muted to "Muted on this device",
             NotBitPerfectReason.ServerUnconfirmed to "Music Assistant doesn't report it as bit-perfect",

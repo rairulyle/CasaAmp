@@ -71,6 +71,7 @@ class AudioTextTest {
         assertEquals("Live loudness levelling", s.get(normalisationText(NormalizationMode.DYNAMIC)!!))
         assertNull(normalisationText(NormalizationMode.UNKNOWN))
         assertEquals("Smart crossfade", s.get(crossfadeText(CrossfadeMode.SMART_CROSSFADE)!!))
+        assertEquals("Voice-over", s.get(crossfadeText(CrossfadeMode.VOICE_OVER)!!))
         assertNull(crossfadeText(CrossfadeMode.UNKNOWN))
         assertEquals("Off in this group", s.get(dspStateText(DspState.DISABLED_BY_UNSUPPORTED_GROUP)!!))
         assertNull(dspStateText(DspState.UNKNOWN))

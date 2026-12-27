@@ -46,6 +46,7 @@ enum class MeasurementSource {
 enum class CrossfadeMode {
     @SerialName("smart_crossfade") SMART_CROSSFADE,
     @SerialName("standard_crossfade") STANDARD_CROSSFADE,
+    @SerialName("voice_over") VOICE_OVER,
     @SerialName("disabled") DISABLED,
     @SerialName("source") SOURCE,
     @SerialName("unknown") UNKNOWN,

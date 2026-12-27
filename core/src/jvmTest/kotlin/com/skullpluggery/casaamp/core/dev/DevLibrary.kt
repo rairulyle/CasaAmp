@@ -383,8 +383,17 @@ class DevLibrary(big: Boolean = false) {
     }
 
     /* `liked` leaves only those of these uris, `providers` those that come from one of these. */
-    fun libraryItems(kind: String, limit: Int, offset: Int, orderBy: String, albumArtistsOnly: Boolean, liked: Set<String>? = null, providers: List<String> = emptyList()): JsonArray =
-        JsonArray(ordered(kind, orderBy, albumArtistsOnly, liked, providers).drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
+    fun libraryItems(
+        kind: String,
+        limit: Int,
+        offset: Int,
+        orderBy: String,
+        albumArtistsOnly: Boolean,
+        liked: Set<String>? = null,
+        providers: List<String> = emptyList(),
+        seed: Int? = null,
+    ): JsonArray =
+        JsonArray(ordered(kind, orderBy, albumArtistsOnly, liked, providers, seed).drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
 
     /* As 2.11: where each letter begins in the same list, "#" for anything but a letter, and nothing for another order. */
     fun letterIndex(kind: String, sortField: String?, descending: Boolean, albumArtistsOnly: Boolean, liked: Set<String>? = null, providers: List<String> = emptyList()): JsonArray {
@@ -401,10 +410,11 @@ class DevLibrary(big: Boolean = false) {
         )
     }
 
-    private fun ordered(kind: String, orderBy: String, albumArtistsOnly: Boolean, liked: Set<String>?, providers: List<String>): List<LibraryItem> {
+    private fun ordered(kind: String, orderBy: String, albumArtistsOnly: Boolean, liked: Set<String>?, providers: List<String>, seed: Int? = null): List<LibraryItem> {
         val items = listed(kind, albumArtistsOnly).filter { liked == null || it.uri in liked }
             .filter { item -> providers.isEmpty() || mappingsOf(item).any { it.instance in providers } }
         return when (orderBy) {
+            "random" -> items.shuffled(seed?.let(::Random) ?: Random)
             "sort_name" -> items.sortedBy { it.sortName }
             "sort_name_desc" -> items.sortedByDescending { it.sortName }
             "name" -> items.sortedBy { it.name }

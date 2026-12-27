@@ -32,6 +32,7 @@ internal fun labelOf(section: SortSection, order: SortOrder): Int = when (order)
     SortOrder.RECENTLY_PLAYED -> R.string.sort_recently_played
     SortOrder.ARTIST -> R.string.sort_artist
     SortOrder.MOST_POPULAR -> R.string.sort_most_popular
+    SortOrder.RANDOM -> R.string.sort_random
 }
 
 /* A list's order: a chip naming the current one, which drops the choices under it. */

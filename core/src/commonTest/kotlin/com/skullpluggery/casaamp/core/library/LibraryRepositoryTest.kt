@@ -237,6 +237,15 @@ class LibraryRepositoryTest {
         assertEquals("track_artist_name", sent.single().second?.get("order_by")?.jsonPrimitive?.content)
     }
 
+    @Test fun aRandomListIsAskedForWithItsSeed() = runTest {
+        reply("music/albums/library_items", "[]")
+        repository().library(LibraryKind.ALBUMS, 96, 96, SortOrder.RANDOM, seed = 42)
+        assertEquals(
+            listOf("music/albums/library_items" to args { put("limit", 96); put("offset", 96); put("order_by", "random"); put("random_seed", 42) }),
+            sent.toList(),
+        )
+    }
+
     @Test fun theLetterIndexIsAskedForTheListThatShows() = runTest {
         server.helloJson = FakeMaServer.HELLO_2_11_1
         LibraryKind.entries.forEach { reply("music/${it.path}/letter_index", """[{"letter":"#","offset":0},{"letter":"A","offset":4}]""") }

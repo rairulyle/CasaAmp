@@ -58,8 +58,10 @@ private class FakeLibraryPages {
 
     val likedOnly = mutableListOf<Boolean>()
     val sources = mutableListOf<String?>()
+    val seeds = mutableListOf<Int?>()
 
-    suspend fun library(kind: LibraryKind, offset: Int, limit: Int, order: SortOrder, liked: Boolean, source: SourceOption?): Page<MediaItem> {
+    suspend fun library(kind: LibraryKind, offset: Int, limit: Int, order: SortOrder, liked: Boolean, source: SourceOption?, seed: Int?): Page<MediaItem> {
+        seeds += seed
         sources += source?.key
         calls += Triple(kind, offset, limit)
         orders += order
@@ -331,6 +333,37 @@ class LibraryViewModelTest {
         assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 0, PAGE), viewModel.tab.value)
         assertEquals(0, viewModel.tab.value.from)
         assertEquals(2, viewModel.tab.value.letters.size)
+    }
+
+    @Test
+    fun aRandomListKeepsItsSeedUntilItIsChosenOrOpenedAgain() = runTest(dispatcher) {
+        library.sizes[LibraryKind.ARTISTS] = 250
+        val viewModel = viewModel()
+        viewModel.sort(SortOrder.RANDOM)
+        runCurrent()
+        viewModel.loadMore()
+        runCurrent()
+        viewModel.sort(SortOrder.RANDOM)
+        runCurrent()
+        viewModel.select(LibraryKind.ALBUMS)
+        advanceTimeBy(TAB_REST)
+        viewModel.select(LibraryKind.ARTISTS)
+        advanceTimeBy(TAB_REST)
+
+        val seeds = library.seeds.filterNotNull()
+        assertEquals(4, seeds.size)
+        assertEquals(seeds[0], seeds[1])
+        assertEquals(3, seeds.distinct().size)
+        assertEquals(emptyList(), viewModel.tab.value.letters)
+    }
+
+    @Test
+    fun randomIsOfferedFrom211() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        assertFalse(SortOrder.RANDOM in viewModel.tab.value.orders)
+        session.value = SessionState.Ready(SERVER.copy(serverVersion = "2.11.0"), "demo", 2, "https://music.example.com")
+        runCurrent()
+        assertTrue(SortOrder.RANDOM in viewModel.tab.value.orders)
     }
 
     @Test

@@ -226,6 +226,7 @@ class DevServer(
                 albumArtistsOnly = args.bool("album_artists_only") ?: false,
                 liked = likedOnly(user, args),
                 providers = args.providers(),
+                seed = args["random_seed"]?.let { args.number("random_seed") },
             )
         }
     } + listOf("artists", "albums", "tracks").associate { kind ->

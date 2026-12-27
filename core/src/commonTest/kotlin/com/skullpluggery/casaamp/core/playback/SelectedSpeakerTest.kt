@@ -16,6 +16,7 @@ import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -35,6 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -596,6 +598,28 @@ class SelectedSpeakerTest {
         assertEquals(52.0, speaker.position(), 1e-6)
     }
 
+    @Test fun positionStaysFrozenUntilTheQueuesAreReadOnTheNewConnection() = runTest {
+        val stack = stack()
+        advanceTimeBy(2_000)
+        assertEquals(52.0, stack.speaker.position(), 1e-6)
+        server.on("player_queues/all") { Reply.Silent }
+        server.drop(); advanceTimeBy(5_000); runCurrent()
+        assertIs<SessionState.Ready>(stack.session.state.value)
+        assertEquals(52.0, stack.speaker.position(), 1e-6)
+        server.on("player_queues/all") { Reply.Ok(maJson.parseToJsonElement(queuesJson)) }
+        advanceTimeBy(35_000); runCurrent()
+        assertTrue(stack.speaker.position() > 80)
+    }
+
+    @Test fun aFrozenPositionBelongsToItsSpeaker() = runTest {
+        val speaker = speaker()
+        assertEquals(50.0, speaker.position(), 1e-6)
+        server.refuse = true
+        server.drop(); runCurrent()
+        speaker.select("kitchen"); runCurrent()
+        assertEquals(0.0, speaker.position(), 1e-6)
+    }
+
     @Test fun watchQueueLoadsUntilCurrentItemIsCovered() = runTest {
         queuesJson = "[$BIG_QUEUE]"
         itemsJson = ::bigQueueItems
@@ -1050,6 +1074,15 @@ class SelectedSpeakerTest {
         assertEquals(listOf("kitchen", "living", "patio"), speaker.speakers.value.map { it.playerId })
         assertNull(speaker.selected.value)
         assertTrue(speaker.waitingForOwn.value)
+    }
+
+    @Test fun aReconnectKeepsTheShownSpeakerWhileTheOwnPlayerIsAway() = runTest {
+        val speaker = stack(ownSettings()).speaker
+        advanceTimeBy(8_001); runCurrent()
+        val seen = mutableListOf<String?>()
+        backgroundScope.launch { speaker.selected.collect { seen += it?.playerId } }
+        server.drop(); advanceTimeBy(20_000); runCurrent()
+        assertEquals(listOf<String?>("living"), seen)
     }
 
     @Test fun anotherSpeakerCanBeChosenWhileWaitingForTheOwnPlayer() = runTest {

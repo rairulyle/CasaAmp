@@ -35,7 +35,8 @@ fun qualityLineOf(
     val delivered = output?.outputFormat
     val rating = output?.fidelity?.quality?.takeUnless { it == AudioQuality.UNKNOWN } ?: ratingOf(delivered ?: format)
     return QualityLine(
-        tier = tierOf(capForThisDevice(rating, local, format, delivered)),
+        /* The server counts the G.711 telephone codecs as lossless. */
+        tier = tierOf(capForThisDevice(rating, local, format, delivered)).takeIf { parts.lossless },
         format = when {
             delivered != null && parts.lossless && delivered.family == CodecFamily.LOSSY -> linePartsOf(delivered) ?: parts
             local != null -> reachingOutput(parts, local, format, delivered)

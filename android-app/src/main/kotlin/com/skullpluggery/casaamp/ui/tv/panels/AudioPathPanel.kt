@@ -4,7 +4,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,6 +95,7 @@ import com.skullpluggery.casaamp.ui.common.PathSheet
 import com.skullpluggery.casaamp.ui.common.PathStageRows
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.QualityClass
+import com.skullpluggery.casaamp.ui.common.ScrollOnlyAsNeeded
 import com.skullpluggery.casaamp.ui.common.pathSheetOf
 import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.shortNumber
@@ -139,6 +139,7 @@ private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, vis
     var focusInside by remember { mutableStateOf(false) }
     val heldWhenChanged = remember(sheet) { focusInside }
     LaunchedEffect(sheet) { if (visible && heldWhenChanged && !focusInside) first.tryRequestFocus() }
+    /* The rating stays in view while its changes are walked through. */
     val scrolling = with(LocalDensity.current) { remember(this) { ScrollOnlyAsNeeded(margin = fadeLength.toPx()) } }
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrolling) {
         Column(
@@ -169,16 +170,6 @@ private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, vis
                 LinkRow(settings, onFix)
             }
         }
-    }
-}
-
-/* The rating stays in view while its changes are walked through, where a TV list would move every focused row to one height. */
-@OptIn(ExperimentalFoundationApi::class)
-private class ScrollOnlyAsNeeded(private val margin: Float) : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-        val below = offset + size + margin - containerSize
-        val above = offset - margin
-        return if (above < 0) above else below.coerceIn(0f, above)
     }
 }
 

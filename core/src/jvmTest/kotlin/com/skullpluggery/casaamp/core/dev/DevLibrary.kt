@@ -183,6 +183,11 @@ private val spotifyOnlyReleases = listOf(
     ExtraRelease("Weather for Two", "single", 2021),
 )
 private const val TOP_TRACK_COUNT = 11
+
+/* The artist whose top tracks are ListenBrainz's, as Music Assistant 2.11 lists them when no provider of the artist
+   has any: library tracks, and one known only by its MusicBrainz id, on an album known only by its own. */
+private const val EXTERNAL_TOP_TRACK_ARTIST = "3"
+internal const val EXTERNAL = "external"
 private const val SPOTIFY_TOP_TRACK_AT = 2
 
 private const val SEED = 2026
@@ -223,6 +228,11 @@ class DevLibrary {
         extraAlbum(id, release, SPOTIFY, spotifyId = id)
     }
     internal val spotifyTracks: List<Track> = generateTracks(spotifyAlbums, Random(SEED + 200), idOf = { "sp-track-$it" })
+
+    private val externalTrack: Track = artist(EXTERNAL_TOP_TRACK_ARTIST).let { artist ->
+        val album = Album("musicbrainz_albumid:7c1e5a52-0000-4000-8000-000000000001", "Rooms Above the Ferry Office", artist, null, "album", formats.first(), null, EXTERNAL)
+        Track("musicbrainz_recordingid:7c1e5a52-0000-4000-8000-000000000002", "Last Boat to Velmora", artist, album, 1, 1, 31, null)
+    }
 
     internal val playlists: List<Playlist> = playlistSpecs.mapIndexed { i, (name, size) ->
         val id = "${i + 1}"
@@ -328,8 +338,12 @@ class DevLibrary {
     )
 
     /* What the server's top tracks of a library artist give: Spotify's ranking, each resolved to its library track
-       where there is one, so one track here is only on Spotify. Artists Spotify does not know have none. */
+       where there is one, so one track here is only on Spotify. Artists Spotify does not know have none, except the
+       one with ListenBrainz's ranking. */
     fun topTracks(itemId: String, provider: String = LIBRARY): JsonArray {
+        if (provider == LIBRARY && itemId == EXTERNAL_TOP_TRACK_ARTIST) {
+            return JsonArray((tracksBy(externalTrack.artist).take(3) + externalTrack).map { fullJson(it) })
+        }
         val artist = if (provider == LIBRARY) artist(itemId) else artists.firstOrNull { it.spotifyId == itemId }
         if (artist?.spotifyId == null) return JsonArray(emptyList())
         val ranked = tracksBy(artist).sortedBy { (it.itemId.toInt() * 7_919) % 1_009 }.take(TOP_TRACK_COUNT).toMutableList<Playable>()
@@ -378,6 +392,7 @@ class DevLibrary {
                 else -> throw DevError(2, "Item $uri not found")
             }
         }
+        if (uri == externalTrack.uri) return listOf(externalTrack)
         if (provider != LIBRARY) throw DevError(2, "Item $uri not found")
         return when (mediaType) {
             "artist" -> tracksBy(artist(itemId))

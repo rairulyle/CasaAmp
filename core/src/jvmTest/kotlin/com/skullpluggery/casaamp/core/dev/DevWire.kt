@@ -302,6 +302,7 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
 }
 
 private fun mappingsJson(item: LibraryItem): List<JsonObject> {
+    if (item.provider == EXTERNAL) return emptyList()
     val mappings = when (item) {
         is Track -> mappingsOf(item)
         is Album -> if (item.inLibrary) {

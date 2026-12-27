@@ -87,6 +87,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
@@ -719,6 +720,20 @@ class DevServerTest {
             assertTrue(flakyLibrary.rowItems(rows[0]).isNotEmpty())
             assertEquals(1, errorCodeOf { flakyLibrary.rowItems(rows[1]) })
             assertTrue(flakyLibrary.rowItems(rows[2]).isNotEmpty())
+        }
+    }
+
+    /* Arguments nested too deep to print overflow the stack: an Error, not an Exception. */
+    @Test
+    fun anErrorInsideTheServerIsAnsweredAndTheConnectionStays() = devTest {
+        val depth = 20_000
+        http.webSocket("ws://127.0.0.1:${server.boundPort}/ws") {
+            suspend fun codeOfReply() = incoming.receiveAsFlow().filterIsInstance<Frame.Text>()
+                .map { maJson.parseToJsonElement(it.readText()).jsonObject["error_code"] }.filterNotNull().first().jsonPrimitive.content
+            send(Frame.Text("""{"message_id":"1","command":"nested","args":${"""{"in":""".repeat(depth)}{}${"}".repeat(depth)}}"""))
+            assertEquals("999", codeOfReply())
+            send(Frame.Text("""{"message_id":"2","command":"nested"}"""))
+            assertEquals("12", codeOfReply())
         }
     }
 

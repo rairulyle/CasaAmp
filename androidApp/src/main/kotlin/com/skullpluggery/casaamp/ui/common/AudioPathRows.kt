@@ -22,7 +22,7 @@ data class PathStageRows(val heading: String, val facts: List<PathFactRow>, val 
 
 data class PathSheet(
     val verdict: String,
-    val source: String,
+    val source: String?,
     val summary: String?,
     val stages: List<PathStageRows>,
     val reasons: List<String>,
@@ -30,8 +30,8 @@ data class PathSheet(
 )
 
 fun pathSheetOf(path: AudioPath, s: Strings): PathSheet = PathSheet(
-    verdict = path.verdict?.let { s.get(verdictText(it)) } ?: DASH,
-    source = s.get(sourceText(if (path.verdict == null) AudioQuality.UNKNOWN else path.sourceQuality)),
+    verdict = path.verdict?.let { s.get(verdictText(it)) } ?: s.get(R.string.audio_rating_unknown),
+    source = path.verdict?.let { s.get(sourceText(path.sourceQuality)) },
     summary = s.get(R.string.audio_path_untouched).takeIf { path.verdict == PathVerdict.BIT_PERFECT },
     stages = path.stages.map { stageRows(it, s) },
     reasons = path.reasons.map { reasonText(it, s) },

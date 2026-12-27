@@ -69,10 +69,10 @@ class AudioPathRowsTest {
         assertNull(sheet.closing)
     }
 
-    @Test fun noChainShowsADashAndOnlyTheSource() {
+    @Test fun withoutAChainTheHeadingSaysSoAndOnlyTheSourceIsListed() {
         val sheet = sheet(stream(chain = false))
-        assertEquals("\u2014", sheet.verdict)
-        assertEquals("Not enough information", sheet.source)
+        assertEquals("Not enough information", sheet.verdict)
+        assertNull(sheet.source)
         assertNull(sheet.summary)
         assertEquals(emptyList(), sheet.reasons)
         assertEquals(listOf("Source"), sheet.stages.map { it.heading })

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.PowerManager
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
@@ -29,7 +30,7 @@ import org.koin.android.ext.android.inject
 
 private const val CHANNEL_ID = "playback"
 private const val NOTIFICATION_ID = 1
-private const val WIFI_LOCK_TAG = "CasaAmp:Playback"
+private const val LOCK_TAG = "CasaAmp:Playback"
 private const val NOT_IN_FOREGROUND = 0
 
 private val log = playbackLog("Service")
@@ -49,6 +50,9 @@ class PlaybackService : MediaSessionService() {
     private var stopWatch: Job? = null
     private var lastStartId = 0
     private var wifiLock: WifiManager.WifiLock? = null
+    private val wakeLock: PowerManager.WakeLock by lazy {
+        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, LOCK_TAG).apply { setReferenceCounted(false) }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -82,7 +86,7 @@ class PlaybackService : MediaSessionService() {
             .build()
         session = built
         addSession(built)
-        mainScope.launch { localSpeaker.isPlaying.collect(::holdWifi) }
+        mainScope.launch { localSpeaker.isPlaying.collect(::keepAwake) }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -114,7 +118,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         log.i { "service destroyed" }
         setInForeground(false)
-        holdWifi(false)
+        keepAwake(false)
         mainScope.cancel()
         session?.run {
             removeSession(this)
@@ -139,6 +143,15 @@ class PlaybackService : MediaSessionService() {
     private fun isInForeground(requested: Boolean): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) foregroundServiceType != NOT_IN_FOREGROUND else requested
 
+    /* Android keeps the processor awake for audio that is heard, not while this device is silent in its group. */
+    private fun keepAwake(hold: Boolean) {
+        holdWifi(hold)
+        when {
+            hold && !wakeLock.isHeld -> wakeLock.acquire()
+            !hold && wakeLock.isHeld -> wakeLock.release()
+        }
+    }
+
     private fun holdWifi(hold: Boolean) {
         val lock = wifiLock ?: if (hold) createWifiLock() else null
         when {
@@ -152,7 +165,7 @@ class PlaybackService : MediaSessionService() {
     @Suppress("DEPRECATION")
     private fun createWifiLock(): WifiManager.WifiLock? =
         ContextCompat.getSystemService(applicationContext, WifiManager::class.java)
-            ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, WIFI_LOCK_TAG)
+            ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, LOCK_TAG)
             ?.apply { setReferenceCounted(false) }
             ?.also { wifiLock = it }
 

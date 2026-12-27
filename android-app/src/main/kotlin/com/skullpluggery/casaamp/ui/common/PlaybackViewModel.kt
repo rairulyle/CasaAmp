@@ -212,8 +212,12 @@ class PlaybackViewModel(
         }
     }
 
-    fun toggleLike(item: MediaItem) = attempt(::libraryFailureMessage) {
-        when (val outcome = likes.toggle(item)) {
+    fun toggleLike(item: MediaItem) = rate { likes.toggle(item) }
+
+    fun toggleDislike(item: MediaItem) = rate { likes.toggleDislike(item) }
+
+    private fun rate(change: suspend () -> LikeOutcome) = attempt(::libraryFailureMessage) {
+        when (val outcome = change()) {
             LikeOutcome.Done -> Unit
             LikeOutcome.AddedToLibrary -> show(PlaybackMessage(R.string.playback_liked_and_added, MessageTone.Info))
             is LikeOutcome.WouldDislike -> show(PlaybackMessage(R.string.playback_would_dislike, MessageTone.Info, outcome.service))

@@ -33,14 +33,20 @@ val MediaItem.canBeLiked: Boolean
    the library's item, and which of those stands for an item of a service. */
 data class KnownLikes(
     internal val connection: Int? = null,
-    private val liked: Map<String, Boolean> = emptyMap(),
+    val canDislike: Boolean = false,
+    private val favorites: Map<String, Boolean?> = emptyMap(),
     private val libraryUris: Map<String, String> = emptyMap(),
 ) {
-    fun isLiked(item: MediaItem): Boolean = liked[libraryUris[item.uri] ?: item.uri] ?: item.favorite
+    fun isLiked(item: MediaItem): Boolean = favoriteOf(item) == true
 
-    internal fun knows(libraryUri: String) = libraryUri in liked
+    fun isDisliked(item: MediaItem): Boolean = canDislike && favoriteOf(item) == false
 
-    internal fun with(libraryUri: String, isLiked: Boolean) = copy(liked = liked + (libraryUri to isLiked))
+    private fun favoriteOf(item: MediaItem): Boolean? =
+        (libraryUris[item.uri] ?: item.uri).let { uri -> if (uri in favorites) favorites[uri] else item.favorite }
+
+    internal fun knows(libraryUri: String) = libraryUri in favorites
+
+    internal fun with(libraryUri: String, favorite: Boolean?) = copy(favorites = favorites + (libraryUri to favorite))
 
     internal fun standingFor(item: MediaItem, libraryUri: String) = copy(libraryUris = libraryUris + (item.uri to libraryUri))
 }
@@ -55,6 +61,9 @@ sealed interface LikeOutcome {
     data class WouldDislike(val service: String) : LikeOutcome
 }
 
+/* `favorite` true is a like and false a dislike, to be set or, not `on`, taken back. */
+private data class Wish(val favorite: Boolean, val on: Boolean)
+
 private class Service(val name: String, val rates: Set<MediaType>)
 
 /* Before 2.11 the server passes a like that is taken back on as `set_favorite(False)`, which these two of its providers
@@ -66,52 +75,71 @@ private val dislikesInstead = mapOf(
 )
 
 /* Likes are Music Assistant's favourites: each user's own from 2.11, one set for the whole server before. Liking an item
-   puts it in the library and tells the service it comes from; taking the like back leaves it in the library. */
+   puts it in the library and tells the service it comes from; taking the like back leaves it in the library. A dislike,
+   from 2.11, does not put it there. */
 class Likes(private val client: MaClient, session: MaSession, scope: CoroutineScope) {
-    private val _known = MutableStateFlow(KnownLikes())
+    private val _known = MutableStateFlow(nothingKnown())
     val known: StateFlow<KnownLikes> = _known.asStateFlow()
 
     /* What the last press on an item asked for, until it is so. */
-    private val wanted = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    private val wanted = MutableStateFlow<Map<String, Wish>>(emptyMap())
     private val changing = MutableStateFlow<Map<String, Mutex>>(emptyMap())
 
     init {
         scope.launch { client.events.collect(::apply) }
-        scope.launch { accountEnds(session.state, session.accounts).collect { _known.value = KnownLikes() } }
+        scope.launch { accountEnds(session.state, session.accounts).collect { _known.value = nothingKnown() } }
         /* A change made while there was no connection was never heard of. */
         scope.launch { session.state.newConnections().collect { learn { this } } }
     }
 
+    private fun nothingKnown() =
+        KnownLikes((client.state.value as? ConnectionState.Connected)?.seq, canDislike = client.serverHas(VERSION_2_11))
+
     private fun learn(what: KnownLikes.() -> KnownLikes) {
-        val connection = (client.state.value as? ConnectionState.Connected)?.seq
-        _known.update { (if (it.connection == connection) it else KnownLikes(connection)).what() }
+        val fresh = nothingKnown()
+        _known.update { (if (it.connection == fresh.connection) it else fresh).what() }
+    }
+
+    suspend fun toggle(item: MediaItem): LikeOutcome = change(item) { before -> Wish(true, on = before != Wish(true, on = true)) }
+
+    /** Only for a server whose `KnownLikes.canDislike`. */
+    suspend fun toggleDislike(item: MediaItem): LikeOutcome = change(item) { before -> Wish(false, on = before != Wish(false, on = true)) }
+
+    private fun shownOn(item: MediaItem): Wish? = when {
+        known.value.isLiked(item) -> Wish(true, on = true)
+        known.value.isDisliked(item) -> Wish(false, on = true)
+        else -> null
     }
 
     /* The server runs commands at the same time, so a press waits for the one before it on the same item, and only the
        last one's wish is then carried out. */
-    suspend fun toggle(item: MediaItem): LikeOutcome {
+    private suspend fun change(item: MediaItem, next: (before: Wish?) -> Wish): LikeOutcome {
         val uri = item.uri
-        wanted.update { it + (uri to !(it[uri] ?: known.value.isLiked(item))) }
+        wanted.update { it + (uri to next(it[uri] ?: shownOn(item))) }
         return changing.updateAndGet { if (uri in it) it else it + (uri to Mutex()) }.getValue(uri).withLock {
-            val like = wanted.value[uri] ?: return@withLock LikeOutcome.Done
+            val wish = wanted.value[uri] ?: return@withLock LikeOutcome.Done
             try {
-                set(item, like)
+                carryOut(item, wish)
             } finally {
-                wanted.update { if (it[uri] == like) it - uri else it }
+                wanted.update { if (it[uri] == wish) it - uri else it }
             }
         }
     }
 
-    private suspend fun set(item: MediaItem, like: Boolean): LikeOutcome {
+    private suspend fun carryOut(item: MediaItem, wish: Wish): LikeOutcome {
         val stored = client.libraryItemOf(item)
         val isNew = stored == null && item.provider != LIBRARY
         val outcome = when {
-            (stored?.favorite ?: false) == like -> LikeOutcome.Done
-            like -> {
+            (stored?.favorite == wish.favorite) == wish.on -> LikeOutcome.Done
+            !wish.on -> takeBack(checkNotNull(stored))
+            wish.favorite -> {
                 sendLike(item)
                 if (isNew) LikeOutcome.AddedToLibrary else LikeOutcome.Done
             }
-            else -> takeBack(checkNotNull(stored))
+            else -> {
+                setFavorite(item, JsonPrimitive(false))
+                LikeOutcome.Done
+            }
         }
         refresh(item)
         return outcome
@@ -156,7 +184,7 @@ class Likes(private val client: MaClient, session: MaSession, scope: CoroutineSc
     suspend fun refresh(item: MediaItem) {
         if (!item.canBeLiked) return
         val found = attempt { listOf(client.libraryItemOf(item)) } ?: return
-        learn { found.single()?.let { with(it.uri, it.favorite).standingFor(item, it.uri) } ?: with(item.uri, false) }
+        learn { found.single()?.let { with(it.uri, it.favorite).standingFor(item, it.uri) } ?: with(item.uri, null) }
     }
 
     /* From 2.11 a changed item no longer says who likes it. Before, every change to an item sends it whole, a library
@@ -164,11 +192,11 @@ class Likes(private val client: MaClient, session: MaSession, scope: CoroutineSc
     private fun apply(event: Incoming.Event) {
         val data = event.data as? JsonObject ?: return
         val uri = (data["uri"] as? JsonPrimitive)?.contentOrNull ?: return
-        val isLiked = (data["favorite"] as? JsonPrimitive)?.booleanOrNull == true
+        val favorite = (data["favorite"] as? JsonPrimitive)?.booleanOrNull
         when (event.event) {
-            "favorite_updated" -> learn { with(uri, isLiked) }
+            "favorite_updated" -> learn { with(uri, favorite) }
             "media_item_updated" ->
-                if (!client.serverHas(VERSION_2_11)) learn { if (isLiked || knows(uri)) with(uri, isLiked) else this }
+                if (!client.serverHas(VERSION_2_11)) learn { if (favorite == true || knows(uri)) with(uri, favorite) else this }
         }
     }
 }

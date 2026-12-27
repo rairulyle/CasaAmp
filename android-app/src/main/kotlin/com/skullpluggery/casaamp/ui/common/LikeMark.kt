@@ -2,8 +2,10 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.HeartBroken
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.HeartBroken
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -26,3 +28,13 @@ fun likeIcon(liked: Boolean): ImageVector = if (liked) Icons.Rounded.Favorite el
 
 @StringRes
 fun likeLabel(liked: Boolean): Int = if (liked) R.string.action_liked else R.string.action_like
+
+fun dislikeIcon(disliked: Boolean): ImageVector = if (disliked) Icons.Rounded.HeartBroken else Icons.Outlined.HeartBroken
+
+/* How a like button that stands alone looks: with no button for the dislike beside it, it shows that one too. */
+class LikeMark(val icon: ImageVector, @StringRes val label: Int, val liked: Boolean)
+
+fun KnownLikes.markOf(item: MediaItem): LikeMark {
+    val liked = isLiked(item)
+    return if (isDisliked(item)) LikeMark(dislikeIcon(true), R.string.action_disliked, liked) else LikeMark(likeIcon(liked), likeLabel(liked), liked)
+}

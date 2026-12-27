@@ -699,6 +699,7 @@ private fun NowPlayingRoute(
             cycleRepeat = { playback.act { cycleRepeat() } },
             cycleSleepTimer = { playback.act { cycleSleepTimer() } },
             openPage = { openOrPlay(it, playback, onNavigate) },
+            browse = { onNavigate(Destination.Home) },
         )
     }
     val position = remember(playback) { playback::position }

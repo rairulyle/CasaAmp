@@ -47,8 +47,8 @@ private val audioPlayerTypes = setOf("", "player", "multi_channel", "stereo_pair
 private fun isListed(player: Player, ownId: String?) =
     player.enabled && player.type in audioPlayerTypes && (player.playerId == ownId || !player.hideInUi)
 
-/* On a cold start this TV's own player takes a few seconds to connect and be listed; until then, or
-   until the local speaker gives up, the default is not another room. */
+/* On a cold start this device's own player takes a few seconds to connect and be listed; until then, or
+   until the local speaker gives up, the selection does not move to another room. */
 private val ownPlayerWait = 8.seconds
 
 private val queueWait = 5.seconds
@@ -56,13 +56,30 @@ private val queueWait = 5.seconds
 /* Music Assistant's QueueEmpty. */
 private const val QUEUE_EMPTY = 8
 
-private data class PickInputs(val listed: List<Player>, val chosenId: String?, val ownId: String?, val waitForOwn: Boolean)
+private data class PickInputs(
+    val listed: List<Player>,
+    val chosenId: String?,
+    val ownId: String?,
+    val starting: Boolean,
+    val ownUnusable: Boolean,
+)
 
-private fun pick(inputs: PickInputs, previousId: String?): Player? = with(inputs) {
-    listed.firstOrNull { it.playerId == chosenId }
-        ?: listed.firstOrNull { it.playerId == ownId && it.available }
-        ?: listed.firstOrNull { it.playerId == previousId }
-        ?: fallback(listed).takeUnless { waitForOwn }
+private data class Pick(val player: Player? = null, val ownWasAvailable: Boolean = false, val waitingForOwn: Boolean = false)
+
+/* Falling back to the previous pick before re-running the defaults keeps a fallback speaker steady while the
+   chosen one is gone, instead of hopping to whichever speaker plays next. From 2.11 the server removes this
+   device's own player while it is disconnected with an empty queue, for as long as the app is in the background:
+   once it has been available, only the local speaker giving up ends the wait for it. */
+private fun pick(previous: Pick, inputs: PickInputs): Pick = with(inputs) {
+    val own = listed.firstOrNull { it.playerId == ownId && it.available }
+    val ownWasAvailable = previous.ownWasAvailable || own != null
+    val waiting = ownId != null && own == null && !ownUnusable &&
+        (chosenId == null || chosenId == ownId) && (starting || ownWasAvailable)
+    val player = listed.firstOrNull { it.playerId == chosenId }
+        ?: own
+        ?: listed.firstOrNull { it.playerId == previous.player?.playerId }
+        ?: fallback(listed).takeUnless { waiting }
+    Pick(player, ownWasAvailable, waiting)
 }
 
 private fun fallback(listed: List<Player>): Player? =
@@ -116,16 +133,15 @@ class SelectedSpeaker(
             }
         }
 
-    val waitingForOwn: StateFlow<Boolean> =
-        combine(readyGrace, chosenId, ownPlayerId, ownSpeakerGaveUp, speakers) { grace, chosen, ownId, gaveUp, listed ->
-            grace && chosen == null && ownId != null && !gaveUp && listed.none { it.playerId == ownId && it.available }
-        }.stateIn(scope, SharingStarted.Eagerly, false)
+    private val ownUnusable: Flow<Boolean> = combine(ownSpeakerGaveUp, ownDisabled) { gaveUp, disabled -> gaveUp || disabled }
 
-    /* Falling back to the previous pick before re-running the defaults keeps a fallback speaker
-       steady while the chosen one is gone, instead of hopping to whichever speaker plays next. */
-    val selected: StateFlow<Player?> = combine(speakers, chosenId, ownPlayerId, waitingForOwn, ::PickInputs)
-        .runningFold(null as Player?) { previous, inputs -> pick(inputs, previous?.playerId) }
-        .stateIn(scope, SharingStarted.Eagerly, null)
+    private val picked: StateFlow<Pick> = combine(speakers, chosenId, ownPlayerId, readyGrace, ownUnusable, ::PickInputs)
+        .runningFold(Pick(), ::pick)
+        .stateIn(scope, SharingStarted.Eagerly, Pick())
+
+    val waitingForOwn: StateFlow<Boolean> = picked.map { it.waitingForOwn }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    val selected: StateFlow<Player?> = picked.map { it.player }.stateIn(scope, SharingStarted.Eagerly, null)
 
     val isOwnSelected: StateFlow<Boolean> = combine(selected, ownPlayerId) { player, ownId ->
         player != null && player.playerId == ownId

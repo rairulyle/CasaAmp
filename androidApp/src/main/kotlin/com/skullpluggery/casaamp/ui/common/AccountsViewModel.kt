@@ -45,7 +45,9 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
 
     /* The account whose session ended for Add account, to go back to when nothing was added. */
     private var leftForAdding: String? = null
-    private var returnsToPicker = false
+
+    /* The account whose session, when it starts again, goes on where it was left: on the picker, over Settings. */
+    private var backOnPickerWith: String? = null
 
     init {
         viewModelScope.launch { session.accounts.filter { it.isEmpty() }.collect { _signingIn.value = true } }
@@ -53,30 +55,31 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
             session.state.filter { it is SessionState.Ready }.collect {
                 _signingIn.value = false
                 leftForAdding = null
-                progress.update { it.copy(failure = null) }
             }
         }
     }
 
     fun pick(accountId: String, onInUse: () -> Unit) {
         val account = ui.value.accounts.firstOrNull { it.id == accountId }
-        returnsToPicker = false
         when {
             account == null || ui.value.busy -> Unit
             account.active && session.state.value !is SessionState.SignedOut -> onInUse()
             !account.signedIn -> signIn(accountId)
-            else -> switchTo(accountId)
+            else -> switchTo(accountId, leaving = accountInUse())
         }
     }
 
     fun add() {
         if (ui.value.busy) return
-        leftForAdding = ui.value.accounts.firstOrNull { it.active }?.id.takeIf { session.state.value !is SessionState.SignedOut }
+        leftForAdding = accountInUse()
         signIn(accountId = null)
     }
 
+    private fun accountInUse(): String? = session.accountId.takeIf { session.state.value !is SessionState.SignedOut }
+
     /** The picker opened from Settings was closed: the next visit starts afresh, on the account in use. */
     fun closed() {
+        backOnPickerWith = null
         progress.update { it.copy(failure = null) }
     }
 
@@ -84,12 +87,11 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
         _signingIn.value = false
         val account = leftForAdding ?: return
         leftForAdding = null
-        returnsToPicker = true
-        switchTo(account)
+        switchTo(account, leaving = account)
     }
 
-    /* Whether the session that starts now goes on where Add account ended the last one: on the picker, over Settings. */
-    fun takeReturnToPicker(): Boolean = returnsToPicker.also { returnsToPicker = false }
+    /* Whether the session that starts now is of the account that was left for Add account or for a switch that failed. */
+    fun takeReturnToPicker(): Boolean = (backOnPickerWith != null && backOnPickerWith == session.accountId).also { backOnPickerWith = null }
 
     fun remove(accountId: String) {
         if (ui.value.busy) return
@@ -103,7 +105,8 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
         }
     }
 
-    private fun switchTo(accountId: String) {
+    private fun switchTo(accountId: String, leaving: String?) {
+        backOnPickerWith = leaving
         progress.value = Ui(switchingTo = accountId)
         viewModelScope.launch {
             val result = session.use(accountId)
@@ -112,6 +115,7 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
     }
 
     private fun signIn(accountId: String?) {
+        backOnPickerWith = null
         progress.value = Ui()
         adding = accountId == null
         viewModelScope.launch {

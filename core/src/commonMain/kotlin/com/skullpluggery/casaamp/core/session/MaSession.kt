@@ -266,17 +266,37 @@ class MaSession(
     }
 
     /* Switches to a stored account. The session before it ends without revoking its token, and state passes through
-       signed out, so everything that forgets on a sign-out forgets on a switch. */
+       signed out, so everything that forgets on a sign-out forgets on a switch. When the switch fails or is cancelled,
+       the account it left is signed in to again before this returns; if that fails too, nobody is signed in. */
     suspend fun use(accountId: String): SignInResult {
         if (!busy.tryLock()) return SignInResult.Failed(SignInError.BUSY)
+        var left: StoredSession? = null
         try {
             val session = lock.withLock {
                 if (current.value?.id == accountId) return SignInResult.Success
                 store.load().find(accountId)?.takeIf { it.token != null }
             }
             val address = session?.let { ServerAddress.parse(it.baseUrl) } ?: return SignInResult.Failed(SignInError.FAILED)
-            lock.withLock { endSession(session.prefill) }
-            return signInTo(address) { connected -> resume(connected, session) }
+            lock.withLock {
+                left = current.value
+                endSession(session.prefill)
+            }
+            return signInTo(address) { connected -> resume(connected, session) }.also { if (it == SignInResult.Success) left = null }
+        } finally {
+            when (val account = left) {
+                null -> busy.unlock()
+                // On the session's own scope, so a caller that is gone does not leave it signed out.
+                else -> scope.launch { returnTo(account) }.join()
+            }
+        }
+    }
+
+    /* Called with `busy` held, which it frees. */
+    private suspend fun returnTo(left: StoredSession) {
+        try {
+            val session = lock.withLock { store.load().find(left.id) }?.takeIf { it.token != null } ?: return
+            val address = ServerAddress.parse(session.baseUrl) ?: return
+            signInTo(address) { connected -> resume(connected, session) }
         } finally {
             busy.unlock()
         }

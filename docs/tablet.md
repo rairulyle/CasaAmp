@@ -63,6 +63,7 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | the volume bar | drags the level up or down from where it is; touching the bar changes nothing. It goes up by at most 5 at a time, about 7 times a second, and by 15 in one drag; down it follows the finger. A quick swipe to the right closes the panel and leaves the level alone. The group's bar only shows: its level has the two buttons |
 | the progress bar | drags the place, or goes to the place touched |
 | the compact player | opens now playing; its play button plays and pauses |
+| a line of synced lyrics | goes to that line in the song; touching the lyrics also shows the control for their timing for 5 seconds |
 | now playing | shows or hides the side buttons. They make way only for lyrics while music plays, after 5 seconds; the progress bar and the transport always stay. Pulled down, it closes |
 | a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
 | Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds |

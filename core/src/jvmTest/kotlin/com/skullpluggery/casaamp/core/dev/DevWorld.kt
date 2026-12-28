@@ -72,8 +72,9 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
     var autoplay = false
     val current: Item? get() = currentIndex?.let(items::getOrNull)
 
-    /* As 2.11: repeat only masks the choice. */
-    val autoplays: Boolean get() = autoplay && repeat == "off"
+    /* In 2.11 repeat masks the choice. */
+    fun autoplays(is210: Boolean) = autoplay && (is210 || repeat == "off")
+
     private val speed: Double get() = current?.speed ?: 1.0
 
     fun position(at: Double) = if (state == State.PLAYING) elapsed + (at - lastUpdated) * speed else elapsed
@@ -90,6 +91,7 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
 class DevWorld(
     bigQueue: Boolean = false,
     bigLibrary: Boolean = false,
+    private val is210: Boolean = true,
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
     private val emit: (JsonObject) -> Unit = {},
 ) {
@@ -250,7 +252,7 @@ class DevWorld(
         val processing = processingOf(queue)
         JsonArray(
             queue.items.withIndex().drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0))
-                .map { (index, item) -> itemJson(queue.queueId, item, index, playing.takeIf { index == queue.currentIndex }, processing) },
+                .map { (index, item) -> itemJson(queue.queueId, item, index, playing.takeIf { index == queue.currentIndex }, processing, is210) },
         )
     }
 
@@ -301,7 +303,8 @@ class DevWorld(
        joined stays on it and then stops its leader. `mode` is from 2.11. */
     fun sleepTimerSet(playerId: String, seconds: Int?, mode: String?): JsonElement = synchronized(lock) {
         val player = speakers.getValue(usable(playerId).activeSource)
-        val atEnd = mode == "end_of_item"
+        val atEnd = mode == "end_of_item" && !is210
+        if (is210 && seconds == null) throw DevError(999, "`seconds` is required.")
         val queue = queues.getValue(player.playerId)
         if (atEnd && (queue.state == State.IDLE || queue.current?.media?.duration == null)) throw DevError(3, "Sleep timer mode $mode needs a playing item with a known duration")
         if (!atEnd && (seconds == null || seconds <= 0)) throw DevError(3, "Sleep timer duration must be greater than zero seconds")
@@ -406,14 +409,14 @@ class DevWorld(
         queueUpdated(queue)
     }
 
-    /* As 2.11: refused while the queue repeats, and turning it off takes out what it added that is still to play. */
+    /* From 2.11 refused while the queue repeats, and turning it off takes out what it added that is still to play. */
     fun queueAutoplay(queueId: String, enabled: Boolean) = synchronized(lock) {
         val queue = controllable(queueId)
-        if (enabled && queue.repeat != "off") throw DevError(12, "Cannot enable autoplay while repeat is on")
+        if (!is210 && enabled && queue.repeat != "off") throw DevError(12, "Cannot enable autoplay while repeat is on")
         queue.autoplay = enabled
         if (enabled) {
             fillAutoplay(queue)
-        } else {
+        } else if (!is210) {
             val upcoming = queue.items.drop((queue.currentIndex ?: -1) + 1).filter { it.addedByAutoplay }.toSet()
             if (queue.items.removeAll(upcoming)) queueItemsUpdated(queue)
         }
@@ -422,7 +425,7 @@ class DevWorld(
 
     private fun fillAutoplay(queue: Queue) {
         val index = queue.currentIndex ?: return
-        if (!queue.autoplays || queue.dynamic || queue.items.last().media is Radio || queue.items.size - index >= RUNNING_LOW) return
+        if (!queue.autoplays(is210) || queue.dynamic || queue.items.last().media is Radio || queue.items.size - index >= RUNNING_LOW) return
         queue.items += library.tracks.shuffled(Random(queue.items.size)).take(AUTOPLAY_BATCH).map { newItem(it).apply { addedByAutoplay = true } }
         queueItemsUpdated(queue)
     }
@@ -487,7 +490,7 @@ class DevWorld(
     fun queueDeleteItem(queueId: String, itemIdOrIndex: JsonPrimitive) = synchronized(lock) {
         val queue = controllable(queueId)
         val index = indexOf(queue, itemIdOrIndex) ?: return@synchronized
-        if (index <= (queue.currentIndex ?: -1)) throw DevError(12, "An item that was already played or is playing can not be removed")
+        if (index <= (queue.currentIndex ?: -1)) if (is210) return@synchronized else throw DevError(12, "An item that was already played or is playing can not be removed")
         queue.items.removeAt(index)
         queueItemsUpdated(queue)
     }
@@ -505,7 +508,7 @@ class DevWorld(
         val source = controllable(sourceQueueId)
         val target = controllable(targetQueueId)
         if (source === target) return@synchronized
-        if (source.items.isEmpty()) throw DevError(8, "Queue is empty")
+        if (!is210 && source.items.isEmpty()) throw DevError(8, "Queue is empty")
         val playing = autoPlay ?: (source.state == State.PLAYING)
         val at = now()
         target.items.clear()
@@ -760,9 +763,9 @@ class DevWorld(
 
     private fun playerUpdated(player: Speaker) = event("player_updated", player.playerId, playerJson(player))
 
-    private fun playerJson(player: Speaker) = playerJson(player, queues.getValue(player.activeSource), groupVolume(player), canGroupWith(player))
+    private fun playerJson(player: Speaker) = playerJson(player, queues.getValue(player.activeSource), groupVolume(player), canGroupWith(player), is210)
 
-    private fun queueJson(queue: Queue) = queueJson(queue, speakers.getValue(queue.queueId), processingOf(queue))
+    private fun queueJson(queue: Queue) = queueJson(queue, speakers.getValue(queue.queueId), processingOf(queue), is210)
 
     private fun processingOf(queue: Queue) = Processing(
         normalisation = queue.normalisation,

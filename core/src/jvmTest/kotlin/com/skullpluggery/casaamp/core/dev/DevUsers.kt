@@ -29,15 +29,17 @@ private const val GUEST_ROLE = "guest"
 private const val USER_ROLE = "user"
 private const val ADMIN_ROLE = "admin"
 
+private val readScopes = listOf("config.players.read", "library.read", "players.read", "providers.read", "queues.read")
+private val controlScopes = listOf("players.control", "queues.control")
+
 /* As far as the commands here ask for them. From 2.11 the server's guest role reads players and queues but controls neither. */
-private val guestScopes = listOf("config.players.read", "library.read", "players.read", "providers.read", "queues.read")
-private val roleScopes = mapOf(
+private fun roleScopes(is210: Boolean) = mapOf(
     ADMIN_ROLE to listOf("*"),
-    USER_ROLE to guestScopes + listOf("library.write", "players.control", "queues.control"),
-    GUEST_ROLE to guestScopes,
+    USER_ROLE to readScopes + controlScopes + "library.write",
+    GUEST_ROLE to if (is210) readScopes + controlScopes else readScopes,
 )
 
-internal val roleScopesJson = JsonObject(roleScopes.mapValues { (_, scopes) -> JsonArray(scopes.map(::JsonPrimitive)) })
+internal fun roleScopesJson(is210: Boolean) = JsonObject(roleScopes(is210).mapValues { (_, scopes) -> JsonArray(scopes.map(::JsonPrimitive)) })
 
 /* `players` is the server's `player_filter`: the speakers the user may see, empty for all. */
 internal class DevUser(
@@ -58,7 +60,7 @@ internal class DevUser(
 
     fun owns(token: String, prefix: String) = token.startsWith(prefix + tokenMark)
 
-    fun mayRun(command: String): Boolean {
+    fun mayRun(command: String, is210: Boolean): Boolean {
         val scope = when {
             command in playerReads -> return true
             command in playerSettings -> "config.players.write"
@@ -67,7 +69,7 @@ internal class DevUser(
             command.startsWith("player_queues/") -> "queues.control"
             else -> return true
         }
-        return roleScopes.getValue(role).any { it == scope || it == "*" }
+        return roleScopes(is210).getValue(role).any { it == scope || it == "*" }
     }
 
     fun sees(playerId: String?) = players.isEmpty() || playerId in players

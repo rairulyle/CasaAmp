@@ -4,10 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,23 +31,37 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.QualityBadge
 import com.skullpluggery.casaamp.theme.QualityIcon
+import kotlinx.coroutines.flow.map
 
 /* The server's provider names, read once per connection, for the quality shown in lists and the hero. */
 val LocalProviderNames = compositionLocalOf { ProviderNames.NONE }
 
 val LocalItemQualities = staticCompositionLocalOf<ItemQualities?> { null }
 
-/* What the item lists, and under focus the better quality found for it, once it is. */
+/* What the item lists, and under focus the better quality found for it: at once when it was looked up before, else late. */
 @Composable
 fun qualityUnderFocus(item: MediaItem?, focused: Boolean): QualityLine? {
     val providers = LocalProviderNames.current
     val qualities = LocalItemQualities.current
     val listed = remember(item, providers) { item?.let { listedQualityOf(it, providers) } }
+    val known = remember(item, qualities, focused) { item?.takeIf { focused }?.let { qualities?.known(it) } }
     val found by produceState<QualityLine?>(null, qualities, item, focused) {
         value = null
         if (focused && item != null) value = qualities?.of(item)
     }
-    return found ?: listed
+    return found ?: known ?: listed
+}
+
+/* Looks up the qualities of the tracks near the view before one of them takes focus. `keyOf` gives the list's key for
+   the item at a place. */
+@Composable
+fun QualitiesNearView(items: List<MediaItem?>, keyOf: (Int) -> Any, visibleKeys: () -> List<Any>) {
+    val qualities = LocalItemQualities.current ?: return
+    LaunchedEffect(qualities, items) {
+        val places = items.indices.associateBy(keyOf)
+        val inView = snapshotFlow { visibleKeys().mapNotNull(places::get) }
+        qualities.follow(items, inView.map { if (it.isEmpty()) IntRange.EMPTY else it.first()..it.last() })
+    }
 }
 
 @Composable

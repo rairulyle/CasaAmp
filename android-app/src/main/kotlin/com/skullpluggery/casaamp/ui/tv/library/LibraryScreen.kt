@@ -84,6 +84,7 @@ import com.skullpluggery.casaamp.ui.common.JumpControl
 import com.skullpluggery.casaamp.ui.common.LIBRARY_COLUMNS
 import com.skullpluggery.casaamp.ui.common.LibraryTab
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.MediaCard
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
@@ -91,20 +92,20 @@ import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.SortControl
 import com.skullpluggery.casaamp.ui.common.SourceButton
-import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.bottomCut
+import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.likeIcon
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewMediaActions
 import com.skullpluggery.casaamp.ui.common.previewTracks
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.rememberSkeletonPulse
-import com.skullpluggery.casaamp.ui.common.skeletonOverflow
-import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.reportsFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
+import com.skullpluggery.casaamp.ui.common.shownWhenChosen
+import com.skullpluggery.casaamp.ui.common.skeletonOverflow
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -294,6 +295,7 @@ private fun LibraryTabs(
                     onClick = { onOpen(kind) },
                     modifier = Modifier
                         .onFocusChanged { if (it.isFocused) onSelect(kind) }
+                        .shownWhenChosen(kind == tab.kind)
                         .then(if (kind == tab.kind) Modifier.focusRequester(selectedFocus) else Modifier)
                         .then(if (tab.likesNothing) Modifier.focusProperties { down = likedOnlyFocus } else Modifier),
                 )
@@ -320,10 +322,9 @@ private fun LibraryTabs(
     }
 }
 
-/* In a compact window the chips stand under the tabs, which would have no room left beside them. */
 @Composable
 private fun TabsAndChips(modifier: Modifier, content: @Composable (tabsModifier: Modifier) -> Unit) {
-    if (LocalWindowLayout.current.compact) {
+    if (LocalWindowLayout.current.chipsBelowTabs) {
         Column(modifier = modifier.fillMaxWidth().padding(end = CasaSpace.control), verticalArrangement = Arrangement.spacedBy(CasaSpace.small), horizontalAlignment = Alignment.End) {
             content(Modifier.fillMaxWidth())
         }

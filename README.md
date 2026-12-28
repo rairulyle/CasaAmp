@@ -1,4 +1,9 @@
-# CasaAmp
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/logo-light.svg" />
+    <img src="docs/readme/logo-dark.svg" alt="CasaAmp" width="480" />
+  </picture>
+</h1>
 
 A Music Assistant client for every screen you listen on. Big artwork, colors taken from the cover, a turntable, and an honest look at how your music reaches the speaker.
 

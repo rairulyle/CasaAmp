@@ -1,7 +1,7 @@
 package com.skullpluggery.casaamp.core.playback
 
 import com.skullpluggery.casaamp.core.library.albumNameKey
-import com.skullpluggery.casaamp.core.library.isSameItemAs
+import com.skullpluggery.casaamp.core.library.matches
 import com.skullpluggery.casaamp.core.library.ownPage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -39,7 +39,7 @@ private fun MediaItem.names(source: MediaItem): Boolean = when (source.mediaType
     MediaType.ALBUM -> listOfNotNull(album)
     MediaType.ARTIST -> artists
     else -> emptyList()
-}.any { it.isSameItemAs(source) || source.isSameItemAs(it) || albumNameKey(it.name) == albumNameKey(source.name) }
+}.any { it.matches(source) || albumNameKey(it.name) == albumNameKey(source.name) }
 
 /* The server names an endless mix after the item it is made from, and gives it that item's uri as its id. */
 private val MediaItem.mixSeed: MediaItem?

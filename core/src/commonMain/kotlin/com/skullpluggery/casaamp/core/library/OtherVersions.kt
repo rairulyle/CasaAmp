@@ -7,4 +7,4 @@ internal fun List<MediaItem>.versionsOf(item: MediaItem, library: List<MediaItem
     map { version -> library.firstOrNull { it.isSameItemAs(version) } ?: version }.othersThan(item)
 
 internal fun List<MediaItem>.othersThan(item: MediaItem): List<MediaItem> =
-    filterNot { it.isSameItemAs(item) || item.isSameItemAs(it) }.distinctBy { it.uri }
+    filterNot { it.matches(item) }.distinctBy { it.uri }

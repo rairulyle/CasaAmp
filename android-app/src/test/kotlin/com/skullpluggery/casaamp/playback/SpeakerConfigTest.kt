@@ -21,6 +21,7 @@ class SpeakerConfigTest {
         serverVersion = "2.10.16",
         name = "Living Room TV",
         request = SpeakerRequest(SpeakerCodec.FLAC, bitDepth = 24),
+        delayMs = 0,
     )
     private val pcmOnly = SpeakerRequest(SpeakerCodec.PCM, bitDepth = 16)
 
@@ -36,6 +37,11 @@ class SpeakerConfigTest {
         assertEquals(0, config.userDelayMs)
         assertNull(config.source)
         assertSame(volume, config.volume)
+    }
+
+    @Test
+    fun aDelayedOutputIsPlayedEarlier() {
+        assertEquals(-120, configOf(inputs.copy(delayMs = 120)).userDelayMs)
     }
 
     @Test

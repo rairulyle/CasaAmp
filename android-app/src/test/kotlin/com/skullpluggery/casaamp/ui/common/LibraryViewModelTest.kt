@@ -255,6 +255,21 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun onlyATabThatWasGoneToIsRemembered() = runTest(dispatcher) {
+        val kept = mutableListOf<LibraryKind>()
+        val viewModel = LibraryViewModel(
+            library::library, library::letterIndex, { always }, { emptyList() }, { it.sorts.default }, { _, _ -> }, null, {}, LibraryKind.ARTISTS, kept::add, session,
+        )
+        runCurrent()
+        viewModel.select(LibraryKind.TRACKS)
+        advanceTimeBy(100)
+        viewModel.leave()
+        advanceTimeBy(TAB_REST)
+        assertEquals(emptyList(), kept)
+        assertEquals(1, library.calls.size)
+    }
+
+    @Test
     fun openingATabLoadsAtOnce() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.select(LibraryKind.ALBUMS)

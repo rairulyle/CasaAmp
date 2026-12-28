@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.update
 data class BrowsePlace(
     val visit: Int = 0,
     val names: List<String> = emptyList(),
-    val page: PagedList.State<MediaItem> = PagedList.State(endReached = true),
+    val page: PagedList.State<MediaItem> = PagedList.State(loading = true),
 ) {
     val inFolder: Boolean get() = names.isNotEmpty()
 }
@@ -29,28 +29,30 @@ class FolderBrowser(
     private val readRoot: suspend () -> List<MediaItem>,
     private val pagesOf: (path: String) -> suspend (offset: Int, limit: Int) -> Page<MediaItem>,
 ) {
-    private val root = MutableStateFlow(emptyList<MediaItem>())
+    private val root = MutableStateFlow(PagedList.State<MediaItem>(loading = true))
     private val folders = MutableStateFlow(emptyList<OpenFolder>())
     private var visits = 0
 
-    /* False until the server has named a provider with folders. */
-    val offered: Flow<Boolean> = root.map { it.isNotEmpty() }
+    /* Whether any provider has folders; null until the server has told. */
+    val offered: Flow<Boolean?> = root.map { page -> page.items.isNotEmpty().takeIf { page.endReached } }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val place: Flow<BrowsePlace> = combine(root, folders, ::Pair).flatMapLatest { (root, folders) ->
-        val open = folders.lastOrNull() ?: return@flatMapLatest flowOf(BrowsePlace(page = PagedList.State(root, endReached = true)))
+        val open = folders.lastOrNull() ?: return@flatMapLatest flowOf(BrowsePlace(page = root))
         open.pages.state.map { BrowsePlace(open.visit, folders.map(OpenFolder::name), it) }
     }
 
-    /* The providers stay as they were when they cannot be read. */
+    /* The providers known already stay when they cannot be read again. */
     suspend fun refresh() {
-        root.value = attempt { readRoot() } ?: return
+        root.update { if (it.endReached) it else PagedList.State(loading = true) }
+        val providers = attempt { readRoot() }
+        root.update { if (providers != null) PagedList.State(providers, endReached = true) else if (it.endReached) it else PagedList.State(failed = true) }
     }
 
     /* Only from the list that shows: a second press can still reach a row of the one before. */
     fun open(folder: MediaItem): Boolean {
         val path = folder.path ?: return false
-        val listed = folders.value.lastOrNull()?.pages?.state?.value?.items ?: root.value
+        val listed = folders.value.lastOrNull()?.pages?.state?.value?.items ?: root.value.items
         if (folder !in listed) return false
         folders.update { it + OpenFolder(++visits, folder.name, PagedList(pageSize, MediaItem::uri, fetch = pagesOf(path))) }
         return true
@@ -59,7 +61,8 @@ class FolderBrowser(
     fun up() = folders.update { it.dropLast(1) }
 
     suspend fun loadMore() {
-        folders.value.lastOrNull()?.pages?.loadShown()
+        val open = folders.value.lastOrNull()
+        if (open != null) open.pages.loadShown() else if (root.value.failed) refresh()
     }
 
     suspend fun retryFailed() = folders.value.map { it.pages }.filter { it.state.value.failed }.forEach { it.loadShown() }

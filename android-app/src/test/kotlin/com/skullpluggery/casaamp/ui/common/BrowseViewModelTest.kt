@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.session.SessionState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,8 @@ class BrowseViewModelTest {
     private val track = MediaItem(itemId = "1", name = "Track", uri = "files://track/1", mediaType = MediaType.TRACK)
     private var root = listOf(files)
     private var fails = false
+    private var last = false
+    private var readRoot: suspend () -> List<MediaItem> = { root }
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -44,9 +47,11 @@ class BrowseViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.viewModel() = BrowseViewModel(
-        browser = FolderBrowser(pageSize = 3, readRoot = { root }) { { _, _ -> if (fails) throw MaException(1, null) else Page(listOf(track), 1) } },
+        browser = FolderBrowser(pageSize = 3, readRoot = { readRoot() }) { { _, _ -> if (fails) throw MaException(1, null) else Page(listOf(track), 1) } },
         providerChanges = providers,
         sessionState = session,
+        storedSelected = last,
+        storeSelected = { last = true },
     ).also { runCurrent() }
 
     @Test
@@ -65,6 +70,38 @@ class BrowseViewModelTest {
         providers.value++
         runCurrent()
         assertFalse(viewModel.tab.value.selected)
+    }
+
+    @Test
+    fun theTabThatWasOpenLastShowsAtOnceAtTheProviders() = runTest(dispatcher) {
+        viewModel().run {
+            assertFalse(last)
+            select()
+            open(files)
+        }
+        val told = CompletableDeferred<Unit>()
+        readRoot = {
+            told.await()
+            root
+        }
+        val again = viewModel()
+        assertTrue(again.tab.value.run { offered && selected && place.page.loading })
+        told.complete(Unit)
+        runCurrent()
+        assertTrue(again.tab.value.selected)
+        assertEquals(listOf(files), again.tab.value.place.page.items)
+    }
+
+    @Test
+    fun theLastTabGivesWayWhenNoProviderHasFolders() = runTest(dispatcher) {
+        last = true
+        root = emptyList()
+        val viewModel = viewModel()
+        assertFalse(viewModel.tab.value.run { offered || selected })
+        root = listOf(files)
+        providers.value++
+        runCurrent()
+        assertTrue(viewModel.tab.value.run { offered && !selected })
     }
 
     @Test

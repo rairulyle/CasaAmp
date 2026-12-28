@@ -709,9 +709,12 @@ private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) 
     val tab by viewModel.tab.collectAsStateWithLifecycle()
     val browser = koinViewModel<BrowseViewModel>()
     val browse by browser.tab.collectAsStateWithLifecycle()
-    val browseActions = remember(browser, playback) {
+    val browseActions = remember(browser, viewModel, playback) {
         BrowseActions(
-            select = browser::select,
+            select = {
+                viewModel.leave()
+                browser.select()
+            },
             open = browser::open,
             up = browser::up,
             loadMore = browser::loadMore,

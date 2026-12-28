@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-// adb shell am broadcast -n com.skullpluggery.casaamp/.debug.FloorReceiver --es mode backdrop --ei seconds 10 (docs/dev-server.md)
+// adb shell am broadcast -n com.skullpluggery.casaamp.dev/com.skullpluggery.casaamp.debug.FloorReceiver --es mode backdrop --ei seconds 10 (docs/dev-server.md)
 class FloorReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         context.startActivity(

@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp
 import android.app.Application
 import android.util.Xml
 import co.touchlab.kermit.Logger
+import co.touchlab.kermit.platformLogWriter
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -18,6 +19,7 @@ import com.skullpluggery.casaamp.di.appModule
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.playback.PresenceDriver
+import com.skullpluggery.casaamp.playback.RingLogWriter
 import com.skullpluggery.casaamp.playback.playbackLog
 import com.skullpluggery.casaamp.ui.common.ProviderIconFetcher
 import com.skullpluggery.casaamp.ui.common.ProviderIconKeyer
@@ -40,13 +42,13 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         /* kotlin.random.Random initialises lazily, and two threads doing it at once (the audio link's
            crypto here and the first WebSocket nonce on a network thread) can deadlock at start. */
         Random.nextInt()
-        // The audio module can log the server's host when a connection fails: keep it out of release logs.
-        if (!BuildConfig.APP_LOGS) Logger.setLogWriters(emptyList())
         onUnreadable = { type, count -> playbackLog("Decoding").w { "$count unreadable $type left out" } }
         startKoin {
             androidContext(this@CasaAmpApp)
             modules(appModule)
         }
+        // The audio module can log the server's host when a connection fails: keep it out of release logs.
+        Logger.setLogWriters(listOfNotNull(platformLogWriter().takeIf { BuildConfig.APP_LOGS }, RingLogWriter(get())))
         val preferences = get<Preferences>()
         val session = get<MaSession>()
         session.start(autoSignIn = preferences.autoSignIn.value)

@@ -34,7 +34,7 @@ fun qualityLineOf(
 ): QualityLine? {
     val format = stream?.audioFormat ?: return null
     val parts = linePartsOf(format) ?: return null
-    val output = outputFor(stream.audioProcessing, speakerId, leaderId)
+    val output = outputFor(stream.audioProcessing, speakerId, leaderId, local)
     val delivered = output?.outputFormat
     val rating = output?.fidelity?.quality?.takeUnless { it == AudioQuality.UNKNOWN } ?: ratingOf(delivered ?: format)
     return QualityLine(

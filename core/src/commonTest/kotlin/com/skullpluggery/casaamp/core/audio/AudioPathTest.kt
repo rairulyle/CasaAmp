@@ -347,6 +347,35 @@ class AudioPathTest {
         assertEquals(Triple(null, null, null), tiers(path(stream(AudioFormat("mulaw", 8000, 16), FLAC_16_44))))
     }
 
+    @Test fun aStreamThisDeviceDecodesAsOpusIsLossyWhateverTheServerStillSays() {
+        val output = OutputFormat(48000, 24, fromDevice = true)
+        val opus = local(output, decoded = StreamQualityInfo("OPUS", 48000, 16))
+        val hiRes = { delivered: AudioFormat, rated: AudioQuality -> stream(FLAC_24_48, delivered, AudioQuality.HI_RES, rated) }
+        val current = path(hiRes(AudioFormat("opus", 48000, 16), AudioQuality.UNKNOWN), opus)
+        val outdated = path(hiRes(FLAC_24_48, AudioQuality.HI_RES), opus)
+        listOf(current, outdated).forEach {
+            val reason = Reason.LossyDelivery(FormatParts("OPUS", lossless = false, sampleRate = 48000), PathVerdict.FAIR)
+            assertVerdict(PathVerdict.FAIR, it, reason, Reason.TimingAdjusted)
+            assertEquals(listOf(3.0, 0.0), it.starCosts)
+            assertEquals(listOf(PathPlace.DELIVERY), it.limitedAt)
+            val delivery = it.stages.filterIsInstance<PathStage.Delivery>().single()
+            assertEquals("OPUS", delivery.format?.codec)
+            assertNull(tierOf(delivery.quality))
+            assertEquals(QualityTier.HI_RES, tierOf(it.sourceQuality))
+            assertNull(it.line?.tier)
+            assertEquals("OPUS", it.line?.format?.codec)
+        }
+    }
+
+    @Test fun aStreamThisDeviceDecodesAsFlacIsNotCalledLossyByAnOutdatedDescription() {
+        val outdated = stream(FLAC_16_44, AudioFormat("opus", 48000, 16), outputQuality = AudioQuality.UNKNOWN, bitPerfect = false)
+        val flac = path(outdated, local())
+        assertVerdict(PathVerdict.EXCELLENT, flac, Reason.ServerUnconfirmed, Reason.TimingAdjusted)
+        assertEquals(QualityTier.LOSSLESS, flac.line?.tier)
+        assertEquals("FLAC", flac.line?.format?.codec)
+        assertEquals("OPUS", path(outdated).line?.format?.codec)
+    }
+
     @Test fun lossyAudioIsFairAndALowBitRateSourceIsPoor() {
         val mp3 = { rate: Int, quality: AudioQuality -> path(stream(AudioFormat("mp3", 44100, 16, bitRate = rate), FLAC_16_44, quality, bitPerfect = false)) }
         assertVerdict(PathVerdict.FAIR, mp3(320, AudioQuality.STANDARD), Reason.LossySource(320, PathVerdict.FAIR))

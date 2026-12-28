@@ -26,6 +26,10 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
         val failure: Failure? = null,
     ) {
         val busy: Boolean get() = switchingTo != null
+        /* The account whose server refused the last switch for want of a certificate. */
+        val certificateWantedBy: Account? get() = failure
+            ?.takeIf { it.error == SignInError.CLIENT_CERTIFICATE && !busy }
+            ?.let { failed -> accounts.firstOrNull { it.id == failed.accountId } }
         val severalServers: Boolean get() = accounts.distinctBy { it.baseUrl }.size > 1
 
         /* Sign out removes the account in use. */
@@ -68,6 +72,15 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
             account.active && session.state.value !is SessionState.SignedOut -> onInUse()
             !account.signedIn -> signIn(accountId)
             else -> switchTo(accountId, leaving = accountInUse())
+        }
+    }
+
+    /** `alias` was chosen for the server of an account that could not be switched to without one. */
+    fun certificateChosen(accountId: String, alias: String) {
+        viewModelScope.launch {
+            val account = ui.value.accounts.firstOrNull { it.id == accountId }?.takeUnless { ui.value.busy } ?: return@launch
+            session.chooseCertificate(account.baseUrl, alias)
+            switchTo(accountId, leaving = accountInUse())
         }
     }
 

@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
+import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.ServerCheck
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.server.ServerSource
@@ -26,7 +27,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -56,8 +56,6 @@ class ConnectViewModel(
     val password = TextFieldState()
 
     private val _ui = MutableStateFlow(UiState())
-    val ui: StateFlow<UiState> = _ui.asStateFlow()
-
     private val picker = ServerPickerState(serverSource, confirmServer, viewModelScope)
     val servers: StateFlow<ServerPickerState.Ui> = picker.ui
 
@@ -65,10 +63,17 @@ class ConnectViewModel(
 
     private val shown = MutableStateFlow(false)
 
+    private val rechecks = MutableStateFlow(0)
+
     private val check = snapshotFlow { address.text.toString() }
-        .checkedServers(serverInfo)
+        .checkedServers(serverInfo, again = rechecks)
         .stateIn(viewModelScope, SharingStarted.Eagerly, ServerCheck())
     private val checked = check.map { it.server }
+
+    /* That the address wants a certificate is known before anyone signs in, and is needed for the other device's sign-in too. */
+    val ui: StateFlow<UiState> = combine(_ui, check) { ui, check ->
+        if (check.certificateWanted && !ui.signingIn && ui.error == null) ui.copy(error = SignInError.CLIENT_CERTIFICATE) else ui
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, _ui.value)
 
     /** `visible` keeps the block's place through the moments the page is off: between two codes, during a sign-in, and
      *  while a changed address is checked. */
@@ -175,6 +180,18 @@ class ConnectViewModel(
         val usernameInput = username.text.toString()
         val passwordInput = password.text.toString()
         runSignIn { session.signIn(addressInput, usernameInput, passwordInput) }
+    }
+
+    /** The address on screen as it is connected to. */
+    val baseUrl: String get() = ServerAddress.parse(address.text.toString())?.baseUrl.orEmpty()
+
+    /** `alias` was chosen for the address on screen; a sign-in that failed for want of it is made again. */
+    fun certificateChosen(alias: String) {
+        viewModelScope.launch {
+            session.chooseCertificate(address.text.toString(), alias)
+            rechecks.update { it + 1 }
+            if (_ui.value.error == SignInError.CLIENT_CERTIFICATE) signIn()
+        }
     }
 
     private suspend fun signInWith(handover: Handover) {

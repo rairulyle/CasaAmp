@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
 import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocket
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
@@ -54,10 +55,12 @@ private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
     var loginGate = CompletableDeferred(Unit)
     var loginAccepted = true
     var reachable = true
+    var wantsCertificate = false
     val commands = mutableListOf<String>()
 
     override suspend fun open(url: String): MaSocket {
         if (!reachable) throw IOException("unreachable")
+        if (wantsCertificate) throw ClientCertificateRequiredException()
         val frames = Channel<String>(Channel.UNLIMITED)
         frames.trySend(HELLO)
         return object : MaSocket {
@@ -115,7 +118,7 @@ class ConnectViewModelTest {
             session = session,
             serverSource = { emptyFlow() },
             confirmServer = { false },
-            serverInfo = { ServerInfo("srv", "2.10.16", 65, "Home") },
+            serverInfo = { if (server.wantsCertificate) throw ClientCertificateRequiredException() else ServerInfo("srv", "2.10.16", 65, "Home") },
             newDeviceSignIn = { scope -> DeviceSignIn(portal, { "192.0.2.20" }, { testTexts }, scope, dispatcher) },
             deviceName = "CasaAmp on Test",
             savedState = savedState,
@@ -350,6 +353,39 @@ class ConnectViewModelTest {
         signInTyped(setup)
         assertIs<SessionState.Ready>(setup.session.state.value)
         assertEquals("", setup.viewModel.password.text.toString())
+    }
+
+    private fun TestScope.wantingACertificate(): Setup {
+        val setup = newSetup()
+        setup.server.wantsCertificate = true
+        Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com") }
+        setup.viewModel.setShown(true)
+        advanceTimeBy(1_000); runCurrent()
+        return setup
+    }
+
+    @Test fun anAddressThatWantsACertificateSaysSoBeforeAnyoneSignsIn() = runTest(dispatcher) {
+        val setup = wantingACertificate()
+        assertEquals(SignInError.CLIENT_CERTIFICATE, setup.viewModel.ui.value.error)
+        assertEquals(false, setup.viewModel.otherDevice.value.visible)
+        setup.server.wantsCertificate = false
+        setup.viewModel.certificateChosen("home")
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(ConnectViewModel.UiState(), setup.viewModel.ui.value)
+        assertEquals("home", setup.session.certificateFor("music.example.com:443"))
+        assertEquals(true, setup.viewModel.otherDevice.value.visible)
+        assertEquals(emptyList(), setup.server.commands)
+    }
+
+    @Test fun aSignInRefusedForWantOfACertificateIsMadeAgainWithTheOneChosen() = runTest(dispatcher) {
+        val setup = wantingACertificate()
+        type(setup, "listener")
+        setup.viewModel.signIn(); runCurrent()
+        assertEquals(SignInError.CLIENT_CERTIFICATE, setup.viewModel.ui.value.error)
+        setup.server.wantsCertificate = false
+        setup.viewModel.certificateChosen("home"); runCurrent()
+        assertIs<SessionState.Ready>(setup.session.state.value)
+        assertEquals("home", setup.session.accounts.value.single().clientCertificate)
     }
 
     private fun ConnectViewModel.addressAndUsername() = listOf(address, username).map { it.text.toString() }

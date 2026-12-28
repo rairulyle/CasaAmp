@@ -58,6 +58,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.tv.connect.FormButton
 import com.skullpluggery.casaamp.ui.tv.connect.message
 
 private val avatarSize = 128.dp
@@ -69,7 +70,7 @@ private val addIconSize = 48.dp
 internal val Account.host get() = baseUrl.substringAfter("://")
 
 @Composable
-fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onAdd: () -> Unit) {
+fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onAdd: () -> Unit, onChooseCertificate: ((Account) -> Unit)?) {
     val start = remember {
         val shown = ui.switchingTo ?: ui.failure?.accountId
         with(ui.accounts) { firstOrNull { it.id == shown } ?: firstOrNull { it.active } ?: firstOrNull() }?.id
@@ -106,19 +107,29 @@ fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onAd
             contentAlignment = Alignment.TopCenter,
         ) {
             ui.failure?.let { failure ->
-                Text(text = failureText(failure, ui.accounts), style = CasaType.caption, color = CasaTheme.colors.error, textAlign = TextAlign.Center)
+                Text(text = failureText(failure, ui.accounts, onChooseCertificate != null), style = CasaType.caption, color = CasaTheme.colors.error, textAlign = TextAlign.Center)
             }
+        }
+        ui.certificateWantedBy?.takeIf { onChooseCertificate != null }?.let { account ->
+            FormButton(
+                text = stringResource(R.string.client_certificate_choose),
+                onClick = {
+                    // The pill goes away once a certificate is chosen.
+                    startFocus.tryRequestFocus()
+                    onChooseCertificate?.invoke(account)
+                },
+            )
         }
     }
 }
 
 @Composable
-private fun failureText(failure: AccountsViewModel.Failure, accounts: List<Account>): String {
+private fun failureText(failure: AccountsViewModel.Failure, accounts: List<Account>, canChooseCertificate: Boolean): String {
     val rejected = accounts.firstOrNull { it.id == failure.accountId && !it.signedIn }
     return if (rejected != null) {
         stringResource(R.string.accounts_sign_in_again, rejected.name)
     } else {
-        stringResource(failure.error.message() ?: R.string.accounts_busy)
+        stringResource(failure.error.message(canChooseCertificate) ?: R.string.accounts_busy)
     }
 }
 
@@ -199,7 +210,7 @@ private val previewAccounts = listOf(previewAccount("Demo Listener", active = tr
 @Composable
 private fun AccountPickerPreview(ui: AccountsViewModel.Ui) {
     CasaThemePreview(Themes.dynamic) {
-        CasaAmpTheme { AccountPickerScreen(ui, onPick = {}, onAdd = {}) }
+        CasaAmpTheme { AccountPickerScreen(ui, onPick = {}, onAdd = {}, onChooseCertificate = {}) }
     }
 }
 
@@ -212,6 +223,12 @@ private fun AccountPickerPairPreview() = AccountPickerPreview(AccountsViewModel.
 private fun AccountPickerSeveralServersFailedPreview() = AccountPickerPreview(
     (previewAccounts + previewAccount("Marlo Quist", baseUrl = "https://other.example.com", signedIn = false))
         .let { AccountsViewModel.Ui(it, failure = AccountsViewModel.Failure(it[1].id, SignInError.UNREACHABLE)) },
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun AccountPickerClientCertificatePreview() = AccountPickerPreview(
+    AccountsViewModel.Ui(previewAccounts, failure = AccountsViewModel.Failure(previewAccounts[1].id, SignInError.CLIENT_CERTIFICATE)),
 )
 
 @Preview(device = "id:tv_1080p")

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.SearchManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -103,6 +104,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /* A public method of Activity; only androidx's own override of it is marked as restricted. */
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode !in mediaSessionKeys) return super.dispatchKeyEvent(event)
         val action = mediaActions[event.keyCode]

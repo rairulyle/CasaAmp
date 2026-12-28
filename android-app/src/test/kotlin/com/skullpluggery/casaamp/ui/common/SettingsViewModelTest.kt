@@ -196,9 +196,9 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun aFoundServerIsOfferedOnlyWhereTheSessionMayMoveToIt() = runTest(dispatcher) {
+    fun theSignedInServerIsOfferedAtAnUnencryptedAddressToo() = runTest(dispatcher) {
         assertEquals(listOf("http://192.0.2.20:8095"), offeredTo("http://192.0.2.10:8095"))
-        assertEquals(emptyList(), offeredTo(HOME))
+        assertEquals(listOf("http://192.0.2.20:8095"), offeredTo(HOME))
     }
 
     /* The check of the new address passes, and the session's own connection then never gets there. */

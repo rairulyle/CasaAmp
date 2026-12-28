@@ -62,8 +62,9 @@ private const val FAR_ALPHA = 0.3f
 private const val MAX_LINES = 4
 private const val INSTRUMENTAL = "• • •"
 
-/* Where the lyrics stand relative to the controls: beside the side buttons (cover), or where they show (vinyl). */
-enum class LyricsArrangement(val alphaWithControls: Float) { BesideControls(0.5f), UnderControls(0f) }
+/* Where the lyrics stand relative to the controls: beside the side buttons (cover), where they show (vinyl), or above them
+   where a finger has room for both. */
+enum class LyricsArrangement(val alphaWithControls: Float) { BesideControls(0.5f), UnderControls(0f), AboveControls(1f) }
 
 /* One text style per arrangement, and the scale of every line but the current one. */
 @Immutable
@@ -128,7 +129,7 @@ private fun PaneLines(
     arrangement: LyricsArrangement,
     modifier: Modifier,
 ) {
-    val sizes = if (arrangement == LyricsArrangement.UnderControls) underSizes else besideSizes
+    val sizes = if (arrangement == LyricsArrangement.BesideControls) besideSizes else underSizes
     val state = remember { PaneState(lyricsAlpha(arrangement, Snapshot.withoutReadObservation { controlsShown.value })) }
     val motion = LocalEffects.current.motion
     val density = LocalDensity.current

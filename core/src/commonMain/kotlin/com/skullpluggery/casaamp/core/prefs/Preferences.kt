@@ -70,7 +70,7 @@ class Preferences(private val settings: Settings) {
     private val home = Choice("home_look", HomeLook.entries, HomeLook.STANDARD)
     private val nowPlaying = Choice(NOW_PLAYING_LOOK_KEY, NowPlayingLook.entries, NowPlayingLook.COVER)
     private val library = Choice("library_look", LibraryLook.entries, LibraryLook.STANDARD)
-    private val format = Choice("stream_format", StreamFormat.entries, StreamFormat.AUTOMATIC)
+    private val format = Choice("stream_format", StreamFormat.entries, StreamFormat.LOSSLESS)
 
     val colorSource: StateFlow<ColorSource> = colors.value
     val homeLook: StateFlow<HomeLook> = home.value

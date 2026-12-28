@@ -45,9 +45,9 @@ class PreferencesTest {
         assertEquals(false, Preferences(settings).matchOutput.value)
     }
 
-    @Test fun theStreamFormatIsAutomaticUntilOneIsChosen() {
+    @Test fun theStreamFormatIsLosslessUntilOneIsChosen() {
         val preferences = Preferences(settings)
-        assertEquals(StreamFormat.AUTOMATIC, preferences.streamFormat.value)
+        assertEquals(StreamFormat.LOSSLESS, preferences.streamFormat.value)
         preferences.setStreamFormat(StreamFormat.SMALLER)
         assertEquals("smaller", settings.getStringOrNull("stream_format"))
         assertEquals(StreamFormat.SMALLER, Preferences(settings).streamFormat.value)

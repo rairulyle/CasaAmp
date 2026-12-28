@@ -224,7 +224,7 @@ fun NowPlayingScreen(
     InitialFocusEffect { (if (track == null) browseFocus else screenFocus).requestFocus() }
     var menuOpen by remember { mutableStateOf(false) }
     val lyricsShow = track != null && lyrics.on && lyrics.present
-    /* By touch the controls make way only for lyrics that move on: with the music paused, Play stays at hand. */
+    /* By touch the side buttons make way only for lyrics that move on; the bar and the transport always stay at hand. */
     val stays = pointer && !(lyricsShow && track?.isPlaying == true)
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
     LaunchedEffect(panelOpen, menuOpen, stays, scrub.held) { controls.hold(panelOpen || menuOpen || stays || scrub.held) }
@@ -320,7 +320,7 @@ fun NowPlayingScreen(
         if (track != null) {
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus, firstControlFocus, screenFocus)) }
-            val view = TrackView(track, qualityLine, position, actions, controls.visible, firstControlFocus, speakerFocus, sideFocus, message, sideButtons, pane, controlsShown, barFocus, scrub)
+            val view = TrackView(track, qualityLine, position, actions, controls.visible || pointer, firstControlFocus, speakerFocus, sideFocus, message, sideButtons, pane, controlsShown, barFocus, scrub)
             if (column) view.ColumnLayout(look) else view.CoverLayout()
         }
         if (track == null || !column) {

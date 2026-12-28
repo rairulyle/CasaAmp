@@ -58,6 +58,7 @@ private val otherDeviceGap = 48.dp
 internal fun SignInError.message(): Int? = when (this) {
     SignInError.INVALID_ADDRESS -> R.string.error_invalid_address
     SignInError.UNREACHABLE -> R.string.error_unreachable
+    SignInError.CLIENT_CERTIFICATE -> R.string.error_client_certificate
     SignInError.SERVER_TOO_OLD -> R.string.error_server_too_old
     SignInError.WRONG_CREDENTIALS -> R.string.error_wrong_credentials
     SignInError.FAILED -> R.string.error_sign_in_failed
@@ -66,7 +67,7 @@ internal fun SignInError.message(): Int? = when (this) {
 
 internal fun SignInError.isAboutAddress(): Boolean = when (this) {
     SignInError.INVALID_ADDRESS, SignInError.UNREACHABLE, SignInError.SERVER_TOO_OLD -> true
-    SignInError.WRONG_CREDENTIALS, SignInError.FAILED, SignInError.BUSY -> false
+    SignInError.CLIENT_CERTIFICATE, SignInError.WRONG_CREDENTIALS, SignInError.FAILED, SignInError.BUSY -> false
 }
 
 @Composable

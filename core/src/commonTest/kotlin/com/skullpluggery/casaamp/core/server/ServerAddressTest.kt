@@ -5,6 +5,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ServerAddressTest {
+    @Test fun onlyAnEncryptedAddressHasATlsEndpoint() {
+        val endpoints = listOf("https://music.example.com", "https://music.example.com:443", "music.example.com:8443", "http://music.example.com")
+            .map { ServerAddress.parse(it)?.tlsEndpoint }
+        assertEquals(listOf("music.example.com:443", "music.example.com:443", "music.example.com:8443", null), endpoints)
+    }
+
     private fun base(input: String) = ServerAddress.parse(input)?.baseUrl
 
     @Test fun normalisesWhatAPersonTypes() {

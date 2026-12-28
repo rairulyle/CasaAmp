@@ -29,6 +29,9 @@ class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
     val receivedAt = mutableListOf<Pair<String, JsonObject>>()
     val openedUrls = mutableListOf<String>()
     val refusedUrls = mutableSetOf<String>()
+
+    /* Whether the server at this url refuses the connection for want of a client certificate. */
+    var wantsCertificate: (url: String) -> Boolean = { false }
     val helloAt = mutableMapOf<String, String?>()
     val openSocketCount get() = sockets.count { !it.closed }
     private val sockets = mutableListOf<FakeSocket>()
@@ -60,6 +63,7 @@ class FakeMaServer(var helloJson: String? = HELLO_2_10_16) : MaSocketFactory {
         openCount++
         openedUrls += url
         if (refuse || url in refusedUrls) throw IllegalStateException("connection refused")
+        if (wantsCertificate(url)) throw ClientCertificateRequiredException()
         return FakeSocket(url).also { socket ->
             current = socket
             sockets += socket

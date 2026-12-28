@@ -411,9 +411,15 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
 /* What was said only fills the field: a rename stops the music, so a misheard name must not go through by itself. */
 @Composable
 private fun SpeakerNameField(edit: SettingEdit) {
-    val voice = rememberVoiceInput(prompt = stringResource(R.string.settings_speaker_name_voice_prompt)) { edit.text.setTextAndPlaceCursorAtEnd(it) }
+    val voice = rememberVoiceInput(prompt = stringResource(R.string.settings_speaker_name_voice_prompt), field = edit.text) { edit.text.setTextAndPlaceCursorAtEnd(it) }
     Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
-        CasaTextField(state = edit.text, focusRequester = edit.focus, onImeAction = edit.confirm, modifier = Modifier.weight(1f))
+        CasaTextField(
+            state = edit.text,
+            focusRequester = edit.focus,
+            placeholder = if (voice.listening) stringResource(R.string.voice_listening) else null,
+            onImeAction = edit.confirm,
+            modifier = Modifier.weight(1f),
+        )
         SaveButton(edit)
         VoiceButton(voice, contentDescription = stringResource(R.string.settings_speaker_name_by_voice), fieldFocus = edit.focus)
     }

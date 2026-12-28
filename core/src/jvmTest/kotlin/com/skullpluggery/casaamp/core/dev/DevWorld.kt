@@ -46,7 +46,7 @@ internal class Item(val queueItemId: String, val media: Playable, var addedByAut
 
 internal class Speaker(
     val playerId: String,
-    private val defaultName: String,
+    var defaultName: String,
     val provider: String = SPEAKERS_PROVIDER,
     val type: String = "player",
     val available: Boolean = true,
@@ -700,6 +700,14 @@ class DevWorld(
         playerConfigJson(player, enabled = playerId !in disabled)
     }
 
+    /* A speaker that connects again under another name. The real server shows it unless the settings hold a name. */
+    fun registerAs(playerId: String, name: String) = synchronized(lock) {
+        val player = usable(playerId)
+        val shown = player.name
+        player.defaultName = name
+        if (player.name != shown) playerUpdated(player)
+    }
+
     /* As the real server: a setting it does not know is ignored, an empty name brings the speaker's own back, and what
        is the same already is told to nobody. The settings of an output are a config of their own, which 2.10 tells of
        under the output's id. Nothing plays here, so other channels do not start the music again. */
@@ -707,13 +715,14 @@ class DevWorld(
         val player = everySpeaker[playerId]?.takeIf { playerId !in removed } ?: throw DevError(999, "No config found for player id $playerId")
         val name = if ("name" in values) (values["name"] as? JsonPrimitive)?.contentOrNull?.ifEmpty { null } else player.customName
         val renamed = name != player.customName
+        val shown = player.name
         player.customName = name
         val changed = player.channels.keys.filter { key ->
             val value = (values[key] as? JsonPrimitive)?.contentOrNull ?: return@filter false
             player.channels.put(key, value) != value
         }
         val config = playerConfig(playerId)
-        if (renamed && playerId !in disabled) playerUpdated(player)
+        if (player.name != shown && playerId !in disabled) playerUpdated(player)
         val (ofOutputs, own) = changed.partition { it != OUTPUT_CHANNELS }
         val told = if (is210) {
             ofOutputs.map { it.substringBefore("||") } + listOfNotNull(playerId.takeIf { renamed || own.isNotEmpty() })

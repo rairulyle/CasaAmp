@@ -283,6 +283,29 @@ class DevServerTest {
         assertEquals(listOf("player_config_updated" to DevWorld.KITCHEN), eventsOf(is210 = false, ofOutput to "left"))
     }
 
+    @Test
+    fun theNameInMusicAssistantWinsOverTheOneASpeakerBrings() = devTest {
+        signIn()
+        val settings = speakerSettings()
+        settings.replaceHeldName(DevWorld.KITCHEN, "Pantry")
+        server.world.registerAs(DevWorld.KITCHEN, "Scullery")
+        players.awaitPlayer(DevWorld.KITCHEN) { it.name == "Scullery" }
+
+        settings.rename(DevWorld.KITCHEN, "Galley")
+        players.awaitPlayer(DevWorld.KITCHEN) { it.name == "Galley" }
+        server.world.registerAs(DevWorld.KITCHEN, "Larder")
+        assertEquals("Galley", nameNow(DevWorld.KITCHEN))
+        settings.replaceHeldName(DevWorld.KITCHEN, "Larder")
+        players.awaitPlayer(DevWorld.KITCHEN) { it.name == "Larder" }
+
+        players.saveConfig(DevWorld.KITCHEN, mapOf("name" to "Galley"))
+        players.saveConfig(DevWorld.KITCHEN, mapOf("name" to ""))
+        assertEquals("Larder", nameNow(DevWorld.KITCHEN))
+    }
+
+    private suspend fun nameNow(playerId: String) =
+        decodeList<Player>(client.call("players/all")).single { it.playerId == playerId }.name
+
     private fun speakerSettings() = SpeakerSettings(players, MutableStateFlow(null), session, scope)
 
     @Test

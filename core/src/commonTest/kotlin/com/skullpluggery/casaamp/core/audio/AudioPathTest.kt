@@ -70,6 +70,18 @@ private fun assertVerdict(verdict: PathVerdict, path: AudioPath, vararg reasons:
 private fun AudioPath.outputStage() = stages.filterIsInstance<PathStage.Output>().single()
 
 class AudioPathTest {
+    @Test fun theLineAndThePathNameOneSourceAndFormat() {
+        listOf(null, local()).forEach { stage ->
+            val playing = stream(FLAC_16_44)
+            val path = audioPathOf(playing, "living", "living", stage, NAMES)!!
+            val source = path.stages.filterIsInstance<PathStage.Source>().single()
+            assertEquals("Qobuz", path.line?.source?.name)
+            assertEquals(path.line?.source, source.provider)
+            assertEquals(path.line?.format, source.format)
+            assertEquals(path.line, qualityLineOf(playing, "living", "living", stage, NAMES))
+        }
+    }
+
     @Test fun noStreamGivesNoPath() {
         assertNull(audioPathOf(null, "living", "living", null, NAMES))
     }
@@ -77,8 +89,7 @@ class AudioPathTest {
     @Test fun noChainGivesOnlyTheSource() {
         val path = path(stream(withChain = false), local())
         val source = assertIs<PathStage.Source>(path.stages.single())
-        assertEquals("Qobuz", source.providerName)
-        assertEquals("qobuz--a1", source.providerId)
+        assertEquals("Qobuz", source.provider?.name)
         assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), source.format)
     }
 

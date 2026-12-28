@@ -55,10 +55,9 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
-import com.skullpluggery.casaamp.core.model.AudioFormat
+import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.detailsLine
-import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.playback.Autoplay
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
@@ -85,8 +84,9 @@ import com.skullpluggery.casaamp.ui.common.SourcePreviewFrame
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.pageActions
-import com.skullpluggery.casaamp.ui.common.previewSourceInstances
-import com.skullpluggery.casaamp.ui.common.qualityUnderFocus
+import com.skullpluggery.casaamp.ui.common.previewLine
+import com.skullpluggery.casaamp.ui.common.previewSources
+import com.skullpluggery.casaamp.ui.common.qualityOf
 import com.skullpluggery.casaamp.ui.common.rememberConfirming
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -437,12 +437,12 @@ private fun QueueRow(
             )
         },
     ) { focused ->
-        QueueRowContent(item = item, artUrl = artUrl, placement = placement, focused = focused)
+        QueueRowContent(item = item, artUrl = artUrl, placement = placement, focused = focused, line = qualityOf(item.mediaItem.takeIf { focused }))
     }
 }
 
 @Composable
-private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placement, focused: Boolean) {
+private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placement, focused: Boolean, line: QualityLine?) {
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
@@ -450,7 +450,7 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
     ) {
         Artwork(url = artUrl, modifier = Modifier.size(artSize), shape = CasaTheme.shapes.thumb)
         RowText(
-            line = qualityUnderFocus(item.mediaItem, focused),
+            line = line,
             focused = focused,
             title = item.title,
             details = item.subtitle,
@@ -530,16 +530,9 @@ private fun QueuePanelFailedPreview() =
 private fun QueueRowSourcesPreview() {
     SourcePreviewFrame {
         Column(modifier = Modifier.width(panelPreviewWidth), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-            previewSourceInstances.forEachIndexed { index, instance ->
-                val item = previewItems[index].let { queued ->
-                    queued.copy(
-                        mediaItem = queued.mediaItem?.copy(
-                            providerMappings = listOf(ProviderMapping("p$index", instance.substringBefore("--"), instance, true, null, AudioFormat("flac", 96_000, 24))),
-                        ),
-                    )
-                }
+            previewSources.forEachIndexed { index, source ->
                 Box(modifier = Modifier.height(rowPreviewHeight).background(CasaTheme.colors.fillFocused, CasaTheme.shapes.card)) {
-                    QueueRowContent(item = item, artUrl = null, placement = Placement.Upcoming, focused = true)
+                    QueueRowContent(item = previewItems[index], artUrl = null, placement = Placement.Upcoming, focused = true, line = previewLine(source))
                 }
             }
         }

@@ -68,6 +68,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.audio.hasFormat
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.providers.ProviderSource
@@ -169,9 +170,9 @@ private fun CardName(name: String, color: Color, centred: Boolean, focused: Stat
 /* Its room is kept without focus too, so a shelf does not change height. */
 @Composable
 private fun CardQuality(item: MediaItem, focused: State<Boolean>) {
-    val quality = qualityUnderFocus(item, focused.value)
+    val quality = qualityOf(item.takeIf { focused.value })
     Box(modifier = Modifier.padding(top = CasaSpace.small / 2).height(QualityBadgeHeight)) {
-        if (focused.value) quality?.let { FittedQualityMark(it, style = CasaType.caption) }
+        quality?.let { FittedQualityMark(it, style = CasaType.caption) }
     }
 }
 

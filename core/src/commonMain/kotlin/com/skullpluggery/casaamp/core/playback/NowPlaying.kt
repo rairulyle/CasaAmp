@@ -60,7 +60,7 @@ data class NowPlaying(
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
 }
 
-data class PlayingStream(val details: StreamDetails, val speakerId: String, val leaderId: String, val queueId: String)
+data class PlayingStream(val details: StreamDetails, val speakerId: String, val leaderId: String, val queueId: String, val item: MediaItem? = null)
 
 /* A speaker and what it plays: its group leader's queue, while that queue is the leader's source.
    Transport commands go to the queue only while it also has a current item. */
@@ -115,10 +115,11 @@ private fun stationSongOf(media: PlayerMedia): StationSong? =
     if (media.artist.isNullOrBlank() || media.title.isNullOrBlank()) null else StationSong(media.artist, media.title)
 
 /* Only what tells whether an item listed somewhere is this one, and whether it is liked. */
-private val MediaItem.identity: MediaItem
+internal val MediaItem.identity: MediaItem
     get() = MediaItem(itemId = itemId, provider = provider, name = name, uri = uri, mediaType = mediaType, providerMappings = providerMappings, favorite = favorite)
 
 internal fun playingStreamOf(source: PlaybackSource): PlayingStream? =
     source.transportQueue?.let { queue ->
-        queue.currentItem?.streamDetails?.let { PlayingStream(it, source.player.playerId, source.leader.playerId, queue.queueId) }
+        val item = queue.currentItem
+        item?.streamDetails?.let { PlayingStream(it, source.player.playerId, source.leader.playerId, queue.queueId, item.mediaItem?.identity) }
     }

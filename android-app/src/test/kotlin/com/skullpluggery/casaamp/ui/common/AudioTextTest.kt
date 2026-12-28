@@ -3,14 +3,9 @@ package com.skullpluggery.casaamp.ui.common
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
-import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.CrossfadeMode
 import com.skullpluggery.casaamp.core.model.DspFilterType
-import com.skullpluggery.casaamp.core.model.MediaItem
-import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.NormalizationMode
-import com.skullpluggery.casaamp.core.model.ProviderMapping
-import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.providers.ProviderSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,13 +13,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private val s = EnglishStrings
-private val providers = ProviderNames(mapOf("qobuz--a" to "Qobuz", "spotify--s" to "Spotify"), emptyMap())
-
-private fun item(type: MediaType, format: AudioFormat?, instance: String = "qobuz--a") = MediaItem(
-    itemId = "1",
-    mediaType = type,
-    providerMappings = listOf(ProviderMapping("p1", instance.substringBefore("--"), instance, true, null, format)),
-)
 
 class AudioTextTest {
     @Test fun formatsLosslessLossyAndFloat() {
@@ -72,12 +60,5 @@ class AudioTextTest {
         assertNull(crossfadeText(CrossfadeMode.UNKNOWN))
         (NormalizationMode.entries.mapNotNull(::normalisationText) + CrossfadeMode.entries.mapNotNull(::crossfadeText))
             .forEach { assertTrue(s.get(it).isNotBlank()) }
-    }
-
-    @Test fun theHeroShowsQualityForAlbumsAndTracksOnly() {
-        val flac = AudioFormat("flac", 44100, 16)
-        assertEquals(QualityTier.LOSSLESS, heroQualityOf(item(MediaType.ALBUM, flac), providers)?.tier)
-        assertEquals(QualityTier.LOSSLESS, heroQualityOf(item(MediaType.TRACK, flac), providers)?.tier)
-        listOf(MediaType.ARTIST, MediaType.PLAYLIST, MediaType.RADIO).forEach { assertNull(heroQualityOf(item(it, flac), providers)) }
     }
 }

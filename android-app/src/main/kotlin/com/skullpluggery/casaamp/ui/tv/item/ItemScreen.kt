@@ -39,7 +39,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.audio.albumQualityOf
+import com.skullpluggery.casaamp.core.audio.hasFormat
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.library.AlbumRows
@@ -99,7 +99,6 @@ import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.discStarts
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
-import com.skullpluggery.casaamp.ui.common.hasFormat
 import com.skullpluggery.casaamp.ui.common.playlistArtOf
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
 import com.skullpluggery.casaamp.ui.common.addToQueueAction
@@ -110,6 +109,7 @@ import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.previewMediaActions
 import com.skullpluggery.casaamp.ui.common.previewTracks
+import com.skullpluggery.casaamp.ui.common.qualityOf
 import com.skullpluggery.casaamp.ui.common.releaseCardLine
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.remembersFocus
@@ -534,11 +534,8 @@ private fun Header(
                 )
             }
             if (header.hasFormat) {
-                val providers = LocalProviderNames.current
-                val quality = remember(header, tracks, providers) {
-                    albumQualityOf(header, (tracks as? Loadable.Ready)?.value.orEmpty(), providers)
-                }
-                /* Its room is kept, so the buttons do not move when the tracks bring a quality. */
+                val quality = qualityOf(header)
+                /* Its room is kept, so the buttons do not move when a quality is found. */
                 Box(modifier = Modifier.padding(top = CasaSpace.small).height(QualityBadgeHeight), contentAlignment = Alignment.CenterStart) {
                     quality?.let { FittedQualityMark(it, style = CasaType.body, from = FormatLevel.SHORT) }
                 }

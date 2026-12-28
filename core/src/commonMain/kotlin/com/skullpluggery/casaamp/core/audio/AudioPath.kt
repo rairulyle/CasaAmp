@@ -14,6 +14,7 @@ import com.skullpluggery.casaamp.core.model.QueueProcessing
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.providers.ProviderNames
+import com.skullpluggery.casaamp.core.providers.ProviderSource
 import kotlin.math.ceil
 
 private const val FULL_VOLUME = 100
@@ -22,7 +23,7 @@ private const val NORMAL_SPEED = 1.0
 data class LocalStage(val decoded: StreamQualityInfo?, val output: OutputFormat?, val volumeLevel: Int, val muted: Boolean)
 
 sealed interface PathStage {
-    data class Source(val format: FormatParts?, val channels: Int?, val providerId: String, val providerName: String?, val quality: AudioQuality) : PathStage
+    data class Source(val format: FormatParts?, val channels: Int?, val provider: ProviderSource?, val quality: AudioQuality) : PathStage
 
     data class Server(
         val pcm: FormatParts?,
@@ -180,13 +181,15 @@ internal fun starCostsOf(reasons: List<NotBitPerfectReason>): List<Double> {
 
 private fun verdictFor(stars: Double): PathVerdict = PathVerdict.entries[MAX_STARS - ceil(stars).toInt()]
 
-/* Without a verdict the path cannot be judged, and `reasons` is empty; otherwise they come most significant first. */
+/* Without a verdict the path cannot be judged, and `reasons` is empty; otherwise they come most significant first. `line` is
+   the path in short, as Now playing and the lists show it. */
 data class AudioPath(
     val judged: Boolean,
     val sourceQuality: AudioQuality,
     val stages: List<PathStage>,
     val reasons: List<NotBitPerfectReason>,
     val onThisDevice: Boolean,
+    val line: QualityLine? = null,
 ) {
     /* Matches `reasons`; together they are what `stars` misses. */
     val starCosts: List<Double> = starCostsOf(reasons)
@@ -229,9 +232,10 @@ fun audioPathOf(
     stream ?: return null
     val chain = stream.audioProcessing
     val sourceQuality = sourceQualityOf(stream.audioFormat, chain?.inputFidelity?.quality ?: AudioQuality.UNKNOWN)
-    val source = PathStage.Source(stream.audioFormat?.let(::partsOf), stream.audioFormat?.channels?.takeIf { it > 0 }, stream.provider, providers.nameOf(stream.provider), sourceQuality)
+    val source = PathStage.Source(stream.audioFormat?.let(::partsOf), stream.audioFormat?.channels?.takeIf { it > 0 }, providers.sourceOf(stream.provider), sourceQuality)
+    val line = qualityLineOf(stream, speakerId, leaderId, local, providers)
     val output = outputFor(chain, speakerId, leaderId)
-        ?: return AudioPath(judged = false, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null)
+        ?: return AudioPath(judged = false, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null, line)
 
     val queue = chain?.queueProcessing
     val delivered = output.outputFormat
@@ -253,6 +257,7 @@ fun audioPathOf(
         stages = stages,
         reasons = reasons.orEmpty(),
         onThisDevice = local != null,
+        line = line,
     )
 }
 

@@ -63,7 +63,7 @@ public class AudioTrackSink(
     private var current: Handle? = null
 
     /**
-     * CasaAmp's addition (see VENDORED.md): what interrupts the newest handle. Null while nothing does, true while
+     * CasaAmp's addition (see vendored.md): what interrupts the newest handle. Null while nothing does, true while
      * [SinkEvent.FocusRegained] will follow, false when it will not, which includes a refused focus request.
      */
     @Volatile

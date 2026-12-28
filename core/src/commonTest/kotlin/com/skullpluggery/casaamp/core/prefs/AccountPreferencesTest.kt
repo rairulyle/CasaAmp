@@ -104,6 +104,28 @@ class AccountPreferencesTest {
         assertEquals(emptyList(), AccountPreferences(settings).of(guest.id).recentSearches)
     }
 
+    @Test fun aLyricsShiftIsStoredPerTrackAndAccount() {
+        repeat(3) { preferences.update(demo.id) { it.withLyricsStep("7", "library", later = true) } }
+        preferences.update(demo.id) { it.withLyricsStep("8", "library", later = false) }
+        val again = AccountPreferences(settings)
+        assertEquals(1_500, again.of(demo.id).lyricsShift("7", "library"))
+        assertEquals(-500, again.of(demo.id).lyricsShift("8", "library"))
+        assertEquals(0, again.of(demo.id).lyricsShift("7", "spotify"))
+        assertEquals(0, again.of(guest.id).lyricsShift("7", "library"))
+    }
+
+    @Test fun aLyricsShiftBackAtZeroKeepsNothing() =
+        assertEquals(AccountChoices(), AccountChoices().withLyricsStep("7", "library", later = true).withLyricsStep("7", "library", later = false))
+
+    @Test fun lyricsShiftsAreKeptForTheLastHundredTracksAdjusted() {
+        val hundred = (1..100).fold(AccountChoices()) { choices, i -> choices.withLyricsStep("$i", "library", later = true) }
+        val again = hundred.withLyricsStep("1", "library", later = true).withLyricsStep("101", "library", later = true)
+        assertEquals(1_000, again.lyricsShift("1", "library"))
+        assertEquals(0, again.lyricsShift("2", "library"))
+        assertEquals(500, again.lyricsShift("3", "library"))
+        assertEquals(500, again.lyricsShift("101", "library"))
+    }
+
     @Test fun theLibraryTabIsStoredPerAccount() {
         assertEquals(LibraryKind.ARTISTS, preferences.of(demo.id).libraryKind)
         preferences.update(demo.id) { it.withLibraryKind(LibraryKind.RADIO) }

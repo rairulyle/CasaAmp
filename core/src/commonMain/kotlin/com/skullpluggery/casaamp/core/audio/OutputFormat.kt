@@ -30,12 +30,11 @@ data class SpeakerRequest(val codec: SpeakerCodec, val bitDepth: Int)
 fun requestFor(output: OutputFormat?, canPlay24Bit: Boolean, matchOutput: Boolean): SpeakerRequest {
     val flac = SpeakerRequest(SpeakerCodec.FLAC, if (canPlay24Bit) HI_RES_DEPTH else BASE_DEPTH)
     if (!matchOutput || output?.bitDepth != BASE_DEPTH) return flac
-    return if (output.sampleRate == MIXER_RATE) {
-        SpeakerRequest(SpeakerCodec.PCM, BASE_DEPTH)
-    } else {
-        flac.copy(bitDepth = BASE_DEPTH)
-    }
+    return SpeakerRequest(matchedCodecAt(output.sampleRate), BASE_DEPTH)
 }
+
+/* Only the PCM request comes at one rate; FLAC keeps a track's own, so the output still resamples. */
+internal fun matchedCodecAt(sampleRate: Int): SpeakerCodec = if (sampleRate == MIXER_RATE) SpeakerCodec.PCM else SpeakerCodec.FLAC
 
 /* Whether the matching is off and would change what this device asks for. */
 fun matchingHelps(output: OutputFormat?, matchOutput: Boolean): Boolean =

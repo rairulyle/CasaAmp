@@ -30,9 +30,6 @@
     <string name="other_device_page_setup">This Music Assistant server isn\'t set up yet. Finish its setup, then try again.</string>
     <string name="accounts_title">Who\'s listening?</string>
     <string name="accounts_add">Add account</string>
-    <string name="accounts_remove">Remove %1$s</string>
-    <string name="accounts_remove_confirm">Press again to remove %1$s</string>
-    <string name="accounts_removing">Removing %1$s…</string>
     <string name="accounts_signed_out">Signed out</string>
     <string name="accounts_sign_in_again">%1$s was signed out by the server. Choose the account to sign in again.</string>
     <string name="accounts_busy">Another sign-in is still running. Try again.</string>
@@ -293,6 +290,9 @@
     <string name="settings_auto_sign_in">Sign in automatically</string>
     <string name="settings_auto_sign_in_help">Starts with the account used last, without asking</string>
     <string name="settings_signed_in_as">Signed in as</string>
+    <string name="settings_remove_account">Remove account</string>
+    <string name="settings_remove_account_confirm">Remove %1$s?</string>
+    <string name="settings_remove_account_confirm_help">Press again to remove, or Back to keep it.</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_sign_out_confirm">Sign out?</string>
     <string name="settings_sign_out_confirm_help">Press again to sign out, or Back to stay signed in.</string>

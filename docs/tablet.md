@@ -60,7 +60,7 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | the compact player | opens now playing; its play button plays and pauses |
 | now playing | shows or hides the controls. They make way only for lyrics while music plays, after 5 seconds |
 | a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
-| Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds. Hold an account to name it for removal |
+| Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds |
 
 Back goes back a page, from Search, Library or Stats to Home, and from Home out of the app.
 

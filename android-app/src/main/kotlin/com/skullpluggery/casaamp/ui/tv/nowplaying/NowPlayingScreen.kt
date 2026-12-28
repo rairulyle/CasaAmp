@@ -240,7 +240,7 @@ fun NowPlayingScreen(
     }
     /* The next track can have no page behind the line or name that had focus, which then has none to give back. */
     val controlFocused = remember { AtomicBoolean() }
-    LaunchedEffect(track?.artistPage != null, track?.albumPage != null, track?.playingFrom?.page != null) {
+    LaunchedEffect(track?.artistPage != null, track?.albumPage != null, track?.sourceBeyondTrack?.page != null) {
         withFrameNanos { }
         if (controls.visible && !panelOpen && !controlFocused.get()) firstControlFocus.tryRequestFocus()
     }
@@ -514,7 +514,7 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook) {
 /* Down goes past the names where neither opens anything: a side button can be nearer than the quality. */
 @Composable
 private fun TrackView.Source(centred: Boolean = false) {
-    val from = track.playingFrom ?: return
+    val from = track.sourceBeyondTrack ?: return
     PlayingFromLine(
         from = from,
         onOpenPage = actions.openPage,

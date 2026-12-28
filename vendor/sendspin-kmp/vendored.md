@@ -2,7 +2,7 @@
 
 This module is a copy of the `sendspin-kmp` module of Music Assistant's official mobile app.
 
-- Upstream: https://github.com/music-assistant/mobile-app (directory `vendor/sendspin-kmp/`)
+- Upstream: https://github.com/music-assistant/mobile-app (directory `sendspin-kmp/`)
 - Commit: `21a09006ead556b2f3d912fcafdc563cb08cffc4` (upstream version `0.3.0`, not released as a package)
 - Copied: 2026-12-15
 - Licence: Apache License 2.0, in `LICENSE` (upstream's root `LICENSE`, unchanged)
@@ -10,12 +10,16 @@ This module is a copy of the `sendspin-kmp` module of Music Assistant's official
 ## What was copied
 
 - `src/commonMain` and `src/androidMain`: byte-for-byte upstream, apart from the changes below. Do not edit them here; a fix goes upstream, or is re-applied on every re-sync and listed under "Changes".
-- `consumer-rules.pro` and `README.md`: unchanged. The README describes upstream's publishing and test setup, which this copy does not have.
+- `consumer-rules.pro`: unchanged.
+- `README.md`: upstream's, apart from the path listed under "Changes". It describes upstream's publishing and test setup, which this copy does not have.
 - `build.gradle.kts`: upstream's, trimmed (below).
 
 ## Changes
 
 - `AudioTrackSink.resumable`, with `SinkInterruption.resumable` readable: whether the interruption of the output is temporary. Events alone do not say it, and one can be missed while a handle is replaced. `android-app`'s `GroupSink` reads it to keep this device silent in a group while another app has the sound. Nothing else in the module uses it.
+  - A refused focus request sets it to false. Upstream only logs the refusal and plays anyway. Here `GroupSink` therefore keeps a grouped device silent after a refusal, until music is asked for on this device; a device that plays alone still plays.
+- `SinkInterruption.kt` starts with a line that says CasaAmp modified it, and the comment on `AudioTrackSink.resumable` says the same of that file (Apache License 2.0, section 4(b)).
+- `README.md`: the consumer check's command names `vendor/sendspin-kmp/consumer-check` where upstream has `sendspin-kmp/consumer-check`.
 
 ## What was left out
 

@@ -1,3 +1,4 @@
+// Modified by CasaAmp: resumable is readable from outside the class (see vendored.md).
 package io.music_assistant.sendspin.android
 
 /**

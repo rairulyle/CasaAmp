@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import java.util.UUID
@@ -45,7 +46,7 @@ internal class Item(val queueItemId: String, val media: Playable, var addedByAut
 
 internal class Speaker(
     val playerId: String,
-    val name: String,
+    private val defaultName: String,
     val provider: String = SPEAKERS_PROVIDER,
     val type: String = "player",
     val available: Boolean = true,
@@ -56,6 +57,13 @@ internal class Speaker(
     val protocol: String? = null,
     var volume: Int,
 ) {
+    var customName: String? = null
+    val name: String get() = customName ?: defaultName
+
+    /* The channels each of its outputs plays, under the key its settings have for it. A light has no output. */
+    val channels: MutableMap<String, String> =
+        (if ("play_media" in features) listOfNotNull(OUTPUT_CHANNELS, protocol?.let { "${protocolId(playerId)}||protocol||$OUTPUT_CHANNELS" }) else emptyList())
+            .associateWithTo(mutableMapOf()) { "stereo" }
     var muted = false
     var groupMembers: List<String> = emptyList()
     var syncedTo: String? = null
@@ -690,6 +698,30 @@ class DevWorld(
     fun playerConfig(playerId: String): JsonObject = synchronized(lock) {
         val player = everySpeaker[playerId]?.takeIf { playerId !in removed } ?: throw DevError(999, "No config found for player id $playerId")
         playerConfigJson(player, enabled = playerId !in disabled)
+    }
+
+    /* As the real server: a setting it does not know is ignored, an empty name brings the speaker's own back, and what
+       is the same already is told to nobody. The settings of an output are a config of their own, which 2.10 tells of
+       under the output's id. Nothing plays here, so other channels do not start the music again. */
+    fun playerConfigSave(playerId: String, values: JsonObject): JsonObject = synchronized(lock) {
+        val player = everySpeaker[playerId]?.takeIf { playerId !in removed } ?: throw DevError(999, "No config found for player id $playerId")
+        val name = if ("name" in values) (values["name"] as? JsonPrimitive)?.contentOrNull?.ifEmpty { null } else player.customName
+        val renamed = name != player.customName
+        player.customName = name
+        val changed = player.channels.keys.filter { key ->
+            val value = (values[key] as? JsonPrimitive)?.contentOrNull ?: return@filter false
+            player.channels.put(key, value) != value
+        }
+        val config = playerConfig(playerId)
+        if (renamed && playerId !in disabled) playerUpdated(player)
+        val (ofOutputs, own) = changed.partition { it != OUTPUT_CHANNELS }
+        val told = if (is210) {
+            ofOutputs.map { it.substringBefore("||") } + listOfNotNull(playerId.takeIf { renamed || own.isNotEmpty() })
+        } else {
+            listOfNotNull(playerId.takeIf { renamed || changed.isNotEmpty() })
+        }
+        told.forEach { event("player_config_updated", it, config) }
+        config
     }
 
     private fun leave(leader: Speaker, child: Speaker): List<Speaker> {

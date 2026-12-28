@@ -62,7 +62,10 @@ import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
+import com.skullpluggery.casaamp.core.players.ChannelSetting
+import com.skullpluggery.casaamp.core.players.OutputChannels
 import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.players.SpeakerSettings
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProviderIconRef
 import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
@@ -219,6 +222,68 @@ class DevServerTest {
         players.play(DevWorld.OFFICE)
         players.pause(DevWorld.OFFICE)
     }
+
+    @Test
+    fun aSpeakerIsPausedAndPlayedFromItsRow() = devTest { pausesAndPlaysFromItsRow() }
+
+    @Test
+    fun from211ASpeakerIsPausedAndPlayedFromItsRow() = devTest { pausesAndPlaysFromItsRow(newer.value) }
+
+    private suspend fun pausesAndPlaysFromItsRow(on: DevServer = server) {
+        signIn(on)
+        speaker.selected.awaitFirst { it?.playerId == DevWorld.LIVING_ROOM }
+        suspend fun awaitBedroom(playing: Boolean) = speaker.speakerRows.awaitFirst { rows ->
+            rows.any { it.player.playerId == DevWorld.BEDROOM && it.canPlayPause && it.isPlaying == playing }
+        }
+        awaitBedroom(playing = false)
+        speaker.playPause(DevWorld.BEDROOM)
+        awaitBedroom(playing = true)
+        speaker.playPause(DevWorld.BEDROOM)
+        val rows = awaitBedroom(playing = false).associateBy { it.player.playerId }
+        assertTrue(rows.getValue(DevWorld.LIVING_ROOM).isPlaying)
+        assertFalse(rows.getValue(DevWorld.KITCHEN).canPlayPause)
+        assertEquals(DevWorld.LIVING_ROOM, speaker.selected.value?.playerId)
+    }
+
+    @Test
+    fun aSpeakerIsRenamedAndPlaysOneChannel() = devTest { renamesAndSetsChannels() }
+
+    @Test
+    fun from211ASpeakerIsRenamedAndPlaysOneChannel() = devTest { renamesAndSetsChannels(newer.value) }
+
+    private suspend fun renamesAndSetsChannels(on: DevServer = server) {
+        signIn(on)
+        val settings = speakerSettings()
+        assertTrue(settings.rename(DevWorld.LIVING_ROOM, "Lounge"))
+        players.awaitPlayer(DevWorld.LIVING_ROOM) { it.name == "Lounge" }
+        speaker.nowPlaying.awaitFirst { it?.speakerName == "Lounge" }
+
+        assertEquals(ChannelSetting(OutputChannels.STEREO), settings.outputChannels(DevWorld.LIVING_ROOM))
+        assertEquals(ChannelSetting(OutputChannels.LEFT), settings.setOutputChannels(DevWorld.LIVING_ROOM, OutputChannels.LEFT))
+        assertEquals(ChannelSetting(OutputChannels.LEFT), settings.outputChannels(DevWorld.LIVING_ROOM))
+        assertEquals(ChannelSetting(OutputChannels.STEREO), settings.outputChannels(DevWorld.BEDROOM))
+        assertNull(settings.outputChannels(DevWorld.LIGHT))
+        assertEquals(999, errorCodeOf { settings.rename("no-such-speaker", "Attic") })
+    }
+
+    @Test
+    fun theSpeakersConfigTellsOnlyOfWhatChanged() {
+        fun eventsOf(is210: Boolean, vararg values: Pair<String, String>): List<Pair<String, String>> {
+            val events = mutableListOf<JsonObject>()
+            val world = DevWorld(is210 = is210, emit = events::add)
+            world.playerConfigSave(DevWorld.KITCHEN, JsonObject(values.associate { (key, value) -> key to JsonPrimitive(value) }))
+            return events.map { it.getValue("event").jsonPrimitive.content to it.getValue("object_id").jsonPrimitive.content }
+        }
+        val ofOutput = "dev-kitchen-protocol||protocol||output_channels"
+        listOf(true, false).forEach { is210 ->
+            assertEquals(listOf("player_updated" to DevWorld.KITCHEN, "player_config_updated" to DevWorld.KITCHEN), eventsOf(is210, "name" to "Galley"))
+            assertEquals(emptyList(), eventsOf(is210, "output_channels" to "stereo", "no_such_setting" to "1"))
+        }
+        assertEquals(listOf("player_config_updated" to "dev-kitchen-protocol"), eventsOf(is210 = true, ofOutput to "left"))
+        assertEquals(listOf("player_config_updated" to DevWorld.KITCHEN), eventsOf(is210 = false, ofOutput to "left"))
+    }
+
+    private fun speakerSettings() = SpeakerSettings(players, MutableStateFlow(null), session, scope)
 
     @Test
     fun aSpeakerIsRemovedTurnedOffAndAddedAgain() = devTest {
@@ -849,6 +914,10 @@ class DevServerTest {
         players.players.awaitFirst { it.isNotEmpty() }
         assertEquals(22, errorCodeOf { queues.turnOffNormalisation(DevWorld.BEDROOM) })
         assertEquals(22, errorCodeOf { players.turnOffDsp(DevWorld.BEDROOM) })
+        val settings = speakerSettings()
+        assertEquals(ChannelSetting(OutputChannels.STEREO), settings.outputChannels(DevWorld.BEDROOM))
+        assertEquals(22, errorCodeOf { settings.rename(DevWorld.BEDROOM, "Den") })
+        settings.offered.awaitFirst { !it }
         queues.turnOffCrossfade(DevWorld.BEDROOM)
         session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
         queues.turnOffCrossfade(DevWorld.BEDROOM)

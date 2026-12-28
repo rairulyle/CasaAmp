@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.lifecycle.SavedStateHandle
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
@@ -55,6 +56,7 @@ class SearchViewModelTest {
     private val offered = MutableSharedFlow<List<SourceOption>>(replay = 1)
     private val sources = mutableListOf<String?>()
     private var storedSource: String? = null
+    private var saved = SavedStateHandle()
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -75,6 +77,7 @@ class SearchViewModelTest {
         remember = { recent.value = listOf(it) + recent.value },
         forgetAll = { recent.value = emptyList() },
         sessionState = session,
+        saved = saved,
     ).also { runCurrent() }
 
     // No recomposer runs in a unit test, so the edit is announced to snapshot observers by hand.
@@ -98,6 +101,30 @@ class SearchViewModelTest {
         advanceTimeBy(2)
         assertEquals(listOf("lan"), calls)
         assertEquals(answered("lan"), viewModel.results.value)
+    }
+
+    @Test
+    fun theTypedTextOutlivesTheProcessAndIsSearchedAgain() = runTest(dispatcher) {
+        type(viewModel(), "lan")
+        advanceUntilIdle()
+
+        saved = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+        val restored = viewModel()
+        assertEquals("lan", restored.query.text.toString())
+        advanceUntilIdle()
+        assertEquals(answered("lan"), restored.results.value)
+        assertEquals(listOf("lan", "lan"), calls)
+        assertEquals(emptyList(), recent.value)
+    }
+
+    @Test
+    fun clearedTextStaysClearedInANewProcess() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        type(viewModel, "lan")
+        type(viewModel, "")
+
+        saved = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+        assertEquals("", viewModel().query.text.toString())
     }
 
     @Test

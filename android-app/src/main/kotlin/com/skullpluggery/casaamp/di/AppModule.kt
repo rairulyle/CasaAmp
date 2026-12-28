@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.SavedStateHandle
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import com.skullpluggery.casaamp.core.api.KtorSocketFactory
@@ -288,7 +289,7 @@ val appModule = module {
     }
     viewModel { LibraryViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }
     viewModel { StatsViewModel.of(get<StatisticsRepository>(), get<Preferences>(), get<MaSession>()) }
-    viewModel { SearchViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }
+    viewModel { SearchViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>(), saved = get<SavedStateHandle>()) }
     viewModel { (destination: Destination.Item) ->
         ItemViewModel(
             destination = destination,

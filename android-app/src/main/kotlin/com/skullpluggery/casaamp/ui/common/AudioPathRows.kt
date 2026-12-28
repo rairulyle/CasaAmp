@@ -155,7 +155,7 @@ private fun stageRows(stage: PathStage, path: AudioPath, s: Strings): PathStageR
     val formatRow = { format: FormatParts? ->
         format?.let { PathFactRow.Words(s.get(R.string.audio_fact_format), formatText(if (path.verdict == null) it else it.copy(bitRate = null), s)) }
     }
-    val sourceName = path.stages.firstNotNullOfOrNull { (it as? PathStage.Source)?.providerName } ?: s.get(R.string.audio_place_source)
+    val sourceName = path.stages.firstNotNullOfOrNull { (it as? PathStage.Source)?.provider?.name } ?: s.get(R.string.audio_place_source)
     val words = { label: Int, value: String -> PathFactRow.Words(s.get(label), value) }
     return when (stage) {
         is PathStage.Source -> PathStageRows(

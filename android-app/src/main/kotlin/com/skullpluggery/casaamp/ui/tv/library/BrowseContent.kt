@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,9 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
@@ -127,6 +130,10 @@ internal fun folderActions(
         )
     }
 
+/* What the path takes from the room above the tabs. */
+@Composable
+internal fun browsePathHeight(): Dp = with(LocalDensity.current) { CasaType.caption.lineHeight.toDp() }
+
 /* Something here takes focus at every moment, also while a folder loads and in one that is empty, so that Back goes up from it. */
 @Composable
 internal fun BrowseContent(place: BrowsePlace, baseUrl: String, actions: BrowseActions, itemActions: MediaActions, onItem: (MediaItem) -> Unit, tabsFocus: FocusRequester) {
@@ -138,7 +145,7 @@ internal fun BrowseContent(place: BrowsePlace, baseUrl: String, actions: BrowseA
                 color = CasaTheme.colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.StartEllipsis,
-                modifier = Modifier.padding(start = CasaSpace.control, top = CasaSpace.small, end = CasaSpace.control),
+                modifier = Modifier.height(browsePathHeight()).padding(horizontal = CasaSpace.control),
             )
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -167,6 +174,8 @@ private fun BrowseList(
     val state = rememberLazyListState()
     val columns = LocalWindowLayout.current.libraryColumns
     val lines = remember(page.items, columns) { browseLines(page.items, columns) }
+    /* Cards need the room their grid gives them, and an item cut by the screen's edge fades whole: none is taller than its cards. */
+    val spacing = if (lines.any { it.cards }) CasaSpace.medium else CasaSpace.small
     val paged = rememberPagedItems(
         page = page,
         openAt = 0,
@@ -181,10 +190,10 @@ private fun BrowseList(
             state = state,
             modifier = Modifier
                 .fillMaxSize()
-                .scrollEdges(CasaSpace.small, state::bottomCut)
+                .scrollEdges(spacing, state::bottomCut)
                 .then(paged.list()),
             contentPadding = PaddingValues(start = CasaSpace.control, top = ScrollRoom, end = CasaSpace.control, bottom = endRoom(ExpandableRowHeight)),
-            verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+            verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
             itemsIndexed(lines, key = { _, line -> line.key }, contentType = { _, line -> line.cards }) { index, line ->
                 val top = tabsFocus.takeIf { index == 0 }
@@ -214,7 +223,7 @@ private fun BrowseList(
 /* As wide apart as Library's grid. */
 @Composable
 private fun CardLine(cards: List<MediaItem>, columns: Int, baseUrl: String, paged: PagedItems, top: FocusRequester?) {
-    Row(modifier = Modifier.fillMaxWidth().padding(bottom = CasaSpace.small), horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
         cards.forEach { card ->
             MediaCard(
                 item = card,

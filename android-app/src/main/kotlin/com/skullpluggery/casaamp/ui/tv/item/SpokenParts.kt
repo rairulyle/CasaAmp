@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -57,6 +58,9 @@ private const val OPEN_DESCRIPTION_LINES = 14
 private val descriptionMaxWidth = 720.dp
 private val numberWidth = 48.dp
 
+/* Room for the focus around the words, which start where the headings do. */
+private val textInset = CasaSpace.small
+
 /* What plays, and where it is, for the page of an item to follow. */
 @Stable
 class Playing(val now: NowPlaying? = null, val position: () -> Double = { 0.0 })
@@ -97,7 +101,7 @@ internal fun Description(text: String, onOpened: suspend () -> Unit, modifier: M
         colors = CasaFocus.colors(container = Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.card),
         scale = CasaFocus.wideScale,
-        modifier = modifier.widthIn(max = descriptionMaxWidth).focusProperties { canFocus = opens },
+        modifier = modifier.offset(x = -textInset).widthIn(max = descriptionMaxWidth).focusProperties { canFocus = opens },
     ) {
         Text(
             text = text,
@@ -110,7 +114,7 @@ internal fun Description(text: String, onOpened: suspend () -> Unit, modifier: M
             },
             overflow = TextOverflow.Ellipsis,
             onTextLayout = { if (!open) cut = it.hasVisualOverflow },
-            modifier = Modifier.padding(CasaSpace.small),
+            modifier = Modifier.padding(textInset),
         )
     }
 }

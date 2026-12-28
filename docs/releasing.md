@@ -1,6 +1,6 @@
 # Releasing
 
-Builds for download are made by GitHub Actions (`.github/workflows/release.yml`) and appear on the repository's Releases page as one APK each. The same APK runs on a TV and on a phone or tablet.
+Builds for download are made by GitHub Actions (`.github/workflows/release.yml`) on the owner's own Windows machine, a self-hosted runner, and appear on the repository's Releases page as one APK each. The same APK runs on a TV and on a phone or tablet.
 
 ## Making a build
 
@@ -9,11 +9,21 @@ Builds for download are made by GitHub Actions (`.github/workflows/release.yml`)
 
 The version code is the number of commits, so a newer build always installs over an older one.
 
-## Signing, set up once
+## The build machine, set up once
 
-Every build must be signed with the same key, or Android refuses to install it over the previous one. The key and its passwords are stored as repository secrets, never in the repository.
+The workflow runs on a self-hosted runner labelled `windows`. The machine needs Git for Windows (its Bash runs the steps) and the Android SDK that Android Studio installs.
 
-In the repository on GitHub: Settings, Secrets and variables, Actions, "New repository secret". Add these four:
+1. In the repository on GitHub: Settings, Actions, Runners, "New self-hosted runner", Windows. Follow the commands it shows; they download the runner and register it with a token that page generates.
+2. Run it under your own Windows account, so it finds the Android SDK in `%LOCALAPPDATA%\Android\Sdk` and the debug key in `%USERPROFILE%\.android`: either start `run.cmd` when you want builds, or answer yes to "run as a service" and give your account when `config.cmd` asks. An SDK elsewhere is named by an `ANDROID_HOME` environment variable for the runner.
+
+A build waits in the queue until the machine is on and the runner is running.
+
+## Signing
+
+Every build must be signed with the same key, or Android refuses to install it over the previous one.
+
+- **Without any secrets** the build is signed with the build machine's debug key, the same key as the copies that machine installs by adb, so a release installs over those and keeps their sign-in. That key exists only on that machine: back up `%USERPROFILE%\.android\debug.keystore`.
+- **With a key of your own**, add these four repository secrets (Settings, Secrets and variables, Actions, "New repository secret") and the build uses them instead:
 
 | Secret | Value |
 |---|---|

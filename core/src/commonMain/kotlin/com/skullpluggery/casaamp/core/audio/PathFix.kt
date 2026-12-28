@@ -33,7 +33,8 @@ fun pathFixesOf(
     matchingHelps: Boolean,
 ): Map<NotBitPerfectReason, PathFix> = reasons.mapNotNull { reason ->
     val fix = when (reason) {
-        is NotBitPerfectReason.OutputResampled, is NotBitPerfectReason.OutputReducedDepth -> PathFix.MatchOutput.takeIf { matchingHelps }
+        is NotBitPerfectReason.OutputResampled -> PathFix.MatchOutput.takeIf { matchingHelps && matchedCodecAt(reason.to) == SpeakerCodec.PCM }
+        is NotBitPerfectReason.OutputReducedDepth -> PathFix.MatchOutput.takeIf { matchingHelps }
         else -> settingOf(reason)?.let { setting ->
             holderOf(setting, playing, players)?.let { PathFix.Server(setting, it.playerId, it.name, allowed = mayChange(setting, scopes)) }
         }

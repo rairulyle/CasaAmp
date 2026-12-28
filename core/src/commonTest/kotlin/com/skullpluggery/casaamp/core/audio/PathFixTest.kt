@@ -60,6 +60,13 @@ class PathFixTest {
         assertEquals(emptyMap(), fixes(unfixable, matchingHelps = true))
     }
 
+    @Test fun matchingIsNoFixForAResampleItWouldLeave() {
+        val resampled = Reason.OutputResampled(48000, 44100)
+        val reduced = Reason.OutputReducedDepth(24, 16)
+        assertTrue(matchingHelps(OutputFormat(44100, 16, fromDevice = true), matchOutput = false))
+        assertEquals(mapOf<Reason, PathFix>(reduced to PathFix.MatchOutput), fixes(listOf(resampled, reduced), matchingHelps = true))
+    }
+
     @Test fun theOutputHasAFixOnlyWhereMatchingItHelps() {
         val output = Reason.OutputResampled(44100, 48000)
         assertEquals(mapOf<Reason, PathFix>(output to PathFix.MatchOutput), fixes(listOf(output), matchingHelps = true))

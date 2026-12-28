@@ -76,6 +76,7 @@ import com.skullpluggery.casaamp.core.playback.isOn
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.QualityBadgeHeight
 import com.skullpluggery.casaamp.ui.common.ActionMenu
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
@@ -129,6 +130,7 @@ import com.skullpluggery.casaamp.ui.common.releaseCardLine
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
+import com.skullpluggery.casaamp.ui.common.showWhole
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.common.trackMetaLine
@@ -307,6 +309,7 @@ fun ItemScreen(
         QualitiesNearView(ready.value, ::trackKey, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
     }
 
+    val motion = LocalEffects.current.motion
     ReportScroll(state)
     AlignedScrolling(state) { endRoom ->
         LazyColumn(
@@ -335,7 +338,7 @@ fun ItemScreen(
             }
             header.metadata?.description?.takeIf { header.mediaType.isSpoken }?.let(::plainTextOf)?.takeIf { it.isNotEmpty() }?.let { description ->
                 item(key = DESCRIPTION_KEY, contentType = DESCRIPTION_KEY) {
-                    Description(description, modifier = remembered(DESCRIPTION_KEY).then(inFrame).padding(horizontal = CasaSpace.control))
+                    Description(description, onOpened = { state.showWhole(DESCRIPTION_KEY, animated = motion) }, modifier = remembered(DESCRIPTION_KEY).then(inFrame).padding(horizontal = CasaSpace.control))
                 }
             }
             if (header.mediaType == MediaType.AUDIOBOOK && header.chapters.isNotEmpty()) {

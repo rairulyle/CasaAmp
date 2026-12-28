@@ -33,7 +33,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
 
 /* The server allows itself 60 s to look up what to play, then 5 s for the speaker to start. */
@@ -48,9 +47,10 @@ class QueuesRepository(
     private val _queues = MutableStateFlow<Map<String, PlayerQueue>>(emptyMap())
     val queues: StateFlow<Map<String, PlayerQueue>> = _queues.asStateFlow()
 
+    private val _readOn = MutableStateFlow<Int?>(null)
+
     /** The connection the queues were last read on; on a newer one they are still what the server said before it dropped. */
-    @Volatile var readOn: Int? = null
-        private set
+    val readOn: StateFlow<Int?> = _readOn.asStateFlow()
 
     private val _itemsChanged = MutableSharedFlow<String>(extraBufferCapacity = 64)
     val itemsChanged: SharedFlow<String> = _itemsChanged.asSharedFlow()
@@ -168,7 +168,7 @@ class QueuesRepository(
         "player_queues/all",
         onSnapshot = { reply ->
             _queues.value = decodeList<PlayerQueue>(reply).associateBy { it.queueId }
-            readOn = connection
+            _readOn.value = connection
         },
         onEvent = ::apply,
     )

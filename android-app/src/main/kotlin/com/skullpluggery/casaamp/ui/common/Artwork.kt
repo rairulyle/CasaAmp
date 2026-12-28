@@ -29,8 +29,6 @@ import kotlinx.coroutines.delay
 
 private const val CROSSFADE_MILLIS = 200
 
-val LocalConnection = com.skullpluggery.casaamp.theme.LocalConnection
-
 @Composable
 fun Artwork(url: String?, modifier: Modifier, shape: Shape) {
     val context = LocalContext.current

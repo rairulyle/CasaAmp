@@ -85,4 +85,17 @@ class ItemActionListTest {
         actionsFor(item(MediaType.ALBUM), KnownLikes(canDislike = true), actions, offersDislike = true).forEach { it.onClick() }
         assertEquals(listOf("next 1", "queue 1", "shuffle 1", "mix 1", "like 1", "dislike 1"), done)
     }
+
+    @Test fun onlyAlbumsAndPlaylistsGoOnATagAndOnlyWhereOneCanBeWritten() {
+        val written = mutableListOf<String>()
+        val writing = MediaActions({}, {}, {}, {}, {}, {}, {}, {}, actions.playlists, writeTag = { written += it.uri })
+        fun of(type: MediaType, name: String) = MediaItem(itemId = "1", provider = "library", name = "One", uri = "library://$name/1", mediaType = type)
+        val album = of(MediaType.ALBUM, "album")
+        fun offers(item: MediaItem, actions: MediaActions) = R.string.action_write_tag in labels(item, actions = actions)
+        assertEquals(listOf(true, true), listOf(album, of(MediaType.PLAYLIST, "playlist")).map { offers(it, writing) })
+        assertEquals(listOf(false, false), listOf(of(MediaType.ARTIST, "artist"), of(MediaType.TRACK, "track")).map { offers(it, writing) })
+        assertEquals(false, offers(album, actions))
+        actionsFor(album, KnownLikes(), writing).single { it.label == R.string.action_write_tag }.onClick()
+        assertEquals(listOf("library://album/1"), written)
+    }
 }

@@ -1,11 +1,17 @@
 # Releasing
 
-Builds for download are made by GitHub Actions (`.github/workflows/release.yml`) on the owner's own Windows machine, a self-hosted runner, and appear on the repository's Releases page as one APK each. The same APK runs on a TV and on a phone or tablet.
+Builds for download are made by GitHub Actions (`.github/workflows/release.yml`) on the owner's own Windows machine, a self-hosted runner, and appear on the repository's Releases page as one APK each, with its SHA-256 checksum. The same APK runs on a TV and on a phone or tablet.
+
+The workflow has two jobs. "build" runs the tests and builds an unsigned APK, without any secrets. "publish" signs that APK and creates the release; it is the only job that can read the signing key or write to the repository, and it runs no code from the repository.
+
+Every push to `main` and every pull request is tested and linted by `.github/workflows/ci.yml` on GitHub's own machines, never on the owner's. The release workflow runs the tests but not lint, so check that CI passed on the commit before tagging it.
 
 ## Making a build
 
 - **A release:** push a tag that starts with `v` and follows semantic versioning, for example `v0.2.0`. The release is named after the tag, and the app's version name is the tag without the `v`. A tag with a pre-release part, such as `v0.2.0-beta.1`, is published as a pre-release.
-- **A test build:** on GitHub, open Actions, choose "Release", then "Run workflow". It is published as a pre-release named `build-<number>`.
+- **A test build:** on GitHub, open Actions, choose "Release", then "Run workflow" on `main`. It is signed with the same key as a release and published as a pre-release named `build-<number>`.
+
+Only commits on `main` are built: push `main` before the tag, or the build stops with "not on origin/main".
 
 The version code is the number of commits, so a newer build always installs over an older one.
 
@@ -18,7 +24,10 @@ The release notes write themselves from the commit subjects since the previous t
 The workflow runs on a self-hosted runner labeled `windows-16c-64g` (Windows, 16 cores, 64 GB: the label says what the machine is, so a second machine gets its own). Give the label when registering: `config.cmd --labels windows-16c-64g`. The machine needs Git for Windows (its Bash runs the steps) and the Android SDK that Android Studio installs.
 
 1. In the repository on GitHub: Settings, Actions, Runners, "New self-hosted runner", Windows. Follow the commands it shows; they download the runner and register it with a token that page generates.
-2. Run it under your own Windows account, so it finds the Android SDK in `%LOCALAPPDATA%\Android\Sdk` and the debug key in `%USERPROFILE%\.android`: either start `run.cmd` when you want builds, or answer yes to "run as a service" and give your account when `config.cmd` asks. An SDK elsewhere is named by an `ANDROID_HOME` environment variable for the runner.
+2. Give it the Android SDK. Under your own Windows account it finds the one in `%LOCALAPPDATA%\Android\Sdk`. A separate Windows account without administrator rights is safer, because a build then reaches only what that account can read; name the SDK for it with an `ANDROID_HOME` environment variable.
+3. **Start `run.cmd` only when releasing, and close it afterwards.** Do not install it as a service.
+
+The repository is public, and a pull request from a fork can contain a workflow that asks for this machine. Two things keep such code off it: the runner being closed, and this setting on GitHub, which has to be made once: Settings, Actions, General, "Approval for running fork pull request workflows from contributors", choose "Require approval for all external contributors". Before approving a run, look at what the pull request changes under `.github` and in the Gradle files.
 
 A build waits in the queue until the machine is on and the runner is running.
 
@@ -26,8 +35,12 @@ A build waits in the queue until the machine is on and the runner is running.
 
 Every build must be signed with the same key, or Android refuses to install it over the previous one.
 
-- **Without any secrets** the build is signed with the build machine's debug key, the same key as the copies that machine installs by adb, so a release installs over those and keeps their sign-in. That key exists only on that machine: back up `%USERPROFILE%\.android\debug.keystore`.
-- **With a key of your own**, add these four repository secrets (Settings, Secrets and variables, Actions, "New repository secret") and the build uses them instead:
+The key is stored in a GitHub Environment named `release`, which only the "publish" job uses. Set it up once:
+
+1. In the repository on GitHub: Settings, Environments, "New environment", name it `release`.
+2. Optional, recommended: turn on "Required reviewers" and add yourself. Every build then waits for your approval before it is signed. Leave "Prevent self-review" off if you are the only reviewer.
+3. Optional, recommended: under "Deployment branches and tags", choose "Selected branches and tags" and add the branch `main` and the tag pattern `v*`. This keeps workflows on other branches away from the key. It does not cover a `v*` tag on a commit outside `main`, which brings its own copy of the workflow without the check: only the required reviewer stops that, so check the commit before approving.
+4. Under "Environment secrets", add these four:
 
 | Secret | Value |
 |---|---|
@@ -36,11 +49,17 @@ Every build must be signed with the same key, or Android refuses to install it o
 | `SIGNING_KEY_ALIAS` | the key's alias |
 | `SIGNING_KEY_PASSWORD` | the key's password |
 
+Then delete any secrets with these names from the repository's own list (Settings, Secrets and variables, Actions). Repository secrets are readable by every workflow job on any branch, and a job falls back to them when the environment has none.
+
+If a secret is missing, the build stops before anything is published. There is no fallback to a debug key, for tags or for test builds.
+
 To encode a keystore in PowerShell and put it on the clipboard:
 
 ```powershell
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("<path to the keystore>")) | Set-Clipboard
 ```
+
+Keep a backup of the keystore and its passwords outside GitHub: secrets cannot be read back, and without the key no build can update an installed copy. Never put the keystore in the repository folder.
 
 Which key decides what a build can be installed over. A build signed with the key of the copy already on a device installs over it and keeps its sign-in; with any other key the old copy has to be uninstalled first.
 
@@ -48,3 +67,9 @@ Which key decides what a build can be installed over. A build signed with the ke
 
 - **Phone or tablet:** open the Releases page in the browser, signed in to GitHub, download the APK and open it. Android asks once for permission to install from the browser.
 - **TV:** `adb install -r <the apk>`, or a downloader app on the TV.
+
+## Checking a download
+
+- The checksum: `sha256sum -c casaamp-<version>.apk.sha256`, with both files in one folder.
+- That this repository's workflow built it: `gh attestation verify casaamp-<version>.apk --repo rairulyle/CasaAmp`.
+- The signing certificate: `apksigner verify --print-certs casaamp-<version>.apk`. The SHA-256 digest is the same for every release.

@@ -9,6 +9,10 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    ignore:
+      # From v6 its caching part is under Gradle's commercial terms, not MIT.
+      - dependency-name: "gradle/actions*"
+        versions: [">=6"]
 
   - package-ecosystem: gradle
     directory: /

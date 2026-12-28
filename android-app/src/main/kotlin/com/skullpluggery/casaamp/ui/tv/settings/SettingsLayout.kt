@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.skullpluggery.casaamp.R
@@ -53,6 +54,7 @@ enum class Setting(@StringRes val label: Int, val icon: ImageVector) {
     SignOut(R.string.settings_sign_out, Icons.AutoMirrored.Rounded.Logout),
     Version(R.string.settings_version, Icons.Rounded.Numbers),
     Licences(R.string.settings_licences, Icons.Rounded.Description),
+    Diagnostics(R.string.settings_diagnostics, Icons.Rounded.Troubleshoot),
 }
 
 class SettingGroup(@StringRes val heading: Int?, vararg settings: Setting) {
@@ -105,7 +107,7 @@ enum class SettingsCategory(
         SettingsSection.App,
         R.string.settings_category_about,
         Icons.Rounded.Info,
-        SettingGroup(null, Setting.Version, Setting.Licences),
+        SettingGroup(null, Setting.Version, Setting.Licences, Setting.Diagnostics),
     ),
     ;
 

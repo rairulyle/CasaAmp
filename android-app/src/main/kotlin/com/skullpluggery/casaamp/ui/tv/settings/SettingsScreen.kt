@@ -156,6 +156,7 @@ class SettingsActions(
     val switchAccount: () -> Unit,
     val setAutoSignIn: (Boolean) -> Unit,
     val openLicences: () -> Unit,
+    val openDiagnostics: () -> Unit,
 )
 
 internal val SessionState.server: ServerInfo?
@@ -415,6 +416,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.SignOut -> SignOutRow(signingOut = values.signingOut, onSignOut = actions.signOut, modifier = modifier)
         Setting.Version -> shown(values.appVersion)
         Setting.Licences -> opens(actions.openLicences)
+        Setting.Diagnostics -> opens(actions.openDiagnostics)
     }
 }
 
@@ -635,6 +637,7 @@ private val previewActions = SettingsActions(
     switchAccount = {},
     setAutoSignIn = {},
     openLicences = {},
+    openDiagnostics = {},
 )
 
 @Composable

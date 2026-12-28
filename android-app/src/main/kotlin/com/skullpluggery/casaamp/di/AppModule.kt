@@ -58,6 +58,7 @@ import com.skullpluggery.casaamp.playback.speakerName
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AudioPathViewModel
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
+import com.skullpluggery.casaamp.ui.common.DiagnosticsViewModel
 import com.skullpluggery.casaamp.ui.common.HeroViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
@@ -300,6 +301,15 @@ val appModule = module {
             providers = get<ProvidersRepository>(),
             preferences = get<Preferences>().accounts,
             session = get<MaSession>(),
+        )
+    }
+    viewModel {
+        DiagnosticsViewModel(
+            session = get<MaSession>().state,
+            roundTrips = get<ServerClock>().roundTrips,
+            useAsSpeaker = get<Preferences>().useAsSpeaker,
+            output = get<OutputDetector>().output,
+            log = get<LogRing>().lines,
         )
     }
 }

@@ -154,6 +154,7 @@ import com.skullpluggery.casaamp.ui.tv.search.SearchRequest
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
 import com.skullpluggery.casaamp.ui.tv.search.SearchScreen
 import com.skullpluggery.casaamp.ui.tv.search.searchKeyUse
+import com.skullpluggery.casaamp.ui.tv.settings.DiagnosticsRoute
 import com.skullpluggery.casaamp.ui.tv.settings.GplRoute
 import com.skullpluggery.casaamp.ui.tv.settings.LicencesRoute
 import com.skullpluggery.casaamp.ui.tv.settings.Setting
@@ -571,6 +572,7 @@ private fun SignedInNavigation(
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
+            entry<Destination.Diagnostics> { framed(Destination.Diagnostics) { DiagnosticsRoute(koinViewModel()) } }
             entry<Destination.Accounts> {
                 /* The entry is still there while it fades out: a second press then must not close the screen under it. */
                 val open = backStack.lastOrNull() == Destination.Accounts
@@ -834,6 +836,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             switchAccount = { onNavigate(Destination.Accounts) },
             setAutoSignIn = viewModel::setAutoSignIn,
             openLicences = { onNavigate(Destination.Licences) },
+            openDiagnostics = { onNavigate(Destination.Diagnostics) },
         )
     }
     SettingsScreen(

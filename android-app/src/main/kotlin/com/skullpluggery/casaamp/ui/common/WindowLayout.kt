@@ -35,8 +35,6 @@ private val roomyFrom = 840.dp
 private val barFitsFrom = 760.dp
 private val shortBelow = 480.dp
 private val heroMaxBottom = 270.dp
-private val heroMaxBottomCompact = 300.dp
-private val heroNameHeight = 170.dp
 private val shelfCard = 126.dp
 private val gridGap = CasaSpace.medium
 private val touchedPanelMinWidth = 400.dp
@@ -113,11 +111,9 @@ data class WindowLayout(
     /* What the compact player at the bottom leaves free at its end: in a book it keeps to the first half. */
     val playerEnd = book?.let { (width - edges.end - it.start + CasaSpace.small).coerceAtLeast(0.dp) } ?: 0.dp
 
-    /* Where Home's shelves and Library's tabs begin; null where the hero would take the room they need. */
-    val heroBottom: Dp? = (height * HERO_CONTENT_TOP).coerceAtMost(if (compact) heroMaxBottomCompact else heroMaxBottom).takeUnless { short }
-
-    /* Where the hero's artwork has faded out: beside its name, or above it in a window too narrow for both. */
-    val heroArtBottom: Dp? = heroBottom?.let { if (compact) it - heroNameHeight else it }
+    /* Where Home's shelves and Library's tabs begin; null where the hero would take the room they need, and where it would
+       only repeat the compact player at the bottom. */
+    val heroBottom: Dp? = (height * HERO_CONTENT_TOP).coerceAtMost(heroMaxBottom).takeUnless { short || compact }
 
     val libraryColumns = ((width - edges.start - edges.end - CasaSpace.control * 2 + gridGap) / (shelfCard + gridGap)).toInt().coerceAtLeast(2)
 

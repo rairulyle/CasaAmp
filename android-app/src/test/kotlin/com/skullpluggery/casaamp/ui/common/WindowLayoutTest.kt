@@ -27,7 +27,6 @@ class WindowLayoutTest {
         assertEquals(Edges(CasaSpace.edgeHorizontal, CasaSpace.edgeVertical, CasaSpace.edgeHorizontal, CasaSpace.edgeVertical), tv.edges)
         assertEquals(tv.edges, tv.textEdges)
         assertEquals(270.dp, tv.heroBottom)
-        assertEquals(270.dp, tv.heroArtBottom)
         assertEquals(LIBRARY_COLUMNS, tv.libraryColumns)
         assertEquals(384.dp, tv.panelWidth)
         assertEquals(256.dp, tv.itemArtSize)
@@ -58,6 +57,7 @@ class WindowLayoutTest {
 
     @Test fun theHeroLeavesRoomForAShelfOrGoes() {
         assertEquals(270.dp, assertNotNull(unfoldedLandscape.heroBottom))
+        assertEquals(listOf(null, null), listOf(cover, halfBeside).map { it.heroBottom }, "the compact player says the same")
         assertNull(coverSideways.heroBottom)
         assertNull(halfBelow.heroBottom)
     }

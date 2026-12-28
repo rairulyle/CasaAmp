@@ -45,6 +45,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
+import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -184,7 +185,19 @@ private fun FoundServerRow(server: DiscoveredServer, onClick: () -> Unit, modifi
         scale = CasaFocus.wideScale,
     ) {
         Column(modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.small)) {
-            Text(text = server.name, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            /* Beside the name rather than on a line of its own: the list has no height to spare. The name gives way to it. */
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.Bottom) {
+                Text(text = server.name, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (ServerAddress.parse(server.baseUrl)?.isSecure == false) {
+                    Text(
+                        text = stringResource(R.string.server_picker_not_encrypted),
+                        style = CasaType.caption,
+                        color = CasaTheme.colors.textSecondary,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
             /* The name is the announcer's to choose; the address is what was really seen, so it is
                measured first and never cut, and only the version gives way. */
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.Bottom) {

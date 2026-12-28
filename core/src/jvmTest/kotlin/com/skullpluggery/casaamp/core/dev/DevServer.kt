@@ -232,7 +232,7 @@ class DevServer(
             if (flaky && itemId == library.flakyRowId) throw DevError(1, "Provider recommendations is not available")
             library.recommendationItems(provider, itemId).let { if (is210) it else JsonArray(it.take(LIBRARY_ROW_LIMIT)) }
         },
-        "music/browse" to { args -> if (is210) JsonArray(listOf(rootJson())) else library.browseRow(args.text("path")).limited(args) },
+        "music/browse" to { args -> browse(args.optionalText("path")).let { if (is210) it else it.limited(args) } },
         "music/search" to { args ->
             val mediaTypes = args["media_types"]?.let { args.texts("media_types") }
             library.search(args.text("search_query"), mediaTypes, args.number("limit", 25), args["providers"]?.let { args.texts("providers") })
@@ -509,6 +509,13 @@ class DevServer(
             }
         }
         if (command == "auth/logout" && "result" in replies.last()) disconnectToken(connection.token)
+    }
+
+    /* 2.10 has no folder of the rows of Home, and takes no limit for any folder. */
+    private fun browse(path: String?): JsonArray = when {
+        path.isNullOrEmpty() || path == "root" -> library.folders.root(unloaded)
+        !is210 && path.startsWith(DISCOVER) -> library.browseRow(path)
+        else -> library.folders.list(path, unloaded)
     }
 
     /* 2.10 takes no limit for these lists and ignores one. */

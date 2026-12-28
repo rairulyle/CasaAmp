@@ -40,7 +40,7 @@ class SettingsLayoutTest {
                 SettingsCategory.Account to listOf(
                     "Profile" to listOf(Setting.SignedInAs, Setting.SwitchAccount, Setting.AutoSignIn),
                     "Server" to listOf(Setting.Server, Setting.ServerAddress),
-                    null to listOf(Setting.SignOut),
+                    null to listOf(Setting.RemoveAccount, Setting.SignOut),
                 ),
                 SettingsCategory.About to listOf(null to listOf(Setting.Version, Setting.Licences)),
             ),

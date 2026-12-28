@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.ui.tv.accounts
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -55,10 +52,8 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.Avatar
-import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
-import com.skullpluggery.casaamp.ui.common.rememberConfirming
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
@@ -71,24 +66,16 @@ private val messageHeight = 44.dp
 private val addIconSize = 48.dp
 
 /* `Account.baseUrl` is always a scheme and an authority. */
-private val Account.host get() = baseUrl.substringAfter("://")
+internal val Account.host get() = baseUrl.substringAfter("://")
 
 @Composable
-fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onRemove: (String) -> Unit, onAdd: () -> Unit) {
-    var rested by remember { mutableStateOf(ui.switchingTo ?: ui.failure?.accountId) }
-    val target = with(ui.accounts) { firstOrNull { it.id == rested } ?: firstOrNull { it.active } ?: firstOrNull() }
-    val avatars = remember { mutableMapOf<String, FocusRequester>() }
-    val removeFocus = remember { FocusRequester() }
-    val severalServers = ui.accounts.distinctBy { it.baseUrl }.size > 1
-
-    /* The button would otherwise keep focus and offer to remove the account the picker rests on next. */
-    var removed by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(ui.accounts) {
-        if (removed == null || ui.accounts.any { it.id == removed }) return@LaunchedEffect
-        removed = null
-        target?.let { avatars[it.id]?.tryRequestFocus() }
+fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onAdd: () -> Unit) {
+    val start = remember {
+        val shown = ui.switchingTo ?: ui.failure?.accountId
+        with(ui.accounts) { firstOrNull { it.id == shown } ?: firstOrNull { it.active } ?: firstOrNull() }?.id
     }
-    InitialFocusEffect { target?.let { avatars[it.id]?.tryRequestFocus() } }
+    val startFocus = remember { FocusRequester() }
+    InitialFocusEffect { startFocus.tryRequestFocus() }
 
     val layout = LocalWindowLayout.current
     Column(
@@ -107,16 +94,12 @@ fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onRe
                 AccountItem(
                     account = account,
                     switching = account.id == ui.switchingTo,
-                    showHost = severalServers,
+                    showHost = ui.severalServers,
                     onClick = { onPick(account.id) },
-                    onHold = { rested = account.id },
-                    modifier = Modifier
-                        .focusRequester(avatars.getOrPut(account.id) { FocusRequester() })
-                        .focusProperties { down = removeFocus }
-                        .onFocusChanged { if (it.isFocused) rested = account.id },
+                    modifier = if (account.id == start) Modifier.focusRequester(startFocus) else Modifier,
                 )
             }
-            AddItem(onClick = onAdd, modifier = Modifier.focusProperties { down = removeFocus })
+            AddItem(onClick = onAdd)
         }
         Box(
             modifier = Modifier.fillMaxWidth().heightIn(min = messageHeight).semantics { liveRegion = LiveRegionMode.Polite },
@@ -125,19 +108,6 @@ fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onRe
             ui.failure?.let { failure ->
                 Text(text = failureText(failure, ui.accounts), style = CasaType.caption, color = CasaTheme.colors.error, textAlign = TextAlign.Center)
             }
-        }
-        if (target != null) {
-            RemovePill(
-                account = target,
-                removing = target.id == ui.removing,
-                onRemove = {
-                    removed = target.id
-                    onRemove(target.id)
-                },
-                modifier = Modifier
-                    .focusRequester(removeFocus)
-                    .focusProperties { up = avatars[target.id] ?: FocusRequester.Default },
-            )
         }
     }
 }
@@ -166,7 +136,6 @@ private fun CirclePick(
     label: String,
     description: String,
     onClick: () -> Unit,
-    onHold: (() -> Unit)? = null,
     modifier: Modifier,
     below: @Composable () -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
@@ -175,7 +144,6 @@ private fun CirclePick(
     Column(modifier = Modifier.width(accountWidth), horizontalAlignment = Alignment.CenterHorizontally) {
         CasaSurface(
             onClick = onClick,
-            onHold = onHold,
             modifier = modifier
                 .onFocusChanged { focused = it.isFocused }
                 .size(avatarSize)
@@ -197,7 +165,7 @@ private fun CirclePick(
 }
 
 @Composable
-private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean, onClick: () -> Unit, onHold: () -> Unit, modifier: Modifier = Modifier) {
+private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val status = when {
         switching -> stringResource(R.string.connect_signing_in)
         !account.signedIn -> stringResource(R.string.accounts_signed_out)
@@ -207,7 +175,6 @@ private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean,
         label = account.name,
         description = listOfNotNull(account.name, account.host.takeIf { showHost }, status.ifEmpty { null }).joinToString(", "),
         onClick = onClick,
-        onHold = onHold,
         modifier = modifier,
         below = {
             if (showHost) Line(text = account.host, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
@@ -224,26 +191,6 @@ private fun Line(text: String, style: TextStyle, color: Color, modifier: Modifie
     Text(text = text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier.padding(horizontal = CasaSpace.small))
 }
 
-/* Removing signs the account out of its server, so the first press only asks, as Sign out does. */
-@Composable
-private fun RemovePill(account: Account, removing: Boolean, onRemove: () -> Unit, modifier: Modifier = Modifier) {
-    val confirming = rememberConfirming(account.id)
-    BackHandler(enabled = confirming.asking) { confirming.drop() }
-    CasaPill(
-        text = stringResource(
-            when {
-                removing -> R.string.accounts_removing
-                confirming.asking -> R.string.accounts_remove_confirm
-                else -> R.string.accounts_remove
-            },
-            account.name,
-        ),
-        textColor = if (confirming.asking && !removing) CasaTheme.colors.error else null,
-        onClick = { if (confirming.press()) onRemove() },
-        modifier = modifier.onFocusChanged { if (!it.hasFocus) confirming.drop() },
-    )
-}
-
 private fun previewAccount(name: String, baseUrl: String = "https://music.example.com", signedIn: Boolean = true, active: Boolean = false) =
     Account(id = "$baseUrl/$name", baseUrl = baseUrl, username = name.lowercase(), displayName = name, avatarUrl = null, signedIn = signedIn, active = active)
 
@@ -252,7 +199,7 @@ private val previewAccounts = listOf(previewAccount("Demo Listener", active = tr
 @Composable
 private fun AccountPickerPreview(ui: AccountsViewModel.Ui) {
     CasaThemePreview(Themes.dynamic) {
-        CasaAmpTheme { AccountPickerScreen(ui, onPick = {}, onRemove = {}, onAdd = {}) }
+        CasaAmpTheme { AccountPickerScreen(ui, onPick = {}, onAdd = {}) }
     }
 }
 

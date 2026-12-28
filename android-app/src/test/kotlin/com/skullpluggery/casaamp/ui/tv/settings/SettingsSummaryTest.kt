@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.EnglishStrings
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
 import kotlin.test.Test
@@ -17,6 +18,7 @@ class SettingsSummaryTest {
     private val values = SettingsValues(
         session = SessionState.Ready(server, username = "listener", seq = 1, baseUrl = "https://music.example.com"),
         displayName = "Quiet Listener",
+        accounts = AccountsViewModel.Ui(),
         signingOut = false,
         addressCheck = AddressCheck.Idle,
         servers = ServerPickerState.Ui(),

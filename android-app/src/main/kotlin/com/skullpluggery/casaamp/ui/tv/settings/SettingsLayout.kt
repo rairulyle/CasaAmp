@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SwitchAccount
@@ -44,6 +45,7 @@ enum class Setting(@StringRes val label: Int, val icon: ImageVector) {
     AutoSignIn(R.string.settings_auto_sign_in, Icons.Rounded.Key),
     Server(R.string.settings_server, Icons.Rounded.Dns),
     ServerAddress(R.string.settings_server_address, Icons.Rounded.Link),
+    RemoveAccount(R.string.settings_remove_account, Icons.Rounded.PersonRemove),
     SignOut(R.string.settings_sign_out, Icons.AutoMirrored.Rounded.Logout),
     Version(R.string.settings_version, Icons.Rounded.Numbers),
     Licences(R.string.settings_licences, Icons.Rounded.Description),
@@ -93,7 +95,7 @@ enum class SettingsCategory(
         Icons.Rounded.Person,
         SettingGroup(R.string.settings_group_profile, Setting.SignedInAs, Setting.SwitchAccount, Setting.AutoSignIn),
         SettingGroup(R.string.settings_group_server, Setting.Server, Setting.ServerAddress),
-        SettingGroup(null, Setting.SignOut),
+        SettingGroup(null, Setting.RemoveAccount, Setting.SignOut),
     ),
     About(
         SettingsSection.App,

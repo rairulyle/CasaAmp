@@ -20,14 +20,19 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -37,6 +42,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -51,6 +57,7 @@ import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.ServerPickerState
+import com.skullpluggery.casaamp.core.session.Account
 import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
@@ -63,6 +70,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.CasaTextField
@@ -80,6 +88,7 @@ import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.tv.accounts.host
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.barEntry
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
@@ -95,6 +104,7 @@ private val focusRoom = CasaSpace.medium
 data class SettingsValues(
     val session: SessionState,
     val displayName: String?,
+    val accounts: AccountsViewModel.Ui,
     val signingOut: Boolean,
     val addressCheck: AddressCheck,
     val servers: ServerPickerState.Ui,
@@ -115,6 +125,7 @@ data class SettingsValues(
 
 class SettingsActions(
     val signOut: () -> Unit,
+    val removeAccount: (String) -> Unit,
     val changeAddress: (String) -> Unit,
     val forgetAddressFailure: () -> Unit,
     val findServers: () -> Unit,
@@ -305,6 +316,13 @@ private fun CategoryRows(category: SettingsCategory, values: SettingsValues, act
     var lastRow by rememberSaveable { mutableStateOf(category.settings.first()) }
     remember { startAt?.takeIf { it in category.settings }?.let { lastRow = it } }
     val lastRowFocus = remember { FocusRequester() }
+    val canRemove = values.accounts.removable.isNotEmpty()
+    LaunchedEffect(canRemove) {
+        if (canRemove || lastRow != Setting.RemoveAccount) return@LaunchedEffect
+        lastRow = Setting.SignOut
+        withFrameNanos {}
+        lastRowFocus.tryRequestFocus()
+    }
     val listState = rememberLazyListState()
     val longestFade = with(LocalDensity.current) { ExpandableRowHeight.toPx() }
     AlignedScrolling(listState) { endRoom ->
@@ -324,7 +342,7 @@ private fun CategoryRows(category: SettingsCategory, values: SettingsValues, act
                 Column(modifier = Modifier.padding(top = if (apart) CasaSpace.medium else 0.dp)) {
                     group.heading?.let { SettingsHeading(stringResource(it), Modifier.padding(bottom = headingGap)) }
                     SettingRowGroup {
-                        group.settings.forEachIndexed { index, setting ->
+                        group.settings.filter { it != Setting.RemoveAccount || canRemove }.forEachIndexed { index, setting ->
                             if (index > 0) SettingDivider()
                             SettingItem(
                                 setting = setting,
@@ -383,6 +401,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.Server ->
             shown(values.session.server?.let { detailsLine(it.name, it.serverVersion) } ?: stringResource(R.string.speakers_connecting))
         Setting.ServerAddress -> ServerAddressRow(values, actions, modifier)
+        Setting.RemoveAccount -> RemoveAccountRow(values.accounts, onRemove = actions.removeAccount, modifier = modifier)
         Setting.SignOut -> SignOutRow(signingOut = values.signingOut, onSignOut = actions.signOut, modifier = modifier)
         Setting.Version -> shown(values.appVersion)
         Setting.Licences -> opens(actions.openLicences)
@@ -434,22 +453,61 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
     )
 }
 
-/* Signing out is one press away from rows that only show or switch something, so the first press only asks. */
+/* The account in use is not among them: Sign out removes that one. */
 @Composable
-private fun SignOutRow(signingOut: Boolean, onSignOut: () -> Unit, modifier: Modifier) {
+private fun RemoveAccountRow(accounts: AccountsViewModel.Ui, onRemove: (String) -> Unit, modifier: Modifier) {
+    val firstFocus = remember { FocusRequester() }
+    SettingChoices(Setting.RemoveAccount.icon, stringResource(Setting.RemoveAccount.label), firstFocus, modifier) { close ->
+        accounts.removable.forEachIndexed { index, account ->
+            key(account.id) {
+                ConfirmedRow(
+                    icon = Icons.Rounded.Person,
+                    label = account.name,
+                    detail = account.host.takeIf { accounts.severalServers },
+                    question = stringResource(R.string.settings_remove_account_confirm, account.name),
+                    help = stringResource(R.string.settings_remove_account_confirm_help),
+                    onConfirmed = {
+                        close()
+                        onRemove(account.id)
+                    },
+                    modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SignOutRow(signingOut: Boolean, onSignOut: () -> Unit, modifier: Modifier) = ConfirmedRow(
+    icon = Setting.SignOut.icon,
+    label = stringResource(Setting.SignOut.label),
+    question = stringResource(R.string.settings_sign_out_confirm),
+    help = stringResource(R.string.settings_sign_out_confirm_help),
+    onConfirmed = onSignOut,
+    modifier = modifier,
+    running = stringResource(R.string.settings_signing_out).takeIf { signingOut },
+)
+
+/* These are one press away from rows that only show or switch something, so the first press only asks. */
+@Composable
+private fun ConfirmedRow(
+    icon: ImageVector,
+    label: String,
+    question: String,
+    help: String,
+    onConfirmed: () -> Unit,
+    modifier: Modifier,
+    detail: String? = null,
+    running: String? = null,
+) {
     val confirming = rememberConfirming()
+    val asking = confirming.asking && running == null
     BackHandler(enabled = confirming.asking) { confirming.drop() }
     SettingRow(
-        icon = Setting.SignOut.icon,
-        label = stringResource(
-            when {
-                signingOut -> R.string.settings_signing_out
-                confirming.asking -> R.string.settings_sign_out_confirm
-                else -> Setting.SignOut.label
-            },
-        ),
-        detail = if (confirming.asking && !signingOut) stringResource(R.string.settings_sign_out_confirm_help) else null,
-        onClick = { if (confirming.press()) onSignOut() },
+        icon = icon,
+        label = running ?: if (asking) question else label,
+        detail = if (asking) help else detail,
+        onClick = { if (confirming.press()) onConfirmed() },
         modifier = modifier.onFocusChanged { if (!it.hasFocus) confirming.drop() },
     )
 }
@@ -460,9 +518,13 @@ private val previewServer =
 private val previewReady =
     SessionState.Ready(previewServer, username = "listener", seq = 1, baseUrl = "https://music.example.com")
 
+private fun previewAccount(name: String, active: Boolean = false) =
+    Account(id = name, baseUrl = "https://music.example.com", username = name, displayName = null, avatarUrl = null, signedIn = true, active = active)
+
 private val previewValues = SettingsValues(
     session = previewReady,
     displayName = "Quiet Listener",
+    accounts = AccountsViewModel.Ui(listOf(previewAccount("Quiet Listener", active = true), previewAccount("Marlo Quist"))),
     signingOut = false,
     addressCheck = AddressCheck.Idle,
     servers = ServerPickerState.Ui(),
@@ -483,6 +545,7 @@ private val previewValues = SettingsValues(
 
 private val previewActions = SettingsActions(
     signOut = {},
+    removeAccount = {},
     changeAddress = {},
     forgetAddressFailure = {},
     findServers = {},

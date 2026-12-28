@@ -20,6 +20,7 @@ import kotlinx.serialization.builtins.serializer
 private const val ACCOUNT_CHOICES_KEY = "account_choices"
 private const val RECENT_SEARCH_LIMIT = 8
 private const val LYRICS_SHIFT_LIMIT = 100
+private const val FOLDERS_TAB = "browse"
 private const val DEVICE_ALBUM_SORT_KEY = "album_sort"
 
 /* What one account chose on this device. Only what differs from a default is kept. */
@@ -41,6 +42,11 @@ data class AccountChoices(
     val libraryKind: LibraryKind get() = LibraryKind.entries.firstOrNull { it.path == libraryTab } ?: LibraryKind.ARTISTS
 
     fun withLibraryKind(kind: LibraryKind): AccountChoices = copy(libraryTab = kind.path)
+
+    /* The tab beside those of the library's own kinds. */
+    val browsesFolders: Boolean get() = libraryTab == FOLDERS_TAB
+
+    fun withFolders(): AccountChoices = copy(libraryTab = FOLDERS_TAB)
 
     fun sort(section: SortSection): SortOrder = section.orderOf(sorts[section.key])
 

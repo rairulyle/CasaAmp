@@ -133,6 +133,16 @@ class AccountPreferencesTest {
         assertEquals(LibraryKind.ARTISTS, AccountPreferences(settings).of(guest.id).libraryKind)
     }
 
+    @Test fun browsingIsStoredAsTheLibraryTabToo() {
+        preferences.update(demo.id) { it.withLibraryKind(LibraryKind.RADIO) }
+        assertFalse(preferences.of(demo.id).browsesFolders)
+        preferences.update(demo.id) { it.withFolders() }
+        val again = AccountPreferences(settings)
+        assertEquals(true to LibraryKind.ARTISTS, again.of(demo.id).run { browsesFolders to libraryKind })
+        again.update(demo.id) { it.withLibraryKind(LibraryKind.ALBUMS) }
+        assertFalse(again.of(demo.id).browsesFolders)
+    }
+
     @Test fun aChangeOfAllAccountsKeepsWhatElseTheyChose() {
         preferences.update(demo.id) { it.copy(speaker = "old", statsPeriod = "week") }
         preferences.update(guest.id) { it.copy(speaker = "kitchen") }

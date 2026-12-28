@@ -328,7 +328,7 @@ val appModule = module {
         RowViewModel(HomeRow(destination.itemId, destination.provider, destination.name, subtitle = null), get<LibraryRepository>(), get<MaSession>())
     }
     viewModel { LibraryViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }
-    viewModel { BrowseViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), session = get<MaSession>()) }
+    viewModel { BrowseViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }
     viewModel { StatsViewModel.of(get<StatisticsRepository>(), get<Preferences>(), get<MaSession>()) }
     viewModel { SearchViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>(), saved = get<SavedStateHandle>()) }
     viewModel { (destination: Destination.Item) ->

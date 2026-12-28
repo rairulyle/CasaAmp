@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private fun folder(path: String, name: String) =
@@ -35,17 +36,30 @@ class FolderBrowserTest {
     private suspend fun open(folder: MediaItem) = browser.open(folder).also { if (it) browser.loadMore() }
 
     @Test fun isOfferedOnceAProviderHasFolders() = runTest {
-        assertFalse(browser.offered.first())
+        assertNull(browser.offered.first())
+        assertTrue(place().page.loading)
         browser.refresh()
-        assertTrue(browser.offered.first())
+        assertEquals(true, browser.offered.first())
         assertEquals(listOf(files), place().page.items)
         assertFalse(place().inFolder)
         providers = { throw MaException(1, null) }
         browser.refresh()
-        assertTrue(browser.offered.first())
+        assertEquals(true, browser.offered.first())
+        assertFalse(place().page.failed)
         providers = { emptyList() }
         browser.refresh()
-        assertFalse(browser.offered.first())
+        assertEquals(false, browser.offered.first())
+    }
+
+    @Test fun providersThatCouldNotBeReadAreAskedForAgain() = runTest {
+        providers = { throw MaException(1, null) }
+        browser.refresh()
+        assertTrue(place().page.failed)
+        assertNull(browser.offered.first())
+        providers = { listOf(files) }
+        browser.loadMore()
+        assertEquals(listOf(files), place().page.items)
+        assertFalse(place().page.failed)
     }
 
     @Test fun goesDownAndBackUpWithoutLoadingAgain() = runTest {

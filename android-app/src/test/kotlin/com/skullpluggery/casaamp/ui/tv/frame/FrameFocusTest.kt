@@ -10,8 +10,9 @@ import kotlin.test.assertFalse
 private val album = Destination.Item(MediaType.ALBUM, "21", "library", "Quiet Hours", "library://album/21", null)
 
 class FrameFocusTest {
-    private val withPlayer = barItems(hasPlayer = true)
-    private val withoutPlayer = barItems(hasPlayer = false)
+    private val withPlayer = barItems(Destination.Home, hasPlayer = true, offersStats = true)
+    private val withoutPlayer = barItems(Destination.Home, hasPlayer = false, offersStats = true)
+    private val withoutStats = barItems(Destination.Home, hasPlayer = true, offersStats = false)
 
     @Test fun upFromTheFirstRowGoesToTheCurrentDestination() {
         assertEquals(BarItem.Home, barEntry(Destination.Home))
@@ -80,11 +81,23 @@ class FrameFocusTest {
     }
 
     @Test fun aPlayerThatGoesWhileFocusedHandsFocusToItsNeighbour() {
-        assertEquals(BarItem.Home, focusWhenPlayerGoes(focused = BarItem.Player, hasPlayer = false))
-        assertEquals(null, focusWhenPlayerGoes(focused = BarItem.Player, hasPlayer = true))
-        assertEquals(null, focusWhenPlayerGoes(focused = BarItem.Search, hasPlayer = false))
-        assertEquals(null, focusWhenPlayerGoes(focused = null, hasPlayer = false))
+        assertEquals(BarItem.Home, focusWhenItemGoes(focused = BarItem.Player, withoutPlayer, Destination.Library))
+        assertEquals(null, focusWhenItemGoes(focused = BarItem.Player, withPlayer, Destination.Library))
+        assertEquals(null, focusWhenItemGoes(focused = BarItem.Search, withoutPlayer, Destination.Library))
+        assertEquals(null, focusWhenItemGoes(focused = null, withoutPlayer, Destination.Library))
     }
+
+    @Test fun aServerWithoutStatsHasNoStatsOnTheBar() {
+        assertEquals(withPlayer - BarItem.Stats, withoutStats)
+        assertEquals(BarMove.To(BarItem.Speakers), barMove(withoutStats, BarItem.Library, BarKey.Right))
+        assertEquals(BarMove.To(BarItem.Library), barMove(withoutStats, BarItem.Speakers, BarKey.Left))
+    }
+
+    @Test fun statsStayOnTheBarWhileTheirPageIsOpen() =
+        assertEquals(withPlayer, barItems(Destination.Stats, hasPlayer = true, offersStats = false))
+
+    @Test fun statsThatGoWhileFocusedHandFocusToTheCurrentDestination() =
+        assertEquals(BarItem.Library, focusWhenItemGoes(focused = BarItem.Stats, withoutStats, Destination.Library))
 
     @Test fun downAfterBacksJumpToTheTopEntersTheFirstRow() {
         listOf(Destination.Home, Destination.Library, album).forEach { screen ->

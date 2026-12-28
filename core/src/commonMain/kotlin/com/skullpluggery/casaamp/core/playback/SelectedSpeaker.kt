@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.playback
 
 import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.QUEUE_EMPTY
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -9,7 +10,7 @@ import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.players.PlayersRepository
-import com.skullpluggery.casaamp.core.prefs.AccountPreferences
+import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -58,6 +59,8 @@ private fun isListed(player: Player, ownId: String?) =
 private val ownPlayerWait = 8.seconds
 
 private val queueWait = 5.seconds
+
+private val stopWait = 3.seconds
 
 /* The server moves the members of a group one update at a time, so a speaker can look alone for a moment, for example
    while another one takes over the lead. */
@@ -116,10 +119,11 @@ class SelectedSpeaker(
     private val clock: ServerClock,
     private val session: MaSession,
     private val settings: Settings,
-    private val preferences: AccountPreferences,
+    private val devicePreferences: Preferences,
     scope: CoroutineScope,
 ) {
-    private val _ownPlayerId = MutableStateFlow(settings.getStringOrNull(OWN_PLAYER_KEY))
+    private val preferences = devicePreferences.accounts
+    private val storedOwnId = MutableStateFlow(settings.getStringOrNull(OWN_PLAYER_KEY))
     private val ownSpeakerGaveUp = MutableStateFlow(false)
     private val transport = Transport(players, queues, clock)
     private val grouping = Grouping(players, session)
@@ -129,21 +133,29 @@ class SelectedSpeaker(
     @Volatile private var lastPosition: ShownPosition? = null
     @Volatile private var lastOwnPosition: ShownPosition? = null
 
-    val ownPlayerId: StateFlow<String?> = _ownPlayerId.asStateFlow()
+    /* Null also while this device is not used as a speaker. */
+    val ownPlayerId: StateFlow<String?> = combine(storedOwnId, devicePreferences.useAsSpeaker) { id, on -> id.takeIf { on } }
+        .stateIn(scope, SharingStarted.Eagerly, storedOwnId.value.takeIf { devicePreferences.useAsSpeaker.value })
 
-    val speakers: StateFlow<List<Player>> = combine(players.players, ownPlayerId) { all, ownId ->
-        val (own, others) = all.filter { isListed(it, ownId) }.partition { it.playerId == ownId }
+    private val switchedOffId: Flow<String?> =
+        combine(storedOwnId, devicePreferences.useAsSpeaker) { id, on -> id.takeUnless { on } }.distinctUntilChanged()
+
+    val speakers: StateFlow<List<Player>> = combine(players.players, ownPlayerId, switchedOffId) { all, ownId, offId ->
+        val (own, others) = all.filter { it.playerId != offId && isListed(it, ownId) }.partition { it.playerId == ownId }
         own + others.sortedWith(byName)
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     val speakersLoaded: StateFlow<Boolean> = players.loaded
 
-    val ownDisabled: StateFlow<Boolean> =
+    /* Switched off here, or disabled on the server. */
+    val ownDisabled: StateFlow<Boolean> = combine(
+        devicePreferences.useAsSpeaker,
         combine(session.state, ownPlayerId, players.players) { state, ownId, all ->
             ownId.takeIf { state is SessionState.Ready && all.none { player -> player.playerId == it } }
         }.distinctUntilChanged()
-            .mapLatest { ownId -> ownId != null && players.isDisabled(ownId) }
-            .stateIn(scope, SharingStarted.Eagerly, false)
+            .mapLatest { ownId -> ownId != null && players.isDisabled(ownId) },
+    ) { on, disabled -> !on || disabled }
+        .stateIn(scope, SharingStarted.Eagerly, !devicePreferences.useAsSpeaker.value)
 
     private val readyGrace: Flow<Boolean> = session.state.map { it is SessionState.Ready }
         .distinctUntilChanged()
@@ -164,7 +176,7 @@ class SelectedSpeaker(
     private val chosenId: Flow<String?> = activeAccountId.flatMapLatest { accountId ->
         if (accountId == null) return@flatMapLatest flowOf(null)
         adoptDeviceChoice(accountId)
-        preferences.choices(accountId).map { it.speaker }.distinctUntilChanged()
+        combine(preferences.choices(accountId), switchedOffId) { choices, offId -> choices.speaker.takeUnless { it == offId } }.distinctUntilChanged()
     }
 
     private val picked: StateFlow<Pick> = combine(speakers, chosenId, ownPlayer, readyGrace, ownUnusable, ::PickInputs)
@@ -223,7 +235,7 @@ class SelectedSpeaker(
     }
 
     private suspend fun toggle(source: PlaybackSource) {
-        if ((source.transportQueue?.state ?: source.leader.playbackState) != PlaybackState.PLAYING) asked(source.player)
+        if (!isPlaying(source)) asked(source.player)
         transport.playPause(source)
     }
 
@@ -268,10 +280,32 @@ class SelectedSpeaker(
 
     fun setOwnPlayerId(id: String?) {
         if (id == null) settings.remove(OWN_PLAYER_KEY) else settings.putString(OWN_PLAYER_KEY, id)
-        val before = ownPlayerId.value
+        val before = storedOwnId.value
         if (id != null && before != null && id != before) preferences.updateAll { if (it.speaker == before) it.copy(speaker = id) else it }
-        _ownPlayerId.value = id
+        storedOwnId.value = id
     }
+
+    /* The choice of this device is kept while it is off, so it is selected again once it is back. */
+    suspend fun setUseAsSpeaker(on: Boolean) {
+        if (!on) withTimeoutOrNull(stopWait) { stopOwn() }
+        devicePreferences.setUseAsSpeaker(on)
+    }
+
+    /* A speaker that plays along leaves its group, so the other rooms go on. Without an answer from the server the
+       music here still ends, when the speaker disconnects. */
+    private suspend fun stopOwn() {
+        val source = ownSource()?.takeIf(::isPlaying) ?: return
+        val ownId = source.player.playerId
+        val leaderId = source.leader.playerId
+        try {
+            if (leaderId == ownId) transport.pause(source) else players.setMembers(leaderId, remove = listOf(ownId))
+        } catch (_: MaException) {
+        } catch (_: NotConnectedException) {
+        }
+    }
+
+    private fun isPlaying(source: PlaybackSource) =
+        (source.transportQueue?.state ?: source.leader.playbackState) == PlaybackState.PLAYING
 
     fun position(): Double = positionOf(selectedSource(), lastPosition).also { lastPosition = it }?.seconds ?: 0.0
 

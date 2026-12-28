@@ -27,6 +27,7 @@ class SettingsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val settings = MapSettings()
     private val preferences = Preferences(settings)
+    private val switched = mutableListOf<Boolean>()
     private val speakerName = MutableStateFlow("Den")
 
     @BeforeTest
@@ -43,6 +44,7 @@ class SettingsViewModelTest {
             preferences,
             speakerName,
             renameSpeaker = { name -> (name.isNotBlank()).also { if (it) speakerName.value = name } },
+            switchSpeaker = { switched += it },
             serverSource = { emptyFlow() },
             confirmServer = { false },
         )
@@ -98,6 +100,15 @@ class SettingsViewModelTest {
         assertEquals("Study", viewModel.speakerName.value)
         assertEquals(false, viewModel.rename(" "))
         assertEquals("Study", viewModel.speakerName.value)
+    }
+
+    @Test
+    fun switchingTheSpeakerIsLeftToTheSpeaker() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        assertEquals(true, viewModel.useAsSpeaker.value)
+        viewModel.setUseAsSpeaker(false)
+        assertEquals(listOf(false), switched)
+        assertEquals(true, viewModel.useAsSpeaker.value)
     }
 
     @Test

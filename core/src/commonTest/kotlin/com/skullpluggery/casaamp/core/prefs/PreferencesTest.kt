@@ -124,6 +124,14 @@ class PreferencesTest {
         assertEquals(false, Preferences(settings).openNowPlayingOnPlay.value)
     }
 
+    @Test fun useAsSpeakerDefaultsOnAndIsStoredForTheDevice() {
+        val preferences = Preferences(settings)
+        assertEquals(true, preferences.useAsSpeaker.value)
+        preferences.setUseAsSpeaker(false)
+        assertEquals(false, settings.getBooleanOrNull("use_as_speaker"))
+        assertEquals(false, Preferences(settings).useAsSpeaker.value)
+    }
+
     @Test fun showNowPlayingWhenIdleDefaultsOnAndIsStored() {
         val preferences = Preferences(settings)
         assertEquals(true, preferences.showNowPlayingWhenIdle.value)

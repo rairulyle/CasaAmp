@@ -96,7 +96,7 @@ The first sign-in can be done with a code or QR from another device, so you neve
 ### 🔊 Speakers
 - Play to any Music Assistant speaker, and move the queue between them
 - Group speakers on the fly, with one volume for the group
-- The device you hold is a synchronised speaker itself, and steps aside when another app needs the sound
+- The device you hold is a synchronised speaker itself, steps aside when another app needs the sound, and can be switched off to be only a remote
 
 ### 📋 Queue
 - Play next, add to queue, shuffle and endless mix from any track, album, artist or playlist

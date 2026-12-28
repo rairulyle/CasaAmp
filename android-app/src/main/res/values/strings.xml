@@ -307,6 +307,9 @@
     <string name="settings_open_now_playing_on_play_help">When you play an album, playlist, track or station</string>
     <string name="settings_now_playing_when_idle">Show now playing after a minute</string>
     <string name="settings_now_playing_when_idle_help">While music plays and no button is pressed</string>
+    <string name="settings_use_as_speaker">Use this device as a speaker</string>
+    <string name="settings_use_as_speaker_help">Turn off if its sound already goes through another speaker</string>
+    <string name="settings_summary_speaker_off">Speaker off</string>
     <string name="settings_match_output">Match this device\'s audio output</string>
     <string name="settings_match_output_help">Music in a format it can play. Turn off if it sounds wrong.</string>
     <string name="settings_server_address">Server address</string>

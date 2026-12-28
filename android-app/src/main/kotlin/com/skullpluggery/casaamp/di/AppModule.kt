@@ -153,7 +153,7 @@ val appModule = module {
             clock = get(),
             session = get(),
             settings = SharedPreferencesSettings(androidContext().getSharedPreferences("player", Context.MODE_PRIVATE)),
-            preferences = get<Preferences>().accounts,
+            devicePreferences = get(),
             scope = get(),
         )
     }
@@ -209,6 +209,7 @@ val appModule = module {
                 .stateIn(scope, SharingStarted.Eagerly, false),
             playing = get<LocalSpeaker>().isPlaying,
             signedIn = get<MaSession>().state.map { it !is SessionState.SignedOut }.stateIn(scope, SharingStarted.Eagerly, false),
+            useAsSpeaker = get<Preferences>().useAsSpeaker,
             serviceInForeground = get<MutableStateFlow<Boolean>>(serviceInForeground),
             now = SystemClock::elapsedRealtime,
             scope = scope,
@@ -258,12 +259,15 @@ val appModule = module {
     }
     viewModel {
         val speaker = get<LocalSpeaker>()
+        val selected = get<SelectedSpeaker>()
+        val scope = get<CoroutineScope>()
         val http = get<HttpClient>(discoveryHttp)
         SettingsViewModel(
             session = get(),
             preferences = get(),
             speakerName = speaker.name,
             renameSpeaker = speaker::rename,
+            switchSpeaker = { on -> scope.launch { selected.setUseAsSpeaker(on) } },
             serverSource = get(),
             confirmServer = { http.confirmServer(it) },
         )

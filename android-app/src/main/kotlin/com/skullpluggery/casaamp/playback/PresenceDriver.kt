@@ -27,6 +27,8 @@ private const val PAUSE_TRIES = 12
 
 private val log = playbackLog("Presence")
 
+private val absent = Presence(wanted = false, serviceRunning = false)
+
 private data class Inputs(val foreground: Boolean, val playing: Boolean, val backgroundedAt: Long, val stoppedAt: Long?)
 
 /* The service may only be started while the app is visible, so it is started when it becomes wanted
@@ -36,6 +38,7 @@ class PresenceDriver(
     foreground: StateFlow<Boolean>,
     playing: StateFlow<Boolean>,
     signedIn: StateFlow<Boolean>,
+    useAsSpeaker: StateFlow<Boolean>,
     serviceInForeground: StateFlow<Boolean>,
     private val now: () -> Long,
     scope: CoroutineScope,
@@ -60,7 +63,8 @@ class PresenceDriver(
                 delay(msUntilPresenceChanges(input) ?: break)
             }
         }
-        .stateIn(scope, SharingStarted.Eagerly, Presence(wanted = false, serviceRunning = false))
+        .combine(useAsSpeaker) { current, on -> if (on) current else absent }
+        .stateIn(scope, SharingStarted.Eagerly, absent)
 
     val serviceWanted: StateFlow<Boolean> = combine(presence, signedIn) { current, isSignedIn -> current.serviceRunning && isSignedIn }
         .stateIn(scope, SharingStarted.Eagerly, false)

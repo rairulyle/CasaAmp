@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tv
@@ -38,6 +39,7 @@ enum class Setting(@StringRes val label: Int, val icon: ImageVector) {
     NowPlayingLook(R.string.settings_group_now_playing, Icons.Rounded.Album),
     LibraryLook(R.string.nav_library, Icons.Rounded.LibraryMusic),
     ReduceEffects(R.string.settings_reduce_effects, Icons.Rounded.Animation),
+    UseAsSpeaker(R.string.settings_use_as_speaker, Icons.Rounded.SpeakerGroup),
     SpeakerName(R.string.settings_speaker_name, Icons.Rounded.Speaker),
     MatchOutput(R.string.settings_match_output, Icons.Rounded.GraphicEq),
     SignedInAs(R.string.settings_signed_in_as, Icons.Rounded.AccountCircle),
@@ -86,7 +88,7 @@ enum class SettingsCategory(
         SettingsSection.DeviceAndAccount,
         R.string.settings_category_this_device,
         Icons.Rounded.Tv,
-        SettingGroup(R.string.settings_group_speaker, Setting.SpeakerName),
+        SettingGroup(R.string.settings_group_speaker, Setting.UseAsSpeaker, Setting.SpeakerName),
         SettingGroup(R.string.settings_group_audio, Setting.MatchOutput),
     ),
     Account(
@@ -107,4 +109,10 @@ enum class SettingsCategory(
 
     val groups: List<SettingGroup> = groups.toList()
     val settings: List<Setting> = this.groups.flatMap { it.settings }
+}
+
+fun Setting.isShown(values: SettingsValues): Boolean = when (this) {
+    Setting.SpeakerName, Setting.MatchOutput -> values.useAsSpeaker
+    Setting.RemoveAccount -> values.accounts.removable.isNotEmpty()
+    else -> true
 }

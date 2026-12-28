@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -35,6 +37,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -60,6 +63,9 @@ fun reconnectDelay(attempt: Int): Duration = if (attempt >= 4) 15.seconds else (
 
 private val helloTimeout = 10.seconds
 
+/* However steadily its chunks arrive, a reply is given up after this. */
+private val longestReply = 5.minutes
+
 /* A Ktor socket throws CancellationException from its channels on ping timeout or engine
    shutdown; only the caller's own cancellation may escape, anything else counts as a socket failure. */
 private suspend fun rethrowIfOwnCancellation(e: Exception) {
@@ -71,8 +77,16 @@ class MaClient(
     private val scope: CoroutineScope,
     private val callTimeout: Duration = 30.seconds,
 ) {
-    private class PendingCall(val reply: CompletableDeferred<JsonElement?>, val firstChunkOnly: Boolean) {
+    private class PendingCall(val firstChunkOnly: Boolean) {
+        val reply = CompletableDeferred<JsonElement?>()
         val partials = mutableListOf<JsonArray>()
+        val chunks = Channel<Unit>(Channel.CONFLATED)
+
+        /* False once the reply is complete. */
+        suspend fun nextIsChunk(): Boolean = select {
+            reply.onAwait { false }
+            chunks.onReceive { true }
+        }
     }
 
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
@@ -170,14 +184,18 @@ class MaClient(
         onSilence: suspend (MaSocket) -> Unit,
     ): Answer? {
         val messageId = Uuid.random().toString()
-        val reply = CompletableDeferred<JsonElement?>()
+        val call = PendingCall(firstChunkOnly)
         val socket = lock.withLock {
-            open?.takeIf { isFor(baseUrl, on) }?.also { pending[messageId] = PendingCall(reply, firstChunkOnly) }
+            open?.takeIf { isFor(baseUrl, on) }?.also { pending[messageId] = call }
         } ?: throw NotConnectedException()
         try {
-            val answer = withTimeoutOrNull(timeout) {
-                sendOrFail(socket, encodeCommand(messageId, command, args))
-                Answer(reply.await())
+            val answer = withTimeoutOrNull(maxOf(timeout, longestReply)) {
+                var chunkCame = withTimeoutOrNull(timeout) {
+                    sendOrFail(socket, encodeCommand(messageId, command, args))
+                    call.nextIsChunk()
+                }
+                while (chunkCame == true) chunkCame = withTimeoutOrNull(timeout) { call.nextIsChunk() }
+                if (chunkCame == null) null else Answer(call.reply.await())
             }
             if (answer == null) onSilence(socket)
             return answer
@@ -259,7 +277,10 @@ class MaClient(
                 val call = pending[frame.messageId] ?: return@withLock
                 when {
                     frame.partial && call.firstChunkOnly -> call.reply.complete(frame.result)
-                    frame.partial -> (frame.result as? JsonArray)?.let(call.partials::add)
+                    frame.partial -> {
+                        (frame.result as? JsonArray)?.let(call.partials::add)
+                        call.chunks.trySend(Unit)
+                    }
                     call.partials.isEmpty() -> call.reply.complete(frame.result)
                     else -> call.reply.complete(JsonArray(call.partials.flatten() + (frame.result as? JsonArray).orEmpty()))
                 }

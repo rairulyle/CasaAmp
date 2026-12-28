@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
@@ -97,6 +98,44 @@ class MaClientTest {
         val client = connectedClient()
         client.awaitConnected()
         assertEquals(buildJsonArray { add(1); add(2); add(3); add(4) }, client.call("music/tracks/library_items"))
+    }
+
+    private suspend fun FakeMaServer.pushChunk(vararg items: Int, partial: Boolean = true) {
+        val messageId = received.last().messageId()
+        push("""{"message_id":"$messageId","result":${items.toList()},"partial":$partial}""")
+    }
+
+    @Test fun eachChunkStartsTheWaitAgain() = runTest {
+        server.on("music/tracks/library_items") { Reply.Silent }
+        val client = connectedClient()
+        client.awaitConnected()
+        val call = async { client.call("music/tracks/library_items") }
+        runCurrent()
+        repeat(3) { advanceTimeBy(20_000); server.pushChunk(it) }
+        advanceTimeBy(20_000); server.pushChunk(3, partial = false)
+        assertEquals(buildJsonArray { add(0); add(1); add(2); add(3) }, call.await())
+        assertEquals(80_000, currentTime)
+    }
+
+    @Test fun aReplyThatStopsHalfwayTimesOutAfterItsLastChunk() = runTest {
+        server.on("music/tracks/library_items") { Reply.Silent }
+        val client = connectedClient()
+        client.awaitConnected()
+        val call = async { runCatching { client.call("music/tracks/library_items") } }
+        advanceTimeBy(20_000); server.pushChunk(1)
+        assertIs<NoReplyException>(call.await().exceptionOrNull())
+        assertEquals(50_000, currentTime)
+    }
+
+    @Test fun aReplyThatNeverEndsIsGivenUp() = runTest {
+        server.on("music/tracks/library_items") { Reply.Silent }
+        val client = connectedClient()
+        client.awaitConnected()
+        val call = async { runCatching { client.call("music/tracks/library_items") } }
+        runCurrent()
+        backgroundScope.launch { while (true) { server.pushChunk(1); delay(10_000) } }
+        assertIs<NoReplyException>(call.await().exceptionOrNull())
+        assertEquals(300_000, currentTime)
     }
 
     @Test fun callThrowsMaExceptionOnFailure() = runTest {

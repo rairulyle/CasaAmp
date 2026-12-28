@@ -15,6 +15,7 @@ import android.speech.SpeechRecognizer
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.skullpluggery.casaamp.core.speech.Dictation
+import com.skullpluggery.casaamp.core.speech.SoundLevel
 import com.skullpluggery.casaamp.core.speech.SpeechEvent
 import com.skullpluggery.casaamp.core.speech.next
 import com.skullpluggery.casaamp.playback.playbackLog
@@ -68,6 +69,7 @@ internal class SpeechTurn(
         .build()
     private var dictation: Dictation = Dictation.Listening(field.text.toString())
     private var partials = 0
+    private val sound = SoundLevel()
 
     fun start() {
         val services = context.packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0).map { it.serviceInfo.packageName }
@@ -160,7 +162,9 @@ internal class SpeechTurn(
         on(SpeechEvent.Failed, failed = error !in nothingSaid)
     }
 
-    override fun onRmsChanged(rmsdB: Float) = Unit
+    override fun onRmsChanged(rmsdB: Float) {
+        if (dictation is Dictation.Listening && sound.isSound(rmsdB)) waitForAnswer()
+    }
 
     override fun onBufferReceived(buffer: ByteArray?) = Unit
 

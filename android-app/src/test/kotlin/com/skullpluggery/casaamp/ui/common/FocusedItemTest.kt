@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.common
 
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.QualityLine
@@ -229,7 +230,7 @@ class FocusedItemTest {
         hero.shownAfterReady()
         hero.focused(item(MediaType.ALBUM, "Bare", art = null, artists = "The Example Band", year = 1984))
         settle()
-        assertEquals(Hero("Bare", HeroDetails(MediaType.ALBUM, listOf("The Example Band", "1984")), largeArt = null, smallArt = null), hero.shown.value)
+        assertEquals(Hero("Bare", HeroDetails(null, listOf("The Example Band", "1984")), largeArt = null, smallArt = null), hero.shown.value)
         assertNull(hero.colours.value)
         hero.focused(item(MediaType.ALBUM, "B"))
         settle()
@@ -254,12 +255,12 @@ class FocusedItemTest {
     }
 
     @Test fun detailsLineUsesOnlyFieldsPresent() {
-        assertEquals(HeroDetails(MediaType.ALBUM, listOf("The Example Band", "1984")), heroDetails(item(MediaType.ALBUM, "A", artists = "The Example Band", year = 1984)))
-        assertEquals(HeroDetails(MediaType.ALBUM, emptyList()), heroDetails(item(MediaType.ALBUM, "A")))
-        assertEquals(HeroDetails(MediaType.PLAYLIST, listOf("dev")), heroDetails(item(MediaType.PLAYLIST, "P", owner = "dev")))
-        assertEquals(HeroDetails(MediaType.ARTIST, emptyList()), heroDetails(item(MediaType.ARTIST, "The Example Band", artists = "ignored")))
-        assertEquals(HeroDetails(MediaType.RADIO, emptyList()), heroDetails(item(MediaType.RADIO, "Harbour FM")))
-        assertEquals(HeroDetails(MediaType.TRACK, listOf("The Example Band")), heroDetails(item(MediaType.TRACK, "Song", artists = "The Example Band")))
+        assertEquals(HeroDetails(R.string.item_kind_ep, listOf("The Example Band", "1984")), heroDetails(item(MediaType.ALBUM, "A", artists = "The Example Band", year = 1984).copy(albumType = "ep")))
+        assertEquals(HeroDetails(null, emptyList()), heroDetails(item(MediaType.ALBUM, "A")))
+        assertEquals(HeroDetails(R.string.item_kind_playlist, listOf("dev")), heroDetails(item(MediaType.PLAYLIST, "P", owner = "dev")))
+        assertEquals(HeroDetails(R.string.item_kind_artist, emptyList()), heroDetails(item(MediaType.ARTIST, "The Example Band", artists = "ignored")))
+        assertEquals(HeroDetails(R.string.card_radio, emptyList()), heroDetails(item(MediaType.RADIO, "Harbour FM")))
+        assertEquals(HeroDetails(R.string.item_kind_track, listOf("The Example Band")), heroDetails(item(MediaType.TRACK, "Song", artists = "The Example Band")))
     }
 
     @Test fun aPlaylistWithoutArtworkUsesItsFirstTracksAlbumArt() = runTest {

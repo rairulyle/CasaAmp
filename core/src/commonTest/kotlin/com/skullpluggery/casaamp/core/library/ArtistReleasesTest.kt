@@ -48,6 +48,11 @@ class ArtistReleasesTest {
         )
     }
 
+    @Test fun onlyATypeTheServerNamesIsAnAlbumsKind() {
+        assertEquals(AlbumKind.entries.toList(), listOf("album", "ep", "single", "live", "compilation", "soundtrack").map(::knownAlbumKindOf))
+        assertEquals(listOf(null, null, null), listOf("unknown", "something_new", null).map(::knownAlbumKindOf))
+    }
+
     @Test fun unknownTypesStayWithAlbums() {
         val types = listOf("album", "compilation", "unknown", "live", "soundtrack", "something_new", null)
         assertEquals(List(types.size) { ReleaseKind.ALBUM }, types.map(::releaseKindOf))

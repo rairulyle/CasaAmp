@@ -44,10 +44,16 @@ fun artistTracksOf(top: List<MediaItem>, own: List<MediaItem>): ArtistTracks =
 
 data class ReleaseSection(val kind: ReleaseKind, val items: List<MediaItem>, val sort: SortChoice = SortChoice(kind.sorts, kind.sorts.default))
 
-/* Compilations, live albums, soundtracks and any type a newer server adds stay with the albums, so nothing disappears. */
-fun releaseKindOf(albumType: String?): ReleaseKind = when (albumType) {
-    "ep" -> ReleaseKind.EP
-    "single" -> ReleaseKind.SINGLE
+enum class AlbumKind { ALBUM, EP, SINGLE, LIVE, COMPILATION, SOUNDTRACK }
+
+/* Null while it is not known. A music service can list an album as `unknown`, and the server's short form of one has no
+   type at all, where the full album turns out to be an EP: so neither may be called an album. */
+fun knownAlbumKindOf(albumType: String?): AlbumKind? = AlbumKind.entries.firstOrNull { it.name.lowercase() == albumType }
+
+/* Compilations, live albums, soundtracks and those whose kind is not known stay with the albums, so nothing disappears. */
+fun releaseKindOf(albumType: String?): ReleaseKind = when (knownAlbumKindOf(albumType)) {
+    AlbumKind.EP -> ReleaseKind.EP
+    AlbumKind.SINGLE -> ReleaseKind.SINGLE
     else -> ReleaseKind.ALBUM
 }
 

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.Settings
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.statistics.StatsPeriod
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
@@ -69,6 +70,7 @@ class Preferences(private val settings: Settings) {
     private val home = Choice("home_look", HomeLook.entries, HomeLook.STANDARD)
     private val nowPlaying = Choice(NOW_PLAYING_LOOK_KEY, NowPlayingLook.entries, NowPlayingLook.COVER)
     private val library = Choice("library_look", LibraryLook.entries, LibraryLook.STANDARD)
+    private val format = Choice("stream_format", StreamFormat.entries, StreamFormat.AUTOMATIC)
 
     val colorSource: StateFlow<ColorSource> = colors.value
     val homeLook: StateFlow<HomeLook> = home.value
@@ -77,6 +79,7 @@ class Preferences(private val settings: Settings) {
     val showLyrics: StateFlow<Boolean> = lyrics.value
     val reduceEffects: StateFlow<Boolean> = effects.value
     val matchOutput: StateFlow<Boolean> = matchOutputFlag.value
+    val streamFormat: StateFlow<StreamFormat> = format.value
     val openNowPlayingOnPlay: StateFlow<Boolean> = openOnPlay.value
     val showNowPlayingWhenIdle: StateFlow<Boolean> = nowPlayingWhenIdle.value
     val useAsSpeaker: StateFlow<Boolean> = deviceAsSpeaker.value
@@ -99,6 +102,7 @@ class Preferences(private val settings: Settings) {
     fun setShowLyrics(on: Boolean) = lyrics.set(on)
     fun setReduceEffects(on: Boolean) = effects.set(on)
     fun setMatchOutput(on: Boolean) = matchOutputFlag.set(on)
+    fun setStreamFormat(choice: StreamFormat) = format.set(choice)
     fun setOpenNowPlayingOnPlay(on: Boolean) = openOnPlay.set(on)
     fun setShowNowPlayingWhenIdle(on: Boolean) = nowPlayingWhenIdle.set(on)
     internal fun setUseAsSpeaker(on: Boolean) = deviceAsSpeaker.set(on)

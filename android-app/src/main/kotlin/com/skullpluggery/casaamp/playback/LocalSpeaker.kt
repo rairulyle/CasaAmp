@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.SpeakerRequest
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.audio.requestFor
 import com.skullpluggery.casaamp.core.playback.speakerNameOf
 import com.skullpluggery.casaamp.core.server.ServerAddress
@@ -147,6 +148,8 @@ class LocalSpeaker(
     private val probe: QualityProbe,
     output: StateFlow<OutputFormat?>,
     matchOutput: StateFlow<Boolean>,
+    streamFormat: StateFlow<StreamFormat>,
+    metered: StateFlow<Boolean>,
     private val delayMs: StateFlow<Int>,
     private val ownState: StateFlow<OwnPlayback?>,
     private val now: () -> Long,
@@ -191,8 +194,8 @@ class LocalSpeaker(
         LocalStage(decoded, out, level.volume, level.muted)
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    private val request: Flow<SpeakerRequest> = combine(output, matchOutput) { out, match ->
-        requestFor(out, canPlay24Bit = sdkInt >= HI_RES_MIN_SDK, matchOutput = match)
+    private val request: Flow<SpeakerRequest> = combine(output, matchOutput, streamFormat, metered) { out, match, format, isMetered ->
+        requestFor(out, canPlay24Bit = sdkInt >= HI_RES_MIN_SDK, matchOutput = match, format, isMetered)
     }.distinctUntilChanged().onEach { log.i { "request ${it.codec} ${it.bitDepth} bit" } }
 
     val isPlaying: StateFlow<Boolean> = player.state.map { phaseOf(it) == AudioPhase.Playing }.stateIn(scope, SharingStarted.Eagerly, false)

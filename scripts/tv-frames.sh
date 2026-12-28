@@ -1,5 +1,5 @@
 #!/bin/sh
-# Frame timing for CasaAmp. See "The perf build and frame timing" in docs/dev-server.md.
+# Frame timing for CasaAmp Dev, the debug and perf builds. See "The perf build and frame timing" in docs/dev-server.md.
 #
 #   scripts/tv-frames.sh watch <adb serial> <seconds> <label>
 #       Sends nothing. Resets the app's frame statistics, waits while a person uses the app (on a TV, the
@@ -15,7 +15,7 @@ set -eu
 # Git Bash would rewrite the device paths below into Windows paths.
 export MSYS_NO_PATHCONV=1
 
-APP=com.skullpluggery.casaamp
+APP=com.skullpluggery.casaamp.dev
 KEY_PAUSE=0.4
 SETTLE=2
 LOAD=5

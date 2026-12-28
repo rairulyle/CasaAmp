@@ -80,6 +80,7 @@ import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.PlayBlock
+import com.skullpluggery.casaamp.ui.common.QualitiesNearView
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
@@ -275,6 +276,10 @@ fun ItemScreen(
                 rowModifier = remembered(key),
             )
         }
+    }
+
+    (tracks as? Loadable.Ready)?.let { ready ->
+        QualitiesNearView(ready.value, ::trackKey, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
     }
 
     ReportScroll(state)

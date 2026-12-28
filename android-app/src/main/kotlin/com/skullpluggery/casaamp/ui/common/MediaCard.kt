@@ -269,6 +269,9 @@ fun MediaShelf(
     val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }
     val spec = remember(density, pitch) { SlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
     val state = rememberLazyListState()
+    if (showsFocusedQuality) {
+        QualitiesNearView(items, keyOf = { items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
+    }
     /* A new `order` (the artist page's sort) starts again at the first card, and Down enters that card: a lazy
        row keeps the card it showed first in view wherever it moved. */
     var lastOrder by rememberSaveable { mutableStateOf(order) }

@@ -14,7 +14,9 @@ import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -188,6 +190,102 @@ class ItemQualitiesTest {
         assertEquals(0, asked.size)
         qualities.of(spotifyTrack("201"))
         assertEquals(listOf("201"), asked.toList())
+    }
+
+    private fun many(count: Int) = List(count) { spotifyTrack("$it") }
+
+    private fun TestScope.follow(qualities: ItemQualities, items: List<MediaItem?>, inView: Flow<IntRange>) =
+        backgroundScope.launch { qualities.follow(items, inView) }
+
+    @Test fun placesNearTheViewLeadTheWayTheListMoves() {
+        assertEquals((0..4).toList(), placesNear(IntRange.EMPTY, IntRange.EMPTY))
+        assertEquals((3..12).toList(), placesNear(3..7, IntRange.EMPTY))
+        assertEquals((4..13).toList(), placesNear(4..8, before = 3..7))
+        assertEquals(listOf(3, 4, 5, 6, 7, 2, 1, 0, -1, -2), placesNear(3..7, before = 4..8))
+        assertEquals(emptyList(), placesNear(IntRange.EMPTY, before = 3..7))
+    }
+
+    @Test fun tracksInViewAreLookedUpBeforeFocusAndThenAnswerAtOnce() = runTest {
+        val qualities = qualities()
+        libraryItemIs(libraryTrack(AudioFixtures.format("flac", 88200, 24)))
+        follow(qualities, many(50), flowOf(0..3))
+        advanceTimeBy(VIEW_REST * 2)
+        assertEquals((0..3 + LOOK_AHEAD).map { "$it" }, asked.toList())
+        assertEquals(QualityTier.HI_RES, qualities.known(spotifyTrack("2"))?.tier)
+        val before = testScheduler.currentTime
+        assertEquals("My Music", qualities.of(spotifyTrack("2"))?.source?.name)
+        assertEquals(before, testScheduler.currentTime)
+        assertNull(qualities.known(spotifyTrack("40")))
+        assertEquals(4 + LOOK_AHEAD, asked.size)
+    }
+
+    @Test fun libraryTracksAlbumsAndKnownTracksInViewAreNotAskedFor() = runTest {
+        val qualities = qualities()
+        libraryItemIs(Reply.Ok(null))
+        qualities.of(spotifyTrack("known"))
+        val inLibrary = spotifyTrack("1").copy(provider = "library", uri = "library://track/1")
+        follow(qualities, listOf(inLibrary, album("2"), null, spotifyTrack("known"), spotifyTrack("3"), spotifyTrack("3")), flowOf(0..5))
+        advanceTimeBy(VIEW_REST * 2)
+        assertEquals(listOf("known", "3"), asked.toList())
+    }
+
+    @Test fun onlyAFewLookupsRunAtOnceAndLeavingTheViewGivesThemUp() = runTest {
+        val qualities = qualities()
+        libraryItemIs(Reply.Silent)
+        val inView = MutableStateFlow(0..9)
+        follow(qualities, many(100), inView)
+        advanceTimeBy(VIEW_REST * 2)
+        assertEquals(listOf("0", "1"), asked.toList())
+        inView.value = 1..10
+        advanceTimeBy(VIEW_REST * 2)
+        assertEquals(listOf("0", "1", "2"), asked.toList())
+        inView.value = 50..59
+        advanceTimeBy(VIEW_REST * 2)
+        assertEquals(listOf("0", "1", "2", "50", "51"), asked.toList())
+        inView.value = IntRange.EMPTY
+        advanceTimeBy(VIEW_REST * 2)
+        assertEquals(5, asked.size)
+    }
+
+    @Test fun focusWaitsForALookupAlreadyRunningAndAsksItselfWhenThatIsGivenUp() = runTest {
+        val qualities = qualities()
+        libraryItemIs(Reply.Silent)
+        val following = follow(qualities, many(1), flowOf(0..0))
+        advanceTimeBy(VIEW_REST * 2)
+        val focused = async { qualities.of(spotifyTrack("0")) }
+        advanceTimeBy(LOOKUP_REST * 2)
+        assertEquals(listOf("0"), asked.toList())
+        libraryItemIs(libraryTrack(AudioFixtures.format("flac", 88200, 24)))
+        following.cancel()
+        assertEquals(QualityTier.HI_RES, focused.await()?.tier)
+        assertEquals(listOf("0", "0"), asked.toList())
+    }
+
+    @Test fun aFlingOverALongListAsksOnlyWhereItStops() = runTest {
+        val qualities = qualities()
+        libraryItemIs(Reply.Ok(null))
+        val inView = MutableStateFlow(0..7)
+        follow(qualities, many(500), inView)
+        (1..492).forEach { first ->
+            inView.value = first..first + 7
+            advanceTimeBy(VIEW_REST / 4)
+        }
+        assertEquals(0, asked.size)
+        advanceTimeBy(VIEW_REST * 2)
+        assertEquals((492..499).map { "$it" }, asked.toList())
+    }
+
+    @Test fun aLookupCutOffByALostConnectionIsNotRemembered() = runTest {
+        val qualities = qualities()
+        libraryItemIs(Reply.Silent)
+        follow(qualities, many(1), flowOf(0..0))
+        advanceTimeBy(VIEW_REST * 2)
+        server.drop()
+        libraryItemIs(libraryTrack(AudioFixtures.format("flac", 88200, 24)))
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertNull(qualities.known(spotifyTrack("0")))
+        assertEquals(QualityTier.HI_RES, qualities.of(spotifyTrack("0"))?.tier)
     }
 
     @Test fun withoutAConnectionNothingIsAskedOrRemembered() = runTest {

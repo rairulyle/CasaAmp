@@ -76,6 +76,7 @@ import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlayingFromLine
 import com.skullpluggery.casaamp.ui.common.PlayingMark
+import com.skullpluggery.casaamp.ui.common.QualitiesNearView
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.RowChevron
@@ -287,6 +288,8 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                     )
                 }
             }
+            val media = remember(items) { items.map { it.mediaItem } }
+            QualitiesNearView(media, keyOf = { items[it].queueItemId }, visibleKeys = { listState.layoutInfo.visibleItemsInfo.map { it.key } })
             LazyColumn(
                 state = listState,
                 modifier = Modifier

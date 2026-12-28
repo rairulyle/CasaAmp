@@ -132,11 +132,11 @@ class AudioPathRowsTest {
         assertEquals(listOf("Input", "Music Assistant", "Delivery", "Output"), sheet.stages.map { it.heading })
         assertEquals(mapOf<String, Any>("Running at" to "48\u00A0kHz · 16-bit"), sheet.facts("Output"))
         assertEquals("Good", sheet.verdict)
-        assertEquals(listOf("Output 44.1 \u2192 48\u00A0kHz"), sheet.changes.map { it.text })
+        assertEquals(listOf("Output 44.1 \u2192 48\u00A0kHz", "Timing adjusted for sync"), sheet.changes.map { it.text })
         val deep = sheet(stream(FLAC_24_96, quality = AudioQuality.HI_RES), thisDevice(OutputFormat(96000, null, fromDevice = false)))
         assertEquals(mapOf<String, Any>("Format" to "FLAC · 44.1\u00A0kHz · 16-bit"), deep.facts("Decoder"))
         assertEquals(mapOf<String, Any>("Running at" to "96\u00A0kHz"), deep.facts("Output"))
-        assertEquals(listOf("Output depth unknown"), deep.changes.map { it.text })
+        assertEquals(listOf("Output depth unknown", "Timing adjusted for sync"), deep.changes.map { it.text })
     }
 
     @Test fun theOutputSaysItsDeviceAndWhatThatSupports() {
@@ -158,7 +158,7 @@ class AudioPathRowsTest {
         val local = thisDevice(OutputFormat(44100, 16, fromDevice = true, OutputDevice("Headphones", OutputRoute.BLUETOOTH, null, null)))
         val judged = sheet(stream(), local)
         assertEquals("Fair", judged.verdict)
-        assertEquals(listOf(PathChange("Bluetooth", cost = 3.0)), judged.changes)
+        assertEquals(listOf(PathChange("Bluetooth", cost = 3.0), PathChange("Timing adjusted for sync", cost = 0.5)), judged.changes)
         assertEquals(setOf("Device", "Running at"), judged.facts("Output").keys)
         assertEquals(lossless, judged.facts("Input")["Quality"])
         assertEquals(setOf("Format"), judged.facts("Delivery").keys)
@@ -194,8 +194,8 @@ class AudioPathRowsTest {
 
     @Test fun onThisDeviceAnUnseenOutputIsNeverCalledBitPerfect() {
         val sheet = sheet(stream(), thisDevice(output = null, volume = 80))
-        assertEquals("Excellent", sheet.verdict)
-        assertEquals(listOf("Volume 80%", "Output unknown"), sheet.changes.map { it.text })
+        assertEquals("Good", sheet.verdict)
+        assertEquals(listOf("Volume 80%", "Output unknown", "Timing adjusted for sync"), sheet.changes.map { it.text })
         assertEquals(listOf("Input", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
     }
 
@@ -242,6 +242,7 @@ class AudioPathRowsTest {
             NotBitPerfectReason.OutputResampled(44100, 48000) to "Output 44.1 \u2192 48\u00A0kHz",
             NotBitPerfectReason.OutputReducedDepth(24, 16) to "Output 24 \u2192 16-bit",
             NotBitPerfectReason.Bluetooth to "Bluetooth",
+            NotBitPerfectReason.TimingAdjusted to "Timing adjusted for sync",
             NotBitPerfectReason.Normalisation to "Normalization",
             NotBitPerfectReason.Crossfade to "Crossfade",
             NotBitPerfectReason.VoiceOver to "Voice-over",
@@ -254,6 +255,14 @@ class AudioPathRowsTest {
         words.forEach { (reason, text) -> assertEquals(text, reasonText(reason, EnglishStrings)) }
     }
 
+    @Test fun aCleanStreamIsBitPerfectOnAnotherSpeakerAndExcellentOnThisDevice() {
+        val another = sheet(stream())
+        assertEquals("Bit-perfect" to 5.0, another.verdict to another.stars)
+        val here = sheet(stream(), thisDevice(OutputFormat(44100, 16, fromDevice = true)))
+        assertEquals("Excellent" to 4.0, here.verdict to here.stars)
+        assertEquals(listOf(PathChange("Timing adjusted for sync", cost = 1.0)), here.changes)
+    }
+
     @Test fun theVerdictsAreFiveWords() {
         assertEquals(listOf("Bit-perfect", "Excellent", "Good", "Fair", "Poor"), PathVerdict.entries.map { EnglishStrings.get(verdictText(it)) })
     }
@@ -263,7 +272,7 @@ class AudioPathRowsTest {
         val mp3 = AudioFormat("mp3", 44100, 16, bitRate = 320)
         val output = OutputFormat(44100, 16, fromDevice = true)
         assertEquals("handled by the DAC", sheet(stream()).subtitle)
-        assertEquals("handled by the DAC", sheet(stream(), thisDevice(output)).subtitle)
+        assertEquals("handled by this device", sheet(stream(), thisDevice(output)).subtitle)
         assertEquals("handled by Music Assistant", sheet(stream(bitPerfect = false, queue = normalised)).subtitle)
         assertEquals("handled by this device", sheet(stream(), thisDevice(output, volume = 80)).subtitle)
         assertEquals("handled by Music Assistant and this device", sheet(stream(bitPerfect = false, queue = normalised), thisDevice(output, volume = 80)).subtitle)

@@ -203,7 +203,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
         rowsShown = false
         categoriesFocus.tryRequestFocus()
     }
-    Column(modifier = Modifier.fillMaxSize().padding(start = CasaSpace.control)) {
+    Column(modifier = Modifier.fillMaxSize().padding(start = if (layout.settingsPanes) CasaSpace.control else 0.dp)) {
         if (!layout.sectionsBelow) Text(
             text = stringResource(R.string.settings_title),
             style = CasaType.screenTitle,

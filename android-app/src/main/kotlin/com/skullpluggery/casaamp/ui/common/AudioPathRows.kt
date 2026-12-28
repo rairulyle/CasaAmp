@@ -133,6 +133,7 @@ fun reasonText(reason: NotBitPerfectReason, s: Strings): String = when (reason) 
     NotBitPerfectReason.ServerUnconfirmed -> s.get(R.string.audio_reason_server_unconfirmed)
     NotBitPerfectReason.OutputNotDetected -> s.get(R.string.audio_reason_output_not_detected)
     NotBitPerfectReason.OutputDepthUnreported -> s.get(R.string.audio_reason_output_depth_unreported)
+    NotBitPerfectReason.TimingAdjusted -> s.get(R.string.audio_reason_timing_adjusted)
 }
 
 fun shortNumber(value: Double): String = String.format(Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.')

@@ -395,6 +395,7 @@
     <string name="audio_reason_server_unconfirmed">Not confirmed bit-perfect</string>
     <string name="audio_reason_output_not_detected">Output unknown</string>
     <string name="audio_reason_output_depth_unreported">Output depth unknown</string>
+    <string name="audio_reason_timing_adjusted">Timing adjusted for sync</string>
     <string name="audio_normalisation_dynamic">Live</string>
     <string name="audio_normalisation_measured">Measured</string>
     <string name="audio_normalisation_fixed">Fixed</string>

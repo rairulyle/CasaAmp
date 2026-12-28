@@ -15,7 +15,9 @@ val MediaItem.albumPage: MediaItem? get() = album?.pageOf(MediaType.ALBUM)
 
 val MediaItem.trackPage: MediaItem? get() = pageOf(MediaType.TRACK)
 
-private val pageTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.GENRE)
+val MediaItem.podcastPage: MediaItem? get() = podcast?.pageOf(MediaType.PODCAST)
+
+private val pageTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.GENRE, MediaType.AUDIOBOOK, MediaType.PODCAST)
 
 internal val MediaItem.ownPage: MediaItem? get() = mediaType.takeIf { it in pageTypes }?.let(::pageOf)
 

@@ -35,7 +35,7 @@ class ModelsTest {
     @Test fun unknownEnumValueFallsBack() {
         val player = maJson.decodeFromString<Player>("""{"player_id":"p","playback_state":"buffering"}""")
         assertEquals(PlaybackState.UNKNOWN, player.playbackState)
-        val item = maJson.decodeFromString<MediaItem>("""{"item_id":"9","media_type":"podcast_episode"}""")
+        val item = maJson.decodeFromString<MediaItem>("""{"item_id":"9","media_type":"sound_effect"}""")
         assertEquals(MediaType.UNKNOWN, item.mediaType)
         val queue = maJson.decodeFromString<PlayerQueue>("""{"queue_id":"q","repeat_mode":"sometimes","state":null}""")
         assertEquals(RepeatMode.UNKNOWN to PlaybackState.UNKNOWN, queue.repeatMode to queue.state)
@@ -48,6 +48,28 @@ class ModelsTest {
         assertEquals(emptyList(), player.groupMembers)
         assertNull(player.volumeLevel)
         assertNull(player.currentMedia)
+    }
+
+    @Test fun aBookIsByItsAuthorsWhetherArtistsOrNames() {
+        val book = maJson.decodeFromString<MediaItem>(
+            """{"item_id":"4","media_type":"audiobook","authors":[{"item_id":"9","name":"Ada Quill","media_type":"artist"},"Bo Fen",null,{"item_id":"8"}],
+                "narrators":["Cy Moss"],"fully_played":null,"resume_position_ms":754500.0,
+                "metadata":{"chapters":[{"position":2,"name":"Two","start":60.5,"end":null},{"position":1,"name":"One","start":0},7]}}""",
+        )
+        assertEquals("Ada Quill, Bo Fen", book.byline)
+        assertEquals(listOf("Cy Moss"), book.narrators)
+        assertEquals(754_500, book.resumePositionMs)
+        assertEquals(listOf(Chapter(1, "One", 0.0), Chapter(2, "Two", 60.5)), book.chapters)
+        val bare = maJson.decodeFromString<MediaItem>("""{"item_id":"4","media_type":"audiobook","authors":null,"metadata":{"chapters":null}}""")
+        assertEquals("" to emptyList(), bare.byline to bare.chapters)
+    }
+
+    @Test fun anEpisodeIsByItsPodcastAndAPodcastByItsPublisher() {
+        val episode = maJson.decodeFromString<MediaItem>(
+            """{"item_id":"e","media_type":"podcast_episode","position":3,"podcast":{"item_id":"p","name":"The Kettle Hour","media_type":"podcast","image":{"proxy_id":"abc"}}}""",
+        )
+        assertEquals("The Kettle Hour" to "abc", episode.byline to episode.art?.proxyId)
+        assertEquals("Kettle House", maJson.decodeFromString<MediaItem>("""{"item_id":"p","media_type":"podcast","publisher":"Kettle House"}""").byline)
     }
 
     @Test fun aPlaylistCarriesItsOwner() {

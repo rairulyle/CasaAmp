@@ -89,14 +89,14 @@ private val titleChevronSize = 24.dp
 private val skeletonTitleWidth = 220.dp
 private const val SKELETON_CARDS = 7
 
-private val MediaItem.playsOnClick get() = mediaType == MediaType.TRACK || mediaType == MediaType.RADIO
+private val MediaItem.playsOnClick get() = mediaType == MediaType.TRACK || mediaType == MediaType.RADIO || mediaType == MediaType.PODCAST_EPISODE
 
 @Composable
 private fun shapeOf(item: MediaItem): Shape = if (item.mediaType == MediaType.ARTIST) CircleShape else CasaTheme.shapes.card
 
 private fun secondLineOf(item: MediaItem): String = when (item.mediaType) {
     MediaType.PLAYLIST -> item.owner
-    else -> item.artistNames.ifEmpty { item.year?.toString().orEmpty() }
+    else -> item.byline.ifEmpty { item.year?.toString().orEmpty() }
 }
 
 // The caller sets the width: shelves use MediaCardWidth, a grid fills its cell.

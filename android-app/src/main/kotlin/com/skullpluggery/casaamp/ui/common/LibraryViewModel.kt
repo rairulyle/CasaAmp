@@ -59,6 +59,7 @@ data class LibraryTab(
     val likedOnly: Boolean = false,
     val source: SourceChoice = SourceChoice(),
     val orders: List<SortOrder> = kind.sorts.options,
+    val kinds: List<LibraryKind> = LibraryKind.entries,
 )
 
 private class SortedList(
@@ -73,13 +74,13 @@ private class SortedList(
 ) {
     val letters = MutableStateFlow(letters)
 
-    fun tab(kind: LibraryKind, page: PagedList.State<MediaItem>, letters: List<LetterStart>, sources: List<SourceOption>, orders: List<SortOrder>): LibraryTab {
+    fun tab(kind: LibraryKind, page: PagedList.State<MediaItem>, letters: List<LetterStart>, sources: List<SourceOption>, orders: List<SortOrder>, kinds: List<LibraryKind>): LibraryTab {
         val source = sourceChoiceOf(sources, sourceKey)
         val waits = page.items.isEmpty() && !page.failed && !page.endReached && before.isNotEmpty()
         return if (waits) {
-            LibraryTab(kind, PagedList.State(before, endReached = true), order, load - 1, reloading = true, letters = letters, likedOnly = likedOnly, source = source, orders = orders)
+            LibraryTab(kind, PagedList.State(before, endReached = true), order, load - 1, reloading = true, letters = letters, likedOnly = likedOnly, source = source, orders = orders, kinds = kinds)
         } else {
-            LibraryTab(kind, page, order, load, from = from, letters = letters, likedOnly = likedOnly, source = source, orders = orders)
+            LibraryTab(kind, page, order, load, from = from, letters = letters, likedOnly = likedOnly, source = source, orders = orders, kinds = kinds)
         }
     }
 }
@@ -88,6 +89,7 @@ private class SortedList(
 class LibraryViewModel(
     private val fetch: suspend (LibraryKind, Int, Int, SortOrder, likedOnly: Boolean, SourceOption?, seed: Int?) -> Page<MediaItem>,
     private val letterIndex: suspend (LibraryKind, SortOrder, likedOnly: Boolean, SourceOption?) -> List<LetterStart>,
+    private val findKinds: suspend () -> List<LibraryKind>,
     private val findSources: suspend (LibraryKind) -> List<SourceOption>,
     private val storedOrder: (LibraryKind) -> SortOrder,
     private val storeOrder: (LibraryKind, SortOrder) -> Unit,
@@ -106,6 +108,7 @@ class LibraryViewModel(
     ) : this(
         fetch = library::library,
         letterIndex = library::letterIndex,
+        findKinds = library::offeredKinds,
         findSources = { kind -> library.librarySources(kind, providers.names.first { it != ProviderNames.NONE }) },
         storedOrder = { preferences.of(accountId).sort(it.sorts) },
         storeOrder = { kind, order -> preferences.update(accountId) { it.withSort(kind.sorts, order) } },
@@ -121,23 +124,28 @@ class LibraryViewModel(
     private val sources = MutableStateFlow(emptyMap<LibraryKind, List<SourceOption>>())
     private val lists = MutableStateFlow(LibraryKind.entries.associateWith { newList(it, storedOrder(it)) })
     private val selectedKind = MutableStateFlow(storedKind)
+
+    /* The tab that was open last shows at once, before the library has said that it still has any of that kind. */
+    private val kinds = MutableStateFlow(LibraryKind.entries.filter { it.isOfferedWhenEmpty || it == storedKind })
     private var pendingLoad: Job? = null
     private val server = sessionState.map { (it as? SessionState.Ready)?.server }.distinctUntilChanged()
 
     val tab: StateFlow<LibraryTab> = combine(selectedKind, lists) { kind, lists -> kind to lists.getValue(kind) }
         .distinctUntilChanged()
         .flatMapLatest { (kind, list) ->
-            combine(list.pages.state, list.letters, sources, server) { page, letters, sources, server ->
-                list.tab(kind, page, letters, sources[kind].orEmpty(), kind.sorts.optionsOn(server))
+            combine(list.pages.state, list.letters, sources, server, kinds) { page, letters, sources, server, kinds ->
+                list.tab(kind, page, letters, sources[kind].orEmpty(), kind.sorts.optionsOn(server), kinds)
             }
         }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, selected().tab(selectedKind.value, PagedList.State(), emptyList(), emptyList(), selectedKind.value.sorts.optionsOn(null)))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, selected().tab(selectedKind.value, PagedList.State(), emptyList(), emptyList(), selectedKind.value.sorts.optionsOn(null), kinds.value))
 
     init {
         open(selectedKind.value)
+        viewModelScope.launch { readKinds() }
         viewModelScope.launch {
             sessionState.newConnections().collect {
                 finding.clear()
+                launch { readKinds() }
                 sourcesOf(selectedKind.value)
                 lists.value.forEach { (kind, list) ->
                     if (list.pages.state.value.failed) launch { load(kind, list) }
@@ -145,6 +153,11 @@ class LibraryViewModel(
                 }
             }
         }
+    }
+
+    private suspend fun readKinds() {
+        kinds.value = attempt { findKinds() } ?: return
+        if (selectedKind.value !in kinds.value) open(kinds.value.first())
     }
 
     /* Moving across the tabs passes through some on the way to another: a tab's first page is asked

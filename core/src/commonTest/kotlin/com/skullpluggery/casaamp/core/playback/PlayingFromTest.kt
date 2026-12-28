@@ -102,6 +102,9 @@ class PlayingFromTest {
         }
         val sent = """{"queue_id":"q","current_item":{"queue_item_id":"1","queue_id":"q","origin":null},"sources":[{"item_id":"9","provider":"library","name":"A Podcast","uri":"library://podcast/9","media_type":"podcast"}]}"""
         val from = assertNotNull(playingFromOf(maJson.decodeFromString(PlayerQueue.serializer(), sent)))
-        assertEquals(PlayingFrom("A Podcast", endless = false, page = null), from)
+        assertEquals("A Podcast" to MediaType.PODCAST, from.name to from.page?.mediaType)
+        val episode = MediaItem("e", "files--1", uri = "files--1://podcast_episode/e", mediaType = MediaType.PODCAST_EPISODE, podcast = MediaItem("9", "library", "A Podcast", mediaType = MediaType.PODCAST))
+        val queue = maJson.decodeFromString(PlayerQueue.serializer(), sent)
+        assertEquals(true, playingFromOf(queue.copy(currentItem = queue.currentItem?.copy(mediaItem = episode)))?.namedByTrack)
     }
 }

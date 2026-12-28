@@ -52,9 +52,11 @@ data class SearchResults(
     val tracks: List<MediaItem>,
     val playlists: List<MediaItem>,
     val radio: List<MediaItem>,
+    val audiobooks: List<MediaItem> = emptyList(),
+    val podcasts: List<MediaItem> = emptyList(),
 ) {
     val isEmpty: Boolean
-        get() = artists.isEmpty() && albums.isEmpty() && tracks.isEmpty() && playlists.isEmpty() && radio.isEmpty()
+        get() = listOf(artists, albums, tracks, playlists, radio, audiobooks, podcasts).all { it.isEmpty() }
 }
 
 enum class LibraryKind(val path: String, val sorts: SortSection) {
@@ -64,6 +66,11 @@ enum class LibraryKind(val path: String, val sorts: SortSection) {
     TRACKS("tracks", SortSection.LIBRARY_TRACKS),
     RADIO("radios", SortSection.LIBRARY_RADIO),
     GENRES("genres", SortSection.LIBRARY_GENRES),
+    AUDIOBOOKS("audiobooks", SortSection.LIBRARY_AUDIOBOOKS),
+    PODCASTS("podcasts", SortSection.LIBRARY_PODCASTS);
+
+    /* Few libraries have any of these: they are offered only where there is one. */
+    val isOfferedWhenEmpty: Boolean get() = this != AUDIOBOOKS && this != PODCASTS
 }
 
 /* What a genre holds of one kind. */
@@ -98,20 +105,22 @@ private const val SHELF_LIMIT = 25
 private const val FIRST_PLAYLISTS = 500
 private const val ADMIN_ROLE = "admin"
 
-/* 2.11 sends a playlist in one reply once it has read all of it; 2.10 sends chunks as it reads. */
-private val wholePlaylistTimeout = 2.minutes
+/* 2.11 sends a playlist or the episodes of a podcast in one reply once it has read all of it; 2.10 sends chunks as it reads. */
+private val wholeListTimeout = 2.minutes
 
 /* The provider of the server's own rows, the only ones it cuts, at this many items. Any other row comes whole. */
 private const val LIBRARY_ROWS = "recommendations"
 private const val LIBRARY_ROW_LIMIT = 10
 
-private val handledTypes = setOf(MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO)
+private val handledTypes = setOf(
+    MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO, MediaType.AUDIOBOOK, MediaType.PODCAST, MediaType.PODCAST_EPISODE,
+)
 
 private val sourced = setOf(LibraryKind.ARTISTS, LibraryKind.ALBUMS, LibraryKind.PLAYLISTS, LibraryKind.TRACKS)
 
 private val lettered = setOf(LibraryKind.ARTISTS, LibraryKind.ALBUMS, LibraryKind.TRACKS)
 
-private val searchedTypes = listOf("artist", "album", "track", "playlist", "radio")
+private val searchedTypes = listOf("artist", "album", "track", "playlist", "radio", "audiobook", "podcast")
 
 /* Screens key cards by uri, and a lazy list with two equal keys crashes. Track lists of albums and
    playlists are keyed by position, since a playlist can hold a track twice. */
@@ -127,7 +136,9 @@ private fun typePath(mediaType: MediaType): String? = when (mediaType) {
     MediaType.PLAYLIST -> LibraryKind.PLAYLISTS.path
     MediaType.RADIO -> LibraryKind.RADIO.path
     MediaType.GENRE -> LibraryKind.GENRES.path
-    MediaType.FOLDER, MediaType.UNKNOWN -> null
+    MediaType.AUDIOBOOK -> LibraryKind.AUDIOBOOKS.path
+    MediaType.PODCAST -> LibraryKind.PODCASTS.path
+    MediaType.PODCAST_EPISODE, MediaType.FOLDER, MediaType.UNKNOWN -> null
 }
 
 internal fun MaClient.serverHas(version: String) = (state.value as? ConnectionState.Connected)?.server?.isAtLeast(version) == true
@@ -222,6 +233,15 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         return decoded { Page(decodeList<MediaItem>(reply).distinctUris(), rawSizeOf(reply)) }
     }
 
+    /* A page of one item tells whether there is any. The server's own `count` does not: in 2.10 it can count items that are
+       not in the library. */
+    suspend fun offeredKinds(): List<LibraryKind> = coroutineScope {
+        LibraryKind.entries
+            .map { kind -> async { kind.takeIf { it.isOfferedWhenEmpty || library(it, 0, 1).items.isNotEmpty() } } }
+            .awaitAll()
+            .filterNotNull()
+    }
+
     /* The music providers this kind of library item comes from, each found by asking for one item. */
     suspend fun librarySources(kind: LibraryKind, providers: ProviderNames): List<SourceOption> = coroutineScope {
         providers.musicSources().takeIf { kind in sourced && it.size > 1 }.orEmpty()
@@ -274,7 +294,9 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             },
         ) as? JsonObject
         fun group(key: String) = decodeList<MediaItem>(reply?.get(key)).distinctUris().filter { source == null || it.isFrom(source) }.take(limit)
-        return decoded { SearchResults(group("artists"), group("albums"), group("tracks"), group("playlists"), group("radio")) }
+        return decoded {
+            SearchResults(group("artists"), group("albums"), group("tracks"), group("playlists"), group("radio"), group("audiobooks"), group("podcasts"))
+        }
     }
 
     suspend fun item(mediaType: MediaType, itemId: String, provider: String): MediaItem {
@@ -401,7 +423,13 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             .distinctUris()
 
     suspend fun playlistTracks(itemId: String, provider: String): List<MediaItem> =
-        children("music/playlists/playlist_tracks", itemId, provider, timeout = wholePlaylistTimeout.takeIf { client.serverHas(VERSION_2_11) })
+        children("music/playlists/playlist_tracks", itemId, provider, timeout = wholeListTimeout())
+
+    private fun wholeListTimeout() = wholeListTimeout.takeIf { client.serverHas(VERSION_2_11) }
+
+    /* Newest first, which 2.10 leaves to the app. */
+    suspend fun podcastEpisodes(itemId: String, provider: String): List<MediaItem> =
+        children("music/podcasts/podcast_episodes", itemId, provider, timeout = wholeListTimeout()).sortedByDescending { it.position ?: 0 }
 
     /* Without a limit Music Assistant 2.11 sends the first 500; 2.10 sends all in chunks of 500, of which only the
        first is read. */

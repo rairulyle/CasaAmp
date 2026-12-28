@@ -54,6 +54,7 @@ internal fun heroDetails(item: MediaItem): HeroDetails {
         MediaType.TRACK -> HeroDetails(MediaType.TRACK, listOfNotNull(artists, item.album?.name?.takeIf { it.isNotEmpty() }))
         MediaType.PLAYLIST -> HeroDetails(MediaType.PLAYLIST, listOfNotNull(item.owner.takeIf { it.isNotEmpty() }))
         MediaType.ARTIST, MediaType.RADIO, MediaType.GENRE -> HeroDetails(item.mediaType, emptyList())
+        MediaType.AUDIOBOOK, MediaType.PODCAST, MediaType.PODCAST_EPISODE -> HeroDetails(item.mediaType, listOfNotNull(item.byline.takeIf { it.isNotEmpty() }))
         MediaType.FOLDER, MediaType.UNKNOWN -> HeroDetails(null, emptyList())
     }
 }

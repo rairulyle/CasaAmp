@@ -40,9 +40,10 @@ Every build must be signed with the same key, or Android refuses to install it o
 The key is stored in a GitHub Environment named `release`, which only the "publish" job uses. Set it up once:
 
 1. In the repository on GitHub: Settings, Environments, "New environment", name it `release`.
-2. Optional, recommended: turn on "Required reviewers" and add yourself. Every build then waits for your approval before it is signed. Leave "Prevent self-review" off if you are the only reviewer.
-3. Optional, recommended: under "Deployment branches and tags", choose "Selected branches and tags" and add the branch `main` and the tag pattern `v*`. This keeps workflows on other branches away from the key. It does not cover a `v*` tag on a commit outside `main`, which brings its own copy of the workflow without the check: only the required reviewer stops that, so check the commit before approving.
-4. Under "Environment secrets", add these four:
+2. **Required:** turn on "Required reviewers" and add yourself. A `v*` tag on a commit outside `main` brings its own copy of the workflow, without the check for `main`, and only this approval stops such a build from being signed. Every build waits for you: before approving, check that its commit is on `main`. Leave "Prevent self-review" off if you are the only reviewer.
+3. Optional, recommended: under "Deployment branches and tags", choose "Selected branches and tags" and add the branch `main` and the tag pattern `v*`. This keeps workflows on other branches away from the key, but not a `v*` tag outside `main`, so it does not replace step 2.
+4. Under "Environment secrets", add the four secrets below.
+5. **Required:** delete the secrets with these names from the repository's own list (Settings, Secrets and variables, Actions), if they are there. Any workflow job on any branch can read a repository secret without your approval, and the release job falls back to them when the environment has none.
 
 | Secret | Value |
 |---|---|
@@ -50,8 +51,6 @@ The key is stored in a GitHub Environment named `release`, which only the "publi
 | `SIGNING_STORE_PASSWORD` | the keystore's password |
 | `SIGNING_KEY_ALIAS` | the key's alias |
 | `SIGNING_KEY_PASSWORD` | the key's password |
-
-Then delete any secrets with these names from the repository's own list (Settings, Secrets and variables, Actions). Repository secrets are readable by every workflow job on any branch, and a job falls back to them when the environment has none.
 
 If a secret is missing, the build stops before anything is published. There is no fallback to a debug key, for tags or for test builds.
 

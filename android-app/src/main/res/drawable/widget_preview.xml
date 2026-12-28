@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="46.4dp"
+    android:viewportWidth="276"
+    android:viewportHeight="64">
+    <path
+        android:fillColor="@color/brand_background"
+        android:pathData="M 16 0 H 260 A 16 16 0 0 1 276 16 V 48 A 16 16 0 0 1 260 64 H 16 A 16 16 0 0 1 0 48 V 16 A 16 16 0 0 1 16 0 Z" />
+    <path
+        android:fillColor="@color/widget_raised"
+        android:pathData="M 18 8 H 54 A 6 6 0 0 1 60 14 V 50 A 6 6 0 0 1 54 56 H 18 A 6 6 0 0 1 12 50 V 14 A 6 6 0 0 1 18 8 Z" />
+    <group
+        android:scaleX="0.25"
+        android:scaleY="0.25"
+        android:translateX="23.5"
+        android:translateY="19.7">
+        <path
+            android:fillColor="@color/brand_mark"
+            android:fillType="evenOdd"
+            android:pathData="@string/brand_mark_path" />
+    </group>
+    <path
+        android:fillColor="@color/widget_text"
+        android:pathData="M 74 21 H 138 A 3 3 0 0 1 138 27 H 74 A 3 3 0 0 1 74 21 Z" />
+    <path
+        android:fillColor="@color/widget_text_secondary"
+        android:pathData="M 74 37 H 114 A 3 3 0 0 1 114 43 H 74 A 3 3 0 0 1 74 37 Z" />
+    <path
+        android:fillColor="@color/widget_text"
+        android:pathData="M 188 25 L 199 32 L 188 39 Z" />
+    <path
+        android:fillColor="@color/widget_text"
+        android:pathData="M 234 26 L 242.5 32 L 234 38 Z M 244 26 H 246 V 38 H 244 Z" />
+</vector>

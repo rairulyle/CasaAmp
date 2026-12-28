@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_text">#FFEEE9E6</color>
+    <color name="widget_text_secondary">#FFBDB6BE</color>
+    <color name="widget_raised">#FF35303F</color>
+    <color name="widget_press">#33EEE9E6</color>
+    <dimen name="widget_corner">16dp</dimen>
+</resources>

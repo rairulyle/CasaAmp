@@ -466,7 +466,12 @@ private fun TrackView.Lyrics(shown: LyricsShown, modifier: Modifier) {
         use = lyricsUse,
         focusable = controlsVisible,
         left = playPauseFocus,
-        right = if (arrangement == LyricsArrangement.UnderControls) playPauseFocus else sideFocus,
+        up = when {
+            arrangement == LyricsArrangement.BesideControls -> FocusRequester.Cancel
+            track.hasQueue -> quality.focus
+            else -> FocusRequester.Default
+        },
+        right = if (arrangement == LyricsArrangement.UnderControls) playPauseFocus else speakerFocus,
         onSeek = onSeek,
         modifier = modifier,
     )

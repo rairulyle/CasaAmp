@@ -61,8 +61,8 @@ class LyricsUse {
     val touch: () -> Unit = { touches++ }
 }
 
-/* The lyrics with the control for their timing, which shows only while they are used. `left` and `right` are where focus
-   goes from the lines and from the control. */
+/* The lyrics with the control for their timing, which shows only while they are used. Focus goes `left` from the lines, and
+   `up` and `right` from the control. */
 @Composable
 fun LyricsView(
     shown: LyricsShown,
@@ -73,6 +73,7 @@ fun LyricsView(
     use: LyricsUse,
     focusable: Boolean,
     left: FocusRequester,
+    up: FocusRequester,
     right: FocusRequester,
     onSeek: ((seconds: Int) -> Unit)?,
     modifier: Modifier = Modifier,
@@ -109,7 +110,10 @@ fun LyricsView(
                 onStep = shown.stepShift,
                 use = use,
                 right = right,
-                modifier = Modifier.align(Alignment.TopEnd),
+                modifier = Modifier.align(Alignment.TopEnd).focusProperties {
+                    this.up = up
+                    down = use.lines
+                },
             )
         }
     }

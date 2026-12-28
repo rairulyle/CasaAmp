@@ -183,11 +183,18 @@ val NotBitPerfectReason.place: PathPlace
     }
 
 /* The stars each reason takes off, for reasons that come worst first: the first what its cap leaves out, the others
-   half a star each until their allowance or the stars run out. */
+   half a star each until their allowance or the stars run out. The timing comes last and only caps: beside another change
+   it costs nothing. */
 internal fun starCostsOf(reasons: List<NotBitPerfectReason>): List<Double> {
     val worst = reasons.firstOrNull()?.cap?.ordinal?.toDouble() ?: return emptyList()
     val allowance = minOf(FURTHER_CHANGES_COST, MAX_STARS - FEWEST_STARS - worst)
-    return reasons.indices.map { if (it == 0) worst else if (it * FURTHER_CHANGE_COST <= allowance) FURTHER_CHANGE_COST else 0.0 }
+    return reasons.mapIndexed { place, reason ->
+        when {
+            place == 0 -> worst
+            reason == NotBitPerfectReason.TimingAdjusted || place * FURTHER_CHANGE_COST > allowance -> 0.0
+            else -> FURTHER_CHANGE_COST
+        }
+    }
 }
 
 private fun verdictFor(stars: Double): PathVerdict = PathVerdict.entries[MAX_STARS - ceil(stars).toInt()]
@@ -379,7 +386,7 @@ private fun LocalStage.reasonsOf(stage: PathStage.Output?): List<NotBitPerfectRe
     NotBitPerfectReason.Muted.takeIf { muted },
     NotBitPerfectReason.OutputNotDetected.takeIf { output == null },
     NotBitPerfectReason.OutputDepthUnreported.takeIf { output != null && output.bitDepth == null && (stage?.carriedDepth ?: 0) > CD_DEPTH },
-    /* Always there, so last: what the user can change is charged before it. */
+    /* Last, so that every other change is charged before it. */
     NotBitPerfectReason.TimingAdjusted,
 )
 

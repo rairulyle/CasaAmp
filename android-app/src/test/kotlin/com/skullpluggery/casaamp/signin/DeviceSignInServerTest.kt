@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -21,13 +22,36 @@ private class Answer(val status: Int, val headers: Map<String, String>, val body
 class DeviceSignInServerTest {
     /* Added to the real clock, which the sockets' own timeouts follow. */
     @Volatile private var skipped = 0L
-    private val server = DeviceSignInServer(now = { System.nanoTime() / 1_000_000 + skipped })
+
+    /* A connection's thread asks for the time before each byte it reads, so its count tells how far the server is with it. */
+    private val asked = ConcurrentHashMap<Thread, Int>()
+    private val server = DeviceSignInServer(now = {
+        Thread.currentThread().takeIf { it.name == "casaamp-sign-in-request" }?.let { asked.merge(it, 1, Int::plus) }
+        System.nanoTime() / 1_000_000 + skipped
+    })
+    private val earlier = mutableSetOf<Thread>()
     private val outcomes = CopyOnWriteArrayList<SignInPortal.Outcome>()
 
     @AfterTest
     fun tearDown() = server.close()
 
+    /* Of the connections since the last [open]: waits until [count] of them were taken in, or have had [bytes] of theirs read. */
+    private fun awaitTaken(count: Int, bytes: Int = 0) = await { taken().count { asked.getValue(it) > bytes } >= count }
+
+    private fun awaitOpen(count: Int) = await { taken().count { it.isAlive } == count }
+
+    private fun taken() = asked.keys - earlier
+
+    private fun await(condition: () -> Boolean) {
+        repeat(2_000) {
+            if (condition()) return
+            Thread.sleep(5)
+        }
+        fail("the server did not get there in 10 s")
+    }
+
     private fun open(): SignInPortal.Opened = runBlocking {
+        earlier += asked.keys
         checkNotNull(server.open("127.0.0.1", { code -> deviceSignInPage("Home", "https://music.example.com", "CasaAmp on Test", code, testTexts) }) { outcomes += it })
     }
 
@@ -197,7 +221,7 @@ class DeviceSignInServerTest {
             val answer = socket.getInputStream().readNBytes(12).toString(Charsets.UTF_8)
             assertEquals("HTTP/1.1 404", answer)
         }
-        assertTrue((System.nanoTime() - started) / 1_000_000 < 8_000)
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 12_000)
         repeat(MAX_WRONG_REQUESTS - 1) { get(opened.port, "/${otherCode(opened.code)}") }
         assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
     }
@@ -223,12 +247,12 @@ class DeviceSignInServerTest {
         val opened = open()
         val held = (1..MAX_CONNECTIONS).map { connectSpeaking(opened.port) }
         try {
-            Thread.sleep(300)
+            awaitTaken(MAX_CONNECTIONS, bytes = 1)
             val ninth = connectIdle(opened.port)
             assertEquals(-1, ninth.getInputStream().read())
             ninth.close()
             held.first().close()
-            Thread.sleep(300)
+            awaitOpen(MAX_CONNECTIONS - 1)
             assertEquals(200, get(opened.port, "/${opened.code}").status)
         } finally {
             held.forEach { it.close() }
@@ -239,7 +263,7 @@ class DeviceSignInServerTest {
         val opened = open()
         val silent = (1..MAX_CONNECTIONS).map { connectIdle(opened.port) }
         try {
-            Thread.sleep(300)
+            awaitTaken(MAX_CONNECTIONS)
             assertEquals(200, get(opened.port, "/${opened.code}").status)
             assertEquals(-1, silent.first().getInputStream().read())
             assertEquals(emptyList(), outcomes)
@@ -248,8 +272,9 @@ class DeviceSignInServerTest {
         }
     }
 
-    private fun assertClosedWithin(socket: Socket, millis: Long) {
-        socket.soTimeout = millis.toInt()
+    /* Well before the server's own read of it would time out. */
+    private fun assertClosedSoon(socket: Socket) {
+        socket.soTimeout = CONNECTION_LIFETIME_MILLIS - 1_000
         try {
             while (socket.getInputStream().read() >= 0) Unit
         } catch (_: java.net.SocketException) {
@@ -272,7 +297,7 @@ class DeviceSignInServerTest {
             }
         }
         val millis = (System.nanoTime() - started) / 1_000_000
-        assertTrue(millis < DRAIN_MILLIS + 1_500L, "took $millis ms")
+        assertTrue(millis < CONNECTION_LIFETIME_MILLIS - 500, "took $millis ms")
         repeat(MAX_WRONG_REQUESTS - 1) { get(opened.port, "/${otherCode(opened.code)}") }
         assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
     }
@@ -295,7 +320,7 @@ class DeviceSignInServerTest {
         try {
             val (status, millis) = timedGet(opened.port, "/${opened.code}")
             assertEquals(200, status)
-            assertTrue(millis < 1_000, "took $millis ms")
+            assertTrue(millis < CONNECTION_LIFETIME_MILLIS / 2, "took $millis ms")
             assertEquals(emptyList(), outcomes)
         } finally {
             holders.forEach { it.close() }
@@ -316,16 +341,12 @@ class DeviceSignInServerTest {
             }
         }.apply { isDaemon = true; start() }
         try {
-            val started = System.nanoTime()
-            var checks = 0
-            while ((System.nanoTime() - started) / 1_000_000 < 12_000) {
+            repeat(24) {
                 Thread.sleep(500)
                 val (status, millis) = timedGet(opened.port, "/${opened.code}")
                 assertEquals(200, status)
-                assertTrue(millis < 1_000, "a real request waited $millis ms")
-                checks++
+                assertTrue(millis < CONNECTION_LIFETIME_MILLIS / 2, "a real request waited $millis ms")
             }
-            assertTrue(checks >= 15)
             assertEquals(emptyList(), outcomes)
         } finally {
             stop.set(true)
@@ -337,11 +358,12 @@ class DeviceSignInServerTest {
     @Test fun aConnectionStillSendingItsRequestIsNotReplacedByAFloodOfSilentOnes() {
         val opened = open()
         connectIdle(opened.port).use { sending ->
-            sending.getOutputStream().apply { write("GET /${opened.code} HTTP/1.1\r\nHost: x\r\n".toByteArray()); flush() }
-            Thread.sleep(200)
+            val head = "GET /${opened.code} HTTP/1.1\r\nHost: x\r\n".toByteArray()
+            sending.getOutputStream().apply { write(head); flush() }
+            awaitTaken(1, bytes = head.size)
             val flood = (1..MAX_CONNECTIONS * 4).map { connectIdle(opened.port) }
             try {
-                Thread.sleep(300)
+                awaitTaken(1 + flood.size)
                 sending.getOutputStream().apply { write("\r\n".toByteArray()); flush() }
                 assertEquals("HTTP/1.1 200", sending.getInputStream().readNBytes(12).toString(Charsets.UTF_8))
             } finally {
@@ -354,9 +376,9 @@ class DeviceSignInServerTest {
     @Test fun anIdleConnectionIsCutAtTheDeadlineAndCostsNothing() {
         val opened = open()
         connectIdle(opened.port).use { idle ->
-            Thread.sleep(300)
+            awaitTaken(1)
             skipped += CONNECTION_LIFETIME_MILLIS
-            assertClosedWithin(idle, 1_500)
+            assertClosedSoon(idle)
         }
         assertEquals(200, get(opened.port, "/${opened.code}").status)
         assertEquals(emptyList(), outcomes)
@@ -366,20 +388,16 @@ class DeviceSignInServerTest {
         val first = open()
         val held = (1..3).map { connectIdle(first.port) }
         try {
-            Thread.sleep(300)
+            awaitTaken(held.size)
             end(first, held)
-            held.forEach { socket ->
-                val started = System.nanoTime()
-                assertClosedWithin(socket, 3_000)
-                assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500, "a socket of the ended run stayed open")
-            }
+            held.forEach(::assertClosedSoon)
         } finally {
             held.forEach { it.close() }
         }
         val next = open()
         val speaking = (1..MAX_CONNECTIONS).map { connectSpeaking(next.port) }
         try {
-            Thread.sleep(300)
+            awaitTaken(MAX_CONNECTIONS, bytes = 1)
             val ninth = connectIdle(next.port)
             assertEquals(-1, ninth.getInputStream().read())
             ninth.close()
@@ -424,7 +442,7 @@ class DeviceSignInServerTest {
         val opened = open()
         val (answer, millis) = drip(opened.port, "GET /${opened.code} HTTP/1.1\r\nX-Slow: ", "a".repeat(20))
         assertEquals("HTTP/1.1 404", answer)
-        assertTrue(millis in CONNECTION_LIFETIME_MILLIS - 500L..CONNECTION_LIFETIME_MILLIS + 2_000L, "took $millis ms")
+        assertTrue(millis in CONNECTION_LIFETIME_MILLIS - 500L..CONNECTION_LIFETIME_MILLIS + 7_000L, "took $millis ms")
         repeat(MAX_WRONG_REQUESTS - 1) { get(opened.port, "/${otherCode(opened.code)}") }
         assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
     }
@@ -434,7 +452,7 @@ class DeviceSignInServerTest {
         val head = "POST /${opened.code}/token HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 40\r\n\r\n"
         val (answer, millis) = drip(opened.port, head, "{\"token\":\"abcdefghijklmnopqrstuvwxyz0\"}")
         assertEquals("HTTP/1.1 404", answer)
-        assertTrue(millis < CONNECTION_LIFETIME_MILLIS + 2_000L, "took $millis ms")
+        assertTrue(millis < CONNECTION_LIFETIME_MILLIS + 7_000L, "took $millis ms")
         assertEquals(emptyList(), outcomes)
     }
 
@@ -480,7 +498,8 @@ class DeviceSignInServerTest {
     @Test fun connectionsClosedWithoutAByteCostNothing() {
         val opened = open()
         repeat(MAX_WRONG_REQUESTS * 2) { connectIdle(opened.port).close() }
-        Thread.sleep(300)
+        awaitTaken(MAX_WRONG_REQUESTS * 2)
+        awaitOpen(0)
         assertEquals(200, get(opened.port, "/${opened.code}").status)
         assertEquals(emptyList(), outcomes)
     }

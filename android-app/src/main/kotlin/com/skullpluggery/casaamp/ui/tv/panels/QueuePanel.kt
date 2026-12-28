@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -155,6 +156,7 @@ fun QueuePanel(
 @Composable
 private fun QueueButtons(onSave: (String) -> Unit, onClear: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val saveBlock = remember { PlayBlock() }
     var clearing by remember { mutableStateOf(false) }
     if (!clearing) {
@@ -162,7 +164,7 @@ private fun QueueButtons(onSave: (String) -> Unit, onClear: () -> Unit) {
         CasaPill(
             text = stringResource(R.string.queue_save),
             onClick = {
-                saveBlock.unlessBlocked { onSave(context.getString(R.string.queue_saved_name, savedAt(context))) }
+                saveBlock.unlessBlocked { onSave(resources.getString(R.string.queue_saved_name, savedAt(context))) }
                 saveBlock.start()
             },
             modifier = Modifier.semantics { contentDescription = description },

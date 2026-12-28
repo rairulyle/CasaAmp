@@ -129,32 +129,33 @@ internal fun iconRenderPx(width: Int?, height: Int?): Int =
 
 /*
  * Icons that were refused or failed to draw, for the session: each new request for one shows the generic icon at once
- * instead of starting another costly attempt. Running out of memory may be momentary, so an icon is given up on for
- * that only after a few times. Forgotten on sign-out with the decoded icons.
+ * instead of starting another costly attempt. Running out of memory or of time may be momentary, so an icon is given up
+ * on for either only after a few times. Forgotten on sign-out with the decoded icons.
  */
-internal class IconFailures(private val memoryAttempts: Int = MEMORY_ATTEMPTS) {
+internal class IconFailures(private val attempts: Int = MOMENTARY_ATTEMPTS) {
     private val failed: MutableSet<ProviderIconRef> = ConcurrentHashMap.newKeySet()
-    private val outOfMemory = ConcurrentHashMap<ProviderIconRef, Int>()
+    private val momentary = ConcurrentHashMap<ProviderIconRef, Int>()
 
     operator fun contains(ref: ProviderIconRef) = ref in failed
 
     fun record(ref: ProviderIconRef, failure: Throwable) {
-        if (failure !is OutOfMemoryError || outOfMemory.merge(ref, 1, Int::plus)!! >= memoryAttempts) failed += ref
+        val mayPass = failure is OutOfMemoryError || failure is RenderDeadlineExceededException
+        if (!mayPass || momentary.merge(ref, 1, Int::plus)!! >= attempts) failed += ref
     }
 
     fun clear() {
         failed.clear()
-        outOfMemory.clear()
+        momentary.clear()
     }
 
     private companion object {
-        const val MEMORY_ATTEMPTS = 3
+        const val MOMENTARY_ATTEMPTS = 3
     }
 }
 
 internal val FailedProviderIcons = IconFailures()
 
-/* Checks and draws an icon once: any failure, a deadline or the stack included, is remembered. */
+/* Checks and draws an icon once: any failure, the stack included, is recorded. */
 internal fun <T> renderOnce(ref: ProviderIconRef, failures: IconFailures, acceptable: () -> Boolean, render: () -> T): T {
     if (ref in failures) throw NoProviderIconException(ref)
     return try {

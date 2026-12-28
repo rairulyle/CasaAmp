@@ -90,6 +90,13 @@ fun ExpandableRow(
     LaunchedEffect(expanded) { if (expanded) firstActionFocus.requestFocus() }
     if (expanded) BackHandler { if (touch) onExpandedChange(false) else rowFocus.requestFocus() }
     var menuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(expanded, menuOpen, canExpand) {
+        if (actionsMustClose(menuOpen, canExpand)) menuOpen = false
+        if (actionsMustClose(expanded, canExpand)) {
+            rowFocus.requestFocus()
+            onExpandedChange(false)
+        }
+    }
     val more = { if (menu == null) onExpandedChange(!expanded) else menuOpen = true }
     val opener = RowOpener(expanded, inPlace = menu == null, open = more).takeIf { showsPointerControls() && canExpand }
     Column(
@@ -125,6 +132,8 @@ fun ExpandableRow(
         if (expanded) actions()
     }
 }
+
+internal fun actionsMustClose(open: Boolean, canExpand: Boolean) = open && !canExpand
 
 private class RowOpener(val expanded: Boolean, val inPlace: Boolean, val open: () -> Unit)
 

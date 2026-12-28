@@ -106,11 +106,14 @@ internal class Mapping(val instance: String, val format: Format, val itemId: Str
 }
 
 internal fun mappingsOf(track: Track): List<Mapping> = when (pathCaseOf(track)) {
-    PathCase.LISTED_LOSSY_PLAYS_LOSSLESS, PathCase.LOSSY_HIGH -> listOf(Mapping(SPOTIFY, SPOTIFY_LISTED))
+    PathCase.LISTED_LOSSY_PLAYS_LOSSLESS, PathCase.LOSSY_HIGH -> listOf(Mapping(SPOTIFY, track.album.spotifyFormat))
     PathCase.LOSSY_LOW -> listOf(Mapping(SOUNDCLOUD, MP3_128))
     PathCase.HI_RES_TWO_MAPPINGS -> listOf(Mapping(SPOTIFY, SPOTIFY_LISTED), Mapping(FILES, HI_RES))
     PathCase.RESAMPLED -> listOf(Mapping(FILES, HI_RES))
-    else -> listOf(Mapping(FILES, if (track.album.tracksListNoFormat) UNKNOWN_FORMAT else track.format))
+    else -> listOfNotNull(
+        track.spotifyId?.let { Mapping(SPOTIFY, track.album.spotifyFormat, it) },
+        Mapping(FILES, if (track.album.tracksListNoFormat) UNKNOWN_FORMAT else track.format),
+    )
 }
 
 /* What the settings of a queue and its speakers leave of a track's processing, or add to it. */

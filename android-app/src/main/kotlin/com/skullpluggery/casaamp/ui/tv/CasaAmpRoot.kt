@@ -801,6 +801,8 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val addressCheck by viewModel.addressCheck.collectAsStateWithLifecycle()
     val servers by viewModel.servers.collectAsStateWithLifecycle()
     val speakerName by viewModel.speakerName.collectAsStateWithLifecycle()
+    val speakerNameFixed by viewModel.speakerNameFixed.collectAsStateWithLifecycle()
+    val renameFailure by viewModel.renameFailure.collectAsStateWithLifecycle()
     val speakerStatus by koinInject<LocalSpeaker>().status.collectAsStateWithLifecycle()
     val colorSource by viewModel.colorSource.collectAsStateWithLifecycle()
     val homeLook by viewModel.homeLook.collectAsStateWithLifecycle()
@@ -862,6 +864,8 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             speakerDelayMs = speakerDelayMs,
             autoSignIn = autoSignIn,
             appVersion = BuildConfig.VERSION_NAME,
+            speakerNameFixed = speakerNameFixed,
+            renameFailure = renameFailure,
         ),
         actions = actions,
         startAt = startAt,

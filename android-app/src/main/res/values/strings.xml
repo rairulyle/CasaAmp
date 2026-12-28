@@ -335,7 +335,7 @@
     <string name="settings_save">Save</string>
     <string name="settings_not_saved">Not saved: “%1$s”. Press to go on editing it.</string>
     <string name="settings_speaker_name">Speaker name</string>
-    <string name="settings_speaker_name_help">Changing it reconnects this speaker, which stops music playing on it. A name set in Music Assistant still wins there.</string>
+    <string name="settings_speaker_name_help">Changing it reconnects this speaker, which stops music playing on it.</string>
     <string name="settings_speaker_name_empty">Type a name.</string>
     <string name="settings_speaker_name_by_voice">Say the name</string>
     <string name="settings_speaker_name_voice_prompt">Say a name for this speaker</string>

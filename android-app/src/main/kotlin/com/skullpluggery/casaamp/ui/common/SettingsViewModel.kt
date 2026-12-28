@@ -2,6 +2,10 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.playback.ownSpeakerName
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.ServerAddress
@@ -16,6 +20,7 @@ import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,8 +35,11 @@ import kotlinx.coroutines.withContext
 class SettingsViewModel(
     private val session: MaSession,
     private val preferences: Preferences,
-    val speakerName: StateFlow<String>,
+    storedSpeakerName: StateFlow<String>,
+    ownNowPlaying: StateFlow<NowPlaying?>,
+    speakerNameFixed: Flow<Boolean>,
     private val renameSpeaker: (String) -> Boolean,
+    private val replaceHeldName: suspend (String) -> Unit,
     private val switchSpeaker: (Boolean) -> Unit,
     serverSource: ServerSource,
     confirmServer: suspend (DiscoveredServer) -> Boolean,
@@ -115,7 +123,32 @@ class SettingsViewModel(
 
     fun setAutoSignIn(on: Boolean) = preferences.setAutoSignIn(on)
 
-    fun rename(name: String): Boolean = renameSpeaker(name)
+    val speakerName: StateFlow<String> = combine(ownNowPlaying, storedSpeakerName) { now, stored -> ownSpeakerName(now?.speakerName, stored) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ownSpeakerName(ownNowPlaying.value?.speakerName, storedSpeakerName.value))
+
+    /* Music Assistant holds a name for this speaker that this account may not change. */
+    val speakerNameFixed: StateFlow<Boolean> = speakerNameFixed.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
+
+    private val _renameFailure = MutableStateFlow<Int?>(null)
+
+    /* Why the name in Music Assistant did not follow the last one saved here; null too where the account may not change it. */
+    val renameFailure: StateFlow<Int?> = _renameFailure.asStateFlow()
+
+    fun rename(name: String): Boolean {
+        if (!renameSpeaker(name)) return false
+        _renameFailure.value = null
+        viewModelScope.launch { withContext(NonCancellable) { _renameFailure.value = failureOf { replaceHeldName(name) } } }
+        return true
+    }
+
+    private suspend fun failureOf(block: suspend () -> Unit): Int? = try {
+        block()
+        null
+    } catch (e: MaException) {
+        failureMessage(e).text.takeUnless { e.isPermissionDenied }
+    } catch (e: NotConnectedException) {
+        failureMessage(e).text
+    }
 
     /* Leaving Settings must not end a change halfway: once the session has moved to the new address, only the rest
        of the change brings it back if it never gets there. The session bounds how long that takes. */

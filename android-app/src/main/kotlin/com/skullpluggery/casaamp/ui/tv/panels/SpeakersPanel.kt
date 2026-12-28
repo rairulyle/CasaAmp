@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -92,6 +93,8 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.ThisTvRow
+import com.skullpluggery.casaamp.ui.common.TouchTarget
+import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
@@ -568,7 +571,7 @@ private fun VolumeLevel(level: Int?, muted: Boolean, onChange: ((by: Int) -> Uni
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val trackHeight = if (LocalWindowLayout.current.television || onChange == null) levelTrackHeight else levelTrackHeightDragged
-        Box(modifier = Modifier.weight(1f).dragsLevel(level, onChange).heightIn(min = controlSize), contentAlignment = Alignment.CenterStart) {
+        Box(modifier = Modifier.weight(1f).dragsLevel(level, onChange).heightIn(min = volumeButtonSize(LocalWindowLayout.current)), contentAlignment = Alignment.CenterStart) {
             Box(modifier = Modifier.fillMaxWidth().height(trackHeight).background(CasaTheme.colors.track, CasaTheme.shapes.pill)) {
                 Box(
                     modifier = Modifier
@@ -598,6 +601,8 @@ private fun Modifier.leftOr(fallback: FocusRequester): Modifier {
     }
 }
 
+internal fun volumeButtonSize(layout: WindowLayout): Dp = if (layout.television) controlSize else TouchTarget
+
 @Composable
 private fun ControlButton(
     icon: ImageVector,
@@ -610,7 +615,7 @@ private fun ControlButton(
     icon = icon,
     contentDescription = stringResource(label),
     onClick = onClick,
-    size = controlSize,
+    size = volumeButtonSize(LocalWindowLayout.current),
     iconSize = controlIconSize,
     modifier = modifier,
     tint = tint,

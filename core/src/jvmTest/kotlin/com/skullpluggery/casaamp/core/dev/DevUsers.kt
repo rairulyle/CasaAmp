@@ -23,7 +23,7 @@ internal val GUEST_AVATAR_ID = "a7".repeat(32)
 
 private val playerCommands = setOf("players/all", "player_queues/all")
 private val playerReads = playerCommands + "player_queues/items"
-private val playerSettings = setOf("config/player_queues/save", "config/players/dsp/save")
+private val playerSettings = setOf("config/player_queues/save", "config/players/save", "config/players/dsp/save")
 private val playlistChanges = setOf("music/playlists/add_playlist_tracks", "player_queues/save_as_playlist")
 
 /* The commands that 2.10 refuses for a speaker the user may not see. */

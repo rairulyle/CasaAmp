@@ -1,0 +1,63 @@
+package com.skullpluggery.casaamp.playback;
+
+import io.music_assistant.sendspin.api.AudioSink;
+import io.music_assistant.sendspin.api.DecoderFactory;
+import io.music_assistant.sendspin.api.MonotonicClock;
+import io.music_assistant.sendspin.audio.AudioPipeline;
+import io.music_assistant.sendspin.audio.StreamAction;
+import io.music_assistant.sendspin.audio.StreamPhase;
+import io.music_assistant.sendspin.clock.ClockSync;
+import io.music_assistant.sendspin.wire.AudioChunk;
+import io.music_assistant.sendspin.wire.ServerTimePayload;
+import io.music_assistant.sendspin.wire.StreamStartPlayer;
+import kotlin.coroutines.Continuation;
+import kotlinx.coroutines.flow.Flow;
+
+/* The module's own audio loop, for tests. It is internal to the module, which only Kotlin enforces: hence Java. */
+final class ModulePipeline {
+    private final AudioPipeline pipeline;
+
+    /* The server's clock is the local one. */
+    ModulePipeline(AudioSink sink, DecoderFactory decoders, MonotonicClock clock) {
+        ClockSync clockSync = new ClockSync(clock);
+        clockSync.onReply(new ServerTimePayload(0, 500, 500), 1_000L);
+        clockSync.endBurst(true);
+        pipeline = new AudioPipeline(sink, decoders, clockSync, clock, 1_000_000);
+    }
+
+    Object run(Continuation<?> continuation) {
+        return pipeline.run(continuation);
+    }
+
+    Flow<?> events() {
+        return pipeline.getEvents();
+    }
+
+    boolean isPlaying() {
+        return pipeline.getPhase() == StreamPhase.Playing;
+    }
+
+    void start(int sampleRate) {
+        pipeline.apply(new StreamAction.StartFresh(pcm(sampleRate)));
+    }
+
+    void changeFormat(int sampleRate) {
+        pipeline.apply(new StreamAction.Continue(pcm(sampleRate)));
+    }
+
+    void clear() {
+        pipeline.apply(StreamAction.Clear.INSTANCE);
+    }
+
+    void end() {
+        pipeline.apply(StreamAction.End.INSTANCE);
+    }
+
+    void receive(long dueAtMicros, byte[] pcm) {
+        pipeline.onAudio(new AudioChunk(dueAtMicros, pcm, 0));
+    }
+
+    private static StreamStartPlayer pcm(int sampleRate) {
+        return new StreamStartPlayer("pcm", sampleRate, 2, 16, null);
+    }
+}

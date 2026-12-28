@@ -113,16 +113,50 @@ internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int, canGrou
 }
 
 internal fun playerConfigJson(player: Speaker, enabled: Boolean) = buildJsonObject {
-    putJsonObject("values") {}
+    putJsonObject("values") { if (enabled) player.channels.forEach { (key, value) -> put(key, channelsEntryJson(key, value)) } }
     put("provider", player.provider)
     put("player_id", player.playerId)
     put("enabled", enabled)
-    put("name", JsonNull)
+    put("name", player.customName)
     put("default_name", player.name)
     put("player_type", player.type)
 }
 
-private fun protocolId(player: Speaker) = "${player.playerId}-protocol"
+internal const val OUTPUT_CHANNELS = "output_channels"
+
+private val channelOptions = mapOf(
+    "stereo" to "Stereo (both channels)",
+    "left" to "Left channel only",
+    "right" to "Right channel only",
+    "mono" to "Mono (both channels)",
+)
+
+private fun channelsEntryJson(key: String, value: String) = buildJsonObject {
+    put("key", key)
+    put("type", "string")
+    put("default_value", "stereo")
+    put("required", true)
+    putJsonArray("options") {
+        channelOptions.forEach { (option, title) ->
+            addJsonObject {
+                put("value", option)
+                put("title", title)
+                put("disabled", false)
+            }
+        }
+    }
+    put("hidden", false)
+    put("read_only", false)
+    put("category", "protocol_generic")
+    put("requires_reload", true)
+    put("advanced", true)
+    put("label", "Output channel mode")
+    put("value", value)
+}
+
+internal fun protocolId(playerId: String) = "$playerId-protocol"
+
+private fun protocolId(player: Speaker) = protocolId(player.playerId)
 
 /* A timer for the end of the track has a time only while the track plays. */
 internal fun sleepExpiry(player: Speaker, queue: Queue): JsonPrimitive {

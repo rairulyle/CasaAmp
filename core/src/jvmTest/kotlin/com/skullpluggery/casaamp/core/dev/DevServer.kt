@@ -183,6 +183,7 @@ class DevServer(
         "player_queues/overlay" to action { args -> world.queueAmbientSound(args.text("queue_id"), args.flag("enabled")) },
         "config/player_queues/save" to action { args -> world.queueConfigSave(args.text("queue_id"), args.child("values")) },
         "config/players/get" to { args -> world.playerConfig(args.text("player_id")) },
+        "config/players/save" to { args -> world.playerConfigSave(args.text("player_id"), args.child("values")) },
         "config/players/dsp/get" to { args -> world.dspConfig(args.text("player_id")) },
         "config/players/dsp/save" to { args -> world.dspConfigSave(args.text("player_id"), args.child("config")) },
         "auth/scopes" to { _ -> roleScopesJson(is210) },

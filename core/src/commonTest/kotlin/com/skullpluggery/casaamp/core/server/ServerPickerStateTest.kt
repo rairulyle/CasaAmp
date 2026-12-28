@@ -156,23 +156,7 @@ class ServerPickerStateTest {
     @Test
     fun onlyTheSignedInServerCanBeKept() {
         val ui = ServerPickerState.Ui(scanning = false, servers = listOf(server("a"), server("b")))
-        val current = ServerAddress.parse("http://192.0.2.20:8095")
-        assertEquals(listOf("b"), ui.onlyServer("b", current).servers.map { it.serverId })
-        assertEquals(emptyList(), ui.onlyServer(null, current).servers)
-        assertEquals(emptyList(), ui.onlyServer("b", null).servers)
-    }
-
-    @Test
-    fun anUnencryptedAddressHiddenFromAnEncryptedSessionIsTold() {
-        val found = ServerPickerState.Ui(servers = listOf(server("a")), searched = true)
-        val encrypted = ServerAddress.parse("https://music.example.com")
-        val hidden = found.onlyServer("a", encrypted)
-        assertEquals(emptyList(), hidden.servers)
-        assertTrue(hidden.hidesUnencrypted)
-
-        assertFalse(found.onlyServer("b", encrypted).hidesUnencrypted, "another server")
-        assertFalse(found.onlyServer("a", ServerAddress.parse("http://192.0.2.20:8095")).hidesUnencrypted, "an address the session may move to")
-        assertFalse(found.onlyServer("a", null).hidesUnencrypted, "no session")
-        assertFalse(ServerPickerState.Ui(searched = true).onlyServer("a", encrypted).hidesUnencrypted, "nothing found")
+        assertEquals(listOf("b"), ui.onlyServer("b").servers.map { it.serverId })
+        assertEquals(emptyList(), ui.onlyServer(null).servers)
     }
 }

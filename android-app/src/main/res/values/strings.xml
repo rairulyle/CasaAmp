@@ -317,7 +317,6 @@
     <string name="settings_match_output_help">Music in a format it can play. Turn off if it sounds wrong.</string>
     <string name="settings_server_address">Server address</string>
     <string name="settings_address_none_found">This server wasn\'t found on the network. Type its address instead.</string>
-    <string name="settings_address_only_unencrypted">This server was found, but only at an address that isn\'t encrypted.</string>
     <string name="settings_address_checking">Checking…</string>
     <string name="settings_address_not_accepted">That server didn\'t accept this sign-in. Sign out and sign in there instead.</string>
     <string name="settings_address_not_encrypted">That address isn\'t encrypted like the current one. Sign out and sign in there instead.</string>

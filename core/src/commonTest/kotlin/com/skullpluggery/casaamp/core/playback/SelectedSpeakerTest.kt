@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -1065,6 +1066,32 @@ class SelectedSpeakerTest {
             put("start_item", "library://track/104")
         }
         assertEquals(expected, sentArgs("player_queues/play_media").single())
+    }
+
+    private suspend fun TestScope.sentFromTheThirdOfFour(): JsonObject {
+        assertTrue(speaker().playFrom(List(4) { "library://track/${it + 1}" }, "library://track/3"))
+        return sentArgs("player_queues/play_media").single()
+    }
+
+    private fun playedFrom(vararg tracks: Int) = buildJsonObject {
+        put("queue_id", "living")
+        put("media", JsonArray(tracks.map { JsonPrimitive("library://track/$it") }))
+        put("option", "replace")
+        put("start_item", "library://track/3")
+    }
+
+    @Test fun playFromSendsTheListFromTheChosenTrackOn() = runTest {
+        assertEquals(playedFrom(3, 4), sentFromTheThirdOfFour())
+    }
+
+    @Test fun playFromKeepsTheTracksBeforeForAQueueThatShuffles() = runTest {
+        queuesJson = "[${Fixtures.PLAYING_QUEUE.replace("\"shuffle_enabled\":false", "\"shuffle_enabled\":true")}]"
+        assertEquals(playedFrom(3, 4, 1, 2), sentFromTheThirdOfFour())
+    }
+
+    @Test fun playFromTakesNoShuffleOverFromAnEndlessMix() = runTest {
+        queuesJson = "[${Fixtures.PLAYING_QUEUE.replace("\"shuffle_enabled\":false", "\"shuffle_enabled\":true").replace("\"is_dynamic\":false", "\"is_dynamic\":true")}]"
+        assertEquals(playedFrom(3, 4), sentFromTheThirdOfFour())
     }
 
     @Test fun shuffledPlaySaysSoInTheSameCommand() = runTest {

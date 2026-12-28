@@ -260,12 +260,17 @@ class PlaybackViewModel(
         }
     }
 
-    fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, shuffled: Boolean = false, @StringRes done: Int? = null) = act {
+    fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, shuffled: Boolean = false, @StringRes done: Int? = null) =
+        start(option, done) { playMedia(uris, option, startItem, shuffled) }
+
+    fun playFrom(uris: List<String>, start: String) = start(PlayOption.REPLACE) { playFrom(uris, start) }
+
+    private fun start(option: PlayOption, @StringRes done: Int? = null, play: suspend SelectedSpeaker.() -> Boolean) = act {
         startPlay(
             option = option,
             done = done,
             connecting = { !speakersLoaded.value || waitingForOwn.value },
-            play = { playMedia(uris, option, startItem, shuffled) },
+            play = { play() },
             show = ::show,
             played = { _played.tryEmit(it) },
         )

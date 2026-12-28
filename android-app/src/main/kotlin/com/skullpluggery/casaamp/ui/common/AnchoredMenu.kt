@@ -167,19 +167,24 @@ fun <T> ChoiceRows(options: List<T>, current: T, label: @Composable (T) -> Strin
     InitialFocusEffect { currentFocus.tryRequestFocus() }
     options.forEach { option ->
         val chosen = option == current
-        MenuRow(
+        ChoiceRow(
             text = label(option),
-            onClick = { onChoose(option) },
-            modifier = Modifier.then(if (chosen) Modifier.focusRequester(currentFocus) else Modifier).semantics { selected = chosen },
             chosen = chosen,
+            onClick = { onChoose(option) },
+            modifier = if (chosen) Modifier.focusRequester(currentFocus) else Modifier,
             endIcon = { endIcon(option) },
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = null,
-                modifier = Modifier.size(checkSize).alpha(if (chosen) 1f else 0f),
-            )
-        }
+        )
+    }
+}
+
+@Composable
+fun ChoiceRow(text: String, chosen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, endIcon: @Composable () -> Unit = {}) {
+    MenuRow(text = text, onClick = onClick, modifier = modifier.semantics { selected = chosen }, chosen = chosen, endIcon = endIcon) {
+        Icon(
+            imageVector = Icons.Rounded.Check,
+            contentDescription = null,
+            modifier = Modifier.size(checkSize).alpha(if (chosen) 1f else 0f),
+        )
     }
 }
 

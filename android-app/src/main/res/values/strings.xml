@@ -533,4 +533,6 @@
     <string name="party_guest">Guest</string>
     <string name="party_boosted">Boosted</string>
     <string name="error_client_certificate">This server needs a client certificate that it trusts.</string>
+    <string name="error_client_certificate_install">This server needs a client certificate. Install one in Android\'s settings.</string>
+    <string name="client_certificate_choose">Choose certificate</string>
 </resources>

@@ -71,6 +71,7 @@ import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
+import com.skullpluggery.casaamp.signin.rememberCertificateChooser
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.LocalConnection
 import com.skullpluggery.casaamp.theme.LocalEffects
@@ -226,7 +227,13 @@ fun CasaAmpRoot() {
 @Composable
 private fun AccountsRoute(viewModel: AccountsViewModel, onClose: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    AccountPickerScreen(ui = ui, onPick = { viewModel.pick(it, onInUse = onClose) }, onAdd = viewModel::add)
+    val chooser = rememberCertificateChooser()
+    AccountPickerScreen(
+        ui = ui,
+        onPick = { viewModel.pick(it, onInUse = onClose) },
+        onAdd = viewModel::add,
+        onChooseCertificate = chooser?.let { { account -> it.choose(account.baseUrl) { alias -> viewModel.certificateChosen(account.id, alias) } } },
+    )
 }
 
 @Composable
@@ -235,6 +242,7 @@ private fun ConnectRoute(adding: Boolean, onBack: (() -> Unit)?) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val servers by viewModel.servers.collectAsStateWithLifecycle()
     val otherDevice by viewModel.otherDevice.collectAsStateWithLifecycle()
+    val chooser = rememberCertificateChooser()
     LifecycleStartEffect(viewModel) {
         viewModel.setShown(true)
         onStopOrDispose { viewModel.setShown(false) }
@@ -254,6 +262,7 @@ private fun ConnectRoute(adding: Boolean, onBack: (() -> Unit)?) {
         onFindServers = viewModel::findServers,
         onSignIn = viewModel::signIn,
         onNewCode = viewModel::newCode,
+        onChooseCertificate = chooser?.let { { it.choose(viewModel.baseUrl, viewModel::certificateChosen) } },
     )
 }
 

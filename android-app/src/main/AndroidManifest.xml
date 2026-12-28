@@ -19,7 +19,7 @@
         android:name="android.hardware.microphone"
         android:required="false" />
 
-    <!-- Without this the app cannot see whether the device has a speech recogniser. -->
+    <!-- Without these the app cannot see whether the device has a speech recogniser or a certificate chooser. -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
@@ -27,6 +27,7 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <package android:name="com.android.keychain" />
     </queries>
 
     <application

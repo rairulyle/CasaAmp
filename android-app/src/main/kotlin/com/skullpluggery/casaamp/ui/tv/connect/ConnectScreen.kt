@@ -55,15 +55,20 @@ private val formMaxWidth = 560.dp
 private val otherDeviceGap = 48.dp
 
 @StringRes
-internal fun SignInError.message(): Int? = when (this) {
+internal fun SignInError.message(canChooseCertificate: Boolean): Int? = when (this) {
     SignInError.INVALID_ADDRESS -> R.string.error_invalid_address
     SignInError.UNREACHABLE -> R.string.error_unreachable
-    SignInError.CLIENT_CERTIFICATE -> R.string.error_client_certificate
+    SignInError.CLIENT_CERTIFICATE -> certificateMessage(canChooseCertificate)
     SignInError.SERVER_TOO_OLD -> R.string.error_server_too_old
     SignInError.WRONG_CREDENTIALS -> R.string.error_wrong_credentials
     SignInError.FAILED -> R.string.error_sign_in_failed
     SignInError.BUSY -> null
 }
+
+/* Where the device has no certificate chooser, installing one is all that can be named. */
+@StringRes
+internal fun certificateMessage(canChoose: Boolean): Int =
+    if (canChoose) R.string.error_client_certificate else R.string.error_client_certificate_install
 
 internal fun SignInError.isAboutAddress(): Boolean = when (this) {
     SignInError.INVALID_ADDRESS, SignInError.UNREACHABLE, SignInError.SERVER_TOO_OLD -> true
@@ -82,6 +87,7 @@ fun ConnectScreen(
     onFindServers: () -> Unit,
     onSignIn: () -> Unit,
     onNewCode: () -> Unit,
+    onChooseCertificate: (() -> Unit)?,
 ) {
     val addressFocus = remember { FocusRequester() }
     val usernameFocus = remember { FocusRequester() }
@@ -96,7 +102,20 @@ fun ConnectScreen(
             ?: button.requestFocus()
     }
     LaunchedEffect(ui.error) {
-        ui.error?.let { (if (it.isAboutAddress()) addressFocus else passwordFocus).requestFocus() }
+        /* Known while the user is still typing, and its action stands beside Sign in: the focus stays where it is. */
+        ui.error?.takeUnless { it == SignInError.CLIENT_CERTIFICATE }?.let { (if (it.isAboutAddress()) addressFocus else passwordFocus).requestFocus() }
+    }
+
+    val compact = LocalWindowLayout.current.compact
+    val chooseCertificate: @Composable () -> Unit = {
+        if (ui.error == SignInError.CLIENT_CERTIFICATE && onChooseCertificate != null) FormButton(
+            text = stringResource(R.string.client_certificate_choose),
+            onClick = {
+                // The pill goes away once a certificate is chosen.
+                button.tryRequestFocus()
+                onChooseCertificate()
+            },
+        )
     }
 
     FormArea {
@@ -126,26 +145,19 @@ fun ConnectScreen(
                 /* The error sits beside Sign in rather than under the password: with found servers listed the
                    form has no height to spare, and a two-line error there pushed it past the safe area. */
                 Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.large), verticalAlignment = Alignment.CenterVertically) {
-                    CasaSurface(
+                    FormButton(
+                        text = stringResource(if (ui.signingIn) R.string.connect_signing_in else R.string.connect_sign_in),
                         onClick = onSignIn,
                         modifier = Modifier.focusRequester(button),
-                        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
-                        colors = CasaFocus.colors(),
-                        border = CasaFocus.border(CasaTheme.shapes.pill),
-                        scale = CasaFocus.scale,
-                    ) {
-                        Text(
-                            text = stringResource(if (ui.signingIn) R.string.connect_signing_in else R.string.connect_sign_in),
-                            style = CasaType.body,
-                            modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
-                        )
-                    }
+                    )
                     Box(modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
-                        ui.error?.message()?.let {
+                        ui.error?.message(canChooseCertificate = onChooseCertificate != null)?.let {
                             Text(text = stringResource(it), style = CasaType.caption, color = CasaTheme.colors.error)
                         }
                     }
+                    if (!compact) chooseCertificate()
                 }
+                if (compact) chooseCertificate()
             }
             if (otherDevice.visible) {
                 Box(modifier = Modifier.width(otherDeviceWidth)) {
@@ -159,6 +171,18 @@ fun ConnectScreen(
             }
         }
     }
+}
+
+@Composable
+internal fun FormButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = CasaSurface(
+    onClick = onClick,
+    modifier = modifier,
+    shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
+    colors = CasaFocus.colors(),
+    border = CasaFocus.border(CasaTheme.shapes.pill),
+    scale = CasaFocus.scale,
+) {
+    Text(text = text, style = CasaType.body, modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control))
 }
 
 /* On a touched device it scrolls, so that the keyboard hides no field. */
@@ -211,6 +235,7 @@ private fun ConnectPreview(
                 onFindServers = {},
                 onSignIn = {},
                 onNewCode = {},
+                onChooseCertificate = {},
             )
         }
     }
@@ -286,6 +311,14 @@ private fun ConnectErrorPreview() = ConnectPreview(
     ConnectViewModel.UiState(error = SignInError.WRONG_CREDENTIALS),
     address = "https://music.example.com",
     username = "listener",
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectClientCertificatePreview() = ConnectPreview(
+    ConnectViewModel.UiState(error = SignInError.CLIENT_CERTIFICATE),
+    ServerPickerState.Ui(servers = previewServers.take(3), searched = true),
+    address = "https://music.example.com",
 )
 
 @Preview(device = "id:tv_1080p")

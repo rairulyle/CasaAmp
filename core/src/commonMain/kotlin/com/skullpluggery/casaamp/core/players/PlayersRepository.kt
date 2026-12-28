@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.playback.SleepTimer
+import com.skullpluggery.casaamp.core.queues.playbackStartTimeout
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CoroutineScope
@@ -150,15 +151,16 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
     }
 
     suspend fun playPause(playerId: String) {
-        client.call("players/cmd/play_pause", playerArgs(playerId))
+        client.call("players/cmd/play_pause", playerArgs(playerId), timeout = playbackStartTimeout)
     }
 
     suspend fun pause(playerId: String) {
         client.call("players/cmd/pause", playerArgs(playerId))
     }
 
+    /* The server resumes the queue of a player that is not paused. */
     suspend fun play(playerId: String) {
-        client.call("players/cmd/play", playerArgs(playerId))
+        client.call("players/cmd/play", playerArgs(playerId), timeout = playbackStartTimeout)
     }
 
     private suspend fun follow() = client.followSnapshot(

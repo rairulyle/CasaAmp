@@ -422,6 +422,23 @@ class MaSessionTest {
         assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
     }
 
+    @Test fun changeAddressFromHttpsToHttpNeverConnects() = runTest {
+        val session = signedInSession()
+        val opens = server.openCount
+        assertEquals(ChangeAddressResult.Failed(ChangeAddressError.NOT_ENCRYPTED), session.changeAddress("http://192.0.2.20:8095"))
+        runCurrent()
+        assertEquals(opens, server.openCount)
+        assertEquals(URL, (session.state.value as SessionState.Ready).baseUrl)
+        assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
+    }
+
+    @Test fun changeAddressFromHttpMayGoToHttpOrHttps() = runTest {
+        val session = newSession()
+        server.acceptLogin(); session.start(); session.signIn("http://192.0.2.10:8095", "dev", "pw")
+        assertEquals(ChangeAddressResult.Success, session.changeAddress("http://192.0.2.20:8095"))
+        assertEquals(ChangeAddressResult.Success, session.changeAddress(URL))
+    }
+
     @Test fun changeAddressToAServerWithABlankIdNeverSendsTheToken() = runTest {
         val session = signedInSession()
         server.helloAt[OTHER_WS] = """{"server_id":"","server_version":"2.10.16","schema_version":65}"""

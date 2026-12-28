@@ -433,26 +433,28 @@ class DevServer(
     private fun answer(connection: Connection, text: String) {
         val message = runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return
         val messageId = (message["message_id"] as? JsonPrimitive)?.content ?: return
-        try {
-            answer(connection, messageId, message)
-        } catch (e: Throwable) {
-            println("${message["command"]} failed: $e")
-            connection.outgoing.trySend(failure(messageId, 999, e.toString()).toString())
+        val command = (message["command"] as? JsonPrimitive)?.content.orEmpty()
+        val args = message["args"] as? JsonObject ?: JsonObject(emptyMap())
+        if (beforePlayback == null || command !in playbackCommands) return answer(connection, messageId, command) { carryOut(connection, messageId, command, args) }
+        background.launch {
+            answer(connection, messageId, command) {
+                beforePlayback(command)
+                carryOut(connection, messageId, command, args)
+            }
         }
     }
 
-    private fun answer(connection: Connection, messageId: String, message: JsonObject) {
-        val command = (message["command"] as? JsonPrimitive)?.content.orEmpty()
-        val args = message["args"] as? JsonObject ?: JsonObject(emptyMap())
-        if (command !in readCommands && (!command.startsWith("music/") || command.startsWith("music/favorites/") || "add_" in command) && command !in statisticsCommands) println("$command $args")
-        if (beforePlayback == null || command !in playbackCommands) return carryOut(connection, messageId, command, args)
-        background.launch {
-            beforePlayback(command)
-            carryOut(connection, messageId, command, args)
-        }
+    /* An Error too gets a reply, and the connection stays. */
+    private inline fun answer(connection: Connection, messageId: String, command: String, carryOut: () -> Unit) = try {
+        carryOut()
+    } catch (e: Throwable) {
+        println("$command failed: $e")
+        connection.outgoing.trySend(failure(messageId, 999, e.toString()).toString())
+        Unit
     }
 
     private fun carryOut(connection: Connection, messageId: String, command: String, args: JsonObject) {
+        if (command !in readCommands && (!command.startsWith("music/") || command.startsWith("music/favorites/") || "add_" in command) && command !in statisticsCommands) println("$command $args")
         val changed = mutableSetOf<String>()
         val held = if (eventDelayMillis > 0) mutableListOf<JsonObject>() else null
         heldEvents.set(held)

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.common
 
 import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocket
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
@@ -124,6 +125,21 @@ class AccountsViewModelTest {
         advanceTimeBy(10_001); runCurrent()
         assertEquals(false, setup.viewModel.ui.value.busy)
         assertEquals(away.id, setup.viewModel.ui.value.failure?.accountId)
+    }
+
+    @Test fun aSwitchRefusedForWantOfACertificateIsMadeAgainWithTheOneChosen() = runTest(dispatcher) {
+        lateinit var session: MaSession
+        val setup = setup(dev, guest.copy(baseUrl = "https://other.example.com"), sockets = { url ->
+            if ("other" in url && session.certificateFor("other.example.com:443") != "home") throw ClientCertificateRequiredException()
+            HomeSocket()
+        })
+        session = setup.session
+        setup.viewModel.pick(guest.id) { error("not in use") }; runCurrent()
+        assertEquals(guest.id, setup.viewModel.ui.value.certificateWantedBy?.id)
+        setup.viewModel.certificateChosen(guest.id, "home"); runCurrent()
+        assertEquals(null, setup.viewModel.ui.value.certificateWantedBy)
+        assertEquals(guest.id, session.accountId)
+        assertIs<SessionState.Ready>(session.state.value)
     }
 
     @Test fun aSwitchThatWorksOpensHome() = runTest(dispatcher) {

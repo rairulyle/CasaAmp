@@ -51,6 +51,10 @@ fun qualityLineOf(
     )
 }
 
+/* The stream as its source gives it, whatever the way to a speaker makes of it. */
+internal fun originalQualityOf(stream: StreamDetails?, providers: ProviderNames): QualityLine? =
+    qualityLineOf(stream?.copy(audioProcessing = null), speakerId = "", leaderId = "", local = null, providers)
+
 private fun reachingOutput(parts: FormatParts, local: LocalStage, source: AudioFormat, delivered: AudioFormat?): FormatParts {
     if (!parts.lossless) return parts
     val output = local.output

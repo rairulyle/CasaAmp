@@ -8,7 +8,7 @@ import com.skullpluggery.casaamp.core.audio.albumQualityOf
 import com.skullpluggery.casaamp.core.audio.hasFormat
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.audio.listsEveryFormat
-import com.skullpluggery.casaamp.core.audio.qualityLineOf
+import com.skullpluggery.casaamp.core.audio.originalQualityOf
 import com.skullpluggery.casaamp.core.audio.trackQualityOf
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -69,8 +69,8 @@ internal fun placesNear(seen: IntRange, before: IntRange): List<Int> = when {
     else -> seen + (1..LOOK_AHEAD).map { seen.last + it }
 }
 
-/* The source and quality of any item, wherever it is shown: what streams while it plays, then what it last streamed as,
-   and until either is known what would play. What its own listing leaves out of that is looked up: an album's formats on its
+/* The source and original quality of any item, wherever it is listed: of what streams while it plays, then of what it last
+   streamed as, and until either is known of what would play. What its own listing leaves out of that is looked up: an album's formats on its
    tracks once it has focus, a service's track in the library already when it comes near the view. */
 class ItemQualities(
     private val library: LibraryRepository,
@@ -92,20 +92,24 @@ class ItemQualities(
         }
     }
 
-    /* What is known of it at once. */
-    fun now(item: MediaItem): QualityLine? = streamed(item) ?: known(item) ?: listedQualityOf(item, providers.value)
+    /* What is known of it at once. `plays` is for the one row that stands for what plays now: it shows what comes out. */
+    fun now(item: MediaItem, plays: Boolean = false): QualityLine? =
+        playingPath(item)?.path?.line?.takeIf { plays } ?: streamed(item) ?: known(item) ?: listedQualityOf(item, providers.value)
 
     /* The same, and what is still found out. The caller cancels this when focus moves on, so passing over an item asks the
        server nothing. */
-    fun of(item: MediaItem): Flow<QualityLine?> = channelFlow {
+    fun of(item: MediaItem, plays: Boolean = false): Flow<QualityLine?> = channelFlow {
         launch { providers.collectLatest { if (streamed(item) == null) predict(item) } }
-        combine(playing, streams, kept, providers) { _, _, _, _ -> now(item) }.distinctUntilChanged().collect { send(it) }
+        combine(playing, streams, kept, providers) { _, _, _, _ -> now(item, plays) }.distinctUntilChanged().collect { send(it) }
     }
 
-    private fun streamed(item: MediaItem): QualityLine? =
-        playing.value?.takeIf { it.stream.item?.matches(item) == true }?.path?.line
-            ?: account()?.let { account -> streams.value.newest { it.account == account && it.item.matches(item) } }
-                ?.let { qualityLineOf(it.details, speakerId = "", leaderId = "", local = null, providers.value) }
+    private fun playingPath(item: MediaItem): PlayingPath? = playing.value?.takeIf { it.stream.item?.matches(item) == true }
+
+    private fun streamed(item: MediaItem): QualityLine? {
+        val details = playingPath(item)?.stream?.details
+            ?: account()?.let { account -> streams.value.newest { it.account == account && it.item.matches(item) } }?.details
+        return originalQualityOf(details, providers.value)
+    }
 
     /* The stream itself is kept, without what one speaker's settings made of it. */
     private fun learn(item: MediaItem?, details: StreamDetails) {

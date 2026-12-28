@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -42,6 +43,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -66,9 +68,11 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.Avatar
+import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -83,6 +87,9 @@ private val places = listOf(
     Place(BarItem.Stats, Destination.Stats, Icons.Rounded.BarChart, R.string.nav_stats),
 )
 
+@StringRes
+private fun titleOf(section: Destination): Int = places.firstOrNull { it.destination == section }?.label ?: R.string.nav_settings
+
 /* The bar and the screen under it share focus through this: the bar lives above the navigation, so it keeps
    focus while the screen under it changes. */
 @Stable
@@ -96,6 +103,10 @@ class FrameState {
     var bottomBarHeight by mutableStateOf(0.dp)
         internal set
     var typing by mutableStateOf(false)
+
+    /* A page that a screen shows inside itself, by its name: Settings' rows where its categories stand alone. */
+    @get:StringRes
+    var innerPage by mutableStateOf<Int?>(null)
 
     /* A key is held: focus that moves now moves by the user's hand. */
     var movingByKey = false
@@ -235,10 +246,12 @@ private fun FrameState.follows(item: BarItem): Modifier = Modifier
         if (it.isFocused) focusedBarItem = item else if (focusedBarItem == item) focusedBarItem = null
     }
 
-/* What stays at the top where the destinations are at the bottom. */
+/* What stays at the top where the destinations are at the bottom. `onBack` is there on a page that Back leaves for
+   another. */
 @Composable
 fun TopCorner(
     section: Destination,
+    onBack: (() -> Unit)?,
     playing: Boolean,
     speaker: Player?,
     @StringRes noSpeaker: Int,
@@ -246,8 +259,29 @@ fun TopCorner(
     frame: FrameState,
     onPress: (BarItem) -> Unit,
 ) {
-    val edges = LocalWindowLayout.current.edges
-    Box(modifier = Modifier.fillMaxWidth().padding(start = edges.start, end = edges.end + CasaSpace.small, top = edges.top), contentAlignment = Alignment.CenterEnd) {
+    val layout = LocalWindowLayout.current
+    val edges = layout.edges
+    val title = (frame.innerPage ?: titleOf(section).takeIf { onBack == null })?.takeIf { layout.titleInCorner }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = edges.start, end = edges.end + CasaSpace.small, top = edges.top),
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        onBack?.let {
+            CasaIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), it, size = TouchTarget, iconSize = sectionIconSize, modifier = Modifier.padding(start = CasaSpace.small))
+        }
+        Box(modifier = Modifier.weight(1f)) {
+            title?.let {
+                Text(
+                    text = stringResource(it),
+                    style = CasaType.screenTitle,
+                    color = CasaTheme.colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = CasaSpace.control).semantics { heading() },
+                )
+            }
+        }
         SpeakerAndProfile(speaker, playing, noSpeaker, account, section, onPress, wiring = { frame.follows(it) })
     }
 }

@@ -11,18 +11,38 @@ A Music Assistant client for every screen you listen on. Big artwork, colours ta
   <a href="#licence">Licence</a>
 </p>
 
-<p align="center">
-  <img src="docs/readme/home.jpg" alt="Home, coloured by the focused album" width="49%" />
-  <img src="docs/readme/now-playing-vinyl.jpg" alt="Now playing in the Vinyl look, with synced lyrics" width="49%" />
-</p>
-<p align="center">
-  <img src="docs/readme/library.jpg" alt="Library, coloured by the focused album" width="49%" />
-  <img src="docs/readme/audio-path.jpg" alt="The audio path panel" width="49%" />
-</p>
-<p align="center">
-  <img src="docs/readme/stats.jpg" alt="Listening stats" width="49%" />
-  <img src="docs/readme/speakers.jpg" alt="The speakers panel" width="49%" />
-</p>
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/readme/home.jpg" alt="Home, coloured by the focused album" />
+      <br /><b>Home</b><br /><sub>Shelves from your server, coloured by whatever is in focus.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/readme/now-playing-vinyl.jpg" alt="Now playing in the Vinyl look, with synced lyrics" />
+      <br /><b>Now playing</b><br /><sub>A spinning record with synced lyrics beside it.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/readme/library.jpg" alt="Library, coloured by the focused album" />
+      <br /><b>Library</b><br /><sub>Sort, jump to a letter, filter by source, and see each album's quality.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/readme/audio-path.jpg" alt="The audio path panel" />
+      <br /><b>Audio path</b><br /><sub>Every step between the file and the speaker, and what each one costs.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/readme/stats.jpg" alt="Listening stats" />
+      <br /><b>Stats</b><br /><sub>Plays, busiest days and what you listen to most.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/readme/speakers.jpg" alt="The speakers panel" />
+      <br /><b>Speakers</b><br /><sub>Pick a speaker, set its volume, or play several together.</sub>
+    </td>
+  </tr>
+</table>
 <p align="center"><sub>Screenshots from Android TV.</sub></p>
 
 ## Platforms

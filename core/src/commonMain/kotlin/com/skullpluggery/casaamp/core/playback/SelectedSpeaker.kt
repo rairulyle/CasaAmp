@@ -58,6 +58,8 @@ private fun isListed(player: Player, ownId: String?) =
    until the local speaker gives up, no other room is selected by default. */
 private val ownPlayerWait = 8.seconds
 
+const val SKIP_SECONDS = 10
+
 private val queueWait = 5.seconds
 
 private val stopWait = 3.seconds

@@ -27,7 +27,7 @@ import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.isTelevision
 import com.skullpluggery.casaamp.ui.tv.CasaAmpRoot
-import com.skullpluggery.casaamp.ui.tv.nowplaying.SKIP_SECONDS
+import com.skullpluggery.casaamp.core.playback.SKIP_SECONDS
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
 import com.skullpluggery.casaamp.ui.tv.search.searchRequestOf
 import kotlinx.coroutines.flow.first

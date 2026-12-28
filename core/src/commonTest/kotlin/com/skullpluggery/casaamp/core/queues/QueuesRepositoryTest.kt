@@ -4,16 +4,20 @@ import com.skullpluggery.casaamp.core.Fixtures
 import com.skullpluggery.casaamp.core.SignedIn
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -87,6 +91,39 @@ class QueuesRepositoryTest {
             code = it
             assertEquals(it, assertFailsWith<MaException> { repository.deleteItem("living", "qi-3") }.errorCode)
         }
+    }
+
+    @Test fun aSlowStartOfPlaybackIsWaitedFor() = runTest {
+        server.on("player_queues/play_media") { Reply.Silent }
+        val repository = ready().repository
+        val play = async { repository.playMedia("living", listOf("library://album/1"), PlayOption.REPLACE, startItem = null) }
+        advanceTimeBy(65_000)
+        server.push("""{"message_id":"${server.received.last().getValue("message_id").jsonPrimitive.content}","result":null}""")
+        play.await()
+    }
+
+    @Test fun onlyWhatStartsPlaybackIsWaitedForLonger() = runTest {
+        val slow = listOf("play_media", "resume", "play_index", "play_pause", "next", "previous", "skip", "seek", "transfer")
+        (slow + "pause").forEach { server.on("player_queues/$it") { Reply.Silent } }
+        val repository = ready().repository
+        suspend fun waited(command: suspend QueuesRepository.() -> Unit): Long {
+            val before = currentTime
+            assertFailsWith<NoReplyException> { repository.command() }
+            return currentTime - before
+        }
+        val starts = listOf<suspend QueuesRepository.() -> Unit>(
+            { playMedia("living", listOf("library://album/1"), PlayOption.REPLACE, startItem = null) },
+            { resume("living") },
+            { playIndex("living", "qi-1") },
+            { playPause("living") },
+            { next("living") },
+            { previous("living") },
+            { skip("living", 10) },
+            { seek("living", 10) },
+            { transfer("living", "kitchen") },
+        )
+        assertEquals(listOf(75_000L), starts.map { waited(it) }.distinct())
+        assertEquals(30_000, waited { pause("living") })
     }
 
     @Test fun queueUpdatedReplacesQueue() = runTest {

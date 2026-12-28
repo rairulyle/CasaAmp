@@ -263,9 +263,8 @@ fun TopCorner(
     frame: FrameState,
     onPress: (BarItem) -> Unit,
 ) {
-    val layout = LocalWindowLayout.current
-    val edges = layout.edges
-    val title = (frame.innerPage ?: titleOf(section).takeIf { onBack == null })?.takeIf { layout.titleInCorner }
+    val edges = LocalWindowLayout.current.edges
+    val title = frame.innerPage ?: titleOf(section).takeIf { onBack == null }
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = edges.start, end = edges.end + CasaSpace.small, top = edges.top),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),

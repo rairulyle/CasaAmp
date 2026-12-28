@@ -110,15 +110,12 @@ data class WindowLayout(
        in a book, whose fold then lies between two of them. */
     val sectionsBelow = width < barFitsFrom || book != null
 
-    /* The section's name stands beside the speaker and the account: no hero, and no lit destination next to them, tells it. */
-    val titleInCorner = compact
-
     /* What the compact player at the bottom leaves free at its end: in a book it keeps to the first half. */
     val playerEnd = book?.let { (width - edges.end - it.start + CasaSpace.small).coerceAtLeast(0.dp) } ?: 0.dp
 
     /* Where Home's shelves and Library's tabs begin; null where the hero would take the room they need, and where it would
        only repeat the compact player at the bottom. */
-    val heroBottom: Dp? = (height * HERO_CONTENT_TOP).coerceAtMost(heroMaxBottom).takeUnless { short || compact }
+    val heroBottom: Dp? = (height * HERO_CONTENT_TOP).coerceAtMost(heroMaxBottom).takeUnless { short || sectionsBelow }
 
     /* Library's heart, letters, source and order stand under its tabs where the row does not hold both. */
     val chipsBelowTabs = width < roomyFrom && !short

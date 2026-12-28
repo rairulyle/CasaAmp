@@ -62,11 +62,7 @@ private val AlbumKind.label: Int
 fun foldedTypeOf(albumType: String?): Int? =
     knownAlbumKindOf(albumType)?.takeIf { it != AlbumKind.ALBUM && releaseKindOf(albumType) == ReleaseKind.ALBUM }?.label
 
-/* An album's own page has the full album: one that still has no type is called an album there. */
-@StringRes
-fun albumKindOf(albumType: String?): Int = (knownAlbumKindOf(albumType) ?: AlbumKind.ALBUM).label
-
-/* What an item is, in one word: the hero says it before the item's details. */
+/* What an item is, in one word, for the hero and the item's own page. Null for an album whose kind is not known. */
 @StringRes
 fun itemKindOf(item: MediaItem): Int? = when (item.mediaType) {
     MediaType.ALBUM -> knownAlbumKindOf(item.albumType)?.label

@@ -110,13 +110,13 @@ import com.skullpluggery.casaamp.ui.common.SourceControl
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
 import com.skullpluggery.casaamp.ui.common.TrackRow
-import com.skullpluggery.casaamp.ui.common.albumKindOf
 import com.skullpluggery.casaamp.ui.common.albumMetaLine
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.countMetaLine
 import com.skullpluggery.casaamp.ui.common.discStarts
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
+import com.skullpluggery.casaamp.ui.common.itemKindOf
 import com.skullpluggery.casaamp.ui.common.markOf
 import com.skullpluggery.casaamp.ui.common.mixAction
 import com.skullpluggery.casaamp.ui.common.playActions
@@ -549,15 +549,6 @@ private fun Header(
     albumModifier: Modifier,
     buttonsModifier: Modifier,
 ) {
-    val kind = when (header.mediaType) {
-        MediaType.ARTIST -> R.string.item_kind_artist
-        MediaType.GENRE -> R.string.item_kind_genre
-        MediaType.PLAYLIST -> R.string.item_kind_playlist
-        MediaType.TRACK -> R.string.item_kind_track
-        MediaType.AUDIOBOOK -> R.string.item_kind_audiobook
-        MediaType.PODCAST -> R.string.item_kind_podcast
-        else -> albumKindOf(header.albumType)
-    }
     val listened = listenedOf(header, playing)
     val resumes by remember(listened) { derivedStateOf { listened.value is Listened.Partly || listened.value is Listened.Playing } }
     val offer = rememberOffer(Unit, contentsShown(LocalEmptyItems.current.contentsOf(header), tracks))
@@ -591,7 +582,13 @@ private fun Header(
             )
         }
         Column(modifier = detailsModifier) {
-            Text(text = stringResource(kind).uppercase(), style = CasaType.badge, color = CasaTheme.colors.textTertiary)
+            /* The line keeps its height without a word, so the title does not move when the full album brings one. */
+            Text(
+                text = itemKindOf(header)?.let { stringResource(it) }.orEmpty().uppercase(),
+                style = CasaType.badge,
+                color = CasaTheme.colors.textTertiary,
+                modifier = Modifier.heightIn(min = with(LocalDensity.current) { CasaType.badge.lineHeight.toDp() }),
+            )
             Spacer(modifier = Modifier.height(CasaSpace.small))
             FittedText(text = header.name, fits = HeroNameFits, color = CasaTheme.colors.text)
             /* As tall as the artist's name with its ring, so the title does not move when the line comes. */

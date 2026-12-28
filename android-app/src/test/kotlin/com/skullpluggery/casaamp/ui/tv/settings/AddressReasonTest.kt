@@ -7,8 +7,8 @@ import kotlin.test.assertEquals
 
 class AddressReasonTest {
     @Test
-    fun anUnencryptedAddressSaysWhyItWasRefused() =
-        assertEquals(R.string.settings_address_not_encrypted, reasonFor(ChangeAddressError.NOT_ENCRYPTED))
+    fun anUnencryptedAddressIsAskedAbout() =
+        assertEquals(R.string.settings_address_confirm_unencrypted, reasonFor(ChangeAddressError.NOT_ENCRYPTED))
 
     @Test
     fun everyRefusalButSignedOutHasItsOwnReason() {

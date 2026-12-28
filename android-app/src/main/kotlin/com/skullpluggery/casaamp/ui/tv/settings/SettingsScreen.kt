@@ -138,7 +138,7 @@ data class SettingsValues(
 class SettingsActions(
     val signOut: () -> Unit,
     val removeAccount: (String) -> Unit,
-    val changeAddress: (String) -> Unit,
+    val changeAddress: (String, confirmed: Boolean) -> Unit,
     val forgetAddressFailure: () -> Unit,
     val findServers: () -> Unit,
     val rename: (String) -> Boolean,
@@ -177,7 +177,7 @@ internal fun reasonFor(error: ChangeAddressError): Int? = when (error) {
     ChangeAddressError.INVALID_ADDRESS -> R.string.error_invalid_address
     ChangeAddressError.UNREACHABLE -> R.string.error_unreachable
     ChangeAddressError.SERVER_TOO_OLD -> R.string.error_server_too_old
-    ChangeAddressError.NOT_ENCRYPTED -> R.string.settings_address_not_encrypted
+    ChangeAddressError.NOT_ENCRYPTED -> R.string.settings_address_confirm_unencrypted
     ChangeAddressError.DIFFERENT_SERVER -> R.string.settings_address_different_server
     ChangeAddressError.NOT_ACCEPTED -> R.string.settings_address_not_accepted
     ChangeAddressError.BUSY -> R.string.settings_address_busy
@@ -481,6 +481,8 @@ private fun DelayButton(icon: ImageVector, @StringRes label: Int, onClick: () ->
 @Composable
 private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, modifier: Modifier) {
     val check = values.addressCheck
+    val confirming = rememberConfirming()
+    val unencrypted = check == AddressCheck.Failed(ChangeAddressError.NOT_ENCRYPTED)
     SettingEditRow(
         icon = Setting.ServerAddress.icon,
         label = stringResource(Setting.ServerAddress.label),
@@ -488,13 +490,22 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
         note = when (check) {
             AddressCheck.Idle -> null
             AddressCheck.Checking -> RowNote(stringResource(R.string.settings_address_checking))
-            is AddressCheck.Failed -> reasonFor(check.error)?.let { RowNote(stringResource(it), isError = true) }
+            is AddressCheck.Failed -> reasonFor(check.error)
+                ?.takeIf { !unencrypted || confirming.asking }
+                ?.let { RowNote(stringResource(it), isError = true) }
         },
         onConfirm = { input ->
-            (ServerAddress.parse(input)?.baseUrl == values.session.baseUrl).also { same -> if (!same) actions.changeAddress(input) }
+            val same = ServerAddress.parse(input)?.baseUrl == values.session.baseUrl
+            if (!same) {
+                if (!unencrypted) confirming.drop()
+                actions.changeAddress(input, confirming.press())
+            }
+            same
         },
         onOpen = actions.forgetAddressFailure,
         field = { edit ->
+            /* The question is taken back by another address, and by Back or moving away, which close the field. */
+            DisposableEffect(edit.text.text.toString()) { onDispose { confirming.drop() } }
             ServerPicker(
                 state = edit.text,
                 focusRequester = edit.focus,
@@ -606,7 +617,7 @@ private val previewValues = SettingsValues(
 private val previewActions = SettingsActions(
     signOut = {},
     removeAccount = {},
-    changeAddress = {},
+    changeAddress = { _, _ -> },
     forgetAddressFailure = {},
     findServers = {},
     rename = { true },

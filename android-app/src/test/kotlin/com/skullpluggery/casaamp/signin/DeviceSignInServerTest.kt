@@ -35,7 +35,7 @@ class DeviceSignInServerTest {
     @AfterTest
     fun tearDown() = server.close()
 
-    /* Of the connections since the last [open]: waits until [count] of them were taken in, or have had [bytes] of theirs read. */
+    /* Of the connections since the last [open], which must not be replaced before the server reads from them: waits until [count] of them were taken in, or have had [bytes] of theirs read. */
     private fun awaitTaken(count: Int, bytes: Int = 0) = await { taken().count { asked.getValue(it) > bytes } >= count }
 
     private fun awaitOpen(count: Int) = await { taken().count { it.isAlive } == count }
@@ -361,9 +361,8 @@ class DeviceSignInServerTest {
             val head = "GET /${opened.code} HTTP/1.1\r\nHost: x\r\n".toByteArray()
             sending.getOutputStream().apply { write(head); flush() }
             awaitTaken(1, bytes = head.size)
-            val flood = (1..MAX_CONNECTIONS * 4).map { connectIdle(opened.port) }
+            val flood = (1..MAX_CONNECTIONS * 4).map { sent -> connectIdle(opened.port).also { awaitTaken(1 + sent) } }
             try {
-                awaitTaken(1 + flood.size)
                 sending.getOutputStream().apply { write("\r\n".toByteArray()); flush() }
                 assertEquals("HTTP/1.1 200", sending.getInputStream().readNBytes(12).toString(Charsets.UTF_8))
             } finally {
@@ -497,8 +496,10 @@ class DeviceSignInServerTest {
 
     @Test fun connectionsClosedWithoutAByteCostNothing() {
         val opened = open()
-        repeat(MAX_WRONG_REQUESTS * 2) { connectIdle(opened.port).close() }
-        awaitTaken(MAX_WRONG_REQUESTS * 2)
+        repeat(MAX_WRONG_REQUESTS * 2) { sent ->
+            connectIdle(opened.port).close()
+            awaitTaken(sent + 1)
+        }
         awaitOpen(0)
         assertEquals(200, get(opened.port, "/${opened.code}").status)
         assertEquals(emptyList(), outcomes)

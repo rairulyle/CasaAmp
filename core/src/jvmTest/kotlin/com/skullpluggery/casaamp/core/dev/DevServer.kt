@@ -79,6 +79,7 @@ class DevServer(
     private val eventDelayMillis: Long = 0,
     private val musicDelayMillis: Long = 0,
     private val flaky: Boolean = false,
+    partyPlugin: Boolean = false,
     tokenEpoch: String = "",
     private val serverId: String = DEV_SERVER_ID,
     private val serverVersion: String = DEV_SERVER_VERSION,
@@ -107,10 +108,16 @@ class DevServer(
             ?: heldEvents.get()?.add(event) ?: broadcast(event)
     }
 
+    val party = DevParty(world, is210) { url }
+
+    init {
+        if (partyPlugin) world.guestsAdded()
+    }
+
     private val library get() = world.library
     private val listened = DevStatistics(library)
 
-    private val unloaded = ConcurrentHashMap.newKeySet<String>()
+    private val unloaded = ConcurrentHashMap.newKeySet<String>().apply { if (!partyPlugin) add(PARTY) }
     private val homeLayouts = ConcurrentHashMap<String, JsonObject>()
 
     fun unloadProvider(instanceId: String) = providersChanged { unloaded += instanceId }
@@ -121,6 +128,9 @@ class DevServer(
         change()
         tellEvent("providers_updated", objectId = null, providersJson(unloaded)) { true }
     }
+
+    /* As switched in the plugin's settings, which loads it anew. */
+    fun setGuestAccess(on: Boolean) = providersChanged { party.guestAccess = on }
 
     /* As saved in another app of this user, who alone is told, and only from 2.11. */
     fun saveHomeLayout(username: String, rows: JsonObject) {
@@ -187,6 +197,12 @@ class DevServer(
         "config/players/save" to { args -> world.playerConfigSave(args.text("player_id"), args.child("values")) },
         "config/players/dsp/get" to { args -> world.dspConfig(args.text("player_id")) },
         "config/players/dsp/save" to { args -> world.dspConfigSave(args.text("player_id"), args.child("config")) },
+        "config/providers/get_value" to { args ->
+            if (args.text("instance_id") != PARTY || PARTY in unloaded) throw DevError(999, "No config found for provider id ${args.text("instance_id")}")
+            party.setting(args.text("key"))
+        },
+        "party/url" to { _ -> party.url() },
+        "party/player" to { _ -> party.playerId() },
         "auth/scopes" to { _ -> roleScopesJson(is210) },
         "player_queues/move_item" to action { args ->
             world.queueMoveItem(args.text("queue_id"), args.text("queue_item_id"), args.number("pos_shift", 1))
@@ -323,7 +339,7 @@ class DevServer(
     private val playbackCommands = setOf("players/cmd/play", "players/cmd/play_pause") +
         listOf("play_media", "play_index", "play_pause", "resume", "next", "previous", "seek", "skip", "transfer").map { "player_queues/$it" }
     private val readCommands =
-        sessionCommands + setOf("auth/scopes", "config/players/get", "players/all", "players/currently_playing_track", "providers", "providers/manifests", "providers/icon", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
+        sessionCommands + setOf("auth/scopes", "config/players/get", "players/all", "players/currently_playing_track", "providers", "providers/manifests", "providers/icon", "config/providers/get_value", "party/url", "party/player", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
 
     fun start() {
         val started = embeddedServer(CIO, port = port, host = "127.0.0.1") { module() }.start(wait = false)
@@ -541,7 +557,7 @@ class DevServer(
     }
 
     private fun execute(connection: Connection, command: String, args: JsonObject): JsonElement? {
-        if (command !in sessionCommands && command !in commands && command !in userCommands && command !in statisticsCommands || is210 && command in from211) throw DevError(12, "Invalid command: $command")
+        if (command !in sessionCommands && command !in commands && command !in userCommands && command !in statisticsCommands || is210 && command in from211 || command.startsWith("$PARTY/") && PARTY in unloaded) throw DevError(12, "Invalid command: $command")
         return when (command) {
             "time" -> JsonPrimitive(now())
             "auth/login" -> login(args)
@@ -661,6 +677,7 @@ fun main() {
         eventDelayMillis = System.getenv("CASAAMP_DEV_EVENT_DELAY_MS")?.toLongOrNull() ?: 0,
         musicDelayMillis = if (System.getenv("CASAAMP_DEV_SLOW") == "1") SLOW_MUSIC_MILLIS else 0,
         flaky = System.getenv("CASAAMP_DEV_FLAKY") == "1",
+        partyPlugin = System.getenv("CASAAMP_DEV_PARTY") == "1",
         tokenEpoch = System.getenv("CASAAMP_DEV_TOKEN_EPOCH").orEmpty(),
         serverId = System.getenv("CASAAMP_DEV_SERVER_ID") ?: DEV_SERVER_ID,
         serverVersion = System.getenv("CASAAMP_DEV_SERVER_VERSION") ?: DEV_SERVER_VERSION,

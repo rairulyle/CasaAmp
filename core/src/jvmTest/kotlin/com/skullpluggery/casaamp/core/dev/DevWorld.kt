@@ -48,6 +48,9 @@ internal class Item(val queueItemId: String, val media: Playable, var addedByAut
     /* Its place when nothing is shuffled, as the real server counts it. */
     var sortIndex = 0
 
+    var partyGuest = false
+    var partyBoosted = false
+
     /* The queue's crossfade when this item started, which it keeps. */
     var crossfades = true
 }
@@ -181,6 +184,21 @@ class DevWorld(
                 lastUpdated = started
             }
         }
+    }
+
+    /* As guests of the Party plugin leave a queue that plays: what one of them boosted comes next, then what they added. */
+    internal fun guestsAdded() = synchronized(lock) {
+        val queue = queues.getValue(LIVING_ROOM)
+        queue.items.drop(queue.currentIndex!! + 1).take(3).forEachIndexed { place, item ->
+            item.partyGuest = true
+            item.partyBoosted = place == 0
+        }
+    }
+
+    /* The queue the Party plugin picks by itself: one that plays, else a paused one, else any. */
+    internal fun partyQueue(): String? = synchronized(lock) {
+        val usable = queues.values.filter { speakers.getValue(it.queueId).available }
+        (usable.firstOrNull { it.state == State.PLAYING } ?: usable.firstOrNull { it.state == State.PAUSED } ?: usable.firstOrNull())?.queueId
     }
 
     private fun newItem(media: Playable) = Item(UUID.randomUUID().toString().replace("-", ""), media)

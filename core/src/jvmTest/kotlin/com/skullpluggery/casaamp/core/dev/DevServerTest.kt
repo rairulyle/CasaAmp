@@ -57,6 +57,10 @@ import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.playback.Autoplay
 import com.skullpluggery.casaamp.core.playback.GroupChoice
 import com.skullpluggery.casaamp.core.playback.Membership
+import com.skullpluggery.casaamp.core.party.PartyCode
+import com.skullpluggery.casaamp.core.party.PartyMark
+import com.skullpluggery.casaamp.core.party.PartyRepository
+import com.skullpluggery.casaamp.core.party.partyMarkOf
 import com.skullpluggery.casaamp.core.playback.PlayingStream
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SleepTimer
@@ -129,6 +133,7 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -2212,7 +2217,9 @@ class DevServerTest {
         return client.state.filterIsInstance<ConnectionState.Connected>().first()
     }
 
-    private suspend fun withServer(other: DevServer, block: suspend (MaClient) -> Unit) {
+    private suspend fun withServer(other: DevServer, block: suspend (MaClient) -> Unit) = withSession(other) { client, _ -> block(client) }
+
+    private suspend fun withSession(other: DevServer, block: suspend (MaClient, MaSession) -> Unit) {
         other.start()
         val otherClient = MaClient(KtorSocketFactory(http), scope)
         val otherSession = MaSession(otherClient, SettingsSessionStore(MapSettings()), "casaamp-dev-test", scope)
@@ -2220,10 +2227,76 @@ class DevServerTest {
             otherSession.start()
             assertEquals(SignInResult.Success, otherSession.signIn("http://127.0.0.1:${other.boundPort}", "demo", "demo"))
             otherSession.state.awaitFirst { it is SessionState.Ready }
-            block(otherClient)
+            block(otherClient, otherSession)
         } finally {
             other.stop()
         }
+    }
+
+    private fun partyServers() = listOf("2.10.16", "2.11.2").map { DevServer(0, partyPlugin = true, serverVersion = it) }
+
+    @Test
+    fun aHostSeesTheGuestsLinkAndTheirSongs() = devTest {
+        partyServers().forEach { other ->
+            withParty(other) { party, client ->
+                party.offered.first { it }
+                val code = party.code.filterIsInstance<PartyCode.Ready>().first()
+                assertEquals("${other.address}/?join=DEV234", code.url)
+                assertEquals("Living Room", code.speakerName)
+                val items = decodeList<QueueItem>(client.call("player_queues/items", buildJsonObject { put("queue_id", DevWorld.LIVING_ROOM) }))
+                assertEquals(
+                    List(4) { null } + listOf(PartyMark.BOOSTED, PartyMark.GUEST, PartyMark.GUEST) + List(7) { null },
+                    items.map { partyMarkOf(it, partyOn = true) },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun thePartyFollowsItsSettings() = devTest {
+        partyServers().forEach { other ->
+            withParty(other) { party, _ ->
+                party.offered.first { it }
+                other.party.remoteId = "MA-DEV"
+                other.party.player = DevWorld.KITCHEN
+                val remote = party.code.filterIsInstance<PartyCode.Ready>().first()
+                assertEquals("https://app.music-assistant.io/?remote_id=MA-DEV&join=DEV234", remote.url)
+                assertEquals("Kitchen", remote.speakerName)
+                other.party.externalUrl = "https://music.example.com"
+                assertEquals("https://music.example.com/?join=DEV234", party.code.filterIsInstance<PartyCode.Ready>().first().url)
+                other.setGuestAccess(false)
+                party.offered.first { !it }
+                assertEquals(PartyCode.Failed, party.code.first { it != PartyCode.Loading })
+                other.setGuestAccess(true)
+                party.offered.first { it }
+                other.unloadProvider("party")
+                party.offered.first { !it }
+            }
+        }
+    }
+
+    @Test
+    fun withoutGuestAccessOnlyANewerServerNamesThePartysSpeaker() = devTest {
+        val answers = partyServers().map { other ->
+            other.party.guestAccess = false
+            var answer: String? = null
+            withServer(other) { client -> answer = client.call("party/player")?.jsonPrimitive?.contentOrNull }
+            answer
+        }
+        assertEquals(listOf(null, DevWorld.LIVING_ROOM), answers)
+    }
+
+    @Test
+    fun withoutThePluginItsCommandsAreUnknown() = devTest {
+        signIn()
+        assertEquals(12, errorCodeOf { client.call("party/url") })
+        assertEquals(12, errorCodeOf { client.call("party/player") })
+    }
+
+    private suspend fun withParty(other: DevServer, block: suspend (PartyRepository, MaClient) -> Unit) = withSession(other) { client, session ->
+        val players = PlayersRepository(client, session, scope).players
+        players.first { it.isNotEmpty() }
+        block(PartyRepository(client, session, ProvidersRepository(client, session, scope).names, players, scope), client)
     }
 
     private suspend fun playlistTrackFrames(playlistId: String, limit: Int?, on: DevServer = server): List<Int> = signedInSocket(on) {

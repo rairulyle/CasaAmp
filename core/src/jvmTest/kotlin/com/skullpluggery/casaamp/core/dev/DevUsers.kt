@@ -34,12 +34,13 @@ private const val USER_ROLE = "user"
 private const val ADMIN_ROLE = "admin"
 
 private val readScopes = listOf("config.players.read", "library.read", "players.read", "providers.read", "queues.read")
+private val memberScopes = listOf("config.providers.read", "library.write")
 private val controlScopes = listOf("players.control", "queues.control")
 
 /* As far as the commands here ask for them. From 2.11 the server's guest role reads players and queues but controls neither. */
 private fun roleScopes(is210: Boolean) = mapOf(
     ADMIN_ROLE to listOf("*"),
-    USER_ROLE to readScopes + controlScopes + "library.write",
+    USER_ROLE to readScopes + controlScopes + memberScopes,
     GUEST_ROLE to if (is210) readScopes + controlScopes else readScopes,
 )
 
@@ -69,6 +70,7 @@ internal class DevUser(
             command in playerReads -> return true
             command in playerSettings -> "config.players.write"
             command.startsWith("music/favorites/") || command in playlistChanges -> "library.write"
+            command.startsWith("config/providers/") -> "config.providers.read"
             command.startsWith("players/") -> "players.control"
             command.startsWith("player_queues/") -> "queues.control"
             else -> return true

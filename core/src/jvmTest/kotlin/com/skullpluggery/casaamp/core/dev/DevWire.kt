@@ -255,7 +255,10 @@ internal fun itemJson(
     put("index", index)
     put("available", true)
     if (!is210) put("added_by_autoplay", item.addedByAutoplay)
-    putJsonObject("extra_attributes") {}
+    putJsonObject("extra_attributes") {
+        if (item.partyGuest) put("party_guest", true)
+        if (item.partyBoosted) put("party_boosted", true)
+    }
 }
 
 private fun streamDetailsJson(media: Playable, playerIds: List<String>?, processing: Processing) = buildJsonObject {

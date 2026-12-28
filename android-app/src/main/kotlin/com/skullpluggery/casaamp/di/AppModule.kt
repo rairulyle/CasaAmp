@@ -21,6 +21,7 @@ import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
+import com.skullpluggery.casaamp.core.party.PartyRepository
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.players.SpeakerSettings
@@ -65,6 +66,7 @@ import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
+import com.skullpluggery.casaamp.ui.common.PartyViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.RowViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
@@ -152,6 +154,7 @@ val appModule = module {
     single { SearchRequests() }
     single { StatisticsRepository(get(), get(), timeZone = ::zoneName) }
     single { ProvidersRepository(get(), get(), get()) }
+    single { PartyRepository(get(), get(), get<ProvidersRepository>().names, get<PlayersRepository>().players, get()) }
     single {
         val selected = get<SelectedSpeaker>()
         PlayingAudio(selected.playingStream, selected.isOwnSelected, get<LocalSpeaker>().stage, get<ProvidersRepository>().names, get<PlayersRepository>().players, get())
@@ -265,6 +268,7 @@ val appModule = module {
     viewModelOf(::PlaybackViewModel)
     viewModelOf(::HeroViewModel)
     viewModelOf(::AccountsViewModel)
+    viewModelOf(::PartyViewModel)
     viewModel { AudioPathViewModel(get<PlayingAudio>().now, get<PlayersRepository>().players, get<PathFixes>().scopes, get<Preferences>().matchOutput) }
     viewModel {
         LyricsViewModel(

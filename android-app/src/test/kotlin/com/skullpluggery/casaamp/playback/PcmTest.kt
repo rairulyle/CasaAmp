@@ -12,7 +12,7 @@ class PcmTest {
         samples.flatMap { listOf((it and 0xff).toByte(), (it shr 8 and 0xff).toByte(), (it shr 16 and 0xff).toByte()) }.toByteArray()
 
     private fun scaled(src: ByteArray, bitDepth: Int, gain: Float, offset: Int = 0, length: Int = src.size - offset): ByteArray =
-        ByteArray(length).also { scalePcm(src, offset, length, bitDepth, gain, it) }
+        ByteArray(length).also { rampPcm(src, offset, length, bitDepth, channels = 1, from = gain, to = gain, dst = it) }
 
     @Test
     fun gainCurve() {
@@ -46,7 +46,7 @@ class PcmTest {
     fun respectsOffsetAndLength() {
         val src = byteArrayOf(9, 9, 9) + pcm16(1000, 2000) + byteArrayOf(9)
         val dst = ByteArray(6) { 7 }
-        scalePcm(src, 3, 4, 16, 0.5f, dst)
+        rampPcm(src, 3, 4, 16, channels = 1, from = 0.5f, to = 0.5f, dst = dst)
         assertContentEquals(pcm16(500, 1000) + byteArrayOf(7, 7), dst)
     }
 

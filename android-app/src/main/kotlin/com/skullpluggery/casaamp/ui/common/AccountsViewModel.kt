@@ -45,8 +45,8 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
     var adding = false
         private set
 
-    /* The account whose session ended for Add account, to go back to when nothing was added. */
-    private var leftForAdding: String? = null
+    /* The account whose session ended for the sign-in screen, to go back to when nobody signed in there. */
+    private var leftForSignIn: String? = null
 
     /* The account whose session, when it starts again, goes on where it was left: on the picker, over Settings. */
     private var backOnPickerWith: String? = null
@@ -56,7 +56,7 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
         viewModelScope.launch {
             session.state.filter { it is SessionState.Ready }.collect {
                 _signingIn.value = false
-                leftForAdding = null
+                leftForSignIn = null
             }
         }
     }
@@ -73,7 +73,6 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
 
     fun add() {
         if (ui.value.busy) return
-        leftForAdding = accountInUse()
         signIn(accountId = null)
     }
 
@@ -87,12 +86,12 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
 
     fun backToAccounts() {
         _signingIn.value = false
-        val account = leftForAdding ?: return
-        leftForAdding = null
+        val account = leftForSignIn ?: return
+        leftForSignIn = null
         switchTo(account, leaving = account)
     }
 
-    /* Whether the session that starts now is of the account that was left for Add account or for a switch that failed. */
+    /* Whether the session that starts now is of the account that was left for the sign-in screen or for a switch that failed. */
     fun takeReturnToPicker(): Boolean = (backOnPickerWith != null && backOnPickerWith == session.accountId).also { backOnPickerWith = null }
 
     fun remove(accountId: String) {
@@ -112,6 +111,7 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
     }
 
     private fun signIn(accountId: String?) {
+        leftForSignIn = accountInUse()
         backOnPickerWith = null
         progress.value = Ui()
         adding = accountId == null

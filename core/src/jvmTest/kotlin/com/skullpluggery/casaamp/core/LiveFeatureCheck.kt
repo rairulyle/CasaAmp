@@ -28,6 +28,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.PlayerQueue
+import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.model.onUnreadable
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
@@ -461,12 +462,11 @@ class LiveFeatureCheck : LiveServerTest("casaamp-feature-check", ::readOnly) {
     private suspend fun queues() {
         val reply = read(listOf(Label.QUEUES)) { client.call("player_queues/all") } ?: return
         val queues = read(listOf(Label.QUEUES)) { decodeList<PlayerQueue>(reply) }.orEmpty()
-        queues.forEach { queue ->
-            saw(queue.displayName)
-            listOfNotNull(queue.currentItem, queue.nextItem).forEach {
-                saw(it.name)
-                saw(listOfNotNull(it.mediaItem))
-            }
+        queues.forEach { saw(it.displayName) }
+        val next = objectsOf(reply).mapNotNull { it.child("next_item") }
+        (queues.mapNotNull { it.currentItem } + decodeList<QueueItem>(JsonArray(next))).forEach {
+            saw(it.name)
+            saw(listOfNotNull(it.mediaItem))
         }
         report.line(
             listOf(Label.QUEUES),

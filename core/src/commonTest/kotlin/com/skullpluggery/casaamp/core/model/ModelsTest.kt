@@ -123,7 +123,6 @@ class ModelsTest {
         assertEquals(6, playing.itemCount)
         assertEquals(RepeatMode.ALL, playing.repeatMode)
         assertEquals("qi-2", playing.currentItem?.queueItemId)
-        assertEquals("Afterglow", playing.nextItem?.title)
         assertEquals(1, playing.currentIndex)
         assertNull(queues[1].currentIndex)
         assertEquals(PlaybackState.IDLE, queues[1].state)

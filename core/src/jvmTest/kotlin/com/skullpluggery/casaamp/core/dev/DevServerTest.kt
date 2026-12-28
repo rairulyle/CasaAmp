@@ -1411,18 +1411,36 @@ class DevServerTest {
     }
 
     @Test
-    fun playTrackFromAlbumStartsAtThatTrack() = devTest {
+    fun playTrackFromAnAlbumLeavesOutTheTracksBeforeIt() = devTest {
         signIn()
         selectSpeaker(DevWorld.LIVING_ROOM)
         val album = library.library(LibraryKind.ALBUMS, 0, 100).items[5]
         val tracks = library.albumTracks(album.itemId, album.provider)
-        speaker.playMedia(listOf(album.uri), PlayOption.REPLACE, startItem = tracks[2].itemId)
+        suspend fun playsFrom(index: Int, startItem: String) {
+            speaker.playMedia(listOf(album.uri), PlayOption.REPLACE, startItem = startItem)
+            speaker.nowPlaying.awaitFirst { it?.title == tracks[index].name && it.isPlaying }
+            val queue = queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.itemCount == tracks.size - index }.getValue(DevWorld.LIVING_ROOM)
+            assertEquals(0, queue.currentIndex)
+            assertEquals(tracks.drop(index).map { it.uri }, queueItems(DevWorld.LIVING_ROOM).map { it.mediaItem?.uri })
+        }
+        playsFrom(2, tracks[2].itemId)
+        playsFrom(3, tracks[3].uri)
+        assertEquals(2, errorCodeOf { queues.playMedia(DevWorld.LIVING_ROOM, listOf(album.uri), PlayOption.REPLACE, startItem = "library://track/0") })
+    }
+
+    @Test
+    fun aShuffledPlaylistStartsAtTheChosenTrackAndKeepsTheRest() = devTest {
+        signIn()
+        selectSpeaker(DevWorld.LIVING_ROOM)
+        queues.setShuffle(DevWorld.LIVING_ROOM, true)
+        val playlist = library.library(LibraryKind.PLAYLISTS, 0, 10).items.single { it.name == "Songs Spotify Also Has" }
+        val tracks = library.playlistTracks(playlist.itemId, playlist.provider)
+        speaker.playMedia(listOf(playlist.uri), PlayOption.REPLACE, startItem = tracks[2].uri)
         val queue = queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.itemCount == tracks.size }.getValue(DevWorld.LIVING_ROOM)
-        assertEquals(2, queue.currentIndex)
-        speaker.nowPlaying.awaitFirst { it?.title == tracks[2].name && it.isPlaying }
-        speaker.playMedia(listOf(album.uri), PlayOption.REPLACE, startItem = tracks[3].uri)
-        queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.currentIndex == 3 }
-        speaker.nowPlaying.awaitFirst { it?.title == tracks[3].name }
+        assertEquals(0, queue.currentIndex)
+        val names = queueItems(DevWorld.LIVING_ROOM).map { it.mediaItem?.name }
+        assertEquals(tracks[2].name, names.first())
+        assertEquals(tracks.map { it.name }.toSet(), names.toSet())
     }
 
     @Test

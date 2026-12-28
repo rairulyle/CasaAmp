@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -304,7 +305,7 @@ private fun CategoryRow(category: SettingsCategory, summary: String, selected: B
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SettingIcon(category.icon)
+            SettingIcon(if (category == SettingsCategory.ThisDevice && !LocalWindowLayout.current.television) Icons.Rounded.Devices else category.icon)
             Column {
                 Text(text = stringResource(category.label), style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(

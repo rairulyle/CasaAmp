@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -64,6 +65,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.QualityBadgeHeight
+import com.skullpluggery.casaamp.ui.common.ActionMenu
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
@@ -78,7 +80,9 @@ import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.MediaShelf
+import com.skullpluggery.casaamp.ui.common.MenuAnchor
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.QualitiesNearView
 import com.skullpluggery.casaamp.ui.common.ReportScroll
@@ -90,8 +94,8 @@ import com.skullpluggery.casaamp.ui.common.SortControl
 import com.skullpluggery.casaamp.ui.common.SourceControl
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
-import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.TrackRow
+import com.skullpluggery.casaamp.ui.common.addToQueueAction
 import com.skullpluggery.casaamp.ui.common.albumKindOf
 import com.skullpluggery.casaamp.ui.common.albumMetaLine
 import com.skullpluggery.casaamp.ui.common.artistMetaLine
@@ -99,15 +103,14 @@ import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.discStarts
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
-import com.skullpluggery.casaamp.ui.common.playlistArtOf
-import com.skullpluggery.casaamp.ui.common.playlistMetaLine
-import com.skullpluggery.casaamp.ui.common.addToQueueAction
 import com.skullpluggery.casaamp.ui.common.markOf
 import com.skullpluggery.casaamp.ui.common.mixAction
 import com.skullpluggery.casaamp.ui.common.playNextAction
+import com.skullpluggery.casaamp.ui.common.playlistArtOf
+import com.skullpluggery.casaamp.ui.common.playlistMetaLine
 import com.skullpluggery.casaamp.ui.common.previewItem
-import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.previewMediaActions
+import com.skullpluggery.casaamp.ui.common.previewShelfItems
 import com.skullpluggery.casaamp.ui.common.previewTracks
 import com.skullpluggery.casaamp.ui.common.qualityOf
 import com.skullpluggery.casaamp.ui.common.releaseCardLine
@@ -115,14 +118,14 @@ import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.shuffleAction
-import com.skullpluggery.casaamp.ui.common.trackMetaLine
-import com.skullpluggery.casaamp.ui.common.versionCardLine
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.common.trackMetaLine
+import com.skullpluggery.casaamp.ui.common.versionCardLine
 import kotlinx.coroutines.launch
 
-private val likeButtonSize = 40.dp
-private val likeIconSize = 20.dp
+private val iconButtonSize = 40.dp
+private val iconButtonIconSize = 20.dp
 
 /* The list runs on to the screen's right edge so a shelf's last card does; everything else stays in the frame. */
 private val inFrame: Modifier
@@ -560,25 +563,38 @@ private fun Header(
                     addToQueueAction(actions.addToQueue),
                     mixAction(actions.startMix).takeIf { hasEndlessMix(header.mediaType) },
                 )
-                pills.dropLast(1).forEach { ActionPill(it) }
-                /* Together, so the like never stands alone on a line. */
-                Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
-                    ActionPill(pills.last())
-                    if (header.canBeLiked) {
-                        val mark = LocalLikes.current.markOf(header)
-                        CasaIconButton(
-                            icon = mark.icon,
-                            contentDescription = stringResource(mark.label),
-                            onClick = actions.toggleLike,
-                            size = likeButtonSize,
-                            iconSize = likeIconSize,
-                            tint = if (mark.liked) CasaTheme.colors.accent else null,
-                        )
+                if (LocalWindowLayout.current.itemActionsInMenu) {
+                    val (inRow, inMenu) = pills.partition { it.label == R.string.action_shuffle }
+                    inRow.forEach { ActionPill(it) }
+                    LikeButton(header, actions.toggleLike)
+                    MenuAnchor(menu = { close -> ActionMenu(inMenu, close) }) { open ->
+                        CasaIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), open, iconButtonSize, iconButtonIconSize)
+                    }
+                } else {
+                    pills.dropLast(1).forEach { ActionPill(it) }
+                    /* Together, so the like never stands alone on a line. */
+                    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
+                        ActionPill(pills.last())
+                        LikeButton(header, actions.toggleLike)
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun LikeButton(item: MediaItem, onClick: () -> Unit) {
+    if (!item.canBeLiked) return
+    val mark = LocalLikes.current.markOf(item)
+    CasaIconButton(
+        icon = mark.icon,
+        contentDescription = stringResource(mark.label),
+        onClick = onClick,
+        size = iconButtonSize,
+        iconSize = iconButtonIconSize,
+        tint = if (mark.liked) CasaTheme.colors.accent else null,
+    )
 }
 
 @Composable

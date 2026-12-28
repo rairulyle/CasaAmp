@@ -23,8 +23,8 @@ private fun markWidth(textWidth: Int, badge: Int = BADGE, icon: Int = ICON) =
 class QualityFitTest {
     @Test fun onlyTheFormatShortensTheBadgeAndTheSourceAlwaysStay() {
         assertEquals(listOf(FormatLevel.FULL, FormatLevel.SHORT, FormatLevel.NONE), qualityForms(hiRes, FormatLevel.FULL))
-        assertEquals(listOf("FLAC · 24-bit · 96\u00A0kHz", "24-bit · 96\u00A0kHz", ""), texts(hiRes, FormatLevel.FULL))
-        assertEquals(listOf("24-bit · 96\u00A0kHz", ""), texts(hiRes, FormatLevel.SHORT))
+        assertEquals(listOf("FLAC · 96\u00A0kHz · 24-bit", "96\u00A0kHz · 24-bit", ""), texts(hiRes, FormatLevel.FULL))
+        assertEquals(listOf("96\u00A0kHz · 24-bit", ""), texts(hiRes, FormatLevel.SHORT))
         assertEquals(texts(hiRes, FormatLevel.FULL), texts(hiRes.copy(source = null), FormatLevel.FULL))
     }
 

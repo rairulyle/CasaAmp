@@ -38,7 +38,7 @@ internal fun kiloHertz(sampleRate: Int): String {
 }
 
 internal fun signedDecibels(db: Double): String {
-    val text = String.format(Locale.ROOT, "%.1f", abs(db))
+    val text = shortNumber(abs(db))
     return when {
         db < 0 -> "$MINUS$text"
         db > 0 -> "+$text"
@@ -47,11 +47,14 @@ internal fun signedDecibels(db: Double): String {
 }
 
 fun formatText(parts: FormatParts, s: Strings, codec: Boolean = true): String = listOfNotNull(
-    parts.codec.takeIf { codec },
-    parts.bitDepth?.let { s.get(if (parts.isFloat) R.string.audio_bits_float else R.string.audio_bits, it) },
+    codecText(parts, s).takeIf { codec },
     parts.sampleRate?.let { s.get(R.string.audio_khz, kiloHertz(it)) },
+    parts.bitDepth?.takeUnless { parts.isFloat }?.let { s.get(R.string.audio_bits, it) },
     parts.bitRate?.let { s.get(R.string.audio_kbps, it) },
 ).joinToString(DETAIL_SEPARATOR)
+
+private fun codecText(parts: FormatParts, s: Strings): String =
+    parts.bitDepth?.takeIf { parts.isFloat }?.let { s.get(R.string.audio_float_pcm, it) } ?: parts.codec
 
 /* SHORT leaves out the codec, as the badge already says what kind of format it is; NONE leaves the format out. */
 enum class FormatLevel { FULL, SHORT, NONE }
@@ -86,13 +89,14 @@ fun tierLabel(tier: QualityTier): Int = when (tier) {
     QualityTier.LOSSLESS -> R.string.badge_lossless
 }
 
-/* Null, here and for the crossfade, where a stage has nothing to add: off, unknown, or a voice-over, which the changes name. */
+/* Null, here and for the crossfade, where a stage has nothing to add: off, unknown, or a voice-over, which the changes name.
+   What the source applied takes its name. */
 @StringRes
 fun normalisationText(mode: NormalizationMode): Int? = when (mode) {
     NormalizationMode.DYNAMIC, NormalizationMode.FALLBACK_DYNAMIC -> R.string.audio_normalisation_dynamic
     NormalizationMode.MEASUREMENT_ONLY -> R.string.audio_normalisation_measured
     NormalizationMode.FIXED_GAIN, NormalizationMode.FALLBACK_FIXED_GAIN -> R.string.audio_normalisation_fixed
-    NormalizationMode.SOURCE -> R.string.audio_normalisation_source
+    NormalizationMode.SOURCE -> R.string.audio_applied_by
     NormalizationMode.DISABLED, NormalizationMode.UNKNOWN -> null
 }
 
@@ -100,7 +104,7 @@ fun normalisationText(mode: NormalizationMode): Int? = when (mode) {
 fun crossfadeText(mode: CrossfadeMode): Int? = when (mode) {
     CrossfadeMode.SMART_CROSSFADE -> R.string.audio_crossfade_smart
     CrossfadeMode.STANDARD_CROSSFADE -> R.string.audio_crossfade_standard
-    CrossfadeMode.SOURCE -> R.string.audio_crossfade_source
+    CrossfadeMode.SOURCE -> R.string.audio_applied_by
     CrossfadeMode.DISABLED, CrossfadeMode.VOICE_OVER, CrossfadeMode.UNKNOWN -> null
 }
 

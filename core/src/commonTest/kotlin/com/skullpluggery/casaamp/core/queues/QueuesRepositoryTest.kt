@@ -133,8 +133,14 @@ class QueuesRepositoryTest {
         assertEquals(true, repository.queues.value.getValue("living").shuffleEnabled)
         event("queue_added", "den", """{"queue_id":"den","display_name":"Den"}""")
         assertEquals(setOf("living", "kitchen", "den"), repository.queues.value.keys)
+    }
+
+    @Test fun anUpdateThatCannotBeReadHasTheQueuesReadAgain() = runTest {
+        val repository = ready().repository
+        queuesJson = "[${Fixtures.EMPTY_QUEUE}]"
         event("queue_updated", "living", "42")
-        assertEquals(true, repository.queues.value.getValue("living").shuffleEnabled)
+        assertEquals(setOf("kitchen"), repository.queues.value.keys)
+        assertEquals(2, allCalls())
     }
 
     @Test fun queueTimeUpdatedSetsElapsedAndStampsServerNow() = runTest {

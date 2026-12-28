@@ -748,6 +748,12 @@ class LibraryRepositoryTest {
         assertEquals(3, sent.size)
     }
 
+    @Test fun anArtistsAlbumsAreMergedOffTheCallersThread() = runTest {
+        answerArtistAlbums { Reply.Ok(maJson.parseToJsonElement("[]")) }
+        repository().artistReleases("2", "library", { artistWith(artistMappings) })
+        assertEquals(sent.size + 1, decoding!!.dispatches)
+    }
+
     @Test fun aFailedProviderListingIsLeftOut() = runTest {
         answerArtistAlbums { Reply.Fail(999, "boom") }
         val releases = repository().artistReleases("2", "library", { artistWith(artistMappings) })

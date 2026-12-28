@@ -6,6 +6,7 @@ import android.content.Intent
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.server.ServerSource
+import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
 import org.koin.core.component.KoinComponent
@@ -19,6 +20,7 @@ class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
     private val speaker: SelectedSpeaker by inject()
 
     override fun onReceive(context: Context, intent: Intent) {
+        intent.getStringExtra("color_source")?.let { name -> preferences.setColorSource(ColorSource.valueOf(name.uppercase())) }
         intent.getStringExtra("now_playing_look")?.let { name -> preferences.setNowPlayingLook(NowPlayingLook.valueOf(name.uppercase())) }
         if (intent.hasExtra("reduce_effects")) preferences.setReduceEffects(intent.getBooleanExtra("reduce_effects", false))
         if (intent.hasExtra("show_lyrics")) preferences.setShowLyrics(intent.getBooleanExtra("show_lyrics", true))

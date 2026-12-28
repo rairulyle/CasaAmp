@@ -105,6 +105,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
     val delayMs = MutableStateFlow(0)
     val own = MutableStateFlow<OwnPlayback?>(OwnPlayback("track-1", playing = true))
     var failResume = false
+    var resumeTakes = 0L
     var onPause: () -> Unit = { own.value = own.value?.copy(playing = false) }
     var nowMs = 0L
     val silent = MutableStateFlow(false)
@@ -120,6 +121,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
         stopOwn = { stops("stop") },
         resumeOwn = {
             calls += "resume"
+            delay(resumeTakes)
             if (failResume) throw NotConnectedException()
             own.value = own.value?.copy(playing = true)
         },
@@ -594,6 +596,37 @@ class LocalSpeakerTest {
         h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
         assertEquals(listOf("pause", "resume"), h.calls)
         assertEquals(listOf(R.string.speaker_paused_decoder_failed), said)
+    }
+
+    @Test
+    fun aSlowResumeDoesNotHoldUpTheNextFocusLoss() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect()
+        h.calls.clear()
+        h.resumeTakes = 75_000
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.FocusLost))
+        h.player.emit(PlayerEvent.FocusRegained)
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.FocusLost))
+        assertEquals(listOf("pause", "resume", "pause"), h.calls)
+    }
+
+    @Test
+    fun aSlowResumeAfterARestartHoldsUpNoFailureAndSaysNothingMore() = test { h ->
+        val said = mutableListOf<Int>()
+        backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }
+        h.speaker.setWanted(true)
+        h.ready()
+        h.listed.value += PLAYER_ID
+        h.player.connect()
+        h.calls.clear()
+        h.resumeTakes = 75_000
+        h.failResume = true
+        h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.SinkFailed))
+        assertEquals(listOf("pause", "resume", "stop"), h.calls)
+        advanceTimeBy(120_000)
+        assertEquals(listOf(R.string.speaker_paused_sink_failed), said)
     }
 
     @Test

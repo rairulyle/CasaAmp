@@ -1,10 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import com.skullpluggery.casaamp.R
-import org.junit.Assume.assumeTrue
-import java.awt.Font
-import java.awt.FontMetrics
-import java.awt.image.BufferedImage
 import java.io.File
 import kotlin.math.ceil
 import kotlin.test.Test
@@ -15,23 +11,17 @@ import kotlin.test.assertTrue
 /*
  * The bar at 1920x1080 is 960 dp wide, 864 dp inside its 48 dp edges, in every theme (themes change colours and
  * corners, not sizes) and with or without the compact player (its 240 dp place is kept while it is away). Text
- * widths come from a sans-serif face at the body size, with 10% to spare for the device's own face.
+ * widths come from the advances of Roboto Regular, Android's default face, written down here because a font asked
+ * of the JVM is a different one on each system. 10% is to spare for a device with its own face.
  */
 class TopBarSpeakerLabelTest {
     private val strings: Map<String, String> = Regex("""<string name="([^"]+)">([^<]*)</string>""")
         .findAll(File("src/main/res/values/strings.xml").readText())
         .associate { it.groupValues[1] to it.groupValues[2] }
 
-    /* A machine with no fonts at all (a bare CI box) cannot measure text: the measuring tests skip there. */
-    private val metrics: FontMetrics? = runCatching {
-        BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics().getFontMetrics(Font(Font.SANS_SERIF, Font.PLAIN, BODY_SP))
-            .takeIf { it.stringWidth("No speaker") > 0 }
-    }.getOrNull()
-
     private fun textWidth(name: String): Int {
-        val measured = metrics
-        assumeTrue("no font to measure with", measured != null)
-        return ceil(measured!!.stringWidth(strings.getValue(name)) * SPARE).toInt()
+        val units = strings.getValue(name).sumOf { robotoAdvances[it] ?: error("Add Roboto Regular's advance for '$it'") }
+        return ceil(units * BODY_SP * SPARE / UNITS_PER_EM).toInt()
     }
 
     private fun pill(text: Int) = PADDING + text + PADDING
@@ -67,5 +57,14 @@ class TopBarSpeakerLabelTest {
         const val PILL_ICON = 18
         const val BODY_SP = 16
         const val SPARE = 1.1
+        const val UNITS_PER_EM = 2048
+
+        val robotoAdvances = mapOf(
+            ' ' to 508, '…' to 1370,
+            'C' to 1333, 'H' to 1461, 'L' to 1103, 'N' to 1461, 'S' to 1216,
+            'a' to 1114, 'b' to 1150, 'c' to 1072, 'e' to 1086, 'g' to 1150, 'h' to 1128, 'i' to 498, 'k' to 1038,
+            'l' to 498, 'm' to 1796, 'n' to 1131, 'o' to 1168, 'p' to 1150, 'r' to 694, 's' to 1057, 't' to 670,
+            'v' to 992, 'y' to 969,
+        )
     }
 }

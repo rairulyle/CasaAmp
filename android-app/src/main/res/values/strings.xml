@@ -332,7 +332,7 @@
     <string name="settings_speaker_name_voice_prompt">Say a name for this speaker</string>
     <string name="settings_speaker_cannot_connect">This device can\'t open its audio connection to the server. Check that the server\'s address passes /sendspin.</string>
     <string name="settings_speaker_delay">Speaker delay</string>
-    <string name="settings_speaker_delay_help">Raise it if a receiver or soundbar plays late in a group</string>
+    <string name="settings_speaker_delay_help">Plays earlier to make up for a late receiver or soundbar</string>
     <string name="settings_speaker_delay_value">%1$d ms</string>
     <string name="settings_speaker_delay_less">Less speaker delay</string>
     <string name="settings_speaker_delay_more">More speaker delay</string>

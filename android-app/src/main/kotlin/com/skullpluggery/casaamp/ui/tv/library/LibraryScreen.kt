@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.library
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -75,6 +77,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
+import com.skullpluggery.casaamp.ui.common.BrowseTab
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
@@ -94,6 +97,7 @@ import com.skullpluggery.casaamp.ui.common.SortControl
 import com.skullpluggery.casaamp.ui.common.SourceButton
 import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.bottomCut
+import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.likeIcon
 import com.skullpluggery.casaamp.ui.common.previewItem
@@ -181,6 +185,8 @@ fun LibraryScreen(
     onToTop: () -> Unit,
     onItem: (MediaItem) -> Unit,
     trackActions: MediaActions,
+    browse: BrowseTab = BrowseTab(),
+    browseActions: BrowseActions = BrowseActions(),
 ) {
     // Focus coming back to the screen (from the top bar or an item page) returns to the area it left.
     var lastArea by rememberSaveable { mutableStateOf(LibraryArea.Tabs) }
@@ -191,7 +197,7 @@ fun LibraryScreen(
     val jumpFocus = remember { FocusRequester() }
     val likedOnlyFocus = remember { FocusRequester() }
     /* Nothing there takes focus, so focus goes to the heart that brings the rest back. */
-    val listFocus = if (tab.likesNothing) likedOnlyFocus else contentFocus
+    val listFocus = if (tab.likesNothing && !browse.selected) likedOnlyFocus else contentFocus
     val shownTab by rememberUpdatedState(tab)
     val window = LocalWindowInfo.current
     val frame = LocalFrame.current
@@ -205,6 +211,23 @@ fun LibraryScreen(
         (if (opened.page.items.isEmpty()) jumpFocus else contentFocus).requestOnceLaidOut()
         jumpedFrom = null
     }
+    val touch = byTouch()
+    val inFolder = browse.selected && browse.place.inFolder
+    DisposableEffect(frame, inFolder) {
+        if (inFolder) frame.innerPage = R.string.library_tab_browse
+        onDispose { if (inFolder) frame.innerPage = null }
+    }
+    BackHandler(enabled = backGoesUp(inFolder, inContent = lastArea == LibraryArea.Content && !frame.barFocused, touch = touch), onBack = browseActions.up)
+    /* What had focus went with the folder that was left, or with its placeholder: focus stays among what came instead,
+       unless a key took it elsewhere. */
+    val inPlace = remember { mutableStateOf(browse.place.visit to browse.place.page.items.isEmpty()) }
+    LaunchedEffect(browse.place.visit, browse.place.page.items.isEmpty()) {
+        val now = browse.place.visit to browse.place.page.items.isEmpty()
+        if (inPlace.value == now) return@LaunchedEffect
+        inPlace.value = now
+        if (browse.selected && !touch && lastArea == LibraryArea.Content && !frame.barFocused) contentFocus.requestOnceLaidOut()
+    }
+    val reloading = tab.reloading && !browse.selected
     val hero = LocalHero.current
     val heroHeight = heroTextHeight(frame.barHeight)
     Column(
@@ -213,11 +236,20 @@ fun LibraryScreen(
             .focusRestorer(if (lastArea == LibraryArea.Content && !entersFirstRow()) listFocus else tabsFocus)
             .focusGroup(),
     ) {
-        HeroByTouch(tab.page.items.firstOrNull())
+        HeroByTouch((if (browse.selected) browse.place.page else tab.page).items.firstOrNull())
         HeroText(hero = hero(), height = heroHeight)
         LibraryTabs(
             tab = tab,
+            browse = browse,
             onSelect = onSelect,
+            onSelectBrowse = {
+                jumpedFrom = null
+                browseActions.select()
+            },
+            onOpenBrowse = {
+                browseActions.select()
+                contentFocus.tryRequestFocus()
+            },
             onOpen = {
                 onOpen(it)
                 listFocus.tryRequestFocus()
@@ -248,11 +280,15 @@ fun LibraryScreen(
                 .fillMaxWidth()
                 .onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Content }
                 .focusRequester(contentFocus)
-                .then(if (tab.reloading) Modifier.focusProperties { onEnter = { cancelFocusChange() } } else Modifier)
+                .then(if (reloading) Modifier.focusProperties { onEnter = { cancelFocusChange() } } else Modifier)
                 .focusGroup()
-                .alpha(if (tab.reloading) RELOADING_ALPHA else 1f),
+                .alpha(if (reloading) RELOADING_ALPHA else 1f),
         ) {
-            tabStates.SaveableStateProvider("${tab.kind}/${tab.load}") {
+            if (browse.selected) {
+                tabStates.SaveableStateProvider("browse/${browse.place.visit}/${browse.place.names}") {
+                    BrowseContent(browse.place, baseUrl, browseActions, trackActions, onItem, tabsFocus)
+                }
+            } else tabStates.SaveableStateProvider("${tab.kind}/${tab.load}") {
                 TabContent(tab, baseUrl, Paging(onLoadMore, onLoadBefore, onToTop), onItem, trackActions, tabsFocus, sortFocus) {
                     tabsFocus.tryRequestFocus()
                     onLoadMore()
@@ -267,7 +303,10 @@ fun LibraryScreen(
 @Composable
 private fun LibraryTabs(
     tab: LibraryTab,
+    browse: BrowseTab,
     onSelect: (LibraryKind) -> Unit,
+    onSelectBrowse: () -> Unit,
+    onOpenBrowse: () -> Unit,
     onOpen: (LibraryKind) -> Unit,
     onSort: (SortOrder) -> Unit,
     onSource: (String?) -> Unit,
@@ -293,18 +332,31 @@ private fun LibraryTabs(
             horizontalArrangement = Arrangement.spacedBy(tabGap),
         ) {
             tab.kinds.forEach { kind ->
+                val selected = kind == tab.kind && !browse.selected
                 CasaPill(
                     text = stringResource(kind.label),
-                    selected = kind == tab.kind,
+                    selected = selected,
                     onClick = { onOpen(kind) },
                     modifier = Modifier
                         .onFocusChanged { if (it.isFocused) onSelect(kind) }
-                        .shownWhenChosen(kind == tab.kind)
-                        .then(if (kind == tab.kind) Modifier.focusRequester(selectedFocus) else Modifier)
-                        .then(if (tab.likesNothing) Modifier.focusProperties { down = likedOnlyFocus } else Modifier),
+                        .shownWhenChosen(selected)
+                        .then(if (selected) Modifier.focusRequester(selectedFocus) else Modifier)
+                        .then(if (tab.likesNothing && !browse.selected) Modifier.focusProperties { down = likedOnlyFocus } else Modifier),
+                )
+            }
+            if (browse.offered) {
+                CasaPill(
+                    text = stringResource(R.string.library_tab_browse),
+                    selected = browse.selected,
+                    onClick = onOpenBrowse,
+                    modifier = Modifier
+                        .onFocusChanged { if (it.isFocused) onSelectBrowse() }
+                        .shownWhenChosen(browse.selected)
+                        .then(if (browse.selected) Modifier.focusRequester(selectedFocus) else Modifier),
                 )
             }
         }
+        if (browse.selected) return@TabsAndChips
         Row(
             modifier = Modifier.onFocusChanged { onChips(it.hasFocus) },
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
@@ -376,7 +428,7 @@ private fun TabContent(
 
 /* What the card grid and the track list share: focus memory by uri, focus on any item by its uri (the Retry at an end
    puts it back on the item beside it) and loading a page when an end comes near. */
-private class PagedItems(
+internal class PagedItems(
     val page: PagedList.State<MediaItem>,
     private val memory: FocusMemory,
     private val restoreKey: String,
@@ -449,7 +501,7 @@ private class PagedItems(
 }
 
 @Composable
-private fun rememberPagedItems(
+internal fun rememberPagedItems(
     page: PagedList.State<MediaItem>,
     openAt: Int,
     visibleKeys: () -> List<Any>,
@@ -494,10 +546,10 @@ private fun ReportTop(page: PagedList.State<MediaItem>, paging: Paging, whole: @
    ends before that half: what is liked can be one card, and nothing else leads to the chips of a middle tab. A track's row is as wide as the list
    and leads to the order, with the tabs at its left. Set by hand: while the content still scrolls the first row stands
    over the tabs, and a second quick Up would look past them. */
-private fun Modifier.leadsUp(to: FocusRequester?): Modifier = if (to != null) focusProperties { up = to } else this
+internal fun Modifier.leadsUp(to: FocusRequester?): Modifier = if (to != null) focusProperties { up = to } else this
 
 /* `up` is not asked of a group, which a track's row with its actions is. */
-private fun Modifier.groupLeadsUp(to: FocusRequester?): Modifier =
+internal fun Modifier.groupLeadsUp(to: FocusRequester?): Modifier =
     if (to != null) {
         focusProperties {
             onExit = {

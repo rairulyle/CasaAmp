@@ -78,6 +78,7 @@ import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.preloadArtwork
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AudioPathViewModel
+import com.skullpluggery.casaamp.ui.common.BrowseViewModel
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HeroViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
@@ -138,6 +139,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.barPress
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.item.ItemActions
 import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
+import com.skullpluggery.casaamp.ui.tv.library.BrowseActions
 import com.skullpluggery.casaamp.ui.tv.library.LibraryScreen
 import com.skullpluggery.casaamp.ui.tv.library.RowScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
@@ -671,11 +673,30 @@ private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Desti
 private fun LibraryRoute(playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
     val viewModel = koinViewModel<LibraryViewModel>()
     val tab by viewModel.tab.collectAsStateWithLifecycle()
+    val browser = koinViewModel<BrowseViewModel>()
+    val browse by browser.tab.collectAsStateWithLifecycle()
+    val browseActions = remember(browser, playback) {
+        BrowseActions(
+            select = browser::select,
+            open = browser::open,
+            up = browser::up,
+            loadMore = browser::loadMore,
+            playFolder = { playback.playMedia(listOf(it.uri), PlayOption.REPLACE) },
+        )
+    }
     LibraryScreen(
         tab = tab,
+        browse = browse,
+        browseActions = browseActions,
         baseUrl = rememberBaseUrl(),
-        onSelect = viewModel::select,
-        onOpen = viewModel::open,
+        onSelect = {
+            browser.leave()
+            viewModel.select(it)
+        },
+        onOpen = {
+            browser.leave()
+            viewModel.open(it)
+        },
         onLoadMore = viewModel::loadMore,
         onLoadBefore = viewModel::loadBefore,
         onSort = viewModel::sort,

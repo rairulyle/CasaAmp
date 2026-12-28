@@ -16,7 +16,7 @@ fun SettingsCategory.summary(values: SettingsValues, s: Strings): String = when 
         s.get(R.string.settings_summary_vinyl_player).takeIf { values.nowPlayingLook == NowPlayingLook.VINYL },
         s.get(R.string.settings_summary_effects_reduced).takeIf { values.reduceEffects },
     )
-    SettingsCategory.ThisDevice -> values.speakerName
+    SettingsCategory.ThisDevice -> if (values.useAsSpeaker) values.speakerName else s.get(R.string.settings_summary_speaker_off)
     SettingsCategory.Account -> detailsLine(values.displayName ?: values.session.username, values.session.server?.name)
     SettingsCategory.About -> s.get(R.string.settings_summary_version, values.appVersion)
 }

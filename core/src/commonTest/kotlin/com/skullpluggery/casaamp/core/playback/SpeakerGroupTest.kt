@@ -16,7 +16,7 @@ import com.skullpluggery.casaamp.core.playback.Membership.JOINING
 import com.skullpluggery.casaamp.core.playback.Membership.LEAVING
 import com.skullpluggery.casaamp.core.playback.Membership.OUT
 import com.skullpluggery.casaamp.core.players.PlayersRepository
-import com.skullpluggery.casaamp.core.prefs.AccountPreferences
+import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SignInResult
@@ -77,7 +77,7 @@ class SpeakerGroupTest {
         val repository = PlayersRepository(signedIn.client, signedIn.session, backgroundScope)
         val queues = QueuesRepository(signedIn.client, signedIn.session, clock, backgroundScope)
         val settings = MapSettings(*listOfNotNull("selected_player" to selected, ownId?.let { "own_player_id" to it }).toTypedArray())
-        return SelectedSpeaker(repository, queues, clock, signedIn.session, settings, AccountPreferences(settings), backgroundScope).also { runCurrent() }
+        return SelectedSpeaker(repository, queues, clock, signedIn.session, settings, Preferences(settings), backgroundScope).also { runCurrent() }
     }
 
     private suspend fun TestScope.update(player: Player) {

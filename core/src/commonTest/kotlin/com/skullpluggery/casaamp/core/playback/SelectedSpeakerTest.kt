@@ -16,6 +16,7 @@ import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.prefs.AccountPreferences
+import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -131,7 +132,7 @@ class SelectedSpeakerTest {
         }
         val players = PlayersRepository(signedIn.client, signedIn.session, backgroundScope)
         val queues = QueuesRepository(signedIn.client, signedIn.session, clock, backgroundScope)
-        val speaker = SelectedSpeaker(players, queues, clock, signedIn.session, settings, AccountPreferences(settings), backgroundScope)
+        val speaker = SelectedSpeaker(players, queues, clock, signedIn.session, settings, Preferences(settings), backgroundScope)
         runCurrent()
         return Stack(players, queues, clock, signedIn.session, speaker)
     }
@@ -212,7 +213,7 @@ class SelectedSpeakerTest {
         assertEquals("kitchen", stack.speaker.selectedId())
         assertEquals("kitchen", chosen(settings))
 
-        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, AccountPreferences(settings), backgroundScope)
+        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, Preferences(settings), backgroundScope)
         runCurrent()
         assertEquals("kitchen", again.selectedId())
     }
@@ -226,7 +227,7 @@ class SelectedSpeakerTest {
         stack.speaker.select("living"); runCurrent()
         assertEquals("living", chosen(settings))
         settings.putString("selected_player", "kitchen")
-        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, AccountPreferences(settings), backgroundScope)
+        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, Preferences(settings), backgroundScope)
         runCurrent()
         assertEquals("living", again.selectedId())
         assertFalse(settings.hasKey("selected_player"))
@@ -1476,16 +1477,72 @@ class SelectedSpeakerTest {
     @Test fun ownPlayerIdSurvivesANewInstance() = runTest {
         val stack = stack()
         assertNull(stack.speaker.ownPlayerId.value)
-        stack.speaker.setOwnPlayerId(OWN_ID)
+        stack.speaker.setOwnPlayerId(OWN_ID); runCurrent()
         assertEquals(OWN_ID, stack.speaker.ownPlayerId.value)
         assertEquals(OWN_ID, settings.getStringOrNull("own_player_id"))
 
-        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, AccountPreferences(settings), backgroundScope)
+        val again = SelectedSpeaker(stack.players, stack.queues, stack.clock, stack.session, settings, Preferences(settings), backgroundScope)
         assertEquals(OWN_ID, again.ownPlayerId.value)
 
-        again.setOwnPlayerId(null)
+        again.setOwnPlayerId(null); runCurrent()
         assertNull(again.ownPlayerId.value)
         assertNull(settings.getStringOrNull("own_player_id"))
+    }
+
+    @Test fun switchingThisDeviceOffStopsItSelectsAnotherSpeakerAndKeepsItsId() = runTest {
+        playersJson = players(Fixtures.KITCHEN, OWN_TV)
+        queuesJson = "[$OWN_QUEUE]"
+        val settings = ownSettings("selected_player" to OWN_ID)
+        val speaker = stack(settings).speaker
+        assertEquals(OWN_ID, speaker.selectedId())
+
+        speaker.setUseAsSpeaker(false); runCurrent()
+        assertEquals(listOf("player_queues/pause"), commands())
+        assertEquals("kitchen", speaker.selectedId())
+        assertEquals(listOf("kitchen"), speaker.speakers.value.map { it.playerId })
+        assertTrue(speaker.speakerRows.value.none { it.isOwn })
+        assertNull(speaker.ownPlayerId.value)
+        assertFalse(speaker.pauseOwn())
+        speaker.select(OWN_ID); runCurrent()
+        assertEquals("kitchen", speaker.selectedId())
+        assertEquals(OWN_ID, settings.getStringOrNull("own_player_id"))
+
+        val restarted = stack(settings).speaker
+        assertEquals("kitchen", restarted.selectedId())
+        assertFalse(restarted.waitingForOwn.value)
+
+        restarted.setUseAsSpeaker(true); runCurrent()
+        assertEquals(OWN_ID, restarted.ownPlayerId.value)
+        assertEquals(OWN_ID, restarted.selectedId())
+    }
+
+    @Test fun switchingThisDeviceOffKeepsAnotherChosenSpeakerAndSendsNothingWhileIdle() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        val settings = ownSettings("selected_player" to "kitchen")
+        val speaker = stack(settings).speaker
+        speaker.setUseAsSpeaker(false); runCurrent()
+        assertEquals(emptyList(), commands())
+        assertEquals("kitchen", speaker.selectedId())
+        assertEquals("kitchen", stack(settings).speaker.selectedId())
+    }
+
+    @Test fun aDeviceThatPlaysAlongLeavesItsGroupWhenSwitchedOff() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, OWN_TV.replace("\"synced_to\":null", "\"synced_to\":\"living\""))
+        val speaker = stack(ownSettings()).speaker
+        speaker.setUseAsSpeaker(false); runCurrent()
+        assertEquals(listOf("players/cmd/set_members"), commands())
+        val args = sentArgs("players/cmd/set_members").single()
+        assertEquals("living", args.string("target_player"))
+        assertEquals(listOf(OWN_ID), args.getValue("player_ids_to_remove").jsonArray.map { it.jsonPrimitive.content })
+    }
+
+    @Test fun thisDeviceGoesOffEvenWhenTheServerRefusesToStopIt() = runTest {
+        playersJson = players(Fixtures.KITCHEN, OWN_TV)
+        queuesJson = "[$OWN_QUEUE]"
+        server.on("player_queues/pause") { Reply.Fail(1, "no") }
+        val speaker = stack(ownSettings()).speaker
+        speaker.setUseAsSpeaker(false); runCurrent()
+        assertEquals("kitchen", speaker.selectedId())
     }
 
     @Test fun ownCommandsTargetTheOwnQueueWhileAnotherSpeakerIsSelected() = runTest {

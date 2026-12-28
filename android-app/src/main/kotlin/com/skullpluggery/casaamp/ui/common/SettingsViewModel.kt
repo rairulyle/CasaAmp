@@ -29,6 +29,7 @@ class SettingsViewModel(
     private val preferences: Preferences,
     val speakerName: StateFlow<String>,
     private val renameSpeaker: (String) -> Boolean,
+    private val switchSpeaker: (Boolean) -> Unit,
     serverSource: ServerSource,
     confirmServer: suspend (DiscoveredServer) -> Boolean,
 ) : ViewModel() {
@@ -74,6 +75,10 @@ class SettingsViewModel(
     val libraryLook: StateFlow<LibraryLook> = preferences.libraryLook
 
     fun setLibraryLook(look: LibraryLook) = preferences.setLibraryLook(look)
+
+    val useAsSpeaker: StateFlow<Boolean> = preferences.useAsSpeaker
+
+    fun setUseAsSpeaker(on: Boolean) = switchSpeaker(on)
 
     val matchOutput: StateFlow<Boolean> = preferences.matchOutput
 

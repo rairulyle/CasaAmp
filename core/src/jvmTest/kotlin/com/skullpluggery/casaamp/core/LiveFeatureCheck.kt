@@ -33,7 +33,7 @@ import com.skullpluggery.casaamp.core.model.onUnreadable
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.hasSleepTimer
 import com.skullpluggery.casaamp.core.players.PlayersRepository
-import com.skullpluggery.casaamp.core.prefs.AccountPreferences
+import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -438,7 +438,7 @@ class LiveFeatureCheck : LiveServerTest("casaamp-feature-check", ::readOnly) {
         val clock = ServerClock(client, session, scope) { System.currentTimeMillis() / 1000.0 }
         val repository = PlayersRepository(client, session, scope)
         val queues = QueuesRepository(client, session, clock, scope)
-        val speaker = SelectedSpeaker(repository, queues, clock, session, MapSettings(), AccountPreferences(MapSettings()), scope)
+        val speaker = SelectedSpeaker(repository, queues, clock, session, MapSettings(), Preferences(MapSettings()), scope)
         withTimeoutOrNull(30.seconds) { repository.loaded.first { it } } ?: return noReply(listOf(Label.PLAYERS))
         val all = repository.players.value
         val listed = withTimeoutOrNull(5.seconds) { speaker.speakers.first { it.isNotEmpty() } }.orEmpty().map { it.playerId }.toSet()

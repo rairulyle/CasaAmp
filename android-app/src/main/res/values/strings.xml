@@ -7,6 +7,7 @@
     <string name="server_picker_refresh">Look for servers again</string>
     <string name="server_picker_scanning">Looking for servers…</string>
     <string name="server_picker_none_found">No servers found on this network. Type the address instead.</string>
+    <string name="server_picker_not_encrypted">Not encrypted</string>
     <string name="server_picker_version">Music Assistant %1$s</string>
     <string name="connect_username">Username</string>
     <string name="connect_password">Password</string>

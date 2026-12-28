@@ -177,9 +177,10 @@ class QueuesRepository(
         when (event.event) {
             "queue_added", "queue_updated" -> put(decodeQueue(event.data) ?: return false)
             "queue_items_updated" -> {
-                val queue = decodeQueue(event.data) ?: return false
-                put(queue)
-                _itemsChanged.tryEmit(queue.queueId)
+                val queue = decodeQueue(event.data)
+                queue?.let(::put)
+                (queue?.queueId ?: event.objectId)?.let(_itemsChanged::tryEmit)
+                return queue != null
             }
             "queue_time_updated" -> {
                 // Until the clock is measured, the server's last elapsed time and stamp stay as a pair.

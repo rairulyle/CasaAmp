@@ -127,10 +127,10 @@ private fun eventName(event: PlayerEvent): String = when (event) {
     is PlayerEvent.Warning -> "Warning(${event.code::class.simpleName})"
 }
 
-private fun isPlaying(state: PlayerState): Boolean = when (state) {
-    is PlayerState.Connected -> state.audio.phase == AudioPhase.Playing
-    is PlayerState.Reconnecting -> state.audio.phase == AudioPhase.Playing
-    else -> false
+private fun phaseOf(state: PlayerState): AudioPhase = when (state) {
+    is PlayerState.Connected -> state.audio.phase
+    is PlayerState.Reconnecting -> state.audio.phase
+    else -> AudioPhase.Idle
 }
 
 class LocalSpeaker(
@@ -191,7 +191,10 @@ class LocalSpeaker(
         requestFor(out, canPlay24Bit = sdkInt >= HI_RES_MIN_SDK, matchOutput = match)
     }.distinctUntilChanged().onEach { log.i { "request ${it.codec} ${it.bitDepth} bit" } }
 
-    val isPlaying: StateFlow<Boolean> = player.state.map(::isPlaying).stateIn(scope, SharingStarted.Eagerly, false)
+    val isPlaying: StateFlow<Boolean> = player.state.map { phaseOf(it) == AudioPhase.Playing }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    /* Also while a seek or a skip fills the buffer again, when nothing plays yet. */
+    val isStreaming: StateFlow<Boolean> = player.state.map { phaseOf(it) != AudioPhase.Idle }.stateIn(scope, SharingStarted.Eagerly, false)
 
     private val _name = MutableStateFlow(name())
     val name: StateFlow<String> = _name.asStateFlow()

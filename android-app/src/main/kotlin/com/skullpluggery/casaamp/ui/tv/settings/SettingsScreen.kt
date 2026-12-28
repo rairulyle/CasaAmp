@@ -133,6 +133,8 @@ data class SettingsValues(
     val speakerDelayMs: Int,
     val autoSignIn: Boolean,
     val appVersion: String,
+    val speakerNameFixed: Boolean = false,
+    @StringRes val renameFailure: Int? = null,
 )
 
 class SettingsActions(
@@ -398,7 +400,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
             label = label,
             value = values.speakerName,
             help = stringResource(R.string.settings_speaker_name_help),
-            note = if (values.speakerCannotConnect) RowNote(stringResource(R.string.settings_speaker_cannot_connect), isError = true) else null,
+            note = speakerNameNote(values)?.let { (text, isError) -> RowNote(stringResource(text), isError) },
             refused = stringResource(R.string.settings_speaker_name_empty),
             onConfirm = actions.rename,
             field = { SpeakerNameField(it) },
@@ -418,6 +420,13 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.Licences -> opens(actions.openLicences)
         Setting.Diagnostics -> opens(actions.openDiagnostics)
     }
+}
+
+internal fun speakerNameNote(values: SettingsValues): Pair<Int, Boolean>? = when {
+    values.speakerCannotConnect -> R.string.settings_speaker_cannot_connect to true
+    values.renameFailure != null -> values.renameFailure to true
+    values.speakerNameFixed -> R.string.audio_fix_not_allowed to false
+    else -> null
 }
 
 /* What was said only fills the field: a rename stops the music, so a misheard name must not go through by itself. */

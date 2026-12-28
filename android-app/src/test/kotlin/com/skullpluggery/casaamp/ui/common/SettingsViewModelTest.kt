@@ -2,9 +2,13 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.lifecycle.viewModelScope
 import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.MaSocket
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
+import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.session.ChangeAddressError
@@ -15,6 +19,7 @@ import com.skullpluggery.casaamp.core.session.StoredAccounts
 import com.skullpluggery.casaamp.core.session.StoredSession
 import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -22,6 +27,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -64,6 +70,9 @@ class SettingsViewModelTest {
     private val preferences = Preferences(settings)
     private val switched = mutableListOf<Boolean>()
     private val speakerName = MutableStateFlow("Den")
+    private val ownNowPlaying = MutableStateFlow<NowPlaying?>(null)
+    private val heldNames = mutableListOf<String>()
+    private var heldNameFailure: Exception? = null
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -89,7 +98,13 @@ class SettingsViewModelTest {
             session,
             preferences,
             speakerName,
+            ownNowPlaying,
+            speakerNameFixed = flowOf(false),
             renameSpeaker = { name -> (name.isNotBlank()).also { if (it) speakerName.value = name } },
+            replaceHeldName = { name ->
+                heldNames += name
+                heldNameFailure?.let { throw it }
+            },
             switchSpeaker = { switched += it },
             serverSource = { found.asFlow() },
             confirmServer = { true },
@@ -149,10 +164,36 @@ class SettingsViewModelTest {
     @Test
     fun renamingGoesToTheSpeakerAndReportsWhetherItWasTaken() = runTest(dispatcher) {
         val viewModel = viewModel()
-        assertEquals(true, viewModel.rename("Study"))
+        assertEquals(true, viewModel.rename("Study")); runCurrent()
         assertEquals("Study", viewModel.speakerName.value)
         assertEquals(false, viewModel.rename(" "))
         assertEquals("Study", viewModel.speakerName.value)
+        runCurrent()
+        assertEquals(listOf("Study"), heldNames)
+        assertEquals(null, viewModel.renameFailure.value)
+    }
+
+    @Test
+    fun theSpeakersNameIsTheOneMusicAssistantShows() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        assertEquals("Den", viewModel.speakerName.value)
+        ownNowPlaying.value = previewNowPlaying.copy(speakerName = "Lounge"); runCurrent()
+        assertEquals("Lounge", viewModel.speakerName.value)
+        viewModel.rename("Study"); runCurrent()
+        assertEquals("Lounge", viewModel.speakerName.value)
+        ownNowPlaying.value = null; runCurrent()
+        assertEquals("Study", viewModel.speakerName.value)
+    }
+
+    @Test
+    fun aNameMusicAssistantDidNotTakeSaysSoUntilTheNextOne() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        heldNameFailure = NotConnectedException()
+        viewModel.rename("Study"); runCurrent()
+        assertEquals(R.string.playback_not_connected, viewModel.renameFailure.value)
+        heldNameFailure = MaException(errorCode = 22, details = null)
+        viewModel.rename("Attic"); runCurrent()
+        assertEquals(null, viewModel.renameFailure.value)
     }
 
     @Test

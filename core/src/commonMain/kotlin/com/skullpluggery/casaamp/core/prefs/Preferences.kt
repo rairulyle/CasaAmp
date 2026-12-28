@@ -15,7 +15,10 @@ private const val NOW_PLAYING_LOOK_KEY = "now_playing_look"
 private const val SPEAKER_DELAY_KEY = "speaker_delay_ms"
 
 private const val SPEAKER_DELAY_STEP_MS = 10
-private val speakerDelayRange = 0..500
+
+/* A stream reaches the speaker only 250 ms before it is due. Playing earlier spends that time, which opening the output
+   needs too, and what is then late is cut from the start of the music. */
+private val speakerDelayRange = 0..200
 
 private val Enum<*>.stored: String get() = name.lowercase()
 

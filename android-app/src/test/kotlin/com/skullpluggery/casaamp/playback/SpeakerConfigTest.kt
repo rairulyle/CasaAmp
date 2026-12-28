@@ -8,7 +8,6 @@ import io.music_assistant.sendspin.api.SampleRateRange
 import io.music_assistant.sendspin.api.WireVersion
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -28,10 +27,9 @@ class SpeakerConfigTest {
     private fun configOf(inputs: SpeakerInputs) = buildConfig(inputs, endpointFor(inputs, null), volume)
 
     @Test
-    fun flacOnlyAndNeverOpus() {
+    fun losslessAdvertisesFlacOnly() {
         val config = configOf(inputs)
         assertEquals(listOf(AudioCodec.FLAC), config.codecPreference)
-        assertFalse(AudioCodec.OPUS in config.codecPreference)
         assertEquals("Living Room TV", config.deviceName)
         assertEquals(10, config.bufferSeconds)
         assertEquals(0, config.userDelayMs)
@@ -64,8 +62,9 @@ class SpeakerConfigTest {
     }
 
     @Test
-    fun opusIsNeverAdvertised() {
-        listOf(inputs, inputs.copy(request = pcmOnly)).forEach { assertFalse(AudioCodec.OPUS in configOf(it).codecPreference) }
+    fun theSmallerFormatAdvertisesOpusWithoutFlac() {
+        val config = configOf(inputs.copy(request = SpeakerRequest(SpeakerCodec.OPUS, bitDepth = 16)))
+        assertEquals(listOf(AudioCodec.OPUS), config.codecPreference)
     }
 
     @Test

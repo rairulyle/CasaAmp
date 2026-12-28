@@ -19,7 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
@@ -108,13 +107,11 @@ fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier) {
 }
 
 /* How tall the hero's text block is on a screen whose content starts `top` below the screen's top: it ends where
-   Home's first shelf and Library's tabs begin, where the hero has faded out. It gives up the height of a `line` that
-   stands between the tabs and their list, so the list begins where it does without one. */
+   Home's first shelf and Library's tabs begin, where the hero has faded out. */
 @Composable
-fun heroTextHeight(top: Dp, line: Dp = 0.dp): Dp = heroTextHeight(LocalWindowLayout.current.heroBottom, top, line)
+fun heroTextHeight(top: Dp): Dp = heroTextHeight(LocalWindowLayout.current.heroBottom, top)
 
-internal fun heroTextHeight(heroBottom: Dp?, top: Dp, line: Dp = 0.dp): Dp =
-    heroBottom?.let { (it - top - line).coerceAtLeast(CasaSpace.large) } ?: ScrollRoom
+internal fun heroTextHeight(heroBottom: Dp?, top: Dp): Dp = heroBottom?.let { (it - top).coerceAtLeast(CasaSpace.large) } ?: ScrollRoom
 
 /* By touch no card has focus to follow. While nothing plays, whose artwork would show, the first item stands for the
    screen. */

@@ -128,7 +128,7 @@ private const val JUMP_FOCUS_FRAMES = 30
 private const val SKELETON_GRID_ROWS = 2
 private const val GENRE_TILE_ASPECT = 16f / 9f
 private const val RELOADING_ALPHA = 0.4f
-private val tabsHeight = 56.dp
+internal val tabsHeight = 56.dp
 private val tabGap = 3.dp
 private val iconChipSize = 40.dp
 private val iconChipIconSize = 20.dp
@@ -227,7 +227,7 @@ fun LibraryScreen(
     }
     val reloading = tab.reloading && !browse.selected
     val hero = LocalHero.current
-    val heroHeight = heroTextHeight(frame.barHeight, line = if (inFolder) browsePathHeight() else 0.dp)
+    val heroHeight = heroTextHeight(frame.barHeight)
     Column(
         modifier = Modifier
             .fillMaxSize()

@@ -107,8 +107,8 @@ class Glances(
 
     private suspend fun send(command: GlanceCommand) = when (command) {
         GlanceCommand.PREVIOUS -> speaker.previous()
-        GlanceCommand.PLAY -> speaker.resume()
-        GlanceCommand.PAUSE -> speaker.pause()
+        GlanceCommand.PLAY -> speaker.playSelected()
+        GlanceCommand.PAUSE -> speaker.pauseSelected()
         GlanceCommand.NEXT -> speaker.next()
     }
 }

@@ -248,9 +248,9 @@ class DevServerTest {
             rows.any { it.player.playerId == DevWorld.BEDROOM && it.canPlayPause && it.isPlaying == playing }
         }
         awaitBedroom(playing = false)
-        speaker.playPause(DevWorld.BEDROOM)
+        speaker.playPauseSpeaker(DevWorld.BEDROOM)
         awaitBedroom(playing = true)
-        speaker.playPause(DevWorld.BEDROOM)
+        speaker.playPauseSpeaker(DevWorld.BEDROOM)
         val rows = awaitBedroom(playing = false).associateBy { it.player.playerId }
         assertTrue(rows.getValue(DevWorld.LIVING_ROOM).isPlaying)
         assertFalse(rows.getValue(DevWorld.KITCHEN).canPlayPause)

@@ -23,6 +23,7 @@ import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.party.PartyRepository
+import com.skullpluggery.casaamp.core.playback.Glances
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.players.SpeakerSettings
@@ -81,6 +82,7 @@ import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingRequests
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
+import com.skullpluggery.casaamp.widget.PlaybackWidgets
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
@@ -261,6 +263,8 @@ val appModule = module {
             },
         )
     }
+    single { Glances(get(), get(), verify = { get<MaClient>().verify() }, scope = get()) }
+    single { PlaybackWidgets(androidContext(), get<Glances>().current, get()) }
     single { NowPlayingRequests() }
     single { ServerDiscovery(androidContext()) }
     single<ServerSource> { get<ServerDiscovery>() }

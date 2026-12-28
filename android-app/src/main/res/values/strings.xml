@@ -553,4 +553,5 @@
     <string name="tag_nothing_to_resume">Nothing to resume on %1$s</string>
     <string name="tag_speaker_missing">This tag\'s speaker isn\'t available.</string>
     <string name="tag_unreadable">CasaAmp can\'t read this tag.</string>
+    <string name="widget_description">What is playing, with buttons to control it</string>
 </resources>

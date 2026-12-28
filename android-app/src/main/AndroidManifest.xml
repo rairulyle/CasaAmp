@@ -23,6 +23,10 @@
         android:name="android.hardware.nfc"
         android:required="false" />
 
+    <uses-feature
+        android:name="android.software.app_widgets"
+        android:required="false" />
+
     <!-- Without these the app cannot see whether the device has a speech recogniser or a certificate chooser. -->
     <queries>
         <intent>
@@ -84,6 +88,16 @@
                 <data android:scheme="casaamp" android:host="tag" />
             </intent-filter>
         </activity>
+        <receiver
+            android:name=".widget.PlaybackWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/playback_widget" />
+        </receiver>
     </application>
 
 </manifest>

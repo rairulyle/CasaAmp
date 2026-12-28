@@ -26,6 +26,8 @@ import com.skullpluggery.casaamp.ui.common.ProviderIconFetcher
 import com.skullpluggery.casaamp.ui.common.ProviderIconKeyer
 import com.skullpluggery.casaamp.ui.common.forgetProviderIcons
 import com.skullpluggery.casaamp.ui.common.isAcceptableSvgIcon
+import com.skullpluggery.casaamp.widget.PlaybackWidgets
+import com.skullpluggery.casaamp.widget.hasHomeScreenWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
@@ -64,6 +66,7 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         accountEnds(session.state, session.accounts)
             .onEach { forgetProviderIcons(SingletonImageLoader.get(this)) }.launchIn(scope)
         selected.waitingForOwn.onEach { playbackLog("Selection").i { "default speaker waits for this device: $it" } }.launchIn(scope)
+        if (hasHomeScreenWidgets(this)) get<PlaybackWidgets>().start()
     }
 
     /* No service loader, so only the components added here load images: svg icons are drawn by their own fetcher. */

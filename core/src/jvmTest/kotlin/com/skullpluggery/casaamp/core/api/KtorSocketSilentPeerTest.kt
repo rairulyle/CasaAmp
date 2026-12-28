@@ -17,26 +17,27 @@ import kotlin.test.Test
 import kotlin.test.assertNull
 import kotlin.test.fail
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class KtorSocketSilentPeerTest {
     @Test
     fun engineLevelPingEndsIncomingWhenThePeerGoesSilent() {
-        val ending = collectAgainstSilentPeer(pingSeconds = 1, bound = 10.seconds)
-            ?: fail("The silent peer was not detected within 10 s with a 1 s ping")
+        val ending = collectAgainstSilentPeer(PING, bound = 10.seconds)
+            ?: fail("The silent peer was not detected within 10 s with a ping every $PING")
         println("Silent peer detected: $ending")
     }
 
     @Test
     fun withoutAPingASilentPeerGoesUnnoticed() {
-        assertNull(collectAgainstSilentPeer(pingSeconds = null, bound = 3.seconds))
+        assertNull(collectAgainstSilentPeer(ping = null, bound = PING * 5))
     }
 
-    private fun collectAgainstSilentPeer(pingSeconds: Long?, bound: Duration): String? {
+    private fun collectAgainstSilentPeer(ping: Duration?, bound: Duration): String? {
         val server = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
         thread(isDaemon = true) { runCatching { server.accept().use(::upgradeThenGoSilent) } }
         val http = HttpClient(OkHttp) {
-            pingSeconds?.let { engine { config { pingInterval(it, TimeUnit.SECONDS) } } }
+            ping?.let { engine { config { pingInterval(it.inWholeMilliseconds, TimeUnit.MILLISECONDS) } } }
             install(WebSockets)
         }
         try {
@@ -80,6 +81,7 @@ class KtorSocketSilentPeerTest {
     }
 
     private companion object {
+        val PING = 200.milliseconds
         const val WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
     }
 }

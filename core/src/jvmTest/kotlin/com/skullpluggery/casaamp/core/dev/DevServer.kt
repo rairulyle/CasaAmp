@@ -82,6 +82,8 @@ class DevServer(
     private val serverId: String = DEV_SERVER_ID,
     private val serverVersion: String = DEV_SERVER_VERSION,
     private val beforePlayback: (suspend (String) -> Unit)? = null,
+    private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
+    private val wait: suspend (Long) -> Unit = { delay(it) },
 ) {
     private val is210 = serverVersion.startsWith("2.10")
     private val tokenPrefix = TOKEN_PREFIX + tokenEpoch.let { if (it.isEmpty()) it else "$it-" }
@@ -98,7 +100,7 @@ class DevServer(
        the reply to the command that changed it. */
     private val changedPlayers = ThreadLocal<MutableSet<String>?>()
 
-    val world = DevWorld(bigQueue, bigLibrary, is210 = is210) { event ->
+    val world = DevWorld(bigQueue, bigLibrary, is210 = is210, now = now) { event ->
         val changed = changedPlayers.get()?.takeIf { event.optionalText("event") == "player_updated" }
         changed?.add(event.text("object_id"))
             ?: heldEvents.get()?.add(event) ?: broadcast(event)
@@ -404,7 +406,7 @@ class DevServer(
         val size = call.request.queryParameters["size"]?.let { it.toIntOrNull() ?: -1 } ?: 0
         if (size !in imageSizes) return call.respondText("Unsupported size $size", status = HttpStatusCode.BadRequest)
         if (id != GUEST_AVATAR_ID && !world.hasImage(id)) return call.respondText("Image not found", status = HttpStatusCode.NotFound)
-        if (musicDelayMillis > 0) delay(musicDelayMillis)
+        if (musicDelayMillis > 0) wait(musicDelayMillis)
         call.response.header("Cache-Control", "max-age=31536000")
         call.response.header("Access-Control-Allow-Origin", "*")
         call.respondBytes(coverPng(id, if (id == GUEST_AVATAR_ID) Cover.POSTER else world.cover(id), if (size == 0) ORIGINAL_IMAGE_SIZE else size), ContentType.Image.PNG)
@@ -468,7 +470,7 @@ class DevServer(
         val send = { replies.forEach { connection.outgoing.trySend(it.toString()) } }
         if (musicDelayMillis > 0 && (command.startsWith("music/") || command in statisticsCommands)) {
             background.launch {
-                delay(musicDelayMillis)
+                wait(musicDelayMillis)
                 send()
             }
         } else {
@@ -478,7 +480,7 @@ class DevServer(
             world.tellOfPlayers(changed)
         } else if (held.isNotEmpty() || changed.isNotEmpty()) {
             background.launch {
-                delay(eventDelayMillis)
+                wait(eventDelayMillis)
                 held.forEach(::broadcast)
                 world.tellOfPlayers(changed)
             }
@@ -534,7 +536,7 @@ class DevServer(
     private fun execute(connection: Connection, command: String, args: JsonObject): JsonElement? {
         if (command !in sessionCommands && command !in commands && command !in userCommands && command !in statisticsCommands || is210 && command in from211) throw DevError(12, "Invalid command: $command")
         return when (command) {
-            "time" -> JsonPrimitive(System.currentTimeMillis() / 1000.0)
+            "time" -> JsonPrimitive(now())
             "auth/login" -> login(args)
             "auth" -> authenticate(connection, args)
             else -> {

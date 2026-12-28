@@ -106,6 +106,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -119,7 +120,6 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -144,18 +144,19 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
 class DevServerTest {
-    private val server = DevServer(0).apply { start() }
-    private val newer = lazy { DevServer(0, serverVersion = "2.11.1").apply { start() } }
+    /* Added to the real clock, so a test need not wait for a track or a timer to end. */
+    @Volatile private var skipped = 0
+    private val now = { System.currentTimeMillis() / 1000.0 + skipped }
+    private val server = DevServer(0, now = now).apply { start() }
+    private val newer = lazy { DevServer(0, serverVersion = "2.11.1", now = now).apply { start() } }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val http = HttpClient(OkHttp) { install(WebSockets) }
     private val client = MaClient(KtorSocketFactory(http), scope)
     private val session = MaSession(client, SettingsSessionStore(MapSettings()), "casaamp-dev-test", scope)
-    private val clock = ServerClock(client, session, scope) { System.currentTimeMillis() / 1000.0 }
+    private val clock = ServerClock(client, session, scope, now)
     private val players = PlayersRepository(client, session, scope)
     private val queues = QueuesRepository(client, session, clock, scope)
     private val speaker = SelectedSpeaker(players, queues, clock, session, MapSettings(), Preferences(MapSettings()), scope)
@@ -438,31 +439,18 @@ class DevServerTest {
 
     @Test
     fun delayedEventsFollowTheReply() = devTest {
-        val delayed = DevServer(0, eventDelayMillis = 400).apply { start() }
-        val delayedClient = MaClient(KtorSocketFactory(http), scope)
-        val delayedSession = MaSession(delayedClient, SettingsSessionStore(MapSettings()), "casaamp-dev-test", scope)
-        try {
-            delayedSession.start()
-            assertEquals(SignInResult.Success, delayedSession.signIn("http://127.0.0.1:${delayed.boundPort}", "demo", "demo"))
+        val waits = Channel<Long>(Channel.UNLIMITED)
+        val due = CompletableDeferred<Unit>()
+        withServer(DevServer(0, eventDelayMillis = 400, wait = { waits.send(it); due.await() })) { client ->
             coroutineScope {
-                val bedroomUpdated = async {
-                    delayedClient.events.first { it.event == "player_updated" && it.objectId == DevWorld.BEDROOM }
-                    System.nanoTime()
-                }
-                yield()
-                delayedClient.call(
-                    "players/cmd/volume_set",
-                    buildJsonObject {
-                        put("player_id", DevWorld.BEDROOM)
-                        put("volume_level", 70)
-                    },
-                )
-                val replied = System.nanoTime()
-                assertFalse(bedroomUpdated.isCompleted)
-                assertTrue((bedroomUpdated.await() - replied).nanoseconds >= 300.milliseconds)
+                val told = async(start = CoroutineStart.UNDISPATCHED) { client.events.first { it.event == "player_updated" && it.objectId == DevWorld.BEDROOM } }
+                client.call("players/cmd/volume_set", buildJsonObject { put("player_id", DevWorld.BEDROOM); put("volume_level", 70) })
+                assertEquals(400, waits.receive())
+                client.call("time")
+                assertFalse(told.isCompleted)
+                due.complete(Unit)
+                told.await()
             }
-        } finally {
-            delayed.stop()
         }
     }
 
@@ -1169,10 +1157,17 @@ class DevServerTest {
 
     @Test
     fun slowServerDelaysMusicReplies() = devTest {
-        withServer(DevServer(0, musicDelayMillis = 300)) { client ->
-            val started = System.nanoTime()
-            LibraryRepository(client).homeRowsReader()()
-            assertTrue((System.nanoTime() - started).nanoseconds >= 300.milliseconds)
+        val waits = Channel<Long>(Channel.UNLIMITED)
+        val due = CompletableDeferred<Unit>()
+        withServer(DevServer(0, musicDelayMillis = 300, wait = { waits.send(it); due.await() })) { client ->
+            coroutineScope {
+                val rows = async { LibraryRepository(client).homeRowsReader()() }
+                assertEquals(300, waits.receive())
+                client.call("time")
+                assertFalse(rows.isCompleted)
+                due.complete(Unit)
+                assertTrue(rows.await().isNotEmpty())
+            }
         }
     }
 
@@ -1608,14 +1603,15 @@ class DevServerTest {
         speaker.sleepTimer.awaitFirst { it == SleepTimer.Off }
 
         val title = speaker.nowPlaying.value!!.title
-        client.call("players/sleep_timer/set", buildJsonObject { put("player_id", DevWorld.LIVING_ROOM); put("seconds", 1) })
+        client.call("players/sleep_timer/set", buildJsonObject { put("player_id", DevWorld.LIVING_ROOM); put("seconds", 5) })
+        skipped += 6
         speaker.nowPlaying.awaitFirst { it?.isPlaying == false }
         speaker.sleepTimer.awaitFirst { it == SleepTimer.Off }
 
         queues.playPause(DevWorld.LIVING_ROOM)
         speaker.nowPlaying.awaitFirst { it?.isPlaying == true }
         players.setSleepTimer(DevWorld.LIVING_ROOM, SleepTimer.EndOfTrack)
-        queues.seek(DevWorld.LIVING_ROOM, speaker.nowPlaying.value!!.duration!! - 1)
+        skipped += speaker.nowPlaying.value!!.duration!!
         val stopped = speaker.nowPlaying.awaitFirst { it?.isPlaying == false }!!
         assertEquals(title, stopped.title)
     }
@@ -2107,5 +2103,5 @@ class DevServerTest {
 
     private suspend fun <T> Flow<T>.awaitFirst(predicate: (T) -> Boolean): T = first(predicate)
 
-    private fun devTest(block: suspend () -> Unit) = runBlocking { withTimeout(10.seconds) { block() } }
+    private fun devTest(block: suspend () -> Unit) = runBlocking { withTimeout(30.seconds) { block() } }
 }

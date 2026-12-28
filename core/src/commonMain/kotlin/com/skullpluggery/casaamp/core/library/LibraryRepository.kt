@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.api.ConnectionState
 import com.skullpluggery.casaamp.core.api.INVALID_DATA
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -366,9 +367,12 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         if (provider == LIBRARY) ArtistReleases(ownAlbums, listings) else ArtistReleases(library?.await().orEmpty(), mapOf(provider to ownAlbums) + listings)
     }
 
+    /* A lost connection still fails the page, so that it loads again on the next one. */
     private suspend fun optional(listing: suspend () -> List<MediaItem>): List<MediaItem> = try {
         listing()
     } catch (_: MaException) {
+        emptyList()
+    } catch (_: NoReplyException) {
         emptyList()
     }
 

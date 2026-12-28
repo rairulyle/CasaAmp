@@ -269,6 +269,8 @@ A reverse proxy that does not pass `/sendspin` (only if you reach Music Assistan
 1. Play a track with synced lyrics and open now playing (with the look Cover, then Vinyl). Watch a few line changes. Expected: each new line takes the center without a stutter in the turning record (Vinyl) or the progress bar.
 2. Play a track with plain (unsynced) lyrics that are longer than the screen. Expected: the text moves up in steps of a line as the track plays, and the screen stays smooth between steps.
 3. With the controls hidden, press OK. Expected: the play button is a full circle at once, while the controls fade in and after, and stays one until you move away from it.
+4. With synced lyrics and the controls shown, go to the side buttons and press Left (in Vinyl from the first button, the speaker). Expected: the lyrics show in full, in Vinyl in place of the side buttons. Up and Down move through the lines, OK goes to the line in the song. After 5 seconds without a key, or with Back, the lyrics follow the song again.
+5. In the lyrics press Right. Expected: focus is on the first of the two buttons of "Lyrics timing", at the top right. OK on them moves the lyrics by half a second, up to 10 seconds each way, and the text tells by how much. Play another track and come back: the timing is kept, and nothing of it shows until the lyrics are used.
 
 ## 27. Sound: what this TV asks for and plays
 

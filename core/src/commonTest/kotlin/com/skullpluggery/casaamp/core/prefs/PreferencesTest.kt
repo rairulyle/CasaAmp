@@ -142,14 +142,14 @@ class PreferencesTest {
         assertEquals(110, Preferences(settings).speakerDelayMs.value)
     }
 
-    @Test fun theSpeakerDelayStaysBetweenNoneAndHalfASecond() {
+    @Test fun theSpeakerDelayStaysWithinWhatTheStartOfAStreamCanSpare() {
         val preferences = Preferences(settings)
         preferences.stepSpeakerDelay(up = false)
         assertEquals(0, preferences.speakerDelayMs.value)
         repeat(60) { preferences.stepSpeakerDelay(up = true) }
-        assertEquals(500, preferences.speakerDelayMs.value)
+        assertEquals(200, preferences.speakerDelayMs.value)
         settings.putInt("speaker_delay_ms", 9_000)
-        assertEquals(500, Preferences(settings).speakerDelayMs.value)
+        assertEquals(200, Preferences(settings).speakerDelayMs.value)
         settings.putInt("speaker_delay_ms", -40)
         assertEquals(0, Preferences(settings).speakerDelayMs.value)
     }

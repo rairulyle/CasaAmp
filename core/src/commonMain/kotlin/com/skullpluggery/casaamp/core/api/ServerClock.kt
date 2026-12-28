@@ -9,6 +9,10 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration.Companion.minutes
+
+private const val SAMPLES = 5
+private val measureEvery = 5.minutes
 
 class ServerClock(
     private val client: MaClient,
@@ -29,23 +33,39 @@ class ServerClock(
 
     fun now(): Double = monotonicNow() + offset
 
+    /* Either clock can be set anew or drift while a connection stands for days. */
     private suspend fun measure() {
         var attempt = 0
         while (true) {
-            val sent = monotonicNow()
-            val serverTime = try {
-                (client.call("time") as? JsonPrimitive)?.doubleOrNull
-            } catch (_: MaException) {
-                null
-            } catch (_: NotConnectedException) {
-                null
+            val best = samples().minByOrNull { it.roundTrip }
+            if (best != null) {
+                adopt(best)
+                attempt = 0
             }
-            if (serverTime != null) {
-                offset = serverTime - (sent + monotonicNow()) / 2
-                measured = true
-                return
-            }
-            delay(reconnectDelay(attempt++))
+            delay(if (best != null) measureEvery else reconnectDelay(attempt++))
         }
+    }
+
+    private class Sample(val offset: Double, val roundTrip: Double)
+
+    private suspend fun samples(): List<Sample> = buildList {
+        repeat(SAMPLES) {
+            val sample = sample() ?: return@buildList
+            if (!measured) adopt(sample)
+            add(sample)
+        }
+    }
+
+    private fun adopt(sample: Sample) {
+        offset = sample.offset
+        measured = true
+    }
+
+    /* The reply is taken to be as long on its way as the question, so the quickest round trip is the least wrong. */
+    private suspend fun sample(): Sample? {
+        val sent = monotonicNow()
+        val serverTime = attempt { client.call("time") as? JsonPrimitive }?.doubleOrNull ?: return null
+        val received = monotonicNow()
+        return Sample(serverTime - (sent + received) / 2, received - sent)
     }
 }

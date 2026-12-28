@@ -37,7 +37,7 @@ import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
 
 /* The server allows itself 60 s to look up what to play, then 5 s for the speaker to start. */
-private val startTimeout = 75.seconds
+internal val playbackStartTimeout = 75.seconds
 
 class QueuesRepository(
     private val client: MaClient,
@@ -140,7 +140,7 @@ class QueuesRepository(
                 put("source_queue_id", sourceQueueId)
                 put("target_queue_id", targetQueueId)
             },
-            timeout = startTimeout,
+            timeout = playbackStartTimeout,
         )
     }
 
@@ -161,7 +161,7 @@ class QueuesRepository(
     }
 
     private suspend fun start(name: String, queueId: String, extra: JsonObjectBuilder.() -> Unit = {}) {
-        client.call("player_queues/$name", queueArgs(queueId, extra), timeout = startTimeout)
+        client.call("player_queues/$name", queueArgs(queueId, extra), timeout = playbackStartTimeout)
     }
 
     private suspend fun follow(connection: Int) = client.followSnapshot(

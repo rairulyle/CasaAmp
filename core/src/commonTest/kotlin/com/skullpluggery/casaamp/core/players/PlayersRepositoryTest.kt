@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.Fixtures
 import com.skullpluggery.casaamp.core.SignedIn
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.server.ServerAddress
@@ -12,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -350,5 +352,19 @@ class PlayersRepositoryTest {
         assertEquals(listOf("volume_mute", "play_pause"), sent.map { it.first })
         assertEquals(false, sent[0].second!!["muted"]!!.jsonPrimitive.content.toBooleanStrict())
         assertEquals("living", sent[1].second!!["player_id"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun startingPlaybackIsWaitedForAsLongAsWithAQueue() = runTest {
+        listOf("play", "play_pause", "pause", "volume_mute").forEach { server.on("players/cmd/$it") { Reply.Silent } }
+        val (repository) = ready()
+        suspend fun waited(command: suspend PlayersRepository.() -> Unit): Long {
+            val before = currentTime
+            assertFailsWith<NoReplyException> { repository.command() }
+            return currentTime - before
+        }
+        assertEquals(75_000, waited { play("living") })
+        assertEquals(75_000, waited { playPause("living") })
+        assertEquals(30_000, waited { pause("living") })
+        assertEquals(30_000, waited { setMuted("living", true) })
     }
 }

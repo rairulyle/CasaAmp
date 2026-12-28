@@ -17,6 +17,7 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.session.isAtLeast
+import com.skullpluggery.casaamp.core.tags.TapSpeaker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -356,9 +357,25 @@ class SelectedSpeaker(
     suspend fun playPause(playerId: String) {
         val source = sourceOf(playerId)?.takeIf { it.player.available } ?: return
         if (source.isPlaying) return players.pause(playerId)
-        asked(source.player)
+        resume(playerId)
+    }
+
+    suspend fun resume(playerId: String) {
+        asked(player(playerId))
         players.play(playerId)
     }
+
+    /** Null while the speaker is not here to play. */
+    fun tapSpeaker(playerId: String): TapSpeaker? =
+        sourceOf(playerId)?.takeIf { source -> source.player.available && speakers.value.any { it.playerId == playerId } }?.let {
+            TapSpeaker(
+                id = playerId,
+                leaderId = it.leader.playerId,
+                isPlaying = it.isPlaying,
+                playsQueue = it.transportQueue != null,
+                holdsMusic = it.title.isNotBlank() || (it.activeQueue?.itemCount ?: 0) > 0,
+            )
+        }
 
     suspend fun next() {
         selectedSource()?.let { transport.next(it) }
@@ -425,8 +442,9 @@ class SelectedSpeaker(
         }
     }
 
-    suspend fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, shuffled: Boolean = false): Boolean {
-        val chosen = selected.value ?: return false
+    /** On the selected speaker, or on the one with the id `on`. */
+    suspend fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, shuffled: Boolean = false, on: String? = null): Boolean {
+        val chosen = (if (on == null) selected.value else player(on)) ?: return false
         val all = players.players.value
         val player = all.firstOrNull { it.playerId == chosen.playerId } ?: chosen
         if (!player.available) return false

@@ -361,7 +361,7 @@ class LocalSpeaker(
             PlayerEvent.FocusRegained -> if (pausedForFocus) {
                 focusPauseRetries?.cancel()
                 pausedForFocus = false
-                log.i { "resuming this TV: focus regained" }
+                log.i { "resuming this device: focus regained" }
                 resume()
             }
             is PlayerEvent.PlaybackStopped -> {
@@ -406,11 +406,11 @@ class LocalSpeaker(
     private suspend fun restart() {
         resuming?.cancelAndJoin()
         val before = ownState.value
-        log.i { "restarting this TV's stream: decoder failed" }
+        log.i { "restarting this device's stream: decoder failed" }
         if (!pause()) return say(StopReason.DecoderFailed.notPaused)
         val seen = withTimeoutOrNull(pauseSeenWait) { ownState.first { it == null || !it.playing || it.itemKey != before?.itemKey } }
         if (!shouldResume(before, ownState.value, pauseSeen = seen != null)) {
-            log.i { "not resuming this TV: its playback changed during the restart" }
+            log.i { "not resuming this device: its playback changed during the restart" }
             return
         }
         resume(onFailure = { say(StopReason.DecoderFailed.paused) })
@@ -438,7 +438,7 @@ class LocalSpeaker(
     }
 
     private suspend fun pauseFor(rule: String): Boolean {
-        log.i { "pausing this TV: $rule" }
+        log.i { "pausing this device: $rule" }
         return pause()
     }
 

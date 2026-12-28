@@ -15,6 +15,7 @@ import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.accountEnds
+import com.skullpluggery.casaamp.core.tls.ServerTls
 import com.skullpluggery.casaamp.di.appModule
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.plus
+import okhttp3.OkHttpClient
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -68,7 +70,7 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .serviceLoaderEnabled(false)
         .components {
-            add(OkHttpNetworkFetcherFactory())
+            add(OkHttpNetworkFetcherFactory({ get<ServerTls>().installOn(OkHttpClient.Builder()).build() }))
             add(ProviderIconKeyer())
             add(ProviderIconFetcher.Factory({ get<ProvidersRepository>() }) { isAcceptableSvgIcon(it, Xml.newPullParser()) })
         }

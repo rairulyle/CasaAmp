@@ -40,8 +40,10 @@ import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.core.statistics.StatisticsRepository
+import com.skullpluggery.casaamp.core.tls.ServerTls
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
+import com.skullpluggery.casaamp.signin.AndroidClientKeys
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.signin.DeviceSignInServer
 import com.skullpluggery.casaamp.signin.DeviceSignInTexts
@@ -133,9 +135,10 @@ private fun zoneName(): String = TimeZone.getDefault().id.takeIf { it in TimeZon
 val appModule = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single {
+        val tls = get<ServerTls>()
         HttpClient(OkHttp) {
             // The ping is what notices a silent network drop, such as the TV sleeping; OkHttp ignores the plugin's ping setting.
-            engine { config { pingInterval(15, TimeUnit.SECONDS) } }
+            engine { config { tls.installOn(this).pingInterval(15, TimeUnit.SECONDS) } }
             install(WebSockets)
         }
     }
@@ -179,7 +182,10 @@ val appModule = module {
         )
     }
     // The audio link has its own liveness check; an engine ping drops it while a stream-start burst delays the pong.
-    single(sendspinHttp) { HttpClient(OkHttp) }
+    single(sendspinHttp) {
+        val tls = get<ServerTls>()
+        HttpClient(OkHttp) { engine { config { tls.installOn(this) } } }
+    }
     single<Settings>(speakerSettings) { SharedPreferencesSettings(androidContext().getSharedPreferences("speaker", Context.MODE_PRIVATE)) }
     single { GainVolumeControl(get(speakerSettings)) }
     single { QualityProbe(AndroidDecoderFactory()) }
@@ -255,7 +261,10 @@ val appModule = module {
     }
     single { ServerDiscovery(androidContext()) }
     single<ServerSource> { get<ServerDiscovery>() }
-    single(discoveryHttp) { discoveryHttpClient(OkHttp) }
+    single(discoveryHttp) {
+        val tls = get<ServerTls>()
+        discoveryHttpClient(OkHttp) { config { tls.installOn(this) } }
+    }
     viewModel {
         val http = get<HttpClient>(discoveryHttp)
         val context = androidContext()
@@ -332,4 +341,6 @@ val appModule = module {
             log = get<LogRing>().lines,
         )
     }
+    /* The session is looked up only when a connection is made: it needs the clients that need this. */
+    single { ServerTls(AndroidClientKeys(androidContext())) { endpoint -> get<MaSession>().certificateFor(endpoint) } }
 }

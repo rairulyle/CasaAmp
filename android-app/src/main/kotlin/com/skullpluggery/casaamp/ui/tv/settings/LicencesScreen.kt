@@ -119,7 +119,7 @@ internal fun ReadingPage(title: String, spacing: Dp, action: (@Composable (Modif
     val scope = rememberCoroutineScope()
     val motion = LocalEffects.current.motion
     ReportScroll(listState)
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.control)) {
         FlowRow(
             modifier = Modifier.padding(top = ScrollRoom, bottom = CasaSpace.medium),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),

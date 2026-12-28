@@ -116,6 +116,9 @@ internal fun mappingsOf(track: Track): List<Mapping> = when (pathCaseOf(track)) 
     )
 }
 
+/* The library lists files for it and Spotify streams it, as when the server could not open the file. */
+internal const val STREAMED_FROM_SPOTIFY = "sp-track-58-2"
+
 /* What the settings of a queue and its speakers leave of a track's processing, or add to it. */
 internal class Processing(
     val normalisation: Boolean = true,
@@ -146,6 +149,10 @@ private fun losslessRating(format: Format) = if (format.bitDepth > 16 || format.
 private fun pcmOf(format: Format) = Format("s${format.bitDepth}le", format.sampleRate, format.bitDepth)
 
 internal fun streamOf(media: Playable): DevStream {
+    if ((media as? Track)?.spotifyId == STREAMED_FROM_SPOTIFY) {
+        val flac = Format("flac", 44_100, 24)
+        return DevStream(SPOTIFY, flac, Chain("hi_res", pcmOf(flac), flac, "hi_res", true))
+    }
     val listed = (media as? Track)?.let(::mappingsOf)?.last()
     val own = listed?.format?.takeUnless { it == UNKNOWN_FORMAT } ?: media.format
     val provider = listed?.instance ?: RADIO

@@ -6,7 +6,6 @@ import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
-import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.accountEnds
 import com.skullpluggery.casaamp.core.session.baseUrl
@@ -19,14 +18,13 @@ class HeroViewModel(
     library: LibraryRepository,
     session: MaSession,
     speaker: SelectedSpeaker,
-    providers: ProvidersRepository,
     itemQualities: ItemQualities,
 ) : ViewModel() {
     val focused = FocusedItem(
         scope = viewModelScope,
         artUrl = { image, size -> artworkUrl(session.state.value.baseUrl, image, size) },
         firstTrackArt = { playlist -> playlistArtOf(library.firstPlaylistTracks(playlist.itemId, playlist.provider)) },
-        quality = { item -> heroQualityOf(item, providers.names.value) },
+        quality = itemQualities::now,
         betterQuality = itemQualities::of,
     )
 

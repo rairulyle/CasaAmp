@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
 import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathVerdict
+import com.skullpluggery.casaamp.core.audio.PlayingAudio
 import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.model.AudioFidelity
@@ -18,8 +19,10 @@ import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.playback.PlayingStream
 import com.skullpluggery.casaamp.core.providers.ProviderNames
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -53,13 +56,18 @@ class AudioPathViewModelTest {
 
     @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun tearDown() = Dispatchers.resetMain()
+    @AfterTest fun tearDown() {
+        scope.cancel()
+        Dispatchers.resetMain()
+    }
 
     private val players = MutableStateFlow(listOf(Player("tv", name = "Den")))
     private val scopes = MutableStateFlow<Set<String>?>(null)
     private val matchOutput = MutableStateFlow(true)
 
-    private fun viewModel() = AudioPathViewModel(stream, own, stage, names, players, scopes, matchOutput)
+    private val scope = CoroutineScope(UnconfinedTestDispatcher())
+
+    private fun viewModel() = AudioPathViewModel(PlayingAudio(stream, own, stage, names, players, scope).now, players, scopes, matchOutput)
 
     @Test fun anotherSpeakerGetsTheServersPathAndTier() = runTest {
         val model = viewModel()

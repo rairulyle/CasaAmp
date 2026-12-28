@@ -12,6 +12,7 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.audio.PathFixes
+import com.skullpluggery.casaamp.core.audio.PlayingAudio
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.library.LibraryRepository
@@ -78,6 +79,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
@@ -143,7 +145,13 @@ val appModule = module {
     single { SearchRequests() }
     single { StatisticsRepository(get(), get(), timeZone = ::zoneName) }
     single { ProvidersRepository(get(), get(), get()) }
-    single { ItemQualities(get(), get(), get<ProvidersRepository>().names) }
+    single {
+        val selected = get<SelectedSpeaker>()
+        PlayingAudio(selected.playingStream, selected.isOwnSelected, get<LocalSpeaker>().stage, get<ProvidersRepository>().names, get<PlayersRepository>().players, get())
+    }
+    single {
+        ItemQualities(get(), get(), get<ProvidersRepository>().names, get<PlayingAudio>().now, get<SelectedSpeaker>().queueList.mapNotNull { it?.items }, get())
+    }
     single { LyricsRepository(get(), baseUrl = { get<MaSession>().state.value.baseUrl }) }
     single { Preferences(SharedPreferencesSettings(androidContext().getSharedPreferences("preferences", Context.MODE_PRIVATE))) }
     single {
@@ -247,7 +255,7 @@ val appModule = module {
     viewModelOf(::PlaybackViewModel)
     viewModelOf(::HeroViewModel)
     viewModelOf(::AccountsViewModel)
-    viewModel { AudioPathViewModel(get<SelectedSpeaker>(), get<LocalSpeaker>(), get<ProvidersRepository>(), get<PlayersRepository>(), get<PathFixes>(), get<Preferences>()) }
+    viewModel { AudioPathViewModel(get<PlayingAudio>().now, get<PlayersRepository>().players, get<PathFixes>().scopes, get<Preferences>().matchOutput) }
     viewModel {
         LyricsViewModel(
             nowPlaying = get<SelectedSpeaker>().nowPlaying,

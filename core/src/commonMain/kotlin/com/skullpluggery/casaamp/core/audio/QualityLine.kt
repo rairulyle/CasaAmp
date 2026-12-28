@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.audio
 import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.providers.ProviderNames
@@ -14,6 +15,8 @@ private const val KBPS_PER_POINT = 100.0
 private const val HZ_PER_KHZ = 1000
 private val favouredLossyContainers = setOf("aac", "ogg")
 private val fileDomains = setOf("filesystem_local", "filesystem_smb", "filesystem_nfs")
+
+val MediaItem.hasFormat: Boolean get() = mediaType == MediaType.ALBUM || mediaType == MediaType.TRACK
 
 data class QualityLine(val tier: QualityTier?, val format: FormatParts, val source: ProviderSource?)
 
@@ -80,7 +83,7 @@ internal val MediaItem.listsEveryFormat: Boolean
 /* The server often lists no format for an album at a source whose tracks have one. The lowest of the tracks speaks for
    them, so it never promises more than every track with a known format gives, and wins over the album's own format
    when better. On a tie the tracks name the source, as they know every source's format. */
-fun albumQualityOf(album: MediaItem, tracks: List<MediaItem>, providers: ProviderNames): QualityLine? {
+internal fun albumQualityOf(album: MediaItem, tracks: List<MediaItem>, providers: ProviderNames): QualityLine? {
     val listed = listedQualityOf(album, providers)
     if (album.listsEveryFormat) return listed
     val fromTracks = tracks.mapNotNull { listedQualityOf(it, providers) }.minWithOrNull(lowestQualityFirst)

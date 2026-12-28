@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -83,6 +84,7 @@ fun SideButtons(
     like: PlayingLike?,
     speakerFocus: FocusRequester,
     queueFocus: FocusRequester,
+    lyricsFocus: FocusRequester?,
     onOpenSpeakers: () -> Unit,
     onToggleLike: (PlayingLike) -> Unit,
     playlists: PlaylistChoice,
@@ -97,7 +99,9 @@ fun SideButtons(
     val shown = remember(labels) { LabelPlace(labels, focusedLabel) }
     val timerLabel = sleepTimer?.let { labelOf(it) }
     val timerRuns = sleepTimer != null && sleepTimer != SleepTimer.Off
-    Arranged(labels, line = focusedLabel.value ?: detailsLine(speakerName, timerLabel.takeIf { timerRuns }), named = focusedLabel.value != null, modifier = modifier) {
+    val towardLyrics = lyricsFocus?.let { Modifier.focusProperties { left = it } } ?: Modifier
+    val inRow = labels == SideLabels.AboveRow
+    Arranged(labels, line = focusedLabel.value ?: detailsLine(speakerName, timerLabel.takeIf { timerRuns }), named = focusedLabel.value != null, modifier = if (inRow) modifier else modifier.then(towardLyrics)) {
         SideButton(
             icon = Icons.Rounded.Speaker,
             label = speakerName,
@@ -105,7 +109,7 @@ fun SideButtons(
             alwaysLabelled = true,
             dimmed = !speakerAvailable,
             onClick = onOpenSpeakers,
-            modifier = Modifier.focusRequester(speakerFocus),
+            modifier = Modifier.focusRequester(speakerFocus).then(if (inRow) towardLyrics else Modifier),
         )
         if (timerLabel != null) {
             SideButton(

@@ -1,7 +1,10 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
+import androidx.compose.ui.input.key.Key
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /* Five one-line slots of 40 px with 10 px between them: tops 0, 50, 100, 150, 200; the last ends at 240. */
@@ -111,6 +114,36 @@ class LyricsLayoutTest {
         assertEquals(1f, trackFraction(position = 130.0, duration = 120))
         assertEquals(0f, trackFraction(position = 30.0, duration = null))
         assertEquals(0f, trackFraction(position = 30.0, duration = 0))
+    }
+
+    @Test
+    fun aRemoteMovesThroughTheLinesAndSeeksOnlyWhereSeekingIsPossible() {
+        assertEquals(LyricsKey.PreviousLine, lyricsKeyOf(Key.DirectionUp, canSeek = true))
+        assertEquals(LyricsKey.NextLine, lyricsKeyOf(Key.DirectionDown, canSeek = true))
+        listOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter).forEach { assertEquals(LyricsKey.Seek, lyricsKeyOf(it, canSeek = true)) }
+        listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionCenter).forEach { assertNull(lyricsKeyOf(it, canSeek = false)) }
+    }
+
+    @Test
+    fun theHighlightStaysWithinTheLines() {
+        assertEquals(3, movedLine(from = 4, by = -1, count = 6))
+        assertEquals(0, movedLine(from = 0, by = -1, count = 6))
+        assertEquals(5, movedLine(from = 5, by = 1, count = 6))
+        assertEquals(0, movedLine(from = NO_LINE, by = 1, count = 6))
+        assertEquals(0, movedLine(from = NO_LINE, by = -1, count = 6))
+    }
+
+    @Test
+    fun focusedLyricsShowInFullWhereverTheyStand() =
+        LyricsArrangement.entries.forEach { assertEquals(1f, lyricsAlpha(it, controlsShown = true, focused = true)) }
+
+    @Test
+    fun sideButtonsMakeWayForFocusedLyricsOnlyInTheSamePlace() {
+        assertFalse(sideButtonsShow(LyricsArrangement.UnderControls, controlsShown = true, lyricsFocused = true))
+        assertTrue(sideButtonsShow(LyricsArrangement.UnderControls, controlsShown = true, lyricsFocused = false))
+        assertTrue(sideButtonsShow(LyricsArrangement.BesideControls, controlsShown = true, lyricsFocused = true))
+        assertTrue(sideButtonsShow(LyricsArrangement.AboveControls, controlsShown = true, lyricsFocused = true))
+        LyricsArrangement.entries.forEach { assertFalse(sideButtonsShow(it, controlsShown = false, lyricsFocused = false)) }
     }
 
     @Test

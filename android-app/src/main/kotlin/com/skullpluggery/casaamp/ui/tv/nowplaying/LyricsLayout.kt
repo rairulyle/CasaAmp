@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
+import androidx.compose.ui.input.key.Key
 import kotlin.math.abs
 
 internal const val NO_LINE = -1
@@ -74,9 +75,24 @@ internal fun plainTarget(slots: Slots, progress: Float, viewTop: Int, viewBottom
 }
 
 /* How strongly the lyrics show. While the controls show, lyrics under them (vinyl) make way and lyrics beside them
-   (cover) stay where they are, dimmed. */
-internal fun lyricsAlpha(arrangement: LyricsArrangement, controlsShown: Boolean): Float =
-    if (controlsShown) arrangement.alphaWithControls else 1f
+   (cover) stay where they are, dimmed. With focus they show in full. */
+internal fun lyricsAlpha(arrangement: LyricsArrangement, controlsShown: Boolean, focused: Boolean = false): Float =
+    if (controlsShown && !focused) arrangement.alphaWithControls else 1f
+
+internal fun sideButtonsShow(arrangement: LyricsArrangement, controlsShown: Boolean, lyricsFocused: Boolean): Boolean =
+    controlsShown && !(lyricsFocused && arrangement == LyricsArrangement.UnderControls)
+
+internal enum class LyricsKey { PreviousLine, NextLine, Seek }
+
+/* What a key does while the lines have focus; null leaves it to the focus search. */
+internal fun lyricsKeyOf(key: Key, canSeek: Boolean): LyricsKey? = when (key) {
+    Key.DirectionUp -> LyricsKey.PreviousLine.takeIf { canSeek }
+    Key.DirectionDown -> LyricsKey.NextLine.takeIf { canSeek }
+    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> LyricsKey.Seek.takeIf { canSeek }
+    else -> null
+}
+
+internal fun movedLine(from: Int, by: Int, count: Int): Int = (from + by).coerceIn(0, count - 1)
 
 internal fun trackFraction(position: Double, duration: Int?): Float =
     if (duration == null || duration <= 0) 0f else (position / duration).toFloat().coerceIn(0f, 1f)

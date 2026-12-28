@@ -140,7 +140,7 @@ class LibraryViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, selected().tab(selectedKind.value, PagedList.State(), emptyList(), emptyList(), selectedKind.value.sorts.optionsOn(null), kinds.value))
 
     init {
-        open(selectedKind.value)
+        loadFirstPage()
         viewModelScope.launch { readKinds() }
         viewModelScope.launch {
             sessionState.newConnections().collect {
@@ -169,6 +169,7 @@ class LibraryViewModel(
         pendingLoad?.cancel()
         pendingLoad = viewModelScope.launch {
             delay(TAB_REST_MILLIS)
+            storeKind(kind)
             loadFirstPage()
         }
     }
@@ -176,7 +177,13 @@ class LibraryViewModel(
     fun open(kind: LibraryKind) {
         selectedKind.value = kind
         pendingLoad?.cancel()
+        storeKind(kind)
         loadFirstPage()
+    }
+
+    /* For the tab beside these: one that focus only passed through on the way there is not the last one. */
+    fun leave() {
+        pendingLoad?.cancel()
     }
 
     /* A new list, so a page still on its way for the order before never lands in it. */
@@ -241,7 +248,6 @@ class LibraryViewModel(
     }
 
     private fun loadFirstPage() {
-        storeKind(selectedKind.value)
         sourcesOf(selectedKind.value)
         val page = selected().pages.state.value
         if (page.items.isEmpty() && !page.loading && !page.failed && !page.endReached) loadMore()

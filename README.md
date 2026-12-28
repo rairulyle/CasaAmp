@@ -80,17 +80,20 @@ The first sign-in can be done with a code or QR from another device, so you neve
 ### 🏠 Browse
 - Home follows the rows and order you chose in Music Assistant's Discover page
 - Library by artist, album, playlist, track, radio and genre, each with its own sort order and a jump to any letter
+- Audiobooks with chapters and podcasts with episodes, each picking up where you stopped
+- Browse a music service's own folders, when it has them
 - Artist pages with popular tracks, albums, EPs and singles, the albums an artist appears on, and similar artists
 - The whole screen takes its colors from the artwork in view
 - Hold any card for play next, add to queue, shuffle, endless mix, like and add to playlist
 
 ### 🔎 Search
 - Search by voice or with the keyboard, with your recent searches one step away
-- Results across artists, albums, tracks, playlists and radio
+- Results across artists, albums, tracks, playlists, radio, audiobooks and podcasts
 
 ### 🎵 Now playing
 - Two looks: a full cover, or a turntable with the cover as the record's label
-- Lyrics that follow the song
+- Lyrics that follow the song: pick a line to jump there, and shift their timing when they run early or late
+- Skip 30 seconds and move by chapter in audiobooks and podcasts
 - Like, add to playlist, sleep timer, and the artist and album one step away
 - Shows by itself after a minute of music, if you want it to
 
@@ -103,15 +106,24 @@ The first sign-in can be done with a code or QR from another device, so you neve
 ### 🔊 Speakers
 - Play to any Music Assistant speaker, and move the queue between them
 - Group speakers on the fly, with one volume for the group
+- Play or pause any speaker from the list, rename it, and set it to left or right to make a stereo pair
 - The device you hold is a synchronized speaker itself, steps aside when another app needs the sound, and can be switched off to be only a remote
+- Choose the stream this device receives: lossless, or smaller on mobile data
 
 ### 📋 Queue
 - Play next, add to queue, shuffle and endless mix from any track, album, artist or playlist
 - Autoplay when the queue ends, shown where it takes over
 - Save the queue as a playlist
+- With Music Assistant's Party plugin: the code guests scan to add songs, and which songs they added or boosted
 
 ### 📊 Stats
 - Plays over time, your busiest day, and your top tracks, artists and albums
+
+### 📱 On the device
+- A home screen widget with what plays and its controls
+- NFC tags: write an album, a playlist or a speaker to a tag, and tap it to play there
+- Client certificates for servers behind a proxy that asks for one
+- A diagnostics page to share with a bug report, with addresses and names left out
 
 ### 🎨 Accounts and appearance
 - Several accounts on one device, with a "Who's listening?" screen and each person's own speaker, sort orders and searches

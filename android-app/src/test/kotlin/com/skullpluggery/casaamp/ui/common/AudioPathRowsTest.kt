@@ -154,6 +154,16 @@ class AudioPathRowsTest {
         assertEquals(setOf("Running at"), output(OutputDevice(null, null, null, null)).keys)
     }
 
+    @Test fun bluetoothIsNamedOnceAmongTheChangesOrAsTheConnection() {
+        val local = thisDevice(OutputFormat(44100, 16, fromDevice = true, OutputDevice("Headphones", OutputRoute.BLUETOOTH, null, null)))
+        val judged = sheet(stream(), local)
+        assertEquals("Fair", judged.verdict)
+        assertEquals(listOf(PathChange("Bluetooth", cost = 3.0)), judged.changes)
+        assertEquals(setOf("Device", "Running at"), judged.facts("Output").keys)
+        val unjudged = sheet(stream(delivered = AudioFormat("?", 44100, 16)), local)
+        assertEquals("Bluetooth", unjudged.facts("Output")["Connection"])
+    }
+
     @Test fun anotherSpeakerIsNamedWithHowItIsReached() {
         val speaker = Player("living", name = "Living Room", outputProtocols = listOf(OutputProtocol("a", "AirPlay")), activeOutputProtocol = "a")
         val sheet = sheet(stream(), speaker = speaker)
@@ -229,6 +239,7 @@ class AudioPathRowsTest {
             NotBitPerfectReason.Overlay to "Ambient sound",
             NotBitPerfectReason.OutputResampled(44100, 48000) to "Output 44.1 \u2192 48\u00A0kHz",
             NotBitPerfectReason.OutputReducedDepth(24, 16) to "Output 24 \u2192 16-bit",
+            NotBitPerfectReason.Bluetooth to "Bluetooth",
             NotBitPerfectReason.Normalisation to "Normalization",
             NotBitPerfectReason.Crossfade to "Crossfade",
             NotBitPerfectReason.VoiceOver to "Voice-over",

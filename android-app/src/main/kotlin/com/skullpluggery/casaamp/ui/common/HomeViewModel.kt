@@ -44,6 +44,13 @@ private fun visible(all: Loadable<List<HomeShelf>>): Loadable<List<HomeShelf>> {
     return if (shown.isEmpty() && all.value.any { it.items == Loadable.Failed }) Loadable.Failed else Loadable.Ready(shown)
 }
 
+/* A shelf that has its items keeps them when they cannot be read again. */
+private fun HomeShelf.reloaded(loaded: RowItems?): HomeShelf = when {
+    loaded != null -> HomeShelf(row, Loadable.Ready(loaded.items), loaded.hasMore)
+    items is Loadable.Ready -> this
+    else -> copy(items = Loadable.Failed)
+}
+
 private enum class Reload { Connected, Retry, Layout }
 
 class HomeViewModel(
@@ -106,10 +113,9 @@ class HomeViewModel(
         rows.filter { !onlyNew || shown[it]?.items !is Loadable.Ready }.forEach { row ->
             launch {
                 val loaded = attempt { loadItems(row) }
-                val shelf = HomeShelf(row, loaded?.let { Loadable.Ready(it.items) } ?: Loadable.Failed, hasMore = loaded?.hasMore == true)
                 shelves.update { current ->
                     if (current !is Loadable.Ready) return@update current
-                    Loadable.Ready(current.value.map { if (it.row == row) shelf else it })
+                    Loadable.Ready(current.value.map { if (it.row == row) it.reloaded(loaded) else it })
                 }
             }
         }

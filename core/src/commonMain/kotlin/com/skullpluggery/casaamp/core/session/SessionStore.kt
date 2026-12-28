@@ -6,7 +6,8 @@ import kotlinx.serialization.Serializable
 
 /* `serverId` is the server the token belongs to: the session sends the token only to a server reporting this id.
    The audio connection does not check it: it goes to the address of the checked session, and after a drop it sends
-   the token there again without asking which server answers. */
+   the token there again without asking which server answers. `clientCertificate` is only a name in the device's
+   certificate store: the certificate and its key never leave it. */
 @Serializable
 data class StoredSession(
     val baseUrl: String,
@@ -15,6 +16,7 @@ data class StoredSession(
     val serverId: String? = null,
     val displayName: String? = null,
     val avatarUrl: String? = null,
+    val clientCertificate: String? = null,
 ) {
     val id: String get() = "${serverId?.ifBlank { null } ?: baseUrl}/$username"
 

@@ -138,6 +138,20 @@ class MaClientTest {
         assertEquals(300_000, currentTime)
     }
 
+    @Test fun aReplyThatGrowsWithoutEndIsRefused() = runTest {
+        server.on("music/tracks/library_items") { Reply.Silent }
+        val client = connectedClient()
+        client.awaitConnected()
+        val call = async { runCatching { client.call("music/tracks/library_items") } }
+        runCurrent()
+        val messageId = server.received.single().messageId()
+        val chunk = """{"message_id":"$messageId","result":["${"x".repeat(4_000_000)}"],"partial":true}"""
+        repeat(9) { server.push(chunk); runCurrent() }
+        assertEquals(INVALID_DATA, assertIs<MaException>(call.await().exceptionOrNull()).errorCode)
+        assertEquals(0, currentTime)
+        assertIs<ConnectionState.Connected>(client.state.value)
+    }
+
     @Test fun callThrowsMaExceptionOnFailure() = runTest {
         server.on("auth") { Reply.Fail(23, "Invalid or expired token") }
         val client = connectedClient()

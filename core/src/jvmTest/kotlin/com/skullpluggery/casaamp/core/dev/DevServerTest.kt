@@ -893,7 +893,7 @@ class DevServerTest {
         assertEquals((0..tracks.size / 100).map { it * 100 }, offsets)
         assertEquals(tracks.size, tracks.map { it.itemId }.distinct().size)
         assertTrue(tracks.all { it.mediaType == MediaType.TRACK && it.album != null && it.artists.isNotEmpty() })
-        assertTrue(tracks.all { it.duration in 25..40 || it.itemId == LONG_TRACK_ID })
+        assertTrue(tracks.all { it.duration in 25..40 || it.itemId in songLengths })
     }
 
     @Test
@@ -1561,6 +1561,12 @@ class DevServerTest {
         assertEquals(LONG_TRACK_SECONDS, library.item(MediaType.TRACK, LONG_TRACK_ID, "library").duration)
         assertTrue(long.zipWithNext { a, b -> b.timeMs - a.timeMs }.all { it in 3_000..5_000 })
         assertTrue(long.size > 45 && long.last().timeMs < LONG_TRACK_SECONDS * 1_000L)
+
+        val showcase = synced(SHOWCASE_TRACK_ID)
+        val showcaseTrack = library.item(MediaType.TRACK, SHOWCASE_TRACK_ID, "library")
+        assertEquals(SHOWCASE_TRACK_SECONDS, showcaseTrack.duration)
+        assertEquals("Hollow Gardens", showcaseTrack.album?.name)
+        assertEquals(19, showcase.size)
 
         fun metadataOf(track: JsonObject) = track.getValue("metadata").jsonObject.let { it["lyrics"] to it["lrc_lyrics"] }
         val stored = trackJson("4")

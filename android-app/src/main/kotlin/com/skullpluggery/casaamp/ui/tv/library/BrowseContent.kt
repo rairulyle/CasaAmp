@@ -1,0 +1,303 @@
+package com.skullpluggery.casaamp.ui.tv.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.library.BrowsePlace
+import com.skullpluggery.casaamp.core.library.PagedList
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.ActionMenu
+import com.skullpluggery.casaamp.ui.common.AlignedScrolling
+import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.ExpandableRow
+import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.LocalProviderNames
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.MediaActions
+import com.skullpluggery.casaamp.ui.common.MediaCard
+import com.skullpluggery.casaamp.ui.common.PlayBlock
+import com.skullpluggery.casaamp.ui.common.ReportScroll
+import com.skullpluggery.casaamp.ui.common.RowAction
+import com.skullpluggery.casaamp.ui.common.RowActions
+import com.skullpluggery.casaamp.ui.common.RowChevron
+import com.skullpluggery.casaamp.ui.common.RowText
+import com.skullpluggery.casaamp.ui.common.ScreenMessage
+import com.skullpluggery.casaamp.ui.common.ScrollRoom
+import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
+import com.skullpluggery.casaamp.ui.common.SourceIcon
+import com.skullpluggery.casaamp.ui.common.TrackRow
+import com.skullpluggery.casaamp.ui.common.addToQueueAction
+import com.skullpluggery.casaamp.ui.common.bottomCut
+import com.skullpluggery.casaamp.ui.common.playNextAction
+import com.skullpluggery.casaamp.ui.common.previewItem
+import com.skullpluggery.casaamp.ui.common.previewMediaActions
+import com.skullpluggery.casaamp.ui.common.previewTracks
+import com.skullpluggery.casaamp.ui.common.reportsFocus
+import com.skullpluggery.casaamp.ui.common.scrollEdges
+import com.skullpluggery.casaamp.ui.common.shuffleAction
+import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+
+private const val FOOTER_KEY = "footer"
+private const val PATH_SEPARATOR = " / "
+private val rowLeadSize = 48.dp
+private val rowIconSize = 28.dp
+
+class BrowseActions(
+    val select: () -> Unit = {},
+    val open: (MediaItem) -> Unit = {},
+    val up: () -> Unit = {},
+    val loadMore: () -> Unit = {},
+    val playFolder: (MediaItem) -> Unit = {},
+)
+
+/* From the tabs and the bar Back does what it does on any other tab. */
+internal fun backGoesUp(inFolder: Boolean, inContent: Boolean, touch: Boolean): Boolean = inFolder && (inContent || touch)
+
+/* A line of the list: a folder or a track on its own, or as many cards as stand beside each other. */
+internal data class BrowseLine(val items: List<MediaItem>, val cards: Boolean) {
+    val key: String get() = items.first().uri
+}
+
+private val MediaItem.isCard get() = mediaType != MediaType.FOLDER && mediaType != MediaType.TRACK && mediaType != MediaType.PODCAST_EPISODE
+
+internal fun browseLines(items: List<MediaItem>, columns: Int): List<BrowseLine> = items.fold(mutableListOf()) { lines, item ->
+    val last = lines.lastOrNull()
+    if (item.isCard && last != null && last.cards && last.items.size < columns) {
+        lines[lines.lastIndex] = last.copy(items = last.items + item)
+    } else {
+        lines += BrowseLine(listOf(item), item.isCard)
+    }
+    lines
+}
+
+internal fun folderActions(folder: MediaItem, actions: MediaActions, play: (MediaItem) -> Unit, act: ((MediaItem) -> Unit) -> () -> Unit = { action -> { action(folder) } }): List<RowAction> =
+    if (!folder.isPlayable) {
+        emptyList()
+    } else {
+        listOf(
+            RowAction(Icons.Rounded.PlayArrow, R.string.action_play, act(play)),
+            playNextAction(act(actions.playNext)),
+            addToQueueAction(act(actions.addToQueue)),
+            shuffleAction(act(actions.shuffle)),
+        )
+    }
+
+/* Something here takes focus at every moment, also while a folder loads and in one that is empty, so that Back goes up from it. */
+@Composable
+internal fun BrowseContent(place: BrowsePlace, baseUrl: String, actions: BrowseActions, itemActions: MediaActions, onItem: (MediaItem) -> Unit, tabsFocus: FocusRequester) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (place.inFolder) {
+            Text(
+                text = place.names.joinToString(PATH_SEPARATOR),
+                style = CasaType.caption,
+                color = CasaTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.StartEllipsis,
+                modifier = Modifier.padding(start = CasaSpace.control, top = CasaSpace.small, end = CasaSpace.control),
+            )
+        }
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val waiting = Modifier.fillMaxSize().focusProperties { up = tabsFocus }.focusable()
+            when {
+                place.page.items.isNotEmpty() -> BrowseList(place.page, baseUrl, actions, itemActions, onItem, tabsFocus)
+                place.page.failed -> ScreenMessage(stringResource(R.string.library_failed)) {
+                    CasaPill(text = stringResource(R.string.action_retry), onClick = actions.loadMore)
+                }
+                place.page.endReached -> Box(modifier = waiting) { ScreenMessage(stringResource(R.string.browse_empty)) }
+                else -> Box(modifier = waiting) { SkeletonTrackRows(modifier = Modifier.padding(CasaSpace.control)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrowseList(
+    page: PagedList.State<MediaItem>,
+    baseUrl: String,
+    actions: BrowseActions,
+    itemActions: MediaActions,
+    onItem: (MediaItem) -> Unit,
+    tabsFocus: FocusRequester,
+) {
+    val state = rememberLazyListState()
+    val columns = LocalWindowLayout.current.libraryColumns
+    val lines = remember(page.items, columns) { browseLines(page.items, columns) }
+    val paged = rememberPagedItems(
+        page = page,
+        openAt = 0,
+        visibleKeys = { emptyList() },
+        lastVisible = { lines.take((state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) + 1).sumOf { it.items.size } },
+        onItem = { if (it.mediaType == MediaType.FOLDER) actions.open(it) else onItem(it) },
+        paging = Paging(more = actions.loadMore, before = {}, toTop = {}),
+    )
+    ReportScroll(state)
+    AlignedScrolling(state, pinned = true) { endRoom ->
+        LazyColumn(
+            state = state,
+            modifier = Modifier
+                .fillMaxSize()
+                .scrollEdges(CasaSpace.small, state::bottomCut)
+                .then(paged.list()),
+            contentPadding = PaddingValues(start = CasaSpace.control, top = ScrollRoom, end = CasaSpace.control, bottom = endRoom(ExpandableRowHeight)),
+            verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+        ) {
+            itemsIndexed(lines, key = { _, line -> line.key }, contentType = { _, line -> line.cards }) { index, line ->
+                val top = tabsFocus.takeIf { index == 0 }
+                val item = line.items.first()
+                when {
+                    line.cards -> CardLine(line.items, columns, baseUrl, paged, top)
+                    item.mediaType == MediaType.FOLDER ->
+                        FolderRow(item, onOpen = { paged.open(item) }, itemActions, actions.playFolder, modifier = paged.item(item).groupLeadsUp(top))
+                    else -> TrackRow(
+                        track = item,
+                        artUrl = remember(baseUrl, item) { artworkUrl(baseUrl, item.art, ArtSize.S160) },
+                        number = null,
+                        onClick = { paged.open(item) },
+                        actions = itemActions,
+                        modifier = paged.item(item).groupLeadsUp(top),
+                        secondLine = item.byline,
+                    )
+                }
+            }
+            if (paged.showsFooter) {
+                item(key = FOOTER_KEY, contentType = FOOTER_KEY) { paged.Footer() }
+            }
+        }
+    }
+}
+
+/* As wide apart as Library's grid. */
+@Composable
+private fun CardLine(cards: List<MediaItem>, columns: Int, baseUrl: String, paged: PagedItems, top: FocusRequester?) {
+    Row(modifier = Modifier.fillMaxWidth().padding(bottom = CasaSpace.small), horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
+        cards.forEach { card ->
+            MediaCard(
+                item = card,
+                artUrl = remember(baseUrl, card) { artworkUrl(baseUrl, card.art, ArtSize.S256) },
+                onClick = { paged.open(card) },
+                modifier = Modifier.weight(1f).then(paged.item(card)).leadsUp(top),
+            )
+        }
+        repeat(columns - cards.size) { Spacer(modifier = Modifier.weight(1f)) }
+    }
+}
+
+/* A folder that can be played has its actions where a track has them; OK opens it all the same. */
+@Composable
+private fun FolderRow(folder: MediaItem, onOpen: () -> Unit, actions: MediaActions, play: (MediaItem) -> Unit, modifier: Modifier) {
+    val rowFocus = remember { FocusRequester() }
+    val firstActionFocus = remember { FocusRequester() }
+    var actionsOpen by remember { mutableStateOf(false) }
+    val playBlock = remember { PlayBlock() }
+    ExpandableRow(
+        expanded = actionsOpen,
+        onExpandedChange = { actionsOpen = it },
+        canExpand = folder.isPlayable,
+        onClick = { playBlock.unlessBlocked(onOpen) },
+        rowFocus = rowFocus,
+        firstActionFocus = firstActionFocus,
+        modifier = modifier.reportsFocus(folder),
+        menu = { close ->
+            ActionMenu(folderActions(folder, actions, play)) {
+                playBlock.start()
+                close()
+            }
+        },
+        actions = {
+            RowActions(
+                actions = folderActions(folder, actions, play) { action ->
+                    {
+                        action(folder)
+                        playBlock.start()
+                        rowFocus.requestFocus()
+                    }
+                },
+                firstFocus = firstActionFocus,
+                rowFocus = rowFocus,
+            )
+        },
+    ) { focused ->
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.size(rowLeadSize), contentAlignment = Alignment.Center) {
+                val source = LocalProviderNames.current.browsedSource(folder)
+                if (source == null) {
+                    Icon(imageVector = Icons.Rounded.Folder, contentDescription = null, tint = CasaTheme.colors.textSecondary, modifier = Modifier.size(rowIconSize))
+                } else {
+                    SourceIcon(source = source, size = rowIconSize, color = CasaTheme.colors.textSecondary)
+                }
+            }
+            RowText(line = null, focused = focused, title = folder.name, details = "", modifier = Modifier.weight(1f))
+            if (folder.isPlayable) RowChevron(visible = focused)
+        }
+    }
+}
+
+private fun previewFolder(name: String, playable: Boolean = false) = previewItem(MediaType.FOLDER, name).copy(isPlayable = playable)
+
+@Composable
+private fun BrowsePreview(place: BrowsePlace) {
+    CasaAmpTheme {
+        Box(modifier = Modifier.background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
+            BrowseContent(place, baseUrl = "", BrowseActions(), previewMediaActions, onItem = {}, tabsFocus = remember { FocusRequester() })
+        }
+    }
+}
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun BrowseFolderPreview() = BrowsePreview(
+    BrowsePlace(
+        visit = 1,
+        names = listOf("Shelf Files", "Northern Coast"),
+        page = PagedList.State(
+            listOf(previewFolder("Harbour Sessions", playable = true), previewFolder("Field Recordings")) + previewTracks.take(1) +
+                (1..8).map { previewItem(MediaType.ALBUM, "Quiet Hours $it", "The Example Band") },
+            endReached = true,
+        ),
+    ),
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun BrowseEmptyPreview() = BrowsePreview(BrowsePlace(visit = 1, names = listOf("Shelf Files", "Empty Crate")))

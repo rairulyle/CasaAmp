@@ -231,7 +231,7 @@ private const val SPOTIFY_TOP_TRACK_AT = 2
 
 private const val SEED = 2026
 internal const val RECOMMENDATIONS = "recommendations"
-private const val DISCOVER = "discover://"
+internal const val DISCOVER = "discover://"
 private const val ALBUM_COUNT = 60
 private val albumsWithoutArt = setOf("8", "27", "52")
 
@@ -378,6 +378,8 @@ class DevLibrary(big: Boolean = false) {
         Row("recent_favorite_tracks", "Recently favorited tracks", "mdi-heart", emptyList()),
     )
 
+    internal val folders = DevBrowse(this)
+
     val flakyRowId: String = rows.filter { it.enabledByDefault }[1].itemId
 
     private val proxyIds: Set<String> =
@@ -406,7 +408,7 @@ class DevLibrary(big: Boolean = false) {
     /* As 2.11 lists `discover://<provider>/<row>`: the way back up, then the whole row. */
     fun browseRow(path: String): JsonArray {
         val (provider, itemId) = path.removePrefix(DISCOVER).split("/", limit = 2).takeIf { path.startsWith(DISCOVER) && it.size == 2 }
-            ?: throw DevError(3, "The dev server browses only the rows of Home")
+            ?: throw DevError(3, "The dev server has no list of all rows")
         return JsonArray(listOf(backJson("$DISCOVER$provider")) + row(provider, itemId)?.let { it.all.map(it.wire) }.orEmpty())
     }
 
@@ -490,6 +492,7 @@ class DevLibrary(big: Boolean = false) {
     /* The library's own item for one of its ids or for a service's. */
     internal fun libraryItemOf(mediaType: String, itemId: String, provider: String): LibraryItem? = when {
         provider == LIBRARY -> itemsOf("${mediaType}s").firstOrNull { it.itemId == itemId }
+        provider == FILES && mediaType == "track" -> folders.trackAt(itemId)
         mediaType == "artist" -> artists.firstOrNull { it.spotifyId == itemId }
         mediaType == "album" -> albums.firstOrNull { it.spotifyId == itemId }
         mediaType == "track" -> tracks.firstOrNull { it.spotifyId == itemId }
@@ -633,6 +636,7 @@ class DevLibrary(big: Boolean = false) {
 
     internal fun resolve(uri: String): List<Playable> {
         if (uri.startsWith(ENDLESS_MIX)) return endlessMix(uri.removePrefix(ENDLESS_MIX))
+        folders.playable(uri)?.let { return it.flatMap(::resolve) }
         val (provider, mediaType, itemId) = uriPattern.matchEntire(uri)?.destructured
             ?: throw DevError(14, "Invalid uri: $uri")
         if (provider == SPOTIFY || provider == SOUNDCLOUD) {
@@ -644,6 +648,7 @@ class DevLibrary(big: Boolean = false) {
         }
         if (uri == externalTrack.uri) return listOf(externalTrack)
         if (provider == FILES && mediaType == "podcast_episode") return listOf(episode(itemId))
+        if (provider == FILES && mediaType == "track") return listOf(folders.trackAt(itemId) ?: throw DevError(2, "Item $uri not found"))
         if (provider != LIBRARY) throw DevError(2, "Item $uri not found")
         return when (mediaType) {
             "artist" -> tracksBy(artist(itemId))

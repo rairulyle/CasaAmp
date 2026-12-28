@@ -27,15 +27,19 @@ private class DevProvider(
 )
 
 private val providers = listOf(
-    DevProvider(FILES, "filesystem_local", "Dev Files", features = listOf("search")),
-    DevProvider(SPOTIFY, "spotify", "Spotify", features = listOf("search", "artist_albums", "artist_toptracks")),
+    DevProvider(FILES, "filesystem_local", "Dev Files", features = listOf("browse", "search")),
+    DevProvider(SPOTIFY, "spotify", "Spotify", features = listOf("browse", "search", "artist_albums", "artist_toptracks")),
     DevProvider(SOUNDCLOUD, "soundcloud", "SoundCloud", features = listOf("search", "artist_albums")),
     DevProvider(PLAYLISTS, "builtin", "Music Assistant"),
-    DevProvider(RADIO, "radiobrowser", "RadioBrowser", features = listOf("search")),
+    DevProvider(RADIO, "radiobrowser", "RadioBrowser", features = listOf("browse", "search")),
     DevProvider("dev_speakers", "dev_speakers", "Dev Speakers", type = "player"),
     DevProvider("dev_web", "dev_web", "Dev Web Players", type = "player"),
     DevProvider(PARTY, "party", "Party", type = "plugin"),
 )
+
+internal fun nameOfProvider(instanceId: String): String = providers.first { it.instanceId == instanceId }.name
+
+internal fun hasProvider(instanceId: String, unloaded: Set<String>): Boolean = instanceId !in unloaded && providers.any { it.instanceId == instanceId }
 
 internal fun providersJson(unloaded: Set<String> = emptySet()): JsonArray = JsonArray(
     providers.filterNot { it.instanceId in unloaded }.map { provider ->
@@ -44,7 +48,7 @@ internal fun providersJson(unloaded: Set<String> = emptySet()): JsonArray = Json
             put("domain", provider.domain)
             put("name", provider.name)
             put("instance_id", provider.instanceId)
-            putJsonArray("supported_features") { (listOf("browse") + provider.features).forEach(::add) }
+            putJsonArray("supported_features") { provider.features.forEach(::add) }
             put("available", true)
             put("is_streaming_provider", provider.type == "music" && provider.instanceId != FILES)
             put("lookup_key", provider.instanceId)

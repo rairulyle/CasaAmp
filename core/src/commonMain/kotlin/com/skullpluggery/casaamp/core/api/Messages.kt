@@ -36,9 +36,6 @@ sealed interface Incoming {
     data class Event(val event: String, val objectId: String?, val data: JsonElement?) : Incoming
 }
 
-/* Music Assistant's code for an error without one of its own. */
-private const val UNKNOWN_ERROR = 999
-
 fun parseIncoming(text: String): Incoming? = runCatching {
     (maJson.parseToJsonElement(text) as? JsonObject)?.let(::classify)
 }.getOrNull()

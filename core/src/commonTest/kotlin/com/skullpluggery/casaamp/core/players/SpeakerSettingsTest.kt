@@ -7,6 +7,8 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -108,6 +110,57 @@ class SpeakerSettingsTest {
         saveReply = { Reply.Fail(22, "This command requires the config.players.write scope") }
         assertTrue(assertFailsWith<MaException> { settings.rename("kitchen", "Bar") }.isPermissionDenied); runCurrent()
         assertFalse(settings.offered.value)
+    }
+
+    private fun named(name: String?) {
+        configJson = config().replace("\"name\":null", "\"name\":${name?.let { "\"$it\"" }}")
+    }
+
+    @Test fun aNameMusicAssistantHoldsFollowsTheDevicesNewOne() = runTest {
+        named("Galley")
+        settings().replaceHeldName("kitchen", " Breakfast Bar ")
+        assertEquals<Any>(maJson.parseToJsonElement("""{"player_id":"kitchen","values":{"name":"Breakfast Bar"}}"""), saved.single())
+    }
+
+    @Test fun withoutAHeldNameNothingIsSaved() = runTest {
+        val settings = settings()
+        listOf(null, "").forEach {
+            named(it)
+            settings.replaceHeldName("kitchen", "Breakfast Bar")
+        }
+        server.on("config/players/get") { Reply.Fail(999, "No config found for player id kitchen") }
+        settings.replaceHeldName("kitchen", "Breakfast Bar")
+        assertEquals(emptyList(), saved)
+    }
+
+    @Test fun anAccountThatMayNotSaveIsNotSentOut() = runTest {
+        named("Galley")
+        scopes.value = setOf("config.players.read")
+        settings().replaceHeldName("kitchen", "Breakfast Bar")
+        assertEquals(emptyList(), saved)
+    }
+
+    @Test fun aHeldNameIsFixedOnlyForWhoMayNotChangeIt() = runTest {
+        named("Galley")
+        val settings = settings()
+        val shown = MutableStateFlow<String?>("Galley")
+        val fixed = mutableListOf<Boolean>()
+        backgroundScope.launch { settings.nameFixed(MutableStateFlow("kitchen"), shown).collect(fixed::add) }
+        runCurrent()
+        assertEquals(listOf(false), fixed)
+        scopes.value = setOf("config.players.read"); runCurrent()
+        assertEquals(listOf(false, true), fixed)
+        named(null)
+        shown.value = "Kitchen"; runCurrent()
+        assertEquals(listOf(false, true, false), fixed)
+    }
+
+    @Test fun aRefusalFixesTheHeldName() = runTest {
+        named("Galley")
+        val settings = settings()
+        saveReply = { Reply.Fail(22, "This command requires the config.players.write scope") }
+        assertFailsWith<MaException> { settings.replaceHeldName("kitchen", "Bar") }; runCurrent()
+        assertTrue(settings.nameFixed(MutableStateFlow("kitchen"), MutableStateFlow("Galley")).first())
     }
 
     @Test fun anotherAccountIsAskedAgain() = runTest {

@@ -2,9 +2,9 @@ package com.skullpluggery.casaamp.core.playback
 
 import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.api.MaException
-import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.QUEUE_EMPTY
 import com.skullpluggery.casaamp.core.api.ServerClock
+import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.PlaybackState
@@ -287,23 +287,21 @@ class SelectedSpeaker(
         storedOwnId.value = id
     }
 
-    /* The choice of this device is kept while it is off, so it is selected again once it is back. */
+    /* The choice of this device is kept while it is off, so it is selected again once it is back. Without an answer from
+       the server the music here still ends, when the speaker disconnects. */
     suspend fun setUseAsSpeaker(on: Boolean) {
-        if (!on) withTimeoutOrNull(stopWait) { stopOwn() }
+        if (!on && ownSource()?.let(::isPlaying) == true) withTimeoutOrNull(stopWait) { attempt { stopOwn() } }
         devicePreferences.setUseAsSpeaker(on)
     }
 
-    /* A speaker that plays along leaves its group, so the other rooms go on. Without an answer from the server the
-       music here still ends, when the speaker disconnects. */
-    private suspend fun stopOwn() {
-        val source = ownSource()?.takeIf(::isPlaying) ?: return
+    /** A speaker that plays along leaves its group, so the other rooms go on; one that leads it or plays alone pauses.
+     *  True only when it paused: false when it left, or is not listed. */
+    suspend fun stopOwn(): Boolean {
+        val source = ownSource() ?: return false
         val ownId = source.player.playerId
         val leaderId = source.leader.playerId
-        try {
-            if (leaderId == ownId) transport.pause(source) else players.setMembers(leaderId, remove = listOf(ownId))
-        } catch (_: MaException) {
-        } catch (_: NotConnectedException) {
-        }
+        if (leaderId == ownId) transport.pause(source) else players.setMembers(leaderId, remove = listOf(ownId))
+        return leaderId == ownId
     }
 
     private fun isPlaying(source: PlaybackSource) =

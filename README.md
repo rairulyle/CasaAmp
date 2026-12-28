@@ -1,6 +1,6 @@
 # CasaAmp
 
-A Music Assistant client for every screen you listen on. Big artwork, colours taken from the cover, a turntable, and an honest look at how your music reaches the speaker.
+A Music Assistant client for every screen you listen on. Big artwork, colors taken from the cover, a turntable, and an honest look at how your music reaches the speaker.
 
 <p>
   <a href="#platforms">Platforms</a> ·
@@ -8,14 +8,14 @@ A Music Assistant client for every screen you listen on. Big artwork, colours ta
   <a href="#features">Features</a> ·
   <a href="#requirements">Requirements</a> ·
   <a href="#building">Building</a> ·
-  <a href="#licence">Licence</a>
+  <a href="#license">License</a>
 </p>
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/readme/home.jpg" alt="Home, coloured by the focused album" />
-      <br /><b>Home</b><br /><sub>Shelves coloured by what is in focus.</sub>
+      <img src="docs/readme/home.jpg" alt="Home, colored by the focused album" />
+      <br /><b>Home</b><br /><sub>Shelves colored by what is in focus.</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/readme/now-playing-vinyl.jpg" alt="Now playing in the Vinyl look, with synced lyrics" />
@@ -24,7 +24,7 @@ A Music Assistant client for every screen you listen on. Big artwork, colours ta
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/readme/library.jpg" alt="Library, coloured by the focused album" />
+      <img src="docs/readme/library.jpg" alt="Library, colored by the focused album" />
       <br /><b>Library</b><br /><sub>Sort, filter by source, see the quality.</sub>
     </td>
     <td width="50%" align="center">
@@ -74,7 +74,7 @@ The first sign-in can be done with a code or QR from another device, so you neve
 - Home follows the rows and order you chose in Music Assistant's Discover page
 - Library by artist, album, playlist, track, radio and genre, each with its own sort order and a jump to any letter
 - Artist pages with popular tracks, albums, EPs and singles, the albums an artist appears on, and similar artists
-- The whole screen takes its colours from the artwork in view
+- The whole screen takes its colors from the artwork in view
 - Hold any card for play next, add to queue, shuffle, endless mix, like and add to playlist
 
 ### 🔎 Search
@@ -90,13 +90,13 @@ The first sign-in can be done with a code or QR from another device, so you neve
 ### 🎧 Audio quality
 - A hi-res or lossless badge on every track, and the format that really reaches the speaker
 - The audio path: five stars, what each change costs, and which stage made it
-- Turn off normalisation, DSP or crossfade for a speaker straight from the panel
+- Turn off normalization, DSP or crossfade for a speaker straight from the panel
 - For the device itself: the output it plays through, the format it runs at and what it supports
 
 ### 🔊 Speakers
 - Play to any Music Assistant speaker, and move the queue between them
 - Group speakers on the fly, with one volume for the group
-- The device you hold is a synchronised speaker itself, steps aside when another app needs the sound, and can be switched off to be only a remote
+- The device you hold is a synchronized speaker itself, steps aside when another app needs the sound, and can be switched off to be only a remote
 
 ### 📋 Queue
 - Play next, add to queue, shuffle and endless mix from any track, album, artist or playlist
@@ -108,7 +108,7 @@ The first sign-in can be done with a code or QR from another device, so you neve
 
 ### 🎨 Accounts and appearance
 - Several accounts on one device, with a "Who's listening?" screen and each person's own speaker, sort orders and searches
-- A look per area: colours (from the artwork, or pure black for OLED screens), Home, Now playing and Library
+- A look per area: colors (from the artwork, or pure black for OLED screens), Home, Now playing and Library
 
 ## Requirements
 
@@ -126,7 +126,7 @@ Set `JAVA_HOME` to Android Studio's `jbr` folder, then:
 | Folder | What it holds |
 | --- | --- |
 | `core` | The server connection, session and playback logic, shared by every platform (Kotlin Multiplatform) |
-| `theme` | Colours from artwork, shapes, type and the turntable |
+| `theme` | Colors from artwork, shapes, type and the turntable |
 | `android-app` | The Android app: TV, phone, tablet and foldable |
 | `vendor/sendspin-kmp` | The Sendspin audio client from Music Assistant's mobile app |
 | `docs` | Design notes, the fake development server, and the checklist for a real device |
@@ -140,6 +140,6 @@ Set `JAVA_HOME` to Android Studio's `jbr` folder, then:
 
 `NOTICE` lists every part that comes from another project.
 
-## Licence
+## License
 
-CasaAmp is free software under the GNU General Public License, version 3 or later: see `LICENSE`. Anyone who distributes it, changed or not, must offer the source under the same licence.
+CasaAmp is free software under the GNU General Public License, version 3 or later: see `LICENSE`. Anyone who distributes it, changed or not, must offer the source under the same license.

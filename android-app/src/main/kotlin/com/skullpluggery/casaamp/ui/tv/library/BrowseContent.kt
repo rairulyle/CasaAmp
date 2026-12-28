@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -82,6 +84,10 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 
 private const val FOOTER_KEY = "footer"
 private const val PATH_SEPARATOR = " / "
+/* As tall as one line of a caption is drawn. */
+internal val pathLine = 17.sp
+private val pathInTabsRow = 6.dp
+private val pathUnderTabs = 4.dp
 private val rowLeadSize = 48.dp
 private val rowIconSize = 28.dp
 
@@ -131,24 +137,32 @@ internal fun folderActions(
         )
     }
 
-/* What the path takes from the room above the tabs. */
+/* What the path moves its list down by. Where the row of tabs is taller than its tabs, the path begins in what is left
+   under them: a card with its two lines of text then still ends above the screen's bottom, also with large text. */
+internal fun browsePathRoom(line: Dp, tabsLeaveRoom: Boolean): Dp = if (tabsLeaveRoom) line - pathInTabsRow else line + pathUnderTabs
+
+/* Its room is kept where the providers are listed too, so nothing moves on the way into a folder and back. */
 @Composable
-internal fun browsePathHeight(): Dp = with(LocalDensity.current) { CasaType.caption.lineHeight.toDp() }
+private fun BrowsePath(names: List<String>) {
+    val room = with(LocalDensity.current) { browsePathRoom(pathLine.toDp(), tabsLeaveRoom = !LocalWindowLayout.current.chipsBelowTabs) }
+    Box(modifier = Modifier.fillMaxWidth().height(room)) {
+        if (names.isEmpty()) return@Box
+        Text(
+            text = names.joinToString(PATH_SEPARATOR),
+            style = CasaType.caption,
+            color = CasaTheme.colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.StartEllipsis,
+            modifier = Modifier.align(Alignment.BottomStart).wrapContentHeight(Alignment.Bottom, unbounded = true).padding(horizontal = CasaSpace.control),
+        )
+    }
+}
 
 /* Something here takes focus at every moment, also while a folder loads and in one that is empty, so that Back goes up from it. */
 @Composable
 internal fun BrowseContent(place: BrowsePlace, baseUrl: String, actions: BrowseActions, itemActions: MediaActions, onItem: (MediaItem) -> Unit, tabsFocus: FocusRequester) {
     Column(modifier = Modifier.fillMaxSize()) {
-        if (place.inFolder) {
-            Text(
-                text = place.names.joinToString(PATH_SEPARATOR),
-                style = CasaType.caption,
-                color = CasaTheme.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.StartEllipsis,
-                modifier = Modifier.height(browsePathHeight()).padding(horizontal = CasaSpace.control),
-            )
-        }
+        BrowsePath(place.names)
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             val waiting = Modifier.fillMaxSize().focusProperties { up = tabsFocus }.focusable()
             when {

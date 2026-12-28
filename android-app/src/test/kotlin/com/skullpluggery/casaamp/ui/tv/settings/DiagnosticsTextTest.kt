@@ -49,6 +49,7 @@ class DiagnosticsTextTest {
             Music Assistant: 2.10.16
             Schema: 65
             Encrypted: Yes
+            Client certificate: No
             Connection: Connected
             Round trip: 12 ms (min 8, median 11, max 40)
 
@@ -66,6 +67,10 @@ class DiagnosticsTextTest {
             reportText(sections(), ring.lines.value, EnglishStrings, ZoneOffset.UTC),
         )
     }
+
+    @Test
+    fun aClientCertificateIsOnlySaidToBeThere() =
+        assertEquals("Yes", sections(facts.copy(clientCertificate = true)).value("Client certificate"))
 
     @Test
     fun whatIsNotKnownSaysSo() {

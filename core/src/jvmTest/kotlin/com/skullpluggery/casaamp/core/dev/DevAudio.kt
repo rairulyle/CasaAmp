@@ -94,7 +94,7 @@ internal enum class PathCase {
 }
 
 internal fun pathCaseOf(media: Playable): PathCase = when {
-    media is Radio -> PathCase.LOSSY_LOW
+    media is Radio || media is Spoken -> PathCase.LOSSY_LOW
     media.provider == SOUNDCLOUD -> PathCase.LOSSY_LOW
     !media.inLibrary -> PathCase.LISTED_LOSSY_PLAYS_LOSSLESS
     media is Track && media.album.listsNoFormat -> PathCase.UNTOUCHED
@@ -155,7 +155,7 @@ internal fun streamOf(media: Playable): DevStream {
     }
     val listed = (media as? Track)?.let(::mappingsOf)?.last()
     val own = listed?.format?.takeUnless { it == UNKNOWN_FORMAT } ?: media.format
-    val provider = listed?.instance ?: RADIO
+    val provider = listed?.instance ?: if (media is Spoken) FILES else RADIO
     val rating = losslessRating(own)
     return when (pathCaseOf(media)) {
         PathCase.NO_CHAIN -> DevStream(provider, own, null)

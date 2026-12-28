@@ -57,8 +57,9 @@ private const val TOKEN_PREFIX = "casaamp-dev-token-"
 private val imageSizes = setOf(0, 80, 160, 256, 512, 1024)
 private const val ORIGINAL_IMAGE_SIZE = 600
 private val hexId = Regex("[0-9a-f]{64}")
-private val libraryKinds = listOf("artists", "albums", "tracks", "playlists", "radios", "genres")
+private val libraryKinds = listOf("artists", "albums", "tracks", "playlists", "radios", "genres", "audiobooks", "podcasts")
 private const val CHUNK_SIZE = 500
+private val chunkedCommands = setOf("music/playlists/playlist_tracks", "music/podcasts/podcast_episodes")
 private const val RELEASES_PAGE = 100
 private const val LIBRARY_ROW_LIMIT = 10
 private const val SLOW_MUSIC_MILLIS = 1_500L
@@ -171,7 +172,7 @@ class DevServer(
         "player_queues/skip" to action { args -> world.queueSkip(args.text("queue_id"), args.number("seconds", 10)) },
         "player_queues/seek" to action { args -> world.queueSeek(args.text("queue_id"), args.number("position", 10)) },
         "player_queues/play_index" to action { args ->
-            world.queuePlayIndex(args.text("queue_id"), args.primitive("index"), args.number("seek_position", 0))
+            world.queuePlayIndex(args.text("queue_id"), args.primitive("index"), args["seek_position"]?.let { args.number("seek_position") })
         },
         "player_queues/shuffle" to action { args -> world.queueShuffle(args.text("queue_id"), args.flag("shuffle_enabled")) },
         "player_queues/repeat" to action { args -> world.queueRepeat(args.text("queue_id"), args.text("repeat_mode")) },
@@ -232,6 +233,9 @@ class DevServer(
         "music/artists/similar_artists" to { args -> library.similarArtists(args.text("item_id"), args.provider()).limited(args) },
         "music/artists/artist_tracks" to { args -> library.artistTracks(args.text("item_id")).childList(args) },
         "music/playlists/playlist_tracks" to { args -> library.playlistTracks(args.text("item_id")).childList(args) },
+        "music/podcasts/podcast_episodes" to { args ->
+            library.podcastEpisodes(args.text("item_id"), args.provider(), newestFirst = !is210).childList(args)
+        },
         "metadata/get_track_lyrics" to { args -> library.trackLyrics(args["track"] as? JsonObject ?: throw missing("track")) },
     ) + libraryKinds.flatMap { kind ->
         listOf(
@@ -505,7 +509,7 @@ class DevServer(
         return JsonArray(all.take(loaded)).childList(args)
     }
 
-    /* As the real server: `playlist_tracks` is a generator in 2.10, whose list goes out in partial replies of 500,
+    /* As the real server: `playlist_tracks` and `podcast_episodes` are generators in 2.10, whose list goes out in partial replies of 500,
        always followed by a final reply with the rest (possibly empty). 2.11 sends one reply. */
     private fun results(messageId: String, command: String, result: JsonElement?): List<JsonObject> {
         fun reply(value: JsonElement?, partial: Boolean) = buildJsonObject {
@@ -513,7 +517,7 @@ class DevServer(
             put("result", value ?: JsonNull)
             put("partial", partial)
         }
-        if (!is210 || command != "music/playlists/playlist_tracks" || result !is JsonArray) return listOf(reply(result, partial = false))
+        if (!is210 || command !in chunkedCommands || result !is JsonArray) return listOf(reply(result, partial = false))
         val full = result.size / CHUNK_SIZE
         val partials = (0 until full).map { chunk ->
             reply(JsonArray(result.subList(chunk * CHUNK_SIZE, (chunk + 1) * CHUNK_SIZE)), partial = true)

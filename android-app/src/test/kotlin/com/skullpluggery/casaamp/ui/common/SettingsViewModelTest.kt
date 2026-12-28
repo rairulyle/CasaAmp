@@ -111,6 +111,15 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun steppingTheSpeakerDelayStoresIt() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        repeat(3) { viewModel.stepSpeakerDelay(up = true) }
+        viewModel.stepSpeakerDelay(up = false)
+        assertEquals(20, viewModel.speakerDelayMs.value)
+        assertEquals(20, Preferences(settings).speakerDelayMs.value)
+    }
+
+    @Test
     fun togglingMatchOutputStoresIt() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.setMatchOutput(false)

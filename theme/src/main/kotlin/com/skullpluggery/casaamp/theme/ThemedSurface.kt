@@ -50,6 +50,9 @@ fun Modifier.fadingIntoBackground(inPanel: Boolean = false, draw: FadeScope.() -
 interface FadeScope : ContentDrawScope {
     /* What is behind, over the rows from `top` to `bottom`, its opacity going from `topAlpha` to `bottomAlpha`. */
     fun fadeBand(top: Float, bottom: Float, topAlpha: Float, bottomAlpha: Float)
+
+    /* The same over the columns from `left` to `right`. */
+    fun fadeSide(left: Float, right: Float, leftAlpha: Float, rightAlpha: Float)
 }
 
 private data class FadeElement(val inPanel: Boolean, val block: FadeScope.() -> Unit) : ModifierNodeElement<FadeNode>() {
@@ -82,14 +85,20 @@ private class FadeNode(var inPanel: Boolean, var block: FadeScope.() -> Unit) :
 
     private inner class Bands(scope: ContentDrawScope) : FadeScope, ContentDrawScope by scope {
         override fun fadeBand(top: Float, bottom: Float, topAlpha: Float, bottomAlpha: Float) {
-            if (bottom <= top) return
-            val band = Rect(0f, top, size.width, bottom)
+            if (bottom > top) fade(Rect(0f, top, size.width, bottom), Offset(0f, top), Offset(0f, bottom), topAlpha, bottomAlpha)
+        }
+
+        override fun fadeSide(left: Float, right: Float, leftAlpha: Float, rightAlpha: Float) {
+            if (right > left) fade(Rect(left, 0f, right, size.height), Offset(left, 0f), Offset(right, 0f), leftAlpha, rightAlpha)
+        }
+
+        private fun fade(band: Rect, from: Offset, to: Offset, fromAlpha: Float, toAlpha: Float) {
             if (inPanel) {
                 val fill = currentValueOf(LocalCasaColors).surface
-                val brush = Brush.verticalGradient(listOf(fill.copy(alpha = topAlpha), fill.copy(alpha = bottomAlpha)), startY = top, endY = bottom)
+                val brush = Brush.linearGradient(listOf(fill.copy(alpha = fromAlpha), fill.copy(alpha = toAlpha)), start = from, end = to)
                 drawRect(brush, topLeft = band.topLeft, size = band.size)
             } else {
-                val mask = LinearGradientShader(Offset(0f, top), Offset(0f, bottom), listOf(Color.Black.copy(alpha = topAlpha), Color.Black.copy(alpha = bottomAlpha)))
+                val mask = LinearGradientShader(from, to, listOf(Color.Black.copy(alpha = fromAlpha), Color.Black.copy(alpha = toAlpha)))
                 val state = currentValueOf(LocalBackdrop)
                 paintBackdrop(state, requireLayoutCoordinates().positionInRoot() - state.origin, band, mask)
             }

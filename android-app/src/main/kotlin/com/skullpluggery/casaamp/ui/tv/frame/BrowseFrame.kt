@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -62,6 +63,11 @@ fun BrowseFrame(
     val entry = barEntry(section)
     val layout = LocalWindowLayout.current
     val touch = byTouch()
+    val inFront = onTop()
+    DisposableEffect(frame, scroll, inFront) {
+        if (inFront) frame.content = scroll
+        onDispose { if (frame.content === scroll) frame.content = null }
+    }
     var contentFocused by remember { mutableStateOf(false) }
     var awaitingContent by remember { mutableStateOf(false) }
     var toBar by remember { mutableStateOf(false) }

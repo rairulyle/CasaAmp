@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: [self-hosted, windows]
+    runs-on: [self-hosted, windows-16c-64g]
     timeout-minutes: 40
     defaults:
       run:

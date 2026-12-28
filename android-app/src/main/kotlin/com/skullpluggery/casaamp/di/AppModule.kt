@@ -338,6 +338,7 @@ val appModule = module {
             roundTrips = get<ServerClock>().roundTrips,
             useAsSpeaker = get<Preferences>().useAsSpeaker,
             output = get<OutputDetector>().output,
+            accounts = get<MaSession>().accounts,
             log = get<LogRing>().lines,
         )
     }

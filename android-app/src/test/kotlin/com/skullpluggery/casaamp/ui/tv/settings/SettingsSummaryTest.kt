@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.settings
 
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -82,5 +83,12 @@ class SettingsSummaryTest {
     @Test
     fun aboutSaysTheVersion() {
         assertEquals("Version 0.1.0", SettingsCategory.About.says(values))
+    }
+
+    @Test
+    fun theSpeakerNameSaysWhatKeepsItFromTakingEffect() {
+        assertEquals(null, speakerNameNote(values))
+        assertEquals(R.string.audio_fix_not_allowed to false, speakerNameNote(values.copy(speakerNameFixed = true)))
+        assertEquals(R.string.playback_failed to true, speakerNameNote(values.copy(speakerNameFixed = true, renameFailure = R.string.playback_failed)))
     }
 }

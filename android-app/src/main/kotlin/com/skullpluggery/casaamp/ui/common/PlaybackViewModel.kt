@@ -31,6 +31,7 @@ import com.skullpluggery.casaamp.core.playback.SpeakerGroup
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
+import com.skullpluggery.casaamp.core.playback.ownSpeakerName
 import com.skullpluggery.casaamp.core.playback.speakerNameOf
 import com.skullpluggery.casaamp.core.players.ChannelSetting
 import com.skullpluggery.casaamp.core.players.OutputChannels
@@ -128,7 +129,7 @@ internal fun thisTvRow(rows: List<SpeakerRow>, status: LocalSpeakerStatus, name:
     return when {
         disabled -> null
         listed?.available == true -> null
-        status is LocalSpeakerStatus.Unavailable -> ThisTvRow(listed?.name ?: name, status.reason)
+        status is LocalSpeakerStatus.Unavailable -> ThisTvRow(ownSpeakerName(listed?.name, stored = name), status.reason)
         listed != null -> null
         status is LocalSpeakerStatus.Connecting || status is LocalSpeakerStatus.Ready -> ThisTvRow(name, R.string.speakers_connecting)
         else -> null

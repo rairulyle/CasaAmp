@@ -82,6 +82,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
@@ -281,11 +282,15 @@ val appModule = module {
         val selected = get<SelectedSpeaker>()
         val scope = get<CoroutineScope>()
         val http = get<HttpClient>(discoveryHttp)
+        val speakerSettings = get<SpeakerSettings>()
         SettingsViewModel(
             session = get(),
             preferences = get(),
-            speakerName = speaker.name,
+            storedSpeakerName = speaker.name,
+            ownNowPlaying = selected.ownNowPlaying,
+            speakerNameFixed = speakerSettings.nameFixed(selected.ownPlayerId, selected.ownNowPlaying.map { it?.speakerName }.distinctUntilChanged()),
             renameSpeaker = speaker::rename,
+            replaceHeldName = { name -> selected.ownPlayerId.value?.let { speakerSettings.replaceHeldName(it, name) } },
             switchSpeaker = { on -> scope.launch { selected.setUseAsSpeaker(on) } },
             serverSource = get(),
             confirmServer = { http.confirmServer(it) },

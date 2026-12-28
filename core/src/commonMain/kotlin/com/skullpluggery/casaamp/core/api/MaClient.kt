@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -44,7 +45,8 @@ import kotlin.uuid.Uuid
 
 sealed interface ConnectionState {
     data object Disconnected : ConnectionState
-    data class Connecting(val attempt: Int) : ConnectionState
+    /** `certificateWanted` once the server refused the last attempt for want of a client certificate. */
+    data class Connecting(val attempt: Int, val certificateWanted: Boolean = false) : ConnectionState
     data class Connected(val server: ServerInfo, val seq: Int, val baseUrl: String) : ConnectionState
 }
 
@@ -103,7 +105,11 @@ class MaClient(
     )
     val events: SharedFlow<Incoming.Event> = _events.asSharedFlow()
 
-    private val desired = MutableStateFlow<ServerAddress?>(null)
+    private data class Target(val address: ServerAddress, val round: Int = 0)
+
+    private enum class Ending { NEVER_CONNECTED, CERTIFICATE_WANTED, DROPPED }
+
+    private val desired = MutableStateFlow<Target?>(null)
     private var seq = 0
 
     /* Guards `open` and `pending` together: a pending call exists only while `open` is set, so a
@@ -118,15 +124,18 @@ class MaClient(
 
     init {
         scope.launch {
-            desired.collectLatest { address ->
-                if (address == null) _state.value = ConnectionState.Disconnected else runLoop(address)
+            desired.collectLatest { target ->
+                if (target == null) _state.value = ConnectionState.Disconnected else runLoop(target.address)
             }
         }
     }
 
     fun connect(address: ServerAddress) {
-        desired.value = address
+        desired.update { if (it?.address == address) it else Target(address) }
     }
+
+    /** Drops the connection, if any, and connects to the same address afresh. */
+    fun reconnect() = desired.update { it?.copy(round = it.round + 1) }
 
     fun disconnect() {
         desired.value = null
@@ -225,19 +234,24 @@ class MaClient(
 
     private suspend fun runLoop(address: ServerAddress) {
         var attempt = 0
+        var certificateWanted = false
         while (true) {
-            _state.value = ConnectionState.Connecting(attempt)
+            _state.value = ConnectionState.Connecting(attempt, certificateWanted)
             if (attempt > 0) delay(reconnectDelay(attempt - 1))
-            attempt = if (runSession(address)) 1 else attempt + 1
+            val ending = runSession(address)
+            attempt = if (ending == Ending.DROPPED) 1 else attempt + 1
+            certificateWanted = ending == Ending.CERTIFICATE_WANTED
         }
     }
 
-    private suspend fun runSession(address: ServerAddress): Boolean {
+    private suspend fun runSession(address: ServerAddress): Ending {
         val socket = try {
             sockets.open(address.wsUrl)
+        } catch (_: ClientCertificateRequiredException) {
+            return Ending.CERTIFICATE_WANTED
         } catch (e: Exception) {
             rethrowIfOwnCancellation(e)
-            return false
+            return Ending.NEVER_CONNECTED
         }
         var connected = false
         try {
@@ -273,7 +287,7 @@ class MaClient(
                 runCatching { socket.close() }
             }
         }
-        return connected
+        return if (connected) Ending.DROPPED else Ending.NEVER_CONNECTED
     }
 
     private class Received(val frame: Incoming, val size: Int)

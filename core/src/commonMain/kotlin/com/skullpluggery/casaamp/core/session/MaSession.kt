@@ -76,17 +76,24 @@ data class Account(
     val avatarUrl: String?,
     val signedIn: Boolean,
     val active: Boolean,
+    val clientCertificate: String? = null,
 ) {
     val name: String get() = displayName ?: username
 }
 
 private fun StoredAccounts.listed(): List<Account> = accounts.map {
-    Account(it.id, it.baseUrl, it.username, it.displayName, it.avatarUrl, signedIn = it.token != null, active = it.id == activeId)
+    Account(it.id, it.baseUrl, it.username, it.displayName, it.avatarUrl, signedIn = it.token != null, active = it.id == activeId, it.clientCertificate)
 }
 
 sealed interface SessionState {
     data class SignedOut(val prefill: Prefill? = null) : SessionState
-    data class Connecting(val baseUrl: String, val username: String, val server: ServerInfo? = null) : SessionState
+    /** `certificateWanted` while the server refuses the connection for want of a client certificate it accepts. */
+    data class Connecting(
+        val baseUrl: String,
+        val username: String,
+        val server: ServerInfo? = null,
+        val certificateWanted: Boolean = false,
+    ) : SessionState
     data class Ready(val server: ServerInfo, val username: String, val seq: Int, val baseUrl: String) : SessionState
 }
 
@@ -110,14 +117,14 @@ val SessionState.baseUrl: String
         is SessionState.SignedOut -> ""
     }
 
-enum class SignInError { INVALID_ADDRESS, UNREACHABLE, SERVER_TOO_OLD, WRONG_CREDENTIALS, FAILED, BUSY }
+enum class SignInError { INVALID_ADDRESS, UNREACHABLE, CLIENT_CERTIFICATE, SERVER_TOO_OLD, WRONG_CREDENTIALS, FAILED, BUSY }
 
 sealed interface SignInResult {
     data object Success : SignInResult
     data class Failed(val error: SignInError) : SignInResult
 }
 
-enum class ChangeAddressError { INVALID_ADDRESS, UNREACHABLE, SERVER_TOO_OLD, NOT_ENCRYPTED, DIFFERENT_SERVER, NOT_ACCEPTED, NOT_SIGNED_IN, BUSY }
+enum class ChangeAddressError { INVALID_ADDRESS, UNREACHABLE, CLIENT_CERTIFICATE, SERVER_TOO_OLD, NOT_ENCRYPTED, DIFFERENT_SERVER, NOT_ACCEPTED, NOT_SIGNED_IN, BUSY }
 
 sealed interface ChangeAddressResult {
     data object Success : ChangeAddressResult
@@ -156,6 +163,12 @@ private fun JsonElement?.user(): User? = ((this as? JsonObject)?.get("user") as?
 
 private class Accepted(val server: ServerInfo, val user: User?)
 
+/* Ends as soon as the server demands a certificate: trying again would only be refused again. Null in that case. */
+private suspend fun MaClient.connected(): ConnectionState.Connected? =
+    state.first { it is ConnectionState.Connected || it.certificateWanted } as? ConnectionState.Connected
+
+private val ConnectionState.certificateWanted get() = this is ConnectionState.Connecting && certificateWanted
+
 private class ChangeAddressFailure(val error: ChangeAddressError) : Exception()
 
 private fun failed(error: ChangeAddressError) = ChangeAddressResult.Failed(error)
@@ -185,6 +198,8 @@ class MaSession(
     private val _state = MutableStateFlow<SessionState>(SessionState.SignedOut())
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
+    private val certificates = AddressCertificates()
+
     private val _accounts = MutableStateFlow(emptyList<Account>())
     val accounts: StateFlow<List<Account>> = _accounts.asStateFlow()
 
@@ -212,7 +227,7 @@ class MaSession(
 
     fun start(autoSignIn: Boolean = true) {
         val stored = store.load()
-        _accounts.value = stored.listed()
+        publishAccounts(stored)
         val session = stored.active?.takeIf { autoSignIn && it.token != null }
         val address = session?.let { ServerAddress.parse(it.baseUrl) }
         if (session == null || address == null) {
@@ -227,6 +242,24 @@ class MaSession(
     /* For a connection to `baseUrl`: null once the session in use is at another address, so a caller still working
        from an earlier state never takes one account's token to another's server. */
     fun accessToken(baseUrl: String): String? = current.value?.takeIf { it.baseUrl == baseUrl }?.token
+
+    /** The client certificate to present at `endpoint` (see [ServerAddress.tlsEndpoint]), by its name in the device's store. */
+    fun certificateFor(endpoint: String): String? = certificates.aliasFor(endpoint)
+
+    /** For a server not signed in to yet: its accounts take the certificate over once a sign-in there succeeds. */
+    fun chooseCertificate(addressInput: String, alias: String) {
+        ServerAddress.parse(addressInput)?.tlsEndpoint?.let { certificates.choose(it, alias) }
+    }
+
+    /** Changes the certificate of the server in use, or removes it with null, and connects anew. */
+    suspend fun changeCertificate(alias: String?) = lock.withLock {
+        val session = current.value ?: return@withLock
+        val endpoint = session.tlsEndpoint ?: return@withLock
+        certificates.forgetChoice(endpoint)
+        save(store.load().presenting(endpoint, alias))
+        current.value = session.copy(clientCertificate = alias)
+        client.reconnect()
+    }
 
     suspend fun signIn(addressInput: String, username: String, password: String): SignInResult {
         if (!busy.tryLock()) return SignInResult.Failed(SignInError.BUSY)
@@ -425,16 +458,18 @@ class MaSession(
     private suspend fun revoke(session: StoredSession) {
         val address = ServerAddress.parse(session.baseUrl)
         if (session.token == null || address == null) return
-        withTimeoutOrNull(revokeTimeout) {
-            client.withSecondClient { second ->
-                second.connect(address)
-                val connected = second.state.filterIsInstance<ConnectionState.Connected>().first()
-                if (!session.mayGoTo(connected.server)) return@withSecondClient
-                try {
-                    second.auth(session.token, connected)
-                    second.call("auth/logout", on = connected)
-                } catch (_: MaException) {
-                } catch (_: NotConnectedException) {
+        certificates.lending(address.tlsEndpoint, session.clientCertificate) {
+            withTimeoutOrNull(revokeTimeout) {
+                client.withSecondClient { second ->
+                    second.connect(address)
+                    val connected = second.connected() ?: return@withSecondClient
+                    if (!session.mayGoTo(connected.server)) return@withSecondClient
+                    try {
+                        second.auth(session.token, connected)
+                        second.call("auth/logout", on = connected)
+                    } catch (_: MaException) {
+                    } catch (_: NotConnectedException) {
+                    }
                 }
             }
         }
@@ -482,11 +517,11 @@ class MaSession(
         val kept = withContext(NonCancellable) {
             lock.withLock {
                 val connection = granted.connection
-                val session = granted.session
+                val session = granted.session.copy(clientCertificate = certificates.aliasFor(address.tlsEndpoint))
                 val stored = store.load()
                 /* A stored account that was removed while it was being switched to stays removed. */
                 if (granted.resumed != null && stored.find(granted.resumed.id) == null) return@withLock false
-                save(stored.activating(session))
+                save(stored.activating(session).presenting(address.tlsEndpoint, session.clientCertificate))
                 /* It is the same server, at an address that works now; the replaced sign-in's own may be why it was replaced. */
                 stored.sameAs(session)?.takeIf { it.token != session.token }?.let { replaced ->
                     scope.launch { revoke(session.copy(token = replaced.token)) }
@@ -522,7 +557,7 @@ class MaSession(
         client.state.first { it == ConnectionState.Disconnected }
         client.connect(address)
         val connected = withTimeoutOrNull(connectTimeout) {
-            client.state.filterIsInstance<ConnectionState.Connected>().first()
+            client.connected() ?: throw SignInFailure(SignInError.CLIENT_CERTIFICATE)
         } ?: throw SignInFailure(SignInError.UNREACHABLE)
         if (!isServerSupported(connected.server)) throw SignInFailure(SignInError.SERVER_TOO_OLD)
         // Without an id nothing could tell later whether the token still goes to the server that issued it.
@@ -588,24 +623,27 @@ class MaSession(
     /* The new address is tried on a connection of its own, so the session keeps the old one meanwhile. Only an address
        whose server accepted the token becomes the session's, and only if the session's own connection gets there too. */
     private suspend fun switchTo(address: ServerAddress, session: StoredSession): ChangeAddressResult {
+        var certificate: String? = null
         val accepted = try {
-            withTimeoutOrNull(connectTimeout) {
-                client.withSecondClient { second -> tryAddress(second, address, checkNotNull(session.token), session.serverId) }
+            certificates.lending(address.tlsEndpoint, session.clientCertificate) {
+                withTimeoutOrNull(connectTimeout) {
+                    client.withSecondClient { second -> tryAddress(second, address, checkNotNull(session.token), session.serverId) }
+                }.also { certificate = certificates.aliasFor(address.tlsEndpoint) }
             } ?: return failed(ChangeAddressError.UNREACHABLE)
         } catch (e: ChangeAddressFailure) {
             return failed(e.error)
         }
         val moved = lock.withLock {
             val running = current.value?.takeIf { isInUse(session) } ?: return failed(ChangeAddressError.NOT_SIGNED_IN)
-            running.copy(baseUrl = address.baseUrl).learned(accepted.user, accepted.server).also {
-                save(store.load().updating(running, it))
+            running.copy(baseUrl = address.baseUrl, clientCertificate = certificate).learned(accepted.user, accepted.server).also {
+                save(store.load().updating(running, it).presenting(address.tlsEndpoint, certificate))
                 current.value = it
                 client.connect(address)
             }
         }
         val outcome = withTimeoutOrNull(readyTimeout) { state.first { it is SessionState.SignedOut || isReadyAt(it, moved.baseUrl) } }
         return when (outcome) {
-            null -> goBack(moved, session.baseUrl)
+            null -> goBack(moved, session)
             is SessionState.SignedOut -> failed(ChangeAddressError.NOT_ACCEPTED)
             else -> ChangeAddressResult.Success
         }
@@ -613,19 +651,19 @@ class MaSession(
 
     private fun isReadyAt(state: SessionState, baseUrl: String) = state is SessionState.Ready && state.baseUrl == baseUrl
 
-    private suspend fun goBack(moved: StoredSession, baseUrl: String): ChangeAddressResult = lock.withLock {
+    private suspend fun goBack(moved: StoredSession, before: StoredSession): ChangeAddressResult = lock.withLock {
         val running = current.value?.takeIf { isInUse(moved) } ?: return failed(ChangeAddressError.NOT_SIGNED_IN)
         if (isReadyAt(_state.value, moved.baseUrl)) return ChangeAddressResult.Success
-        val back = running.copy(baseUrl = baseUrl)
+        val back = running.copy(baseUrl = before.baseUrl, clientCertificate = before.clientCertificate)
         save(store.load().updating(running, back))
         current.value = back
-        client.connect(checkNotNull(ServerAddress.parse(baseUrl)))
+        client.connect(checkNotNull(ServerAddress.parse(before.baseUrl)))
         failed(ChangeAddressError.UNREACHABLE)
     }
 
     private suspend fun tryAddress(client: MaClient, address: ServerAddress, token: String, serverId: String?): Accepted {
         client.connect(address)
-        val connected = client.state.filterIsInstance<ConnectionState.Connected>().first()
+        val connected = client.connected() ?: throw ChangeAddressFailure(ChangeAddressError.CLIENT_CERTIFICATE)
         if (!isServerSupported(connected.server)) throw ChangeAddressFailure(ChangeAddressError.SERVER_TOO_OLD)
         if (!isServer(serverId, connected.server)) throw ChangeAddressFailure(ChangeAddressError.DIFFERENT_SERVER)
         val user = try {
@@ -651,7 +689,7 @@ class MaSession(
     private suspend fun follow(connection: ConnectionState, session: StoredSession) {
         when {
             connection !is ConnectionState.Connected ->
-                publish(session) { SessionState.Connecting(session.baseUrl, session.username, lastServer()) }
+                publish(session) { SessionState.Connecting(session.baseUrl, session.username, lastServer(), connection.certificateWanted) }
             connection.baseUrl != session.baseUrl -> Unit
             lock.withLock { isReadyOn(_state.value, connection) } -> Unit
             else -> authenticate(connection, session)
@@ -710,6 +748,11 @@ class MaSession(
 
     private fun save(accounts: StoredAccounts) {
         store.save(accounts)
+        publishAccounts(accounts)
+    }
+
+    private fun publishAccounts(accounts: StoredAccounts) {
+        certificates.hold(accounts)
         _accounts.value = accounts.listed()
     }
 

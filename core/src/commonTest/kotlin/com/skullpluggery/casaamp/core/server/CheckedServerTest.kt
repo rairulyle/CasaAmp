@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.server
 
+import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +56,23 @@ class CheckedServerTest {
         assertEquals(listOf("https://old.example.com", "https://silent.example.com"), asked)
         assertTrue(seen.all { it.server == null })
         assertEquals(ServerCheck(), seen.last())
+    }
+
+    @Test fun anAddressThatWantsACertificateSaysSoAndIsAskedAgain() = runTest {
+        var refuses = true
+        val again = MutableStateFlow(0)
+        val seen = mutableListOf<ServerCheck>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            MutableStateFlow("music.example.com").checkedServers(
+                info = { if (refuses) throw ClientCertificateRequiredException() else ServerInfo("srv", "2.10.16", 65, "Home") },
+                again = again,
+            ).collect { seen += it }
+        }
+        advanceTimeBy(1_000)
+        assertEquals(ServerCheck(certificateWanted = true), seen.last())
+        refuses = false
+        again.value++; advanceTimeBy(1_000)
+        assertEquals(ServerCheck(CheckedServer("https://music.example.com", "Home", "srv")), seen.last())
     }
 
     @Test fun aServerWithoutAUsableNameIsNamedByItsHost() = runTest {

@@ -532,4 +532,5 @@
     <string name="party_code">Code to join the party</string>
     <string name="party_guest">Guest</string>
     <string name="party_boosted">Boosted</string>
+    <string name="error_client_certificate">This server needs a client certificate that it trusts.</string>
 </resources>

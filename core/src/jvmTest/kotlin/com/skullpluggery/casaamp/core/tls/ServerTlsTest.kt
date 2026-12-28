@@ -1,15 +1,27 @@
 package com.skullpluggery.casaamp.core.tls
 
+import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
 import com.skullpluggery.casaamp.core.api.KtorSocketFactory
+import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.discoveryHttpClient
 import com.skullpluggery.casaamp.core.server.serverInfo
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.SettingsSessionStore
+import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.core.session.SignInResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -28,7 +40,9 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertIsNot
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 
@@ -191,6 +205,34 @@ class ServerTlsTest {
         assertServedEverywhere(server(Proxy.DoesNotAsk, encrypted = false))
         assertEquals(0, aliasAsks.get())
         assertEquals(0, loads.get())
+    }
+
+    @Test
+    fun signingInAsksForACertificateAndKeepsTheOneChosen() = runBlocking {
+        val server = server(Proxy.Requires)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { stops += { it.cancel() } }
+        lateinit var session: MaSession
+        val sessionTls = ServerTls(keys, lazyOf(trusted.trustManager)) { session.certificateFor(it) }
+        val http = HttpClient(OkHttp) {
+            engine { config { sessionTls.installOn(this) } }
+            install(WebSockets)
+        }.also { stops += it::close }
+        val store = SettingsSessionStore(MapSettings())
+        session = MaSession(MaClient(KtorSocketFactory(http), scope), store, "CasaAmp test", scope)
+        session.start()
+        withTimeout(30.seconds) {
+            assertEquals(SignInResult.Failed(SignInError.CLIENT_CERTIFICATE), session.signIn(server.baseUrl, "listener", "pw"))
+            session.chooseCertificate(server.baseUrl, ALIAS)
+            assertEquals(SignInResult.Success, session.signIn(server.baseUrl, "listener", "pw"))
+            assertIs<SessionState.Ready>(session.state.value)
+            assertEquals(ALIAS, assertNotNull(store.load().active).clientCertificate)
+            session.changeCertificate(null)
+            session.state.first { it is SessionState.Connecting && it.certificateWanted }
+            assertNull(assertNotNull(store.load().active).clientCertificate)
+            session.changeCertificate(ALIAS)
+            session.state.first { it is SessionState.Ready }
+        }
+        Unit
     }
 }
 

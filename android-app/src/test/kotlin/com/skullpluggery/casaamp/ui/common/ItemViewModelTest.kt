@@ -16,6 +16,8 @@ import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.ProviderMapping
+import com.skullpluggery.casaamp.core.model.RepeatMode
+import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.prefs.AccountChoices
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -145,6 +147,12 @@ private class FakeItemLibrary {
     }
 }
 
+private fun playing(item: MediaItem) = NowPlaying(
+    speakerId = "living", speakerName = "Living Room", speakerAvailable = true, queueId = "living", shuffle = false, repeat = RepeatMode.OFF, queueItemCount = 1,
+    title = item.name, artist = "", album = "", baseUrl = "", image = null, imageUrl = null, duration = 600, isPlaying = true, canSeek = true, hasQueue = true,
+    trackRef = null, artistPage = null, albumPage = null, playingItem = item,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ItemViewModelTest {
     private val dispatcher = StandardTestDispatcher()
@@ -229,6 +237,23 @@ class ItemViewModelTest {
         runCurrent()
         assertEquals(60_000, viewModel.header.value.resumePositionMs)
         assertEquals(Loadable.Ready(emptyList()), viewModel.tracks.value)
+    }
+
+    @Test
+    fun whereAnEpisodeWasLeftIsReadOnceTheServerHasSavedIt() = runTest(dispatcher) {
+        val viewModel = viewModel(destinationOf(MediaType.PODCAST, "p1"))
+        viewModel.playingChanged(playing(library.episodes.first()))
+        advanceTimeBy(5_000)
+        assertEquals(1, library.calls.count { it.startsWith("podcastEpisodes") })
+        viewModel.playingChanged(playing(library.episodes.first()).copy(isPlaying = false))
+        advanceTimeBy(1_000)
+        assertEquals(1, library.calls.count { it.startsWith("podcastEpisodes") })
+        advanceTimeBy(2_000)
+        assertEquals(2, library.calls.count { it.startsWith("podcastEpisodes") })
+        viewModel.playingChanged(playing(mediaItem(MediaType.PODCAST_EPISODE, "other")))
+        viewModel.playingChanged(null)
+        advanceTimeBy(5_000)
+        assertEquals(2, library.calls.count { it.startsWith("podcastEpisodes") })
     }
 
     @Test

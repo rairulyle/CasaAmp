@@ -64,7 +64,8 @@ internal class Album(
     val version: String = "",
 ) : LibraryItem(itemId, name, "album", art, provider) {
     val tracks = mutableListOf<Track>()
-    val listsNoFormat: Boolean get() = itemId == ALBUM_WITH_FORMATS_ON_TRACKS || itemId == ALBUM_WITHOUT_FORMATS
+    val listsNoFormat: Boolean get() = itemId in setOf(ALBUM_AT_TWO_SOURCES, ALBUM_WITH_FORMATS_ON_TRACKS, ALBUM_WITHOUT_FORMATS)
+    val spotifyFormat: Format get() = if (itemId == ALBUM_AT_TWO_SOURCES) formats.first() else SPOTIFY_LISTED
     val tracksListNoFormat: Boolean get() = itemId == ALBUM_WITHOUT_FORMATS
 }
 
@@ -235,7 +236,9 @@ private const val DISCOVER = "discover://"
 private const val ALBUM_COUNT = 60
 private val albumsWithoutArt = setOf("8", "27", "52")
 
-/* As the real server lists an album of local files: a placeholder for its format. The tracks of the first have one. */
+/* As the real server lists an album of local files: a placeholder for its format. The tracks of the
+   first two have one, and the first is on Spotify too, which lists its own. */
+private const val ALBUM_AT_TWO_SOURCES = "58"
 private const val ALBUM_WITH_FORMATS_ON_TRACKS = "59"
 private const val ALBUM_WITHOUT_FORMATS = "60"
 private const val ARTIST_WITHOUT_ART = "18"
@@ -724,6 +727,7 @@ class DevLibrary(big: Boolean = false) {
                 albumType = albumType,
                 format = formats[random.nextInt(formats.size)],
                 art = if (id in albumsWithoutArt) null else Art("albums/$id.png"),
+                spotifyId = if (id == ALBUM_AT_TWO_SOURCES) "sp-album-$id" else null,
             )
         }
     }

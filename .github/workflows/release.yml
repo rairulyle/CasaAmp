@@ -106,7 +106,9 @@ jobs:
           retention-days: 7
           overwrite: true
 
-  # A job of its own, with no checkout and no Gradle, so no code from the build runs beside the key or the write token.
+  # A job of its own, so the key and the write token are never given to a job that runs project code or Gradle.
+  # That is not isolation: it shares the machine with the build job, whose code could leave a process running or
+  # change the SDK's apksigner or a cached action. Normally only code on main gets there. See docs/releasing.md.
   publish:
     needs: build
     runs-on: [self-hosted, windows-16c-64g]

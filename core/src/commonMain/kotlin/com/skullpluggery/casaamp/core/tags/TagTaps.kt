@@ -53,7 +53,7 @@ class TagTaps(
         return when (action) {
             is TapAction.Play -> done(TapResult.PLAYING, action.speakerId, tag.volume) { speaker.playMedia(listOf(action.item), PlayOption.REPLACE, on = it) }
             is TapAction.Move -> done(TapResult.MOVED, action.speakerId, tag.volume) { speaker.moveQueueTo(it) }
-            is TapAction.Resume -> done(TapResult.RESUMED, action.speakerId, tag.volume) { speaker.resume(it) }
+            is TapAction.Resume -> done(TapResult.RESUMED, action.speakerId, tag.volume) { speaker.playSpeaker(it) }
             is TapAction.Keep -> done(TapResult.KEPT, action.speakerId, tag.volume) {}
             is TapAction.NothingToResume -> done(TapResult.NOTHING_TO_RESUME, action.speakerId, volume = null) {}
             TapAction.SpeakerMissing -> TapOutcome(TapResult.SPEAKER_MISSING)

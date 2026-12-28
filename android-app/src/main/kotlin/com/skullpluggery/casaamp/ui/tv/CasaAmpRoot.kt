@@ -1091,7 +1091,7 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, me
             toggleGroup = { leaderId, choice -> playback.act { toggleGroup(leaderId, choice) } },
             moveQueueTo = { id -> playback.act { moveQueueTo(id) } },
             retryThisTv = playback::retryThisTv,
-            playPause = { id -> playback.act { playPause(id) } },
+            playPause = { id -> playback.act { playPauseSpeaker(id) } },
             openSettings = playback::openSpeakerSettings,
             closeSettings = playback::closeSpeakerSettings,
             rename = playback::renameSpeaker,

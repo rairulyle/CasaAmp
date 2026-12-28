@@ -41,8 +41,8 @@ class GlanceTest {
         server.on("players/all") { Reply.Ok(maJson.parseToJsonElement(Fixtures.PLAYERS)) }
         server.on("player_queues/all") { Reply.Ok(maJson.parseToJsonElement(queuesJson)) }
         server.on("player_queues/items") { Reply.Ok(maJson.parseToJsonElement("[]")) }
-        listOf("previous", "resume", "pause", "next", "play_pause").forEach { command ->
-            server.on("player_queues/$command") {
+        (listOf("previous", "next", "play_pause").map { "player_queues/$it" } + listOf("play", "pause").map { "players/cmd/$it" }).forEach { command ->
+            server.on(command) {
                 sent += command
                 Reply.Ok(null)
             }
@@ -123,7 +123,7 @@ class GlanceTest {
     @Test fun everyCommandSaysWhatItMeansWhateverTheStateIs() = runTest {
         val glances = stack().glances
         GlanceCommand.entries.forEach { glances.press(it) }
-        assertEquals(listOf("previous", "resume", "pause", "next"), sent)
+        assertEquals(listOf("player_queues/previous", "players/cmd/play", "players/cmd/pause", "player_queues/next"), sent)
     }
 
     @Test fun aPressWaitsForTheConnection() = runTest {
@@ -135,7 +135,7 @@ class GlanceTest {
         advanceTimeBy(500)
         server.refuse = false
         advanceTimeBy(5_000)
-        assertEquals(listOf("pause"), sent)
+        assertEquals(listOf("players/cmd/pause"), sent)
         assertIs<Glance.Track>(shown.single())
     }
 
@@ -144,7 +144,7 @@ class GlanceTest {
         server.on("time") { Reply.Silent }
         backgroundScope.launch { glances.press(GlanceCommand.NEXT) }
         advanceTimeBy(6_500)
-        assertEquals(listOf("next"), sent)
+        assertEquals(listOf("player_queues/next"), sent)
         assertEquals(2, server.openCount)
     }
 

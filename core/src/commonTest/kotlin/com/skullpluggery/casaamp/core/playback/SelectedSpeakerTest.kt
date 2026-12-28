@@ -1095,19 +1095,31 @@ class SelectedSpeakerTest {
         speaker.setOwnPlayerId(OWN_ID); runCurrent()
         speaker.select(OWN_ID); runCurrent()
 
-        speaker.playPause("living")
+        speaker.playPauseSpeaker("living")
         assertEquals(listOf("players/cmd/pause"), commands())
         assertEquals("living", sentArgs("players/cmd/pause").single().string("player_id"))
         assertEquals(OWN_ID, speaker.selectedId())
 
         event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\""))
-        speaker.playPause("living")
+        speaker.playPauseSpeaker("living")
         assertEquals("living", sentArgs("players/cmd/play").single().string("player_id"))
         assertEquals(0, speaker.playsAskedHere.value)
 
-        speaker.playPause(OWN_ID)
+        speaker.playPauseSpeaker(OWN_ID)
         assertEquals(OWN_ID, sentArgs("players/cmd/pause").last().string("player_id"))
         assertEquals(3, commands().size)
+    }
+
+    @Test fun theSelectedSpeakerIsPlayedAndPausedAsFromItsRow() = runTest {
+        val speaker = speaker()
+        assertEquals("living", speaker.selectedId())
+        speaker.pauseSelected()
+        speaker.playPauseSpeaker("living")
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\""))
+        speaker.playSelected()
+        speaker.playPauseSpeaker("living")
+        assertEquals(listOf("pause", "pause", "play", "play").map { "players/cmd/$it" }, commands())
+        assertTrue(sent.filter { it.first.startsWith("players/cmd/") }.all { it.second!!.string("player_id") == "living" })
     }
 
     @Test fun playOnThisDevicesRowIsAskedHere() = runTest {
@@ -1115,15 +1127,15 @@ class SelectedSpeakerTest {
         queuesJson = players(Fixtures.PLAYING_QUEUE, OWN_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\""))
         val speaker = speaker()
         speaker.setOwnPlayerId(OWN_ID); runCurrent()
-        speaker.playPause(OWN_ID)
+        speaker.playPauseSpeaker(OWN_ID)
         assertEquals(listOf("players/cmd/play"), commands())
         assertEquals(1, speaker.playsAskedHere.value)
     }
 
     @Test fun anUnavailableOrUnknownSpeakerIsSentNothing() = runTest {
         val speaker = speaker()
-        speaker.playPause("patio")
-        speaker.playPause("attic")
+        speaker.playPauseSpeaker("patio")
+        speaker.playPauseSpeaker("attic")
         assertEquals(emptyList(), commands())
     }
 

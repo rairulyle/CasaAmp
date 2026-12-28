@@ -213,7 +213,7 @@ The screensaver runs on top of the app, so Android treats it like leaving the ap
 
 1. Idle: open CasaAmp with nothing playing on this TV and leave the remote alone until the screensaver starts (or start it from Settings, Screen saver, Start now, while CasaAmp is the app underneath). Wait a minute.
 2. Expected: about 30 seconds after the screensaver starts, the TV player goes unavailable in Music Assistant, exactly as after Home. Press a key: the app is back and "This device" reconnects within about 10 seconds.
-3. Still idle with the screensaver on: start playback on this TV from Music Assistant within those 30 seconds. Expected: it starts and is paused about two seconds later, as in step 18 (the screensaver counts as the background, and nothing promoted the service). This is the current rule, not a fault; note what you saw for the owner's decision in plan 5.
+3. Still idle with the screensaver on: start playback on this TV from Music Assistant within those 30 seconds. Expected: it starts and is paused about two seconds later, as in step 18 (the screensaver counts as the background, and nothing promoted the service). This is the current rule, not a fault; note what you saw.
 4. Playing: play an album on this TV in CasaAmp and let the screensaver start. Expected: the music keeps playing for as long as it plays, as after Home.
 5. Failure: the music stops when the screensaver starts while playing (the service was not in the foreground; see step 7), or the TV never comes back after the screensaver (see step 21).
 
@@ -293,11 +293,11 @@ This is the first build that sends PCM through your speakers. A format mismatch 
 
 ## 28. Frame timing with the perf build
 
-The perf build is the release build (R8, shrunk, the libraries' baseline profiles) signed with the debug key and with the app's logs. It has the app's own id, so it installs over the owner's copy and keeps his sign-in, his library and his speaker's identity. On the TV no script presses a key: the owner moves through the app with his remote while `scripts/tv-frames.sh watch` only reads the frame statistics.
+The perf build is the release build (R8, shrunk, the libraries' baseline profiles) signed with the debug key and with the app's logs. It has the app's own id, so it installs over the installed copy and keeps its sign-in, its library and its speaker's identity. On the TV no script presses a key: you move through the app with the remote while `scripts/tv-frames.sh watch` only reads the frame statistics.
 
 1. Build it: `./gradlew :android-app:assemblePerf`. Run the unit tests first; only a build whose tests pass goes on the TV.
-2. Install it over the owner's copy and compile it as Android does after its idle maintenance: `adb -s <tv serial> install -r android-app/build/outputs/apk/perf/android-app-perf.apk`, then `adb -s <tv serial> shell cmd package compile -m speed-profile -f com.skullpluggery.casaamp`. Never uninstall or clear the app's data: that signs the owner out and orphans his speaker.
-3. For each leg below, the computer runs `sh scripts/tv-frames.sh watch <tv serial> <seconds> <label> | tee -a tv-frames.txt` and says "go"; the owner does the leg with his remote until the seconds are up:
+2. Install it over the installed copy and compile it as Android does after its idle maintenance: `adb -s <tv serial> install -r android-app/build/outputs/apk/perf/android-app-perf.apk`, then `adb -s <tv serial> shell cmd package compile -m speed-profile -f com.skullpluggery.casaamp`. Never uninstall or clear the app's data: that signs it out and orphans its speaker.
+3. For each leg below, the computer runs `sh scripts/tv-frames.sh watch <tv serial> <seconds> <label> | tee -a tv-frames.txt` and says "go"; you do the leg with the remote until the seconds are up:
    - `home-moving` (20 s): Home, moving left and right along shelves and down and up between them.
    - `open-album` (10 s): opening an album from a shelf and waiting until its page has its artwork and tracks.
    - `library` (15 s): Library from the top bar, moving through the grid.
@@ -308,8 +308,7 @@ The perf build is the release build (R8, shrunk, the libraries' baseline profile
 4. Expected: in the legs with continuous movement (Home, Library, a panel), few janky frames and a `p50` under 17 ms; `gpu-p50` is the graphics chip's share of a frame. The release build measured before plan 5's graphics work had 66% janky frames, a median of 29 ms and a 90th percentile of 61 ms. The rest legs draw a few frames a second; read their janky count, not their median. Keep `tv-frames.txt`.
 
 Notes:
-- On 2026-12-15 a scripted D-pad route sent to the owner's TV pressed OK on an artist page and started his music.
-- Since then the route mode runs only on the emulator (it checks the screen before every OK and Back), and on a TV the script only watches.
+- Never send scripted keys to a real TV: a key can land on a play button and start music. The route mode runs only on the emulator (it checks the screen before every OK and Back), and on a TV the script only watches.
 
 ## 29. Quality and the audio path
 

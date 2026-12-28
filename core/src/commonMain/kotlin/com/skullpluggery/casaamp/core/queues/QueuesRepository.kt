@@ -173,18 +173,19 @@ class QueuesRepository(
         onEvent = ::apply,
     )
 
-    private fun apply(event: Incoming.Event) {
+    private fun apply(event: Incoming.Event): Boolean {
         when (event.event) {
-            "queue_added", "queue_updated" -> decodeQueue(event.data)?.let(::put)
-            "queue_items_updated" -> decodeQueue(event.data)?.let { queue ->
+            "queue_added", "queue_updated" -> put(decodeQueue(event.data) ?: return false)
+            "queue_items_updated" -> {
+                val queue = decodeQueue(event.data) ?: return false
                 put(queue)
                 _itemsChanged.tryEmit(queue.queueId)
             }
             "queue_time_updated" -> {
                 // Until the clock is measured, the server's last elapsed time and stamp stay as a pair.
-                if (!clock.measured) return
-                val queueId = event.objectId ?: return
-                val elapsed = (event.data as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull ?: return
+                if (!clock.measured) return true
+                val queueId = event.objectId ?: return true
+                val elapsed = (event.data as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull ?: return true
                 val stamp = clock.now()
                 _queues.update { queues ->
                     val queue = queues[queueId] ?: return@update queues
@@ -192,6 +193,7 @@ class QueuesRepository(
                 }
             }
         }
+        return true
     }
 
     private fun put(queue: PlayerQueue) = _queues.update { it + (queue.queueId to queue) }

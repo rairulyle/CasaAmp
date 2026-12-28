@@ -103,6 +103,27 @@ class PlayersRepositoryTest {
         assertEquals(before, repository.players.value)
     }
 
+    @Test fun anUpdateThatCannotBeReadHasThePlayersReadAgain() = runTest {
+        val (repository) = ready()
+        playersJson = "[${Fixtures.KITCHEN.replace("\"Kitchen\"", "\"Galley\"")}]"
+        event("player_updated", "kitchen", """{"name":"Galley"}""")
+        assertEquals("Galley", repository.player("kitchen").name)
+        assertEquals(2, allCalls())
+    }
+
+    @Test fun updatesThatCannotBeReadHaveThePlayersReadAgainOnlyNowAndThen() = runTest {
+        ready()
+        repeat(20) {
+            event("player_updated", "kitchen", """{"name":"Galley"}""")
+            advanceTimeBy(1_000)
+        }
+        assertEquals(2, allCalls())
+        advanceTimeBy(11_000)
+        assertEquals(3, allCalls(), "the last ones came after the second reading")
+        advanceTimeBy(60_000)
+        assertEquals(3, allCalls())
+    }
+
     @Test fun failedLoadIsRetriedWhileReady() = runTest {
         var failures = 2
         server.on("players/all") {

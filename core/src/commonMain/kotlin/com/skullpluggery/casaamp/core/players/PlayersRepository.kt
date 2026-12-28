@@ -171,15 +171,17 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
         reloads = reloads,
     )
 
-    private suspend fun apply(event: Incoming.Event) {
+    private suspend fun apply(event: Incoming.Event): Boolean {
         when (event.event) {
-            "player_added", "player_updated" -> decodePlayer(event.data)?.let { player ->
+            "player_added", "player_updated" -> {
+                val player = decodePlayer(event.data) ?: return false
                 lock.withLock { upsert(masked(player)) }
             }
             "player_removed" -> event.objectId?.let { id ->
                 lock.withLock { _players.update { list -> list.filterNot { it.playerId == id } } }
             }
         }
+        return true
     }
 
     private fun decodePlayer(data: JsonElement?): Player? =

@@ -119,16 +119,40 @@ internal fun <T : Any> LookSetting(
         SettingRow(icon = icon, label = label, detail = stringResource(words(current).name), onClick = {}, modifier = modifier)
         return
     }
+    val currentFocus = remember { FocusRequester() }
+    SettingChoices(icon, label, currentFocus, modifier, detail = stringResource(words(current).name), initiallyOpen = initiallyOpen) {
+        looks.forEach { look ->
+            LookOption(
+                words = words(look),
+                current = look == current,
+                onClick = { onChoose(look) },
+                modifier = if (look == current) Modifier.focusRequester(currentFocus) else Modifier,
+            )
+        }
+    }
+}
+
+/* A row that opens a list under it, on `firstFocus`. The list is given what closes it, back on the row. */
+@Composable
+internal fun SettingChoices(
+    icon: ImageVector,
+    label: String,
+    firstFocus: FocusRequester,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    initiallyOpen: Boolean = false,
+    choices: @Composable (close: () -> Unit) -> Unit,
+) {
     var open by remember { mutableStateOf(initiallyOpen) }
     val rowFocus = remember { FocusRequester() }
-    val choiceFocus = remember(looks) { looks.associateWith { FocusRequester() } }
     var hadFocus by remember { mutableStateOf(false) }
     val belowList = with(LocalDensity.current) { ExpandableRowHeight.toPx() }
-    LaunchedEffect(open) { if (open) choiceFocus[current]?.tryRequestFocus() }
-    BackHandler(enabled = open) {
+    LaunchedEffect(open) { if (open) firstFocus.tryRequestFocus() }
+    val close = {
         rowFocus.tryRequestFocus()
         open = false
     }
+    BackHandler(enabled = open, onBack = close)
     Column(
         modifier = modifier
             .onFocusChanged {
@@ -140,32 +164,25 @@ internal fun <T : Any> LookSetting(
         SettingRow(
             icon = icon,
             label = label,
-            detail = stringResource(words(current).name),
+            detail = detail,
             onClick = { open = !open },
             modifier = Modifier.focusRequester(rowFocus),
             end = { OpensInPlace(open) },
         )
         if (open) {
             Column(modifier = Modifier.then(ShownWholeElement(belowList)).padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-                looks.forEach { look ->
-                    LookOption(
-                        words = words(look),
-                        current = look == current,
-                        onClick = { onChoose(look) },
-                        focus = choiceFocus.getValue(look),
-                    )
-                }
+                choices(close)
             }
         }
     }
 }
 
 @Composable
-private fun LookOption(words: LookWords, current: Boolean, onClick: () -> Unit, focus: FocusRequester) {
+private fun LookOption(words: LookWords, current: Boolean, onClick: () -> Unit, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
     CasaSurface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused },
+        modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(container = Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.card),

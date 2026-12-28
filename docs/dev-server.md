@@ -172,6 +172,7 @@ Debug builds and the perf build (not release builds) have a receiver that sets t
 adb shell am broadcast -n com.skullpluggery.casaamp.dev/com.skullpluggery.casaamp.debug.DebugPreferencesReceiver --es now_playing_look vinyl --ez reduce_effects false
 ```
 
+- `color_source`: where the colours come from, `dynamic` or `oled_black` (`ColorSource`, see `docs/theming.md`).
 - `now_playing_look`: how now playing looks, `cover` or `vinyl` (`NowPlayingLook`, see `docs/theming.md`).
 - `reduce_effects`: no motion: the lyrics and the title do not ease, the backdrop, the hero and the cover switch without a crossfade, the tonearm moves at once, and the record stands still.
 - `show_lyrics`: the lyrics on now playing, as the lyrics button sets them.

@@ -1193,14 +1193,22 @@ class DevServerTest {
     }
 
     @Test
-    fun everyLibraryOrderTheAppOffersSortsItsList() = devTest {
-        signIn()
+    fun everyLibraryOrderTheAppOffersSortsItsList() = devTest { assertLibraryOrders(server) }
+
+    @Test
+    fun everyLibraryOrderTheAppOffersSortsItsListOnANewerServer() = devTest { assertLibraryOrders(newer.value) }
+
+    private suspend fun assertLibraryOrders(on: DevServer) {
+        signIn(on)
+        val info = (session.state.value as SessionState.Ready).server
         LibraryKind.entries.forEach { kind ->
+            val offered = kind.sorts.optionsOn(info)
             val byName = library.library(kind, 0, 1_000).items
             kind.sorts.options.forEach { order ->
                 val sorted = library.library(kind, 0, 1_000, order, seed = 1).items
                 assertEquals(byName.toSet(), sorted.toSet(), "$kind $order")
-                if (order != kind.sorts.default) assertNotEquals(byName, sorted, "$kind $order")
+                /* Without a seed, as 2.10 shuffles, a short list can come back in its order by name. */
+                if (order in offered && order != kind.sorts.default) assertNotEquals(byName, sorted, "$kind $order")
             }
         }
         val years = library.library(LibraryKind.ALBUMS, 0, 100, SortOrder.NEWEST_FIRST).items.map { it.year ?: 0 }

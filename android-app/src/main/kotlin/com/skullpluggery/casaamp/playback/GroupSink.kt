@@ -49,6 +49,7 @@ class GroupSink(
         val waiting = parked.also { parked = null }
         if (waiting != null && (grouped.value || !waiting.ended)) return Handle(format, waiting.output, Sound.SILENT)
         waiting?.output?.close()
+        silent.value = false
         return Handle(format, delegate.open(format), Sound.AUDIBLE)
     }
 

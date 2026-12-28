@@ -1,4 +1,4 @@
-package com.skullpluggery.casaamp.ui.common
+package com.skullpluggery.casaamp.core.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

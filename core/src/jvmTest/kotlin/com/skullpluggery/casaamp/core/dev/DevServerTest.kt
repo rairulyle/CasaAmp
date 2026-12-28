@@ -84,7 +84,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
-import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -117,7 +116,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
@@ -1141,17 +1139,20 @@ class DevServerTest {
         }
     }
 
-    /* Arguments nested too deep to print overflow the stack: an Error, not an Exception. */
     @Test
     fun anErrorInsideTheServerIsAnsweredAndTheConnectionStays() = devTest {
-        val depth = 20_000
-        http.webSocket("ws://127.0.0.1:${server.boundPort}/ws") {
-            suspend fun codeOfReply() = incoming.receiveAsFlow().filterIsInstance<Frame.Text>()
-                .map { maJson.parseToJsonElement(it.readText()).jsonObject["error_code"] }.filterNotNull().first().jsonPrimitive.content
-            send(Frame.Text("""{"message_id":"1","command":"nested","args":${"""{"in":""".repeat(depth)}{}${"}".repeat(depth)}}"""))
-            assertEquals("999", codeOfReply())
-            send(Frame.Text("""{"message_id":"2","command":"nested"}"""))
-            assertEquals("12", codeOfReply())
+        val broken = DevServer(0, beforePlayback = { throw StackOverflowError() }).apply { start() }
+        try {
+            signedInSocket(broken) {
+                suspend fun replyTo(messageId: String, command: String): JsonObject {
+                    request(messageId, command) { put("queue_id", DevWorld.LIVING_ROOM) }
+                    return receiveUntil(messageId).last()
+                }
+                assertEquals("999", replyTo("3", "player_queues/next").getValue("error_code").jsonPrimitive.content)
+                assertTrue("result" in replyTo("4", "time"))
+            }
+        } finally {
+            broken.stop()
         }
     }
 

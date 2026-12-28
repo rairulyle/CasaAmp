@@ -34,6 +34,7 @@ private val providers = listOf(
     DevProvider(RADIO, "radiobrowser", "RadioBrowser", features = listOf("search")),
     DevProvider("dev_speakers", "dev_speakers", "Dev Speakers", type = "player"),
     DevProvider("dev_web", "dev_web", "Dev Web Players", type = "player"),
+    DevProvider(PARTY, "party", "Party", type = "plugin"),
 )
 
 internal fun providersJson(unloaded: Set<String> = emptySet()): JsonArray = JsonArray(

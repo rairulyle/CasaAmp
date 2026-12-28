@@ -13,7 +13,7 @@ A Music Assistant client for every screen you listen on. Big artwork, colours ta
 
 <p align="center">
   <img src="docs/readme/home.jpg" alt="Home, coloured by the focused album" width="49%" />
-  <img src="docs/readme/now-playing-vinyl.jpg" alt="Now playing in the Vinyl look" width="49%" />
+  <img src="docs/readme/now-playing-vinyl.jpg" alt="Now playing in the Vinyl look, with synced lyrics" width="49%" />
 </p>
 <p align="center">
   <img src="docs/readme/library.jpg" alt="Library, coloured by the focused album" width="49%" />

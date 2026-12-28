@@ -227,6 +227,14 @@ fun NowPlayingScreen(
     val lyricsShow = track != null && lyrics.on && lyrics.present
     /* By touch the side buttons make way only for lyrics that move on; the bar and the transport always stay at hand. */
     val lyricsApart = pointer && column && layout.columnHoldsLyrics
+    val arrangement = when {
+        !column -> LyricsArrangement.BesideControls
+        lyricsApart -> LyricsArrangement.AboveControls
+        else -> LyricsArrangement.UnderControls
+    }
+    val lyricsUse = remember { LyricsUse() }
+    val pane = lyrics.takeIf { lyricsShow }
+    val lyricsFocus = lyricsUse.lines.takeIf { pane?.lyrics is Lyrics.Synced }
     val stays = pointer && (lyricsApart || !(lyricsShow && track?.isPlaying == true))
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
     LaunchedEffect(panelOpen, menuOpen, stays, scrub.held) { controls.hold(panelOpen || menuOpen || stays || scrub.held) }
@@ -240,9 +248,10 @@ fun NowPlayingScreen(
             null -> Unit
         }
     }
-    /* The next track can have no page behind the line or name that had focus, which then has none to give back. */
+    /* The next track can have no page behind the line or name that had focus, or no synced lyrics, and then nothing gives
+       the focus back. */
     val controlFocused = remember { AtomicBoolean() }
-    LaunchedEffect(track?.artistPage != null, track?.albumPage != null, track?.sourceBeyondTrack?.page != null) {
+    LaunchedEffect(track?.artistPage != null, track?.albumPage != null, track?.sourceBeyondTrack?.page != null, lyricsFocus != null) {
         withFrameNanos { }
         if (controls.visible && !panelOpen && !controlFocused.get()) firstControlFocus.tryRequestFocus()
     }
@@ -273,7 +282,6 @@ fun NowPlayingScreen(
             .focusRequester(screenFocus)
             .focusable(),
     ) {
-        val pane = lyrics.lyrics.takeIf { track != null && lyrics.on && lyrics.present }
         if (track == null) {
             NothingPlaying(
                 title = stringResource(if (state == null) noSpeaker else R.string.mini_nothing_playing),
@@ -287,7 +295,7 @@ fun NowPlayingScreen(
         }
         val sideButtons: @Composable (Modifier) -> Unit = { placement ->
             AnimatedVisibility(
-                visible = controlsVisible,
+                visible = sideButtonsShow(arrangement, controlsVisible, lyricsUse.focused),
                 enter = slideInHorizontally { it / 4 },
                 exit = slideOutHorizontally { it / 4 },
                 modifier = placement,
@@ -309,6 +317,7 @@ fun NowPlayingScreen(
                     like = like.takeIf { track != null },
                     speakerFocus = speakerFocus,
                     queueFocus = queueFocus,
+                    lyricsFocus = lyricsFocus,
                     onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },
                     onToggleLike = actions.toggleLike,
                     playlists = actions.playlists,
@@ -323,7 +332,7 @@ fun NowPlayingScreen(
         if (track != null) {
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus, firstControlFocus, screenFocus)) }
-            val view = TrackView(track, qualityLine, position, actions, controls.visible || pointer, firstControlFocus, speakerFocus, sideFocus, message, sideButtons, pane, lyricsApart, controlsShown, barFocus, scrub)
+            val view = TrackView(track, qualityLine, position, actions, controls.visible || pointer, firstControlFocus, speakerFocus, sideFocus, message, sideButtons, pane, arrangement, lyricsUse, controlsShown, barFocus, scrub)
             if (column) view.ColumnLayout(look) else view.CoverLayout()
         }
         if (track == null || !column) {
@@ -339,7 +348,12 @@ fun NowPlayingScreen(
 /* The lyrics as now playing shows them. `present` is whether the track's lyrics exist once known: while
    they load it keeps the previous track's answer, so the arrangement does not change twice. */
 @Immutable
-class LyricsShown(val lyrics: Lyrics, val present: Boolean, val on: Boolean, val toggle: () -> Unit)
+class LyricsShown(
+    val lyrics: Lyrics,
+    val present: Boolean,
+    val on: Boolean,
+    val toggle: () -> Unit,
+)
 
 /* What both arrangements show for a track. Cover and vinyl mode place the same pieces, so the focus
    order and the remote model are the same in both. Each arrangement keeps its pieces at the same place in
@@ -355,8 +369,9 @@ private class TrackView(
     val sideFocus: FocusRequester,
     val message: PlaybackMessage?,
     val sideButtons: @Composable (Modifier) -> Unit,
-    val pane: Lyrics?,
-    val lyricsApart: Boolean,
+    val pane: LyricsShown?,
+    val arrangement: LyricsArrangement,
+    val lyricsUse: LyricsUse,
     val controlsShown: State<Boolean>,
     val barFocus: FocusRequester,
     val scrub: Scrub,
@@ -404,7 +419,7 @@ private fun TrackView.CoverLayout() {
         if (pane != null) {
             Row(modifier = Modifier.fillMaxSize()) {
                 Spacer(modifier = Modifier.weight(LYRICS_START_FRACTION))
-                Lyrics(pane, LyricsArrangement.BesideControls, Modifier.weight(LYRICS_WIDTH_FRACTION).fillMaxHeight().padding(top = top, bottom = bottom))
+                Lyrics(pane, Modifier.weight(LYRICS_WIDTH_FRACTION).fillMaxHeight().padding(top = top, bottom = bottom))
                 Spacer(modifier = Modifier.weight(1 - LYRICS_START_FRACTION - LYRICS_WIDTH_FRACTION))
             }
         }
@@ -423,13 +438,29 @@ private fun TrackView.CoverLayout() {
 }
 
 @Composable
-private fun TrackView.Lyrics(lyrics: Lyrics, arrangement: LyricsArrangement, modifier: Modifier) {
-    LyricsPane(
-        lyrics = lyrics,
+private fun TrackView.Lyrics(shown: LyricsShown, modifier: Modifier) {
+    val duration = track.duration?.takeIf { it > 0 && track.canSeek }
+    /* In the column the lyrics are out of sight while a message shows, and nothing unseen takes a tap. */
+    val covered = message != null && arrangement != LyricsArrangement.BesideControls
+    val onSeek: ((Int) -> Unit)? = remember(scrub, actions, duration, covered) {
+        duration?.takeUnless { covered }?.let {
+            { seconds ->
+                scrub.goTo(seconds.toDouble() / it)
+                actions.seek(seconds)
+            }
+        }
+    }
+    LyricsView(
+        shown = shown,
         position = position,
         duration = track.duration,
         controlsShown = controlsShown,
         arrangement = arrangement,
+        use = lyricsUse,
+        focusable = controlsVisible,
+        left = playPauseFocus,
+        right = if (arrangement == LyricsArrangement.UnderControls) playPauseFocus else sideFocus,
+        onSeek = onSeek,
         modifier = modifier,
     )
 }
@@ -498,8 +529,8 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook) {
             Title(short = layout.columnShort)
             Quality(below = speakerFocus)
             Box(modifier = (if (scrolls) Modifier.height(layout.columnMiddle) else Modifier.weight(1f)).fillMaxWidth()) {
-                val (arrangement, below) = if (lyricsApart) LyricsArrangement.AboveControls to layout.columnButtons else LyricsArrangement.UnderControls to 0.dp
-                if (pane != null) Lyrics(pane, arrangement, Modifier.fillMaxSize().padding(top = CasaSpace.medium, bottom = below).graphicsLayer { alpha = if (message == null) 1f else 0f })
+                val below = if (arrangement == LyricsArrangement.AboveControls) layout.columnButtons else 0.dp
+                if (pane != null) Lyrics(pane, Modifier.fillMaxSize().padding(top = CasaSpace.medium, bottom = below).graphicsLayer { alpha = if (message == null) 1f else 0f })
                 Message(modifier = Modifier.align(Alignment.TopStart).padding(vertical = CasaSpace.medium))
                 sideButtons(
                     Modifier

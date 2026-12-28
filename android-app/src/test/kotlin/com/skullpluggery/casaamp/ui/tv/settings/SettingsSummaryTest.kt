@@ -34,6 +34,7 @@ class SettingsSummaryTest {
         reduceEffects = false,
         useAsSpeaker = true,
         matchOutput = true,
+        speakerDelayMs = 0,
         autoSignIn = true,
         appVersion = "0.1.0",
     )
@@ -66,7 +67,7 @@ class SettingsSummaryTest {
     @Test
     fun aDeviceThatIsNotASpeakerShowsOnlyTheSwitch() {
         fun shown(values: SettingsValues) = SettingsCategory.ThisDevice.settings.filter { it.isShown(values) }
-        assertEquals(listOf(Setting.UseAsSpeaker, Setting.SpeakerName, Setting.MatchOutput), shown(values))
+        assertEquals(listOf(Setting.UseAsSpeaker, Setting.SpeakerName, Setting.SpeakerDelay, Setting.MatchOutput), shown(values))
         assertEquals(listOf(Setting.UseAsSpeaker), shown(values.copy(useAsSpeaker = false)))
     }
 

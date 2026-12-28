@@ -91,6 +91,10 @@ class SettingsViewModel(
 
     fun setMatchOutput(on: Boolean) = preferences.setMatchOutput(on)
 
+    val speakerDelayMs: StateFlow<Int> = preferences.speakerDelayMs
+
+    fun stepSpeakerDelay(up: Boolean) = preferences.stepSpeakerDelay(up)
+
     val openNowPlayingOnPlay: StateFlow<Boolean> = preferences.openNowPlayingOnPlay
 
     fun setOpenNowPlayingOnPlay(on: Boolean) = preferences.setOpenNowPlayingOnPlay(on)

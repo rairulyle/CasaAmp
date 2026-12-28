@@ -34,7 +34,7 @@ class SettingsLayoutTest {
                     "Motion" to listOf(Setting.ReduceEffects),
                 ),
                 SettingsCategory.ThisDevice to listOf(
-                    "Speaker" to listOf(Setting.UseAsSpeaker, Setting.SpeakerName),
+                    "Speaker" to listOf(Setting.UseAsSpeaker, Setting.SpeakerName, Setting.SpeakerDelay),
                     "Audio" to listOf(Setting.MatchOutput),
                 ),
                 SettingsCategory.Account to listOf(

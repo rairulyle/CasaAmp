@@ -319,8 +319,9 @@ class MaSession(
         }
     }
 
-    suspend fun changeAddress(input: String): ChangeAddressResult = coroutineScope {
-        val change = async(start = CoroutineStart.LAZY) { changeAddressTo(input) }
+    /* `acceptUnencrypted` is the user's own answer to NOT_ENCRYPTED, which only asks: nothing was connected to yet. */
+    suspend fun changeAddress(input: String, acceptUnencrypted: Boolean = false): ChangeAddressResult = coroutineScope {
+        val change = async(start = CoroutineStart.LAZY) { changeAddressTo(input, acceptUnencrypted) }
         val claimed = lock.withLock { busy.tryLock().also { if (it) addressChange = change } }
         if (!claimed) {
             change.cancel()
@@ -449,11 +450,11 @@ class MaSession(
         }
     }
 
-    private suspend fun changeAddressTo(input: String): ChangeAddressResult {
+    private suspend fun changeAddressTo(input: String, acceptUnencrypted: Boolean): ChangeAddressResult {
         val session = lock.withLock { current.value } ?: return failed(ChangeAddressError.NOT_SIGNED_IN)
         val address = ServerAddress.parse(input) ?: return failed(ChangeAddressError.INVALID_ADDRESS)
         if (address.baseUrl == session.baseUrl) return ChangeAddressResult.Success
-        if (ServerAddress.parse(session.baseUrl)?.mayMoveTo(address) != true) return failed(ChangeAddressError.NOT_ENCRYPTED)
+        if (!acceptUnencrypted && ServerAddress.parse(session.baseUrl)?.needsConsentToMoveTo(address) != false) return failed(ChangeAddressError.NOT_ENCRYPTED)
         return switchTo(address, session)
     }
 

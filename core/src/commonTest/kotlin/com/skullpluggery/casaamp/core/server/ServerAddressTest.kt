@@ -28,13 +28,13 @@ class ServerAddressTest {
         assertEquals("ws://192.168.1.10:8095/ws", ServerAddress.parse("192.168.1.10:8095")!!.wsUrl)
     }
 
-    @Test fun anEncryptedAddressMayOnlyMoveToAnEncryptedOne() {
+    @Test fun onlyAMoveFromEncryptedToUnencryptedNeedsTheUsersConsent() {
         val secure = ServerAddress.parse("https://music.example.com")!!
         val plain = ServerAddress.parse("http://music.example.com")!!
         val other = ServerAddress.parse("https://other.example.com")!!
         assertEquals(listOf(true, false), listOf(secure, plain).map { it.isSecure })
-        assertEquals(listOf(true, false), listOf(other, plain).map(secure::mayMoveTo))
-        assertEquals(listOf(true, true), listOf(other, ServerAddress.parse("nas:8095")!!).map(plain::mayMoveTo))
+        assertEquals(listOf(false, true), listOf(other, plain).map(secure::needsConsentToMoveTo))
+        assertEquals(listOf(false, false), listOf(other, ServerAddress.parse("nas:8095")!!).map(plain::needsConsentToMoveTo))
     }
 
     @Test fun rejectsTypos() {

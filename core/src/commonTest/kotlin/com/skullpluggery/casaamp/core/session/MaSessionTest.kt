@@ -35,6 +35,8 @@ private const val URL = "https://music.example.com"
 private const val URL_WS = "wss://music.example.com/ws"
 private const val OTHER = "https://other.example.com"
 private const val OTHER_WS = "wss://other.example.com/ws"
+private const val PLAIN = "http://192.0.2.20:8095"
+private const val PLAIN_WS = "ws://192.0.2.20:8095/ws"
 private val HOME = ServerInfo("srv", "2.10.16", 65, "Home")
 private const val HANDED_TOKEN = "eyJhbGciOiJIUzI1NiJ9.handed-over.signature"
 
@@ -422,20 +424,38 @@ class MaSessionTest {
         assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
     }
 
-    @Test fun changeAddressFromHttpsToHttpNeverConnects() = runTest {
+    @Test fun changeAddressFromHttpsToHttpWithoutConsentNeverConnects() = runTest {
         val session = signedInSession()
         val opens = server.openCount
-        assertEquals(ChangeAddressResult.Failed(ChangeAddressError.NOT_ENCRYPTED), session.changeAddress("http://192.0.2.20:8095"))
+        assertEquals(ChangeAddressResult.Failed(ChangeAddressError.NOT_ENCRYPTED), session.changeAddress(PLAIN))
         runCurrent()
         assertEquals(opens, server.openCount)
         assertEquals(URL, (session.state.value as SessionState.Ready).baseUrl)
         assertEquals(StoredSession(URL, "dev", "tok-1", "srv"), stored())
     }
 
+    @Test fun changeAddressFromHttpsToHttpWithConsentMovesTheSession() = runTest {
+        val session = signedInSession()
+        assertEquals(ChangeAddressResult.Success, session.changeAddress(PLAIN, acceptUnencrypted = true))
+        assertEquals(PLAIN, assertIs<SessionState.Ready>(session.state.value).baseUrl)
+        assertEquals(listOf("tok-1", "tok-1"), authsAt(PLAIN_WS).map { it["token"]!!.jsonPrimitive.content })
+        assertEquals(StoredSession(PLAIN, "dev", "tok-1", "srv"), stored())
+    }
+
+    @Test fun consentToAnUnencryptedAddressNeverSendsTheTokenToADifferentServer() = runTest {
+        val session = signedInSession()
+        server.helloAt[PLAIN_WS] = """{"server_id":"someone-else","server_version":"2.10.16","schema_version":65}"""
+        assertEquals(ChangeAddressResult.Failed(ChangeAddressError.DIFFERENT_SERVER), session.changeAddress(PLAIN, acceptUnencrypted = true))
+        assertTrue(PLAIN_WS in server.openedUrls)
+        assertTrue(authsAt(PLAIN_WS).isEmpty())
+        runCurrent()
+        assertEquals(URL, assertIs<SessionState.Ready>(session.state.value).baseUrl)
+    }
+
     @Test fun changeAddressFromHttpMayGoToHttpOrHttps() = runTest {
         val session = newSession()
         server.acceptLogin(); session.start(); session.signIn("http://192.0.2.10:8095", "dev", "pw")
-        assertEquals(ChangeAddressResult.Success, session.changeAddress("http://192.0.2.20:8095"))
+        assertEquals(ChangeAddressResult.Success, session.changeAddress(PLAIN))
         assertEquals(ChangeAddressResult.Success, session.changeAddress(URL))
     }
 

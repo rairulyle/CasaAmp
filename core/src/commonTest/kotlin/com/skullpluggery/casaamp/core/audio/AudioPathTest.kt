@@ -296,6 +296,23 @@ class AudioPathTest {
         )
     }
 
+    @Test fun afterTheSourceNothingIsCalledLosslessOnceTheOutputIsLossy() {
+        fun tiers(path: AudioPath) = Triple(
+            tierOf(path.stages.filterIsInstance<PathStage.Source>().single().quality),
+            tierOf(path.stages.filterIsInstance<PathStage.Delivery>().single().quality),
+            path.line?.tier,
+        )
+        val hiRes = stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES)
+        val output = OutputFormat(48000, 24, true, OutputDevice("Headphones", OutputRoute.USB, null, null))
+        val overBluetooth = output.copy(device = output.device?.copy(route = OutputRoute.BLUETOOTH))
+        assertEquals(Triple(QualityTier.HI_RES, QualityTier.HI_RES, QualityTier.HI_RES), tiers(path(hiRes, local(output))))
+        assertEquals(Triple(QualityTier.HI_RES, QualityTier.HI_RES, QualityTier.HI_RES), tiers(path(hiRes)))
+        assertEquals(Triple(QualityTier.HI_RES, null, null), tiers(path(hiRes, local(overBluetooth))))
+        val toMp3 = stream(FLAC_24_48, AudioFormat("mp3", 44100, 16, bitRate = 320), AudioQuality.HI_RES, AudioQuality.STANDARD, bitPerfect = false)
+        assertEquals(Triple(QualityTier.HI_RES, null, null), tiers(path(toMp3)))
+        assertEquals(Triple(null, null, null), tiers(path(stream(AudioFormat("mulaw", 8000, 16), FLAC_16_44))))
+    }
+
     @Test fun lossyAudioIsFairAndALowBitRateSourceIsPoor() {
         val mp3 = { rate: Int, quality: AudioQuality -> path(stream(AudioFormat("mp3", 44100, 16, bitRate = rate), FLAC_16_44, quality, bitPerfect = false)) }
         assertVerdict(PathVerdict.FAIR, mp3(320, AudioQuality.STANDARD), Reason.LossySource(320, PathVerdict.FAIR))

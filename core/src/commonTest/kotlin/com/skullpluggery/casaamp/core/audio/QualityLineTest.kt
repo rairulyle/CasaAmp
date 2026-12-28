@@ -75,6 +75,11 @@ class QualityLineTest {
         assertEquals(QualityTier.LOSSLESS, qualityLineOf(stream(FLAC_24_96, withChain = false), "living", "living", thisDevice(null), PROVIDERS)!!.tier)
     }
 
+    @Test fun aLossyDeliveryHasNoBadgeWhateverTheServerRatesIt() {
+        val mislabelled = stream(FLAC_16_44, delivered = AudioFormat("mulaw", 8000, 16), outputQuality = AudioQuality.LOSSLESS)
+        assertNull(qualityLineOf(mislabelled, "living", "living", null, PROVIDERS)!!.tier)
+    }
+
     @Test fun aGroupedSpeakersTierIsItsOwnPaths() {
         val outputs = listOf(
             OutputDetails(listOf("living"), null, FLAC_16_44, AudioFidelity(AudioQuality.LOSSLESS, true)),
@@ -105,12 +110,15 @@ class QualityLineTest {
         assertEquals(QualityTier.HI_RES, qualityLineOf(hiResAt48k, "living", "living", thisDevice(OutputFormat(48000, 24, true)), PROVIDERS)!!.tier)
     }
 
-    @Test fun bluetoothKeepsTheBadge() {
+    @Test fun overBluetoothNothingHasABadge() {
         val bluetooth = OutputFormat(48000, 24, fromDevice = true, OutputDevice("Headphones", OutputRoute.BLUETOOTH, null, null))
         fun tier(format: AudioFormat, quality: AudioQuality) =
             qualityLineOf(stream(format, inputQuality = quality), "living", "living", thisDevice(bluetooth), PROVIDERS)!!.tier
-        assertEquals(QualityTier.LOSSLESS, tier(FLAC_16_44, AudioQuality.LOSSLESS))
-        assertEquals(QualityTier.HI_RES, tier(FLAC_24_48, AudioQuality.HI_RES))
+        assertNull(tier(FLAC_16_44, AudioQuality.LOSSLESS))
+        assertNull(tier(FLAC_24_48, AudioQuality.HI_RES))
+        assertNull(tier(FLAC_24_48, AudioQuality.UNKNOWN))
+        assertNull(qualityLineOf(stream(FLAC_24_96, withChain = false), "living", "living", thisDevice(bluetooth), PROVIDERS)!!.tier)
+        assertEquals(QualityTier.HI_RES, originalQualityOf(stream(FLAC_24_96), PROVIDERS)!!.tier)
     }
 
     @Test fun dsdIsNamedByItsCodecWithoutABitDepth() {

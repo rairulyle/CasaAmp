@@ -4,12 +4,15 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayerQueue
+import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.model.QueueItemOrigin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PlayingFromTest {
     private fun item(type: MediaType, id: String, name: String, provider: String = "library") =
@@ -47,6 +50,44 @@ class PlayingFromTest {
         listOf("library://track/2", "library%3A%2F%2Fartist%2F5").forEach { seed ->
             assertEquals(PlayingFrom("Neon Rain", endless = true, page = null), playingFromOf(queue(mix(seed, "Neon Rain")).copy(isDynamic = true)))
         }
+
+    private val artist = item(MediaType.ARTIST, "5", "The Lanterns")
+    private val guest = item(MediaType.ARTIST, "6", "Zoë Vale")
+    private val credited = playing.copy(mediaItem = playing.mediaItem!!.copy(album = album, artists = listOf(artist, guest)))
+
+    private fun namedByTrack(vararg sources: MediaItem, endless: Boolean = false) =
+        assertNotNull(playingFromOf(queue(*sources).copy(currentItem = credited, isDynamic = endless))).namedByTrack
+
+    @Test fun theTracksOwnAlbumIsNamedByTheTrack() {
+        assertTrue(namedByTrack(album))
+        assertTrue(namedByTrack(item(MediaType.ALBUM, "x9", "midnight avenue", provider = "spotify--1")))
+        val mapped = item(MediaType.ALBUM, "x9", "Midnight Avenue (Remastered)", provider = "spotify--1")
+            .copy(providerMappings = listOf(ProviderMapping(itemId = "21", providerDomain = "library", providerInstance = "library")))
+        assertTrue(namedByTrack(mapped))
+    }
+
+    @Test fun anyOfTheTracksArtistsIsNamedByTheTrack() {
+        assertTrue(namedByTrack(artist))
+        assertTrue(namedByTrack(item(MediaType.ARTIST, "x6", "Zoe Vale", provider = "spotify--1")))
+    }
+
+    @Test fun anotherSourceIsNotNamedByTheTrack() = listOf(
+        playlist,
+        item(MediaType.PLAYLIST, "21", "Midnight Avenue"),
+        item(MediaType.ALBUM, "22", "Hollow Gardens"),
+        item(MediaType.ALBUM, "5", "The Lanterns"),
+        item(MediaType.ARTIST, "7", "Paper Harbour"),
+    ).forEach { assertFalse(namedByTrack(it), it.uri) }
+
+    @Test fun anEndlessMixIsNotNamedByTheTrack() {
+        assertFalse(namedByTrack(mix("library://artist/5", "The Lanterns"), endless = true))
+        assertFalse(namedByTrack(mix("library://album/21", "Midnight Avenue"), endless = true))
+    }
+
+    @Test fun severalSourcesAreNamedByTheTrackOnlyWhenAllAre() {
+        assertTrue(namedByTrack(album, artist))
+        assertFalse(namedByTrack(album, playlist))
+    }
 
     @Test fun isAbsentWithoutASourceOrWithNothingPlaying() {
         assertNull(playingFromOf(queue()))

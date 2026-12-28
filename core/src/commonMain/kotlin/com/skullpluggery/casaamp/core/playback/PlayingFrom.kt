@@ -1,5 +1,7 @@
 package com.skullpluggery.casaamp.core.playback
 
+import com.skullpluggery.casaamp.core.library.albumNameKey
+import com.skullpluggery.casaamp.core.library.isSameItemAs
 import com.skullpluggery.casaamp.core.library.ownPage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -10,7 +12,7 @@ private const val ENDLESS_MIX_SUFFIX = " Endless Mix"
 private val itemUri = Regex("([^:/]+)://([a-z_]+)/(.+)")
 
 /* `page` is null where there is none to open, or several sources to choose from. */
-data class PlayingFrom(val name: String, val endless: Boolean, val page: MediaItem?)
+data class PlayingFrom(val name: String, val endless: Boolean, val page: MediaItem?, val namedByTrack: Boolean = false)
 
 /* The queue's sources are all that was added to it. From 2.11 the item that plays names its own, which is then the
    answer, except in an endless mix: that blends all of its sources. */
@@ -25,8 +27,19 @@ internal fun playingFromOf(queue: PlayerQueue): PlayingFrom? {
     }
     val sources = containers.filter { it.uri.isEmpty() || it.uri != playing.mediaItem?.uri }.map { it.mixSeed ?: it }.filter { it.name.isNotEmpty() }
     if (sources.isEmpty()) return null
-    return PlayingFrom(sources.map { it.name }.distinct().joinToString(", "), queue.isDynamic, sources.singleOrNull()?.ownPage)
+    return PlayingFrom(
+        name = sources.map { it.name }.distinct().joinToString(", "),
+        endless = queue.isDynamic,
+        page = sources.singleOrNull()?.ownPage,
+        namedByTrack = !queue.isDynamic && sources.all { playing.mediaItem?.names(it) == true },
+    )
 }
+
+private fun MediaItem.names(source: MediaItem): Boolean = when (source.mediaType) {
+    MediaType.ALBUM -> listOfNotNull(album)
+    MediaType.ARTIST -> artists
+    else -> emptyList()
+}.any { it.isSameItemAs(source) || source.isSameItemAs(it) || albumNameKey(it.name) == albumNameKey(source.name) }
 
 /* The server names an endless mix after the item it is made from, and gives it that item's uri as its id. */
 private val MediaItem.mixSeed: MediaItem?

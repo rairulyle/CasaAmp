@@ -14,7 +14,7 @@ import org.koin.core.component.inject
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 
-// adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es now_playing_look vinyl (docs/dev-server.md)
+// adb shell am broadcast -n com.skullpluggery.casaamp.dev/com.skullpluggery.casaamp.debug.DebugPreferencesReceiver --es now_playing_look vinyl (docs/dev-server.md)
 class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
     private val preferences: Preferences by inject()
     private val speaker: SelectedSpeaker by inject()

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -81,9 +82,9 @@ import com.skullpluggery.casaamp.ui.common.IdleWatch
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.Loadable
+import com.skullpluggery.casaamp.ui.common.LocalCardActions
 import com.skullpluggery.casaamp.ui.common.LocalConnection
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
-import com.skullpluggery.casaamp.ui.common.LocalCardActions
 import com.skullpluggery.casaamp.ui.common.LocalItemQualities
 import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.LocalMessageShown
@@ -92,17 +93,17 @@ import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalTextFieldFocus
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
+import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.PointerUse
 import com.skullpluggery.casaamp.ui.common.ProvideWindowLayout
+import com.skullpluggery.casaamp.ui.common.RefreshLike
 import com.skullpluggery.casaamp.ui.common.RowViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
-import com.skullpluggery.casaamp.ui.common.MediaActions
-import com.skullpluggery.casaamp.ui.common.RefreshLike
 import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.heroScreens
 import com.skullpluggery.casaamp.ui.common.onTouched
@@ -414,7 +415,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
             FocusedHeroImage(target = if (heroOnTop) heroTarget else heroShown, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
             SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, reconnecting, panelOpen = panel != null, openPanel = openPanel, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
-            if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), playback, audio, frame, reconnecting, panelOpen = panel != null, onPress)
+            if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), subpage = top !in sections, playback, audio, frame, reconnecting, panelOpen = panel != null, onPress)
             ReconnectPill(visible = reconnecting, modifier = Modifier.align(Alignment.TopCenter))
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
@@ -443,6 +444,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
 @Composable
 private fun BarArea(
     section: Destination,
+    subpage: Boolean,
     playback: PlaybackViewModel,
     audio: AudioPathViewModel,
     frame: FrameState,
@@ -466,7 +468,8 @@ private fun BarArea(
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
             if (layout.sectionsBelow) {
-                TopCorner(section, playing = track?.isPlaying == true, speaker = speaker, noSpeaker = noSpeaker, account = account, frame = frame, onPress = onPress)
+                val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                TopCorner(section, onBack = { back?.onBackPressed(); Unit }.takeIf { subpage || frame.innerPage != null }, playing = track?.isPlaying == true, speaker = speaker, noSpeaker = noSpeaker, account = account, frame = frame, onPress = onPress)
             } else {
                 TopBar(
                     section = section,

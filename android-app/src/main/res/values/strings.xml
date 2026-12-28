@@ -101,6 +101,7 @@
     <string name="stats_empty_all_time">Nothing played yet. Tracks you finish are counted here.</string>
     <string name="stats_failed">Couldn\'t load your listening stats.</string>
     <string name="stats_needs_newer_server">Listening stats need Music Assistant 2.11 or newer.</string>
+    <string name="action_back">Back</string>
     <string name="action_retry">Retry</string>
     <string name="action_shuffle">Shuffle</string>
     <string name="panel_close">Close</string>

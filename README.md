@@ -11,6 +11,7 @@ A Music Assistant client for every screen you listen on. Big artwork, colors tak
   <a href="#platforms">Platforms</a> ·
   <a href="#download">Download</a> ·
   <a href="#features">Features</a> ·
+  <a href="#feedback">Feedback</a> ·
   <a href="#requirements">Requirements</a> ·
   <a href="#building">Building</a> ·
   <a href="#license">License</a>
@@ -114,6 +115,10 @@ The first sign-in can be done with a code or QR from another device, so you neve
 ### 🎨 Accounts and appearance
 - Several accounts on one device, with a "Who's listening?" screen and each person's own speaker, sort orders and searches
 - A look per area: colors (from the artwork, or pure black for OLED screens), Home, Now playing and Library
+
+## Feedback
+
+Found a bug or want something added? Open an [issue](../../issues). Questions, ideas and setups to show off go in [Discussions](../../discussions).
 
 ## Requirements
 

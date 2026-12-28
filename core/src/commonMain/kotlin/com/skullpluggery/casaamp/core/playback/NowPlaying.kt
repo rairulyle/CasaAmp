@@ -47,6 +47,7 @@ data class NowPlaying(
     val playingFrom: PlayingFrom? = null,
     val stationSong: StationSong? = null,
 ) {
+    val hasTrack: Boolean get() = title.isNotBlank()
     val isRadio: Boolean get() = playingItem?.mediaType == MediaType.RADIO
 
     /* A live station never ends and has no order: skipping needs something else in the queue. */

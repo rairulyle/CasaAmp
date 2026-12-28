@@ -62,7 +62,7 @@ internal fun heroDetails(item: MediaItem): HeroDetails {
 fun playlistArtOf(tracks: List<MediaItem>): MediaImage? = tracks.firstNotNullOfOrNull { it.album?.art ?: it.art }
 
 fun NowPlaying.hero(): Hero? {
-    if (title.isEmpty()) return null
+    if (!hasTrack) return null
     return Hero(
         name = title,
         details = HeroDetails(null, listOfNotNull(subtitle.takeIf { it.isNotEmpty() })),

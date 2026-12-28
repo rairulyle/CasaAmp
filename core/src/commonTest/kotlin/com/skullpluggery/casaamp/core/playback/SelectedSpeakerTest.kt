@@ -405,6 +405,16 @@ class SelectedSpeakerTest {
         assertFalse(radio.copy(queueItemCount = 1).canSkip)
     }
 
+    @Test fun aPausedTrackIsATrackAndABlankTitleIsNone() = runTest {
+        val speaker = speaker()
+        val playing = speaker.nowPlaying.value!!
+        assertTrue(playing.hasTrack)
+        assertTrue(playing.copy(isPlaying = false).hasTrack)
+        assertTrue(playing.copy(hasQueue = false).hasTrack)
+        assertFalse(playing.copy(title = "").hasTrack)
+        assertFalse(playing.copy(title = " ").hasTrack)
+    }
+
     @Test fun thePlayingItemIsKnownByAnyOfItsProviderIds() = runTest {
         val mapping = """{"item_id":"sp-2","provider_domain":"spotify","provider_instance":"spotify--1"}"""
         queuesJson = Fixtures.QUEUES.replace("\"media_type\":\"track\",\"provider_mappings\":[]", "\"media_type\":\"track\",\"provider_mappings\":[$mapping]")

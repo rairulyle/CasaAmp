@@ -29,3 +29,6 @@ fun MediaItem.isSameItemAs(other: MediaItem): Boolean =
     mediaType == other.mediaType &&
         (itemId == other.itemId && provider == other.provider ||
             providerMappings.any { it.itemId == other.itemId && other.provider in listOf(it.providerInstance, it.providerDomain) })
+
+/* Whichever of the two lists the other's id: how a listed item is known to be the one that plays. */
+fun MediaItem.matches(other: MediaItem): Boolean = isSameItemAs(other) || other.isSameItemAs(this)

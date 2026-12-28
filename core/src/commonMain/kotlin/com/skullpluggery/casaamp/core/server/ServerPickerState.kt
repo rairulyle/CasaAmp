@@ -50,7 +50,8 @@ class ServerPickerState(
                         launch {
                             if (confirm(candidate)) lock.withLock {
                                 ensureActive()
-                                if (found.none { it.serverId == candidate.serverId }) {
+                                /* Any host can repeat an id, so the first one to claim it must not hide the real server. */
+                                if (found.none { it.baseUrl == candidate.baseUrl }) {
                                     found += candidate
                                     _ui.update { it.copy(servers = found.sortedBy { server -> server.name.lowercase() }) }
                                 }

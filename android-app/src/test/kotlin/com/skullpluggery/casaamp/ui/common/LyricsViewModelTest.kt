@@ -1,8 +1,10 @@
 package com.skullpluggery.casaamp.ui.common
 
+import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.prefs.AccountPreferences
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -37,6 +39,8 @@ class LyricsViewModelTest {
     private val cancelled = mutableListOf<String>()
     private val pending = mutableMapOf<String, CompletableDeferred<Lyrics?>>()
     private val connection = MutableStateFlow(1)
+    private val accountId = MutableStateFlow("srv/demo")
+    private val preferences = AccountPreferences(MapSettings())
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -58,6 +62,8 @@ class LyricsViewModelTest {
                 throw e
             }
         },
+        accountId = accountId,
+        preferences = preferences,
     ).also { runCurrent() }
 
     private fun TestScope.play(id: String?) {
@@ -198,6 +204,30 @@ class LyricsViewModelTest {
         connection.value = 2
         runCurrent()
         assertEquals(listOf("a"), calls)
+    }
+
+    @Test
+    fun aShiftStaysWithItsTrackAndAccount() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        play("a")
+        repeat(2) { viewModel.stepShift(later = true) }
+        runCurrent()
+        assertEquals(1_000, viewModel.shiftMs.value)
+        play("b")
+        assertEquals(0, viewModel.shiftMs.value)
+        play("a")
+        assertEquals(1_000, viewModel.shiftMs.value)
+        accountId.value = "srv/guest"
+        runCurrent()
+        assertEquals(0, viewModel.shiftMs.value)
+    }
+
+    @Test
+    fun withoutATrackThereIsNothingToShift() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.stepShift(later = true)
+        play("a")
+        assertEquals(0, viewModel.shiftMs.value)
     }
 
     @Test

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.prefs.AccountPreferences
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -13,6 +14,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -21,6 +24,8 @@ private class Answer(val lyrics: Lyrics, val known: Boolean)
 
 /* Item ids are a server's own database ids, so the same pair on another server is another track. */
 private data class LyricsKey(val server: String, val itemId: String, val provider: String)
+
+private data class ShiftKey(val accountId: String, val itemId: String, val provider: String)
 
 /* `lyrics` is None while a track's lyrics load, while lyrics are switched off and while signed out (`server`
    is then empty); a change cancels the fetch it replaces. `hasLyrics` keeps the previous track's answer until
@@ -33,6 +38,8 @@ class LyricsViewModel(
     showLyrics: Flow<Boolean>,
     private val newConnections: () -> Flow<Int>,
     private val fetch: suspend (itemId: String, provider: String) -> Lyrics?,
+    accountId: Flow<String>,
+    private val preferences: AccountPreferences,
 ) : ViewModel() {
     private val answers: StateFlow<Answer> = combine(nowPlaying.map { it?.trackRef }, server, showLyrics) { ref, base, on ->
         ref?.takeIf { on && base.isNotEmpty() }?.let { LyricsKey(base, it.first, it.second) }
@@ -54,6 +61,18 @@ class LyricsViewModel(
         .filter { it.known }
         .map { it.lyrics != Lyrics.None }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private val shifted: StateFlow<ShiftKey?> = combine(nowPlaying.map { it?.trackRef }, accountId) { ref, account ->
+        ref?.takeIf { account.isNotEmpty() }?.let { ShiftKey(account, it.first, it.second) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val shiftMs: StateFlow<Int> = shifted
+        .flatMapLatest { key -> if (key == null) flowOf(0) else preferences.choices(key.accountId).map { it.lyricsShift(key.itemId, key.provider) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    fun stepShift(later: Boolean) {
+        shifted.value?.let { key -> preferences.update(key.accountId) { it.withLyricsStep(key.itemId, key.provider, later) } }
+    }
 
     private tailrec suspend fun FlowCollector<Answer>.emitLyrics(key: LyricsKey) {
         // Taken before the fetch: the next connection can be there before the fetch has failed.

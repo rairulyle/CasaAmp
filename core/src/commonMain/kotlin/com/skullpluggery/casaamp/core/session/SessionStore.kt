@@ -4,7 +4,9 @@ import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.api.maJson
 import kotlinx.serialization.Serializable
 
-/* `serverId` is the server the token belongs to: the token is only ever sent to a server reporting this id. */
+/* `serverId` is the server the token belongs to: the session sends the token only to a server reporting this id.
+   The audio connection does not check it: it goes to the address of the checked session, and after a drop it sends
+   the token there again without asking which server answers. */
 @Serializable
 data class StoredSession(
     val baseUrl: String,

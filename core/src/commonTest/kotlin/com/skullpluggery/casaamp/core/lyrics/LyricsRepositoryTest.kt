@@ -7,8 +7,10 @@ import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -45,7 +47,7 @@ class LyricsRepositoryTest {
     private suspend fun TestScope.repository(): LyricsRepository {
         val signedIn = signedIn(server)
         runCurrent()
-        return LyricsRepository(signedIn.client, { baseUrl }, StandardTestDispatcher(testScheduler))
+        return LyricsRepository(signedIn.client, { baseUrl }, StandardTestDispatcher(testScheduler), testTimeSource)
     }
 
     private fun commands() = sent.map { it.first }
@@ -88,6 +90,21 @@ class LyricsRepositoryTest {
         repository.lyrics("2", "library")
         assertEquals(listOf("music/tracks/get", "music/tracks/get", "metadata/get_track_lyrics"), commands())
         repository.lyrics("1", "other")
+        assertEquals(4, commands().size)
+    }
+
+    @Test fun aTrackWithoutLyricsIsAskedForAgainLater() = runTest {
+        tracks["1"] = trackJson("1", """{"images":[]}""")
+        val repository = repository()
+        assertEquals(Lyrics.None, repository.lyrics("1", "library"))
+        lookup = Reply.Ok(maJson.parseToJsonElement("""[null, "[00:01.00]at last"]"""))
+        advanceTimeBy(9 * 60_000)
+        assertEquals(Lyrics.None, repository.lyrics("1", "library"))
+        advanceTimeBy(60_001)
+        val found = Lyrics.Synced(listOf(LyricLine(1_000, "at last")))
+        assertEquals(found, repository.lyrics("1", "library"))
+        advanceTimeBy(3_600_000)
+        assertEquals(found, repository.lyrics("1", "library"))
         assertEquals(4, commands().size)
     }
 

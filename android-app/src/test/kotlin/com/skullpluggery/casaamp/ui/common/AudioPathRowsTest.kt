@@ -160,6 +160,8 @@ class AudioPathRowsTest {
         assertEquals("Fair", judged.verdict)
         assertEquals(listOf(PathChange("Bluetooth", cost = 3.0)), judged.changes)
         assertEquals(setOf("Device", "Running at"), judged.facts("Output").keys)
+        assertEquals(lossless, judged.facts("Input")["Quality"])
+        assertEquals(setOf("Format"), judged.facts("Delivery").keys)
         val unjudged = sheet(stream(delivered = AudioFormat("?", 44100, 16)), local)
         assertEquals("Bluetooth", unjudged.facts("Output")["Connection"])
     }

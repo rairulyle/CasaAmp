@@ -217,6 +217,15 @@ internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: Str
     return outputs.firstOrNull { speakerId in it.playerIds } ?: outputs.firstOrNull { leaderId in it.playerIds }
 }
 
+/* What plays has no lossless rating once anything up to the listener is lossy, whatever the server rates its part. Only the
+   source itself, in the lists and at the start of the path, keeps its own. */
+internal fun playedQualityOf(rated: AudioQuality, source: AudioFormat?, delivered: AudioFormat?, local: LocalStage?): AudioQuality {
+    val lossy = source?.family == CodecFamily.LOSSY || delivered?.family == CodecFamily.LOSSY || local?.isBluetooth == true
+    return if (lossy && tierOf(rated) != null) AudioQuality.UNKNOWN else rated
+}
+
+private val LocalStage.isBluetooth: Boolean get() = output?.device?.route == OutputRoute.BLUETOOTH
+
 internal fun capForThisDevice(quality: AudioQuality, local: LocalStage?, source: AudioFormat?, delivered: AudioFormat?): AudioQuality {
     if (local == null || quality != AudioQuality.HI_RES) return quality
     val output = local.output
@@ -247,7 +256,7 @@ fun audioPathOf(
     val delivered = output.outputFormat
     val reaching = delivered ?: local?.decoded?.asFormat()
     val outputStage = local?.let { outputStageOf(it, stream.audioFormat, reaching) }
-    val delivery = deliveryStageOf(stream.audioFormat, delivered, output, speaker?.reachedVia)
+    val delivery = deliveryStageOf(stream.audioFormat, delivered, output, local, speaker?.reachedVia)
     val stages = listOfNotNull(
         source,
         queue?.let { PathStage.Server(it.pcmFormat?.let(::partsOf), it.normalization, it.playbackSpeed, it.crossfadeMode, it.overlayActive, output.dsp, output.sourceChannel) },
@@ -276,14 +285,20 @@ private fun sourceQualityOf(source: AudioFormat?, rated: AudioQuality): AudioQua
 
 private fun StreamQualityInfo.asFormat() = AudioFormat(contentType = codec.lowercase(), sampleRate = sampleRate, bitDepth = bitDepth)
 
-private fun deliveryStageOf(source: AudioFormat?, delivered: AudioFormat?, output: OutputDetails, via: String?): PathStage.Delivery {
+private fun deliveryStageOf(
+    source: AudioFormat?,
+    delivered: AudioFormat?,
+    output: OutputDetails,
+    local: LocalStage?,
+    via: String?,
+): PathStage.Delivery {
     val resampled = source != null && delivered != null && delivered.sampleRate != source.sampleRate
     val sourceDepth = source?.takeIf { it.family == CodecFamily.LOSSLESS }?.sampleDepth
     val deliveredDepth = delivered?.takeIf { it.family == CodecFamily.LOSSLESS }?.sampleDepth
     val reduced = sourceDepth != null && deliveredDepth != null && deliveredDepth < sourceDepth
     return PathStage.Delivery(
         format = delivered?.let(::partsOf),
-        quality = output.fidelity.quality,
+        quality = playedQualityOf(output.fidelity.quality, source, delivered, local),
         bitPerfect = output.fidelity.bitPerfect,
         resampledFrom = source?.sampleRate?.takeIf { resampled && it > 0 },
         depthReducedFrom = sourceDepth?.takeIf { reduced && it > 0 },
@@ -354,7 +369,7 @@ private fun <T> change(from: Int?, to: Int?, reason: (Int, Int) -> T): T? = if (
 private fun LocalStage.reasonsOf(stage: PathStage.Output?): List<NotBitPerfectReason> = listOfNotNull(
     change(stage?.reachingRate, output?.sampleRate, NotBitPerfectReason::OutputResampled).takeIf { stage?.resampled == true },
     change(stage?.carriedDepth, output?.bitDepth, NotBitPerfectReason::OutputReducedDepth).takeIf { stage?.depthReduced == true },
-    NotBitPerfectReason.Bluetooth.takeIf { output?.device?.route == OutputRoute.BLUETOOTH },
+    NotBitPerfectReason.Bluetooth.takeIf { isBluetooth },
     NotBitPerfectReason.InAppVolume(volumeLevel).takeIf { volumeLevel < FULL_VOLUME },
     NotBitPerfectReason.Muted.takeIf { muted },
     NotBitPerfectReason.OutputNotDetected.takeIf { output == null },

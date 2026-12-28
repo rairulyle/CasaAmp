@@ -156,7 +156,9 @@ class ServerPickerStateTest {
     @Test
     fun onlyTheSignedInServerCanBeKept() {
         val ui = ServerPickerState.Ui(scanning = false, servers = listOf(server("a"), server("b")))
-        assertEquals(listOf("b"), ui.onlyServer("b").servers.map { it.serverId })
-        assertEquals(emptyList(), ui.onlyServer(null).servers)
+        val current = ServerAddress.parse("http://192.0.2.20:8095")
+        assertEquals(listOf("b"), ui.onlyServer("b", current).servers.map { it.serverId })
+        assertEquals(emptyList(), ui.onlyServer(null, current).servers)
+        assertEquals(emptyList(), ui.onlyServer("b", null).servers)
     }
 }

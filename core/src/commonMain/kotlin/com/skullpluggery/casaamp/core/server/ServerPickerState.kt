@@ -30,7 +30,12 @@ class ServerPickerState(
 ) {
     /** `searched` once a scan has ended, so "none found" is never said before anyone looked. */
     data class Ui(val scanning: Boolean = false, val servers: List<DiscoveredServer> = emptyList(), val searched: Boolean = false) {
-        fun onlyServer(serverId: String?): Ui = copy(servers = servers.filter { it.serverId == serverId })
+        /** The addresses a session with this server, now at `current`, may move to. */
+        fun onlyServer(serverId: String?, current: ServerAddress?): Ui = copy(
+            servers = servers.filter { found ->
+                found.serverId == serverId && ServerAddress.parse(found.baseUrl)?.let { current?.mayMoveTo(it) } == true
+            },
+        )
     }
 
     private val _ui = MutableStateFlow(Ui())

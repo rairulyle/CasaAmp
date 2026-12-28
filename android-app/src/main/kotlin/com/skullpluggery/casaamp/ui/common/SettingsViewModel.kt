@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
+import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.server.ServerSource
 import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.ChangeAddressResult
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
@@ -55,9 +57,12 @@ class SettingsViewModel(
 
     private val picker = ServerPickerState(serverSource, confirmServer, viewModelScope)
 
-    /* Hides servers that report another id, which cannot accept the stored token. Any host can repeat an id, so a
-       listed row is not proven to be this server: that check is the address change's own, on connecting. */
-    val servers: StateFlow<ServerPickerState.Ui> = combine(picker.ui, session.state) { ui, state -> ui.onlyServer(state.serverId) }
+    /* Hides servers that report another id, which cannot accept the stored token, and addresses the session may not
+       move to. The id is public and any host can repeat it, so a listed row is not proven to be this server, and the
+       address change, which compares the same id on connecting, does not prove it either. */
+    val servers: StateFlow<ServerPickerState.Ui> = combine(picker.ui, session.state) { ui, state ->
+        ui.onlyServer(state.serverId, ServerAddress.parse(state.baseUrl))
+    }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ServerPickerState.Ui())
 
     fun findServers() = picker.refresh()

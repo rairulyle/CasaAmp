@@ -1548,6 +1548,58 @@ class SelectedSpeakerTest {
         assertEquals(listOf(OWN_ID), args.getValue("player_ids_to_remove").jsonArray.map { it.jsonPrimitive.content })
     }
 
+    private fun assertOnlyLeft(leaderId: String) {
+        assertEquals(listOf("players/cmd/set_members"), commands())
+        val args = sentArgs("players/cmd/set_members").single()
+        assertEquals(leaderId, args.string("target_player"))
+        assertEquals(listOf(OWN_ID), args.getValue("player_ids_to_remove").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(emptyList(), args.getValue("player_ids_to_add").jsonArray.toList())
+    }
+
+    @Test fun aMemberThatStopsLeavesItsGroupAndPausesNoRoom() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, OWN_TV.replace("\"synced_to\":null", "\"synced_to\":\"living\""))
+        assertFalse(stack(ownSettings()).speaker.stopOwn())
+        assertOnlyLeft("living")
+    }
+
+    @Test fun aMemberLeavesEvenBeforeItsGroupIsSeenPlaying() = runTest {
+        playersJson = players(
+            Fixtures.LIVING_ROOM.replace("\"playback_state\":\"playing\"", "\"playback_state\":\"idle\""),
+            OWN_TV.replace("\"synced_to\":null", "\"synced_to\":\"living\""),
+        )
+        queuesJson = "[${Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"idle\"")}]"
+        assertFalse(stack(ownSettings()).speaker.stopOwn())
+        assertOnlyLeft("living")
+    }
+
+    @Test fun aLeaderThatStopsPausesItsGroup() = runTest {
+        playersJson = players(
+            OWN_TV.replace("\"group_members\":[]", "\"group_members\":[\"$OWN_ID\",\"kitchen\"]"),
+            Fixtures.KITCHEN.replace("\"synced_to\":null", "\"synced_to\":\"$OWN_ID\""),
+        )
+        queuesJson = "[$OWN_QUEUE]"
+        val stack = stack(ownSettings())
+        assertTrue(playsWithOthers(OWN_ID, stack.players.players.value))
+        assertTrue(stack.speaker.stopOwn())
+        assertEquals(listOf("player_queues/pause"), commands())
+        assertEquals(OWN_ID, sentArgs("player_queues/pause").single().string("queue_id"))
+    }
+
+    @Test fun aSpeakerAloneThatStopsPausesAndAnUnlistedOneSendsNothing() = runTest {
+        assertFalse(stack(ownSettings()).speaker.stopOwn())
+        assertEquals(emptyList(), commands())
+        playersJson = players(Fixtures.KITCHEN, OWN_TV)
+        queuesJson = "[$OWN_QUEUE]"
+        assertTrue(stack(ownSettings()).speaker.stopOwn())
+        assertEquals(listOf("player_queues/pause"), commands())
+    }
+
+    @Test fun aRefusedStopIsNotTakenForOne() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, OWN_TV.replace("\"synced_to\":null", "\"synced_to\":\"living\""))
+        server.on("players/cmd/set_members") { Reply.Fail(1, "a static member") }
+        assertFailsWith<MaException> { stack(ownSettings()).speaker.stopOwn() }
+    }
+
     @Test fun thisDeviceGoesOffEvenWhenTheServerRefusesToStopIt() = runTest {
         playersJson = players(Fixtures.KITCHEN, OWN_TV)
         queuesJson = "[$OWN_QUEUE]"

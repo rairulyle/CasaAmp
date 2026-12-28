@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.KnownLikes
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
@@ -57,10 +59,13 @@ class MediaActions(
     val page: MediaItem? = null,
     /* Null where no tag can be written. */
     val writeTag: ((MediaItem) -> Unit)? = null,
+    val checkEmpty: suspend (MediaItem) -> Unit = {},
 )
 
 /* For the menu of any card on the screen; null where cards have none. */
 val LocalCardActions = compositionLocalOf<MediaActions?> { null }
+
+val LocalEmptyItems = compositionLocalOf { EmptyItems() }
 
 internal fun playNextAction(onClick: () -> Unit) = RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.action_play_next, onClick)
 
@@ -102,29 +107,37 @@ private fun trackPageAction(track: MediaItem, page: MediaItem?, open: (MediaItem
     track.trackPage?.takeUnless { page?.isSameItemAs(it) == true }
         ?.let { RowAction(Icons.Rounded.MusicNote, R.string.action_go_to_track, onClick = { open(it) }) }
 
+/* What an item's page shows beside Play, and leads the actions of its card or row. None for an item with nothing to play. */
+internal fun playActions(item: MediaItem, playable: Boolean, playNext: () -> Unit, addToQueue: () -> Unit, shuffle: () -> Unit): List<RowAction> {
+    val isTrack = item.mediaType == MediaType.TRACK
+    val queues = playable && (isTrack || item.mediaType.isSpoken || item.mediaType in setOf(MediaType.ALBUM, MediaType.ARTIST, MediaType.PLAYLIST))
+    return listOfNotNull(
+        playNextAction(playNext).takeIf { queues },
+        addToQueueAction(addToQueue).takeIf { queues },
+        shuffleAction(shuffle).takeIf { queues && !isTrack && !item.mediaType.isSpoken },
+    )
+}
+
 /* In a track's row and in a card's menu. `act` runs what plays or queues, `open` what leaves the page. A dislike is for
    cards only (`offersDislike`): a row's icons have no room for one more. */
 internal fun actionsFor(
     item: MediaItem,
     likes: KnownLikes,
+    empty: EmptyItems,
     actions: MediaActions,
     act: ((MediaItem) -> Unit) -> () -> Unit = { action -> { action(item) } },
     open: (MediaItem) -> Unit = actions.openPage,
     offersDislike: Boolean = false,
 ): List<RowAction> {
     val isTrack = item.mediaType == MediaType.TRACK
-    val queues = isTrack || item.mediaType.isSpoken || item.mediaType in setOf(MediaType.ALBUM, MediaType.ARTIST, MediaType.PLAYLIST)
-    return listOfNotNull(
-        playNextAction(act(actions.playNext)).takeIf { queues },
-        addToQueueAction(act(actions.addToQueue)).takeIf { queues },
-        shuffleAction(act(actions.shuffle)).takeIf { queues && !isTrack && !item.mediaType.isSpoken },
-    ) + (if (isTrack || item.mediaType == MediaType.PODCAST_EPISODE) pageActions(item, actions.page, open) else emptyList()) + listOfNotNull(
+    val playable = !empty.holds(item)
+    return playActions(item, playable, act(actions.playNext), act(actions.addToQueue), act(actions.shuffle)) + (if (isTrack || item.mediaType == MediaType.PODCAST_EPISODE) pageActions(item, actions.page, open) else emptyList()) + listOfNotNull(
         trackPageAction(item, actions.page, open),
-        mixAction(act(actions.startMix)).takeIf { hasEndlessMix(item.mediaType) },
+        mixAction(act(actions.startMix)).takeIf { playable && hasEndlessMix(item.mediaType) },
         likeAction(likes.isLiked(item)) { actions.toggleLike(item) }.takeIf { item.canBeLiked },
         dislikeAction(likes.isDisliked(item)) { actions.toggleDislike(item) }.takeIf { offersDislike && item.canBeLiked && likes.canDislike },
         addToPlaylistAction(item, actions.playlists).takeIf { isTrack && item.canBeLiked },
-        actions.writeTag?.let { writeTagAction(item, it) },
+        actions.writeTag?.takeIf { playable }?.let { writeTagAction(item, it) },
     )
 }
 
@@ -134,7 +147,8 @@ private val menuIconSize = 18.dp
 @Composable
 internal fun ColumnScope.ItemMenu(item: MediaItem, actions: MediaActions, offersDislike: Boolean = false, close: () -> Unit) {
     RefreshLike(item, actions.refreshLike)
-    ActionMenu(actionsFor(item, LocalLikes.current, actions, offersDislike = offersDislike), close)
+    LaunchedEffect(item.uri) { actions.checkEmpty(item) }
+    ActionMenu(actionsFor(item, LocalLikes.current, LocalEmptyItems.current, actions, offersDislike = offersDislike), close)
 }
 
 @Composable

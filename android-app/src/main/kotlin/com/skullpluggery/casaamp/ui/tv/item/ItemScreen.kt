@@ -26,12 +26,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -84,6 +86,7 @@ import com.skullpluggery.casaamp.ui.common.FormatLevel
 import com.skullpluggery.casaamp.ui.common.HeroNameFits
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.Loadable
+import com.skullpluggery.casaamp.ui.common.LocalEmptyItems
 import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
@@ -102,7 +105,6 @@ import com.skullpluggery.casaamp.ui.common.SourceControl
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
 import com.skullpluggery.casaamp.ui.common.TrackRow
-import com.skullpluggery.casaamp.ui.common.addToQueueAction
 import com.skullpluggery.casaamp.ui.common.albumKindOf
 import com.skullpluggery.casaamp.ui.common.albumMetaLine
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
@@ -112,7 +114,7 @@ import com.skullpluggery.casaamp.ui.common.discStarts
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.markOf
 import com.skullpluggery.casaamp.ui.common.mixAction
-import com.skullpluggery.casaamp.ui.common.playNextAction
+import com.skullpluggery.casaamp.ui.common.playActions
 import com.skullpluggery.casaamp.ui.common.playlistArtOf
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
 import com.skullpluggery.casaamp.ui.common.previewItem
@@ -124,11 +126,11 @@ import com.skullpluggery.casaamp.ui.common.releaseCardLine
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
-import com.skullpluggery.casaamp.ui.common.shuffleAction
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.common.trackMetaLine
 import com.skullpluggery.casaamp.ui.common.versionCardLine
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 
 private val iconButtonSize = 40.dp
@@ -544,6 +546,11 @@ private fun Header(
         MediaType.PODCAST -> R.string.item_kind_podcast
         else -> albumKindOf(header.albumType)
     }
+    val playable = !LocalEmptyItems.current.holds(header)
+    /* The page can turn out empty with focus on Play already, which goes and takes the focus with it: read before it does. */
+    val buttonsFocused = remember { AtomicBoolean() }
+    val playHadFocus = remember(playable) { buttonsFocused.get() }
+    LaunchedEffect(playable) { if (!playable && playHadFocus) playFocus.tryRequestFocus() }
     val artSize = LocalWindowLayout.current.itemArtSize
     ArtAndDetails(
         modifier = inFrame
@@ -601,36 +608,35 @@ private fun Header(
             Spacer(modifier = Modifier.height(CasaSpace.large))
             /* The mix does not fit beside the other four next to the artwork, and goes under them. */
             FlowRow(
-                modifier = buttonsModifier,
+                modifier = buttonsModifier.onFocusChanged { buttonsFocused.set(it.hasFocus) },
                 horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.control),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                CasaPill(
-                    text = stringResource(if (header.mediaType == MediaType.AUDIOBOOK && header.listened is Listened.Partly) R.string.action_resume else R.string.action_play),
-                    onClick = actions.play,
-                    icon = Icons.Rounded.PlayArrow,
-                    modifier = Modifier.focusRequester(playFocus),
-                )
-                val pills = listOfNotNull(
-                    shuffleAction(actions.shuffle).takeIf { header.mediaType != MediaType.TRACK && !header.mediaType.isSpoken },
-                    playNextAction(actions.playNext),
-                    addToQueueAction(actions.addToQueue),
-                    mixAction(actions.startMix).takeIf { hasEndlessMix(header.mediaType) },
-                )
+                if (playable) {
+                    CasaPill(
+                        text = stringResource(if (header.mediaType == MediaType.AUDIOBOOK && header.listened is Listened.Partly) R.string.action_resume else R.string.action_play),
+                        onClick = actions.play,
+                        icon = Icons.Rounded.PlayArrow,
+                        modifier = Modifier.focusRequester(playFocus),
+                    )
+                }
+                val likeFocus = if (playable) Modifier else Modifier.focusRequester(playFocus)
+                val pills = playActions(header, playable, actions.playNext, actions.addToQueue, actions.shuffle).sortedBy { it.label != R.string.action_shuffle } +
+                    listOfNotNull(mixAction(actions.startMix).takeIf { playable && hasEndlessMix(header.mediaType) })
                 if (LocalWindowLayout.current.itemActionsInMenu) {
                     val (inRow, inMenu) = pills.partition { it.label == R.string.action_shuffle }
                     inRow.forEach { ActionPill(it) }
-                    LikeButton(header, actions.toggleLike)
-                    MenuAnchor(menu = { close -> ActionMenu(inMenu, close) }) { open ->
+                    LikeButton(header, actions.toggleLike, likeFocus)
+                    if (inMenu.isNotEmpty()) MenuAnchor(menu = { close -> ActionMenu(inMenu, close) }) { open ->
                         CasaIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), open, iconButtonSize, iconButtonIconSize)
                     }
                 } else {
                     pills.dropLast(1).forEach { ActionPill(it) }
                     /* Together, so the like never stands alone on a line. */
                     Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
-                        ActionPill(pills.last())
-                        LikeButton(header, actions.toggleLike)
+                        pills.lastOrNull()?.let { ActionPill(it) }
+                        LikeButton(header, actions.toggleLike, likeFocus)
                     }
                 }
             }
@@ -639,7 +645,7 @@ private fun Header(
 }
 
 @Composable
-private fun LikeButton(item: MediaItem, onClick: () -> Unit) {
+private fun LikeButton(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     if (!item.canBeLiked) return
     val mark = LocalLikes.current.markOf(item)
     CasaIconButton(
@@ -648,6 +654,7 @@ private fun LikeButton(item: MediaItem, onClick: () -> Unit) {
         onClick = onClick,
         size = iconButtonSize,
         iconSize = iconButtonIconSize,
+        modifier = modifier,
         tint = if (mark.liked) CasaTheme.colors.accent else null,
     )
 }

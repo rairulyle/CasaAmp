@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.KnownLikes
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -26,8 +27,8 @@ class ItemActionListTest {
 
     private fun item(type: MediaType) = MediaItem(itemId = "1", provider = "library", uri = "library://${type.name.lowercase()}/1", mediaType = type)
 
-    private fun labels(item: MediaItem, likes: KnownLikes = KnownLikes(), actions: MediaActions = this.actions, offersDislike: Boolean = false) =
-        actionsFor(item, likes, actions, offersDislike = offersDislike).map { it.label }
+    private fun labels(item: MediaItem, likes: KnownLikes = KnownLikes(), actions: MediaActions = this.actions, offersDislike: Boolean = false, empty: EmptyItems = EmptyItems()) =
+        actionsFor(item, likes, empty, actions, offersDislike = offersDislike).map { it.label }
 
     @Test fun aTracksRowHasNoDislike() {
         val track = item(MediaType.TRACK).copy(album = item(MediaType.ALBUM), artists = listOf(item(MediaType.ARTIST)))
@@ -71,6 +72,15 @@ class ItemActionListTest {
         assertEquals(queues, labels(episode, actions = onItsPage))
     }
 
+    @Test fun whatHoldsNothingOffersNothingThatPlays() {
+        val writes = MediaActions({}, {}, {}, {}, {}, {}, {}, {}, actions.playlists, writeTag = {})
+        listOf(MediaType.PODCAST, MediaType.PLAYLIST, MediaType.ALBUM).map(::item).forEach { item ->
+            val empty = EmptyItems(places = setOf(item.provider to item.itemId))
+            assertEquals(listOf(R.string.action_like), labels(item, actions = writes, empty = empty))
+            assertEquals(emptyList(), playActions(item, playable = false, {}, {}, {}))
+        }
+    }
+
     @Test fun aStationCanOnlyBeLiked() = assertEquals(listOf(R.string.action_like), labels(item(MediaType.RADIO)))
 
     @Test fun aCardOffersADislikeWhereTheServerKeepsThem() {
@@ -82,7 +92,7 @@ class ItemActionListTest {
     }
 
     @Test fun eachActsOnTheItem() {
-        actionsFor(item(MediaType.ALBUM), KnownLikes(canDislike = true), actions, offersDislike = true).forEach { it.onClick() }
+        actionsFor(item(MediaType.ALBUM), KnownLikes(canDislike = true), EmptyItems(), actions, offersDislike = true).forEach { it.onClick() }
         assertEquals(listOf("next 1", "queue 1", "shuffle 1", "mix 1", "like 1", "dislike 1"), done)
     }
 
@@ -95,7 +105,7 @@ class ItemActionListTest {
         assertEquals(listOf(true, true), listOf(album, of(MediaType.PLAYLIST, "playlist")).map { offers(it, writing) })
         assertEquals(listOf(false, false), listOf(of(MediaType.ARTIST, "artist"), of(MediaType.TRACK, "track")).map { offers(it, writing) })
         assertEquals(false, offers(album, actions))
-        actionsFor(album, KnownLikes(), writing).single { it.label == R.string.action_write_tag }.onClick()
+        actionsFor(album, KnownLikes(), EmptyItems(), writing).single { it.label == R.string.action_write_tag }.onClick()
         assertEquals(listOf("library://album/1"), written)
     }
 }

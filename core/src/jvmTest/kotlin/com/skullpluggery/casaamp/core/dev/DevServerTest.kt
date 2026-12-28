@@ -1126,6 +1126,9 @@ class DevServerTest {
     fun theLibraryOffersItsAudiobooksAndPodcasts() = devTest {
         signIn()
         assertEquals(LibraryKind.entries, library.offeredKinds())
+        val podcasts = library.library(LibraryKind.PODCASTS, 0, 10).items.onEach { library.checkEmpty(it) }
+        val empty = library.emptyItems.first()
+        assertEquals(listOf("3"), podcasts.filter { empty.holds(it) }.map { it.itemId })
         assertEquals((6 downTo 1).map { "1-$it" }, library.podcastEpisodes("1", "library").map { it.itemId })
         val book = library.item(MediaType.AUDIOBOOK, "1", "library")
         assertEquals("Petra Saltmarsh" to listOf("Osric Thimblewood"), book.byline to book.narrators)

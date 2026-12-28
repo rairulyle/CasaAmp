@@ -78,6 +78,8 @@ private val chapterStep = 0.5.seconds
 /* This device's player for one account: what was seen of another one says nothing about it. */
 private data class OwnPlayer(val id: String?, val accountId: String?)
 
+private fun isLive(state: SessionState, readOn: Int?): Boolean = state is SessionState.Ready && state.seq == readOn
+
 private data class PickInputs(
     val listed: List<Player>,
     val chosenId: String?,
@@ -202,6 +204,9 @@ class SelectedSpeaker(
         combine(selected, players.players, queues.queues, session.state) { player, all, queueMap, state ->
             Playing(player?.let { sourceOf(it, all, queueMap) }, state)
         }.withChapters { lastPosition }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /* False while what shows here is still from before the connection of now, or there is none. */
+    val live: StateFlow<Boolean> = combine(session.state, queues.readOn, ::isLive).stateIn(scope, SharingStarted.Eagerly, false)
 
     val sleepTimer: StateFlow<SleepTimer> =
         combine(selected, players.players) { player, all -> player?.let { sleepTimerHolder(groupLeaderOf(it, all), all) }?.reportedSleepTimer() }
@@ -338,9 +343,7 @@ class SelectedSpeaker(
        speaker's position stops where it was last shown, or where it should be when it is first shown. */
     private fun positionOf(source: PlaybackSource?, last: ShownPosition?): ShownPosition? {
         val player = source?.player ?: return null
-        val connection = (session.state.value as? SessionState.Ready)?.seq
-        val live = connection != null && queues.readOn == connection
-        return last?.takeIf { !live && it.playerId == player.playerId } ?: ShownPosition(player.playerId, transport.position(source))
+        return last?.takeIf { !isLive(session.state.value, queues.readOn.value) && it.playerId == player.playerId } ?: ShownPosition(player.playerId, transport.position(source))
     }
 
     fun watchQueue(watching: Boolean) = queueWatcher.watch(watching)
@@ -351,6 +354,16 @@ class SelectedSpeaker(
 
     suspend fun playPause() {
         selectedSource()?.let { toggle(it) }
+    }
+
+    suspend fun resume() {
+        val source = selectedSource() ?: return
+        asked(source.player)
+        transport.resume(source)
+    }
+
+    suspend fun pause() {
+        selectedSource()?.let { transport.pause(it) }
     }
 
     /** For the button on a speaker's own row, which leaves the selection as it is. */

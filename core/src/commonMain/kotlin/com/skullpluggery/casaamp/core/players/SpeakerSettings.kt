@@ -1,0 +1,89 @@
+package com.skullpluggery.casaamp.core.players
+
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.playback.speakerNameOf
+import com.skullpluggery.casaamp.core.session.CONFIGURE_PLAYERS
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.grants
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+
+private const val OUTPUT_CHANNELS = "output_channels"
+
+/* A speaker reached in more than one way has the settings of each: those of a linked protocol under this prefix. */
+private const val OF_PROTOCOL = "||protocol||"
+
+/** Which part of the music a speaker plays; one on the left and one on the right make a stereo pair. */
+enum class OutputChannels(internal val wire: String) { STEREO("stereo"), LEFT("left"), RIGHT("right") }
+
+/** `current` is null when it is none of the choices, or not the same for every way the speaker is reached. */
+data class ChannelSetting(val current: OutputChannels?)
+
+class SpeakerSettings(
+    private val players: PlayersRepository,
+    scopes: StateFlow<Set<String>?>,
+    private val session: MaSession,
+    scope: CoroutineScope,
+) {
+    private val refusedAccount = MutableStateFlow<String?>(null)
+
+    /** False once the server has refused this account a change, also where it did not say beforehand what the account may do. */
+    val offered: StateFlow<Boolean> = combine(scopes, refusedAccount, session.accounts) { granted, refused, accounts ->
+        grants(granted, CONFIGURE_PLAYERS) && (refused == null || accounts.none { it.active && it.id == refused })
+    }.stateIn(scope, SharingStarted.Eagerly, grants(scopes.value, CONFIGURE_PLAYERS))
+
+    /** Every screen shows the new name once the server tells of the changed player. False when nothing but spaces was typed. */
+    suspend fun rename(playerId: String, input: String): Boolean {
+        val name = speakerNameOf(input) ?: return false
+        save(playerId, mapOf("name" to name))
+        return true
+    }
+
+    /** Null when the server offers no such choice for this speaker. */
+    suspend fun outputChannels(playerId: String): ChannelSetting? = channelSettingOf(players.config(playerId))
+
+    suspend fun setOutputChannels(playerId: String, channels: OutputChannels): ChannelSetting? {
+        val keys = channelEntriesOf(players.config(playerId)).keys
+        return if (keys.isEmpty()) null else channelSettingOf(save(playerId, keys.associateWith { channels.wire }))
+    }
+
+    private suspend fun save(playerId: String, values: Map<String, String>): JsonObject {
+        val account = session.accountId
+        return try {
+            players.saveConfig(playerId, values)
+        } catch (e: MaException) {
+            if (e.isPermissionDenied) refusedAccount.value = account
+            throw e
+        }
+    }
+}
+
+private fun channelSettingOf(config: JsonObject): ChannelSetting? {
+    val entries = channelEntriesOf(config).values.ifEmpty { return null }
+    val value = entries.map { it.text("value") ?: it.text("default_value") }.distinct().singleOrNull()
+    return ChannelSetting(OutputChannels.entries.firstOrNull { it.wire == value })
+}
+
+private fun channelEntriesOf(config: JsonObject): Map<String, JsonObject> =
+    (config["values"] as? JsonObject).orEmpty()
+        .filterKeys { it.substringAfter(OF_PROTOCOL) == OUTPUT_CHANNELS }
+        .mapNotNull { (key, entry) -> (entry as? JsonObject)?.takeIf(::offersChannels)?.let { key to it } }
+        .toMap()
+
+private fun offersChannels(entry: JsonObject): Boolean {
+    val offered = (entry["options"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().filterNot { it.flag("disabled") }.map { it.text("value") }
+    return !entry.flag("hidden") && !entry.flag("read_only") && OutputChannels.entries.all { it.wire in offered }
+}
+
+private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull == true

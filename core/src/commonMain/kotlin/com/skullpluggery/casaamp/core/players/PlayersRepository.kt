@@ -121,12 +121,22 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
 
     /* The server does not register a disabled player at all, so only its settings say that it is one. */
     suspend fun isDisabled(playerId: String): Boolean = try {
-        (client.call("config/players/get", playerArgs(playerId)) as? JsonObject)?.get("enabled")?.jsonPrimitive?.booleanOrNull == false
+        config(playerId)["enabled"]?.jsonPrimitive?.booleanOrNull == false
     } catch (_: MaException) {
         false
     } catch (_: NotConnectedException) {
         false
     }
+
+    /* What the server keeps of a player: its `name`, and an entry with its options for each of its `values`. */
+    internal suspend fun config(playerId: String): JsonObject = configOf(client.call("config/players/get", playerArgs(playerId)))
+
+    /* Only what is in `values` changes. Answers the config as it is then. */
+    internal suspend fun saveConfig(playerId: String, values: Map<String, String>): JsonObject = configOf(
+        client.call("config/players/save", playerArgs(playerId) { put("values", JsonObject(values.mapValues { JsonPrimitive(it.value) })) }),
+    )
+
+    private fun configOf(reply: JsonElement?): JsonObject = reply as? JsonObject ?: throw MaException(INVALID_DATA, details = null)
 
     /* The server replaces the whole DSP setup, so it gets its own back with only the switch changed. */
     suspend fun turnOffDsp(playerId: String) {

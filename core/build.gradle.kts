@@ -16,6 +16,15 @@ kotlin {
     }
     jvm { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvmCommon") {
+                withJvm()
+                withCompilations { it.target.name == "android" }
+            }
+        }
+    }
+
     sourceSets {
         commonMain.dependencies {
             api(libs.kotlinx.coroutines.core)
@@ -30,12 +39,18 @@ kotlin {
             implementation(libs.turbine)
             implementation(libs.settings.test)
         }
+        /* What the JVM's TLS and OkHttp give both targets. */
+        getByName("jvmCommonMain").dependencies {
+            implementation(libs.ktor.client.okhttp)
+        }
         jvmTest.dependencies {
             implementation(libs.kotlin.test.junit)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.ktor.server.cio)
             implementation(libs.ktor.server.websockets)
             implementation(libs.slf4j.nop)
+            implementation(libs.okhttp.tls)
+            implementation(libs.okhttp.mockwebserver)
         }
     }
 }

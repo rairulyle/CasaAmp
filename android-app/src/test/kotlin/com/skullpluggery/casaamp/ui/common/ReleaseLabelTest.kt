@@ -13,26 +13,26 @@ private val names = mapOf(R.string.album_type_live to "Live", R.string.album_typ
 
 class ReleaseLabelTest {
     @Test
-    fun anAlbumPageNamesItsRealType() {
-        assertEquals(R.string.item_kind_single, albumKindOf("single"))
-        assertEquals(R.string.item_kind_ep, albumKindOf("ep"))
-        assertEquals(R.string.album_type_compilation, albumKindOf("compilation"))
-        assertEquals(R.string.album_type_live, albumKindOf("live"))
-        assertEquals(R.string.album_type_soundtrack, albumKindOf("soundtrack"))
-        assertEquals(R.string.item_kind_album, albumKindOf("album"))
-        assertEquals(R.string.item_kind_album, albumKindOf("unknown"))
-        assertEquals(R.string.item_kind_album, albumKindOf(null))
+    fun anAlbumIsNamedByItsRealType() {
+        val words = listOf("single", "ep", "compilation", "live", "soundtrack", "album").map { itemKindOf(release(it, 2020)) }
+        assertEquals(
+            listOf(R.string.item_kind_single, R.string.item_kind_ep, R.string.album_type_compilation, R.string.album_type_live, R.string.album_type_soundtrack, R.string.item_kind_album),
+            words,
+        )
     }
 
     @Test
-    fun theHeroNamesTheTypeTheAlbumsPageNames() {
-        listOf("single", "ep", "compilation", "live", "soundtrack", "album").forEach { type ->
-            assertEquals(albumKindOf(type), itemKindOf(release(type, 2020)))
-        }
+    fun everyOtherPageIsNamedByWhatItIs() {
+        val words = listOf(MediaType.PLAYLIST, MediaType.AUDIOBOOK, MediaType.PODCAST, MediaType.ARTIST, MediaType.GENRE, MediaType.TRACK)
+            .map { itemKindOf(MediaItem(itemId = "i", mediaType = it)) }
+        assertEquals(
+            listOf(R.string.item_kind_playlist, R.string.item_kind_audiobook, R.string.item_kind_podcast, R.string.item_kind_artist, R.string.item_kind_genre, R.string.item_kind_track),
+            words,
+        )
     }
 
     @Test
-    fun aListedAlbumWhoseTypeIsNotKnownIsNotCalledAnything() {
+    fun anAlbumWhoseTypeIsNotKnownIsNotCalledAnything() {
         listOf("unknown", "something_new", null).forEach { type ->
             assertNull(itemKindOf(release(type, 2020)))
             assertEquals("2020", versionCardLine(release(type, 2020)) { names.getValue(it) })

@@ -52,7 +52,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -104,12 +103,14 @@ import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.MarqueeText
 import com.skullpluggery.casaamp.ui.common.OpenSpeakerSettings
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.ThisTvRow
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
+import com.skullpluggery.casaamp.ui.common.rememberMarqueeGroup
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -401,7 +402,7 @@ private fun SpeakerCard(
         SpeakerRowContent(
             entry = entry,
             expanded = expanded,
-            showChevron = rowFocused && player.available,
+            focused = rowFocused,
             onPlayPause = { actions.playPause(id) }.takeIf { entry.canPlayPause && buttonInRow },
         )
     }
@@ -446,9 +447,10 @@ private fun GroupVolume(level: Int, onStep: (up: Boolean) -> Unit, modifier: Mod
 @Composable
 private fun GroupChoiceCard(choice: GroupChoice, leaderName: String, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val player = choice.player
+    var focused by remember { mutableStateOf(false) }
     CasaSurface(
         onClick = onToggle,
-        modifier = modifier.fillMaxWidth().height(ExpandableRowHeight),
+        modifier = modifier.onFocusChanged { focused = it.isFocused }.fillMaxWidth().height(ExpandableRowHeight),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(container = Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.card),
@@ -473,7 +475,7 @@ private fun GroupChoiceCard(choice: GroupChoice, leaderName: String, onToggle: (
                 },
                 modifier = Modifier.size(speakerIconSize),
             )
-            SpeakerLabels(name = player.name, status = membershipText(choice, leaderName), available = player.available, isOwn = choice.isOwn)
+            SpeakerLabels(name = player.name, status = membershipText(choice, leaderName), available = player.available, isOwn = choice.isOwn, focused = focused)
         }
     }
 }
@@ -492,9 +494,11 @@ private fun membershipText(choice: GroupChoice, leaderName: String): String = wh
    row grows with it. */
 @Composable
 private fun ThisTvCard(row: ThisTvRow, rowFocus: FocusRequester, onRetry: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
     CasaSurface(
         onClick = onRetry,
         modifier = Modifier
+            .onFocusChanged { focused = it.isFocused }
             .fillMaxWidth()
             .focusRequester(rowFocus),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
@@ -511,7 +515,7 @@ private fun ThisTvCard(row: ThisTvRow, rowFocus: FocusRequester, onRetry: () -> 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SpeakerIcon(group = false, tint = CasaTheme.colors.textTertiary)
-            SpeakerLabels(name = row.name, status = stringResource(row.status), available = false, isOwn = true, statusLines = Int.MAX_VALUE)
+            SpeakerLabels(name = row.name, status = stringResource(row.status), available = false, isOwn = true, focused = focused, statusLines = Int.MAX_VALUE)
         }
     }
 }
@@ -527,14 +531,14 @@ private fun SpeakerIcon(group: Boolean, tint: Color) {
 }
 
 @Composable
-private fun RowScope.SpeakerLabels(name: String, status: String, available: Boolean, isOwn: Boolean, statusLines: Int = 1, followerCount: Int = 0) {
+private fun RowScope.SpeakerLabels(name: String, status: String, available: Boolean, isOwn: Boolean, focused: Boolean, statusLines: Int = 1, followerCount: Int = 0) {
+    val marquee = rememberMarqueeGroup(round = name.takeIf { focused })
     Column(modifier = Modifier.weight(1f)) {
-        Text(
+        MarqueeText(
             text = name,
             style = CasaType.body,
+            group = marquee,
             color = if (available) CasaTheme.colors.text else CasaTheme.colors.textTertiary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
@@ -574,7 +578,7 @@ private fun SpeakerTag(text: String, available: Boolean, modifier: Modifier = Mo
 }
 
 @Composable
-private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron: Boolean, onPlayPause: (() -> Unit)?) {
+private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, focused: Boolean, onPlayPause: (() -> Unit)?) {
     val player = entry.player
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
@@ -589,8 +593,17 @@ private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron:
                 else -> LocalContentColor.current
             },
         )
-        SpeakerLabels(name = player.name, status = speakerStatus(entry.status), available = player.available, isOwn = entry.isOwn, followerCount = entry.followerCount)
+        SpeakerLabels(name = player.name, status = speakerStatus(entry.status), available = player.available, isOwn = entry.isOwn, focused = focused, followerCount = entry.followerCount)
         Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+            /* First, so that it takes room from this row's name alone and the levels stay under each other. */
+            if (entry.selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = stringResource(R.string.speaker_selected),
+                    tint = CasaTheme.colors.accent,
+                    modifier = Modifier.size(controlIconSize),
+                )
+            }
             onPlayPause?.let { onClick ->
                 Box(modifier = Modifier.size(TouchTarget).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
                     Icon(imageVector = playPauseIcon(entry), contentDescription = stringResource(playPauseLabel(entry)), modifier = Modifier.size(touchIconSize))
@@ -599,13 +612,7 @@ private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron:
             if (player.available && !expanded && showsLevelInRow(LocalWindowLayout.current, button = onPlayPause != null)) {
                 CompactVolume(level = player.volumeLevel, muted = player.volumeMuted == true)
             }
-            Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = if (entry.selected) stringResource(R.string.speaker_selected) else null,
-                tint = CasaTheme.colors.accent,
-                modifier = Modifier.size(controlIconSize).alpha(if (entry.selected) 1f else 0f),
-            )
-            RowChevron(visible = showChevron)
+            if (player.available) RowChevron(visible = focused)
         }
     }
 }
@@ -626,8 +633,6 @@ private fun CompactVolume(level: Int?, muted: Boolean) {
             text = level?.toString() ?: "–",
             style = CasaType.timecode,
             color = if (muted) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
-            textAlign = TextAlign.End,
-            modifier = Modifier.widthIn(min = levelNumberWidth),
         )
     }
 }

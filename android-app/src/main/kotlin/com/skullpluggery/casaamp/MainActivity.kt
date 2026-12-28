@@ -29,6 +29,8 @@ import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.isTelevision
 import com.skullpluggery.casaamp.ui.tv.CasaAmpRoot
 import com.skullpluggery.casaamp.core.playback.skipSeconds
+import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingRequests
+import com.skullpluggery.casaamp.ui.tv.nowplaying.asksForNowPlaying
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
 import com.skullpluggery.casaamp.ui.tv.search.searchRequestOf
 import kotlinx.coroutines.flow.first
@@ -62,13 +64,14 @@ class MainActivity : ComponentActivity() {
     private val localSpeaker: LocalSpeaker by inject()
     private val settings: Settings by inject(speakerSettings)
     private val searches: SearchRequests by inject()
+    private val nowPlayingRequests: NowPlayingRequests by inject()
     private val playback: PlaybackViewModel by viewModel()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!isTelevision(this)) drawBehindSystemBars()
-        if (savedInstanceState == null) takeSearch(intent)
+        if (savedInstanceState == null) takeRequest(intent)
         setContent { CasaAmpRoot() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -88,12 +91,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        takeSearch(intent)
+        takeRequest(intent)
     }
 
-    private fun takeSearch(intent: Intent) {
+    private fun takeRequest(intent: Intent) {
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         searchRequestOf(intent.action, intent.getStringExtra(SearchManager.QUERY), fromHistory)?.let { searches.pending = it }
+        if (asksForNowPlaying(intent.action, fromHistory)) nowPlayingRequests.pending = true
     }
 
     private fun askForNotificationsOnce() {

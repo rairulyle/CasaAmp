@@ -79,6 +79,7 @@ import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingRequests
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -260,6 +261,7 @@ val appModule = module {
             },
         )
     }
+    single { NowPlayingRequests() }
     single { ServerDiscovery(androidContext()) }
     single<ServerSource> { get<ServerDiscovery>() }
     single(discoveryHttp) {

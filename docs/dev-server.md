@@ -10,7 +10,7 @@ A fake Music Assistant 2.10.16 server for checks on the emulator, so browsing, p
 
 - Serves `http://127.0.0.1:8095`, bound to loopback only. The emulator reaches it as `http://10.0.2.2:8095`; enter that address on the sign-in screen.
 - To sign in from another device on the emulator (the code on Connect), the browser on this computer and the app must use the same server address, so the emulator reaches the dev server at the computer's loopback address instead: `adb -s emulator-5554 reverse tcp:8095 tcp:8095`, then enter `http://127.0.0.1:8095` on Connect. Remove it afterwards with `adb -s emulator-5554 reverse --remove tcp:8095`.
-- Sign in with username `demo`, password `demo` ("Demo Listener", no avatar, sees every speaker), or `guest`, `guest` ("Marlo Quist", with an avatar the dev server serves, sees only Bedroom and Kitchen through its `player_filter`), so switching accounts shows other speakers and other music, or `visitor`, `visitor` ("Wren Calloway", the guest role of Music Assistant 2.11: sees and browses everything, but every playback, volume, queue and grouping command, and every audio setting, gets error 22). `demo` is an admin; `guest` has the user role, which controls queues but gets 22 for normalisation and DSP. These are fixed test values, not secrets.
+- Sign in with username `demo`, password `demo` ("Demo Listener", no avatar, sees every speaker), or `guest`, `guest` ("Marlo Quist", with an avatar the dev server serves, sees only Bedroom and Kitchen through its `player_filter`), so switching accounts shows other speakers and other music, or `visitor`, `visitor` ("Wren Calloway", the guest role of Music Assistant 2.11: sees and browses everything, but every playback, volume, queue and grouping command, and every audio setting, gets error 22). `demo` is an admin; `guest` has the user role, which controls queues but gets 22 for normalization and DSP. These are fixed test values, not secrets.
 - `CASAAMP_DEV_PORT=9000` picks another port.
 - A second copy can run at the same time on another port, for checking an address change: start `CASAAMP_DEV_PORT=8096 ./gradlew :core:devServer` in a second terminal while the first runs, then change the address in Settings from `http://10.0.2.2:8095` to `http://10.0.2.2:8096`. Both copies accept every token either one issued (with the same token epoch), so the change succeeds without signing in again; stopping the second copy before the check gives the "unreachable" case.
 - `CASAAMP_DEV_BIG_QUEUE=1` gives Kitchen a 1,200-item queue (the start of the 1,300-track playlist, stopped at item 641) for paging checks.
@@ -96,7 +96,7 @@ Each track's stream and its listing follow its id, in a cycle of ten, so Living 
 | 3 | Spotify, Ogg Vorbis 320 kbps | FLAC 16/44.1 from Spotify, untouched, bit-perfect | Bit-perfect: the listing says lossy, the stream is lossless |
 | 4 | Dev Files, the album's FLAC | the same, untouched, bit-perfect | Bit-perfect (Living Room starts here) |
 | 5 | Dev Files, FLAC 24/96 | the same FLAC 24/96, delivered FLAC 24/48 | Good: resampled |
-| 6 | Dev Files, the album's FLAC | float processing, a parametric EQ and −2 dB output gain, normalisation −6.2 dB | Good, 2.5 stars: DSP, normalisation (Bedroom is paused on track 16, this case, there also at speed 1.25× and with ambient sound: Fair, 2 stars) |
+| 6 | Dev Files, the album's FLAC | float processing, a parametric EQ and −2 dB output gain, normalization −6.2 dB | Good, 2.5 stars: DSP, normalization (Bedroom is paused on track 16, this case, there also at speed 1.25× and with ambient sound: Fair, 2 stars) |
 | 7 | Dev Files, the album's FLAC | float processing, standard crossfade | Excellent: crossfade |
 | 8 | two mappings: Spotify Ogg 320 and Dev Files FLAC 24/96 | FLAC 24/96, untouched, bit-perfect | Bit-perfect, a hi-res source; the list shows the FLAC, the better mapping |
 | 9 | Dev Files, the album's FLAC | delivered as PCM `s16le` 48 kHz 16-bit | Good: the server's one conversion to a 48 kHz 16-bit output: resampled and/or reduced depth by the server, nothing more on a 48/16 output |
@@ -106,7 +106,7 @@ These settings start on, belong to a speaker or its queue, and can be changed fr
 
 | Setting | Command | Shows |
 |---|---|---|
-| Normalisation, per queue | `config/player_queues/save` | at once |
+| Normalization, per queue | `config/player_queues/save` | at once |
 | DSP, per speaker (a grouped speaker keeps its own) | `config/players/dsp/get`, `config/players/dsp/save` | at once |
 | Crossfade, per queue | `player_queues/crossfade` | from the next track, as on the real server; the queue's `crossfade_enabled` at once |
 | Speed, per queue item (Bedroom's) | `player_queues/set_playback_speed` | at once |

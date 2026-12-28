@@ -100,13 +100,13 @@ class AudioPathRowsTest {
         val sheet = sheet(stream(FLAC_24_96, delivered = AudioFormat("flac", 48000, 24), quality = AudioQuality.HI_RES, bitPerfect = false, queue = queue, dsp = dsp, channel = "FL"))
         assertEquals("Fair", sheet.verdict)
         assertEquals(
-            listOf("96 \u2192 48\u00A0kHz", "Source channel: Left", "DSP", "Speed 1.25×", "Ambient sound", "Normalisation", "Crossfade"),
+            listOf("96 \u2192 48\u00A0kHz", "Source channel: Left", "DSP", "Speed 1.25×", "Ambient sound", "Normalization", "Crossfade"),
             sheet.changes.map { it.text },
         )
         assertEquals(
             mapOf<String, Any>(
                 "Format" to "32-bit float PCM · 96\u00A0kHz",
-                "Normalisation" to "Measured · \u22126.2 dB",
+                "Normalization" to "Measured · \u22126.2 dB",
                 "Crossfade" to "Standard",
                 "DSP" to "Parametric EQ, Output Gain (\u22122 dB)",
             ),
@@ -118,7 +118,7 @@ class AudioPathRowsTest {
     @Test fun whatTheSourceAppliedNamesIt() {
         val queue = untouched.copy(normalization = Normalization(NormalizationMode.SOURCE), crossfadeMode = CrossfadeMode.SOURCE)
         val facts = sheet(stream(queue = queue)).facts("Music Assistant")
-        assertEquals("Applied by Qobuz", facts["Normalisation"])
+        assertEquals("Applied by Qobuz", facts["Normalization"])
         assertEquals("Applied by Qobuz", facts["Crossfade"])
     }
 
@@ -229,7 +229,7 @@ class AudioPathRowsTest {
             NotBitPerfectReason.Overlay to "Ambient sound",
             NotBitPerfectReason.OutputResampled(44100, 48000) to "Output 44.1 \u2192 48\u00A0kHz",
             NotBitPerfectReason.OutputReducedDepth(24, 16) to "Output 24 \u2192 16-bit",
-            NotBitPerfectReason.Normalisation to "Normalisation",
+            NotBitPerfectReason.Normalisation to "Normalization",
             NotBitPerfectReason.Crossfade to "Crossfade",
             NotBitPerfectReason.VoiceOver to "Voice-over",
             NotBitPerfectReason.InAppVolume(80) to "Volume 80%",
@@ -265,7 +265,7 @@ class AudioPathRowsTest {
         val path = audioPathOf(stream(bitPerfect = false, queue = normalised), "living", "living", null, names)!!
         assertEquals(
             listOf(
-                "Turn off normalisation for Living Room", "Turn off DSP for Living Room", "Turn off crossfade for Living Room",
+                "Turn off normalization for Living Room", "Turn off DSP for Living Room", "Turn off crossfade for Living Room",
                 "Set speed to 1× for Living Room", "Turn off ambient sound for Living Room", "Open This device settings",
             ),
             fixes.map { fix -> pathSheetOf(path, EnglishStrings, mapOf(NotBitPerfectReason.Normalisation to fix)).changes.single().fix!!.label },

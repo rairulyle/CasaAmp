@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="app_name">CasaAmp</string>
     <string name="connect_title">Connect to Music Assistant</string>
     <string name="connect_address">Server address</string>
@@ -243,7 +243,7 @@
     <string name="speaker_unmute">Unmute</string>
     <string name="speaker_group_volume">Group volume</string>
     <string name="speaker_group_title">Play together</string>
-    <string name="speaker_group_with">Ticked speakers play with %1$s</string>
+    <string name="speaker_group_with">Checked speakers play with %1$s</string>
     <string name="speaker_group_fixed">Always in this group</string>
     <string name="speaker_group_adding">Adding…</string>
     <string name="speaker_group_removing">Removing…</string>
@@ -301,7 +301,7 @@
     <string name="settings_sign_out_confirm">Sign out?</string>
     <string name="settings_sign_out_confirm_help">Press again to sign out, or Back to stay signed in.</string>
     <string name="settings_signing_out">Signing out…</string>
-    <string name="settings_colours">Colours</string>
+    <string name="settings_colours">Colors</string>
     <string name="settings_look_current">Current choice</string>
     <string name="settings_open_now_playing_on_play">Open now playing when music starts</string>
     <string name="settings_open_now_playing_on_play_help">When you play an album, playlist, track or station</string>
@@ -330,10 +330,10 @@
     <string name="settings_show_lyrics_help">On now playing, for tracks that have them</string>
     <string name="settings_reduce_effects">Reduce effects</string>
     <string name="settings_reduce_effects_help">No fades or easing. Use it if the screen looks choppy.</string>
-    <string name="settings_licences">Licences</string>
+    <string name="settings_licences">Licenses</string>
     <string name="settings_version">Version</string>
-    <string name="licences_title">Licences</string>
-    <string name="licences_libraries">Libraries CasaAmp includes, with their licences</string>
+    <string name="licences_title">Licenses</string>
+    <string name="licences_libraries">Libraries CasaAmp includes, with their licenses</string>
     <string name="licences_gpl_title">GNU General Public License, version 3</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
@@ -410,7 +410,7 @@
     <string name="audio_path_title">Audio path</string>
     <string name="audio_path_changes">Changes</string>
     <string name="audio_path_settings">Audio settings</string>
-    <string name="audio_fix_normalisation">Turn off normalisation for %1$s</string>
+    <string name="audio_fix_normalisation">Turn off normalization for %1$s</string>
     <string name="audio_fix_dsp">Turn off DSP for %1$s</string>
     <string name="audio_fix_crossfade">Turn off crossfade for %1$s</string>
     <string name="audio_fix_speed">Set speed to 1× for %1$s</string>
@@ -441,10 +441,10 @@
     <string name="audio_route_usb">USB</string>
     <string name="audio_route_bluetooth">Bluetooth</string>
     <string name="audio_route_digital">Digital line</string>
-    <string name="audio_route_analog">Analogue line</string>
+    <string name="audio_route_analog">Analog line</string>
     <string name="audio_route_headphones">Headphones</string>
     <string name="audio_route_built_in">Built-in speaker</string>
-    <string name="audio_normalisation">Normalisation</string>
+    <string name="audio_normalisation">Normalization</string>
     <string name="audio_crossfade">Crossfade</string>
     <string name="audio_dsp">DSP</string>
 </resources>

@@ -94,6 +94,48 @@ class DeviceSignInTest {
         assertEquals(false, portal.open)
     }
 
+    private fun TestScope.passAddressCheck() {
+        advanceTimeBy(ADDRESS_CHECK_INTERVAL.inWholeMilliseconds); runCurrent()
+    }
+
+    @Test fun aNewLanAddressRestartsThePageOnIt() = runTest {
+        val signIn = newSignIn()
+        signIn.startHome(); runCurrent()
+        passAddressCheck()
+        assertEquals(listOf("192.0.2.20"), portal.hosts)
+        lan = "192.0.2.77"
+        passAddressCheck()
+        assertEquals(DeviceSignIn.State.Waiting("http://192.0.2.77:40002/CODE0002", "CODE0002"), signIn.state.value)
+        assertEquals(listOf("192.0.2.20", "192.0.2.77"), portal.hosts)
+    }
+
+    @Test fun thePageFollowsTheHomeNetworkGoingAwayAndComingBack() = runTest {
+        val signIn = newSignIn()
+        signIn.startHome(); runCurrent()
+        lan = null
+        passAddressCheck()
+        assertEquals(DeviceSignIn.State.Unavailable, signIn.state.value)
+        assertEquals(false, portal.open)
+        lan = "192.0.2.20"
+        passAddressCheck()
+        assertEquals("CODE0002", assertIs<DeviceSignIn.State.Waiting>(signIn.state.value).code)
+    }
+
+    @Test fun aNewLanAddressOpensNothingOnceThePageHasEnded() = runTest {
+        val signIn = newSignIn()
+        signIn.startHome(); runCurrent()
+        portal.end(SignInPortal.Outcome.Expired); runCurrent()
+        lan = "192.0.2.77"
+        passAddressCheck()
+        assertEquals(DeviceSignIn.State.Expired, signIn.state.value)
+        signIn.startHome(); runCurrent()
+        signIn.stop(); runCurrent()
+        lan = "192.0.2.20"
+        passAddressCheck()
+        assertEquals(DeviceSignIn.State.Off, signIn.state.value)
+        assertEquals(false, portal.open)
+    }
+
     @Test fun aTokenIsHandedOverOnceWithTheServerItIsFor() = runTest {
         val signIn = newSignIn()
         val received = mutableListOf<Handover>()

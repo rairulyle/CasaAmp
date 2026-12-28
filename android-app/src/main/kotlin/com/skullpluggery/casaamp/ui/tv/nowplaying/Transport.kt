@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Forward30
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay30
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.runtime.Composable
@@ -31,12 +33,14 @@ private val playIconSize = 36.dp
 fun Transport(
     isPlaying: Boolean,
     canSkip: Boolean,
+    skipSeconds: Int?,
     playPauseFocus: FocusRequester,
     up: FocusRequester,
     right: FocusRequester,
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
+    onSkip: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -44,22 +48,33 @@ fun Transport(
             this.up = up
             down = FocusRequester.Cancel
         },
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+        horizontalArrangement = Arrangement.spacedBy(if (skipSeconds == null) CasaSpace.medium else CasaSpace.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (canSkip) {
-            TransportButton(Icons.Rounded.SkipPrevious, R.string.action_previous, skipButtonSize, skipIconSize, onPrevious)
+            TransportButton(Icons.Rounded.SkipPrevious, stringResource(R.string.action_previous), skipButtonSize, skipIconSize, onPrevious)
         }
+        skipSeconds?.let { TransportButton(Icons.Rounded.Replay30, stringResource(R.string.action_skip_back), skipButtonSize, skipIconSize, { onSkip(-it) }) }
         TransportButton(
             icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            label = if (isPlaying) R.string.action_pause else R.string.action_play,
+            label = stringResource(if (isPlaying) R.string.action_pause else R.string.action_play),
             size = TransportHeight,
             iconSize = playIconSize,
             onClick = onPlayPause,
-            modifier = Modifier.focusRequester(playPauseFocus).then(if (canSkip) Modifier else Modifier.exitRight(right)),
+            modifier = Modifier.focusRequester(playPauseFocus).then(if (canSkip || skipSeconds != null) Modifier else Modifier.exitRight(right)),
         )
+        skipSeconds?.let {
+            TransportButton(
+                icon = Icons.Rounded.Forward30,
+                label = stringResource(R.string.action_skip_forward),
+                size = skipButtonSize,
+                iconSize = skipIconSize,
+                onClick = { onSkip(it) },
+                modifier = if (canSkip) Modifier else Modifier.exitRight(right),
+            )
+        }
         if (canSkip) {
-            TransportButton(Icons.Rounded.SkipNext, R.string.action_next, skipButtonSize, skipIconSize, onNext, Modifier.exitRight(right))
+            TransportButton(Icons.Rounded.SkipNext, stringResource(R.string.action_next), skipButtonSize, skipIconSize, onNext, Modifier.exitRight(right))
         }
     }
 }
@@ -70,9 +85,9 @@ private fun Modifier.exitRight(target: FocusRequester) = focusProperties { right
 @Composable
 private fun TransportButton(
     icon: ImageVector,
-    label: Int,
+    label: String,
     size: Dp,
     iconSize: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) = CasaIconButton(icon, stringResource(label), onClick, size, iconSize, modifier)
+) = CasaIconButton(icon, label, onClick, size, iconSize, modifier)

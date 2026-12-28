@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.providers
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -88,6 +89,27 @@ class ProvidersRepositoryTest {
         assertEquals(listOf("filesystem_local", "plex--p", "qobuz", "tidal"), sources.map { it.key })
         assertEquals("Tidal [Primary]", sources.last().provider?.name)
         assertEquals(listOf("tidal--1", "tidal--2"), sources.last().instances)
+    }
+
+    @Test fun aFolderWhereBrowsingStartsHasItsProvidersIcon() = runTest {
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        val names = repository.names.value
+        fun source(path: String, provider: String, id: String = "root") = names.browsedSource(MediaItem(itemId = id, provider = provider, path = path))?.name
+        assertEquals("Tidal [Guest]", source("tidal--2://", "tidal"))
+        assertEquals("Tidal [Primary]", source("browse_group--tidal://", "tidal"))
+        assertNull(source("tidal--2://albums", "tidal--2", id = "albums"))
+        assertNull(source("spotify--z://", "spotify"))
+    }
+
+    @Test fun aProviderWithoutTheFeatureCannotBeBrowsed() = runTest {
+        reply = Reply.Ok(maJson.parseToJsonElement("[${provider("files", "files", "Files", features = listOf("browse"))},${provider("line", "line", "Line in", type = "plugin")}]"))
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        val names = repository.names.value
+        assertEquals(listOf(true, false, false, true), listOf("files", "line", "live_sources", "browse_group--podcastfeed").map(names::canBrowse))
     }
 
     @Test fun aSearchCanBeOfTheLibraryOrAServiceThatSearches() = runTest {

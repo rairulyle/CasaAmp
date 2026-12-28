@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -115,5 +116,20 @@ class ServerClockTest {
         runCurrent()
         assertTrue(signedIn.session.state.value is SessionState.SignedOut)
         assertFalse(clock.measured)
+    }
+
+    @Test fun theRecentRoundTripsAreKeptForThisConnectionOnly() = runTest {
+        answerTime { sample -> 10L * (sample + 1) }
+        val signedIn = signedIn(server)
+        val clock = ServerClock(signedIn.client, signedIn.session, backgroundScope) { localNow() }
+        advanceTimeBy(5_000)
+        assertEquals(listOf(10, 20, 30, 40, 50), clock.roundTrips.value.map { (it * 1000).roundToInt() })
+
+        advanceTimeBy(30 * 60_000)
+        assertEquals(25, clock.roundTrips.value.size)
+
+        server.drop()
+        runCurrent()
+        assertEquals(emptyList(), clock.roundTrips.value)
     }
 }

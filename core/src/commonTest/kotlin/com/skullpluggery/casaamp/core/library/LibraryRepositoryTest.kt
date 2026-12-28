@@ -175,10 +175,10 @@ class LibraryRepositoryTest {
 
     @Test fun rowItemsKeepsOnlyKindsTheAppHandles() = runTest {
         fun item(id: String, type: String) = """{"item_id":"$id","provider":"library","name":"$id","uri":"library://$type/$id","media_type":"$type"}"""
-        val kinds = listOf("artist", "album", "playlist", "track", "radio", "podcast", "audiobook", "genre", "folder", "unknown")
+        val kinds = listOf("artist", "album", "playlist", "track", "radio", "podcast", "audiobook", "podcast_episode", "genre", "folder", "unknown")
         reply("music/recommendations/items", kinds.joinToString(",", "[", "]") { item(it, it) })
         val row = HomeRow("recently_played", "recommendations", "Recently played", null)
-        assertEquals(listOf("artist", "album", "playlist", "track", "radio"), repository().rowItems(row).items.map { it.itemId })
+        assertEquals(kinds.take(8), repository().rowItems(row).items.map { it.itemId })
     }
 
     private fun albums(ids: IntRange) = ids.map { """{"item_id":"$it","provider":"library","name":"$it","uri":"library://album/$it","media_type":"album"}""" }
@@ -251,11 +251,13 @@ class LibraryRepositoryTest {
             LibraryKind.TRACKS to Fixtures.TRACK_WITHOUT_ALBUM,
             LibraryKind.RADIO to Fixtures.RADIO_SUMMARY,
             LibraryKind.GENRES to """{"item_id":"4","provider":"library","name":"Folk","uri":"library://genre/4","media_type":"genre"}""",
+            LibraryKind.AUDIOBOOKS to book("Kettles"),
+            LibraryKind.PODCASTS to book("The Kettle Hour", "podcast"),
         )
         replies.forEach { (kind, json) -> reply("music/${kind.path}/library_items", "[$json]") }
         val repository = repository()
         val names = LibraryKind.entries.map { repository.library(it, offset = 200, limit = 100).items.single().name }
-        assertEquals(listOf("The Lanterns", "Midnight Avenue", "Late Drives", "Loose Single", "Night Radio", "Folk"), names)
+        assertEquals(listOf("The Lanterns", "Midnight Avenue", "Late Drives", "Loose Single", "Night Radio", "Folk", "Kettles", "The Kettle Hour"), names)
 
         fun paging(extra: JsonObjectBuilder.() -> Unit = {}) = args {
             put("limit", 100)
@@ -271,6 +273,8 @@ class LibraryRepositoryTest {
                 "music/tracks/library_items" to paging(),
                 "music/radios/library_items" to paging(),
                 "music/genres/library_items" to paging { put("hide_empty", true); put("content_type", "music") },
+                "music/audiobooks/library_items" to paging(),
+                "music/podcasts/library_items" to paging(),
             ),
             sent.toList(),
         )
@@ -348,6 +352,32 @@ class LibraryRepositoryTest {
         assertEquals(emptyList(), sent.toList())
     }
 
+    private fun book(id: String, type: String = "audiobook", more: String = "") =
+        """{"item_id":"$id","provider":"library","name":"$id","uri":"library://$type/$id","media_type":"$type"$more}"""
+
+    @Test fun audiobooksAndPodcastsAreOfferedOnlyWhereThereIsOne() = runTest {
+        reply("music/audiobooks/library_items", "[${book("1")}]")
+        reply("music/podcasts/library_items", "[]")
+        val repository = repository()
+        assertEquals(LibraryKind.entries - LibraryKind.PODCASTS, repository.offeredKinds())
+        assertEquals(listOf(1, 1), sent.map { (it.second?.get("limit") as JsonPrimitive).content.toInt() })
+        answer("music/audiobooks/library_items") { Reply.Fail(999, "busy") }
+        assertFailsWith<MaException> { repository.offeredKinds() }
+    }
+
+    @Test fun episodesComeNewestFirst() = runTest {
+        reply("music/podcasts/podcast_episodes", listOf(1, 3, 2).joinToString(",", "[", "]") { book("$it", "podcast_episode", ""","position":$it""") })
+        assertEquals(listOf("3", "2", "1"), repository().podcastEpisodes("7", "library").map { it.itemId })
+        assertEquals(args { put("item_id", "7"); put("provider_instance_id_or_domain", "library"); put("limit", 0) }, sent.single().second)
+    }
+
+    @Test fun searchFindsAudiobooksAndPodcasts() = runTest {
+        reply("music/search", """{"audiobooks":[${book("1")}],"podcasts":[${book("2", "podcast")}]}""")
+        val results = repository().search("kettle")
+        assertEquals(listOf("1") to listOf("2"), results.audiobooks.map { it.itemId } to results.podcasts.map { it.itemId })
+        assertEquals(false, results.isEmpty)
+    }
+
     @Test fun onlyPlaylistsTheServerLetsEditTakeATrack() = runTest {
         fun playlist(id: String, editable: Boolean) = """{"item_id":"$id","provider":"library","name":"$id","uri":"library://playlist/$id","media_type":"playlist","is_editable":$editable}"""
         reply("music/playlists/library_items", "[${playlist("1", false)},${playlist("2", true)}]")
@@ -364,7 +394,7 @@ class LibraryRepositoryTest {
         reply(
             "music/genres/overview",
             """[{"item_id":"genre_album","name":"Albums","items":[${Fixtures.ALBUM_SUMMARY},${Fixtures.ALBUM_SUMMARY}]},""" +
-                """{"item_id":"genre_podcast","items":[{"item_id":"1","media_type":"podcast"}]},{"item_id":"genre_track","items":[${Fixtures.TRACK_WITHOUT_ALBUM}]},7]""",
+                """{"item_id":"genre_sound","items":[{"item_id":"1","media_type":"sound_effect"}]},{"item_id":"genre_track","items":[${Fixtures.TRACK_WITHOUT_ALBUM}]},7]""",
         )
         val shelves = repository().genreShelves("4", "library")
         assertEquals(listOf(MediaType.ALBUM to 1, MediaType.TRACK to 1), shelves.map { it.type to it.items.size })
@@ -411,7 +441,7 @@ class LibraryRepositoryTest {
         val expected = args {
             put("search_query", "lan")
             put("limit", 10)
-            putJsonArray("media_types") { listOf("artist", "album", "track", "playlist", "radio").forEach(::add) }
+            putJsonArray("media_types") { listOf("artist", "album", "track", "playlist", "radio", "audiobook", "podcast").forEach(::add) }
         }
         assertEquals(listOf("music/search" to expected), sent.toList())
     }

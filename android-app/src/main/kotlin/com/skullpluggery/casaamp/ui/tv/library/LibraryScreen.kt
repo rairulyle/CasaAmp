@@ -139,6 +139,8 @@ private val LibraryKind.label: Int
         LibraryKind.TRACKS -> R.string.library_tab_tracks
         LibraryKind.RADIO -> R.string.library_tab_radio
         LibraryKind.GENRES -> R.string.library_tab_genres
+        LibraryKind.AUDIOBOOKS -> R.string.library_tab_audiobooks
+        LibraryKind.PODCASTS -> R.string.library_tab_podcasts
     }
 
 private val LibraryKind.empty: Int
@@ -149,6 +151,8 @@ private val LibraryKind.empty: Int
         LibraryKind.TRACKS -> R.string.library_empty_tracks
         LibraryKind.RADIO -> R.string.library_empty_radio
         LibraryKind.GENRES -> R.string.library_empty_genres
+        LibraryKind.AUDIOBOOKS -> R.string.library_empty_audiobooks
+        LibraryKind.PODCASTS -> R.string.library_empty_podcasts
     }
 
 private val LibraryTab.likesNothing: Boolean get() = likedOnly && page.endReached && page.items.isEmpty()
@@ -288,7 +292,7 @@ private fun LibraryTabs(
                 .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(tabGap),
         ) {
-            LibraryKind.entries.forEach { kind ->
+            tab.kinds.forEach { kind ->
                 CasaPill(
                     text = stringResource(kind.label),
                     selected = kind == tab.kind,

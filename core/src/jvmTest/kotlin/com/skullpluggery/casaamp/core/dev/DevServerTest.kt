@@ -1110,6 +1110,18 @@ class DevServerTest {
         assertEquals(listOf("6", "5"), episodesOf("1", limit = 2).map { it.of("position") })
     }
 
+    @Test
+    fun theLibraryOffersItsAudiobooksAndPodcasts() = devTest {
+        signIn()
+        assertEquals(LibraryKind.entries, library.offeredKinds())
+        assertEquals((6 downTo 1).map { "1-$it" }, library.podcastEpisodes("1", "library").map { it.itemId })
+        val book = library.item(MediaType.AUDIOBOOK, "1", "library")
+        assertEquals("Petra Saltmarsh" to listOf("Osric Thimblewood"), book.byline to book.narrators)
+        assertEquals("Bram Oddfellow", library.item(MediaType.AUDIOBOOK, "2", "library").byline)
+        val found = library.search("kettle")
+        assertEquals(listOf("2") to listOf("1"), found.audiobooks.map { it.itemId } to found.podcasts.map { it.itemId })
+    }
+
     private suspend fun plays(uri: String, startItem: String? = null): PlayerQueue {
         queues.playMedia(DevWorld.KITCHEN, listOf(uri), PlayOption.REPLACE, startItem)
         return kitchen()
@@ -1169,17 +1181,8 @@ class DevServerTest {
         val items = rows.associate { it.name to library.rowItems(it).items }
         assertEquals(emptyList(), items.getValue("Recently favorited tracks"))
         val played = items.getValue("Recently played")
-        val rawPlayed = client.call(
-            "music/recommendations/items",
-            buildJsonObject {
-                put("provider", "recommendations")
-                put("item_id", "recently_played")
-            },
-        )!!.jsonArray.map { it.jsonObject.getValue("media_type").jsonPrimitive.content }
-        assertTrue("podcast" in rawPlayed, "Recently played holds a kind the app does not handle")
-        assertEquals(rawPlayed.size - 1, played.size)
         assertEquals(
-            setOf(MediaType.ALBUM, MediaType.ARTIST, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO),
+            setOf(MediaType.ALBUM, MediaType.ARTIST, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO, MediaType.PODCAST),
             played.map { it.mediaType }.toSet(),
         )
         assertTrue(items.getValue("Recently added albums").all { it.mediaType == MediaType.ALBUM })
@@ -1187,13 +1190,16 @@ class DevServerTest {
         assertEquals(9, items.getValue("Favorite playlists").size)
         assertEquals(5, items.getValue("Favorite radio stations").size)
         val shown = items.values.flatten()
-        val (fromLibrary, fromSpotify) = shown.partition { it.provider == "library" }
+        assertEquals(setOf(MediaType.AUDIOBOOK, MediaType.PODCAST_EPISODE), items.getValue("In progress").map { it.mediaType }.toSet())
+        val (fromLibrary, elsewhere) = shown.partition { it.provider == "library" }
+        val (episodes, fromSpotify) = elsewhere.partition { it.mediaType == MediaType.PODCAST_EPISODE }
+        assertEquals(listOf("1-3", "1-5"), episodes.map { it.itemId })
         assertTrue(fromLibrary.all { it.uri == "library://${it.mediaType.name.lowercase()}/${it.itemId}" })
         assertEquals(listOf("spotify--dev://artist/sp-artist-2"), fromSpotify.map { it.uri })
         assertTrue(shown.any { it.art == null }, "some row items show the placeholder")
         val proxyIds = shown.mapNotNull { it.art?.proxyId }
         assertEquals(HttpStatusCode.OK, http.get("$baseUrl/imageproxy/${proxyIds.first()}?size=256").status)
-        assertEquals(shown.filter { it.art != null }.distinctBy { it.uri }.size, proxyIds.distinct().size)
+        assertEquals((shown - episodes.toSet()).filter { it.art != null }.distinctBy { it.uri }.size, proxyIds.distinct().size, "an episode has the cover of its podcast")
     }
 
     @Test

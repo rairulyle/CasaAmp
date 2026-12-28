@@ -634,8 +634,8 @@ private fun RowRoute(destination: Destination.Row, playback: PlaybackViewModel, 
 
 private fun openOrPlay(item: MediaItem, playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
     when (item.mediaType) {
-        MediaType.TRACK, MediaType.RADIO -> playback.playMedia(listOf(item.uri), defaultPlayOption(item.mediaType))
-        MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.GENRE -> openPage(item, onNavigate)
+        MediaType.TRACK, MediaType.RADIO, MediaType.PODCAST_EPISODE -> playback.playMedia(listOf(item.uri), defaultPlayOption(item.mediaType))
+        MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.GENRE, MediaType.AUDIOBOOK, MediaType.PODCAST -> openPage(item, onNavigate)
         MediaType.FOLDER, MediaType.UNKNOWN -> Unit
     }
 }

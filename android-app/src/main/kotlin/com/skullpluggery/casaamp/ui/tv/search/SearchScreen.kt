@@ -113,6 +113,8 @@ private fun SearchAnswer.shelves(): List<Shelf> = listOf(
     Shelf("tracks/$sourceKey/$query", R.string.search_tracks, results.tracks),
     Shelf("playlists/$sourceKey/$query", R.string.search_playlists, results.playlists),
     Shelf("radio/$sourceKey/$query", R.string.search_radio, results.radio),
+    Shelf("audiobooks/$sourceKey/$query", R.string.library_tab_audiobooks, results.audiobooks),
+    Shelf("podcasts/$sourceKey/$query", R.string.library_tab_podcasts, results.podcasts),
 ).filter { it.items.isNotEmpty() }
 
 @Composable

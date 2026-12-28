@@ -169,6 +169,29 @@
         <item quantity="other">%d releases</item>
     </plurals>
     <string name="card_radio">Radio</string>
+    <string name="library_tab_audiobooks">Audiobooks</string>
+    <string name="library_tab_podcasts">Podcasts</string>
+    <string name="library_empty_audiobooks">No audiobooks in your library.</string>
+    <string name="library_empty_podcasts">No podcasts in your library.</string>
+    <string name="item_kind_audiobook">Audiobook</string>
+    <string name="item_kind_podcast">Podcast</string>
+    <string name="item_kind_episode">Episode</string>
+    <string name="item_read_by">Read by %1$s</string>
+    <string name="item_chapters">Chapters</string>
+    <string name="item_chapter">Chapter %1$d</string>
+    <string name="item_no_episodes">No episodes yet.</string>
+    <string name="item_episodes_failed">Couldn\'t load the episodes.</string>
+    <plurals name="item_episode_count">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
+    <string name="listened_new">New</string>
+    <string name="listened_partly">Stopped at %1$s</string>
+    <string name="listened_played">Played</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_go_to_podcast">Go to podcast</string>
+    <string name="action_skip_back">Back 30 seconds</string>
+    <string name="action_skip_forward">Forward 30 seconds</string>
     <string name="playback_playing_next">Plays next</string>
     <string name="playback_added_to_queue">Added to queue</string>
     <string name="playback_adding_to_playlist">Adding to %1$s…</string>

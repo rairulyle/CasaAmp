@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -29,9 +30,11 @@ import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.canBeLiked
 import com.skullpluggery.casaamp.core.library.isSameItemAs
+import com.skullpluggery.casaamp.core.library.podcastPage
 import com.skullpluggery.casaamp.core.library.trackPage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.isSpoken
 import com.skullpluggery.casaamp.core.playback.hasEndlessMix
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -83,6 +86,8 @@ internal fun pageActions(track: MediaItem, page: MediaItem?, open: (MediaItem) -
         ?.let { RowAction(Icons.Rounded.Album, R.string.action_go_to_album, onClick = { open(it) }) },
     track.artistPage?.takeUnless { page?.isSameItemAs(it) == true }
         ?.let { RowAction(Icons.Rounded.Person, R.string.action_go_to_artist, onClick = { open(it) }) },
+    track.podcastPage?.takeUnless { page?.mediaType == MediaType.PODCAST }
+        ?.let { RowAction(Icons.Rounded.Podcasts, R.string.action_go_to_podcast, onClick = { open(it) }) },
 )
 
 private fun trackPageAction(track: MediaItem, page: MediaItem?, open: (MediaItem) -> Unit): RowAction? =
@@ -100,12 +105,12 @@ internal fun actionsFor(
     offersDislike: Boolean = false,
 ): List<RowAction> {
     val isTrack = item.mediaType == MediaType.TRACK
-    val queues = isTrack || item.mediaType in setOf(MediaType.ALBUM, MediaType.ARTIST, MediaType.PLAYLIST)
+    val queues = isTrack || item.mediaType.isSpoken || item.mediaType in setOf(MediaType.ALBUM, MediaType.ARTIST, MediaType.PLAYLIST)
     return listOfNotNull(
         playNextAction(act(actions.playNext)).takeIf { queues },
         addToQueueAction(act(actions.addToQueue)).takeIf { queues },
-        shuffleAction(act(actions.shuffle)).takeIf { queues && !isTrack },
-    ) + (if (isTrack) pageActions(item, actions.page, open) else emptyList()) + listOfNotNull(
+        shuffleAction(act(actions.shuffle)).takeIf { queues && !isTrack && !item.mediaType.isSpoken },
+    ) + (if (isTrack || item.mediaType == MediaType.PODCAST_EPISODE) pageActions(item, actions.page, open) else emptyList()) + listOfNotNull(
         trackPageAction(item, actions.page, open),
         mixAction(act(actions.startMix)).takeIf { hasEndlessMix(item.mediaType) },
         likeAction(likes.isLiked(item)) { actions.toggleLike(item) }.takeIf { item.canBeLiked },

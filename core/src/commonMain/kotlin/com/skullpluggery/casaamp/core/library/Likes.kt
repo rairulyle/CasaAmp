@@ -28,7 +28,10 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 val MediaItem.canBeLiked: Boolean
-    get() = uri.isNotEmpty() && provider != EXTERNAL && mediaType != MediaType.FOLDER && mediaType != MediaType.UNKNOWN
+    get() = uri.isNotEmpty() && provider != EXTERNAL && mediaType !in neverLiked
+
+/* The library keeps no podcast episodes, so none can be a favorite. */
+private val neverLiked = setOf(MediaType.PODCAST_EPISODE, MediaType.FOLDER, MediaType.UNKNOWN)
 
 /* What the server has said about likes, over what the lists that hold the items said: by the uri of
    the library's item, and which of those stands for an item of a service. */

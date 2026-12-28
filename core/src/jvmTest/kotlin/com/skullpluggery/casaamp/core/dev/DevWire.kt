@@ -18,7 +18,7 @@ internal const val LIBRARY = "library"
 internal const val IMAGE_PROVIDER = "dev_library"
 private const val STREAM_SERVER = "http://127.0.0.1:8097"
 
-internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int, canGroupWith: List<String>): JsonObject {
+internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int, canGroupWith: List<String>, is210: Boolean): JsonObject {
     val item = queue.current
     val state = if (player.available) queue.state else State.IDLE
     val active = player.available && item != null && state != State.IDLE
@@ -107,7 +107,7 @@ internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int, canGrou
         put("setup_reason", JsonNull)
         put("has_setup_flow", false)
         put("sleep_timer_expires_at", sleepExpiry(player, queue))
-        put("sleep_timer_mode", if (player.sleepsAtEnd) "end_of_item" else if (player.sleeps) "duration" else null)
+        if (!is210) put("sleep_timer_mode", if (player.sleepsAtEnd) "end_of_item" else if (player.sleeps) "duration" else null)
         put("active_source_audio", JsonNull)
     }
 }
@@ -159,7 +159,7 @@ private fun wireSeconds(media: Playable): JsonPrimitive {
     }
 }
 
-internal fun queueJson(queue: Queue, owner: Speaker, processing: Processing): JsonObject {
+internal fun queueJson(queue: Queue, owner: Speaker, processing: Processing, is210: Boolean): JsonObject {
     val current = queue.current
     val nextIndex = queue.currentIndex?.plus(1)
     val next = nextIndex?.let(queue.items::getOrNull)
@@ -172,8 +172,8 @@ internal fun queueJson(queue: Queue, owner: Speaker, processing: Processing): Js
         put("shuffle_enabled", queue.shuffle)
         put("repeat_mode", queue.repeat)
         put("crossfade_enabled", queue.crossfade)
-        put("autoplay_enabled", queue.autoplays)
-        put("dont_stop_the_music_enabled", queue.autoplays)
+        put("autoplay_enabled", queue.autoplays(is210))
+        put("dont_stop_the_music_enabled", queue.autoplays(is210))
         put("overlay_enabled", queue.ambientSound)
         put("overlay_source", JsonNull)
         put("overlay_volume", 100)
@@ -186,8 +186,8 @@ internal fun queueJson(queue: Queue, owner: Speaker, processing: Processing): Js
         put("elapsed_time_last_updated", queue.lastUpdated)
         put("playback_speed", current?.speed ?: 1.0)
         put("state", queue.state.wire)
-        put("current_item", current?.let { itemJson(queue.queueId, it, queue.currentIndex!!, outputPlayerIds(owner), processing) } ?: JsonNull)
-        put("next_item", next?.let { itemJson(queue.queueId, it, nextIndex) } ?: JsonNull)
+        put("current_item", current?.let { itemJson(queue.queueId, it, queue.currentIndex!!, outputPlayerIds(owner), processing, is210) } ?: JsonNull)
+        put("next_item", next?.let { itemJson(queue.queueId, it, nextIndex, is210 = is210) } ?: JsonNull)
         putJsonArray("sources") { queue.sources.forEach { add(mappingJson(it)) } }
         put("flow_mode", false)
         put("resume_pos", 0)
@@ -206,6 +206,7 @@ internal fun itemJson(
     index: Int,
     playerIds: List<String>? = null,
     processing: Processing = Processing(),
+    is210: Boolean = true,
 ) = buildJsonObject {
     val media = item.media
     put("queue_id", queueId)
@@ -218,7 +219,7 @@ internal fun itemJson(
     put("image", media.art?.let(::artJson) ?: JsonNull)
     put("index", index)
     put("available", true)
-    put("added_by_autoplay", item.addedByAutoplay)
+    if (!is210) put("added_by_autoplay", item.addedByAutoplay)
     putJsonObject("extra_attributes") {}
 }
 
@@ -419,6 +420,15 @@ internal fun backJson(path: String) = buildJsonObject {
     put("name", "..")
     put("media_type", "folder")
     put("path", path)
+}
+
+/* All that 2.10 has under a path of no provider: the way back. */
+internal fun rootJson() = buildJsonObject {
+    put("item_id", "root")
+    put("provider", LIBRARY)
+    put("name", "..")
+    put("media_type", "folder")
+    put("path", "root")
 }
 
 internal fun rowJson(row: Row) = buildJsonObject {

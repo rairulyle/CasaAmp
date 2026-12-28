@@ -127,6 +127,8 @@ data class MediaItem(
     val position: Int? = null,
     @SerialName("fully_played") val fullyPlayed: Boolean? = null,
     @SerialName("resume_position_ms") val resumePositionMs: Int? = null,
+    /* Of a folder: what it is browsed by, `<provider instance>://<folder>/<folder>`. */
+    val path: String? = null,
 ) {
     val art: MediaImage?
         get() = image

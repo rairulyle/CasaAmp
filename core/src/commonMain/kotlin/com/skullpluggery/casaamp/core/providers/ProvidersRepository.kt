@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.reconnectDelay
 import com.skullpluggery.casaamp.core.library.SourceOption
 import com.skullpluggery.casaamp.core.library.librarySource
+import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -64,6 +65,7 @@ data class ProviderNames(
     private val music: Set<String> = emptySet(),
     private val searchable: Set<String> = emptySet(),
     private val playable: Set<String>? = null,
+    private val withoutFolders: Set<String> = emptySet(),
 ) {
     fun nameOf(instanceOrDomain: String): String? = byInstance[instanceOrDomain] ?: byDomain[instanceOrDomain]
 
@@ -72,6 +74,15 @@ data class ProviderNames(
         val domain = domains[instanceOrDomain] ?: instanceOrDomain
         return ProviderSource(name, preferredIcon(serverId, domain, iconVariants[domain].orEmpty()))
     }
+
+    /* The provider a folder where browsing starts stands for; from 2.11 one can stand for all of a domain. Null for any other folder. */
+    fun browsedSource(folder: MediaItem): ProviderSource? {
+        if (folder.itemId != PROVIDER_FOLDER) return null
+        val instance = folder.path.orEmpty().substringBefore("://")
+        return sourceOf(instance) ?: domains.entries.firstOrNull { it.value == folder.provider }?.let { sourceOf(it.key) }
+    }
+
+    internal fun canBrowse(instanceId: String): Boolean = instanceId != LIVE_INPUTS && instanceId !in withoutFolders
 
     /* The accounts of one streaming service are one source, named as the first of them. */
     fun sourcesOf(instances: Collection<String>): List<SourceOption> = instances
@@ -102,6 +113,9 @@ data class ProviderNames(
 private const val MUSIC = "music"
 private const val ARTIST_ALBUMS = "artist_albums"
 private const val SEARCH = "search"
+private const val BROWSE = "browse"
+private const val PROVIDER_FOLDER = "root"
+private const val LIVE_INPUTS = "live_sources"
 
 /* nonStreaming is the server's own "non_streaming_providers" (mass.py), which ranks their mappings one point higher. */
 private fun namesOf(providers: List<ProviderInstance>, manifests: List<ProviderManifest>, serverId: String): ProviderNames {
@@ -117,6 +131,7 @@ private fun namesOf(providers: List<ProviderInstance>, manifests: List<ProviderM
         music = providers.filter { it.type == MUSIC }.map { it.instanceId }.toSet(),
         searchable = providers.filter { it.type == MUSIC && SEARCH in it.supportedFeatures }.map { it.instanceId }.toSet(),
         playable = providers.filter { it.available }.flatMap { listOfNotNull(it.instanceId, it.domain.takeIf { _ -> it.isStreamingProvider == true }) }.toSet(),
+        withoutFolders = providers.filter { BROWSE !in it.supportedFeatures }.map { it.instanceId }.toSet(),
     )
 }
 

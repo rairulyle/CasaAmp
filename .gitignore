@@ -7,3 +7,6 @@ build/
 .kotlin/
 *.jks
 *.keystore
+
+# Internal plans and specs: kept on the owner's machine only
+docs/superpowers/

@@ -1,6 +1,6 @@
 # CasaAmp
 
-Music Assistant client. Android TV first. Design: `docs/superpowers/specs/`. Plans: `docs/superpowers/plans/`.
+Music Assistant client. Android TV first. Design and plans are kept locally in `docs/superpowers/` (not in the repository).
 
 - **DRY and KISS.** No module, setting, interface or abstraction without a present use.
 - **One fact, one function.** A fact shown in more than one place (a track's source, its quality, a speaker's name, a duration) is worked out by one shared function in `core`, and every screen calls it. Before fixing how something is shown, find every place that shows the same fact (rows, cards, hero, Now playing, mini player, queue, audio path) and fix them through that function, never one screen at a time. If two places can disagree, that is the bug.

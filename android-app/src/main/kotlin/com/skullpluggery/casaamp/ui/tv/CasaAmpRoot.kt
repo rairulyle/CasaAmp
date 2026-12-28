@@ -158,6 +158,7 @@ import com.skullpluggery.casaamp.ui.tv.panels.SpeakersPanel
 import com.skullpluggery.casaamp.ui.tv.panels.TagPanel
 import com.skullpluggery.casaamp.ui.tv.panels.TagSubject
 import com.skullpluggery.casaamp.ui.tv.search.SearchKeyUse
+import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingRequests
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequest
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
 import com.skullpluggery.casaamp.ui.tv.search.SearchScreen
@@ -385,6 +386,14 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         if (search == null) return@LaunchedEffect
         if (top == Destination.Accounts) accounts.closed()
         openFromNowPlaying(Destination.Search)
+    }
+    val nowPlayingRequests = koinInject<NowPlayingRequests>()
+    LaunchedEffect(nowPlayingRequests.pending) {
+        if (!nowPlayingRequests.pending) return@LaunchedEffect
+        nowPlayingRequests.pending = false
+        if (top == Destination.Accounts) accounts.closed()
+        leavePanel()
+        openNowPlaying()
     }
     val pointer = showsPointerControls()
     val motion = LocalEffects.current.motion

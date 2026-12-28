@@ -83,12 +83,13 @@ class MaSessionPlayer(
     private val appScope: CoroutineScope,
     private val mainScope: CoroutineScope,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
-    private val watcher: Job = mainScope.launch {
-        combine(speaker.ownNowPlaying, localPlaying) { _, _ -> }.collect { invalidateState() }
-    }
     private var shown: SessionPlayerState? = null
     private var blankSince: Long? = null
     private var blankExpiry: Job? = null
+
+    init {
+        mainScope.launch { combine(speaker.ownNowPlaying, localPlaying) { _, _ -> }.collect { invalidateState() } }
+    }
 
     override fun getState(): State {
         val session = sessionState()
@@ -119,12 +120,6 @@ class MaSessionPlayer(
         Player.COMMAND_SEEK_BACK -> send { speaker.skipOwn(-SKIP_SECONDS) }
         Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM -> send { speaker.seekOwn((positionMs / MS_PER_SECOND).toInt()) }
         else -> Futures.immediateVoidFuture()
-    }
-
-    override fun handleRelease(): ListenableFuture<*> {
-        watcher.cancel()
-        blankExpiry?.cancel()
-        return Futures.immediateVoidFuture()
     }
 
     private fun sessionState(): SessionPlayerState {

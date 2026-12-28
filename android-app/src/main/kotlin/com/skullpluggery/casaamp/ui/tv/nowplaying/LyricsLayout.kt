@@ -52,11 +52,22 @@ internal fun lineOrigin(index: Int, current: Int): Float = when {
     else -> 0f
 }
 
-/* The current line at the vertical centre of the space. If it does not fit there whole, nothing shows. */
-internal fun syncedTarget(slots: Slots, current: Int, viewTop: Int, viewBottom: Int, shrink: Float = 1f): PaneTarget {
-    val offset = (viewTop + viewBottom) / 2 - slots.centreOf(current)
-    val window = visibleWindow(slots, offset, viewTop, viewBottom, current, shrink)
-    return PaneTarget(offset, if (current == NO_LINE || current in window) window else IntRange.EMPTY)
+/* The current line at the vertical centre of the space. If it does not fit there whole, nothing shows. What else stands
+   in the space takes `topTaken` of it: the lines it would cover hide, and the current line moves only if it is one of
+   them. That line then shows even cut at the bottom, for someone is using it. */
+internal fun syncedTarget(slots: Slots, current: Int, viewTop: Int, viewBottom: Int, shrink: Float = 1f, topTaken: Int = 0): PaneTarget {
+    val clearTop = viewTop + topTaken
+    val centred = (viewTop + viewBottom) / 2 - slots.centreOf(current)
+    val offset = if (topTaken == 0 || current == NO_LINE) centred else maxOf(centred, clearTop - slots.tops[current])
+    val window = visibleWindow(slots, offset, clearTop, viewBottom, current, shrink)
+    return PaneTarget(
+        offset,
+        when {
+            current == NO_LINE || current in window -> window
+            topTaken > 0 -> current..current
+            else -> IntRange.EMPTY
+        },
+    )
 }
 
 /* Plain lyrics have no timing, so the text moves through the space as the track plays: the first line

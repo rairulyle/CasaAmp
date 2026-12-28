@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -114,6 +115,7 @@ fun LyricsPane(
     use: LyricsUse = remember { LyricsUse() },
     focusable: Boolean = false,
     onSeek: ((seconds: Int) -> Unit)? = null,
+    topTaken: Dp = 0.dp,
 ) {
     val text = remember(lyrics) {
         when (lyrics) {
@@ -125,7 +127,7 @@ fun LyricsPane(
     if (text == null) {
         Box(modifier)
     } else {
-        key(lyrics) { PaneLines(text, duration, position, controlsShown, arrangement, shiftMs, use, focusable, onSeek, modifier) }
+        key(lyrics) { PaneLines(text, duration, position, controlsShown, arrangement, shiftMs, use, focusable, onSeek, topTaken, modifier) }
     }
 }
 
@@ -136,6 +138,7 @@ internal class PaneState(initialAlpha: Float) {
     var slots by mutableStateOf<Slots?>(null)
     var window by mutableStateOf(IntRange.EMPTY)
     var height by mutableIntStateOf(0)
+    var topTaken by mutableIntStateOf(0)
 
     /* The line a listener moved to or asked for, which holds the lyrics until they follow the song again. */
     var chosen by mutableStateOf<Int?>(null)
@@ -169,7 +172,7 @@ internal class PaneState(initialAlpha: Float) {
     fun target(timed: Boolean, nearScale: Float): Pair<Slots, PaneTarget>? {
         val slots = slots ?: return null
         if (height == 0) return null
-        return slots to if (timed) syncedTarget(slots, centre, 0, height, nearScale) else plainTarget(slots, progress, 0, height)
+        return slots to if (timed) syncedTarget(slots, centre, 0, height, nearScale, topTaken) else plainTarget(slots, progress, 0, height)
     }
 }
 
@@ -184,6 +187,7 @@ private fun PaneLines(
     use: LyricsUse,
     focusable: Boolean,
     onSeek: ((seconds: Int) -> Unit)?,
+    topTaken: Dp,
     modifier: Modifier,
 ) {
     val sizes = if (arrangement == LyricsArrangement.BesideControls) besideSizes else underSizes
@@ -191,6 +195,8 @@ private fun PaneLines(
     val motion = LocalEffects.current.motion
     val density = LocalDensity.current
     val gap = with(density) { sizes.gap.roundToPx() }
+    val taken = with(density) { topTaken.roundToPx() }
+    SideEffect { state.topTaken = taken }
     val nearAlpha = lyricNearAlpha()
     val timed = text.timed
     FollowPosition(state, timed, shiftMs, duration, position)

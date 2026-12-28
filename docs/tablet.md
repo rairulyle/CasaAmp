@@ -24,11 +24,13 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 | Window | What changes |
 |---|---|
 | 960 × 540 dp (a TV) | every value is the one the screens were designed with |
-| under 760 dp wide | Home, Search, Library and Stats go to a bar at the bottom, under a full-width compact player; the speaker and the account stay at the top right |
+| under 760 dp wide | Home, Search, Library and Stats go to a bar at the bottom, under a full-width compact player; the speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left. Home and Library have no hero: it would only repeat the compact player |
+| under 840 dp, unless low | Library's heart, letters, source and order go under the tabs |
 | under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
-| under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Library's heart, letters, source and order go under the tabs; Stats' figures stand two in a row |
+| under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Stats' figures stand two in a row; Search's microphone gives its place to the clear button once something is typed |
+| compact, or under 480 dp high | an item page keeps Play, Shuffle and the heart, with its other actions in a menu |
 | under 480 dp high | Home and Library have no hero |
-| half open, as a book | the destinations at the bottom, two on each side of the fold; the compact player, the panels and Settings' two panes each keep to one side |
+| half open, as a book | the destinations at the bottom, as under 760 dp, two on each side of the fold; the compact player, the panels and Settings' two panes each keep to one side |
 | Library | as many columns as fit cards of a TV's size, at least two |
 
 Now playing, by the window's shape:
@@ -44,6 +46,8 @@ The turntable never stands in a box: in a place of another shape than a TV's hal
 
 The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it. Where the text and the controls still lack height, the title and the names keep one line each and the line above the buttons goes; lower still they scroll. No control is squeezed below 48 dp of room.
 
+Where the column has 180 dp to spare (a tablet or an open foldable held wide, with the turntable, and a book), the lyrics stand between the text and the buttons and everything stays. Elsewhere the lyrics and the buttons share one place.
+
 The system's bars and a camera cutout are kept clear everywhere, and the keyboard takes its room from the screen instead of covering the field. Turning, folding and resizing keep the page, an open panel and the list's place.
 
 ## What a finger does
@@ -52,13 +56,14 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 
 | On | A finger |
 |---|---|
-| a card | opens it or plays it; held: the menu a held OK opens |
+| a card, or the words under it | opens it or plays it; held: the menu a held OK opens |
+| the open section in the bar | goes to the top of its list; in Search, to the field |
 | a row | plays it; its three dots, or holding the row: its actions with their names |
 | a speaker's row | chooses it; the arrow at its end: its volume |
 | the volume bar | drags the level up or down from where it is; touching the bar changes nothing. It goes up by at most 5 at a time, about 7 times a second, and by 15 in one drag; down it follows the finger. A quick swipe to the right closes the panel and leaves the level alone. The group's bar only shows: its level has the two buttons |
 | the progress bar | drags the place, or goes to the place touched |
 | the compact player | opens now playing; its play button plays and pauses |
-| now playing | shows or hides the controls. They make way only for lyrics while music plays, after 5 seconds |
+| now playing | shows or hides the side buttons. They make way only for lyrics while music plays, after 5 seconds; the progress bar and the transport always stay. Pulled down, it closes |
 | a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
 | Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds |
 
@@ -69,9 +74,9 @@ Back goes back a page, from Search, Library or Stats to Home, and from Home out 
 - Moving a queue item is a menu entry per step; there is no dragging.
 - Half open, shelves, grids and track rows still run across the fold: a card or a row can lie on it. The bars, panels, Settings and now playing do not.
 - Text sizes are a TV's.
-- On Home and Library the hero shows what plays, or the first item while nothing does: it cannot follow a finger as it follows focus.
+- On Home and Library in a wide window the hero shows what plays, or the first item while nothing does: it cannot follow a finger as it follows focus.
 - A row's quality badge, which a TV shows under focus, is not shown; the item's page and now playing have it.
-- "This device" in Settings has a TV's icon, and "Show now playing after a minute" still says "no button is pressed".
+- "Show now playing after a minute" still says "no button is pressed".
 - The code's package is still `ui/tv`, and logs say "this TV".
 
 ## First run on the foldable

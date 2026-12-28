@@ -1372,6 +1372,26 @@ class DevServerTest {
     }
 
     @Test
+    fun playTrackFromAnArtistsListGoesOnWithTheRestOfIt() = devTest {
+        signIn()
+        selectSpeaker(DevWorld.LIVING_ROOM)
+        val popular = library.artistTopTracks("2", "library").tracks.map { it.uri }
+        assertTrue(speaker.playFrom(popular, popular[2]))
+        val queue = queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.itemCount == popular.size - 2 }.getValue(DevWorld.LIVING_ROOM)
+        assertEquals(0, queue.currentIndex)
+        assertEquals(popular.drop(2), queueItems(DevWorld.LIVING_ROOM).map { it.mediaItem?.uri })
+        assertNull(speaker.nowPlaying.awaitFirst { it?.isPlaying == true && it.playingFrom == null }?.playingFrom)
+
+        queues.setShuffle(DevWorld.LIVING_ROOM, true)
+        queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.shuffleEnabled == true }
+        assertTrue(speaker.playFrom(popular, popular[3]))
+        queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.itemCount == popular.size }
+        val shuffled = queueItems(DevWorld.LIVING_ROOM).map { it.mediaItem?.uri }
+        assertEquals(popular[3], shuffled.first())
+        assertEquals(popular.toSet(), shuffled.toSet())
+    }
+
+    @Test
     fun playNextAndAddToQueue() = devTest {
         signIn()
         selectSpeaker(DevWorld.LIVING_ROOM)

@@ -80,6 +80,7 @@ import com.skullpluggery.casaamp.ui.common.IdleConditions
 import com.skullpluggery.casaamp.ui.common.IdleWatch
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
+import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalConnection
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
 import com.skullpluggery.casaamp.ui.common.LocalCardActions
@@ -703,7 +704,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
             startMix = { playback.startMix(uri) },
             playTrack = { track ->
                 if (destination.mediaType == MediaType.ARTIST) {
-                    playback.playMedia(listOf(track.uri), PlayOption.PLAY)
+                    playback.playFrom((viewModel.tracks.value as? Loadable.Ready)?.value.orEmpty().map { it.uri }, track.uri)
                 } else {
                     playback.playMedia(listOf(uri), PlayOption.REPLACE, startItem = track.uri)
                 }

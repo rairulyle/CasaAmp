@@ -373,6 +373,17 @@ class SelectedSpeaker(
         return true
     }
 
+    /* A list no server item stands for, played as the server plays a playlist from one of its tracks: what comes before
+       the track is left out, unless the queue shuffles, where it joins the rest. The server ignores `start_item` in a
+       list of tracks except to keep the first one first when it shuffles. An endless mix takes its shuffle with it. */
+    suspend fun playFrom(uris: List<String>, start: String): Boolean {
+        val queue = selected.value?.let { queues.queues.value[groupLeaderOf(it, players.players.value).playerId] }
+        val before = uris.takeWhile { it != start }
+        val onwards = uris.drop(before.size)
+        val shuffles = queue != null && queue.shuffleEnabled && !queue.isDynamic
+        return playMedia(if (shuffles) onwards + before else onwards, PlayOption.REPLACE, startItem = start)
+    }
+
     suspend fun play(queueItemId: String) {
         activeQueueId()?.let {
             asked(selected.value)

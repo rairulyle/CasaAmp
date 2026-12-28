@@ -819,6 +819,18 @@ class SelectedSpeakerTest {
         assertEquals(listOf(0, 500, 1000), itemOffsets())
     }
 
+    @Test fun askingAgainWhileAPageLoadsAddsNoOther() = runTest {
+        queuesJson = "[${BIG_QUEUE.replace("\"current_index\":730", "\"current_index\":0")}]"
+        itemsJson = ::bigQueueItems
+        val speaker = speaker()
+        speaker.watchQueue(true); runCurrent()
+        repeat(3) { speaker.loadMoreQueue() }
+        runCurrent()
+        assertEquals(listOf(0, 500), itemOffsets())
+        speaker.loadMoreQueue(); runCurrent()
+        assertEquals(1200, speaker.queueList.value!!.items.size)
+    }
+
     @Test fun duplicateItemsAcrossPagesAreDropped() = runTest {
         queuesJson = "[$BIG_QUEUE]"
         itemsJson = { offset, limit -> bigQueueItems((offset - 1).coerceAtLeast(0), limit) }

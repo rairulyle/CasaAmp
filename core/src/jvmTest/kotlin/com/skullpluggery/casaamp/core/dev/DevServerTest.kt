@@ -25,6 +25,7 @@ import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.audio.qualityLineOf
 import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
+import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.TrackRows
@@ -102,6 +103,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -684,6 +686,28 @@ class DevServerTest {
     }
 
     @Test
+    fun aPlaylistListsSpotifysTracksAndTheirLibraryItemsPlayBetterFromFiles() = devTest {
+        signIn()
+        val names = ProvidersRepository(client, session, scope).names.awaitFirst { it.nameOf(FILES) != null }
+        val playlist = library.library(LibraryKind.PLAYLISTS, 0, 10).items.single { it.name == "Songs Spotify Also Has" }
+        val tracks = library.playlistTracks(playlist.itemId, playlist.provider)
+        val listed = tracks.first()
+        assertEquals(SPOTIFY, listed.provider)
+        assertEquals(QualityLine(QualityTier.LOSSLESS, FormatParts("FLAC", true, 16, 44_100), names.sourceOf(SPOTIFY)), listedQualityOf(listed, names))
+        val qualities = ItemQualities(library, session, MutableStateFlow(names))
+        val hiRes = QualityLine(QualityTier.HI_RES, FormatParts("FLAC", true, 24, 96_000), names.sourceOf(FILES))
+        assertEquals(hiRes, qualities.of(listed))
+        assertEquals(hiRes, listedQualityOf(library.item(MediaType.TRACK, listed.itemId, listed.provider), names))
+        assertNull(library.libraryItemOf(tracks.last()))
+        assertEquals(listedQualityOf(tracks.last(), names), qualities.of(tracks.last()))
+
+        selectSpeaker(DevWorld.LIVING_ROOM)
+        speaker.playMedia(listOf(playlist.uri), PlayOption.REPLACE, startItem = listed.uri)
+        speaker.nowPlaying.awaitFirst { it?.title == listed.name }
+        speaker.playingStream.awaitFirst { stream -> stream?.details?.let { it.provider == FILES && it.audioFormat?.sampleRate == 96_000 } == true }
+    }
+
+    @Test
     fun providersServeAShapeToTintColoursOnlyOrNoIcon() = devTest {
         signIn()
         val providers = ProvidersRepository(client, session, scope)
@@ -749,7 +773,7 @@ class DevServerTest {
         )
         assertTrue(items.getValue("Recently added albums").all { it.mediaType == MediaType.ALBUM })
         assertTrue(items.getValue("Random artists").all { it.mediaType == MediaType.ARTIST })
-        assertEquals(8, items.getValue("Favorite playlists").size)
+        assertEquals(9, items.getValue("Favorite playlists").size)
         assertEquals(5, items.getValue("Favorite radio stations").size)
         val shown = items.values.flatten()
         val (fromLibrary, fromSpotify) = shown.partition { it.provider == "library" }
@@ -970,7 +994,7 @@ class DevServerTest {
         }
         assertEquals(24, counts.getValue(LibraryKind.ARTISTS).size)
         assertEquals(74, counts.getValue(LibraryKind.ALBUMS).size)
-        assertEquals(8, counts.getValue(LibraryKind.PLAYLISTS).size)
+        assertEquals(9, counts.getValue(LibraryKind.PLAYLISTS).size)
         assertEquals(5, counts.getValue(LibraryKind.RADIO).size)
         assertEquals(1, counts.getValue(LibraryKind.ARTISTS).count { it.art == null })
         assertTrue(counts.getValue(LibraryKind.ALBUMS).count { it.art == null } in 2..4)
@@ -1492,7 +1516,7 @@ class DevServerTest {
     fun tracksGoToPlaylistsThatCanBeEditedAndAQueueBecomesOne() = devTest {
         signIn()
         val playlists = library.editablePlaylists()
-        assertEquals(7, playlists.size)
+        assertEquals(8, playlists.size)
         assertTrue(playlists.none { it.name.startsWith("Quill & Ink") })
         val playlist = playlists.first { it.name == "Seven Small Studies" }
         val held = library.playlistTracks(playlist.itemId, "library").map { it.uri }
@@ -1651,7 +1675,7 @@ class DevServerTest {
         val all = statistics.listening(StatsPeriod.ALL_TIME)
         assertTrue(all.totalPlays > month.totalPlays)
         assertTrue(statistics.firstDay()!!.startsWith(all.plays.first().date))
-        assertEquals(LibraryTotals(artists = 24, albums = library.count(LibraryKind.ALBUMS), tracks = library.count(LibraryKind.TRACKS), playlists = 8), statistics.libraryTotals())
+        assertEquals(LibraryTotals(artists = 24, albums = library.count(LibraryKind.ALBUMS), tracks = library.count(LibraryKind.TRACKS), playlists = 9), statistics.libraryTotals())
 
         session.use(DEV_GUEST_USERNAME, DEV_GUEST_PASSWORD)
         assertTrue(statistics.listening(StatsPeriod.ALL_TIME).totalPlays in 1 until all.totalPlays)

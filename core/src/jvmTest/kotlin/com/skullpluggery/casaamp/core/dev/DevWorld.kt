@@ -167,7 +167,7 @@ class DevWorld(
         if (option != "add" && option != "next") queue.sources.clear()
         queue.sources += uris.mapNotNull(library::sourceOf).filter { added -> queue.sources.none { it.uri == added.uri } }
         val start = if (shuffles) 0 else chosen.coerceAtLeast(0)
-        val items = playables.map(::newItem)
+        val items = playables.map { newItem(library.asPlayed(it)) }
         val afterCurrent = (queue.currentIndex ?: -1) + 1
         when (option ?: "play") {
             "play" -> {

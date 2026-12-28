@@ -65,7 +65,7 @@ internal class Album(
 ) : LibraryItem(itemId, name, "album", art, provider) {
     val tracks = mutableListOf<Track>()
     val listsNoFormat: Boolean get() = itemId in setOf(ALBUM_AT_TWO_SOURCES, ALBUM_WITH_FORMATS_ON_TRACKS, ALBUM_WITHOUT_FORMATS)
-    val spotifyFormat: Format get() = if (itemId == ALBUM_AT_TWO_SOURCES) formats.first() else SPOTIFY_LISTED
+    val spotifyFormat: Format get() = if (spotifyId == ALBUM_AT_TWO_SOURCES_ON_SPOTIFY) formats.first() else SPOTIFY_LISTED
     val tracksListNoFormat: Boolean get() = itemId == ALBUM_WITHOUT_FORMATS
 }
 
@@ -84,6 +84,7 @@ internal class Track(
     val trackNumber: Int,
     override val duration: Int,
     art: Art?,
+    val spotifyId: String? = null,
 ) : Playable(itemId, name, "track", art, album.provider) {
     val version: String get() = album.version
     override val format: Format get() = album.format
@@ -129,6 +130,7 @@ private val artistNames = listOf(
 private const val GUEST_ARTIST = "Tamsin Gale-Ferrow"
 private const val SLEEVELESS_PLAYLIST = "Mixtape Without a Sleeve"
 private const val BARE_PLAYLIST = "Unlabelled Field Recordings"
+private const val SPOTIFY_PLAYLIST = "Songs Spotify Also Has"
 private const val SLEEVELESS_SIZE = 12
 private const val BIG_PLAYLIST = "6"
 private const val READ_ONLY_PLAYLIST = "3"
@@ -239,6 +241,7 @@ private val albumsWithoutArt = setOf("8", "27", "52")
 /* As the real server lists an album of local files: a placeholder for its format. The tracks of the
    first two have one, and the first is on Spotify too, which lists its own. */
 private const val ALBUM_AT_TWO_SOURCES = "58"
+private const val ALBUM_AT_TWO_SOURCES_ON_SPOTIFY = "sp-album-$ALBUM_AT_TWO_SOURCES"
 private const val ALBUM_WITH_FORMATS_ON_TRACKS = "59"
 private const val ALBUM_WITHOUT_FORMATS = "60"
 private const val ARTIST_WITHOUT_ART = "18"
@@ -294,6 +297,11 @@ class DevLibrary(big: Boolean = false) {
         Track("musicbrainz_recordingid:7c1e5a52-0000-4000-8000-000000000002", "Last Boat to Velmora", artist, album, 1, 1, 31, null)
     }
 
+    /* Spotify's own items for the library tracks it has too, as its playlists list them. */
+    private val spotifyCopies: List<Track> = tracks.filter { it.spotifyId != null }.map { track ->
+        Track(track.spotifyId!!, track.name, track.artist, spotifyCopy(track.album), track.discNumber, track.trackNumber, track.duration, track.art, track.spotifyId)
+    }
+
     internal val playlists: MutableList<Playlist> = CopyOnWriteArrayList(playlistSpecs.mapIndexed { i, (name, size) ->
         val id = "${i + 1}"
         val order = Random(SEED + i)
@@ -302,6 +310,7 @@ class DevLibrary(big: Boolean = false) {
     } + listOf(
         Playlist("7", SLEEVELESS_PLAYLIST, null, generatedTracks.filter { it.art != null }.shuffled(Random(SEED + 7)).take(SLEEVELESS_SIZE)),
         Playlist("8", BARE_PLAYLIST, null, generatedTracks.filter { it.art == null }),
+        Playlist("9", SPOTIFY_PLAYLIST, Art("playlists/9.png"), spotifyCopies + spotifyTracks.take(2)),
     ))
 
     /* As the real server: a track the playlist already has is left out without a word. */
@@ -460,11 +469,9 @@ class DevLibrary(big: Boolean = false) {
         !albumArtistsOnly || item !is Artist || albums.any { it.artist === item }
     }
 
-    /* As the real server, a provider's id of an artist in the library gets the library item. */
-    fun get(kind: String, itemId: String, provider: String = LIBRARY): JsonObject {
-        val inLibrary = artists.firstOrNull { kind == "artists" && provider == SPOTIFY && it.spotifyId == itemId }
-        return fullJson(inLibrary ?: find(kind, itemId, provider), deep = true)
-    }
+    /* As the real server, a provider's id of an item in the library gets the library item. */
+    fun get(kind: String, itemId: String, provider: String = LIBRARY): JsonObject =
+        fullJson(libraryItemOf(kind.removeSuffix("s"), itemId, provider) ?: find(kind, itemId, provider), deep = true)
 
     internal fun partsOf(uri: String) = uriPattern.matchEntire(uri)?.destructured ?: throw DevError(14, "Invalid uri: $uri")
 
@@ -475,8 +482,12 @@ class DevLibrary(big: Boolean = false) {
         provider == LIBRARY -> itemsOf("${mediaType}s").firstOrNull { it.itemId == itemId }
         mediaType == "artist" -> artists.firstOrNull { it.spotifyId == itemId }
         mediaType == "album" -> albums.firstOrNull { it.spotifyId == itemId }
+        mediaType == "track" -> tracks.firstOrNull { it.spotifyId == itemId }
         else -> null
     }
+
+    /* As the real server, which plays the library's own item of a track where there is one. */
+    internal fun asPlayed(media: Playable): Playable = libraryItemOf(media.mediaType, media.itemId, media.provider) as? Playable ?: media
 
     internal val likedAtStart: Set<String> =
         (listOf(artist("2"), artist("5"), album("3"), album("12"), playlist("2"), radio("1")) + generatedTracks.filterIndexed { i, _ -> i % 40 == 3 })
@@ -650,7 +661,7 @@ class DevLibrary(big: Boolean = false) {
             LIBRARY -> itemsOf(kind)
             SPOTIFY -> when (kind) {
                 "albums" -> spotifyAlbums
-                "tracks" -> spotifyTracks
+                "tracks" -> spotifyTracks + spotifyCopies
                 else -> emptyList()
             }
             SOUNDCLOUD -> when (kind) {
@@ -727,7 +738,7 @@ class DevLibrary(big: Boolean = false) {
                 albumType = albumType,
                 format = formats[random.nextInt(formats.size)],
                 art = if (id in albumsWithoutArt) null else Art("albums/$id.png"),
-                spotifyId = if (id == ALBUM_AT_TWO_SOURCES) "sp-album-$id" else null,
+                spotifyId = if (id == ALBUM_AT_TWO_SOURCES) ALBUM_AT_TWO_SOURCES_ON_SPOTIFY else null,
             )
         }
     }
@@ -762,7 +773,7 @@ class DevLibrary(big: Boolean = false) {
                 val trackNumber = if (disc == 2) number - firstDiscSize else number
                 val duration = random.nextInt(25, 41).let { songLengths[id] ?: it }
                 val art = album.art?.let { Art(if (album.inLibrary) "tracks/$id.png" else "${album.provider.removeSuffix("--dev")}/tracks/$id.png") }
-                Track(id, title, artist, album, disc, trackNumber, duration, art)
+                Track(id, title, artist, album, disc, trackNumber, duration, art, spotifyId = if (album.itemId == ALBUM_AT_TWO_SOURCES) "sp-track-$ALBUM_AT_TWO_SOURCES-$number" else null)
                     .also(album.tracks::add)
             }
         }

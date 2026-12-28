@@ -347,7 +347,7 @@ internal fun mappingsOf(item: LibraryItem): List<Mapping> {
         is Album -> if (item.inLibrary) {
             listOfNotNull(Mapping(FILES, if (item.listsNoFormat) UNKNOWN_FORMAT else item.format), item.spotifyId?.let { Mapping(SPOTIFY, item.spotifyFormat, it) })
         } else {
-            listOf(Mapping(item.provider, if (item.provider == SPOTIFY) SPOTIFY_LISTED else MP3_128))
+            listOf(Mapping(item.provider, if (item.provider == SPOTIFY) item.spotifyFormat else MP3_128))
         }
         is Radio -> listOf(Mapping(RADIO, item.format))
         is Playlist -> listOf(Mapping(PLAYLISTS, Format("?", 44_100, 16)))

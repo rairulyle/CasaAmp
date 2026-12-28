@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -330,6 +331,21 @@ class GroupSinkTest {
         failOpen = true
         grouped.value = false
         assertEquals(-1, handle.play())
+        assertFalse(silent.value)
+    }
+
+    @Test
+    fun anOutputThatCannotOpenAloneAfterASilentStreamIsNotSilent() = test {
+        val handle = sink.open(cd)
+        val listening = backgroundScope.launch { handle.events.collect { seen += it } }
+        outputs.single().lose(forGood = true)
+        handle.end()
+        listening.cancel()
+        handle.close()
+        assertTrue(silent.value)
+        grouped.value = false
+        failOpen = true
+        assertFailsWith<IllegalStateException> { sink.open(cd) }
         assertFalse(silent.value)
     }
 }

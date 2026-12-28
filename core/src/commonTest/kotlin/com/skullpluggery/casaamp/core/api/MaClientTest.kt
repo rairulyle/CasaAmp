@@ -159,7 +159,7 @@ class MaClientTest {
         server.on("players/all") { Reply.Silent }
         val client = connectedClient()
         client.awaitConnected()
-        assertFailsWith<NotConnectedException> { client.call("players/all") }
+        assertFailsWith<NoReplyException> { client.call("players/all") }
         assertEquals(30_000, currentTime)
     }
 

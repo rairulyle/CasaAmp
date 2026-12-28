@@ -59,7 +59,7 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         speaker.status.map { it is LocalSpeakerStatus.Unavailable }.onEach(selected::setOwnSpeakerGaveUp).launchIn(scope)
         accountEnds(session.state, session.accounts)
             .onEach { forgetProviderIcons(SingletonImageLoader.get(this)) }.launchIn(scope)
-        selected.waitingForOwn.onEach { playbackLog("Selection").i { "default speaker waits for this TV: $it" } }.launchIn(scope)
+        selected.waitingForOwn.onEach { playbackLog("Selection").i { "default speaker waits for this device: $it" } }.launchIn(scope)
     }
 
     /* No service loader, so only the components added here load images: svg icons are drawn by their own fetcher. */

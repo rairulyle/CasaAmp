@@ -90,7 +90,7 @@ class PresenceDriver(
                 if (!unprotected) return@collectLatest
                 delay(PROMOTION_WAIT_MS)
                 repeat(PAUSE_TRIES) { attempt ->
-                    log.i { "pausing this TV: unprotected (try ${attempt + 1})" }
+                    log.i { "pausing this device: unprotected (try ${attempt + 1})" }
                     pauseUnprotected()
                     delay(PAUSE_RETRY_MS)
                 }
@@ -99,7 +99,7 @@ class PresenceDriver(
     }
 
     fun refusePlayback() {
-        log.i { "pausing this TV: refused promotion" }
+        log.i { "pausing this device: refused promotion" }
         pauseUnprotected()
     }
 

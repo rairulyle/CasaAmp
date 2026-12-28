@@ -46,13 +46,15 @@ private const val CONTENT_FOCUS_GIVE_UP_MILLIS = 5_000L
    Focus that leaves the content without a key, and not for the bar, was pushed out: the focused element was
    replaced (a list by a message, a Retry by a skeleton). Like a first focus that found nothing in the content,
    it goes back into the content once there is something there to focus, unless the user presses a key first or
-   5 seconds pass; it waits while the window has no focus. */
+   5 seconds pass; it waits while the window has no focus. A panel opened from the content (`covered`) keeps the focus it
+   took from there until it closes. */
 @Composable
 fun BrowseFrame(
     screen: Destination,
     section: Destination,
     onGoHome: () -> Unit,
     onTop: () -> Boolean,
+    covered: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val frame = LocalFrame.current
@@ -71,6 +73,12 @@ fun BrowseFrame(
     var contentFocused by remember { mutableStateOf(false) }
     var awaitingContent by remember { mutableStateOf(false) }
     var toBar by remember { mutableStateOf(false) }
+    var takenByPanel by remember { mutableStateOf(false) }
+    LaunchedEffect(covered) {
+        if (covered || !takenByPanel) return@LaunchedEffect
+        takenByPanel = false
+        awaitingContent = true
+    }
     val focusBar = {
         toBar = true
         frame.focusBar(entry)
@@ -120,7 +128,9 @@ fun BrowseFrame(
                 .padding(top = frame.barHeight, start = layout.edges.start, end = layout.edges.end)
                 .then(if (layout.television) Modifier else Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets(bottom = frame.bottomBarHeight))))
                 .onFocusChanged {
-                    if (pushedOut(lostFocus = contentFocused && !it.hasFocus, byKey = frame.movingByKey, toBar = toBar, onTop = onTop(), touch = touch)) awaitingContent = true
+                    if (pushedOut(lostFocus = contentFocused && !it.hasFocus, byKey = frame.movingByKey, toBar = toBar, onTop = onTop(), touch = touch)) {
+                        if (covered) takenByPanel = true else awaitingContent = true
+                    }
                     if (it.hasFocus) {
                         awaitingContent = false
                         toBar = false

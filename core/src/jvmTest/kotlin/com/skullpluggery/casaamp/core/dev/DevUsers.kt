@@ -25,6 +25,10 @@ private val playerCommands = setOf("players/all", "player_queues/all")
 private val playerReads = playerCommands + "player_queues/items"
 private val playerSettings = setOf("config/player_queues/save", "config/players/dsp/save")
 private val playlistChanges = setOf("music/playlists/add_playlist_tracks", "player_queues/save_as_playlist")
+
+/* The commands that 2.10 refuses for a speaker the user may not see. */
+private val limitedCommands = listOf("play_media", "play_index", "play_pause", "pause", "resume", "next", "previous", "seek", "skip").map { "player_queues/$it" } +
+    listOf("play_pause", "play", "pause", "volume_set", "volume_mute", "group_volume_up", "group_volume_down").map { "players/cmd/$it" }
 private const val GUEST_ROLE = "guest"
 private const val USER_ROLE = "user"
 private const val ADMIN_ROLE = "admin"
@@ -73,6 +77,8 @@ internal class DevUser(
     }
 
     fun sees(playerId: String?) = players.isEmpty() || playerId in players
+
+    fun mayReach(command: String, playerId: String?) = command !in limitedCommands || playerId == null || sees(playerId)
 
     fun visible(command: String, result: JsonElement?) =
         if (command !in playerCommands || result !is JsonArray) result else JsonArray(result.filter { sees(it.playerId()) })

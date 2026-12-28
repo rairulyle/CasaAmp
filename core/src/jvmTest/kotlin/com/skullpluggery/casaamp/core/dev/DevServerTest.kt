@@ -274,6 +274,122 @@ class DevServerTest {
     }
 
     @Test
+    fun aSpeakerThatPlaysAlongHasNoTransportOfItsOwnUntilItIsGivenMusic() = devTest {
+        signIn()
+        players.setMembers(DevWorld.LIVING_ROOM, add = listOf(DevWorld.BEDROOM))
+        players.awaitPlayer(DevWorld.BEDROOM) { it.syncedTo == DevWorld.LIVING_ROOM }
+        listOf<suspend (String) -> Unit>(queues::next, queues::previous, { queues.seek(it, 5) }, { queues.skip(it, 5) })
+            .forEach { command -> assertEquals(12, errorCodeOf { command(DevWorld.BEDROOM) }) }
+        queues.playMedia(DevWorld.BEDROOM, listOf("library://album/6"), PlayOption.REPLACE, startItem = null)
+        players.awaitPlayer(DevWorld.BEDROOM) { it.syncedTo == null && it.playbackState == PlaybackState.PLAYING }
+        players.awaitPlayer(DevWorld.LIVING_ROOM) { it.groupMembers.isEmpty() }
+    }
+
+    @Test
+    fun aSpeakerThatIsNotThereOnlyRefusesMusic() = devTest {
+        signIn()
+        players.setVolume(DevWorld.OFFICE, 10)
+        assertEquals(10, errorCodeOf { queues.playMedia(DevWorld.OFFICE, listOf("library://album/6"), PlayOption.REPLACE, startItem = null) })
+        assertEquals(10, errorCodeOf { queues.playPause(DevWorld.OFFICE) })
+    }
+
+    @Test
+    fun aUserControlsOnlyTheSpeakersItSees() = devTest {
+        session.start()
+        assertEquals(SignInResult.Success, session.signIn(baseUrl, DEV_GUEST_USERNAME, DEV_GUEST_PASSWORD))
+        listOf<suspend () -> Unit>({ queues.next(DevWorld.LIVING_ROOM) }, { players.setVolume(DevWorld.LIVING_ROOM, 5) })
+            .forEach { command -> assertEquals(22, errorCodeOf(command)) }
+        queues.next(DevWorld.BEDROOM)
+    }
+
+    @Test
+    fun aPausedQueueStopsAfterHalfAMinuteAndGoesOnWhereItWas() {
+        var now = 1_000.0
+        val world = DevWorld(now = { now })
+        now += 10
+        world.queuePause(DevWorld.LIVING_ROOM)
+        val paused = queueOf(world, DevWorld.LIVING_ROOM)
+        now += 29
+        world.tick()
+        assertEquals(paused, queueOf(world, DevWorld.LIVING_ROOM))
+        now += 1
+        world.tick()
+        assertEquals(PlaybackState.IDLE, queueOf(world, DevWorld.LIVING_ROOM).state)
+        world.queueResume(DevWorld.LIVING_ROOM)
+        val resumed = queueOf(world, DevWorld.LIVING_ROOM)
+        assertEquals(PlaybackState.PLAYING, resumed.state)
+        assertEquals(paused.currentItem?.queueItemId, resumed.currentItem?.queueItemId)
+        assertEquals(10.0, resumed.positionAt(now), 0.001)
+    }
+
+    @Test
+    fun aQueueThatEndedStartsOverOrGoesOnWithWhatIsAdded() {
+        var now = 1_000.0
+        val world = DevWorld(now = { now })
+        fun kitchen() = queueOf(world, DevWorld.KITCHEN)
+        fun play(option: String, trackId: Int) = world.playMedia(DevWorld.KITCHEN, JsonPrimitive("library://track/$trackId"), option, startItem = null)
+        fun playToTheEnd() {
+            now += 100
+            world.tick()
+            assertEquals(PlaybackState.IDLE, kitchen().state)
+        }
+        play("replace", 1)
+        play("add", 2)
+        playToTheEnd()
+        assertEquals(1, kitchen().currentIndex)
+        world.queueNext(DevWorld.KITCHEN)
+        assertEquals(PlaybackState.IDLE, kitchen().state)
+        world.queuePlayPause(DevWorld.KITCHEN)
+        assertEquals(0, kitchen().currentIndex)
+        playToTheEnd()
+        play("add", 3)
+        assertEquals(2 to PlaybackState.IDLE, kitchen().let { it.currentIndex to it.state })
+        world.queuePlayPause(DevWorld.KITCHEN)
+        playToTheEnd()
+        play("next", 4)
+        assertEquals(1 to 0, kitchen().let { it.itemCount to it.currentIndex })
+    }
+
+    @Test
+    fun previousStartsTheTrackAgainOnceItHasPlayedForAWhile() {
+        var now = 1_000.0
+        val world = DevWorld(now = { now })
+        now += 6
+        world.queuePrevious(DevWorld.LIVING_ROOM)
+        assertEquals(3, queueOf(world, DevWorld.LIVING_ROOM).currentIndex)
+        now += 4
+        world.queuePrevious(DevWorld.LIVING_ROOM)
+        assertEquals(2, queueOf(world, DevWorld.LIVING_ROOM).currentIndex)
+    }
+
+    @Test
+    fun turningShuffleOffPutsTheTracksBackInOrder() = devTest {
+        signIn()
+        val before = queueItems(DevWorld.LIVING_ROOM).map { it.queueItemId }
+        queues.setShuffle(DevWorld.LIVING_ROOM, true)
+        val shuffled = queueItems(DevWorld.LIVING_ROOM).map { it.queueItemId }
+        assertNotEquals(before, shuffled)
+        assertEquals(before.toSet(), shuffled.toSet())
+        queues.setShuffle(DevWorld.LIVING_ROOM, false)
+        assertEquals(before, queueItems(DevWorld.LIVING_ROOM).map { it.queueItemId })
+    }
+
+    @Test
+    fun aMoveOutOfTheQueueChangesNothingAndAnUnknownItemIsRefused() = devTest {
+        signIn()
+        val before = queueItems(DevWorld.LIVING_ROOM).map { it.queueItemId }
+        queues.moveItem(DevWorld.LIVING_ROOM, before.last(), 5)
+        queues.moveItem(DevWorld.LIVING_ROOM, before[5], -4)
+        assertEquals(before, queueItems(DevWorld.LIVING_ROOM).map { it.queueItemId })
+        assertEquals(999, errorCodeOf { queues.moveItem(DevWorld.LIVING_ROOM, before.first(), 1) })
+        listOf<suspend () -> Unit>(
+            { queues.moveItem(DevWorld.LIVING_ROOM, "gone", 1) },
+            { queues.deleteItem(DevWorld.LIVING_ROOM, "gone") },
+            { queues.playIndex(DevWorld.LIVING_ROOM, "gone") },
+        ).forEach { command -> assertEquals(3, errorCodeOf(command)) }
+    }
+
+    @Test
     fun nextAdvancesTheCurrentItem() = devTest {
         signIn()
         speaker.nowPlaying.awaitFirst { it?.hasQueue == true }

@@ -58,7 +58,7 @@ val LocalHero = staticCompositionLocalOf<() -> Hero?> { { null } }
 @Composable
 fun FocusedHeroImage(target: Hero?, shown: Hero?, visible: Boolean, onLoaded: (url: String) -> Unit, onFailed: (url: String) -> Unit) {
     val layout = LocalWindowLayout.current
-    val artBottom = layout.heroArtBottom ?: return
+    val artBottom = layout.heroBottom ?: return
     Box(modifier = Modifier.fillMaxSize().drawWithContent { if (visible) drawContent() }) {
         HeroArt(
             targetUrl = target?.largeArt,
@@ -97,7 +97,7 @@ fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier) {
         modifier = modifier
             .height(height)
             .padding(start = CasaSpace.control, end = CasaSpace.control, bottom = CasaSpace.medium)
-            .widthIn(max = if (layout.compact) Dp.Unspecified else layout.width * (1 - HERO_WIDTH) - layout.edges.start),
+            .widthIn(max = layout.width * (1 - HERO_WIDTH) - layout.edges.start),
         verticalArrangement = Arrangement.Bottom,
     ) {
         if (hero == null) return@Column

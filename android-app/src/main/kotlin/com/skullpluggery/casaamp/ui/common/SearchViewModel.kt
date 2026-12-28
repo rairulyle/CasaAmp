@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.attempt
@@ -34,6 +35,7 @@ import kotlinx.coroutines.launch
 
 private const val TYPING_PAUSE_MILLIS = 400L
 private const val MIN_QUERY_LENGTH = 2
+private const val QUERY_KEY = "query"
 
 data class SearchAnswer(val query: String, val results: SearchResults, val sourceKey: String? = null)
 
@@ -49,12 +51,14 @@ class SearchViewModel(
     private val remember: (String) -> Unit,
     private val forgetAll: () -> Unit,
     sessionState: StateFlow<SessionState>,
+    private val saved: SavedStateHandle,
 ) : ViewModel() {
     constructor(
         library: LibraryRepository,
         providers: ProvidersRepository,
         preferences: AccountPreferences,
         session: MaSession,
+        saved: SavedStateHandle,
         accountId: String = session.accountId,
     ) : this(
         search = { query, source -> library.search(query, source) },
@@ -65,6 +69,7 @@ class SearchViewModel(
         remember = { query -> preferences.update(accountId) { it.withSearch(query) } },
         forgetAll = { preferences.update(accountId) { it.copy(recentSearches = emptyList()) } },
         sessionState = session.state,
+        saved = saved,
     )
 
     val recent: StateFlow<List<String>> = recentSearches.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -72,7 +77,7 @@ class SearchViewModel(
     private val sourceKey = MutableStateFlow(storedSource)
     val source: StateFlow<SourceChoice> = combine(sources, sourceKey, ::sourceChoiceOf).stateIn(viewModelScope, SharingStarted.Eagerly, SourceChoice())
 
-    val query = TextFieldState()
+    val query = TextFieldState(saved.get<String>(QUERY_KEY).orEmpty())
 
     private val _results = MutableStateFlow<Loadable<SearchAnswer>?>(null)
     val results: StateFlow<Loadable<SearchAnswer>?> = _results.asStateFlow()
@@ -86,7 +91,10 @@ class SearchViewModel(
 
     init {
         viewModelScope.launch {
-            snapshotFlow { typed() }.collect { text -> if (wanted.value?.text != text) want(text, typing = true) }
+            snapshotFlow { typed() }.collect { text ->
+                saved[QUERY_KEY] = text
+                if (wanted.value?.text != text) want(text, typing = true)
+            }
         }
         viewModelScope.launch {
             wanted.collectLatest { wanted ->

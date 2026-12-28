@@ -36,6 +36,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -45,13 +46,17 @@ import kotlin.test.assertIs
 private const val GOOD_TOKEN = "good-token"
 private const val HELLO = """{"server_id":"srv","server_version":"2.10.16","schema_version":65,"name":"Home"}"""
 
-/* A Music Assistant server that accepts GOOD_TOKEN and the password "pw", answering only when the test lets it. */
+/* A Music Assistant server that accepts GOOD_TOKEN and any password unless `loginAccepted` is off, answering only
+   when the test lets it. */
 private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
     var authGate = CompletableDeferred(Unit)
     var loginGate = CompletableDeferred(Unit)
+    var loginAccepted = true
+    var reachable = true
     val commands = mutableListOf<String>()
 
     override suspend fun open(url: String): MaSocket {
+        if (!reachable) throw IOException("unreachable")
         val frames = Channel<String>(Channel.UNLIMITED)
         frames.trySend(HELLO)
         return object : MaSocket {
@@ -69,7 +74,7 @@ private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
                     } else {
                         """{"message_id":"$id","error_code":23,"details":"Invalid token"}"""
                     }
-                    "auth/login" -> loginGate to """{"message_id":"$id","result":{"success":true,"access_token":"tok-typed"}}"""
+                    "auth/login" -> loginGate to """{"message_id":"$id","result":${if (loginAccepted) """{"success":true,"access_token":"tok-typed"}""" else """{"success":false}"""}}"""
                     else -> CompletableDeferred(Unit) to """{"message_id":"$id","error_code":12,"details":"unknown"}"""
                 }
                 scope.launch {
@@ -286,5 +291,52 @@ class ConnectViewModelTest {
         portal.end(SignInPortal.Outcome.Expired); runCurrent()
         setup.viewModel.newCode(); runCurrent()
         assertEquals("CODE0003", assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value.state).code)
+    }
+
+    private fun TestScope.signInTyped(setup: Setup) {
+        Snapshot.withMutableSnapshot {
+            setup.viewModel.username.setTextAndPlaceCursorAtEnd("listener")
+            setup.viewModel.password.setTextAndPlaceCursorAtEnd("pw")
+        }
+        runCurrent()
+        setup.viewModel.signIn()
+        advanceTimeBy(30_000); runCurrent()
+        Snapshot.sendApplyNotifications(); runCurrent()
+    }
+
+    @Test fun aFailureThatIsNotAboutThePasswordKeepsIt() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        setup.server.reachable = false
+        signInTyped(setup)
+        assertEquals(SignInError.UNREACHABLE, setup.viewModel.ui.value.error)
+        assertEquals("pw", setup.viewModel.password.text.toString())
+    }
+
+    @Test fun wrongCredentialsClearThePasswordAndKeepTheError() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        setup.server.loginAccepted = false
+        signInTyped(setup)
+        assertEquals(SignInError.WRONG_CREDENTIALS, setup.viewModel.ui.value.error)
+        assertEquals("", setup.viewModel.password.text.toString())
+    }
+
+    @Test fun aPasswordCorrectedDuringTheSignInIsKept() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        setup.server.loginAccepted = false
+        setup.server.loginGate = CompletableDeferred()
+        Snapshot.withMutableSnapshot { setup.viewModel.password.setTextAndPlaceCursorAtEnd("pw") }
+        setup.viewModel.signIn(); runCurrent()
+        Snapshot.withMutableSnapshot { setup.viewModel.password.setTextAndPlaceCursorAtEnd("pw2") }
+        setup.server.loginGate.complete(Unit)
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(ConnectViewModel.UiState(), setup.viewModel.ui.value)
+        assertEquals("pw2", setup.viewModel.password.text.toString())
+    }
+
+    @Test fun aSuccessfulSignInClearsThePassword() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        signInTyped(setup)
+        assertIs<SessionState.Ready>(setup.session.state.value)
+        assertEquals("", setup.viewModel.password.text.toString())
     }
 }

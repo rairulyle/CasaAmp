@@ -150,7 +150,6 @@ class ConnectViewModel(
         val addressInput = address.text.toString()
         val usernameInput = username.text.toString()
         val passwordInput = password.text.toString()
-        password.clearText()
         runSignIn { session.signIn(addressInput, usernameInput, passwordInput) }
     }
 
@@ -167,8 +166,13 @@ class ConnectViewModel(
         submitted = texts()
         return viewModelScope.launch {
             val error = (signIn() as? SignInResult.Failed)?.error
+            val edited = texts() != submitted
+            if (error == null || (error == SignInError.WRONG_CREDENTIALS && !edited)) {
+                password.clearText()
+                submitted = texts()
+            }
             /* An error for texts the user has changed since would stand under the corrected ones. */
-            _ui.value = UiState(error = error?.takeUnless { it == SignInError.BUSY || texts() != submitted })
+            _ui.value = UiState(error = error?.takeUnless { it == SignInError.BUSY || edited })
         }.also { signInJob = it }
     }
 }

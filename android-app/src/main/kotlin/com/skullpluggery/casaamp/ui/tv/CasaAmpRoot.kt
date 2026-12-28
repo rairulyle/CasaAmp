@@ -211,7 +211,7 @@ fun CasaAmpRoot() {
 @Composable
 private fun AccountsRoute(viewModel: AccountsViewModel, onClose: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    AccountPickerScreen(ui = ui, onPick = { viewModel.pick(it, onInUse = onClose) }, onRemove = viewModel::remove, onAdd = viewModel::add)
+    AccountPickerScreen(ui = ui, onPick = { viewModel.pick(it, onInUse = onClose) }, onAdd = viewModel::add)
 }
 
 @Composable
@@ -544,7 +544,7 @@ private fun SignedInNavigation(
             entry<Destination.Library> { framed(Destination.Library) { withHero { LibraryRoute(playback, navigate) } } }
             entry<Destination.Stats> { framed(Destination.Stats) { StatsRoute(playback, navigate) } }
             entry<Destination.Item> { framed(it) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate) } }
-            entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(navigate, settingsStart, onSettingsStarted) } }
+            entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
             entry<Destination.Accounts> {
@@ -765,11 +765,12 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
 }
 
 @Composable
-private fun SettingsRoute(onNavigate: (Destination) -> Unit, startAt: Setting?, onStarted: () -> Unit) {
+private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination) -> Unit, startAt: Setting?, onStarted: () -> Unit) {
     LaunchedEffect(Unit) { onStarted() }
     val viewModel = koinViewModel<SettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val displayName by viewModel.displayName.collectAsStateWithLifecycle()
+    val storedAccounts by accounts.ui.collectAsStateWithLifecycle()
     val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
     val addressCheck by viewModel.addressCheck.collectAsStateWithLifecycle()
     val servers by viewModel.servers.collectAsStateWithLifecycle()
@@ -788,6 +789,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit, startAt: Setting?, 
     val actions = remember(viewModel) {
         SettingsActions(
             signOut = viewModel::signOut,
+            removeAccount = accounts::remove,
             changeAddress = viewModel::changeAddress,
             forgetAddressFailure = viewModel::forgetAddressFailure,
             findServers = viewModel::findServers,
@@ -810,6 +812,7 @@ private fun SettingsRoute(onNavigate: (Destination) -> Unit, startAt: Setting?, 
         values = SettingsValues(
             session = state,
             displayName = displayName,
+            accounts = storedAccounts,
             signingOut = signingOut,
             addressCheck = addressCheck,
             servers = servers,

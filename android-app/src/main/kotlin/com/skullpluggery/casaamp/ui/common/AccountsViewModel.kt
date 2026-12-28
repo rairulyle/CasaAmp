@@ -23,11 +23,13 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
     data class Ui(
         val accounts: List<Account> = emptyList(),
         val switchingTo: String? = null,
-        val removing: String? = null,
         val failure: Failure? = null,
     ) {
-        /* A removed account is off the list before its server has answered, and nothing waits for that answer. */
-        val busy: Boolean get() = switchingTo != null || accounts.any { it.id == removing }
+        val busy: Boolean get() = switchingTo != null
+        val severalServers: Boolean get() = accounts.distinctBy { it.baseUrl }.size > 1
+
+        /* Sign out removes the account in use. */
+        val removable: List<Account> get() = accounts.filterNot { it.active }
     }
 
     private val progress = MutableStateFlow(Ui())
@@ -95,14 +97,7 @@ class AccountsViewModel(private val session: MaSession) : ViewModel() {
 
     fun remove(accountId: String) {
         if (ui.value.busy) return
-        progress.value = Ui(removing = accountId)
-        viewModelScope.launch {
-            try {
-                session.remove(accountId)
-            } finally {
-                progress.update { if (it.removing == accountId) it.copy(removing = null) else it }
-            }
-        }
+        viewModelScope.launch { session.remove(accountId) }
     }
 
     private fun switchTo(accountId: String, leaving: String?) {

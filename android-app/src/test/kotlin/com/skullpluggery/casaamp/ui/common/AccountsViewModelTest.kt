@@ -181,6 +181,23 @@ class AccountsViewModelTest {
         assertEquals(false, viewModel.takeReturnToPicker())
     }
 
+    @Test fun onlyAccountsNotInUseAreOfferedForRemoval() = runTest(dispatcher) {
+        val setup = setup(dev, guest, away, autoSignIn = true, sockets = onlyHomeAnswers)
+        assertEquals(listOf(guest.id, away.id), setup.viewModel.ui.value.removable.map { it.id })
+        setup.viewModel.pick(guest.id) { error("not in use") }
+        runCurrent()
+        assertEquals(listOf(dev.id, away.id), setup.viewModel.ui.value.removable.map { it.id })
+    }
+
+    @Test fun removingAnotherAccountKeepsTheRunningSession() = runTest(dispatcher) {
+        val setup = setup(dev, guest, autoSignIn = true, sockets = onlyHomeAnswers)
+        setup.viewModel.remove(guest.id); runCurrent()
+        assertEquals(listOf(dev.id), setup.viewModel.ui.value.accounts.map { it.id })
+        assertEquals(emptyList(), setup.viewModel.ui.value.removable)
+        assertEquals(dev.id, setup.session.accountId)
+        assertIs<SessionState.Ready>(setup.session.state.value)
+    }
+
     @Test fun removingTheLastAccountOpensSignIn() = runTest(dispatcher) {
         val viewModel = setup(dev).viewModel
         viewModel.remove(dev.id); runCurrent()

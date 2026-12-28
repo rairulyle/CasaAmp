@@ -105,6 +105,14 @@ class QualityLineTest {
         assertEquals(QualityTier.HI_RES, qualityLineOf(hiResAt48k, "living", "living", thisDevice(OutputFormat(48000, 24, true)), PROVIDERS)!!.tier)
     }
 
+    @Test fun bluetoothKeepsTheBadge() {
+        val bluetooth = OutputFormat(48000, 24, fromDevice = true, OutputDevice("Headphones", OutputRoute.BLUETOOTH, null, null))
+        fun tier(format: AudioFormat, quality: AudioQuality) =
+            qualityLineOf(stream(format, inputQuality = quality), "living", "living", thisDevice(bluetooth), PROVIDERS)!!.tier
+        assertEquals(QualityTier.LOSSLESS, tier(FLAC_16_44, AudioQuality.LOSSLESS))
+        assertEquals(QualityTier.HI_RES, tier(FLAC_24_48, AudioQuality.HI_RES))
+    }
+
     @Test fun dsdIsNamedByItsCodecWithoutABitDepth() {
         listOf("dsd_lsbf", "dsd_msbf", "dsd_lsbf_planar", "dsd_msbf_planar").forEach { codec ->
             val line = listed(DSD_64.copy(codecType = codec))!!

@@ -124,6 +124,7 @@ fun reasonText(reason: NotBitPerfectReason, s: Strings): String = when (reason) 
     NotBitPerfectReason.Overlay -> s.get(R.string.audio_reason_overlay)
     is NotBitPerfectReason.OutputResampled -> s.get(R.string.audio_reason_output, rates(reason.from, reason.to, s))
     is NotBitPerfectReason.OutputReducedDepth -> s.get(R.string.audio_reason_output, depths(reason.from, reason.to, s))
+    NotBitPerfectReason.Bluetooth -> s.get(R.string.audio_route_bluetooth)
     NotBitPerfectReason.Normalisation -> s.get(R.string.audio_normalisation)
     NotBitPerfectReason.Crossfade -> s.get(R.string.audio_crossfade)
     NotBitPerfectReason.VoiceOver -> s.get(R.string.audio_reason_voice_over)
@@ -187,18 +188,18 @@ private fun stageRows(stage: PathStage, path: AudioPath, s: Strings): PathStageR
         )
         /* Any volume but the full one is among the changes. */
         is PathStage.Volume -> PathStageRows(s.get(R.string.audio_stage_volume), emptyList())
-        is PathStage.Output -> PathStageRows(s.get(R.string.audio_stage_output), stage.output?.let { outputRows(it, s) }.orEmpty())
+        is PathStage.Output -> PathStageRows(s.get(R.string.audio_stage_output), stage.output?.let { outputRows(it, path, s) }.orEmpty())
         is PathStage.Speaker -> PathStageRows(s.get(R.string.audio_stage_output), listOf(words(R.string.audio_fact_speaker, stage.name)))
     }
 }
 
 /* Some systems name the device after its connection. */
-private fun outputRows(output: OutputFormat, s: Strings): List<PathFactRow> {
+private fun outputRows(output: OutputFormat, path: AudioPath, s: Strings): List<PathFactRow> {
     val device = output.device
     val route = device?.route?.let { s.get(routeText(it)) }
     return listOfNotNull(
         device?.name?.takeUnless { it.equals(route, ignoreCase = true) }?.let { R.string.audio_fact_device to it },
-        route?.let { R.string.audio_fact_connection to it },
+        route?.takeUnless { NotBitPerfectReason.Bluetooth in path.reasons }?.let { R.string.audio_fact_connection to it },
         depthAndRate(output.bitDepth, output.sampleRate, s)?.let { R.string.audio_fact_running_at to it },
         depthAndRate(device?.maxBitDepth, device?.maxSampleRate, s)?.let { R.string.audio_fact_supports to it },
     ).map { (label, value) -> PathFactRow.Words(s.get(label), value) }

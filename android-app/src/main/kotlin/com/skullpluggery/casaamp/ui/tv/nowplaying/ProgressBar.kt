@@ -36,12 +36,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.core.model.formatTime
 import com.skullpluggery.casaamp.core.playback.SKIP_SECONDS
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.byTouch
-import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.rememberKeyThrottle
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import kotlin.math.abs

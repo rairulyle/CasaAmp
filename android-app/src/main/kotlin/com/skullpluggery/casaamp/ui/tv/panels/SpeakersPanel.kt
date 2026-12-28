@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -50,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -57,6 +60,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -66,6 +70,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -76,6 +83,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -115,6 +123,9 @@ import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 
 private const val VOLUME_STEP = 5
 private const val VOLUME_REPEAT_MILLIS = 150L
@@ -307,7 +318,7 @@ private fun ColumnScope.SpeakersContent(
                         },
                         settingsOffered = settingsOffered,
                         actions = actions,
-                        modifier = Modifier.onFocusChanged { if (it.hasFocus) focusedChoice = null },
+                        modifier = Modifier.staysShown().onFocusChanged { if (it.hasFocus) focusedChoice = null },
                     )
                 }
             }
@@ -317,7 +328,7 @@ private fun ColumnScope.SpeakersContent(
                     GroupVolume(
                         level = level,
                         onStep = actions.stepGroupVolume,
-                        modifier = Modifier.onFocusChanged { if (it.hasFocus) focusedChoice = GROUP_VOLUME },
+                        modifier = Modifier.staysShown().onFocusChanged { if (it.hasFocus) focusedChoice = GROUP_VOLUME },
                     )
                 }
                 shown.choices.forEach { choice ->
@@ -327,13 +338,36 @@ private fun ColumnScope.SpeakersContent(
                             choice = choice,
                             leaderName = shown.leader.name,
                             onToggle = { actions.toggleGroup(shown.leader.playerId, choice) },
-                            modifier = Modifier.onFocusChanged { if (it.isFocused) focusedChoice = id },
+                            modifier = Modifier.staysShown().onFocusChanged { if (it.isFocused) focusedChoice = id },
                         )
                     }
                 }
             }
         }
     }
+}
+
+/* For a row of the list: what appears or goes above it moves it, and while it has focus the list then follows, so that all
+   of it shows, clear of the fade at the edges. A scroll itself does not count: it moves the list, not the row in it. */
+@Composable
+private fun Modifier.staysShown(): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    val edge = with(LocalDensity.current) { fadeLength.toPx() }
+    var focused by remember { mutableStateOf(false) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    var top by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(requester, edge) {
+        snapshotFlow { top }.filterNotNull().drop(1).collectLatest {
+            if (focused) requester.bringIntoView(Rect(0f, -edge, size.width.toFloat(), size.height + edge))
+        }
+    }
+    return this
+        .onFocusChanged { focused = it.hasFocus }
+        .bringIntoViewRequester(requester)
+        .onPlaced {
+            size = it.size
+            top = it.positionInParent().y
+        }
 }
 
 @Composable

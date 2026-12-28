@@ -6,8 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -22,7 +21,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.audio.QualityLine
-import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.providers.ProviderNames
@@ -33,23 +31,18 @@ import com.skullpluggery.casaamp.theme.QualityBadge
 import com.skullpluggery.casaamp.theme.QualityIcon
 import kotlinx.coroutines.flow.map
 
-/* The server's provider names, read once per connection, for the quality shown in lists and the hero. */
+/* The server's provider names, for the source a release is listed at. */
 val LocalProviderNames = compositionLocalOf { ProviderNames.NONE }
 
 val LocalItemQualities = staticCompositionLocalOf<ItemQualities?> { null }
 
-/* What the item lists, and under focus the better quality found for it: at once when it was looked up before, else late. */
+/* What is known at once, then what is found out while it is shown. */
 @Composable
-fun qualityUnderFocus(item: MediaItem?, focused: Boolean): QualityLine? {
-    val providers = LocalProviderNames.current
-    val qualities = LocalItemQualities.current
-    val listed = remember(item, providers) { item?.let { listedQualityOf(it, providers) } }
-    val known = remember(item, qualities, focused) { item?.takeIf { focused }?.let { qualities?.known(it) } }
-    val found by produceState<QualityLine?>(null, qualities, item, focused) {
-        value = null
-        if (focused && item != null) value = qualities?.of(item)
-    }
-    return found ?: known ?: listed
+fun qualityOf(item: MediaItem?): QualityLine? {
+    val qualities = LocalItemQualities.current ?: return null
+    val line = remember(qualities, item) { mutableStateOf(item?.let(qualities::now)) }
+    LaunchedEffect(line) { item?.let { shown -> qualities.of(shown).collect { line.value = it } } }
+    return line.value
 }
 
 /* Looks up the qualities of the tracks near the view before one of them takes focus. `keyOf` gives the list's key for

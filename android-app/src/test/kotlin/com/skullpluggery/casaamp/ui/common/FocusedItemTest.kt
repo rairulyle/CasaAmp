@@ -13,6 +13,8 @@ import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -80,7 +82,7 @@ class FocusedItemTest {
     }
 
     @Test fun theHeroCarriesTheFocusedItemsListedQuality() = runTest {
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { if (it.mediaType == MediaType.ALBUM) line else null })
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { line })
         hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
         settle()
         assertEquals(line, hero.target.value?.quality)
@@ -103,7 +105,7 @@ class FocusedItemTest {
 
     @Test fun aQualityFoundLateJoinsTheHeroAndChangesNothingElse() = runTest {
         val found = CompletableDeferred<QualityLine?>()
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, betterQuality = { found.await() })
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, betterQuality = { flow { emit(found.await()) } })
         hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
         settle()
         val before = hero.shownAfterReady()!!
@@ -114,10 +116,21 @@ class FocusedItemTest {
         assertEquals(hero.shown.value, hero.target.value)
     }
 
+    @Test fun theHeroFollowsAQualityThatChangesWhileItShows() = runTest {
+        val quality = MutableStateFlow<QualityLine?>(line)
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { quality.value }, betterQuality = { quality })
+        hero.focused(item(MediaType.TRACK, "Song"))
+        settle()
+        assertEquals(line, hero.shownAfterReady()?.quality)
+        quality.value = line.copy(source = null)
+        runCurrent()
+        assertEquals(line.copy(source = null), hero.shown.value?.quality)
+    }
+
     @Test fun theListedQualityShowsUntilABetterOneIsFound() = runTest {
         val found = CompletableDeferred<QualityLine?>()
         val listed = line.copy(source = null)
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { listed }, betterQuality = { found.await() })
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { listed }, betterQuality = { flow { emit(found.await()) } })
         hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
         settle()
         val before = hero.shownAfterReady()!!
@@ -129,7 +142,7 @@ class FocusedItemTest {
 
     @Test fun aQualityFoundBeforeTheColoursDoesNotHoldTheHeroUp() = runTest {
         val found = CompletableDeferred<QualityLine?>()
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, betterQuality = { found.await() })
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, betterQuality = { flow { emit(found.await()) } })
         hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
         settle()
         hero.ready("Quiet Hours@1024")
@@ -145,9 +158,11 @@ class FocusedItemTest {
     @Test fun theQualityIsLookedUpOnlyForTheFocusedCardOfAHeroScreen() = runTest {
         val looked = mutableListOf<String>()
         val hero = FocusedItem(backgroundScope, artUrl, { null }, betterQuality = {
-            delay(HERO_SETTLE)
-            looked += it.name
-            line
+            flow {
+                delay(HERO_SETTLE)
+                looked += it.name
+                emit(line)
+            }
         })
         hero.focused(item(MediaType.ALBUM, "A"))
         advanceTimeBy(HERO_SETTLE.inWholeMilliseconds / 2)

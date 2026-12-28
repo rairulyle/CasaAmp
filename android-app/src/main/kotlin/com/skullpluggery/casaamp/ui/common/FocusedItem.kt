@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.navigation3.runtime.NavKey
 import com.skullpluggery.casaamp.core.audio.QualityLine
+import com.skullpluggery.casaamp.core.audio.hasFormat
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -17,9 +18,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -82,14 +86,14 @@ fun artworkInView(top: NavKey?, colours: String?, playing: String?): String? =
    hero stays until then. An item without a picture, or whose picture fails, shows its name at once, in the playing
    track's colours. With no card under focus the hero is the playing track, or nothing. While no hero screen is on
    top no large image is loaded: `colours` follows the palette alone, and `shown` is kept only as long as it is still
-   the target, so coming back never shows an old hero. A quality better than the item
-   lists is looked up and joins its hero late, which waits for nothing and moves nothing. */
+   the target, so coming back never shows an old hero. What else is found out
+   about its quality joins its hero late, which waits for nothing and moves nothing. */
 class FocusedItem(
     private val scope: CoroutineScope,
     private val artUrl: (MediaImage, ArtSize) -> String?,
     private val firstTrackArt: suspend (playlist: MediaItem) -> MediaImage?,
     private val quality: (MediaItem) -> QualityLine? = { null },
-    private val betterQuality: suspend (MediaItem) -> QualityLine? = { null },
+    private val betterQuality: (MediaItem) -> Flow<QualityLine?> = { emptyFlow() },
 ) : FocusReporter {
     private val _target = MutableStateFlow<Hero?>(null)
     val target: StateFlow<Hero?> = _target.asStateFlow()
@@ -242,16 +246,17 @@ class FocusedItem(
             delay(after)
             val open = page?.item
             val item = open ?: focusedItem
-            val hero = item?.let { heroOf(it, withQuality = open != null || !focusShowsQuality) }
+            val hero = item?.let { heroOf(it, withQuality = it.hasFormat && (open != null || !focusShowsQuality)) }
             followsPlaying = item == null
             show(hero ?: playingHero)
         }
         settling = settled
-        val item = focusedItem?.takeIf { page == null && _heroOnTop.value && !focusShowsQuality } ?: return
+        val item = focusedItem?.takeIf { it.hasFormat && page == null && _heroOnTop.value && !focusShowsQuality } ?: return
         lookingUpQuality = scope.launch {
-            val found = betterQuality(item) ?: return@launch
-            settled.join()
-            addQuality(found)
+            betterQuality(item).filterNotNull().collect { found ->
+                settled.join()
+                addQuality(found)
+            }
         }
     }
 

@@ -15,6 +15,7 @@ import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.audio.PathStage
 import com.skullpluggery.casaamp.core.audio.PathVerdict
+import com.skullpluggery.casaamp.core.audio.PlayingAudio
 import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
@@ -104,10 +105,13 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -562,7 +566,7 @@ class DevServerTest {
         check(1, null)
         check(2, PathVerdict.POOR, NotBitPerfectReason.LossySource(128, PathVerdict.POOR))
         check(3, PathVerdict.BIT_PERFECT)
-        assertEquals("Spotify", (path(3).stages.first() as PathStage.Source).providerName)
+        assertEquals("Spotify", (path(3).stages.first() as PathStage.Source).provider?.name)
         check(4, PathVerdict.BIT_PERFECT)
         check(5, PathVerdict.GOOD, NotBitPerfectReason.Resampled(96_000, 48_000))
         check(6, PathVerdict.GOOD, NotBitPerfectReason.Dsp, NotBitPerfectReason.Normalisation)
@@ -685,6 +689,11 @@ class DevServerTest {
         )
     }
 
+    private fun qualitiesWith(names: StateFlow<ProviderNames>): ItemQualities {
+        val playing = PlayingAudio(speaker.playingStream, flowOf(false), flowOf(null), names, players.players, scope)
+        return ItemQualities(library, session, names, playing.now, speaker.queueList.mapNotNull { it?.items }, scope)
+    }
+
     @Test
     fun aPlaylistListsSpotifysTracksAndTheirLibraryItemsPlayBetterFromFiles() = devTest {
         signIn()
@@ -694,12 +703,12 @@ class DevServerTest {
         val listed = tracks.first()
         assertEquals(SPOTIFY, listed.provider)
         assertEquals(QualityLine(QualityTier.LOSSLESS, FormatParts("FLAC", true, 16, 44_100), names.sourceOf(SPOTIFY)), listedQualityOf(listed, names))
-        val qualities = ItemQualities(library, session, MutableStateFlow(names))
+        val qualities = qualitiesWith(MutableStateFlow(names))
         val hiRes = QualityLine(QualityTier.HI_RES, FormatParts("FLAC", true, 24, 96_000), names.sourceOf(FILES))
-        assertEquals(hiRes, qualities.of(listed))
+        assertEquals(hiRes, qualities.predict(listed))
         assertEquals(hiRes, listedQualityOf(library.item(MediaType.TRACK, listed.itemId, listed.provider), names))
         assertNull(library.libraryItemOf(tracks.last()))
-        assertEquals(listedQualityOf(tracks.last(), names), qualities.of(tracks.last()))
+        assertEquals(listedQualityOf(tracks.last(), names), qualities.predict(tracks.last()))
 
         selectSpeaker(DevWorld.LIVING_ROOM)
         speaker.playMedia(listOf(playlist.uri), PlayOption.REPLACE, startItem = listed.uri)

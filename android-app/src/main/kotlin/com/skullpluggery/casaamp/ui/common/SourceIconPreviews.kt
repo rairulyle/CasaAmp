@@ -102,7 +102,7 @@ internal fun SourcePreviewFrame(content: @Composable () -> Unit) {
 
 private val previewFormat = FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000)
 
-private fun previewLine(source: ProviderSource) = QualityLine(QualityTier.HI_RES, previewFormat, source)
+internal fun previewLine(source: ProviderSource) = QualityLine(QualityTier.HI_RES, previewFormat, source)
 
 @Preview(device = "id:tv_1080p")
 @Composable

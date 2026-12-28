@@ -11,11 +11,7 @@ import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.model.CrossfadeMode
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.DspFilterType
-import com.skullpluggery.casaamp.core.model.MediaItem
-import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.NormalizationMode
-import com.skullpluggery.casaamp.core.audio.listedQualityOf
-import com.skullpluggery.casaamp.core.providers.ProviderNames
 import java.util.Locale
 import kotlin.math.abs
 
@@ -77,11 +73,6 @@ fun qualityFormText(line: QualityLine, form: FormatLevel, s: Strings): String = 
 fun chooseForm(widths: List<Int>, free: Int, room: Int): Int? =
     widths.indexOfFirst { it <= free }.takeIf { it >= 0 }
         ?: widths.indices.lastOrNull()?.takeIf { widths[it] <= room }
-
-/* What the focused album or track carries, at its source; the other kinds have no format of their own. */
-fun heroQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? = if (item.hasFormat) listedQualityOf(item, providers) else null
-
-val MediaItem.hasFormat: Boolean get() = mediaType == MediaType.ALBUM || mediaType == MediaType.TRACK
 
 @StringRes
 fun tierLabel(tier: QualityTier): Int = when (tier) {

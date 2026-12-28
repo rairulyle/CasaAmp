@@ -164,7 +164,7 @@ private fun stageRows(stage: PathStage, path: AudioPath, s: Strings): PathStageR
                 formatRow(stage.format),
                 stage.channels?.takeUnless { channels -> channels == STEREO || path.reasons.any { it is NotBitPerfectReason.ChannelsChanged } }
                     ?.let { words(R.string.audio_fact_channels, if (it == 1) s.get(R.string.audio_reason_mono) else it.toString()) },
-                stage.providerName?.let { PathFactRow.Words(s.get(R.string.audio_fact_from), it) },
+                stage.provider?.let { PathFactRow.Words(s.get(R.string.audio_fact_from), it.name) },
                 qualityRow(stage.quality, s),
             ),
         )

@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
+
+internal val ADDRESS_CHECK_INTERVAL = 5.seconds
 
 /** A token another device obtained by signing in to [server]. */
 class Handover(val server: CheckedServer, val token: String) {
@@ -47,6 +50,7 @@ class DeviceSignIn(
         data object Stop : Command
         class Ended(val run: Int, val server: CheckedServer, val outcome: SignInPortal.Outcome) : Command
         class TimedOut(val run: Int) : Command
+        class AddressChanged(val run: Int) : Command
     }
 
     private val _state = MutableStateFlow<State>(State.Off)
@@ -58,7 +62,8 @@ class DeviceSignIn(
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private var request: Request? = null
     private var generation = 0
-    private var timer: Job? = null
+    private var expiry: Job? = null
+    private var addressWatch: Job? = null
 
     init {
         scope.launch {
@@ -84,7 +89,7 @@ class DeviceSignIn(
             is Command.Start -> if (command.request != request || _state.value !is State.Waiting) open(command.request, scope)
             Command.Stop -> close(State.Off)
             is Command.Ended -> if (command.run == generation) {
-                timer?.cancel()
+                stopTimers()
                 request = null
                 when (val outcome = command.outcome) {
                     is SignInPortal.Outcome.Token -> {
@@ -95,30 +100,43 @@ class DeviceSignIn(
                 }
             }
             is Command.TimedOut -> if (command.run == generation) close(State.Expired)
+            is Command.AddressChanged -> if (command.run == generation) request?.let { open(it, scope) }
         }
     }
 
     private suspend fun open(next: Request, scope: CoroutineScope) {
         close(State.Off)
-        val host = lanAddress() ?: return run { _state.value = State.Unavailable }
         val current = ++generation
+        request = next
+        val host = lanAddress()
+        addressWatch = scope.launch { watchAddress(host, current) }
+        if (host == null) return run { _state.value = State.Unavailable }
         val (server, deviceName) = next
         val opened = withContext(io) {
             portal.open(host, { code -> deviceSignInPage(server.name, server.baseUrl, deviceName, code, texts(server.baseUrl)) }) { outcome ->
                 commands.trySend(Command.Ended(current, server, outcome))
             }
         } ?: return run { _state.value = State.Unavailable }
-        request = next
         _state.value = State.Waiting("http://$host:${opened.port}/${opened.code}", opened.code)
-        timer = scope.launch {
+        expiry = scope.launch {
             delay(CODE_LIFETIME)
             commands.send(Command.TimedOut(current))
         }
     }
 
+    private suspend fun watchAddress(host: String?, run: Int) {
+        do delay(ADDRESS_CHECK_INTERVAL) while (lanAddress() == host)
+        commands.send(Command.AddressChanged(run))
+    }
+
+    private fun stopTimers() {
+        listOfNotNull(expiry, addressWatch).forEach { it.cancel() }
+        expiry = null
+        addressWatch = null
+    }
+
     private suspend fun close(next: State) {
-        timer?.cancel()
-        timer = null
+        stopTimers()
         request = null
         generation++
         withContext(io) { portal.close() }

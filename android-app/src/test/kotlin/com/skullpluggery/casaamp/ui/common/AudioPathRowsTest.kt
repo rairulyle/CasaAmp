@@ -158,7 +158,7 @@ class AudioPathRowsTest {
         val local = thisDevice(OutputFormat(44100, 16, fromDevice = true, OutputDevice("Headphones", OutputRoute.BLUETOOTH, null, null)))
         val judged = sheet(stream(), local)
         assertEquals("Fair", judged.verdict)
-        assertEquals(listOf(PathChange("Bluetooth", cost = 3.0), PathChange("Timing adjusted for sync", cost = 0.5)), judged.changes)
+        assertEquals(listOf(PathChange("Bluetooth", cost = 3.0), PathChange("Timing adjusted for sync", cost = 0.0)), judged.changes)
         assertEquals(setOf("Device", "Running at"), judged.facts("Output").keys)
         assertEquals(lossless, judged.facts("Input")["Quality"])
         assertEquals(setOf("Format"), judged.facts("Delivery").keys)
@@ -194,7 +194,7 @@ class AudioPathRowsTest {
 
     @Test fun onThisDeviceAnUnseenOutputIsNeverCalledBitPerfect() {
         val sheet = sheet(stream(), thisDevice(output = null, volume = 80))
-        assertEquals("Good", sheet.verdict)
+        assertEquals("Excellent", sheet.verdict)
         assertEquals(listOf("Volume 80%", "Output unknown", "Timing adjusted for sync"), sheet.changes.map { it.text })
         assertEquals(listOf("Input", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
     }

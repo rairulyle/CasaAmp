@@ -114,6 +114,19 @@ class FocusedItemTest {
         assertEquals(hero.shown.value, hero.target.value)
     }
 
+    @Test fun theListedQualityShowsUntilABetterOneIsFound() = runTest {
+        val found = CompletableDeferred<QualityLine?>()
+        val listed = line.copy(source = null)
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { listed }, albumQuality = { found.await() })
+        hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
+        settle()
+        val before = hero.shownAfterReady()!!
+        assertEquals(listed, before.quality)
+        found.complete(line)
+        runCurrent()
+        assertEquals(before.copy(quality = line), hero.shown.value)
+    }
+
     @Test fun aQualityFoundBeforeTheColoursDoesNotHoldTheHeroUp() = runTest {
         val found = CompletableDeferred<QualityLine?>()
         val hero = FocusedItem(backgroundScope, artUrl, { null }, albumQuality = { found.await() })

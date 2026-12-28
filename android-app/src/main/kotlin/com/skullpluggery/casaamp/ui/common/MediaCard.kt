@@ -176,10 +176,11 @@ private fun CardQuality(item: MediaItem, focused: State<Boolean>) {
     val albums = LocalAlbumQualities.current
     val listed = remember(item, providers) { listedQualityOf(item, providers) }
     val fromTracks by produceState<QualityLine?>(null, albums, item, focused.value) {
-        value = if (focused.value) albums?.of(item) else null
+        value = null
+        if (focused.value) value = albums?.of(item)
     }
     Box(modifier = Modifier.padding(top = CasaSpace.small / 2).height(QualityBadgeHeight)) {
-        if (focused.value) (listed ?: fromTracks)?.let { FittedQualityMark(it, style = CasaType.caption) }
+        if (focused.value) (fromTracks ?: listed)?.let { FittedQualityMark(it, style = CasaType.caption) }
     }
 }
 

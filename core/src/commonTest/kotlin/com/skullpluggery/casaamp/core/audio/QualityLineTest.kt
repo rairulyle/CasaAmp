@@ -220,6 +220,23 @@ class QualityLineTest {
         assertEquals("Spotify", listedQualityOf(unavailable, PROVIDERS)!!.source?.name)
     }
 
+    private val files = mapping(FLAC_24_96, instance = "filesystem_local--x")
+    private val onSpotify = mapping(FLAC_16_44, instance = "spotify--s")
+
+    @Test fun aSourceThatIsNotAvailableNowIsPlayedLast() {
+        val withoutFiles = PROVIDERS.copy(playable = setOf("spotify--other", "spotify"))
+        assertEquals("My Music", listedQualityOf(track(files, onSpotify), PROVIDERS)!!.source?.name)
+        assertEquals("Spotify", listedQualityOf(track(files, onSpotify), withoutFiles)!!.source?.name)
+        assertEquals("My Music", listedQualityOf(track(files), withoutFiles)!!.source?.name)
+    }
+
+    @Test fun aTrackInTheLibraryPlaysFromTheLibraryItemsSourcesAlone() {
+        val listed = track(files)
+        assertEquals("Spotify", trackQualityOf(listed, track(onSpotify), PROVIDERS)!!.source?.name)
+        assertEquals("My Music", trackQualityOf(listed, null, PROVIDERS)!!.source?.name)
+        assertEquals("My Music", trackQualityOf(listed, track(), PROVIDERS)!!.source?.name)
+    }
+
     @Test fun itemsWithoutUsableDataGiveNothing() {
         assertNull(listedQualityOf(track(), PROVIDERS))
         assertNull(listedQualityOf(track(mapping(null)), PROVIDERS))

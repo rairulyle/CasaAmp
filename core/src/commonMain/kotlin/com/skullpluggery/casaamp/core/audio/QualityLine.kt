@@ -58,7 +58,8 @@ private fun reachingOutput(parts: FormatParts, local: LocalStage, source: AudioF
 }
 
 fun listedQualityOf(item: MediaItem, providers: ProviderNames): QualityLine? {
-    val mapping = item.providerMappings.filter { it.available }.sortedByDescending { scoreOf(it, providers) }.firstOrNull() ?: return null
+    val playedFirst = compareBy<ProviderMapping> { providers.canPlay(it) }.thenBy { scoreOf(it, providers) }
+    val mapping = item.providerMappings.filter { it.available }.maxWithOrNull(playedFirst) ?: return null
     val format = mapping.audioFormat ?: return null
     val parts = linePartsOf(format) ?: return null
     return QualityLine(
@@ -86,10 +87,9 @@ fun albumQualityOf(album: MediaItem, tracks: List<MediaItem>, providers: Provide
     return listOfNotNull(fromTracks, listed).maxWithOrNull(lowestQualityFirst)
 }
 
-/* The best of a track's own mappings and those of its library item, if it has one. */
-fun trackQualityOf(track: MediaItem, inLibrary: MediaItem?, providers: ProviderNames): QualityLine? =
-    listedQualityOf(track.copy(providerMappings = inLibrary?.providerMappings.orEmpty() + track.providerMappings), providers)
-        ?: listedQualityOf(track, providers)
+/* The server plays a track's library item instead, if it has one: from that item's mappings alone. */
+internal fun trackQualityOf(track: MediaItem, inLibrary: MediaItem?, providers: ProviderNames): QualityLine? =
+    inLibrary?.let { listedQualityOf(it, providers) } ?: listedQualityOf(track, providers)
 
 private fun linePartsOf(format: AudioFormat): FormatParts? =
     partsOf(format)?.let { if (it.lossless) it else it.copy(sampleRate = null) }

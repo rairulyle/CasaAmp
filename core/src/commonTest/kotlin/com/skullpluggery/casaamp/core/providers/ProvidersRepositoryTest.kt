@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.providers
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -26,8 +27,9 @@ private fun provider(
     type: String = "music",
     streaming: Boolean? = true,
     features: List<String> = listOf("search"),
+    available: Boolean = true,
 ) = """{"type":"$type","domain":"$domain","name":"$name","instance_id":"$instanceId",""" +
-    """"supported_features":${features.joinToString(",", "[", "]") { "\"$it\"" }},"available":true,"is_streaming_provider":$streaming,""" +
+    """"supported_features":${features.joinToString(",", "[", "]") { "\"$it\"" }},"available":$available,"is_streaming_provider":$streaming,""" +
     """"lookup_key":"$instanceId"}"""
 
 private val PROVIDERS = listOf(
@@ -227,6 +229,20 @@ class ProvidersRepositoryTest {
         assertEquals(2, calls())
         assertEquals("Deezer", repository.names.value.nameOf("deezer--d"))
         assertNull(repository.names.value.nameOf("qobuz--a1"))
+    }
+
+    @Test fun aProviderThatGoesAwayIsKnownAtOnce() = runTest {
+        val signedIn = signedIn(server)
+        val repository = ProvidersRepository(signedIn.client, signedIn.session, backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        fun plays(instance: String) = repository.names.value.canPlay(ProviderMapping("1", instance.substringBefore("--"), instance, true))
+        assertEquals(listOf(true, true, true, false), listOf("filesystem_local--x", "tidal--1", "tidal--gone", "plex--gone").map(::plays))
+        reply = Reply.Ok(maJson.parseToJsonElement("[${provider("filesystem_local--x", "filesystem_local", "My Music", streaming = false, available = false)}]"))
+        server.push("""{"event":"providers_updated","object_id":null,"data":[]}""")
+        runCurrent()
+        assertEquals(false, plays("filesystem_local--x"))
+        assertEquals("My Music", repository.names.value.nameOf("filesystem_local--x"))
+        assertEquals(2, calls())
     }
 
     @Test fun aFailedReadKeepsWhatWasKnown() = runTest {

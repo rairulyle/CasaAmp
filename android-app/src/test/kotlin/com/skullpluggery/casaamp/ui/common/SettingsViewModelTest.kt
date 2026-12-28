@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.lifecycle.viewModelScope
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.MaSocket
@@ -250,6 +251,27 @@ class SettingsViewModelTest {
     fun theSignedInServerIsOfferedAtAnUnencryptedAddressToo() = runTest(dispatcher) {
         assertEquals(listOf("http://192.0.2.20:8095"), offeredTo("http://192.0.2.10:8095"))
         assertEquals(listOf("http://192.0.2.20:8095"), offeredTo(HOME))
+    }
+
+    @Test
+    fun anAddressThatWantsACertificateIsTriedAgainWithTheOneChosen() = runTest(dispatcher) {
+        lateinit var session: MaSession
+        session = signedInSession(PLAIN) { url ->
+            if (url.startsWith("wss") && session.certificateFor("music.example.com:443") == null) throw ClientCertificateRequiredException()
+            AcceptingSocket()
+        }
+        val viewModel = viewModel(session)
+        assertEquals(false, viewModel.certificateWanted.value)
+        viewModel.changeAddress(HOME); runCurrent()
+        assertEquals(true, viewModel.certificateWanted.value)
+        assertEquals(HOME, viewModel.certificateFor)
+        viewModel.certificateChosen("home"); runCurrent()
+        assertEquals(HOME, assertIs<SessionState.Ready>(session.state.value).baseUrl)
+        assertEquals("home" to false, viewModel.clientCertificate.value to viewModel.certificateWanted.value)
+        viewModel.removeCertificate(); runCurrent()
+        assertEquals(null to true, viewModel.clientCertificate.value to viewModel.certificateWanted.value)
+        viewModel.certificateChosen("home"); runCurrent()
+        assertEquals("home" to false, viewModel.clientCertificate.value to viewModel.certificateWanted.value)
     }
 
     private val asks = SettingsViewModel.AddressCheck.Failed(ChangeAddressError.NOT_ENCRYPTED)

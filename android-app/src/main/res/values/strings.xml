@@ -535,4 +535,7 @@
     <string name="error_client_certificate">This server needs a client certificate that it trusts.</string>
     <string name="error_client_certificate_install">This server needs a client certificate. Install one in Android\'s settings.</string>
     <string name="client_certificate_choose">Choose certificate</string>
+    <string name="settings_client_certificate">Client certificate</string>
+    <string name="settings_client_certificate_change">Choose another</string>
+    <string name="settings_client_certificate_remove">Remove certificate</string>
 </resources>

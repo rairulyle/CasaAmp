@@ -149,6 +149,7 @@ internal fun SettingChoices(
     firstFocus: FocusRequester,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    note: RowNote? = null,
     initiallyOpen: Boolean = false,
     choices: @Composable (close: () -> Unit) -> Unit,
 ) {
@@ -174,6 +175,7 @@ internal fun SettingChoices(
             icon = icon,
             label = label,
             detail = detail,
+            note = note,
             onClick = { open = !open },
             modifier = Modifier.focusRequester(rowFocus),
             end = { OpensInPlace(open) },

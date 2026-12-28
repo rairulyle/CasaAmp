@@ -283,6 +283,8 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         }
     }
 
+    suspend fun libraryItemOf(item: MediaItem): MediaItem? = client.libraryItemOf(item)
+
     suspend fun albumTracks(itemId: String, provider: String): List<MediaItem> =
         children("music/albums/album_tracks", itemId, provider)
 

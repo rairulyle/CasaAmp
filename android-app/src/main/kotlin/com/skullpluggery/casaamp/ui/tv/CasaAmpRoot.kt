@@ -55,7 +55,7 @@ import androidx.tv.material3.SurfaceDefaults
 import com.skullpluggery.casaamp.BuildConfig
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.PathFix
-import com.skullpluggery.casaamp.core.library.AlbumQualities
+import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
@@ -84,10 +84,10 @@ import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalConnection
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
 import com.skullpluggery.casaamp.ui.common.LocalCardActions
+import com.skullpluggery.casaamp.ui.common.LocalItemQualities
 import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.LocalMessageShown
 import com.skullpluggery.casaamp.ui.common.LocalPlayingItem
-import com.skullpluggery.casaamp.ui.common.LocalAlbumQualities
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalTextFieldFocus
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
@@ -377,7 +377,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalFrame provides frame,
         LocalTextFieldFocus provides reportTyping,
         LocalProviderNames provides providerNames,
-        LocalAlbumQualities provides koinInject<AlbumQualities>(),
+        LocalItemQualities provides koinInject<ItemQualities>(),
         LocalConnection provides (state as? SessionState.Ready)?.seq,
         LocalPlayingItem provides nowPlaying?.playingItem,
         LocalLikes provides likes,

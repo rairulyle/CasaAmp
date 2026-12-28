@@ -82,14 +82,14 @@ fun artworkInView(top: NavKey?, colours: String?, playing: String?): String? =
    hero stays until then. An item without a picture, or whose picture fails, shows its name at once, in the playing
    track's colours. With no card under focus the hero is the playing track, or nothing. While no hero screen is on
    top no large image is loaded: `colours` follows the palette alone, and `shown` is kept only as long as it is still
-   the target, so coming back never shows an old hero. The quality of an album that does not list every source's
-   format comes from its tracks and joins its hero late, which waits for nothing and moves nothing. */
+   the target, so coming back never shows an old hero. A quality better than the item
+   lists is looked up and joins its hero late, which waits for nothing and moves nothing. */
 class FocusedItem(
     private val scope: CoroutineScope,
     private val artUrl: (MediaImage, ArtSize) -> String?,
     private val firstTrackArt: suspend (playlist: MediaItem) -> MediaImage?,
     private val quality: (MediaItem) -> QualityLine? = { null },
-    private val albumQuality: suspend (MediaItem) -> QualityLine? = { null },
+    private val betterQuality: suspend (MediaItem) -> QualityLine? = { null },
 ) : FocusReporter {
     private val _target = MutableStateFlow<Hero?>(null)
     val target: StateFlow<Hero?> = _target.asStateFlow()
@@ -249,7 +249,7 @@ class FocusedItem(
         settling = settled
         val item = focusedItem?.takeIf { page == null && _heroOnTop.value && !focusShowsQuality } ?: return
         lookingUpQuality = scope.launch {
-            val found = albumQuality(item) ?: return@launch
+            val found = betterQuality(item) ?: return@launch
             settled.join()
             addQuality(found)
         }

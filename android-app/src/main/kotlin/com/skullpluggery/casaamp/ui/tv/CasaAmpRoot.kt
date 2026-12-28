@@ -58,6 +58,7 @@ import com.skullpluggery.casaamp.BuildConfig
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.library.ItemQualities
+import com.skullpluggery.casaamp.core.library.matches
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
@@ -717,6 +718,8 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val albumRows by viewModel.albumRows.collectAsStateWithLifecycle()
     val trackRows by viewModel.trackRows.collectAsStateWithLifecycle()
     val genre by viewModel.genre.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel, onTop) { if (onTop) viewModel.shown() }
+    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     RefreshLike(header, playback::refreshLike)
     val trackActions = rememberTrackActions(playback, onNavigate, page = header)
     val uri = destination.uri
@@ -734,6 +737,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
                     playback.playMedia(listOf(uri), PlayOption.REPLACE, startItem = track.uri)
                 }
             },
+            playChapter = { playback.playMedia(listOf(uri), PlayOption.REPLACE, startItem = it.position.toString()) },
             openPage = { openOrPlay(it, playback, onNavigate) },
             toggleLike = { playback.toggleLike(viewModel.header.value) },
             sort = viewModel::sort,
@@ -756,6 +760,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
         albumRows = albumRows,
         trackRows = trackRows,
         genre = genre,
+        playingChapter = nowPlaying?.takeIf { it.playingItem?.matches(header) == true }?.chapter,
     )
 }
 

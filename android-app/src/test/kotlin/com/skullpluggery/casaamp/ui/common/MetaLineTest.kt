@@ -20,6 +20,16 @@ private val album = MediaItem(
 
 class MetaLineTest {
     @Test
+    fun anEpisodeSaysHowFarItWasListenedTo() {
+        val episode = MediaItem(itemId = "e", mediaType = MediaType.PODCAST_EPISODE, duration = 5_640)
+        fun line(item: MediaItem) = listenedLine(item, played = "Played", stoppedAt = { "Stopped at $it" }, new = "New")
+        assertEquals("New", line(episode))
+        assertEquals("Stopped at 1:05:05", line(episode.copy(resumePositionMs = 3_905_000)))
+        assertEquals("Played", line(episode.copy(fullyPlayed = true)))
+        assertEquals("", listenedLine(episode, played = "Played", stoppedAt = { it }))
+    }
+
+    @Test
     fun aTrackShowsItsVersionAndItsTime() {
         val track = tracks(212).single()
         assertEquals("3:32", trackMetaLine(track))
@@ -47,9 +57,9 @@ class MetaLineTest {
 
     @Test
     fun artistShowsAlbumCount() {
-        assertEquals("2 albums", artistMetaLine(listOf(album, album.copy(itemId = "al2")), albumsLabel))
-        assertEquals("1 album", artistMetaLine(listOf(album), albumsLabel))
-        assertEquals("", artistMetaLine(emptyList(), albumsLabel))
-        assertEquals("", artistMetaLine(null, albumsLabel))
+        assertEquals("2 albums", countMetaLine(listOf(album, album.copy(itemId = "al2")), albumsLabel))
+        assertEquals("1 album", countMetaLine(listOf(album), albumsLabel))
+        assertEquals("", countMetaLine(emptyList(), albumsLabel))
+        assertEquals("", countMetaLine(null, albumsLabel))
     }
 }

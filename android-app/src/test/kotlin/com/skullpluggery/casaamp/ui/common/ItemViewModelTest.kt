@@ -136,6 +136,13 @@ private class FakeItemLibrary {
         calls += "playlistTracks $id $provider"
         return samplePlaylistTracks
     }
+
+    var episodes = listOf(mediaItem(MediaType.PODCAST_EPISODE, "e2"), mediaItem(MediaType.PODCAST_EPISODE, "e1"))
+
+    suspend fun podcastEpisodes(id: String, provider: String): List<MediaItem> {
+        calls += "podcastEpisodes $id $provider"
+        return episodes
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -161,6 +168,7 @@ class ItemViewModelTest {
         artistReleases = library::artistReleases,
         artistTopTracks = library::artistTopTracks,
         playlistTracks = library::playlistTracks,
+        podcastEpisodes = library::podcastEpisodes,
         appearsOn = library::appearsOn,
         similarArtists = library::similarArtists,
         genreShelves = library::genreShelves,
@@ -197,6 +205,39 @@ class ItemViewModelTest {
 
         advanceUntilIdle()
         assertEquals(mediaItem(MediaType.ALBUM, "al1", "Full al1"), viewModel.header.value)
+    }
+
+    @Test
+    fun aPodcastShowsHowFarItsEpisodesArePlayedEachTimeItIsShown() = runTest(dispatcher) {
+        val viewModel = viewModel(destinationOf(MediaType.PODCAST, "p1"))
+        viewModel.shown()
+        runCurrent()
+        assertEquals(listOf("item PODCAST p1 library", "podcastEpisodes p1 library"), library.calls)
+        library.episodes = library.episodes.map { it.copy(fullyPlayed = true) }
+        viewModel.shown()
+        assertEquals(false, viewModel.tracks.value == Loadable.Loading)
+        runCurrent()
+        assertEquals(Loadable.Ready(library.episodes), viewModel.tracks.value)
+    }
+
+    @Test
+    fun aBookShowsWhereItWasLeftEachTimeItIsShown() = runTest(dispatcher) {
+        val viewModel = viewModel(destinationOf(MediaType.AUDIOBOOK, "b1"))
+        viewModel.shown()
+        library.itemReply = { type, id -> mediaItem(type, id).copy(resumePositionMs = 60_000) }
+        viewModel.shown()
+        runCurrent()
+        assertEquals(60_000, viewModel.header.value.resumePositionMs)
+        assertEquals(Loadable.Ready(emptyList()), viewModel.tracks.value)
+    }
+
+    @Test
+    fun anAlbumIsReadOnceHoweverOftenItIsShown() = runTest(dispatcher) {
+        val viewModel = viewModel(destinationOf(MediaType.ALBUM, "al1"))
+        val calls = library.calls.toList()
+        repeat(2) { viewModel.shown() }
+        runCurrent()
+        assertEquals(calls, library.calls.toList())
     }
 
     @Test

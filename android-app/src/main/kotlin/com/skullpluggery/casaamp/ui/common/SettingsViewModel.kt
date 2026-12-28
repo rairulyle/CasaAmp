@@ -14,6 +14,7 @@ import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SettingsViewModel(
     private val session: MaSession,
@@ -106,13 +108,17 @@ class SettingsViewModel(
 
     fun rename(name: String): Boolean = renameSpeaker(name)
 
+    /* Leaving Settings must not end a change halfway: once the session has moved to the new address, only the rest
+       of the change brings it back if it never gets there. The session bounds how long that takes. */
     fun changeAddress(input: String) {
         if (_addressCheck.value == AddressCheck.Checking) return
         _addressCheck.value = AddressCheck.Checking
         viewModelScope.launch {
-            _addressCheck.value = when (val result = session.changeAddress(input)) {
-                ChangeAddressResult.Success -> AddressCheck.Idle
-                is ChangeAddressResult.Failed -> AddressCheck.Failed(result.error)
+            withContext(NonCancellable) {
+                _addressCheck.value = when (val result = session.changeAddress(input)) {
+                    ChangeAddressResult.Success -> AddressCheck.Idle
+                    is ChangeAddressResult.Failed -> AddressCheck.Failed(result.error)
+                }
             }
         }
     }

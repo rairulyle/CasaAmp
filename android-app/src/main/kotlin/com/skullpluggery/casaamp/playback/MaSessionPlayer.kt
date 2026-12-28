@@ -14,8 +14,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.playback.SKIP_SECONDS
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
-import com.skullpluggery.casaamp.ui.tv.nowplaying.SKIP_SECONDS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

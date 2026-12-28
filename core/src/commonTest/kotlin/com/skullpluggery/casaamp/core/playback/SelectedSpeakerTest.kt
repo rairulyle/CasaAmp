@@ -1166,7 +1166,7 @@ class SelectedSpeakerTest {
     }
 
     @Test fun aTimerCanBeTurnedOffWhileNothingPlaysOnAServerThatRefusesTheEndOfTheTrackThen() = runTest {
-        server.helloJson = """{"server_id":"srv","server_version":"2.11.1","schema_version":133,"name":"Home"}"""
+        server.helloJson = FakeMaServer.HELLO_2_11_1
         server.on("players/sleep_timer/set") { args ->
             sent += "players/sleep_timer/set" to args
             if (args?.containsKey("mode") == true) Reply.Fail(3, "needs an item playing from the player's queue") else Reply.Ok(null)
@@ -1179,7 +1179,7 @@ class SelectedSpeakerTest {
     }
 
     @Test fun aServerFrom211StopsAtTheEndOfTheTrack() = runTest {
-        server.helloJson = """{"server_id":"srv","server_version":"2.11.1","schema_version":133,"name":"Home"}"""
+        server.helloJson = FakeMaServer.HELLO_2_11_1
         playersJson = players(sleeping(SERVER_TIME + 3_600, "duration"))
         val speaker = speaker()
         speaker.cycleSleepTimer()

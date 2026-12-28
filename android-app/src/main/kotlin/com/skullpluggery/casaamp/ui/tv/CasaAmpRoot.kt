@@ -99,6 +99,7 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.MessageTone
+import com.skullpluggery.casaamp.ui.common.PartyViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.PointerUse
@@ -1015,6 +1016,9 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, me
     val group by playback.speakerGroup.collectAsStateWithLifecycle()
     val settingsOffered by playback.speakerSettingsOffered.collectAsStateWithLifecycle()
     val openSettings by playback.openSpeakerSettings.collectAsStateWithLifecycle()
+    val party = koinViewModel<PartyViewModel>()
+    val partyOffered by party.offered.collectAsStateWithLifecycle()
+    var partyOpen by remember { mutableStateOf(false) }
     val actions = remember(playback) {
         SpeakerActions(
             select = playback::select,
@@ -1029,6 +1033,7 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, me
             closeSettings = playback::closeSpeakerSettings,
             rename = playback::renameSpeaker,
             setChannels = playback::setOutputChannels,
+            showParty = { partyOpen = it },
         )
     }
     SpeakersPanel(
@@ -1039,6 +1044,8 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, me
         group = group,
         settingsOffered = settingsOffered,
         openSettings = openSettings,
+        partyOffered = partyOffered,
+        party = if (partyOpen && partyOffered) party.code.collectAsStateWithLifecycle().value else null,
         message = message,
         actions = actions,
         onClose = onClose,

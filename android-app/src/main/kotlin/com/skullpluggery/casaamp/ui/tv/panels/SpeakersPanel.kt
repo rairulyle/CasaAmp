@@ -84,6 +84,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.party.PartyCode
 import com.skullpluggery.casaamp.core.playback.GroupChoice
 import com.skullpluggery.casaamp.core.playback.Membership
 import com.skullpluggery.casaamp.core.playback.SpeakerGroup
@@ -109,6 +110,7 @@ import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private const val VOLUME_STEP = 5
 private const val VOLUME_REPEAT_MILLIS = 150L
@@ -139,6 +141,7 @@ class SpeakerActions(
     val closeSettings: () -> Unit,
     val rename: (String, String) -> Boolean,
     val setChannels: (String, OutputChannels) -> Unit,
+    val showParty: (Boolean) -> Unit,
 )
 
 /* The speaker whose settings show in place of the list; null where it is gone or the settings are not offered any more. */
@@ -157,26 +160,52 @@ fun SpeakersPanel(
     group: SpeakerGroup?,
     settingsOffered: Boolean,
     openSettings: OpenSpeakerSettings?,
+    partyOffered: Boolean,
+    party: PartyCode?,
     message: PlaybackMessage?,
     actions: SpeakerActions,
     onClose: () -> Unit,
 ) {
     val configured = settingsShownFor(speakers, settingsOffered, openSettings)
+    val partyFocus = remember { FocusRequester() }
     SidePanel(
         visible = visible,
-        title = stringResource(if (configured == null) R.string.action_speakers else R.string.nav_settings),
-        subtitle = configured?.player?.name,
+        title = stringResource(
+            when {
+                party != null -> R.string.party_title
+                configured != null -> R.string.nav_settings
+                else -> R.string.action_speakers
+            },
+        ),
+        subtitle = if (party != null) (party as? PartyCode.Ready)?.speakerName else configured?.player?.name,
         message = message,
         onClose = onClose,
         action = {
-            if (configured != null && showsPointerControls()) {
-                CasaIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), actions.closeSettings, TouchTarget, touchIconSize)
+            val back = if (party != null) ({ actions.showParty(false) }) else actions.closeSettings
+            if ((party != null || configured != null) && showsPointerControls()) {
+                CasaIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), back, TouchTarget, touchIconSize)
+            }
+            if (partyOffered && party == null && configured == null) {
+                CasaPill(
+                    text = stringResource(R.string.party_title),
+                    onClick = { actions.showParty(true) },
+                    modifier = Modifier.focusRequester(partyFocus).heightIn(min = if (LocalWindowLayout.current.television) Dp.Unspecified else TouchTarget),
+                )
             }
         },
     ) {
-        DisposableEffect(actions) { onDispose { actions.closeSettings() } }
+        DisposableEffect(actions) {
+            onDispose {
+                actions.closeSettings()
+                actions.showParty(false)
+            }
+        }
         var lastConfigured by remember { mutableStateOf<String?>(null) }
-        if (configured == null) {
+        var fromParty by remember { mutableStateOf(false) }
+        if (party != null) {
+            LaunchedEffect(Unit) { fromParty = true }
+            PartyContent(party, onBack = { actions.showParty(false) })
+        } else if (configured == null) {
             SpeakersContent(
                 loaded = loaded,
                 speakers = speakers,
@@ -184,11 +213,15 @@ fun SpeakersPanel(
                 group = group,
                 settingsOffered = settingsOffered,
                 startAt = lastConfigured,
+                takeFocus = { fromParty && partyFocus.tryRequestFocus() },
                 actions = actions,
             )
         } else {
             val id = configured.player.playerId
-            LaunchedEffect(id) { lastConfigured = id }
+            LaunchedEffect(id) {
+                lastConfigured = id
+                fromParty = false
+            }
             SpeakerSettingsContent(
                 name = configured.player.name,
                 channels = openSettings?.channels,
@@ -208,6 +241,7 @@ private fun ColumnScope.SpeakersContent(
     group: SpeakerGroup?,
     settingsOffered: Boolean,
     startAt: String?,
+    takeFocus: () -> Boolean,
     actions: SpeakerActions,
 ) {
     val latest by rememberUpdatedState(speakers)
@@ -228,6 +262,7 @@ private fun ColumnScope.SpeakersContent(
     }
 
     LaunchedEffect(empty) {
+        if (takeFocus()) return@LaunchedEffect
         if (startAt != null && latest.any { it.player.playerId == startAt }) focusOf(startAt).requestFocus() else focusSelected()
     }
 
@@ -772,13 +807,13 @@ private val previewSpeakers = listOf(
     ),
 )
 
-private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> true }, { _, _ -> })
+private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> true }, { _, _ -> }, {})
 
 @Composable
 private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null, group: SpeakerGroup? = null, openSettings: OpenSpeakerSettings? = null) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
-            SpeakersPanel(visible = true, loaded = true, speakers = speakers, thisTv = thisTv, group = group, settingsOffered = true, openSettings = openSettings, message = null, actions = previewActions, onClose = {})
+            SpeakersPanel(visible = true, loaded = true, speakers = speakers, thisTv = thisTv, group = group, settingsOffered = true, openSettings = openSettings, partyOffered = true, party = null, message = null, actions = previewActions, onClose = {})
         }
     }
 }

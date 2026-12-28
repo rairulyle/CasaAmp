@@ -147,15 +147,16 @@ fun TopBar(
     speaker: Player?,
     @StringRes noSpeaker: Int,
     account: Account?,
+    offersStats: Boolean,
     frame: FrameState,
     onPress: (BarItem) -> Unit,
     onPlayPause: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val items = barItems(hasPlayer = track != null)
+    val items = barItems(section, hasPlayer = track != null, offersStats = offersStats)
     val entry = barEntry(section)
     val edges = LocalWindowLayout.current.edges
-    val handOver = focusWhenPlayerGoes(frame.focusedBarItem, hasPlayer = track != null)
+    val handOver = focusWhenItemGoes(frame.focusedBarItem, items, section)
     DisposableEffect(handOver) {
         handOver?.let { if (!frame.focusBar(it)) frame.focusedBarItem = null }
         onDispose {}
@@ -191,7 +192,7 @@ fun TopBar(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-                places.forEach { place ->
+                places.filter { it.item in items }.forEach { place ->
                     CasaPill(
                         text = stringResource(place.label),
                         icon = place.icon.takeIf { place.destination == section },
@@ -291,7 +292,8 @@ fun TopCorner(
 
 /* The compact player, while there is one, over the destinations with their names. */
 @Composable
-fun BottomBar(section: Destination, track: NowPlaying?, tier: QualityTier?, silentHere: Boolean, frame: FrameState, onPress: (BarItem) -> Unit, onPlayPause: () -> Unit) {
+fun BottomBar(section: Destination, track: NowPlaying?, tier: QualityTier?, silentHere: Boolean, offersStats: Boolean, frame: FrameState, onPress: (BarItem) -> Unit, onPlayPause: () -> Unit) {
+    val items = barItems(section, hasPlayer = track != null, offersStats = offersStats)
     val edges = LocalWindowLayout.current.edges
     Column(
         modifier = Modifier.fillMaxWidth().padding(start = edges.start, end = edges.end, bottom = edges.bottom),
@@ -301,7 +303,7 @@ fun BottomBar(section: Destination, track: NowPlaying?, tier: QualityTier?, sile
             MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = frame.follows(BarItem.Player).padding(end = LocalWindowLayout.current.playerEnd).fillMaxWidth())
         }
         Row(modifier = Modifier.fillMaxWidth()) {
-            places.forEach { place ->
+            places.filter { it.item in items }.forEach { place ->
                 val current = place.destination == section
                 CasaSurface(
                     onClick = { onPress(place.item) },
@@ -394,6 +396,7 @@ private fun TopBarPreview(
                     speaker = speaker,
                     noSpeaker = noSpeaker,
                     account = previewAccount,
+                    offersStats = true,
                     frame = FrameState(),
                     onPress = {},
                     onPlayPause = {},

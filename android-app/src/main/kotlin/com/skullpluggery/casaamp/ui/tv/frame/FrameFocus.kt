@@ -22,7 +22,14 @@ sealed interface BarAction {
     data object OpenSpeakers : BarAction
 }
 
-fun barItems(hasPlayer: Boolean): List<BarItem> = BarItem.entries.filter { it != BarItem.Player || hasPlayer }
+/* A server without statistics has no Stats, except on its page while that is open: focus and Back still need the way out. */
+fun barItems(section: Destination, hasPlayer: Boolean, offersStats: Boolean): List<BarItem> = BarItem.entries.filter {
+    when (it) {
+        BarItem.Player -> hasPlayer
+        BarItem.Stats -> offersStats || section == Destination.Stats
+        else -> true
+    }
+}
 
 /* Where focus lands on the bar when it comes up from a screen: the destination the screen belongs to. */
 fun barEntry(section: Destination): BarItem = when (section) {
@@ -44,9 +51,13 @@ fun barMove(items: List<BarItem>, from: BarItem, key: BarKey): BarMove {
 }
 
 /* The compact player leaves the bar when the queue empties. Focus on it would go nowhere and a Back would
-   then leave the app, so it moves to the item now in the player's place. */
-fun focusWhenPlayerGoes(focused: BarItem?, hasPlayer: Boolean): BarItem? =
-    barItems(hasPlayer = false).first().takeIf { focused == BarItem.Player && !hasPlayer }
+   then leave the app, so it moves to the item now in the player's place. Stats leave when the server turns out to have
+   none, and hand focus to the current destination. */
+fun focusWhenItemGoes(focused: BarItem?, items: List<BarItem>, section: Destination): BarItem? = when (focused) {
+    null, in items -> null
+    BarItem.Player -> items.first()
+    else -> barEntry(section)
+}
 
 fun barPress(item: BarItem): BarAction = when (item) {
     BarItem.Player -> BarAction.OpenNowPlaying

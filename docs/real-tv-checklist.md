@@ -389,7 +389,7 @@ Needs Music Assistant 2.11 or newer and a few finished tracks: the server counts
 6. Compare the plays and the top lists with the Statistics page in Music Assistant's own web interface, for the same user and period. Expected: the same numbers.
 7. Choose "All time", leave the app and open it again. Expected: Stats opens on "All time". Switch to another account: it has its own period and its own numbers.
 8. With Stats open, turn the network off, choose a period not opened yet, wait for "Couldn't load your listening stats.", then turn it on. Expected: the period loads by itself after "Reconnecting…" goes; Retry works too.
-9. On a server older than 2.11, if you have one: expected, "Listening stats need Music Assistant 2.11 or newer."
+9. On a server older than 2.11, if you have one: expected, no Stats in the top bar, and Left and Right pass from Library to the speaker.
 
 ## 34. Orders, shuffle play, endless mix, recent searches and the sleep timer
 

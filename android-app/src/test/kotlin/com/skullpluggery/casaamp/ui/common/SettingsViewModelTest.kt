@@ -1,26 +1,59 @@
 package com.skullpluggery.casaamp.ui.common
 
+import androidx.lifecycle.viewModelScope
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.MaSocket
+import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
+import com.skullpluggery.casaamp.core.session.StoredAccounts
+import com.skullpluggery.casaamp.core.session.StoredSession
+import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+private const val HOME = "https://music.example.com"
+private const val OTHER = "https://other.example.com"
+
+/* Answers every call with "authenticated". */
+private class AcceptingSocket : MaSocket {
+    private val frames = Channel<String>(Channel.UNLIMITED).apply { trySend("""{"server_id":"srv","server_version":"2.10.16","schema_version":65}""") }
+    override val incoming = frames.receiveAsFlow()
+
+    override suspend fun send(text: String) {
+        val id = Json.parseToJsonElement(text).jsonObject.getValue("message_id")
+        frames.send("""{"message_id":$id,"result":{"authenticated":true}}""")
+    }
+
+    override suspend fun close() {
+        frames.close()
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -36,10 +69,21 @@ class SettingsViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel(): SettingsViewModel {
-        val client = MaClient(sockets = { error("Settings tests open no connection") }, scope = backgroundScope)
-        val session = MaSession(client, SettingsSessionStore(MapSettings()), "CasaAmp test", backgroundScope)
-        return SettingsViewModel(
+    private fun TestScope.signedInSession(baseUrl: String, sockets: MaSocketFactory): MaSession {
+        val store = SettingsSessionStore(MapSettings())
+        store.save(StoredSession(baseUrl, "dev", "tok-1", "srv").let { StoredAccounts(listOf(it), it.id) })
+        return MaSession(MaClient(sockets, backgroundScope), store, "CasaAmp test", backgroundScope).also { it.start(); runCurrent() }
+    }
+
+    private fun TestScope.signedOutSession() = MaSession(
+        MaClient(sockets = { error("Settings tests open no connection") }, scope = backgroundScope),
+        SettingsSessionStore(MapSettings()),
+        "CasaAmp test",
+        backgroundScope,
+    )
+
+    private fun TestScope.viewModel(session: MaSession = signedOutSession()): SettingsViewModel =
+        SettingsViewModel(
             session,
             preferences,
             speakerName,
@@ -47,9 +91,7 @@ class SettingsViewModelTest {
             switchSpeaker = { switched += it },
             serverSource = { emptyFlow() },
             confirmServer = { false },
-        )
-            .also { runCurrent() }
-    }
+        ).also { runCurrent() }
 
     @Test
     fun choosingALookStoresItAndUpdatesTheState() = runTest(dispatcher) {
@@ -130,5 +172,20 @@ class SettingsViewModelTest {
         runCurrent()
         viewModel.forgetAddressFailure()
         assertEquals(SettingsViewModel.AddressCheck.Idle, viewModel.addressCheck.value)
+    }
+
+    /* The check of the new address passes, and the session's own connection then never gets there. */
+    @Test
+    fun leavingSettingsDuringAnAddressChangeStillGoesBackToTheOldAddress() = runTest(dispatcher) {
+        var opensAtOther = 0
+        val session = signedInSession(HOME) { url -> if ("other" in url && ++opensAtOther > 1) awaitCancellation() else AcceptingSocket() }
+        val viewModel = viewModel(session)
+        viewModel.changeAddress(OTHER)
+        runCurrent()
+        assertEquals(OTHER, session.state.value.baseUrl)
+        viewModel.viewModelScope.cancel()
+        advanceTimeBy(10_001)
+        runCurrent()
+        assertEquals(HOME, assertIs<SessionState.Ready>(session.state.value).baseUrl)
     }
 }

@@ -82,8 +82,8 @@ fun artworkInView(top: NavKey?, colours: String?, playing: String?): String? =
    hero stays until then. An item without a picture, or whose picture fails, shows its name at once, in the playing
    track's colours. With no card under focus the hero is the playing track, or nothing. While no hero screen is on
    top no large image is loaded: `colours` follows the palette alone, and `shown` is kept only as long as it is still
-   the target, so coming back never shows an old hero. The quality of an album that lists none comes from its tracks
-   and joins its hero late, which waits for nothing and moves nothing. */
+   the target, so coming back never shows an old hero. The quality of an album that does not list every source's
+   format comes from its tracks and joins its hero late, which waits for nothing and moves nothing. */
 class FocusedItem(
     private val scope: CoroutineScope,
     private val artUrl: (MediaImage, ArtSize) -> String?,

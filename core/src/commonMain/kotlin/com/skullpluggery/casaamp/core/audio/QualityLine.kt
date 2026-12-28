@@ -73,10 +73,18 @@ private val lowestQualityFirst = compareByDescending<QualityLine> { it.tier?.ord
     .thenBy { it.format.bitDepth }
     .thenBy { it.format.bitRate }
 
-/* The server often lists no format for an album whose tracks have one. The lowest of them speaks for the album, so it
-   never promises more than every track with a known format gives. */
-fun albumQualityOf(album: MediaItem, tracks: List<MediaItem>, providers: ProviderNames): QualityLine? =
-    listedQualityOf(album, providers) ?: tracks.mapNotNull { listedQualityOf(it, providers) }.minWithOrNull(lowestQualityFirst)
+internal val MediaItem.listsEveryFormat: Boolean
+    get() = providerMappings.filter { it.available }.let { usable -> usable.isNotEmpty() && usable.all { it.audioFormat?.let(::partsOf) != null } }
+
+/* The server often lists no format for an album at a source whose tracks have one. The lowest of the tracks speaks for
+   them, so it never promises more than every track with a known format gives, and wins over the album's own format
+   when better. On a tie the tracks name the source, as they know every source's format. */
+fun albumQualityOf(album: MediaItem, tracks: List<MediaItem>, providers: ProviderNames): QualityLine? {
+    val listed = listedQualityOf(album, providers)
+    if (album.listsEveryFormat) return listed
+    val fromTracks = tracks.mapNotNull { listedQualityOf(it, providers) }.minWithOrNull(lowestQualityFirst)
+    return listOfNotNull(fromTracks, listed).maxWithOrNull(lowestQualityFirst)
+}
 
 private fun linePartsOf(format: AudioFormat): FormatParts? =
     partsOf(format)?.let { if (it.lossless) it else it.copy(sampleRate = null) }

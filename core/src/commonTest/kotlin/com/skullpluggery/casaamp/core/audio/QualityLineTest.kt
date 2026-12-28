@@ -242,6 +242,23 @@ class QualityLineTest {
         assertEquals(listedQualityOf(album, PROVIDERS), albumQualityOf(album, listOf(track(mapping(FLAC_24_96))), PROVIDERS))
     }
 
+    @Test fun anAlbumThatListsOnlyOneOfItsSourcesTakesTheBetterOfThatAndItsTracks() {
+        val local = "filesystem_local--x"
+        val spotify = mapping(FLAC_16_44, instance = "spotify--s")
+        val album = track(spotify, mapping(AudioFormat("?", 44100, 16), instance = local)).copy(mediaType = MediaType.ALBUM)
+        fun quality(vararg formats: AudioFormat) = albumQualityOf(album, formats.map { track(mapping(it, instance = local)) }, PROVIDERS)!!
+        assertEquals(listedQualityOf(track(mapping(FLAC_24_96, instance = local)), PROVIDERS), quality(FLAC_24_96, FLAC_24_96))
+        assertEquals("My Music", quality(FLAC_16_44).source?.name)
+        val fromSpotify = listedQualityOf(track(spotify), PROVIDERS)
+        assertEquals(fromSpotify, quality(FLAC_24_96, OGG_320))
+        assertEquals(fromSpotify, quality())
+    }
+
+    @Test fun aSourceThatIsNotAvailableDoesNotMakeTheListingIncomplete() {
+        val album = track(mapping(FLAC_16_44), mapping(AudioFormat(), instance = "filesystem_local--x", available = false))
+        assertEquals(listed(FLAC_16_44), albumQualityOf(album, listOf(track(mapping(FLAC_24_96))), PROVIDERS))
+    }
+
     @Test fun anAlbumWithoutAFormatTakesTheOneItsTracksShare() {
         assertEquals(listed(FLAC_24_96), albumOf(FLAC_24_96, FLAC_24_96))
         assertEquals(QualityTier.HI_RES, albumOf(FLAC_24_96, FLAC_24_96)?.tier)

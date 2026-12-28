@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.albumQualityOf
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
+import com.skullpluggery.casaamp.core.audio.listsEveryFormat
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.providers.ProviderNames
@@ -22,20 +23,20 @@ internal const val KEPT_ALBUMS = 300
 
 private data class AccountAlbum(val account: String, val uri: String)
 
-/* The quality of the album under focus, read from its tracks when the album itself lists none. */
+/* The quality of the album under focus, read from its tracks when the album itself does not list every source's. */
 class AlbumQualities(
     private val library: LibraryRepository,
     private val session: MaSession,
     private val providers: StateFlow<ProviderNames>,
 ) {
-    /* The last used at the end; null for an album whose tracks say nothing or could not be read. */
+    /* The last used at the end; null for an album of which nothing is known. */
     private val kept = LinkedHashMap<AccountAlbum, QualityLine?>()
     private val lock = Mutex()
 
     /* The caller cancels this when focus moves on, so passing over an album asks the server nothing. */
     suspend fun of(album: MediaItem): QualityLine? {
         if (album.mediaType != MediaType.ALBUM) return null
-        listedQualityOf(album, providers.value)?.let { return it }
+        if (album.listsEveryFormat) return listedQualityOf(album, providers.value)
         val account = session.accounts.value.firstOrNull { it.active } ?: return null
         val key = AccountAlbum(account.id, album.uri)
         lock.withLock {

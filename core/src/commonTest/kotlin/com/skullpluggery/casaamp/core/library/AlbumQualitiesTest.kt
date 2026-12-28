@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.audio.QualityTier
+import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -97,6 +98,27 @@ class AlbumQualitiesTest {
         val qualities = qualities()
         assertEquals(QualityTier.LOSSLESS, qualities.of(album("1", AudioFormat("flac", 44100, 16)))?.tier)
         assertNull(qualities.of(album("2").copy(mediaType = MediaType.TRACK)))
+        assertEquals(0, asked.size)
+    }
+
+    private fun twoSourceAlbum(id: String, localFormat: AudioFormat) = album(id, localFormat).let {
+        it.copy(providerMappings = it.providerMappings + ProviderMapping("s$id", "spotify", "spotify--s", true, true, AudioFormat("flac", 44100, 16)))
+    }
+
+    @Test fun anAlbumThatDoesNotListEverySourceIsLookedUp() = runTest {
+        val qualities = qualities()
+        val album = twoSourceAlbum("1", AudioFormat("?", 44100, 16))
+        assertEquals(QualityTier.LOSSLESS, listedQualityOf(album, names.value)?.tier)
+        val found = qualities.of(album)
+        assertEquals(QualityTier.HI_RES to "My Music", found?.tier to found?.source?.name)
+        reply = Reply.Fail(999, "boom")
+        val failed = twoSourceAlbum("2", AudioFormat("?", 44100, 16))
+        assertEquals(listedQualityOf(failed, names.value), qualities.of(failed))
+        assertEquals(listOf("1", "2"), asked.toList())
+    }
+
+    @Test fun nothingIsAskedForAnAlbumThatListsEverySource() = runTest {
+        assertEquals(QualityTier.HI_RES, qualities().of(twoSourceAlbum("1", AudioFormat("flac", 96000, 24)))?.tier)
         assertEquals(0, asked.size)
     }
 

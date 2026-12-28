@@ -70,7 +70,7 @@ import kotlinx.coroutines.flow.emptyFlow
 val MenuRowHeight = 36.dp
 
 private val menuKeys = setOf(
-    Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Back, Key.Escape,
+    Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Back, Key.Escape, Key.Tab,
 )
 
 internal fun menuTakes(key: Key, type: KeyEventType, onPressed: () -> Unit, toPage: () -> Boolean): Boolean {

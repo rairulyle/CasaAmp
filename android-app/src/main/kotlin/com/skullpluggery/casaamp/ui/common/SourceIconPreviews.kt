@@ -21,6 +21,7 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.asImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
@@ -134,7 +135,7 @@ private fun SourceIconsPreview() {
                     HeroText(
                         hero = Hero(
                             name = "Quiet Hours",
-                            details = HeroDetails(MediaType.ALBUM, listOf("The Example Band", "1984")),
+                            details = HeroDetails(R.string.item_kind_album, listOf("The Example Band", "1984")),
                             largeArt = "preview",
                             smallArt = "preview",
                             quality = line,

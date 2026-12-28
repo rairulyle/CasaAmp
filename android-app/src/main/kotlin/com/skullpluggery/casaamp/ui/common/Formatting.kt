@@ -2,11 +2,14 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.library.AlbumKind
 import com.skullpluggery.casaamp.core.library.Listened
 import com.skullpluggery.casaamp.core.library.ReleaseKind
+import com.skullpluggery.casaamp.core.library.knownAlbumKindOf
 import com.skullpluggery.casaamp.core.library.releaseKindOf
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.model.formatTime
 
@@ -43,24 +46,43 @@ fun discStarts(tracks: List<MediaItem>): Map<Int, Int> =
         .filter { (_, pair) -> pair.first.discNumber != pair.second.discNumber }
         .associate { (index, pair) -> index + 1 to pair.second.discNumber }
 
+@get:StringRes
+private val AlbumKind.label: Int
+    get() = when (this) {
+        AlbumKind.ALBUM -> R.string.item_kind_album
+        AlbumKind.EP -> R.string.item_kind_ep
+        AlbumKind.SINGLE -> R.string.item_kind_single
+        AlbumKind.LIVE -> R.string.album_type_live
+        AlbumKind.COMPILATION -> R.string.album_type_compilation
+        AlbumKind.SOUNDTRACK -> R.string.album_type_soundtrack
+    }
+
 /* The types the artist page folds into its Albums section, named on their cards so they stay told apart. */
 @StringRes
-fun foldedTypeOf(albumType: String?): Int? = if (releaseKindOf(albumType) != ReleaseKind.ALBUM) null else when (albumType) {
-    "live" -> R.string.album_type_live
-    "compilation" -> R.string.album_type_compilation
-    "soundtrack" -> R.string.album_type_soundtrack
-    else -> null
-}
+fun foldedTypeOf(albumType: String?): Int? =
+    knownAlbumKindOf(albumType)?.takeIf { it != AlbumKind.ALBUM && releaseKindOf(albumType) == ReleaseKind.ALBUM }?.label
 
+/* An album's own page has the full album: one that still has no type is called an album there. */
 @StringRes
-fun albumKindOf(albumType: String?): Int = when (releaseKindOf(albumType)) {
-    ReleaseKind.SINGLE -> R.string.item_kind_single
-    ReleaseKind.EP -> R.string.item_kind_ep
-    ReleaseKind.ALBUM -> foldedTypeOf(albumType) ?: R.string.item_kind_album
+fun albumKindOf(albumType: String?): Int = (knownAlbumKindOf(albumType) ?: AlbumKind.ALBUM).label
+
+/* What an item is, in one word: the hero says it before the item's details. */
+@StringRes
+fun itemKindOf(item: MediaItem): Int? = when (item.mediaType) {
+    MediaType.ALBUM -> knownAlbumKindOf(item.albumType)?.label
+    MediaType.ARTIST -> R.string.item_kind_artist
+    MediaType.PLAYLIST -> R.string.item_kind_playlist
+    MediaType.TRACK -> R.string.item_kind_track
+    MediaType.RADIO -> R.string.card_radio
+    MediaType.GENRE -> R.string.item_kind_genre
+    MediaType.AUDIOBOOK -> R.string.item_kind_audiobook
+    MediaType.PODCAST -> R.string.item_kind_podcast
+    MediaType.PODCAST_EPISODE -> R.string.item_kind_episode
+    MediaType.FOLDER, MediaType.UNKNOWN -> null
 }
 
 fun releaseCardLine(release: MediaItem, name: (Int) -> String): String =
     listOfNotNull(foldedTypeOf(release.albumType)?.let(name), release.year?.toString()).joinToString(DETAIL_SEPARATOR)
 
 fun versionCardLine(album: MediaItem, name: (Int) -> String): String =
-    listOfNotNull(album.version.ifBlank { name(albumKindOf(album.albumType)) }, album.year?.toString()).joinToString(DETAIL_SEPARATOR)
+    listOfNotNull(album.version.ifBlank { itemKindOf(album)?.let(name) }, album.year?.toString()).joinToString(DETAIL_SEPARATOR)

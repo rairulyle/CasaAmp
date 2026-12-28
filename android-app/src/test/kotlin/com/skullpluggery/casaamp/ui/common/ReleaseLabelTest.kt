@@ -25,6 +25,21 @@ class ReleaseLabelTest {
     }
 
     @Test
+    fun theHeroNamesTheTypeTheAlbumsPageNames() {
+        listOf("single", "ep", "compilation", "live", "soundtrack", "album").forEach { type ->
+            assertEquals(albumKindOf(type), itemKindOf(release(type, 2020)))
+        }
+    }
+
+    @Test
+    fun aListedAlbumWhoseTypeIsNotKnownIsNotCalledAnything() {
+        listOf("unknown", "something_new", null).forEach { type ->
+            assertNull(itemKindOf(release(type, 2020)))
+            assertEquals("2020", versionCardLine(release(type, 2020)) { names.getValue(it) })
+        }
+    }
+
+    @Test
     fun aReleaseFoldedIntoAlbumsNamesItsTypeBeforeItsYear() {
         assertEquals("Live · 2020", releaseCardLine(release("live", 2020)) { names.getValue(it) })
         assertEquals("Compilation · 2019", releaseCardLine(release("compilation", 2019)) { names.getValue(it) })

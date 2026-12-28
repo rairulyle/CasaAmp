@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +24,6 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.MediaItem
-import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -71,23 +69,9 @@ fun FocusedHeroImage(target: Hero?, shown: Hero?, visible: Boolean, onLoaded: (u
     }
 }
 
-@StringRes
-private fun kindOf(type: MediaType?): Int? = when (type) {
-    MediaType.ALBUM -> R.string.item_kind_album
-    MediaType.ARTIST -> R.string.item_kind_artist
-    MediaType.PLAYLIST -> R.string.item_kind_playlist
-    MediaType.TRACK -> R.string.item_kind_track
-    MediaType.RADIO -> R.string.card_radio
-    MediaType.GENRE -> R.string.item_kind_genre
-    MediaType.AUDIOBOOK -> R.string.item_kind_audiobook
-    MediaType.PODCAST -> R.string.item_kind_podcast
-    MediaType.PODCAST_EPISODE -> R.string.item_kind_episode
-    MediaType.FOLDER, MediaType.UNKNOWN, null -> null
-}
-
 @Composable
 private fun detailsLine(details: HeroDetails): String =
-    (listOfNotNull(kindOf(details.kind)?.let { stringResource(it) }) + details.parts).joinToString(DETAIL_SEPARATOR)
+    (listOfNotNull(details.kind?.let { stringResource(it) }) + details.parts).joinToString(DETAIL_SEPARATOR)
 
 /* The hero's name and details, at the top left where the hero's image has faded out completely, so the text
    sits on the backdrop alone and keeps the backdrop's contrast. `height` is the block's whole height; the text
@@ -147,7 +131,7 @@ fun HeroByTouch(first: MediaItem?) {
 
 private val previewHero = Hero(
     name = "Quiet Hours",
-    details = HeroDetails(MediaType.ALBUM, listOf("The Example Band", "1984")),
+    details = HeroDetails(R.string.item_kind_album, listOf("The Example Band", "1984")),
     largeArt = "preview",
     smallArt = "preview",
 )
@@ -175,7 +159,7 @@ private fun HeroAlbumPreview() = HeroPreview(previewHero)
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun HeroLongNamePreview() =
-    HeroPreview(previewHero.copy(name = "The Extraordinarily Patient Lighthouse Keepers of Wenmouth", details = HeroDetails(MediaType.ARTIST, emptyList())))
+    HeroPreview(previewHero.copy(name = "The Extraordinarily Patient Lighthouse Keepers of Wenmouth", details = HeroDetails(R.string.item_kind_artist, emptyList())))
 
 @Preview(device = "id:tv_1080p")
 @Composable

@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.common
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -34,7 +35,7 @@ val HERO_SETTLE: Duration = 350.milliseconds
 val COLOURS_WAIT: Duration = 600.milliseconds
 
 /* `kind` leads the line as a word; `parts` follow it, each only when the item carries it. */
-data class HeroDetails(val kind: MediaType?, val parts: List<String>)
+data class HeroDetails(@get:StringRes val kind: Int?, val parts: List<String>)
 
 data class Hero(
     val name: String,
@@ -49,14 +50,14 @@ private fun Hero.withoutArt() = copy(largeArt = null, smallArt = null)
 
 internal fun heroDetails(item: MediaItem): HeroDetails {
     val artists = item.artistNames.takeIf { it.isNotEmpty() }
-    return when (item.mediaType) {
-        MediaType.ALBUM -> HeroDetails(MediaType.ALBUM, listOfNotNull(artists, item.year?.toString()))
-        MediaType.TRACK -> HeroDetails(MediaType.TRACK, listOfNotNull(artists, item.album?.name?.takeIf { it.isNotEmpty() }))
-        MediaType.PLAYLIST -> HeroDetails(MediaType.PLAYLIST, listOfNotNull(item.owner.takeIf { it.isNotEmpty() }))
-        MediaType.ARTIST, MediaType.RADIO, MediaType.GENRE -> HeroDetails(item.mediaType, emptyList())
-        MediaType.AUDIOBOOK, MediaType.PODCAST, MediaType.PODCAST_EPISODE -> HeroDetails(item.mediaType, listOfNotNull(item.byline.takeIf { it.isNotEmpty() }))
-        MediaType.FOLDER, MediaType.UNKNOWN -> HeroDetails(null, emptyList())
+    val parts = when (item.mediaType) {
+        MediaType.ALBUM -> listOfNotNull(artists, item.year?.toString())
+        MediaType.TRACK -> listOfNotNull(artists, item.album?.name?.takeIf { it.isNotEmpty() })
+        MediaType.PLAYLIST -> listOfNotNull(item.owner.takeIf { it.isNotEmpty() })
+        MediaType.AUDIOBOOK, MediaType.PODCAST, MediaType.PODCAST_EPISODE -> listOfNotNull(item.byline.takeIf { it.isNotEmpty() })
+        MediaType.ARTIST, MediaType.RADIO, MediaType.GENRE, MediaType.FOLDER, MediaType.UNKNOWN -> emptyList()
     }
+    return HeroDetails(itemKindOf(item), parts)
 }
 
 /* A playlist without artwork shows the album artwork of its first track that has any, else that track's own. */

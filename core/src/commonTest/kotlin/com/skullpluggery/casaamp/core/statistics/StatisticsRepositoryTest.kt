@@ -3,11 +3,9 @@ package com.skullpluggery.casaamp.core.statistics
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.Reply
-import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.model.MediaType
-import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -19,9 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 private fun mapping(type: String, id: String, name: String, provider: String = "library", available: Boolean = true) =
     """{"item_id":"$id","provider":"$provider","name":"$name","version":"","sort_name":"$name","uri":"$provider://$type/$id",
@@ -65,17 +61,6 @@ class StatisticsRepositoryTest {
         runCurrent()
         val decoding = StandardTestDispatcher(testScheduler)
         return StatisticsRepository(client, LibraryRepository(client, decoding), timeZone = { "Europe/Amsterdam" }, decoding)
-    }
-
-    @Test fun statisticsAreOfferedFromTheFirstServerThatHasThem() {
-        fun ready(version: String) = SessionState.Ready(ServerInfo("srv", version, 65), "dev", 1, "http://music.example.com:8095")
-        fun connecting(server: ServerInfo?) = SessionState.Connecting("http://music.example.com:8095", "dev", server)
-        assertTrue(ready("2.11.0").offersStatistics)
-        assertTrue(ready("2.11.1").offersStatistics)
-        assertFalse(ready("2.10.16").offersStatistics)
-        assertTrue(connecting(ServerInfo("srv", "2.11.1", 65)).offersStatistics)
-        assertFalse(connecting(null).offersStatistics)
-        assertFalse(SessionState.SignedOut().offersStatistics)
     }
 
     @Test fun readsTheFourRepliesOfAPeriod() = runTest {

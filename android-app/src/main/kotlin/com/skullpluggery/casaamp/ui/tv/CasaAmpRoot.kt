@@ -416,7 +416,10 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     }
     val reportTyping = remember(frame) { { typing: Boolean -> frame.typing = typing } }
     val providerNames by koinInject<ProvidersRepository>().names.collectAsStateWithLifecycle()
-    val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
+    val session = koinInject<MaSession>()
+    val state by session.state.collectAsStateWithLifecycle()
+    /* This is composed anew for every account. */
+    val accountId = remember { session.accountId }
     val likes by playback.knownLikes.collectAsStateWithLifecycle()
     val emptyItems by playback.emptyItems.collectAsStateWithLifecycle()
     val connecting = state is SessionState.Connecting
@@ -469,7 +472,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
             FocusedHeroImage(target = if (heroOnTop) heroTarget else heroShown, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
             SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, reconnecting, panelOpen = panel != null, openPanel = openPanel, openTag = openTag, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
-            if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), subpage = top !in sections, playback, audio, frame, state.offersStatistics, reconnecting, panelOpen = panel != null, onPress)
+            if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), subpage = top !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), reconnecting, panelOpen = panel != null, onPress)
             ReconnectPill(visible = reconnecting, certificateWanted = (state as? SessionState.Connecting)?.certificateWanted == true, modifier = Modifier.align(Alignment.TopCenter))
             QueuePanelRoute(
                 visible = panel == Panel.Queue,

@@ -15,6 +15,7 @@ import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.accountEnds
+import com.skullpluggery.casaamp.core.statistics.rememberStatistics
 import com.skullpluggery.casaamp.core.tls.ServerTls
 import com.skullpluggery.casaamp.di.appModule
 import com.skullpluggery.casaamp.playback.LocalSpeaker
@@ -59,6 +60,8 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         val scope = get<CoroutineScope>()
         /* Only now are the accounts loaded; at once and on the main thread, where every choice is made. */
         session.accounts.onEach(preferences.accounts::accountsChanged).launchIn(scope + Dispatchers.Main.immediate)
+        /* After the accounts, so an account that gets a new id takes its choices along first. */
+        session.state.onEach { preferences.accounts.rememberStatistics(it, session.accounts.value) }.launchIn(scope + Dispatchers.Main.immediate)
         val speaker = get<LocalSpeaker>()
         val selected = get<SelectedSpeaker>()
         get<PresenceDriver>().presence.onEach { speaker.setWanted(it.wanted) }.launchIn(scope)

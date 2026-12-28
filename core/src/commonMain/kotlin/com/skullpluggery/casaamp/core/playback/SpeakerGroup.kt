@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.PLAYER_COMMAND_FAILED
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -83,6 +84,7 @@ internal fun speakerGroupOf(
     selected: Player,
     listed: List<Player>,
     all: List<Player>,
+    queues: Map<String, PlayerQueue>,
     ownId: String?,
     changes: Map<GroupChange, Boolean>,
 ): SpeakerGroup? {
@@ -99,7 +101,7 @@ internal fun speakerGroupOf(
             offered -> Membership.OUT
             else -> return@mapNotNull null
         }
-        GroupChoice(player, membership, statusOf(player, all), isOwn = player.playerId == ownId)
+        GroupChoice(player, membership, statusOf(sourceOf(player, all, queues)), isOwn = player.playerId == ownId)
     }
     return SpeakerGroup(leader, choices, groupVolumeOf(leader, all)).takeIf { choices.isNotEmpty() }
 }

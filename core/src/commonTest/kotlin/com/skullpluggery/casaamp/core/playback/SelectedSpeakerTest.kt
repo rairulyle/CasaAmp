@@ -993,6 +993,76 @@ class SelectedSpeakerTest {
         assertFalse(afterSelect.getValue("living").selected)
     }
 
+    private fun SelectedSpeaker.row(id: String) = speakerRows.value.single { it.player.playerId == id }
+
+    @Test fun onlyASpeakerWithATrackOfItsOwnOffersPlayAndPause() = runTest {
+        val den = """{"player_id":"den","name":"Den","playback_state":"paused","current_media":{"title":"Slow Tide"}}"""
+        val away = Fixtures.PATIO.replace("\"current_media\":null", "\"current_media\":{\"title\":\"Slow Tide\"}")
+        playersJson = players(LIVING_LEADING_KITCHEN, KITCHEN_SYNCED, den, """{"player_id":"bath","name":"Bath"}""", away)
+        val speaker = speaker()
+        assertEquals(mapOf("bath" to false, "den" to true, "kitchen" to false, "living" to true, "patio" to false), speaker.speakerRows.value.associate { it.player.playerId to it.canPlayPause })
+        assertEquals(listOf("kitchen", "living"), speaker.speakerRows.value.filter { it.isPlaying }.map { it.player.playerId })
+    }
+
+    @Test fun aRowSaysWhatNowPlayingSays() = runTest {
+        val speaker = speaker()
+        assertTrue(speaker.row("living").isPlaying)
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\""))
+        assertEquals(false, speaker.nowPlaying.value?.isPlaying)
+        assertFalse(speaker.row("living").isPlaying)
+        assertEquals(SpeakerStatus.Paused, speaker.row("living").status)
+    }
+
+    @Test fun anotherSpeakerPausesAndPlaysWithoutBeingSelected() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        queuesJson = players(Fixtures.PLAYING_QUEUE, OWN_QUEUE)
+        val speaker = speaker()
+        speaker.setOwnPlayerId(OWN_ID); runCurrent()
+        speaker.select(OWN_ID); runCurrent()
+
+        speaker.playPause("living")
+        assertEquals(listOf("players/cmd/pause"), commands())
+        assertEquals("living", sentArgs("players/cmd/pause").single().string("player_id"))
+        assertEquals(OWN_ID, speaker.selectedId())
+
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\""))
+        speaker.playPause("living")
+        assertEquals("living", sentArgs("players/cmd/play").single().string("player_id"))
+        assertEquals(0, speaker.playsAskedHere.value)
+
+        speaker.playPause(OWN_ID)
+        assertEquals(OWN_ID, sentArgs("players/cmd/pause").last().string("player_id"))
+        assertEquals(3, commands().size)
+    }
+
+    @Test fun playOnThisDevicesRowIsAskedHere() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        queuesJson = players(Fixtures.PLAYING_QUEUE, OWN_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\""))
+        val speaker = speaker()
+        speaker.setOwnPlayerId(OWN_ID); runCurrent()
+        speaker.playPause(OWN_ID)
+        assertEquals(listOf("players/cmd/play"), commands())
+        assertEquals(1, speaker.playsAskedHere.value)
+    }
+
+    @Test fun anUnavailableOrUnknownSpeakerIsSentNothing() = runTest {
+        val speaker = speaker()
+        speaker.playPause("patio")
+        speaker.playPause("attic")
+        assertEquals(emptyList(), commands())
+    }
+
+    @Test fun aRenameShowsEverywhere() = runTest {
+        playersJson = players(LIVING_LEADING_KITCHEN, KITCHEN_SYNCED, Fixtures.PATIO)
+        val speaker = speaker()
+        event("player_updated", "living", LIVING_LEADING_KITCHEN.replace("Living Room", "Lounge"))
+        assertEquals("Lounge", speaker.selected.value?.name)
+        assertEquals("Lounge", speaker.nowPlaying.value?.speakerName)
+        assertEquals("Lounge", speaker.row("living").player.name)
+        assertEquals("Lounge", speaker.group.value?.leader?.name)
+        assertEquals(SpeakerStatus.Grouped("Lounge"), speaker.row("kitchen").status)
+    }
+
     @Test fun moveQueueToTransfersThenSelects() = runTest {
         val speaker = speaker()
         speaker.moveQueueTo("kitchen"); runCurrent()

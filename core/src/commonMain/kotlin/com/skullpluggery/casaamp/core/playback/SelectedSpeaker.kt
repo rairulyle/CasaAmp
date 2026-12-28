@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
@@ -237,7 +238,7 @@ class SelectedSpeaker(
     }
 
     private suspend fun toggle(source: PlaybackSource) {
-        if (!isPlaying(source)) asked(source.player)
+        if (!source.isPlaying) asked(source.player)
         transport.playPause(source)
     }
 
@@ -250,15 +251,17 @@ class SelectedSpeaker(
 
     val queueList: StateFlow<QueueList?> = queueWatcher.list
 
+    private val playersAndQueues: Flow<Pair<List<Player>, Map<String, PlayerQueue>>> = combine(players.players, queues.queues, ::Pair)
+
     val speakerRows: StateFlow<List<SpeakerRow>> =
-        combine(speakers, selected, players.players, nowPlaying, ownPlayerId) { listed, chosen, all, now, ownId ->
-            speakerRows(listed, chosen, all, hasMusic = (now?.queueItemCount ?: 0) > 0, ownId)
+        combine(speakers, selected, playersAndQueues, nowPlaying, ownPlayerId) { listed, chosen, (all, queueMap), now, ownId ->
+            speakerRows(listed, chosen, all, queueMap, hasMusic = (now?.queueItemCount ?: 0) > 0, ownId)
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Null when no speaker can play together with the selected one. */
     val group: StateFlow<SpeakerGroup?> =
-        combine(speakers, selected, players.players, ownPlayerId, grouping.changes) { listed, chosen, all, ownId, changes ->
-            chosen?.let { speakerGroupOf(it, listed, all, ownId, changes) }
+        combine(speakers, selected, playersAndQueues, ownPlayerId, grouping.changes) { listed, chosen, (all, queueMap), ownId, changes ->
+            chosen?.let { speakerGroupOf(it, listed, all, queueMap, ownId, changes) }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
     fun select(playerId: String) {
@@ -290,7 +293,7 @@ class SelectedSpeaker(
     /* The choice of this device is kept while it is off, so it is selected again once it is back. Without an answer from
        the server the music here still ends, when the speaker disconnects. */
     suspend fun setUseAsSpeaker(on: Boolean) {
-        if (!on && ownSource()?.let(::isPlaying) == true) withTimeoutOrNull(stopWait) { attempt { stopOwn() } }
+        if (!on && ownSource()?.isPlaying == true) withTimeoutOrNull(stopWait) { attempt { stopOwn() } }
         devicePreferences.setUseAsSpeaker(on)
     }
 
@@ -303,9 +306,6 @@ class SelectedSpeaker(
         if (leaderId == ownId) transport.pause(source) else players.setMembers(leaderId, remove = listOf(ownId))
         return leaderId == ownId
     }
-
-    private fun isPlaying(source: PlaybackSource) =
-        (source.transportQueue?.state ?: source.leader.playbackState) == PlaybackState.PLAYING
 
     fun position(): Double = positionOf(selectedSource(), lastPosition).also { lastPosition = it }?.seconds ?: 0.0
 
@@ -330,6 +330,14 @@ class SelectedSpeaker(
 
     suspend fun playPause() {
         selectedSource()?.let { toggle(it) }
+    }
+
+    /** For the button on a speaker's own row, which leaves the selection as it is. */
+    suspend fun playPause(playerId: String) {
+        val source = sourceOf(playerId)?.takeIf { it.player.available } ?: return
+        if (source.isPlaying) return players.pause(playerId)
+        asked(source.player)
+        players.play(playerId)
     }
 
     suspend fun next() {
@@ -503,10 +511,11 @@ class SelectedSpeaker(
         return sourceOf(all.firstOrNull { it.playerId == chosen.playerId } ?: chosen, all, queues.queues.value)
     }
 
-    private fun ownSource(): PlaybackSource? {
-        val ownId = ownPlayerId.value ?: return null
+    private fun ownSource(): PlaybackSource? = ownPlayerId.value?.let(::sourceOf)
+
+    private fun sourceOf(playerId: String): PlaybackSource? {
         val all = players.players.value
-        return all.firstOrNull { it.playerId == ownId }?.let { sourceOf(it, all, queues.queues.value) }
+        return all.firstOrNull { it.playerId == playerId }?.let { sourceOf(it, all, queues.queues.value) }
     }
 
     private suspend inline fun onOwn(action: (PlaybackSource) -> Unit) {

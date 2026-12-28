@@ -57,7 +57,7 @@ class WindowLayoutTest {
 
     @Test fun theHeroLeavesRoomForAShelfOrGoes() {
         assertEquals(270.dp, assertNotNull(unfoldedLandscape.heroBottom))
-        assertEquals(listOf(null, null), listOf(cover, halfBeside).map { it.heroBottom }, "the compact player says the same")
+        assertEquals(listOf(null, null, null), listOf(cover, halfBeside, unfoldedPortrait).map { it.heroBottom }, "the compact player says the same")
         assertNull(coverSideways.heroBottom)
         assertNull(halfBelow.heroBottom)
     }

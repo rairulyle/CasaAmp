@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -192,13 +193,18 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
     val focusBar = { frame.focusBar(barEntry(Destination.Settings)) }
     val layout = LocalWindowLayout.current
     val bottom = if (layout.television) CasaSpace.edgeVertical else 0.dp
+    val innerPage = category.label.takeIf { rowsShown && !layout.settingsPanes }
+    DisposableEffect(frame, innerPage) {
+        frame.innerPage = innerPage
+        onDispose { frame.innerPage = null }
+    }
     BackHandler(enabled = rowsFocused || (rowsShown && !layout.settingsPanes)) {
         rowsShown = false
         categoriesFocus.tryRequestFocus()
     }
     Column(modifier = Modifier.fillMaxSize().padding(start = CasaSpace.control)) {
-        Text(
-            text = stringResource(if (layout.settingsPanes || !rowsShown) R.string.settings_title else category.label),
+        if (!layout.titleInCorner) Text(
+            text = stringResource(innerPage ?: R.string.settings_title),
             style = CasaType.screenTitle,
             color = CasaTheme.colors.text,
             modifier = Modifier.padding(top = ScrollRoom),

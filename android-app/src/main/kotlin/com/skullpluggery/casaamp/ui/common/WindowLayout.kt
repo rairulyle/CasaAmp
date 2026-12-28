@@ -108,6 +108,9 @@ data class WindowLayout(
        in a book, whose fold then lies between two of them. */
     val sectionsBelow = width < barFitsFrom || book != null
 
+    /* The section's name stands beside the speaker and the account: no hero, and no lit destination next to them, tells it. */
+    val titleInCorner = compact
+
     /* What the compact player at the bottom leaves free at its end: in a book it keeps to the first half. */
     val playerEnd = book?.let { (width - edges.end - it.start + CasaSpace.small).coerceAtLeast(0.dp) } ?: 0.dp
 

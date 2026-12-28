@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Input
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -36,9 +37,11 @@ import androidx.compose.material.icons.rounded.IndeterminateCheckBox
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -86,6 +89,8 @@ import com.skullpluggery.casaamp.core.playback.Membership
 import com.skullpluggery.casaamp.core.playback.SpeakerGroup
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
+import com.skullpluggery.casaamp.core.players.ChannelSetting
+import com.skullpluggery.casaamp.core.players.OutputChannels
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -95,6 +100,7 @@ import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.OpenSpeakerSettings
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.ThisTvRow
@@ -129,7 +135,15 @@ class SpeakerActions(
     val moveQueueTo: (String) -> Unit,
     val retryThisTv: () -> Unit,
     val playPause: (String) -> Unit,
+    val openSettings: (String) -> Unit,
+    val closeSettings: () -> Unit,
+    val rename: (String, String) -> Boolean,
+    val setChannels: (String, OutputChannels) -> Unit,
 )
+
+/* The speaker whose settings show in place of the list; null where it is gone or the settings are not offered any more. */
+internal fun settingsShownFor(speakers: List<SpeakerRow>, offered: Boolean, open: OpenSpeakerSettings?): SpeakerRow? =
+    speakers.firstOrNull { offered && it.player.playerId == open?.playerId }
 
 /* In a compact window the name needs the room that the level takes beside a button. */
 internal fun showsLevelInRow(layout: WindowLayout, button: Boolean): Boolean = !(layout.compact && button)
@@ -141,12 +155,48 @@ fun SpeakersPanel(
     speakers: List<SpeakerRow>,
     thisTv: ThisTvRow?,
     group: SpeakerGroup?,
+    settingsOffered: Boolean,
+    openSettings: OpenSpeakerSettings?,
     message: PlaybackMessage?,
     actions: SpeakerActions,
     onClose: () -> Unit,
 ) {
-    SidePanel(visible = visible, title = stringResource(R.string.action_speakers), message = message, onClose = onClose) {
-        SpeakersContent(loaded = loaded, speakers = speakers, thisTv = thisTv, group = group, actions = actions)
+    val configured = settingsShownFor(speakers, settingsOffered, openSettings)
+    SidePanel(
+        visible = visible,
+        title = stringResource(if (configured == null) R.string.action_speakers else R.string.nav_settings),
+        subtitle = configured?.player?.name,
+        message = message,
+        onClose = onClose,
+        action = {
+            if (configured != null && showsPointerControls()) {
+                CasaIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), actions.closeSettings, TouchTarget, touchIconSize)
+            }
+        },
+    ) {
+        DisposableEffect(actions) { onDispose { actions.closeSettings() } }
+        var lastConfigured by remember { mutableStateOf<String?>(null) }
+        if (configured == null) {
+            SpeakersContent(
+                loaded = loaded,
+                speakers = speakers,
+                thisTv = thisTv,
+                group = group,
+                settingsOffered = settingsOffered,
+                startAt = lastConfigured,
+                actions = actions,
+            )
+        } else {
+            val id = configured.player.playerId
+            LaunchedEffect(id) { lastConfigured = id }
+            SpeakerSettingsContent(
+                name = configured.player.name,
+                channels = openSettings?.channels,
+                onRename = { actions.rename(id, it) },
+                onChannels = { actions.setChannels(id, it) },
+                onBack = actions.closeSettings,
+            )
+        }
     }
 }
 
@@ -156,6 +206,8 @@ private fun ColumnScope.SpeakersContent(
     speakers: List<SpeakerRow>,
     thisTv: ThisTvRow?,
     group: SpeakerGroup?,
+    settingsOffered: Boolean,
+    startAt: String?,
     actions: SpeakerActions,
 ) {
     val latest by rememberUpdatedState(speakers)
@@ -175,7 +227,9 @@ private fun ColumnScope.SpeakersContent(
         }
     }
 
-    LaunchedEffect(empty) { focusSelected() }
+    LaunchedEffect(empty) {
+        if (startAt != null && latest.any { it.player.playerId == startAt }) focusOf(startAt).requestFocus() else focusSelected()
+    }
 
     // A choice leaves the section when the selected speaker takes itself out of the group or another app regroups.
     val choiceIds = group?.choices.orEmpty().map { it.player.playerId } + listOfNotNull(GROUP_VOLUME.takeIf { group?.volume != null })
@@ -210,6 +264,7 @@ private fun ColumnScope.SpeakersContent(
                         onExpandedChange = { open ->
                             if (open) expandedId = id else if (expandedId == id) expandedId = null
                         },
+                        settingsOffered = settingsOffered,
                         actions = actions,
                         modifier = Modifier.onFocusChanged { if (it.hasFocus) focusedChoice = null },
                     )
@@ -246,6 +301,7 @@ private fun SpeakerCard(
     rowFocus: FocusRequester,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
+    settingsOffered: Boolean,
     actions: SpeakerActions,
     modifier: Modifier = Modifier,
 ) {
@@ -276,7 +332,7 @@ private fun SpeakerCard(
                     onChange = { by -> actions.changeVolume(id, by) },
                     firstModifier = Modifier.focusRequester(volumeDownFocus).focusProperties { left = rowFocus },
                 )
-                if (buttonInActions || entry.canReceiveQueue) {
+                if (buttonInActions || entry.canReceiveQueue || settingsOffered) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
                         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
@@ -289,6 +345,9 @@ private fun SpeakerCard(
                                 rowFocus.requestFocus()
                                 actions.moveQueueTo(id)
                             }
+                        }
+                        if (settingsOffered) {
+                            SpeakerAction(R.string.nav_settings, Icons.Rounded.Settings, rowFocus) { actions.openSettings(id) }
                         }
                     }
                 }
@@ -713,13 +772,13 @@ private val previewSpeakers = listOf(
     ),
 )
 
-private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, { _, _ -> }, {}, {}, {})
+private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> true }, { _, _ -> })
 
 @Composable
-private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null, group: SpeakerGroup? = null) {
+private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null, group: SpeakerGroup? = null, openSettings: OpenSpeakerSettings? = null) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
-            SpeakersPanel(visible = true, loaded = true, speakers = speakers, thisTv = thisTv, group = group, message = null, actions = previewActions, onClose = {})
+            SpeakersPanel(visible = true, loaded = true, speakers = speakers, thisTv = thisTv, group = group, settingsOffered = true, openSettings = openSettings, message = null, actions = previewActions, onClose = {})
         }
     }
 }
@@ -734,6 +793,11 @@ private fun SpeakersPanelGroupedPreview() = SpeakersPanelPreview(
         choices = listOf(Membership.OUT, Membership.IN).zip(previewSpeakers) { membership, row -> GroupChoice(row.player, membership, row.status, row.isOwn) },
     ),
 )
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun SpeakersPanelSettingsPreview() =
+    SpeakersPanelPreview(previewSpeakers, openSettings = OpenSpeakerSettings("living", ChannelSetting(OutputChannels.LEFT)))
 
 @Preview(device = "id:tv_1080p")
 @Composable

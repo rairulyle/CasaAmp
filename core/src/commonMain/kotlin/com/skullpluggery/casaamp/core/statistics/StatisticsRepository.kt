@@ -8,13 +8,10 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
-import com.skullpluggery.casaamp.core.library.VERSION_2_11
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.WholeNumber
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.GUEST_ROLE
-import com.skullpluggery.casaamp.core.session.SessionState
-import com.skullpluggery.casaamp.core.session.isAtLeast
 import com.skullpluggery.casaamp.core.session.userRole
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -32,14 +29,6 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 private const val TOP_LIMIT = 10
-
-/* Server 2.11 is the first with the statistics commands. While the app reconnects, the server it was on counts. */
-val SessionState.offersStatistics: Boolean
-    get() = when (this) {
-        is SessionState.Ready -> server
-        is SessionState.Connecting -> server
-        is SessionState.SignedOut -> null
-    }?.isAtLeast(VERSION_2_11) == true
 
 /* The server has no statistics commands: it was replaced by an older one after the page was opened. */
 class StatisticsUnsupportedException : Exception()

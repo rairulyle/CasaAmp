@@ -38,6 +38,8 @@ data class AccountChoices(
     val searchSource: String? = null,
     /* In milliseconds by track, the last adjusted at the end. */
     private val lyricsShifts: Map<String, Int> = emptyMap(),
+    /* Not chosen: whether its server had statistics when it was last connected. */
+    val offeredStatistics: Boolean = false,
 ) {
     val libraryKind: LibraryKind get() = LibraryKind.entries.firstOrNull { it.path == libraryTab } ?: LibraryKind.ARTISTS
 

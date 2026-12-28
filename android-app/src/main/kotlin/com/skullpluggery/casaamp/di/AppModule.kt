@@ -188,6 +188,7 @@ val appModule = module {
             setOwnPlayerId = selected::setOwnPlayerId,
             refreshPlayers = players::refresh,
             pauseOwn = selected::pauseOwn,
+            stopOwn = selected::stopOwn,
             resumeOwn = selected::resumeOwn,
             volume = volume,
             probe = probe,
@@ -226,11 +227,11 @@ val appModule = module {
             pauseUnprotected = {
                 scope.launch {
                     try {
-                        selected.pauseOwn()
+                        selected.stopOwn()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        presenceLog.w { "pause failed: ${e::class.simpleName}" }
+                        presenceLog.w { "stop failed: ${e::class.simpleName}" }
                     }
                 }
             },

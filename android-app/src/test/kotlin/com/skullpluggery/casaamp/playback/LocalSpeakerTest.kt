@@ -116,13 +116,8 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
         listedIds = listed,
         setOwnPlayerId = { calls += "own:$it" },
         refreshPlayers = { calls += "refresh" },
-        pauseOwn = {
-            calls += "pause"
-            if (failPause) throw NotConnectedException()
-            delay(pauseTakes)
-            if (pauseSent) onPause()
-            pauseSent
-        },
+        pauseOwn = { stops("pause") },
+        stopOwn = { stops("stop") },
         resumeOwn = {
             calls += "resume"
             if (failResume) throw NotConnectedException()
@@ -142,6 +137,14 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
         scope = scope.backgroundScope,
         playerFactory = { config, playerScope -> FakePlayer(config, playerScope).also { player = it } },
     )
+
+    private suspend fun stops(call: String): Boolean {
+        calls += call
+        if (failPause) throw NotConnectedException()
+        delay(pauseTakes)
+        if (pauseSent) onPause()
+        return pauseSent
+    }
 
     val config: LocalPlayerConfig? get() = player.config.value
 
@@ -490,7 +493,7 @@ class LocalSpeakerTest {
     }
 
     @Test
-    fun starvedAndSinkFailedPause() = test { h ->
+    fun starvedAndSinkFailedStopOnlyThisDevice() = test { h ->
         h.speaker.setWanted(true)
         h.ready()
         h.player.connect()
@@ -500,11 +503,11 @@ class LocalSpeakerTest {
         h.player.emit(PlayerEvent.PlaybackStopped(StopCause.SinkFailed))
         h.player.emit(PlayerEvent.PlaybackStopped(StopCause.ServerEnded))
         h.player.emit(PlayerEvent.FocusRegained)
-        assertEquals(listOf("pause", "pause"), h.calls)
+        assertEquals(listOf("stop", "stop"), h.calls)
     }
 
     @Test
-    fun whatFailsWhileSilentInAGroupPausesNoRoom() = test { h ->
+    fun whatFailsWhileSilentInAGroupKeepsThisDeviceInIt() = test { h ->
         h.speaker.setWanted(true)
         h.ready()
         h.player.connect()
@@ -517,7 +520,7 @@ class LocalSpeakerTest {
         assertEquals(emptyList(), h.calls)
         h.silent.value = false
         h.player.emit(PlayerEvent.PlaybackStopped(StopCause.Starved))
-        assertEquals(listOf("pause"), h.calls)
+        assertEquals(listOf("stop"), h.calls)
     }
 
     @Test
@@ -551,7 +554,7 @@ class LocalSpeakerTest {
     }
 
     @Test
-    fun aSecondDecoderFailureWithin30SecondsPausesAndSaysWhy() = test { h ->
+    fun aSecondDecoderFailureWithin30SecondsStopsOnlyThisDeviceAndSaysWhy() = test { h ->
         val said = mutableListOf<Int>()
         backgroundScope.launch { h.speaker.stopMessages.collect { said += it } }
         h.speaker.setWanted(true)
@@ -562,7 +565,7 @@ class LocalSpeakerTest {
         h.calls.clear()
         h.nowMs = 39_999
         h.player.emit(PlayerEvent.Warning(WarningCode.DecoderFailed(AudioCodec.FLAC)))
-        assertEquals(listOf("pause"), h.calls)
+        assertEquals(listOf("stop"), h.calls)
         assertEquals(listOf(R.string.speaker_paused_decoder_failed), said)
     }
 
@@ -628,7 +631,7 @@ class LocalSpeakerTest {
     }
 
     @Test
-    fun aPauseThatHadNothingToPauseDoesNotSayPaused() = test { h ->
+    fun aDeviceThatLeftItsGroupOrIsNotListedDoesNotSayPaused() = test { h ->
         h.pauseSent = false
         assertEquals(listOf(R.string.speaker_stopped_starved), saidAfterStarving(h))
     }
@@ -713,12 +716,12 @@ class LocalSpeakerTest {
     }
 
     @Test
-    fun streamStartedWhileHeldPauses() = test { h ->
+    fun streamStartedWhileHeldStopsOnlyThisDevice() = test { h ->
         h.speaker.setWanted(true)
         h.ready()
         h.calls.clear()
         h.player.emit(PlayerEvent.StreamStartedWhileHeld(PLAYER_ID))
-        assertEquals(listOf("pause"), h.calls)
+        assertEquals(listOf("stop"), h.calls)
     }
 
     @Test

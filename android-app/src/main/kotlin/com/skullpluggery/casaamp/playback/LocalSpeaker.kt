@@ -140,6 +140,7 @@ class LocalSpeaker(
     private val setOwnPlayerId: (String) -> Unit,
     private val refreshPlayers: suspend () -> Unit,
     private val pauseOwn: suspend () -> Boolean,
+    private val stopOwn: suspend () -> Boolean,
     private val resumeOwn: suspend () -> Unit,
     private val volume: VolumeControl,
     private val probe: QualityProbe,
@@ -354,7 +355,7 @@ class LocalSpeaker(
     private suspend fun handle(event: PlayerEvent) {
         when (event) {
             PlayerEvent.ServerRefreshNeeded -> attempt("refresh", refreshPlayers)
-            is PlayerEvent.StreamStartedWhileHeld -> pauseFor("stream started while held")
+            is PlayerEvent.StreamStartedWhileHeld -> dropOut("stream started while held")
             PlayerEvent.FocusRegained -> if (pausedForFocus) {
                 focusPauseRetries?.cancel()
                 pausedForFocus = false
@@ -369,8 +370,8 @@ class LocalSpeaker(
                         pausedForFocus = true
                         pauseForFocus()
                     }
-                    StopCause.Starved -> pauseUnlessSilent("starved", StopReason.Starved)
-                    StopCause.SinkFailed -> pauseUnlessSilent("sink failed", StopReason.SinkFailed)
+                    StopCause.Starved -> dropOutUnlessSilent("starved", StopReason.Starved)
+                    StopCause.SinkFailed -> dropOutUnlessSilent("sink failed", StopReason.SinkFailed)
                     StopCause.ServerEnded, StopCause.Cleared, StopCause.Disabled -> Unit
                 }
             }
@@ -395,7 +396,7 @@ class LocalSpeaker(
                 lastRestartMs = at
                 restart()
             }
-            DecoderRecovery.Pause -> pauseFor("decoder failed again", StopReason.DecoderFailed)
+            DecoderRecovery.Pause -> dropOut("decoder failed again", StopReason.DecoderFailed)
             DecoderRecovery.Leave -> log.i { "decoder failed while paused by the user" }
         }
     }
@@ -416,16 +417,20 @@ class LocalSpeaker(
         _stopMessages.tryEmit(message)
     }
 
-    /* What fails here is not worth stopping the other rooms when nothing is heard here anyway. */
-    private suspend fun pauseUnlessSilent(rule: String, reason: StopReason) {
-        if (silent.value) log.i { "not pausing the group: $rule while silent" } else pauseFor(rule, reason)
+    /* What fails here is no reason to leave the group when nothing is heard here anyway. */
+    private suspend fun dropOutUnlessSilent(rule: String, reason: StopReason) {
+        if (silent.value) log.i { "staying in the group: $rule while silent" } else dropOut(rule, reason)
     }
 
-    private suspend fun pauseFor(rule: String, reason: StopReason? = null): Boolean {
-        log.i { "pausing this TV: $rule" }
-        val paused = pause()
+    private suspend fun dropOut(rule: String, reason: StopReason? = null) {
+        log.i { "stopping this device: $rule" }
+        val paused = replied("stop", stopOwn)
         reason?.let { say(if (paused) it.paused else it.notPaused) }
-        return paused
+    }
+
+    private suspend fun pauseFor(rule: String): Boolean {
+        log.i { "pausing this TV: $rule" }
+        return pause()
     }
 
     /* Retried beside the player events, since the focus coming back or a new stream ends the need for it. */
@@ -440,11 +445,13 @@ class LocalSpeaker(
         }
     }
 
+    private suspend fun pause(): Boolean = replied("pause", pauseOwn)
+
     /* Later player events wait for this, so it gives up well before the call itself would. */
-    private suspend fun pause(): Boolean {
-        var sent = false
-        val done = withTimeoutOrNull(pauseReplyWait) { attempt("pause") { sent = pauseOwn() } } ?: false
-        return done && sent
+    private suspend fun replied(what: String, action: suspend () -> Boolean): Boolean {
+        var paused = false
+        val done = withTimeoutOrNull(pauseReplyWait) { attempt(what) { paused = action() } } ?: false
+        return done && paused
     }
 
     private suspend fun attempt(what: String, action: suspend () -> Unit): Boolean = try {

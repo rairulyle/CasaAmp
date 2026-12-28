@@ -521,4 +521,6 @@
     <string name="party_scan">Guests scan this code to add songs.</string>
     <string name="party_failed">Couldn\'t load the code.</string>
     <string name="party_code">Code to join the party</string>
+    <string name="party_guest">Guest</string>
+    <string name="party_boosted">Boosted</string>
 </resources>

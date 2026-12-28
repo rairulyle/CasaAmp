@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.library
 import com.skullpluggery.casaamp.core.Fixtures
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -14,6 +15,7 @@ import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -34,6 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -734,6 +737,20 @@ class LibraryRepositoryTest {
         answerArtistAlbums { Reply.Fail(999, "boom") }
         val releases = repository().artistReleases("2", "library", { artistWith(artistMappings) })
         assertEquals(listOf("library://album/7"), releases.all.map { it.uri })
+    }
+
+    @Test fun aProviderThatDoesNotAnswerIsLeftOut() = runTest {
+        answerArtistAlbums { Reply.Silent }
+        val releases = repository().artistReleases("2", "library", { artistWith(artistMappings) })
+        assertEquals(listOf("library://album/7"), releases.all.map { it.uri })
+    }
+
+    @Test fun aConnectionLostWhileAProviderListsFailsThePage() = runTest {
+        answerArtistAlbums { Reply.Silent }
+        val repository = repository()
+        val releases = async { runCatching { repository.artistReleases("2", "library", { artistWith(artistMappings) }) } }
+        runCurrent(); server.drop()
+        assertIs<NotConnectedException>(releases.await().exceptionOrNull())
     }
 
     @Test fun aProviderArtistIsNotAskedTwice() = runTest {

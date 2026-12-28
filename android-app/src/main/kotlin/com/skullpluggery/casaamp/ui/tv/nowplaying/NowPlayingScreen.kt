@@ -84,15 +84,17 @@ import com.skullpluggery.casaamp.core.library.PlayingLike
 import com.skullpluggery.casaamp.core.library.canBeLiked
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
+import com.skullpluggery.casaamp.core.model.Chapter
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.formatTime
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.SleepTimer
+import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
-import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -117,6 +119,7 @@ import com.skullpluggery.casaamp.ui.common.TrackTitleFits
 import com.skullpluggery.casaamp.ui.common.TrackTitleFitsOneLine
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.onTouched
+import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewPlaylists
 import com.skullpluggery.casaamp.ui.common.pulledDown
 import com.skullpluggery.casaamp.ui.common.sharedWidths
@@ -141,6 +144,7 @@ private val messageMaxWidth = 480.dp
 private val placeholderArtSize = 200.dp
 private val qualityLineHeight = 36.dp
 private val pausedIconSize = 28.dp
+private val timesHeight = 24.dp
 
 /* A focused name's ring and growth stay clear of the title's descenders. */
 private val titleGap = CasaSpace.small / 2
@@ -679,11 +683,11 @@ private fun TrackView.Playback(aboveBar: FocusRequester?) {
             position = elapsed,
             duration = duration,
             seekable = seekable,
+            skipSeconds = track.skipSeconds,
             onSkip = actions.skip,
             onSeek = actions.seek,
             scrub = scrub,
             down = playPauseFocus,
-            skipSeconds = track.skipSeconds,
             modifier = Modifier.focusRequester(barFocus).focusProperties { aboveBar?.let { up = it } },
         )
         Spacer(modifier = Modifier.height(CasaSpace.small))
@@ -716,7 +720,9 @@ private fun TimeRow(
     actions: NowPlayingActions,
 ) {
     // Its own layer: the elapsed time changes every second, and redrawing it must not redraw the screen.
-    Box(modifier = Modifier.fillMaxWidth().height(TransportHeight).graphicsLayer()) {
+    /* With the two skips the buttons fill the row, so the times stand above them. */
+    val height = TransportHeight + if (track.isSpoken) timesHeight else 0.dp
+    Box(modifier = Modifier.fillMaxWidth().height(height).graphicsLayer()) {
         if (duration != null) {
             ElapsedTime(position = elapsed, duration = duration, scrub = scrub, modifier = Modifier.align(Alignment.TopStart))
             Text(
@@ -741,18 +747,20 @@ private fun TimeRow(
             visible = controlsVisible,
             enter = EnterTransition.None,
             exit = ExitTransition.None,
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             Transport(
                 modifier = fadeWithoutLayer(),
                 isPlaying = track.isPlaying,
                 canSkip = track.canSkip,
+                skipSeconds = track.skipSeconds.takeIf { track.isSpoken && track.canSeek },
                 playPauseFocus = playPauseFocus,
                 up = up,
                 right = right,
                 onPrevious = actions.previous,
                 onPlayPause = actions.playPause,
                 onNext = actions.next,
+                onSkip = actions.skip,
             )
         }
     }
@@ -876,6 +884,21 @@ private fun NowPlayingNothingPreview() =
 private fun NowPlayingExternalPreview() = NowPlayingPreview(
     previewTrack.copy(hasQueue = false, canSeek = false, queueId = null),
     controlsVisible = true,
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun NowPlayingAudiobookPreview() = NowPlayingPreview(
+    previewTrack.copy(
+        title = "The Lighthouse That Kept Its Own Hours",
+        artist = "Petra Saltmarsh",
+        album = "",
+        duration = 34_200,
+        playingItem = previewItem(MediaType.AUDIOBOOK, "The Lighthouse That Kept Its Own Hours"),
+        chapter = Chapter(3, "Seventeen Steps", 0.0),
+    ),
+    controlsVisible = true,
+    lyrics = Lyrics.None,
 )
 
 @Preview(device = "id:tv_1080p")

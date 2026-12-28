@@ -4,7 +4,7 @@ This guide describes how CasaAmp gets its appearance, for someone who has not re
 
 | Row | What it decides | Choices today |
 |---|---|---|
-| **Colours** | where the whole app's colours come from | Dynamic (the artwork in view), OLED black (black and greys) |
+| **Colors** | where the whole app's colours come from | Dynamic (the artwork in view), OLED black (black and greys) |
 | **Home** | how Home is laid out | Standard |
 | **Now playing** | how now playing is laid out | Cover (the artwork, large), Vinyl (a record on a turntable) |
 | **Library** | how Library is laid out | Standard |

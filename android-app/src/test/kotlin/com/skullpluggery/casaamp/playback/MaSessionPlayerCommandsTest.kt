@@ -47,6 +47,12 @@ private fun queue(id: String) =
     """{"queue_id":"$id","active":true,"items":6,"state":"paused","elapsed_time":$ELAPSED,"elapsed_time_last_updated":$SERVER_TIME,
         "current_item":{"queue_id":"$id","queue_item_id":"$id-1","name":"Neon Rain","duration":215}}"""
 
+/* A book in chapters of ten minutes, at 40 seconds. */
+private fun bookQueue(id: String) = queue(id).replace(
+    "\"duration\":215",
+    """"duration":1800,"media_item":{"item_id":"4","media_type":"audiobook","metadata":{"chapters":[{"position":1,"start":0},{"position":2,"start":600}]}}""",
+)
+
 private data class Sent(val command: String, val args: Map<String, String>)
 
 private fun toQueue(command: String, queueId: String, vararg args: Pair<String, String>) =
@@ -54,7 +60,7 @@ private fun toQueue(command: String, queueId: String, vararg args: Pair<String, 
 
 private fun toPlayer(command: String, playerId: String) = Sent("players/cmd/$command", mapOf("player_id" to playerId))
 
-private class ScriptedSocket(private val players: List<String>) : MaSocket {
+private class ScriptedSocket(private val players: List<String>, private val queues: (String) -> String) : MaSocket {
     private val frames = Channel<String>(Channel.UNLIMITED).apply { trySend("""{"server_id":"srv","server_version":"2.10.16","schema_version":65}""") }
     override val incoming = frames.receiveAsFlow()
     val sent = mutableListOf<Sent>()
@@ -70,7 +76,7 @@ private class ScriptedSocket(private val players: List<String>) : MaSocket {
             "auth" -> """{"authenticated":true}"""
             "time" -> "$SERVER_TIME"
             "players/all" -> players.toString()
-            "player_queues/all" -> listOf(OWN, LIVING).map(::queue).toString()
+            "player_queues/all" -> listOf(OWN, LIVING).map(queues).toString()
             else -> "null"
         }
         val isPlayback = command.startsWith("players/cmd/") || (command.startsWith("player_queues/") && command != "player_queues/all")
@@ -117,8 +123,8 @@ private class Commands(speaker: SelectedSpeaker, scope: CoroutineScope) {
 class MaSessionPlayerCommandsTest {
     private lateinit var socket: ScriptedSocket
 
-    private fun TestScope.commands(vararg players: String, selected: String = LIVING): Commands {
-        socket = ScriptedSocket(players.toList())
+    private fun TestScope.commands(vararg players: String, selected: String = LIVING, queues: (String) -> String = ::queue): Commands {
+        socket = ScriptedSocket(players.toList(), queues)
         val store = SettingsSessionStore(MapSettings())
         store.save(StoredSession("https://music.example.com", "dev", "tok-1", "srv").let { StoredAccounts(listOf(it), it.id) })
         val client = MaClient({ socket }, backgroundScope)
@@ -184,6 +190,16 @@ class MaSessionPlayerCommandsTest {
         assertEquals(listOf(toQueue("seek", OWN, "position" to "50")), sentBy { alone.seek(Player.COMMAND_SEEK_FORWARD) })
         val grouped = commands(OWN_FOLLOWING, LIVING_LEADING)
         assertEquals(listOf(toQueue("seek", LIVING, "position" to "30")), sentBy { grouped.seek(Player.COMMAND_SEEK_BACK) })
+    }
+
+    @Test
+    fun aBookSkipsHalfAMinuteAndStepsByChapter() = runTest {
+        val commands = commands(OWN_ALONE, LIVING_ROOM, queues = ::bookQueue)
+        fun position(seconds: Int) = listOf(toQueue("seek", OWN, "position" to "$seconds"))
+        assertEquals(position(70), sentBy { commands.seek(Player.COMMAND_SEEK_FORWARD) })
+        assertEquals(position(40), sentBy { commands.seek(Player.COMMAND_SEEK_BACK) })
+        assertEquals(position(600), sentBy { commands.seek(Player.COMMAND_SEEK_TO_NEXT) })
+        assertEquals(position(0), sentBy { commands.seek(Player.COMMAND_SEEK_TO_PREVIOUS) })
     }
 
     @Test

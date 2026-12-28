@@ -59,8 +59,6 @@ private fun isListed(player: Player, ownId: String?) =
    until the local speaker gives up, no other room is selected by default. */
 private val ownPlayerWait = 8.seconds
 
-const val SKIP_SECONDS = 10
-
 private val queueWait = 5.seconds
 
 private val stopWait = 3.seconds
@@ -70,6 +68,11 @@ private val stopWait = 3.seconds
 private val aloneAfter = 2.seconds
 
 private const val END_OF_TRACK_VERSION = "2.11.0"
+
+/* The next chapter is waited for by the position of now, which the server can move without a word, by another speed for
+   instance: so it is looked at again now and then. */
+private val chapterWait = 30.seconds
+private val chapterStep = 0.5.seconds
 
 /* This device's player for one account: what was seen of another one says nothing about it. */
 private data class OwnPlayer(val id: String?, val accountId: String?)
@@ -196,8 +199,8 @@ class SelectedSpeaker(
 
     val nowPlaying: StateFlow<NowPlaying?> =
         combine(selected, players.players, queues.queues, session.state) { player, all, queueMap, state ->
-            player?.let { nowPlayingOf(sourceOf(it, all, queueMap), state.baseUrl) }
-        }.stateIn(scope, SharingStarted.Eagerly, null)
+            Playing(player?.let { sourceOf(it, all, queueMap) }, state)
+        }.withChapters { lastPosition }.stateIn(scope, SharingStarted.Eagerly, null)
 
     val sleepTimer: StateFlow<SleepTimer> =
         combine(selected, players.players) { player, all -> player?.let { sleepTimerHolder(groupLeaderOf(it, all), all) }?.reportedSleepTimer() }
@@ -212,8 +215,8 @@ class SelectedSpeaker(
 
     val ownNowPlaying: StateFlow<NowPlaying?> =
         combine(ownPlayerId, players.players, queues.queues, session.state) { ownId, all, queueMap, state ->
-            all.firstOrNull { it.playerId == ownId }?.let { nowPlayingOf(sourceOf(it, all, queueMap), state.baseUrl) }
-        }.stateIn(scope, SharingStarted.Eagerly, null)
+            Playing(all.firstOrNull { it.playerId == ownId }?.let { sourceOf(it, all, queueMap) }, state)
+        }.withChapters { lastOwnPosition }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /* False only once this device has played alone for `aloneAfter`. */
     val ownGrouped: StateFlow<Boolean> = combine(ownPlayerId, players.players, ::playsWithOthers)
@@ -227,6 +230,23 @@ class SelectedSpeaker(
     val selectedPlaysHere: StateFlow<Boolean> = combine(selected, ownPlayerId, players.players) { player, ownId, all ->
         player != null && playTogether(player.playerId, ownId, all)
     }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    private class Playing(val source: PlaybackSource?, val state: SessionState)
+
+    /* The server does not tell when a chapter begins. */
+    private fun Flow<Playing>.withChapters(last: () -> ShownPosition?): Flow<NowPlaying?> = transformLatest { playing ->
+        val source = playing.source ?: return@transformLatest emit(null)
+        do {
+            val position = positionOf(source, last())?.seconds ?: 0.0
+            emit(nowPlayingOf(source, playing.state.baseUrl, position))
+            val wait = if (playing.state is SessionState.Ready && source.isPlaying) source.untilNextChapter(position) else null
+            wait?.let { delay(it.coerceAtMost(chapterWait)) }
+        } while (wait != null)
+    }
+
+    private fun PlaybackSource.untilNextChapter(position: Double) = chapters.nextStart(position)?.let { next ->
+        ((next - position) / (transportQueue?.playbackSpeed?.takeIf { it > 0 } ?: 1.0)).seconds.coerceAtLeast(chapterStep)
+    }
 
     private val _playsAskedHere = MutableStateFlow(0)
 

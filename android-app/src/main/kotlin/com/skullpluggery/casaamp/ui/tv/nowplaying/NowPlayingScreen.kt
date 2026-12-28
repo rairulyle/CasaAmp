@@ -92,6 +92,7 @@ import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -310,7 +311,7 @@ fun NowPlayingScreen(
                         else -> SideLabels.Beside
                     },
                     modes = track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) },
-                    lyrics = track?.takeUnless { it.isRadio }?.let { lyrics },
+                    lyrics = track?.takeUnless { it.isRadio || it.isSpoken }?.let { lyrics },
                     sleepTimer = sleepTimer.takeIf { track != null || timerSeen },
                     showQueue = track == null || track.hasQueue,
                     playingItem = track?.playingItem?.takeIf { it.canBeLiked },
@@ -571,7 +572,7 @@ private fun TrackView.Title(centred: Boolean = false, short: Boolean = false) {
     val blockLines = if (short) TITLE_MAX_LINES else TITLE_BLOCK_MAX_LINES
     /* Written while measuring and read only when Down is pressed. */
     val stackedNames = remember { AtomicBoolean() }
-    val names = listOf(track.artist to track.artistPage, track.album to track.albumPage).filter { (name, _) -> name.isNotEmpty() }
+    val names = listOf(track.chapter?.name.orEmpty() to track.chapterPage, track.artist to track.artistPage, track.album to track.albumPage).filter { (name, _) -> name.isNotEmpty() }
     Layout(
         content = {
             FittedText(
@@ -682,6 +683,7 @@ private fun TrackView.Playback(aboveBar: FocusRequester?) {
             onSeek = actions.seek,
             scrub = scrub,
             down = playPauseFocus,
+            skipSeconds = track.skipSeconds,
             modifier = Modifier.focusRequester(barFocus).focusProperties { aboveBar?.let { up = it } },
         )
         Spacer(modifier = Modifier.height(CasaSpace.small))

@@ -28,7 +28,7 @@ import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.isTelevision
 import com.skullpluggery.casaamp.ui.tv.CasaAmpRoot
-import com.skullpluggery.casaamp.core.playback.SKIP_SECONDS
+import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
 import com.skullpluggery.casaamp.ui.tv.search.searchRequestOf
 import kotlinx.coroutines.flow.first
@@ -44,8 +44,8 @@ private val mediaActions: Map<Int, suspend SelectedSpeaker.() -> Unit> = mapOf(
     KeyEvent.KEYCODE_MEDIA_PAUSE to { if (nowPlaying.value?.isPlaying == true) playPause() },
     KeyEvent.KEYCODE_MEDIA_NEXT to { next() },
     KeyEvent.KEYCODE_MEDIA_PREVIOUS to { previous() },
-    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to { skip(SKIP_SECONDS) },
-    KeyEvent.KEYCODE_MEDIA_REWIND to { skip(-SKIP_SECONDS) },
+    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to { skip(nowPlaying.value.skipSeconds) },
+    KeyEvent.KEYCODE_MEDIA_REWIND to { skip(-nowPlaying.value.skipSeconds) },
 )
 
 /* Every key the platform would hand to a media session if the app left it unhandled (KeyEvent.isMediaSessionKey

@@ -221,6 +221,57 @@ class LibraryRepositoryTest {
         assertEquals(emptyList(), repository.fullRow(row, 96, 96).items)
     }
 
+    private fun folder(provider: String, id: String, path: String, name: String = id, playable: Boolean = false) =
+        """{"item_id":"$id","provider":"$provider","name":"$name","uri":"$provider://folder/$id","media_type":"folder","path":"$path","is_playable":$playable}"""
+
+    @Test fun browsingStartsWithTheProvidersThatHaveFolders() = runTest {
+        reply(
+            "music/browse",
+            listOf(
+                folder("filesystem_local", "root", "filesystem_local--x://", "My Music"),
+                folder("airplay", "root", "airplay--x://", "AirPlay in"),
+                folder("live_sources", "root", "live_sources://", "Live sources"),
+                """{"item_id":"in","provider":"line--x","name":"Line in","uri":"line--x://audio_source/in","media_type":"audio_source"}""",
+            ).joinToString(",", "[", "]"),
+        )
+        val root = repository().browseRoot(ProviderNames(emptyMap(), emptyMap(), withoutFolders = setOf("airplay--x")))
+        assertEquals(listOf("My Music"), root.map { it.name })
+        assertEquals("filesystem_local--x://", root.single().path)
+    }
+
+    private val parent = folder("spotify--x", "back", "spotify--x://", "..")
+
+    @Test fun aFolderIsPlayedByItsWholePathAtItsOwnAccount() = runTest {
+        reply("music/browse", "[$parent,${folder("spotify", "mix", "spotify--x://recommendations/mix", "", playable = true)}]")
+        val folder = repository().folderPages("spotify--x://recommendations")(0, 96).items.single()
+        assertEquals("spotify--x://folder/recommendations/mix", folder.uri)
+        assertEquals("mix", folder.name)
+        assertTrue(folder.isPlayable)
+    }
+
+    @Test fun anOlderServerIsAskedOnceForAWholeFolder() = runTest {
+        reply("music/browse", (listOf(parent) + albums(1..5)).joinToString(",", "[", "]"))
+        val pages = PagedList(2, MediaItem::uri, fetch = repository().folderPages("spotify--x://albums"))
+        repeat(4) { pages.loadMore() }
+        assertEquals((1..5).map { "$it" }, pages.state.value.items.map { it.itemId })
+        assertTrue(pages.state.value.endReached)
+        assertEquals(listOf("music/browse" to args { put("path", "spotify--x://albums") }), sent.toList())
+    }
+
+    @Test fun aNewerServerIsAskedForEachPageAndCountsTheWayBackUp() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_11_1
+        val all = array(parent, *albums(1..4).toTypedArray())
+        server.on("music/browse") { args ->
+            sent += "music/browse" to args
+            Reply.Ok(JsonArray(all.drop(args!!.getValue("offset").jsonPrimitive.int).take(args.getValue("limit").jsonPrimitive.int)))
+        }
+        val pages = PagedList(3, MediaItem::uri, fetch = repository().folderPages("spotify--x://albums"))
+        repeat(2) { pages.loadMore() }
+        assertEquals((1..4).map { "$it" }, pages.state.value.items.map { it.itemId })
+        assertTrue(pages.state.value.endReached)
+        assertEquals(listOf(0, 3), sent.map { it.second!!.getValue("offset").jsonPrimitive.int })
+    }
+
     @Test fun listRepliesHaveNoDuplicateUris() = runTest {
         val twice = "[${Fixtures.ALBUM_SUMMARY},${Fixtures.TRACK_WITHOUT_ALBUM},${Fixtures.ALBUM_SUMMARY}]"
         reply("music/recommendations/items", twice)

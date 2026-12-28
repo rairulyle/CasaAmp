@@ -105,6 +105,13 @@ private const val SHELF_LIMIT = 25
 private const val FIRST_PLAYLISTS = 500
 private const val ADMIN_ROLE = "admin"
 
+private const val BROWSE = "music/browse"
+private const val PARENT_FOLDER = ".."
+private const val PATH_START = "://"
+
+/* The server asks the music service while the app waits, and 2.10 answers with a folder of any size at once. */
+private val folderTimeout = 2.minutes
+
 /* 2.11 sends a playlist or the episodes of a podcast in one reply once it has read all of it; 2.10 sends chunks as it reads. */
 private val wholeListTimeout = 2.minutes
 
@@ -125,6 +132,14 @@ private val searchedTypes = listOf("artist", "album", "track", "playlist", "radi
 /* Screens key cards by uri, and a lazy list with two equal keys crashes. Track lists of albums and
    playlists are keyed by position, since a playlist can hold a track twice. */
 private fun List<MediaItem>.distinctUris() = distinctBy { it.uri }
+
+/* The uri the server gives a folder has the folder's own id only, and names a service by its domain: playing it can miss
+   the folder, or find another account's. The path is read back whole from this one. */
+private fun MediaItem.asListed(): MediaItem? = when {
+    mediaType in handledTypes -> this
+    mediaType != MediaType.FOLDER || name == PARENT_FOLDER || path == null || PATH_START !in path -> null
+    else -> copy(name = name.ifBlank { itemId }, uri = path.replaceFirst(PATH_START, "${PATH_START}folder/"))
+}
 
 private fun MediaItem.isFrom(source: SourceOption): Boolean =
     source.provider == null || provider != LIBRARY || providerMappings.any { it.providerInstance in source.instances }
@@ -195,7 +210,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
        could not read has nothing else. */
     suspend fun fullRow(row: HomeRow, offset: Int, limit: Int): Page<MediaItem> {
         val reply = client.call(
-            "music/browse",
+            BROWSE,
             buildJsonObject {
                 put("path", "discover://${row.provider}/${row.itemId}")
                 put("limit", limit)
@@ -206,6 +221,41 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         if (offset == 0 && items.isEmpty()) throw invalidData()
         return Page(items, rawSizeOf(reply))
     }
+
+    /* Where browsing starts: a folder for each provider that has any, or the one item it has. Live inputs, which the server
+       lists beside them, are left out: the app cannot play one. */
+    suspend fun browseRoot(providers: ProviderNames): List<MediaItem> {
+        val reply = client.call(BROWSE, timeout = folderTimeout)
+        return decoded { browsedItems(reply).filter { it.path == null || providers.canBrowse(it.path.substringBefore(PATH_START)) } }
+    }
+
+    /* The pages of one folder. 2.10 knows no pages: it is asked once, for the whole folder. */
+    fun folderPages(path: String): suspend (offset: Int, limit: Int) -> Page<MediaItem> {
+        var whole: List<MediaItem>? = null
+        return { offset, limit ->
+            if (client.serverHas(VERSION_2_11)) {
+                val reply = browse(path) {
+                    put("limit", limit)
+                    put("offset", offset)
+                }
+                decoded { Page(browsedItems(reply), rawSizeOf(reply)) }
+            } else {
+                val items = whole ?: browse(path).let { reply -> decoded { browsedItems(reply) } }.also { whole = it }
+                items.drop(offset).take(limit).let { Page(it, it.size) }
+            }
+        }
+    }
+
+    private suspend fun browse(path: String, page: JsonObjectBuilder.() -> Unit = {}): JsonElement? = client.call(
+        BROWSE,
+        buildJsonObject {
+            put("path", path)
+            page()
+        },
+        timeout = folderTimeout,
+    )
+
+    private fun browsedItems(reply: JsonElement?) = decodeList<MediaItem>(reply).mapNotNull { it.asListed() }.distinctUris()
 
     private fun handledItems(reply: JsonElement?) = decodeList<MediaItem>(reply).filter { it.mediaType in handledTypes }.distinctUris()
 

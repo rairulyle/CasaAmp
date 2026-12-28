@@ -24,7 +24,7 @@ A fake Music Assistant 2.10.16 server for checks on the emulator, so browsing, p
 - Every command that changes something is printed with its arguments, so you can count what the app sent (for example, seeks while a key is held). `music/*` reads are not printed.
 - Stop it with Ctrl+C. Every start begins from the same world; nothing is saved.
 
-Tests use it directly: `DevServer(0).apply { start() }`, then `boundPort`, `world` and `stop()`. The switches are constructor parameters too: `eventDelayMillis = 400`, `musicDelayMillis = 1_500` (slow), `flaky = true`, `serverVersion = "2.11.1"`. `beforePlayback` is a suspend function that a command which starts or moves the music waits for before it does anything, while other commands go on: a test completes a deferred there to be a server that takes long to start.
+Tests use it directly: `DevServer(0).apply { start() }`, then `boundPort`, `world` and `stop()`. The switches are constructor parameters too: `eventDelayMillis = 400`, `musicDelayMillis = 1_500` (slow), `flaky = true`, `serverVersion = "2.11.1"`. `beforePlayback` is a suspend function that a command which starts or moves the music waits for before it does anything, while other commands go on: a test completes a deferred there to be a server that takes long to start. `now` is its clock, so a test can let a track or a timer end at once, and `wait` stands in for the delays above.
 
 ## The world
 

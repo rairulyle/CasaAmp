@@ -36,8 +36,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -71,8 +73,16 @@ private val menuKeys = setOf(
     Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Back, Key.Escape,
 )
 
+internal fun menuTakes(key: Key, type: KeyEventType, onPressed: () -> Unit, toPage: () -> Boolean): Boolean {
+    if (type == KeyEventType.KeyDown) onPressed()
+    return key !in menuKeys && toPage()
+}
+
 /* Hears of every message the screen shows. */
 val LocalMessageShown = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
+
+/* To be told of a finger or a key in a window other than the app's own, which does not see it. */
+val LocalInputUsed = staticCompositionLocalOf<() -> Unit> { {} }
 
 /* A window of its own, over the page: the control keeps its focus under it. It closes when a message shows, which it would
    cover. Keys that are not the menu's (the media and
@@ -84,10 +94,13 @@ fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content:
     val layout = LocalWindowLayout.current
     val position = remember(density, layout) { UnderAnchor(density, layout.edges, onCovers) }
     val messageShown = LocalMessageShown.current
+    val inputUsed = LocalInputUsed.current
     val close by rememberUpdatedState(onClose)
     LaunchedEffect(messageShown) { messageShown.collect { close() } }
     Popup(popupPositionProvider = position, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
-        Box(modifier = Modifier.ignoresPressFromBefore().onPreviewKeyEvent { it.key !in menuKeys && activity?.dispatchKeyEvent(it.nativeKeyEvent) == true }) {
+        Box(modifier = Modifier.onTouched(inputUsed).ignoresPressFromBefore().onPreviewKeyEvent { event ->
+            menuTakes(event.key, event.type, inputUsed) { activity?.dispatchKeyEvent(event.nativeKeyEvent) == true }
+        }) {
             Column(
                 modifier = Modifier
                     .background(CasaTheme.colors.surface, CasaTheme.shapes.card)

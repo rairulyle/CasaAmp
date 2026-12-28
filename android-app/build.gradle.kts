@@ -148,7 +148,9 @@ private fun org.w3c.dom.Element.children(tag: String): List<org.w3c.dom.Element>
 private fun org.w3c.dom.Element.text(tag: String): String? = children(tag).firstOrNull()?.textContent?.trim()?.ifEmpty { null }
 
 private fun readPom(file: File): Pom {
-    val root = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
+    val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+    factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+    val root = factory.newDocumentBuilder().parse(file).documentElement
     val licences = root.children("licenses").flatMap { it.children("license") }
         .map { licence -> listOfNotNull(licence.text("name"), licence.text("url")).joinToString(", ") }
     val parent = root.children("parent").firstOrNull()?.let { "${it.text("groupId")}:${it.text("artifactId")}:${it.text("version")}" }

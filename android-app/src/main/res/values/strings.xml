@@ -517,4 +517,8 @@
     <string name="diagnostics_yes">Yes</string>
     <string name="diagnostics_no">No</string>
     <string name="diagnostics_unknown">Unknown</string>
+    <string name="party_title">Party</string>
+    <string name="party_scan">Guests scan this code to add songs.</string>
+    <string name="party_failed">Couldn\'t load the code.</string>
+    <string name="party_code">Code to join the party</string>
 </resources>

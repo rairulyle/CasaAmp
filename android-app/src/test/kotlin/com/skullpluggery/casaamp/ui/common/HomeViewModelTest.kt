@@ -274,6 +274,36 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun aShelfThatFailsToReloadKeepsItsItems() = runTest(dispatcher) {
+        library.cut = played
+        val viewModel = viewModel()
+        library.items[played] = { throw NotConnectedException() }
+        library.items[added] = { listOf(album("b2")) }
+
+        session.value = ready(2)
+        runCurrent()
+        assertEquals(
+            Loadable.Ready(
+                listOf(
+                    HomeShelf(played, Loadable.Ready(listOf(album("a1"))), hasMore = true),
+                    HomeShelf(added, Loadable.Ready(listOf(album("b2")))),
+                ),
+            ),
+            viewModel.rows.value,
+        )
+    }
+
+    @Test
+    fun aShelfThatFailsOnRetryIsLeftOut() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        library.items[played] = { throw NotConnectedException() }
+
+        viewModel.retry()
+        runCurrent()
+        assertEquals(Loadable.Ready(listOf(HomeShelf(added, Loadable.Ready(listOf(album("b1")))))), viewModel.rows.value)
+    }
+
+    @Test
     fun reconnectCancelsTheLoadInFlight() = runTest(dispatcher) {
         library.items[played] = {
             delay(5_000)

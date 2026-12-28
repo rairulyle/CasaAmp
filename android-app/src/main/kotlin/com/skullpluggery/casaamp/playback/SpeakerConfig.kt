@@ -17,6 +17,7 @@ data class SpeakerInputs(
     val serverVersion: String,
     val name: String,
     val request: SpeakerRequest,
+    val delayMs: Int,
 ) {
     // It holds the session token: keep it out of any log or crash report.
     override fun toString(): String = "SpeakerInputs(redacted)"
@@ -32,7 +33,8 @@ fun buildConfig(inputs: SpeakerInputs, endpoint: Endpoint.WebSocket, volume: Vol
     },
     bitDepth = inputs.request.bitDepth,
     bufferSeconds = BUFFER_SECONDS,
-    userDelayMs = 0,
+    // The module adds this to the time each sound is due, so a late output needs it negative.
+    userDelayMs = -inputs.delayMs,
     source = null,
     sampleRates = SampleRateRange.STANDARD,
     volume = volume,

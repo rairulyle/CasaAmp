@@ -62,7 +62,7 @@ class TagTaps(
     }
 
     private fun speakersKnown(tag: PlayTag, connection: Int): Boolean {
-        if (!speaker.speakersLoaded.value || queues.readOn != connection) return false
+        if (!speaker.speakersLoaded.value || queues.readOn.value != connection) return false
         val wanted = tag.speaker ?: return !speaker.waitingForOwn.value
         return wanted != speaker.ownPlayerId.value || speaker.tapSpeaker(wanted) != null
     }

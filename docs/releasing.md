@@ -9,6 +9,8 @@ Builds for download are made by GitHub Actions (`.github/workflows/release.yml`)
 
 The version code is the number of commits, so a newer build always installs over an older one.
 
+Only the release build is published. "CasaAmp Dev" (debug and perf builds, app id ending in `.dev`, signed with the debug key) is for development on the owner's own devices and is never attached to a release.
+
 The release notes write themselves from the commit subjects since the previous tag (`.github/scripts/release-notes.sh`): `feat` commits under New, `fix` under Fixed, `perf` under Faster, each with its scope. Other types are left out, so a subject is worth writing for the person who reads the release.
 
 ## The build machine, set up once

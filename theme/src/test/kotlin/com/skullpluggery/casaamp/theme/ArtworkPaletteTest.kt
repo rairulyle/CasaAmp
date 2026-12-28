@@ -177,6 +177,43 @@ class ArtworkPaletteTest {
         )
     }
 
+    /* Exact values, so that an update of the color library cannot shift the app's colors unseen. */
+    @Test
+    fun palettesKeepTheirExactColors() {
+        val seeds = listOf(0xFFD32F2F, 0xFF2E7D32, 0xFF1565C0, 0xFFF9A825, 0xFF6A1B9A, 0xFFF8C8DC, 0xFF112233, 0xFF808080).map { it.toInt() }
+        assertEquals(
+            """
+            0xffd32f2f: ff1a1110 ff2d1b19 ff3d2321 fff1dedc ffd8c2bf ffbba6a4 ffffb3ac ffffb3ac ff534342 40f1dedc ffffb4ab 8c000000
+            0xff2e7d32: ff10140f ff182216 ff1f2e1d ffe0e4db ffc2c9bd ffa7ada2 ffa1d39a ffa1d39a ff424940 40e0e4db ffffb4ab 8c000000
+            0xff1565c0: ff111318 ff1a202b ff212a3a ffe2e2e9 ffc4c6cf ffa8abb4 ffa9c7ff ffa9c7ff ff44474e 40e2e2e9 ffffb4ab 8c000000
+            0xfff9a825: ff18120b ff291d0e ff372711 ffede0d4 ffd3c4b4 ffb7a99a fff6bc70 fff6bc70 ff4f4539 40ede0d4 ffffb4ab 8c000000
+            0xff6a1b9a: ff161217 ff251d29 ff312638 ffe9e0e7 ffcdc3ce ffb2a8b2 ffe0b8f6 ffe0b8f6 ff4b454d 40e9e0e7 ffffb4ab 8c000000
+            0xfff8c8dc: ff191114 ff2b1b22 ff3a232e ffeedfe3 ffd4c2c8 ffb8a7ad fffdb0d4 fffdb0d4 ff504348 40eedfe3 ffffb4ab 8c000000
+            0xff112233: ff101418 ff18202a ff1e2b39 ffe0e2e8 ffc2c7cf ffa7abb3 ff9ecafc ff9ecafc ff42474e 40e0e2e8 ffffb4ab 8c000000
+            0xff808080: ff131313 ff1f1f1f ff2a2a2a ffe2e2e2 ffc6c6c6 ffababab ffffffff ffffffff ff474747 40e2e2e2 ffffb4ab 8c000000
+            """.trimIndent(),
+            seeds.joinToString("\n") { "${hex(it)}: ${roles(artworkPalette(it))}" },
+        )
+    }
+
+    @Test
+    fun coversKeepTheirExactSeeds() {
+        assertEquals(
+            """
+            redAndBlack: 0xff7b0e12
+            orangeNavyChequer: 0xffea6f1d
+            mostlyBlueWithRedLogo: 0xff295bc7
+            pastelPink: 0xfff4bbd3
+            shadesOfRedAndGreen: 0xff6d0b0b
+            greyWithOrangeAccent: 0xffff6d00
+            blackWithABlueCast: 0xff060606
+            veryPalePastel: 0xffdcd2e4
+            offWhite: 0xffe8e8e8
+            """.trimIndent(),
+            SeedFixtures.all().joinToString("\n") { (name, pixels) -> "$name: ${hex(seedOf(pixels))}" },
+        )
+    }
+
     /* At Material's own chroma a fill looks grey, or tinted the opposite way, on the tinted backdrop. */
     @Test
     fun surfacesAndTheAccentCarryTheSeedsHue() {
@@ -242,6 +279,10 @@ class ArtworkPaletteTest {
     }
 
     private fun hueDistance(a: Double, b: Double) = abs(a - b).let { min(it, 360 - it) }
+
+    private fun roles(colors: ThemeColors) = with(colors) {
+        listOf(background, surface, surfaceFocused, text, textSecondary, textTertiary, accent, focus, outline, track, error, scrim)
+    }.joinToString(" ") { it.toUInt().toString(16) }
 
     private fun hex(argb: Int) = "0x" + argb.toUInt().toString(16)
 

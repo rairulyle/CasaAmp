@@ -22,7 +22,9 @@ import io.music_assistant.sendspin.api.VolumeControl
 import io.music_assistant.sendspin.api.WarningCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -150,7 +152,7 @@ class LocalSpeaker(
     private val sdkInt: Int,
     /* While another app has the sound and the group this device plays in goes on without it. */
     val silent: StateFlow<Boolean>,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     playerFactory: (config: StateFlow<LocalPlayerConfig?>, scope: CoroutineScope) -> SendspinPlayer,
 ) {
     private val config = MutableStateFlow<LocalPlayerConfig?>(null)
@@ -161,6 +163,7 @@ class LocalSpeaker(
     private val unlisted = MutableStateFlow(false)
     private var endpoint: Endpoint.WebSocket? = null
     private var pausedForFocus = false
+    private var focusPauseRetries: Job? = null
     private var restartPending = false
     @Volatile private var restartRequested = false
     private var lastDecision: String? = null
@@ -349,6 +352,7 @@ class LocalSpeaker(
             PlayerEvent.ServerRefreshNeeded -> attempt("refresh", refreshPlayers)
             is PlayerEvent.StreamStartedWhileHeld -> pauseFor("stream started while held")
             PlayerEvent.FocusRegained -> if (pausedForFocus) {
+                focusPauseRetries?.cancel()
                 pausedForFocus = false
                 log.i { "resuming this TV: focus regained" }
                 attempt("resume", resumeOwn)
@@ -359,7 +363,7 @@ class LocalSpeaker(
                 when (event.cause) {
                     StopCause.FocusLost -> {
                         pausedForFocus = true
-                        pauseFor("focus loss")
+                        pauseForFocus()
                     }
                     StopCause.Starved -> pauseUnlessSilent("starved", StopReason.Starved)
                     StopCause.SinkFailed -> pauseUnlessSilent("sink failed", StopReason.SinkFailed)
@@ -370,7 +374,10 @@ class LocalSpeaker(
                 probe.clear()
                 if (silent.value) log.i { "decoder failed while silent" } else recoverFromDecoderFailure()
             }
-            is PlayerEvent.PlaybackStarted -> pausedForFocus = false
+            is PlayerEvent.PlaybackStarted -> {
+                focusPauseRetries?.cancel()
+                pausedForFocus = false
+            }
         }
     }
 
@@ -410,10 +417,23 @@ class LocalSpeaker(
         if (silent.value) log.i { "not pausing the group: $rule while silent" } else pauseFor(rule, reason)
     }
 
-    private suspend fun pauseFor(rule: String, reason: StopReason? = null) {
+    private suspend fun pauseFor(rule: String, reason: StopReason? = null): Boolean {
         log.i { "pausing this TV: $rule" }
         val paused = pause()
         reason?.let { say(if (paused) it.paused else it.notPaused) }
+        return paused
+    }
+
+    /* Retried beside the player events, since the focus coming back or a new stream ends the need for it. */
+    private suspend fun pauseForFocus() {
+        focusPauseRetries?.cancel()
+        if (pauseFor("focus loss")) return
+        focusPauseRetries = scope.launch {
+            repeat(PAUSE_TRIES - 1) {
+                delay(PAUSE_RETRY_MS)
+                if (ownState.value?.playing == false || pauseFor("focus loss, again")) return@launch
+            }
+        }
     }
 
     /* Later player events wait for this, so it gives up well before the call itself would. */

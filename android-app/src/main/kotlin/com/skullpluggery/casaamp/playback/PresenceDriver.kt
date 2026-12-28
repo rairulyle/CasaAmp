@@ -22,8 +22,8 @@ import kotlinx.coroutines.launch
 private const val PROMOTION_WAIT_MS = 2_000L
 
 /* A pause can fail while the control connection is away, and the music would go on unprotected. */
-private const val PAUSE_RETRY_MS = 5_000L
-private const val PAUSE_TRIES = 12
+internal const val PAUSE_RETRY_MS = 5_000L
+internal const val PAUSE_TRIES = 12
 
 private val log = playbackLog("Presence")
 

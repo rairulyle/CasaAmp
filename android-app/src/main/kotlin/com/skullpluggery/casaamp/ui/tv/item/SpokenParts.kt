@@ -100,7 +100,7 @@ internal fun Description(text: String, onOpened: suspend () -> Unit, modifier: M
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(container = Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.card),
-        scale = CasaFocus.wideScale,
+        scale = CasaFocus.still,
         modifier = modifier.offset(x = -textInset).widthIn(max = descriptionMaxWidth).focusProperties { canFocus = opens },
     ) {
         Text(

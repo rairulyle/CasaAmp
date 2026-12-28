@@ -142,21 +142,7 @@ internal fun Modifier.tappable(interactions: MutableInteractionSource, enabled: 
     return pointerInput(interactions, onHold != null) {
         detectTapGestures(
             onPress = { at ->
-                val press = PressInteraction.Press(at)
-                coroutineScope {
-                    val showing = launch {
-                        delay(pressShownAfter)
-                        interactions.emit(press)
-                    }
-                    val released = tryAwaitRelease()
-                    if (!showing.isCompleted) {
-                        showing.cancel()
-                        if (!released) return@coroutineScope
-                        interactions.emit(press)
-                        delay(pressShownFor)
-                    }
-                    interactions.emit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
-                }
+                showPress(interactions, PressInteraction.Press(at)) { tryAwaitRelease() }
             },
             onLongPress = if (onHold == null) {
                 null
@@ -168,6 +154,27 @@ internal fun Modifier.tappable(interactions: MutableInteractionSource, enabled: 
             },
             onTap = { tap() },
         )
+    }
+}
+
+/* What lights up goes out again even when the press is cut short: the control was disabled, or its gestures began anew. */
+internal suspend fun showPress(interactions: MutableInteractionSource, press: PressInteraction.Press, awaitRelease: suspend () -> Boolean) = coroutineScope {
+    var shown = false
+    var released = false
+    val show = { shown = interactions.tryEmit(press) }
+    try {
+        val showing = launch {
+            delay(pressShownAfter)
+            show()
+        }
+        released = awaitRelease()
+        showing.cancel()
+        if (released && !shown) {
+            show()
+            delay(pressShownFor)
+        }
+    } finally {
+        if (shown) interactions.tryEmit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
     }
 }
 

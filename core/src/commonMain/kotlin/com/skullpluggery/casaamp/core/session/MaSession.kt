@@ -117,7 +117,7 @@ sealed interface SignInResult {
     data class Failed(val error: SignInError) : SignInResult
 }
 
-enum class ChangeAddressError { INVALID_ADDRESS, UNREACHABLE, SERVER_TOO_OLD, DIFFERENT_SERVER, NOT_ACCEPTED, NOT_SIGNED_IN, BUSY }
+enum class ChangeAddressError { INVALID_ADDRESS, UNREACHABLE, SERVER_TOO_OLD, NOT_ENCRYPTED, DIFFERENT_SERVER, NOT_ACCEPTED, NOT_SIGNED_IN, BUSY }
 
 sealed interface ChangeAddressResult {
     data object Success : ChangeAddressResult
@@ -453,6 +453,7 @@ class MaSession(
         val session = lock.withLock { current.value } ?: return failed(ChangeAddressError.NOT_SIGNED_IN)
         val address = ServerAddress.parse(input) ?: return failed(ChangeAddressError.INVALID_ADDRESS)
         if (address.baseUrl == session.baseUrl) return ChangeAddressResult.Success
+        if (ServerAddress.parse(session.baseUrl)?.mayMoveTo(address) != true) return failed(ChangeAddressError.NOT_ENCRYPTED)
         return switchTo(address, session)
     }
 

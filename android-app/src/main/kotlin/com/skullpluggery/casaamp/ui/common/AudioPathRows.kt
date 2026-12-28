@@ -21,6 +21,7 @@ import com.skullpluggery.casaamp.core.model.DspDetails
 import com.skullpluggery.casaamp.core.model.DspState
 import com.skullpluggery.casaamp.core.model.Normalization
 import com.skullpluggery.casaamp.core.model.NormalizationMode
+import com.skullpluggery.casaamp.core.model.detailsLine
 import java.util.Locale
 
 private const val ARROW = " \u2192 "
@@ -205,6 +206,10 @@ private fun outputRows(output: OutputFormat, path: AudioPath, s: Strings): List<
         depthAndRate(device?.maxBitDepth, device?.maxSampleRate, s)?.let { R.string.audio_fact_supports to it },
     ).map { (label, value) -> PathFactRow.Words(s.get(label), value) }
 }
+
+/* Without the device's own name, which people choose: a diagnostics report shows this line. */
+internal fun outputLine(output: OutputFormat, s: Strings): String =
+    detailsLine(output.device?.route?.let { s.get(routeText(it)) }, depthAndRate(output.bitDepth, output.sampleRate, s))
 
 private fun depthAndRate(bitDepth: Int?, sampleRate: Int?, s: Strings): String? =
     listOfNotNull(sampleRate?.let { s.get(R.string.audio_khz, kiloHertz(it)) }, bitDepth?.let { s.get(R.string.audio_bits, it) })

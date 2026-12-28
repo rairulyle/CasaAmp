@@ -23,6 +23,7 @@ import io.music_assistant.sendspin.api.WarningCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -166,6 +167,7 @@ class LocalSpeaker(
     private var endpoint: Endpoint.WebSocket? = null
     private var pausedForFocus = false
     private var focusPauseRetries: Job? = null
+    private var resuming: Job? = null
     private var restartPending = false
     @Volatile private var restartRequested = false
     private var lastDecision: String? = null
@@ -360,7 +362,7 @@ class LocalSpeaker(
                 focusPauseRetries?.cancel()
                 pausedForFocus = false
                 log.i { "resuming this TV: focus regained" }
-                attempt("resume", resumeOwn)
+                resume()
             }
             is PlayerEvent.PlaybackStopped -> {
                 // A seek or skip stops with Cleared and the decoder is only reset, never configured again.
@@ -402,6 +404,7 @@ class LocalSpeaker(
     }
 
     private suspend fun restart() {
+        resuming?.cancelAndJoin()
         val before = ownState.value
         log.i { "restarting this TV's stream: decoder failed" }
         if (!pause()) return say(StopReason.DecoderFailed.notPaused)
@@ -410,7 +413,12 @@ class LocalSpeaker(
             log.i { "not resuming this TV: its playback changed during the restart" }
             return
         }
-        if (!attempt("resume", resumeOwn)) say(StopReason.DecoderFailed.paused)
+        resume(onFailure = { say(StopReason.DecoderFailed.paused) })
+    }
+
+    /* The server can take over a minute to answer, so this waits beside the player events, until one of them stops the music again. */
+    private fun resume(onFailure: () -> Unit = {}) {
+        resuming = scope.launch { if (!attempt("resume", resumeOwn)) onFailure() }
     }
 
     private fun say(@StringRes message: Int) {
@@ -424,6 +432,7 @@ class LocalSpeaker(
 
     private suspend fun dropOut(rule: String, reason: StopReason? = null) {
         log.i { "stopping this device: $rule" }
+        resuming?.cancelAndJoin()
         val paused = replied("stop", stopOwn)
         reason?.let { say(if (paused) it.paused else it.notPaused) }
     }
@@ -436,6 +445,7 @@ class LocalSpeaker(
     /* Retried beside the player events, since the focus coming back or a new stream ends the need for it. */
     private suspend fun pauseForFocus() {
         focusPauseRetries?.cancel()
+        resuming?.cancelAndJoin()
         if (pauseFor("focus loss")) return
         focusPauseRetries = scope.launch {
             repeat(PAUSE_TRIES - 1) {

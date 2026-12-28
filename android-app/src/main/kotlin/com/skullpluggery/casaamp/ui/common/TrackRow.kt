@@ -24,7 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.core.library.isSameItemAs
+import com.skullpluggery.casaamp.core.library.matches
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -40,7 +40,7 @@ val LocalPlayingItem = compositionLocalOf<MediaItem?> { null }
 
 @Composable
 @ReadOnlyComposable
-internal fun isPlayingItem(item: MediaItem): Boolean = LocalPlayingItem.current?.let { item.isSameItemAs(it) || it.isSameItemAs(item) } == true
+internal fun isPlayingItem(item: MediaItem): Boolean = LocalPlayingItem.current?.matches(item) == true
 
 @Composable
 fun TrackRow(

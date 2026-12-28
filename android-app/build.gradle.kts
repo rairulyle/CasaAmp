@@ -19,7 +19,10 @@ android {
     }
 
     buildTypes {
+        /* Debug and perf builds are their own app, "CasaAmp Dev", so they install beside a release that is signed
+           with another key. */
         debug {
+            applicationIdSuffix = ".dev"
             buildConfigField("boolean", "APP_LOGS", "true")
         }
         release {
@@ -28,10 +31,11 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             buildConfigField("boolean", "APP_LOGS", "false")
         }
-        /* The release build for measuring on a real TV, installed over the owner's own copy so it keeps his
-           sign-in: the debug key, the app's logs and the debug switches (adb shell only). */
+        /* The release build for measuring on a real TV: the debug key, the app's logs and the debug switches
+           (adb shell only). */
         create("perf") {
             initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
             buildConfigField("boolean", "APP_LOGS", "true")
@@ -42,6 +46,7 @@ android {
         getByName("perf") {
             kotlin.directories += "src/debug/kotlin"
             manifest.srcFile("src/debug/AndroidManifest.xml")
+            res.srcDir("src/debug/res")
         }
     }
 

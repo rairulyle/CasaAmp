@@ -38,6 +38,7 @@ internal fun playingFromOf(queue: PlayerQueue): PlayingFrom? {
 private fun MediaItem.names(source: MediaItem): Boolean = when (source.mediaType) {
     MediaType.ALBUM -> listOfNotNull(album)
     MediaType.ARTIST -> artists
+    MediaType.PODCAST -> listOfNotNull(podcast)
     else -> emptyList()
 }.any { it.matches(source) || albumNameKey(it.name) == albumNameKey(source.name) }
 

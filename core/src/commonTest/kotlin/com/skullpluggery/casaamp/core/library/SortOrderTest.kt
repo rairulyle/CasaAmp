@@ -77,6 +77,8 @@ class SortOrderTest {
             LibraryKind.TRACKS to listOf("sort_name", "timestamp_added_desc", "play_count_desc", "last_played_desc", "track_artist_name", "random"),
             LibraryKind.RADIO to listOf("sort_name", "timestamp_added_desc", "last_played_desc", "random"),
             LibraryKind.GENRES to listOf("sort_name", "sort_name_desc", "random"),
+            LibraryKind.AUDIOBOOKS to listOf("sort_name", "timestamp_added_desc", "play_count_desc", "last_played_desc", "random"),
+            LibraryKind.PODCASTS to listOf("sort_name", "timestamp_added_desc", "play_count_desc", "last_played_desc", "random"),
         )
         assertEquals(expected, LibraryKind.entries.associateWith { kind -> kind.sorts.options.map(kind::orderBy) })
     }

@@ -86,6 +86,8 @@ class LibraryViewModelTest {
     private var lastTab = LibraryKind.ARTISTS
     private val offered = mutableMapOf<LibraryKind, List<SourceOption>>()
     private var storedSource: String? = null
+    private val always = LibraryKind.entries - LibraryKind.AUDIOBOOKS - LibraryKind.PODCASTS
+    private var findKinds: () -> List<LibraryKind> = { always }
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -96,6 +98,7 @@ class LibraryViewModelTest {
     private fun TestScope.viewModel() = LibraryViewModel(
         fetch = library::library,
         letterIndex = library::letterIndex,
+        findKinds = { findKinds() },
         findSources = { kind -> offered[kind].orEmpty() },
         storedSource = storedSource,
         storeSource = { storedSource = it },
@@ -105,6 +108,33 @@ class LibraryViewModelTest {
         storeKind = { lastTab = it },
         sessionState = session,
     ).also { runCurrent() }
+
+    @Test
+    fun audiobooksShowOnlyOnceTheLibraryIsKnownToHaveOne() = runTest(dispatcher) {
+        assertEquals(always, viewModel().tab.value.kinds)
+        findKinds = { always + LibraryKind.AUDIOBOOKS }
+        assertEquals(always + LibraryKind.AUDIOBOOKS, viewModel().tab.value.kinds)
+    }
+
+    @Test
+    fun aTabWhoseLastItemIsGoneGivesWayToTheFirst() = runTest(dispatcher) {
+        lastTab = LibraryKind.PODCASTS
+        assertEquals(LibraryKind.ARTISTS, viewModel().tab.value.kind)
+        assertEquals(LibraryKind.ARTISTS, lastTab)
+    }
+
+    @Test
+    fun aTabStaysWhileTheServerDoesNotSayAndIsAskedAboutOnTheNextConnection() = runTest(dispatcher) {
+        lastTab = LibraryKind.PODCASTS
+        findKinds = { throw MaException(1, null) }
+        val viewModel = viewModel()
+        assertEquals(LibraryKind.PODCASTS, viewModel.tab.value.kind)
+        assertEquals(always + LibraryKind.PODCASTS, viewModel.tab.value.kinds)
+        findKinds = { LibraryKind.entries }
+        session.value = ready(2)
+        runCurrent()
+        assertEquals(LibraryKind.entries, viewModel.tab.value.kinds)
+    }
 
     @Test
     fun eachKindHasItsOwnList() = runTest(dispatcher) {

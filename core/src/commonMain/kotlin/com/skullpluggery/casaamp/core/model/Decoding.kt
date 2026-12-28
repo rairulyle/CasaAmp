@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.api.maJson
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -11,6 +12,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.serializer
 import kotlin.concurrent.Volatile
 
@@ -53,4 +57,17 @@ internal object CreditedArtists : KSerializer<List<MediaItem>> {
         readEach((decoder as JsonDecoder).decodeJsonElement(), MediaItem.serializer()).map { it.getOrDefault(MediaItem(itemId = "")) }
 
     override fun serialize(encoder: Encoder, value: List<MediaItem>) = encoder.encodeSerializableValue(strict, value)
+}
+
+/* The authors and narrators of a book, each an artist of the library or only a name. */
+internal object CreditedNames : KSerializer<List<String>> {
+    private val strict = ListSerializer(String.serializer())
+    override val descriptor: SerialDescriptor = strict.descriptor
+
+    override fun deserialize(decoder: Decoder): List<String> =
+        ((decoder as JsonDecoder).decodeJsonElement() as? JsonArray).orEmpty()
+            .mapNotNull { ((it as? JsonObject)?.get("name") ?: it) as? JsonPrimitive }
+            .mapNotNull { it.contentOrNull?.takeIf(String::isNotBlank) }
+
+    override fun serialize(encoder: Encoder, value: List<String>) = encoder.encodeSerializableValue(strict, value)
 }

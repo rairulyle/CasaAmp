@@ -50,6 +50,8 @@ enum class SortSection(val key: String, vararg orders: SortOrder) {
         SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED, SortOrder.RANDOM,
     ),
     LIBRARY_RADIO("library.radio", SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.RECENTLY_PLAYED, SortOrder.RANDOM),
+    LIBRARY_AUDIOBOOKS("library.audiobooks", *listenedOrders),
+    LIBRARY_PODCASTS("library.podcasts", *listenedOrders),
     LIBRARY_GENRES("library.genres", SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A, SortOrder.RANDOM),
     ARTIST_POPULAR("artist.popular", SortOrder.MOST_POPULAR, SortOrder.NEWEST_FIRST, SortOrder.NAME_A_TO_Z),
     ARTIST_TRACKS("artist.tracks", SortOrder.NEWEST_FIRST, SortOrder.NAME_A_TO_Z),
@@ -65,6 +67,10 @@ enum class SortSection(val key: String, vararg orders: SortOrder) {
     /* 2.10 takes no seed and has no second page of a random list. */
     fun optionsOn(server: ServerInfo?): List<SortOrder> = if (server?.isAtLeast(VERSION_2_11) == true) options else options - SortOrder.RANDOM
 }
+
+private val listenedOrders = arrayOf(
+    SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED, SortOrder.RANDOM,
+)
 
 private val releaseOrders = arrayOf(
     SortOrder.NEWEST_FIRST, SortOrder.OLDEST_FIRST, SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A, SortOrder.MOST_POPULAR,

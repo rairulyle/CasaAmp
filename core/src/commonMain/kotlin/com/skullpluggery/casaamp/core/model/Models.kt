@@ -30,9 +30,15 @@ enum class MediaType {
     @SerialName("playlist") PLAYLIST,
     @SerialName("radio") RADIO,
     @SerialName("genre") GENRE,
+    @SerialName("audiobook") AUDIOBOOK,
+    @SerialName("podcast") PODCAST,
+    @SerialName("podcast_episode") PODCAST_EPISODE,
     @SerialName("folder") FOLDER,
     @SerialName("unknown") UNKNOWN,
 }
+
+/* Listened to from where it was left, and skipped through by more than music. */
+val MediaType.isSpoken: Boolean get() = this == MediaType.AUDIOBOOK || this == MediaType.PODCAST || this == MediaType.PODCAST_EPISODE
 
 enum class PlayOption(val wire: String) { PLAY("play"), REPLACE("replace"), NEXT("next"), ADD("add") }
 
@@ -67,6 +73,10 @@ data class ProviderMapping(
 
 data class StreamQualityInfo(val codec: String, val sampleRate: Int, val bitDepth: Int)
 
+/* `position` is its number, by which the server starts a book at it; `start` is in seconds. */
+@Serializable
+data class Chapter(val position: Int = 0, val name: String = "", val start: Double = 0.0)
+
 @Serializable
 data class Metadata(
     @Serializable(with = LenientList::class) val images: List<MediaImage> = emptyList(),
@@ -74,6 +84,7 @@ data class Metadata(
     val lyrics: String? = null,
     @SerialName("lrc_lyrics") val lrcLyrics: String? = null,
     val description: String? = null,
+    @Serializable(with = LenientList::class) val chapters: List<Chapter> = emptyList(),
 )
 
 /* Who may change a playlist of Music Assistant's own, from 2.11. */
@@ -108,14 +119,34 @@ data class MediaItem(
     val access: PlaylistAccess? = null,
     @Serializable(with = LenientList::class)
     @SerialName("provider_mappings") val providerMappings: List<ProviderMapping> = emptyList(),
+    @Serializable(with = CreditedNames::class) val authors: List<String> = emptyList(),
+    @Serializable(with = CreditedNames::class) val narrators: List<String> = emptyList(),
+    val publisher: String? = null,
+    val podcast: MediaItem? = null,
+    /* Of an episode: the higher, the newer. */
+    val position: Int? = null,
+    @SerialName("fully_played") val fullyPlayed: Boolean? = null,
+    @SerialName("resume_position_ms") val resumePositionMs: Int? = null,
 ) {
     val art: MediaImage?
         get() = image
             ?: metadata?.images?.firstOrNull { it.type == "thumb" }
             ?: metadata?.images?.firstOrNull()
             ?: album?.art
+            ?: podcast?.art
 
     val artistNames: String get() = artists.map { it.name }.filter { it.isNotEmpty() }.joinToString(", ")
+
+    /* Whom or what it is by. */
+    val byline: String
+        get() = when (mediaType) {
+            MediaType.AUDIOBOOK -> authors.joinToString(", ")
+            MediaType.PODCAST -> publisher.orEmpty()
+            MediaType.PODCAST_EPISODE -> podcast?.name.orEmpty()
+            else -> artistNames
+        }
+
+    val chapters: List<Chapter> get() = metadata?.chapters.orEmpty().sortedBy { it.start }
 }
 
 @Serializable
@@ -142,7 +173,7 @@ data class QueueItem(
     val title: String get() = mediaItem?.name?.takeIf { it.isNotEmpty() } ?: name
 
     val subtitle: String
-        get() = detailsLine(mediaItem?.artistNames, mediaItem?.album?.name)
+        get() = detailsLine(mediaItem?.byline, mediaItem?.album?.name)
 
     val art: MediaImage? get() = image ?: mediaItem?.art
 }

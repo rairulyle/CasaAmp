@@ -60,6 +60,17 @@ class ItemActionListTest {
         assertEquals(shared + R.string.action_like, labels(item(MediaType.PLAYLIST)))
     }
 
+    @Test fun whatIsSpokenIsNeverShuffledAndOnlyAnEpisodeLeadsToItsPodcast() {
+        val queues = listOf(R.string.action_play_next, R.string.action_add_to_queue)
+        assertEquals(queues + R.string.action_like, labels(item(MediaType.AUDIOBOOK)))
+        assertEquals(queues + R.string.action_like, labels(item(MediaType.PODCAST)))
+        val podcast = item(MediaType.PODCAST)
+        val episode = item(MediaType.PODCAST_EPISODE).copy(podcast = podcast)
+        assertEquals(queues + R.string.action_go_to_podcast, labels(episode))
+        val onItsPage = MediaActions({}, {}, {}, {}, {}, {}, {}, {}, actions.playlists, page = podcast)
+        assertEquals(queues, labels(episode, actions = onItsPage))
+    }
+
     @Test fun aStationCanOnlyBeLiked() = assertEquals(listOf(R.string.action_like), labels(item(MediaType.RADIO)))
 
     @Test fun aCardOffersADislikeWhereTheServerKeepsThem() {

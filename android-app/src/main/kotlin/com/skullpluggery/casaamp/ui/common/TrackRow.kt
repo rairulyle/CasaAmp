@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.library.isSameItemAs
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -99,8 +98,6 @@ fun TrackRow(
 
 @Composable
 private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, secondLine: String, focused: Boolean) {
-    val providers = LocalProviderNames.current
-    val quality = remember(track, providers) { listedQualityOf(track, providers) }
     val playing = isPlayingItem(track)
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
@@ -115,7 +112,7 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
             Artwork(url = artUrl, modifier = Modifier.size(leadSize), shape = CasaTheme.shapes.thumb)
         }
         RowText(
-            line = quality,
+            line = qualityUnderFocus(track, focused),
             focused = focused,
             title = track.name,
             details = secondLine,

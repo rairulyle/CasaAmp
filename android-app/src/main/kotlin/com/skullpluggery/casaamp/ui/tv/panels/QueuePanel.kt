@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.model.AudioFormat
@@ -73,7 +72,6 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
-import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlayingFromLine
@@ -87,6 +85,7 @@ import com.skullpluggery.casaamp.ui.common.TextLinkRoom
 import com.skullpluggery.casaamp.ui.common.formatTime
 import com.skullpluggery.casaamp.ui.common.pageActions
 import com.skullpluggery.casaamp.ui.common.previewSourceInstances
+import com.skullpluggery.casaamp.ui.common.qualityUnderFocus
 import com.skullpluggery.casaamp.ui.common.rememberConfirming
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -441,8 +440,6 @@ private fun QueueRow(
 
 @Composable
 private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placement, focused: Boolean) {
-    val providers = LocalProviderNames.current
-    val quality = remember(item, providers) { item.mediaItem?.let { listedQualityOf(it, providers) } }
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
@@ -450,7 +447,7 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
     ) {
         Artwork(url = artUrl, modifier = Modifier.size(artSize), shape = CasaTheme.shapes.thumb)
         RowText(
-            line = quality,
+            line = qualityUnderFocus(item.mediaItem, focused),
             focused = focused,
             title = item.title,
             details = item.subtitle,

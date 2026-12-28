@@ -12,8 +12,8 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.audio.PathFixes
-import com.skullpluggery.casaamp.core.library.AlbumQualities
 import com.skullpluggery.casaamp.core.library.HomeRow
+import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.PlayingLikes
@@ -143,7 +143,7 @@ val appModule = module {
     single { SearchRequests() }
     single { StatisticsRepository(get(), get(), timeZone = ::zoneName) }
     single { ProvidersRepository(get(), get(), get()) }
-    single { AlbumQualities(get(), get(), get<ProvidersRepository>().names) }
+    single { ItemQualities(get(), get(), get<ProvidersRepository>().names) }
     single { LyricsRepository(get(), baseUrl = { get<MaSession>().state.value.baseUrl }) }
     single { Preferences(SharedPreferencesSettings(androidContext().getSharedPreferences("preferences", Context.MODE_PRIVATE))) }
     single {

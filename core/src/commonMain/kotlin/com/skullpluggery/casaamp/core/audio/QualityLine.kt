@@ -86,6 +86,11 @@ fun albumQualityOf(album: MediaItem, tracks: List<MediaItem>, providers: Provide
     return listOfNotNull(fromTracks, listed).maxWithOrNull(lowestQualityFirst)
 }
 
+/* The best of a track's own mappings and those of its library item, if it has one. */
+fun trackQualityOf(track: MediaItem, inLibrary: MediaItem?, providers: ProviderNames): QualityLine? =
+    listedQualityOf(track.copy(providerMappings = inLibrary?.providerMappings.orEmpty() + track.providerMappings), providers)
+        ?: listedQualityOf(track, providers)
+
 private fun linePartsOf(format: AudioFormat): FormatParts? =
     partsOf(format)?.let { if (it.lossless) it else it.copy(sampleRate = null) }
 

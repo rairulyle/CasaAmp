@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,7 +20,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.audio.QualityLine
-import com.skullpluggery.casaamp.core.library.AlbumQualities
+import com.skullpluggery.casaamp.core.audio.listedQualityOf
+import com.skullpluggery.casaamp.core.library.ItemQualities
+import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -28,7 +33,20 @@ import com.skullpluggery.casaamp.theme.QualityIcon
 /* The server's provider names, read once per connection, for the quality shown in lists and the hero. */
 val LocalProviderNames = compositionLocalOf { ProviderNames.NONE }
 
-val LocalAlbumQualities = staticCompositionLocalOf<AlbumQualities?> { null }
+val LocalItemQualities = staticCompositionLocalOf<ItemQualities?> { null }
+
+/* What the item lists, and under focus the better quality found for it, once it is. */
+@Composable
+fun qualityUnderFocus(item: MediaItem?, focused: Boolean): QualityLine? {
+    val providers = LocalProviderNames.current
+    val qualities = LocalItemQualities.current
+    val listed = remember(item, providers) { item?.let { listedQualityOf(it, providers) } }
+    val found by produceState<QualityLine?>(null, qualities, item, focused) {
+        value = null
+        if (focused && item != null) value = qualities?.of(item)
+    }
+    return found ?: listed
+}
 
 @Composable
 fun QualityMark(

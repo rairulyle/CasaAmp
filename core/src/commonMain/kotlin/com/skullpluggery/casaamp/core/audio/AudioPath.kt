@@ -117,6 +117,11 @@ sealed interface NotBitPerfectReason {
         override val cap get() = PathVerdict.GOOD
     }
 
+    /* Bluetooth encodes the audio once more and does not say how, so it costs what a lossy delivery of unknown quality does. */
+    data object Bluetooth : NotBitPerfectReason {
+        override val cap get() = PathVerdict.FAIR
+    }
+
     data object Normalisation : NotBitPerfectReason {
         override val cap get() = PathVerdict.EXCELLENT
     }
@@ -167,7 +172,8 @@ val NotBitPerfectReason.place: PathPlace
         NotBitPerfectReason.VoiceOver, NotBitPerfectReason.ServerUnconfirmed,
         -> PathPlace.SERVER
         is NotBitPerfectReason.OutputResampled, is NotBitPerfectReason.OutputReducedDepth, is NotBitPerfectReason.InAppVolume,
-        NotBitPerfectReason.Muted, NotBitPerfectReason.OutputNotDetected, NotBitPerfectReason.OutputDepthUnreported,
+        NotBitPerfectReason.Bluetooth, NotBitPerfectReason.Muted, NotBitPerfectReason.OutputNotDetected,
+        NotBitPerfectReason.OutputDepthUnreported,
         -> PathPlace.DEVICE
     }
 
@@ -348,6 +354,7 @@ private fun <T> change(from: Int?, to: Int?, reason: (Int, Int) -> T): T? = if (
 private fun LocalStage.reasonsOf(stage: PathStage.Output?): List<NotBitPerfectReason> = listOfNotNull(
     change(stage?.reachingRate, output?.sampleRate, NotBitPerfectReason::OutputResampled).takeIf { stage?.resampled == true },
     change(stage?.carriedDepth, output?.bitDepth, NotBitPerfectReason::OutputReducedDepth).takeIf { stage?.depthReduced == true },
+    NotBitPerfectReason.Bluetooth.takeIf { output?.device?.route == OutputRoute.BLUETOOTH },
     NotBitPerfectReason.InAppVolume(volumeLevel).takeIf { volumeLevel < FULL_VOLUME },
     NotBitPerfectReason.Muted.takeIf { muted },
     NotBitPerfectReason.OutputNotDetected.takeIf { output == null },

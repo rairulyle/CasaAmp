@@ -280,6 +280,22 @@ class AudioPathTest {
         assertNull(path(stream(FLAC_24_96, DSD_64, AudioQuality.HI_RES)).stages.filterIsInstance<PathStage.Delivery>().single().depthReducedFrom)
     }
 
+    @Test fun bluetoothIsALossyLastStepOnlyWhereThisDeviceUsesIt() {
+        fun via(route: OutputRoute?, volume: Int = 100) = local(OutputFormat(44100, 16, true, OutputDevice("Headphones", route, null, null)), volume)
+        val bluetooth = via(OutputRoute.BLUETOOTH)
+        assertVerdict(PathVerdict.FAIR, path(stream(), bluetooth), Reason.Bluetooth)
+        assertEquals(listOf(PathPlace.DEVICE), path(stream(), bluetooth).limitedAt)
+        assertVerdict(PathVerdict.FAIR, path(stream(), via(OutputRoute.BLUETOOTH, volume = 80)), Reason.Bluetooth, Reason.InAppVolume(80))
+        (OutputRoute.entries - OutputRoute.BLUETOOTH + null).forEach { assertVerdict(PathVerdict.BIT_PERFECT, path(stream(), via(it))) }
+        val mp3 = AudioFormat("mp3", 44100, 16, bitRate = 320)
+        assertVerdict(
+            PathVerdict.FAIR,
+            path(stream(mp3, FLAC_16_44, AudioQuality.STANDARD, bitPerfect = false), bluetooth),
+            Reason.LossySource(320, PathVerdict.FAIR),
+            Reason.Bluetooth,
+        )
+    }
+
     @Test fun lossyAudioIsFairAndALowBitRateSourceIsPoor() {
         val mp3 = { rate: Int, quality: AudioQuality -> path(stream(AudioFormat("mp3", 44100, 16, bitRate = rate), FLAC_16_44, quality, bitPerfect = false)) }
         assertVerdict(PathVerdict.FAIR, mp3(320, AudioQuality.STANDARD), Reason.LossySource(320, PathVerdict.FAIR))

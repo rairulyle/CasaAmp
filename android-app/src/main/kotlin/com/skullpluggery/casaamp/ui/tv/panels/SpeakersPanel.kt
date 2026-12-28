@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.panels
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -31,6 +33,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.IndeterminateCheckBox
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SpeakerGroup
@@ -62,6 +66,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -95,6 +100,7 @@ import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.ThisTvRow
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
+import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
@@ -106,6 +112,7 @@ private val speakerIconSize = 28.dp
 private val controlSize = 40.dp
 private val controlIconSize = 20.dp
 private val pillIconSize = 18.dp
+private val touchIconSize = 24.dp
 private val levelTrackHeight = 4.dp
 private val levelTrackHeightDragged = 12.dp
 
@@ -121,7 +128,11 @@ class SpeakerActions(
     val toggleGroup: (leaderId: String, choice: GroupChoice) -> Unit,
     val moveQueueTo: (String) -> Unit,
     val retryThisTv: () -> Unit,
+    val playPause: (String) -> Unit,
 )
+
+/* In a compact window the name needs the room that the level takes beside a button. */
+internal fun showsLevelInRow(layout: WindowLayout, button: Boolean): Boolean = !(layout.compact && button)
 
 @Composable
 fun SpeakersPanel(
@@ -241,6 +252,8 @@ private fun SpeakerCard(
     val player = entry.player
     val id = player.playerId
     val volumeDownFocus = remember { FocusRequester() }
+    val buttonInRow = showsPointerControls()
+    val buttonInActions = entry.canPlayPause && !buttonInRow
 
     ExpandableRow(
         expanded = expanded,
@@ -263,24 +276,47 @@ private fun SpeakerCard(
                     onChange = { by -> actions.changeVolume(id, by) },
                     firstModifier = Modifier.focusRequester(volumeDownFocus).focusProperties { left = rowFocus },
                 )
-                if (entry.canReceiveQueue) {
-                    CasaPill(
-                        text = stringResource(R.string.speaker_move_here),
-                        onClick = {
-                            rowFocus.requestFocus()
-                            actions.moveQueueTo(id)
-                        },
-                        modifier = Modifier.leftOr(rowFocus),
-                        style = CasaType.caption,
-                        icon = Icons.AutoMirrored.Rounded.Input,
-                    )
+                if (buttonInActions || entry.canReceiveQueue) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+                        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+                    ) {
+                        if (buttonInActions) {
+                            SpeakerAction(playPauseLabel(entry), playPauseIcon(entry), rowFocus) { actions.playPause(id) }
+                        }
+                        if (entry.canReceiveQueue) {
+                            SpeakerAction(R.string.speaker_move_here, Icons.AutoMirrored.Rounded.Input, rowFocus) {
+                                rowFocus.requestFocus()
+                                actions.moveQueueTo(id)
+                            }
+                        }
+                    }
                 }
             }
         },
     ) { rowFocused ->
-        SpeakerRowContent(entry = entry, expanded = expanded, showChevron = rowFocused && player.available)
+        SpeakerRowContent(
+            entry = entry,
+            expanded = expanded,
+            showChevron = rowFocused && player.available,
+            onPlayPause = { actions.playPause(id) }.takeIf { entry.canPlayPause && buttonInRow },
+        )
     }
 }
+
+@StringRes
+private fun playPauseLabel(entry: SpeakerRow): Int = if (entry.isPlaying) R.string.action_pause else R.string.action_play
+
+private fun playPauseIcon(entry: SpeakerRow): ImageVector = if (entry.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow
+
+@Composable
+private fun SpeakerAction(@StringRes label: Int, icon: ImageVector, rowFocus: FocusRequester, onClick: () -> Unit) = CasaPill(
+    text = stringResource(label),
+    onClick = onClick,
+    modifier = Modifier.leftOr(rowFocus).heightIn(min = if (LocalWindowLayout.current.television) Dp.Unspecified else TouchTarget),
+    style = CasaType.caption,
+    icon = icon,
+)
 
 @Composable
 private fun GroupTitle(leaderName: String) {
@@ -435,7 +471,7 @@ private fun SpeakerTag(text: String, available: Boolean, modifier: Modifier = Mo
 }
 
 @Composable
-private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron: Boolean) {
+private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron: Boolean, onPlayPause: (() -> Unit)?) {
     val player = entry.player
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
@@ -452,7 +488,14 @@ private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, showChevron:
         )
         SpeakerLabels(name = player.name, status = speakerStatus(entry.status), available = player.available, isOwn = entry.isOwn, followerCount = entry.followerCount)
         Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
-            if (player.available && !expanded) CompactVolume(level = player.volumeLevel, muted = player.volumeMuted == true)
+            onPlayPause?.let { onClick ->
+                Box(modifier = Modifier.size(TouchTarget).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+                    Icon(imageVector = playPauseIcon(entry), contentDescription = stringResource(playPauseLabel(entry)), modifier = Modifier.size(touchIconSize))
+                }
+            }
+            if (player.available && !expanded && showsLevelInRow(LocalWindowLayout.current, button = onPlayPause != null)) {
+                CompactVolume(level = player.volumeLevel, muted = player.volumeMuted == true)
+            }
             Icon(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = if (entry.selected) stringResource(R.string.speaker_selected) else null,
@@ -670,7 +713,7 @@ private val previewSpeakers = listOf(
     ),
 )
 
-private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, { _, _ -> }, {}, {})
+private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, { _, _ -> }, {}, {}, {})
 
 @Composable
 private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null, group: SpeakerGroup? = null) {

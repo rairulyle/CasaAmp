@@ -437,6 +437,21 @@ class LibraryRepositoryTest {
         assertEquals(Contents.SOME, contents(podcast))
     }
 
+    @Test fun whatOneItemHoldsSaysNothingAboutAnotherKindWithTheSameId() = runTest {
+        reply("music/albums/album_tracks", "[${Fixtures.TRACK_WITHOUT_ALBUM}]")
+        reply("music/playlists/playlist_tracks", "[]")
+        reply("music/podcasts/podcast_episodes", "[]")
+        val repository = repository()
+        fun item(type: MediaType) = MediaItem("3", "library", mediaType = type)
+        suspend fun contents() = listOf(MediaType.ALBUM, MediaType.PLAYLIST, MediaType.PODCAST).map { repository.emptyItems.first().contentsOf(item(it)) }
+        repository.albumTracks("3", "library")
+        assertEquals(listOf(Contents.SOME, Contents.SOME, Contents.UNKNOWN), contents())
+        repository.playlistTracks("3", "library")
+        assertEquals(listOf(Contents.SOME, Contents.NONE, Contents.UNKNOWN), contents())
+        repository.checkEmpty(item(MediaType.PODCAST))
+        assertEquals(listOf(Contents.SOME, Contents.NONE, Contents.NONE), contents())
+    }
+
     @Test fun aFolderThatWasOpenedAndHeldNothingIsKnownToBeEmpty() = runTest {
         listOf(FakeMaServer.HELLO_2_10_16, FakeMaServer.HELLO_2_11_1).forEach { hello ->
             server.helloJson = hello

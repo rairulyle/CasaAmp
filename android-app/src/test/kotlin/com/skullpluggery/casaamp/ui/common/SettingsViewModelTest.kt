@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.MaSocket
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
@@ -124,6 +125,14 @@ class SettingsViewModelTest {
         assertEquals(true, viewModel().matchOutput.value)
         preferences.setMatchOutput(false)
         assertEquals(false, viewModel().matchOutput.value)
+    }
+
+    @Test
+    fun choosingAStreamFormatStoresIt() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.setStreamFormat(StreamFormat.SMALLER)
+        assertEquals(StreamFormat.SMALLER, viewModel.streamFormat.value)
+        assertEquals(StreamFormat.SMALLER, Preferences(settings).streamFormat.value)
     }
 
     @Test

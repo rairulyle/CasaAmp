@@ -7,6 +7,7 @@ import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 
 enum class Setting(@StringRes val label: Int, val icon: ImageVector) {
     OpenNowPlayingOnPlay(R.string.settings_open_now_playing_on_play, Icons.Rounded.OpenInFull),
@@ -44,6 +46,7 @@ enum class Setting(@StringRes val label: Int, val icon: ImageVector) {
     UseAsSpeaker(R.string.settings_use_as_speaker, Icons.Rounded.SpeakerGroup),
     SpeakerName(R.string.settings_speaker_name, Icons.Rounded.Speaker),
     SpeakerDelay(R.string.settings_speaker_delay, Icons.Rounded.MoreTime),
+    StreamFormat(R.string.settings_stream_format, Icons.Rounded.DataUsage),
     MatchOutput(R.string.settings_match_output, Icons.Rounded.GraphicEq),
     SignedInAs(R.string.settings_signed_in_as, Icons.Rounded.AccountCircle),
     SwitchAccount(R.string.settings_switch_account, Icons.Rounded.SwitchAccount),
@@ -93,7 +96,7 @@ enum class SettingsCategory(
         R.string.settings_category_this_device,
         Icons.Rounded.Tv,
         SettingGroup(R.string.settings_group_speaker, Setting.UseAsSpeaker, Setting.SpeakerName, Setting.SpeakerDelay),
-        SettingGroup(R.string.settings_group_audio, Setting.MatchOutput),
+        SettingGroup(R.string.settings_group_audio, Setting.StreamFormat, Setting.MatchOutput),
     ),
     Account(
         SettingsSection.DeviceAndAccount,
@@ -116,7 +119,8 @@ enum class SettingsCategory(
 }
 
 fun Setting.isShown(values: SettingsValues): Boolean = when (this) {
-    Setting.SpeakerName, Setting.SpeakerDelay, Setting.MatchOutput -> values.useAsSpeaker
+    Setting.SpeakerName, Setting.SpeakerDelay, Setting.StreamFormat -> values.useAsSpeaker
+    Setting.MatchOutput -> values.useAsSpeaker && values.streamFormat != StreamFormat.SMALLER
     Setting.RemoveAccount -> values.accounts.removable.isNotEmpty()
     else -> true
 }

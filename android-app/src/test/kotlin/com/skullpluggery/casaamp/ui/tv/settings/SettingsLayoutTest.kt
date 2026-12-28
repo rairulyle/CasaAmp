@@ -35,7 +35,7 @@ class SettingsLayoutTest {
                 ),
                 SettingsCategory.ThisDevice to listOf(
                     "Speaker" to listOf(Setting.UseAsSpeaker, Setting.SpeakerName, Setting.SpeakerDelay),
-                    "Audio" to listOf(Setting.MatchOutput),
+                    "Audio" to listOf(Setting.StreamFormat, Setting.MatchOutput),
                 ),
                 SettingsCategory.Account to listOf(
                     "Profile" to listOf(Setting.SignedInAs, Setting.SwitchAccount, Setting.AutoSignIn),

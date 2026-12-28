@@ -820,6 +820,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val reduceEffects by viewModel.reduceEffects.collectAsStateWithLifecycle()
     val useAsSpeaker by viewModel.useAsSpeaker.collectAsStateWithLifecycle()
     val matchOutput by viewModel.matchOutput.collectAsStateWithLifecycle()
+    val streamFormat by viewModel.streamFormat.collectAsStateWithLifecycle()
     val speakerDelayMs by viewModel.speakerDelayMs.collectAsStateWithLifecycle()
     val autoSignIn by viewModel.autoSignIn.collectAsStateWithLifecycle()
     val actions = remember(viewModel) {
@@ -840,6 +841,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             setReduceEffects = viewModel::setReduceEffects,
             setUseAsSpeaker = viewModel::setUseAsSpeaker,
             setMatchOutput = viewModel::setMatchOutput,
+            setStreamFormat = viewModel::setStreamFormat,
             stepSpeakerDelay = viewModel::stepSpeakerDelay,
             switchAccount = { onNavigate(Destination.Accounts) },
             setAutoSignIn = viewModel::setAutoSignIn,
@@ -867,6 +869,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             reduceEffects = reduceEffects,
             useAsSpeaker = useAsSpeaker,
             matchOutput = matchOutput,
+            streamFormat = streamFormat,
             speakerDelayMs = speakerDelayMs,
             autoSignIn = autoSignIn,
             appVersion = BuildConfig.VERSION_NAME,

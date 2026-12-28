@@ -59,6 +59,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.ServerPickerState
@@ -130,6 +131,7 @@ data class SettingsValues(
     val reduceEffects: Boolean,
     val useAsSpeaker: Boolean,
     val matchOutput: Boolean,
+    val streamFormat: StreamFormat,
     val speakerDelayMs: Int,
     val autoSignIn: Boolean,
     val appVersion: String,
@@ -154,6 +156,7 @@ class SettingsActions(
     val setReduceEffects: (Boolean) -> Unit,
     val setUseAsSpeaker: (Boolean) -> Unit,
     val setMatchOutput: (Boolean) -> Unit,
+    val setStreamFormat: (StreamFormat) -> Unit,
     val stepSpeakerDelay: (up: Boolean) -> Unit,
     val switchAccount: () -> Unit,
     val setAutoSignIn: (Boolean) -> Unit,
@@ -407,6 +410,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
             modifier = modifier,
         )
         Setting.SpeakerDelay -> SpeakerDelayRow(values.speakerDelayMs, actions.stepSpeakerDelay, modifier)
+        Setting.StreamFormat -> LookSetting(icon, label, StreamFormat.entries, values.streamFormat, { it.words }, actions.setStreamFormat, modifier)
         Setting.MatchOutput -> toggle(R.string.settings_match_output_help, values.matchOutput, actions.setMatchOutput)
         Setting.SignedInAs -> shown(detailsLine(values.displayName.takeIf { it != values.session.username }, values.session.username))
         Setting.SwitchAccount -> opens(actions.switchAccount)
@@ -620,6 +624,7 @@ private val previewValues = SettingsValues(
     reduceEffects = false,
     useAsSpeaker = true,
     matchOutput = true,
+    streamFormat = StreamFormat.AUTOMATIC,
     speakerDelayMs = 120,
     autoSignIn = true,
     appVersion = "0.1.0",
@@ -642,6 +647,7 @@ private val previewActions = SettingsActions(
     setReduceEffects = {},
     setUseAsSpeaker = {},
     setMatchOutput = {},
+    setStreamFormat = {},
     stepSpeakerDelay = {},
     switchAccount = {},
     setAutoSignIn = {},

@@ -253,6 +253,7 @@ val appModule = module {
                 DeviceSignIn(DeviceSignInServer(), lanAddress = { lanAddress(context) }, texts = { deviceSignInTexts(context, it) }, scope = scope)
             },
             deviceName = SESSION_DEVICE_NAME,
+            savedState = get(),
         )
     }
     viewModelOf(::PlaybackViewModel)

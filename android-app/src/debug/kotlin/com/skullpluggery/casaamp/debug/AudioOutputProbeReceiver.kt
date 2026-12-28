@@ -7,7 +7,7 @@ import android.media.AudioManager
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
-// adb shell am broadcast -n com.skullpluggery.casaamp/.debug.AudioOutputProbeReceiver --es mode report (docs/dev-server.md)
+// adb shell am broadcast -n com.skullpluggery.casaamp.dev/com.skullpluggery.casaamp.debug.AudioOutputProbeReceiver --es mode report (docs/dev-server.md)
 class AudioOutputProbeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val audioManager = context.applicationContext.getSystemService(AudioManager::class.java)

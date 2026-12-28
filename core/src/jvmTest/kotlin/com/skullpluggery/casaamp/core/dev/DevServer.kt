@@ -81,6 +81,7 @@ class DevServer(
     tokenEpoch: String = "",
     private val serverId: String = DEV_SERVER_ID,
     private val serverVersion: String = DEV_SERVER_VERSION,
+    private val beforePlayback: (suspend (String) -> Unit)? = null,
 ) {
     private val is210 = serverVersion.startsWith("2.10")
     private val tokenPrefix = TOKEN_PREFIX + tokenEpoch.let { if (it.isEmpty()) it else "$it-" }
@@ -93,8 +94,14 @@ class DevServer(
     /* Commands run synchronously on the thread that answers them, so the events a command emits can be held per thread. */
     private val heldEvents = ThreadLocal<MutableList<JsonObject>?>()
 
+    /* The real server tells of a changed speaker a moment after the change, once however often it changed, and so after
+       the reply to the command that changed it. */
+    private val changedPlayers = ThreadLocal<MutableSet<String>?>()
+
     val world = DevWorld(bigQueue, bigLibrary, is210 = is210) { event ->
-        heldEvents.get()?.add(event) ?: broadcast(event)
+        val changed = changedPlayers.get()?.takeIf { event.optionalText("event") == "player_updated" }
+        changed?.add(event.text("object_id"))
+            ?: heldEvents.get()?.add(event) ?: broadcast(event)
     }
 
     private val library get() = world.library
@@ -304,6 +311,10 @@ class DevServer(
         setOf("music/favorites/set_item", "music/artists/artist_appears_on", "players/currently_playing_track")
 
     private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "auth/me", "time")
+
+    /* What the real server answers only once the music has started, up to a minute later; it goes on with other commands meanwhile. */
+    private val playbackCommands = setOf("players/cmd/play", "players/cmd/play_pause") +
+        listOf("play_media", "play_index", "play_pause", "resume", "next", "previous", "seek", "skip", "transfer").map { "player_queues/$it" }
     private val readCommands =
         sessionCommands + setOf("auth/scopes", "config/players/get", "players/all", "players/currently_playing_track", "providers", "providers/manifests", "providers/icon", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
 
@@ -432,8 +443,18 @@ class DevServer(
         val command = (message["command"] as? JsonPrimitive)?.content.orEmpty()
         val args = message["args"] as? JsonObject ?: JsonObject(emptyMap())
         if (command !in readCommands && (!command.startsWith("music/") || command.startsWith("music/favorites/") || "add_" in command) && command !in statisticsCommands) println("$command $args")
+        if (beforePlayback == null || command !in playbackCommands) return carryOut(connection, messageId, command, args)
+        background.launch {
+            beforePlayback(command)
+            carryOut(connection, messageId, command, args)
+        }
+    }
+
+    private fun carryOut(connection: Connection, messageId: String, command: String, args: JsonObject) {
+        val changed = mutableSetOf<String>()
         val held = if (eventDelayMillis > 0) mutableListOf<JsonObject>() else null
         heldEvents.set(held)
+        changedPlayers.set(changed)
         val replies = try {
             results(messageId, command, execute(connection, command, args))
         } catch (e: DevError) {
@@ -442,6 +463,7 @@ class DevServer(
             listOf(failure(messageId, 999, e.message))
         } finally {
             heldEvents.remove()
+            changedPlayers.remove()
         }
         val send = { replies.forEach { connection.outgoing.trySend(it.toString()) } }
         if (musicDelayMillis > 0 && (command.startsWith("music/") || command in statisticsCommands)) {
@@ -452,10 +474,13 @@ class DevServer(
         } else {
             send()
         }
-        if (!held.isNullOrEmpty()) {
+        if (held == null) {
+            world.tellOfPlayers(changed)
+        } else if (held.isNotEmpty() || changed.isNotEmpty()) {
             background.launch {
                 delay(eventDelayMillis)
                 held.forEach(::broadcast)
+                world.tellOfPlayers(changed)
             }
         }
         if (command == "auth/logout" && "result" in replies.last()) disconnectToken(connection.token)

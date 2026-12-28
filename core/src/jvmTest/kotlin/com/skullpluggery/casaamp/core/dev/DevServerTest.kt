@@ -82,8 +82,10 @@ import com.skullpluggery.casaamp.core.statistics.StatisticsUnsupportedException
 import com.skullpluggery.casaamp.core.statistics.StatsPeriod
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.options
@@ -95,7 +97,9 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.websocket.Frame
+import io.ktor.websocket.close
 import io.ktor.websocket.readText
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -343,6 +347,41 @@ class DevServerTest {
             }
         } finally {
             delayed.stop()
+        }
+    }
+
+    @Test
+    fun aChangedSpeakerIsToldOnceAndAfterTheReply() = devTest {
+        val names = signedInSocket {
+            request("3", "player_queues/play_media") {
+                put("queue_id", DevWorld.LIVING_ROOM)
+                put("media", "library://album/6")
+            }
+            request("4", "time")
+            receiveUntil("4").map { it["event"]?.jsonPrimitive?.content ?: "reply" }
+        }
+        assertEquals(listOf("queue_items_updated", "queue_updated", "queue_time_updated", "reply", "player_updated", "reply"), names)
+    }
+
+    @Test
+    fun musicThatIsSlowToStartHoldsUpNothingElse() = devTest {
+        val started = CompletableDeferred<Unit>()
+        withServer(DevServer(0, beforePlayback = { started.await() })) { client ->
+            coroutineScope {
+                fun nextUpdate(event: String, playerId: String) =
+                    async(start = CoroutineStart.UNDISPATCHED) { client.events.first { it.event == event && it.objectId == playerId } }
+                val playing = nextUpdate("queue_updated", DevWorld.KITCHEN)
+                val louder = nextUpdate("player_updated", DevWorld.BEDROOM)
+                val reply = async(start = CoroutineStart.UNDISPATCHED) {
+                    client.call("player_queues/play_media", buildJsonObject { put("queue_id", DevWorld.KITCHEN); put("media", "library://album/6") })
+                }
+                client.call("players/cmd/volume_set", buildJsonObject { put("player_id", DevWorld.BEDROOM); put("volume_level", 70) })
+                louder.await()
+                assertFalse(reply.isCompleted || playing.isCompleted)
+                started.complete(Unit)
+                playing.await()
+                reply.await()
+            }
         }
     }
 
@@ -1882,42 +1921,53 @@ class DevServerTest {
         }
     }
 
-    private suspend fun playlistTrackFrames(playlistId: String, limit: Int?, on: DevServer = server): List<Int> {
+    private suspend fun playlistTrackFrames(playlistId: String, limit: Int?, on: DevServer = server): List<Int> = signedInSocket(on) {
+        request("3", "music/playlists/playlist_tracks") {
+            put("item_id", playlistId)
+            put("provider_instance_id_or_domain", "library")
+            limit?.let { put("limit", it) }
+        }
         val sizes = mutableListOf<Int>()
-        http.webSocket("ws://127.0.0.1:${on.boundPort}/ws") {
-            suspend fun request(messageId: String, command: String, args: JsonObjectBuilder.() -> Unit) {
-                val message = buildJsonObject {
-                    put("message_id", messageId)
-                    put("command", command)
-                    put("args", buildJsonObject(args))
-                }
-                send(Frame.Text(message.toString()))
-            }
-            suspend fun receive(messageId: String): JsonObject {
-                while (true) {
-                    val text = (incoming.receive() as? Frame.Text)?.readText() ?: continue
-                    val message = maJson.parseToJsonElement(text).jsonObject
-                    if (message["message_id"]?.jsonPrimitive?.content == messageId) return message
-                }
-            }
-            request("1", "auth/login") {
+        do {
+            val reply = receiveUntil("3").last()
+            sizes += reply.getValue("result").jsonArray.size
+        } while (reply["partial"]?.jsonPrimitive?.boolean == true)
+        sizes
+    }
+
+    private suspend fun DefaultClientWebSocketSession.request(messageId: String, command: String, args: JsonObjectBuilder.() -> Unit = {}) {
+        val message = buildJsonObject {
+            put("message_id", messageId)
+            put("command", command)
+            put("args", buildJsonObject(args))
+        }
+        send(Frame.Text(message.toString()))
+    }
+
+    /* Every message up to and with the next reply to this one. */
+    private suspend fun DefaultClientWebSocketSession.receiveUntil(messageId: String): List<JsonObject> {
+        val messages = mutableListOf<JsonObject>()
+        do {
+            val text = (incoming.receive() as? Frame.Text)?.readText() ?: continue
+            messages += maJson.parseToJsonElement(text).jsonObject
+        } while (messages.lastOrNull()?.get("message_id")?.jsonPrimitive?.content != messageId)
+        return messages
+    }
+
+    private suspend fun <T> signedInSocket(on: DevServer = server, block: suspend DefaultClientWebSocketSession.() -> T): T {
+        val socket = http.webSocketSession("ws://127.0.0.1:${on.boundPort}/ws")
+        try {
+            socket.request("1", "auth/login") {
                 put("username", "demo")
                 put("password", "demo")
             }
-            val token = receive("1").getValue("result").jsonObject.getValue("access_token").jsonPrimitive.content
-            request("2", "auth") { put("token", token) }
-            receive("2")
-            request("3", "music/playlists/playlist_tracks") {
-                put("item_id", playlistId)
-                put("provider_instance_id_or_domain", "library")
-                limit?.let { put("limit", it) }
-            }
-            do {
-                val reply = receive("3")
-                sizes += reply.getValue("result").jsonArray.size
-            } while (reply["partial"]?.jsonPrimitive?.boolean == true)
+            val token = socket.receiveUntil("1").last().getValue("result").jsonObject.getValue("access_token").jsonPrimitive.content
+            socket.request("2", "auth") { put("token", token) }
+            socket.receiveUntil("2")
+            return socket.block()
+        } finally {
+            socket.close()
         }
-        return sizes
     }
 
     private suspend fun queueItems(queueId: String): List<QueueItem> = queues.items(queueId, 0)

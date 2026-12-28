@@ -31,6 +31,10 @@ import com.skullpluggery.casaamp.core.playback.SpeakerGroup
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
+import com.skullpluggery.casaamp.core.playback.speakerNameOf
+import com.skullpluggery.casaamp.core.players.ChannelSetting
+import com.skullpluggery.casaamp.core.players.OutputChannels
+import com.skullpluggery.casaamp.core.players.SpeakerSettings
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import kotlinx.coroutines.Job
@@ -45,6 +49,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
@@ -140,6 +145,9 @@ internal fun List<SpeakerRow>.withSilence(silentHere: Boolean): List<SpeakerRow>
 internal fun SpeakerGroup.withSilence(silentHere: Boolean): SpeakerGroup =
     if (silentHere) copy(choices = choices.map { if (it.isOwn) it.copy(status = SpeakerStatus.SilentHere) else it }) else this
 
+/* The speaker whose settings are open. `channels` is null until they are read, and where the server offers no choice. */
+data class OpenSpeakerSettings(val playerId: String, val channels: ChannelSetting? = null)
+
 data class SpeakersView(val rows: List<SpeakerRow>, val thisTv: ThisTvRow?)
 
 class PlaybackViewModel(
@@ -149,6 +157,7 @@ class PlaybackViewModel(
     private val likes: Likes,
     private val playingLikes: PlayingLikes,
     private val library: LibraryRepository,
+    private val speakerSettings: SpeakerSettings,
 ) : ViewModel() {
     val knownLikes: StateFlow<KnownLikes> = likes.known
     val playingLike: StateFlow<PlayingLike?> = playingLikes.current
@@ -217,6 +226,32 @@ class PlaybackViewModel(
             if (fix.setting == ServerSetting.CROSSFADE) show(PlaybackMessage(R.string.audio_fix_next_track, MessageTone.Info))
         }
     }
+
+    val speakerSettingsOffered: StateFlow<Boolean> = speakerSettings.offered
+    private val _openSpeakerSettings = MutableStateFlow<OpenSpeakerSettings?>(null)
+    val openSpeakerSettings: StateFlow<OpenSpeakerSettings?> = _openSpeakerSettings.asStateFlow()
+
+    fun openSpeakerSettings(playerId: String) {
+        _openSpeakerSettings.value = OpenSpeakerSettings(playerId)
+        attempt(::fixFailureMessage) { showChannels(playerId, speakerSettings.outputChannels(playerId)) }
+    }
+
+    fun closeSpeakerSettings() {
+        _openSpeakerSettings.value = null
+    }
+
+    /** False when the name is not accepted. */
+    fun renameSpeaker(playerId: String, name: String): Boolean {
+        if (speakerNameOf(name) == null) return false
+        attempt(::fixFailureMessage) { speakerSettings.rename(playerId, name) }
+        return true
+    }
+
+    fun setOutputChannels(playerId: String, channels: OutputChannels) =
+        attempt(::fixFailureMessage) { showChannels(playerId, speakerSettings.setOutputChannels(playerId, channels)) }
+
+    private fun showChannels(playerId: String, channels: ChannelSetting?) =
+        _openSpeakerSettings.update { if (it?.playerId == playerId) it.copy(channels = channels) else it }
 
     fun toggleLike(item: MediaItem) = rate { likes.toggle(item) }
 

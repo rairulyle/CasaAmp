@@ -1004,6 +1004,8 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, me
     val speakers by playback.speakers.collectAsStateWithLifecycle()
     val loaded by playback.speakersLoaded.collectAsStateWithLifecycle()
     val group by playback.speakerGroup.collectAsStateWithLifecycle()
+    val settingsOffered by playback.speakerSettingsOffered.collectAsStateWithLifecycle()
+    val openSettings by playback.openSpeakerSettings.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         SpeakerActions(
             select = playback::select,
@@ -1014,6 +1016,10 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, me
             moveQueueTo = { id -> playback.act { moveQueueTo(id) } },
             retryThisTv = playback::retryThisTv,
             playPause = { id -> playback.act { playPause(id) } },
+            openSettings = playback::openSpeakerSettings,
+            closeSettings = playback::closeSpeakerSettings,
+            rename = playback::renameSpeaker,
+            setChannels = playback::setOutputChannels,
         )
     }
     SpeakersPanel(
@@ -1022,6 +1028,8 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, me
         speakers = speakers.rows,
         thisTv = speakers.thisTv,
         group = group,
+        settingsOffered = settingsOffered,
+        openSettings = openSettings,
         message = message,
         actions = actions,
         onClose = onClose,

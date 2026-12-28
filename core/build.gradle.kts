@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -41,6 +42,7 @@ kotlin {
 
 tasks.withType<Test>().configureEach {
     inputs.property("casaampLive", providers.environmentVariable("CASAAMP_LIVE").orElse(""))
+    testLogging { exceptionFormat = TestExceptionFormat.FULL }
 }
 
 tasks.register<JavaExec>("devServer") {

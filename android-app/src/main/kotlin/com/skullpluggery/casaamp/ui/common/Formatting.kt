@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.Listened
 import com.skullpluggery.casaamp.core.library.ReleaseKind
-import com.skullpluggery.casaamp.core.library.listened
 import com.skullpluggery.casaamp.core.library.releaseKindOf
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -25,9 +24,10 @@ fun trackMetaLine(track: MediaItem): String =
     detailsLine(track.version, track.duration.takeIf { it > 0 }?.let { formatTime(it.toDouble()) })
 
 /* A new audiobook says nothing of it; in a list of episodes `new` tells one from the others. */
-fun listenedLine(item: MediaItem, played: String, stoppedAt: (String) -> String, new: String = ""): String = when (val listened = item.listened) {
+fun listenedLine(listened: Listened?, played: String, stoppedAt: (String) -> String, playingAt: (String) -> String, new: String = ""): String = when (listened) {
     null, Listened.New -> new
     is Listened.Partly -> stoppedAt(formatTime(listened.seconds.toDouble()))
+    is Listened.Playing -> playingAt(formatTime(listened.seconds.toDouble()))
     Listened.Played -> played
 }
 

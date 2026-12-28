@@ -27,6 +27,9 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -59,7 +62,6 @@ import com.skullpluggery.casaamp.core.library.TrackRows
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.canBeLiked
-import com.skullpluggery.casaamp.core.library.listened
 import com.skullpluggery.casaamp.core.library.releaseSourceOf
 import com.skullpluggery.casaamp.core.library.trackVersionLine
 import com.skullpluggery.casaamp.core.model.Chapter
@@ -70,6 +72,7 @@ import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.model.isSpoken
 import com.skullpluggery.casaamp.core.model.plainTextOf
 import com.skullpluggery.casaamp.core.playback.hasEndlessMix
+import com.skullpluggery.casaamp.core.playback.isOn
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -246,7 +249,7 @@ fun ItemScreen(
     albumRows: AlbumRows = AlbumRows(),
     trackRows: TrackRows = TrackRows(),
     genre: Loadable<List<GenreShelf>>? = null,
-    playingChapter: Chapter? = null,
+    playing: Playing = Playing(),
 ) {
     val memory = rememberFocusMemory()
     val playFocus = remember { FocusRequester() }
@@ -320,6 +323,7 @@ fun ItemScreen(
                 Header(
                     header = header,
                     tracks = tracks,
+                    playing = playing,
                     metaLine = metaLineOf(header, tracks, releases),
                     artUrl = remember(baseUrl, art) { artworkUrl(baseUrl, art, ArtSize.S512) },
                     actions = headerActions,
@@ -341,7 +345,7 @@ fun ItemScreen(
                         ChapterRow(
                             chapter = chapter,
                             number = index + 1,
-                            playing = chapter == playingChapter,
+                            playing = chapter == playing.now?.takeIf { it.isOn(header) }?.chapter,
                             onClick = {
                                 memory.opened(chapterKey(index))
                                 actions.playChapter(chapter)
@@ -365,6 +369,7 @@ fun ItemScreen(
                     actions.playTrack(track)
                 },
                 actions = actions,
+                playing = playing,
                 onRetry = retry,
                 rowModifier = remembered,
             )
@@ -475,6 +480,7 @@ private fun LazyListScope.tracksSection(
     baseUrl: String,
     onTrack: (Int, MediaItem) -> Unit,
     actions: ItemActions,
+    playing: Playing,
     onRetry: () -> Unit,
     rowModifier: (String) -> Modifier,
 ) {
@@ -515,7 +521,7 @@ private fun LazyListScope.tracksSection(
                         modifier = rowModifier(trackKey(index)).then(inFrame).padding(horizontal = CasaSpace.control),
                         secondLine = when (header.mediaType) {
                             MediaType.ARTIST -> track.album?.name.orEmpty()
-                            MediaType.PODCAST -> listenedLineOf(track, new = stringResource(R.string.listened_new))
+                            MediaType.PODCAST -> listenedLineOf(listenedOf(track, playing).value, new = stringResource(R.string.listened_new))
                             else -> track.artistNames.takeUnless { numbered && it == header.artistNames }.orEmpty()
                         },
                     )
@@ -529,6 +535,7 @@ private fun LazyListScope.tracksSection(
 private fun Header(
     header: MediaItem,
     tracks: Loadable<List<MediaItem>>,
+    playing: Playing,
     metaLine: String,
     artUrl: String?,
     actions: ItemActions,
@@ -546,6 +553,8 @@ private fun Header(
         MediaType.PODCAST -> R.string.item_kind_podcast
         else -> albumKindOf(header.albumType)
     }
+    val listened = listenedOf(header, playing)
+    val resumes by remember(listened) { derivedStateOf { listened.value is Listened.Partly || listened.value is Listened.Playing } }
     val playable = !LocalEmptyItems.current.holds(header)
     /* The page can turn out empty with focus on Play already, which goes and takes the focus with it: read before it does. */
     val buttonsFocused = remember { AtomicBoolean() }
@@ -596,7 +605,7 @@ private fun Header(
             }
             if (header.mediaType == MediaType.AUDIOBOOK) {
                 val narrators = header.narrators.joinToString(", ").takeIf { it.isNotEmpty() }?.let { stringResource(R.string.item_read_by, it) }
-                Text(text = detailsLine(narrators, listenedLineOf(header)), style = CasaType.body, color = CasaTheme.colors.textSecondary)
+                ListenedText(listened) { detailsLine(narrators, it) }
             }
             if (header.hasFormat) {
                 val quality = qualityOf(header)
@@ -615,7 +624,7 @@ private fun Header(
             ) {
                 if (playable) {
                     CasaPill(
-                        text = stringResource(if (header.mediaType == MediaType.AUDIOBOOK && header.listened is Listened.Partly) R.string.action_resume else R.string.action_play),
+                        text = stringResource(if (header.mediaType == MediaType.AUDIOBOOK && resumes) R.string.action_resume else R.string.action_play),
                         onClick = actions.play,
                         icon = Icons.Rounded.PlayArrow,
                         modifier = Modifier.focusRequester(playFocus),
@@ -643,6 +652,10 @@ private fun Header(
         }
     }
 }
+
+@Composable
+private fun ListenedText(listened: State<Listened?>, line: (String) -> String) =
+    Text(text = line(listenedLineOf(listened.value)), style = CasaType.body, color = CasaTheme.colors.textSecondary)
 
 @Composable
 private fun LikeButton(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {

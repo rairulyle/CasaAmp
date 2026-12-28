@@ -24,6 +24,8 @@ import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.isSpoken
+import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.playback.isOn
 import com.skullpluggery.casaamp.core.prefs.AccountChoices
 import com.skullpluggery.casaamp.core.prefs.AccountPreferences
 import com.skullpluggery.casaamp.core.providers.ProviderNames
@@ -32,8 +34,10 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -60,6 +64,8 @@ private fun Destination.Item.toMediaItem() = MediaItem(
 )
 
 private fun ArtistReleases.sourceChoice(names: ProviderNames, chosen: AccountChoices) = sourceChoiceOf(sources(names), chosen.artistSource)
+
+private val savedAfter = 2.seconds
 
 class ItemViewModel(
     private val destination: Destination.Item,
@@ -193,6 +199,7 @@ class ItemViewModel(
     private var headerLoaded = false
     private var albumsWithoutHeader = false
     private var shownBefore = false
+    private var playedHere: String? = null
 
     init {
         loadHeader()
@@ -210,15 +217,32 @@ class ItemViewModel(
         if (key != source.value.current?.key) storeSource(key)
     }
 
-    /* What was listened to since the page was last on top is read anew, in place of what still shows. */
+    /* What was listened to since the page was last on top is read anew. */
     fun shown() {
-        if (shownBefore && destination.mediaType.isSpoken) {
+        if (shownBefore) readProgress()
+        shownBefore = true
+    }
+
+    /* The server saves where an item was left when it is paused or gives way to another, a moment after it says so. */
+    fun playingChanged(now: NowPlaying?) {
+        val left = playedHere
+        val items = (_tracks.value as? Loadable.Ready)?.value.orEmpty() + _header.value
+        playedHere = now?.takeIf { it.isPlaying && destination.mediaType.isSpoken && items.any(it::isOn) }?.playingItem?.uri
+        if (left == null || left == playedHere) return
+        viewModelScope.launch {
+            delay(savedAfter)
+            readProgress()
+        }
+    }
+
+    /* In place of what still shows. */
+    private fun readProgress() {
+        if (destination.mediaType.isSpoken) {
             if (headerJob?.isActive != true) loadHeader()
             if (_tracks.value is Loadable.Ready) loadTracks?.let { load ->
                 viewModelScope.launch { attempt { load(destination.itemId, destination.provider) }?.let { _tracks.value = Loadable.Ready(it) } }
             }
         }
-        shownBefore = true
     }
 
     fun retry() {

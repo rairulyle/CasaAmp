@@ -107,6 +107,11 @@ import io.ktor.http.contentType
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
+import com.skullpluggery.casaamp.core.tags.PlayTag
+import com.skullpluggery.casaamp.core.tags.TagTaps
+import com.skullpluggery.casaamp.core.tags.TapResult
+import com.skullpluggery.casaamp.core.tags.decodePlayTag
+import com.skullpluggery.casaamp.core.tags.encodePlayTag
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -2117,6 +2122,20 @@ class DevServerTest {
         }
         assertEquals(14, errorCodeOf { client.call("player_queues/play_media", notAUri) })
         assertEquals(2, errorCodeOf { speaker.playMedia(listOf("library://album/99999"), PlayOption.PLAY) })
+    }
+
+    @Test
+    fun aTappedTagPlaysOnItsSpeakerAndAnotherMovesTheMusic() = devTest {
+        signIn()
+        val taps = TagTaps(session, players, queues, speaker)
+        val album = library.library(LibraryKind.ALBUMS, 0, 1).items.first()
+        assertEquals(TapResult.PLAYING, taps.act(decodePlayTag(encodePlayTag(PlayTag(album.uri, DevWorld.KITCHEN, 30))!!))?.result)
+        speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.KITCHEN && it.isPlaying }
+        players.players.awaitFirst { all -> all.first { it.playerId == DevWorld.KITCHEN }.volumeLevel == 30 }
+        assertEquals(2, errorCodeOf { taps.act(PlayTag("library://album/99999", DevWorld.LIVING_ROOM)) })
+        assertEquals(DevWorld.KITCHEN, speaker.selected.value?.playerId)
+        assertEquals(TapResult.MOVED, taps.act(PlayTag(speaker = DevWorld.LIVING_ROOM))?.result)
+        speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.LIVING_ROOM && it.isPlaying }
     }
 
     @Test

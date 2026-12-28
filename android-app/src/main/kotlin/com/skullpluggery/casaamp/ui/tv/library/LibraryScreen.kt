@@ -228,7 +228,7 @@ fun LibraryScreen(
     }
     val reloading = tab.reloading && !browse.selected
     val hero = LocalHero.current
-    val heroHeight = heroTextHeight(frame.barHeight)
+    val heroHeight = heroTextHeight(frame.barHeight, line = if (inFolder) browsePathHeight() else 0.dp)
     Column(
         modifier = Modifier
             .fillMaxSize()

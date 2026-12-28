@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.library
 import com.skullpluggery.casaamp.core.Fixtures
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
@@ -18,6 +19,7 @@ import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
@@ -582,6 +584,19 @@ class LibraryRepositoryTest {
         assertEquals(emptyList(), repository.playlistTracks("8", "library"))
         val expected = args { put("item_id", "8"); put("provider_instance_id_or_domain", "library"); put("limit", 0) }
         assertEquals(listOf(expected, expected), sent.map { it.second })
+    }
+
+    @Test fun aPlaylistSentInOneReplyIsWaitedForLonger() = runTest {
+        answer("music/playlists/playlist_tracks") { Reply.Silent }
+        suspend fun waited(hello: String): Long {
+            server.helloJson = hello
+            val repository = repository()
+            val before = currentTime
+            assertFailsWith<NoReplyException> { repository.playlistTracks("8", "library") }
+            return currentTime - before
+        }
+        assertEquals(120_000, waited(FakeMaServer.HELLO_2_11_1))
+        assertEquals(30_000, waited(FakeMaServer.HELLO_2_10_16))
     }
 
     @Test fun playlistTracksJoinsChunkedReply() = runTest {

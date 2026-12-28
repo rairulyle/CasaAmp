@@ -156,8 +156,8 @@ class MaClient(
         args: JsonObject? = null,
         baseUrl: String? = null,
         on: ConnectionState.Connected? = null,
-        timeout: Duration = callTimeout,
-    ): JsonElement? = (exchange(command, args, timeout, baseUrl, on = on) {} ?: throw NoReplyException()).result
+        timeout: Duration? = null,
+    ): JsonElement? = (exchange(command, args, timeout ?: callTimeout, baseUrl, on = on) {} ?: throw NoReplyException()).result
 
     /* For a reply the server sends in chunks: the first chunk, or the whole reply when it fits in one. The
        server has no way to stop a reply, so the chunks after the first are dropped as they arrive. */

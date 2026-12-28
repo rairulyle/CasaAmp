@@ -37,4 +37,16 @@ class VoiceInputTest {
         assertFalse(voice.start())
         assertEquals(1, launches)
     }
+
+    @Test
+    fun stoppingReachesTheRecogniserAndTheListeningStateEndsWithIt() {
+        var stopped: String? = null
+        lateinit var voice: VoiceInput
+        voice = VoiceInput(available = true, cancel = { stopped = it; voice.finished() }) { voice.listens() }
+        voice.start()
+        assertTrue(voice.listening)
+        voice.stop("back")
+        assertEquals("back", stopped)
+        assertFalse(voice.listening)
+    }
 }

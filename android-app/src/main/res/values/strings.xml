@@ -45,6 +45,10 @@
     <string name="search_placeholder">Artists, albums, tracks, playlists, radio</string>
     <string name="search_by_voice">Search by voice</string>
     <string name="search_voice_prompt">Say an artist, album, track or station</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_stop">Stop listening</string>
+    <string name="voice_no_permission">Allow microphone access to use voice input.</string>
+    <string name="voice_failed">Couldn\'t listen right now. Try again.</string>
     <string name="search_clear_field">Clear the search</string>
     <string name="search_hint">Find music in your library and your music services.</string>
     <string name="search_recent">Recent searches</string>

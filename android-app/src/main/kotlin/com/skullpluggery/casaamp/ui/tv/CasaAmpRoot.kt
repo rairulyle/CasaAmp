@@ -22,6 +22,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -70,6 +71,7 @@ import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.preloadArtwork
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
@@ -110,6 +112,7 @@ import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
 import com.skullpluggery.casaamp.ui.common.rememberVoiceInput
 import com.skullpluggery.casaamp.ui.common.shownMessage
+import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.accounts.AccountPickerScreen
@@ -158,6 +161,7 @@ import com.skullpluggery.casaamp.ui.tv.settings.SettingsValues
 import com.skullpluggery.casaamp.ui.tv.stats.StatsScreen
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -350,6 +354,9 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         if (top == Destination.Accounts) accounts.closed()
         openFromNowPlaying(Destination.Search)
     }
+    val pointer = showsPointerControls()
+    val motion = LocalEffects.current.motion
+    val scope = rememberCoroutineScope()
     val onPress = { item: BarItem ->
         when (val action = barPress(item)) {
             is BarAction.Navigate -> if (backStack.navigate(action.destination)) {
@@ -357,6 +364,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 heroes.focused.openedFromBar()
             } else if (item == BarItem.Search) {
                 searches.pending = SearchRequest.Field
+            } else if (pointer) {
+                scope.launch { frame.content?.target?.toTop(animated = motion) }
             }
             BarAction.OpenNowPlaying -> openNowPlaying()
             BarAction.OpenSpeakers -> openPanel(Panel.Speakers, listOf(frame.requesters.getValue(BarItem.Speakers)))

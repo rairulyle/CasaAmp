@@ -84,6 +84,39 @@ class LrcTest {
         assertEquals(-1, currentLineIndex(emptyList(), 0))
     }
 
+    private val three = listOf(LyricLine(1_000, "a"), LyricLine(5_650, "b"), LyricLine(9_000, "c"))
+
+    @Test fun aShiftMovesWhenEveryLineIsCurrent() {
+        assertEquals(0, currentLineIndex(three, positionMs = 6_100, shiftMs = 500))
+        assertEquals(1, currentLineIndex(three, positionMs = 6_150, shiftMs = 500))
+        assertEquals(1, currentLineIndex(three, positionMs = 5_150, shiftMs = -500))
+    }
+
+    @Test fun aLineSeeksToTheWholeSecondItStartsIn() {
+        assertEquals(5, lineSeekSeconds(three, index = 1, shiftMs = 0, duration = 60))
+        assertEquals(6, lineSeekSeconds(three, index = 1, shiftMs = 500, duration = 60))
+        assertEquals(4, lineSeekSeconds(three, index = 1, shiftMs = -1_000, duration = 60))
+    }
+
+    @Test fun aLineSeeksInsideTheTrack() {
+        assertEquals(0, lineSeekSeconds(three, index = 0, shiftMs = -5_000, duration = 60))
+        assertEquals(7, lineSeekSeconds(three, index = 2, shiftMs = 0, duration = 8))
+    }
+
+    @Test fun theLineSoughtIsCurrentWithinASecond() = listOf(-1_500, 0, 500, 10_000).forEach { shift ->
+        three.indices.drop(1).forEach { index ->
+            val position = lineSeekSeconds(three, index, shift, duration = 60) * 1_000L
+            assertEquals(index, currentLineIndex(three, position + 999, shift), "line $index shifted by $shift")
+        }
+    }
+
+    @Test fun theShiftMovesInHalfSecondsUpToTenEachWay() {
+        assertEquals(500, steppedShift(0, later = true))
+        assertEquals(-500, steppedShift(0, later = false))
+        assertEquals(10_000, steppedShift(10_000, later = true))
+        assertEquals(-10_000, steppedShift(-10_000, later = false))
+    }
+
     @Test fun lyricsOfPrefersSynced() = assertEquals(
         Lyrics.Synced(listOf(LyricLine(1_000, "timed"))),
         lyricsOf(lrc = "[00:01.00]timed", plain = "timed"),

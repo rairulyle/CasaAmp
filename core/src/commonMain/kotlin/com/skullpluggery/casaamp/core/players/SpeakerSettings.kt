@@ -1,15 +1,23 @@
 package com.skullpluggery.casaamp.core.players
 
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.UNKNOWN_ERROR
+import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.playback.speakerNameOf
 import com.skullpluggery.casaamp.core.session.CONFIGURE_PLAYERS
 import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.grants
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -46,6 +54,27 @@ class SpeakerSettings(
         val name = speakerNameOf(input) ?: return false
         save(playerId, mapOf("name" to name))
         return true
+    }
+
+    /** For a speaker that has taken `input` as its own name: one Music Assistant holds for it would still win, so it follows.
+     *  Without one, or for an account that may not change it, nothing is saved. */
+    suspend fun replaceHeldName(playerId: String, input: String) {
+        if (offered.value && heldName(playerId) != null) rename(playerId, input)
+    }
+
+    /** Whether Music Assistant holds a name for the speaker that this account may not change. `shownName` says when to look again. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun nameFixed(playerId: Flow<String?>, shownName: Flow<String?>): Flow<Boolean> =
+        combine(playerId, shownName, offered, session.state.map { it is SessionState.Ready }.distinctUntilChanged()) { id, _, mayChange, ready ->
+            id.takeIf { ready && !mayChange }
+        }.mapLatest { id -> id != null && attempt { heldName(id) } != null }
+            .distinctUntilChanged()
+
+    /* The server has no settings of a speaker that it knows only while it is connected. */
+    private suspend fun heldName(playerId: String): String? = try {
+        players.config(playerId).text("name")?.ifBlank { null }
+    } catch (e: MaException) {
+        if (e.errorCode == UNKNOWN_ERROR) null else throw e
     }
 
     /** Null when the server offers no such choice for this speaker. */

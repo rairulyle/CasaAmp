@@ -15,4 +15,13 @@ class SpeakerNameTest {
         assertNull(speakerNameOf(""))
         assertNull(speakerNameOf("   "))
     }
+
+    @Test
+    fun thisDeviceGoesByTheNameMusicAssistantShows() = assertEquals("Lounge", ownSpeakerName(shown = "Lounge", stored = "Den"))
+
+    @Test
+    fun untilMusicAssistantShowsItTheStoredNameCounts() {
+        assertEquals("Den", ownSpeakerName(shown = null, stored = "Den"))
+        assertEquals("Den", ownSpeakerName(shown = "", stored = "Den"))
+    }
 }

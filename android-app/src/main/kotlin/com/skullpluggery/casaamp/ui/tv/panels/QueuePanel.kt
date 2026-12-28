@@ -439,7 +439,8 @@ private fun QueueRow(
             )
         },
     ) { focused ->
-        QueueRowContent(item = item, artUrl = artUrl, placement = placement, focused = focused, line = qualityOf(item.mediaItem.takeIf { focused }))
+        val line = qualityOf(item.mediaItem.takeIf { focused }, plays = placement == Placement.Current)
+        QueueRowContent(item = item, artUrl = artUrl, placement = placement, focused = focused, line = line)
     }
 }
 

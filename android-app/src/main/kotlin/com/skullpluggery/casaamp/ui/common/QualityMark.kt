@@ -36,12 +36,12 @@ val LocalProviderNames = compositionLocalOf { ProviderNames.NONE }
 
 val LocalItemQualities = staticCompositionLocalOf<ItemQualities?> { null }
 
-/* What is known at once, then what is found out while it is shown. */
+/* What is known at once, then what is found out while it is shown. `plays` is for the row of what plays now. */
 @Composable
-fun qualityOf(item: MediaItem?): QualityLine? {
+fun qualityOf(item: MediaItem?, plays: Boolean = false): QualityLine? {
     val qualities = LocalItemQualities.current ?: return null
-    val line = remember(qualities, item) { mutableStateOf(item?.let(qualities::now)) }
-    LaunchedEffect(line) { item?.let { shown -> qualities.of(shown).collect { line.value = it } } }
+    val line = remember(qualities, item, plays) { mutableStateOf(item?.let { qualities.now(it, plays) }) }
+    LaunchedEffect(line) { item?.let { shown -> qualities.of(shown, plays).collect { line.value = it } } }
     return line.value
 }
 

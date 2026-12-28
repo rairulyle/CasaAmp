@@ -1081,6 +1081,74 @@ class DevServerTest {
         assertEquals(0, queueOf(DevWorld(), DevWorld.KITCHEN).itemCount)
     }
 
+    private suspend fun episodesOf(podcast: String, limit: Int? = null) = client.call(
+        "music/podcasts/podcast_episodes",
+        buildJsonObject {
+            put("item_id", podcast)
+            put("provider_instance_id_or_domain", "library")
+            limit?.let { put("limit", it) }
+        },
+    )!!.jsonArray.map { it.jsonObject }
+
+    private fun JsonObject.of(key: String) = (this[key] as? JsonPrimitive)?.content
+
+    @Test
+    fun episodesAreInThreeStatesAndComeAsTheServiceListsThem() = devTest {
+        signIn()
+        val listed = episodesOf("1", limit = 2)
+        assertEquals((1..6).map { "$it" }, listed.map { it.of("position") })
+        assertEquals(listOf("true", "true", "false", "null", "false", "null"), listed.map { it.of("fully_played") })
+        assertEquals("754000", listed[2].of("resume_position_ms"))
+        assertEquals("filesystem_local--dev://podcast_episode/1-3", listed[2].of("uri"))
+        assertEquals(emptyList(), episodesOf("3"))
+        assertEquals(2, errorCodeOf { episodesOf("99") })
+    }
+
+    @Test
+    fun aNewerServerSortsAndCutsTheEpisodes() = devTest {
+        signIn(on = newer.value)
+        assertEquals(listOf("6", "5"), episodesOf("1", limit = 2).map { it.of("position") })
+    }
+
+    private suspend fun plays(uri: String, startItem: String? = null): PlayerQueue {
+        queues.playMedia(DevWorld.KITCHEN, listOf(uri), PlayOption.REPLACE, startItem)
+        return kitchen()
+    }
+
+    private suspend fun kitchen() = decodeList<PlayerQueue>(client.call("player_queues/all")).single { it.queueId == DevWorld.KITCHEN }
+
+    private suspend fun book(id: String) = client.call(
+        "music/audiobooks/get",
+        buildJsonObject {
+            put("item_id", id)
+            put("provider_instance_id_or_domain", "library")
+        },
+    )!!.jsonObject
+
+    @Test
+    fun aBookGoesOnFromWhereItWasLeftOrFromAChapter() = devTest {
+        signIn()
+        assertEquals(7_383.0, plays("library://audiobook/1").elapsedTime)
+        skipped += 60
+        queues.pause(DevWorld.KITCHEN)
+        val book = book("1")
+        assertEquals("${kitchen().elapsedTime.toInt() * 1_000}", book.of("resume_position_ms"))
+        assertEquals(12, book.getValue("metadata").jsonObject.getValue("chapters").jsonArray.size)
+        assertEquals(2_849.0, plays("library://audiobook/1", startItem = "2").elapsedTime)
+        assertEquals(3, errorCodeOf { plays("library://audiobook/1", startItem = "13") })
+        assertEquals(0.0, plays("library://audiobook/4").elapsedTime)
+    }
+
+    @Test
+    fun aPodcastPlaysOnFromTheOldestThatIsNotPlayedOrTheChosenOne() = devTest {
+        signIn()
+        val oldest = plays("library://podcast/1")
+        assertEquals(Triple("Limescale, a Love Story", 4, 753.0), Triple(oldest.currentItem?.name, oldest.itemCount, oldest.elapsedTime))
+        val chosen = plays("library://podcast/1", startItem = "filesystem_local--dev://podcast_episode/1-6")
+        assertEquals("Whistle Notes" to 1, chosen.currentItem?.name to chosen.itemCount)
+        assertEquals(1, plays("filesystem_local--dev://podcast_episode/1-4").itemCount)
+    }
+
     @Test
     fun homeRowsAndItems() = devTest {
         signIn()
@@ -1092,6 +1160,7 @@ class DevServerTest {
                 "Random artists",
                 "Favorite playlists",
                 "Favorite radio stations",
+                "In progress",
                 "Recently favorited tracks",
             ),
             rows.map { it.name },
@@ -1133,6 +1202,7 @@ class DevServerTest {
         assertEquals(
             listOf(
                 "Favorite radio stations",
+                "In progress",
                 "Most played tracks",
                 "Recently favorited tracks",
                 "Recently played",

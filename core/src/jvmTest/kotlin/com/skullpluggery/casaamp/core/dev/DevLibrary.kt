@@ -90,9 +90,6 @@ internal class Track(
     override val format: Format get() = album.format
 }
 
-/* A kind CasaAmp does not browse: the real server's rows can hold podcasts, audiobooks and genres. */
-internal class Podcast(itemId: String, name: String) : LibraryItem(itemId, name, "podcast", null)
-
 internal class Genre(itemId: String, name: String, val items: List<LibraryItem>) : LibraryItem(itemId, name, "genre", null)
 
 /* What a station plays; `track` is null for a song that nobody has. */
@@ -247,11 +244,10 @@ private const val ALBUM_WITHOUT_FORMATS = "60"
 private const val ARTIST_WITHOUT_ART = "18"
 private val trackCovers = mapOf("5" to Cover.WHITE, "6" to Cover.BLACK, "7" to Cover.RINGS, "8" to Cover.GRID, SHOWCASE_TRACK_ID to Cover.HARBOUR)
 private const val TWO_DISC_ALBUM = "33"
-private val podcast = Podcast("1", "The Kettle Hour Podcast")
 internal const val ENDLESS_MIX = "radio_playlist://playlist/"
 private const val ENDLESS_MIX_OWN = 5
 private const val ENDLESS_MIX_SIMILAR = 20
-private val sourceTypes = setOf("artist", "album", "playlist")
+private val sourceTypes = setOf("artist", "album", "playlist", "podcast", "audiobook")
 private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
 
 class DevLibrary(big: Boolean = false) {
@@ -332,6 +328,10 @@ class DevLibrary(big: Boolean = false) {
         Radio(id, name, Art("radios/$id.png"), radioSongs.getOrNull(i))
     }
 
+    internal val audiobooks: List<Audiobook> = devAudiobooks()
+    internal val podcasts: List<Podcast> = devPodcasts()
+    private val episodes: List<Episode> = podcasts.flatMap { it.episodes }
+
     /* The last one has nothing, and shows only to who asks for empty ones too. */
     internal val genres: List<Genre> = genreNames.mapIndexed { i, name ->
         fun <T : LibraryItem> some(items: List<T>, every: Int) = items.filterIndexed { at, _ -> at % every == i }
@@ -357,7 +357,7 @@ class DevLibrary(big: Boolean = false) {
     private val rows = listOf(
         Row(
             "recently_played", "Recently played", "mdi-motion-play",
-            listOf(album("3"), artist("5"), playlist("2"), track("40"), podcast, album("12"), radio("1"), artist("7"),
+            listOf(album("3"), artist("5"), playlist("2"), track("40"), podcasts.first(), album("12"), radio("1"), artist("7"),
                 track("100"), album("33"), playlist("6"), playlist("7")),
         ),
         Row(
@@ -370,6 +370,7 @@ class DevLibrary(big: Boolean = false) {
         ),
         Row("favorite_playlists", "Favorite playlists", "mdi-playlist-music", playlists),
         Row("favorite_radio", "Favorite radio stations", "mdi-radio", radios),
+        Row("in_progress_items", "In progress", "mdi-motion-play", (audiobooks + episodes).filter { it.playedBefore }),
         Row(
             "most_played_tracks", "Most played tracks", "mdi-repeat",
             generatedTracks.filterIndexed { i, _ -> i % 37 == 0 }.take(10), enabledByDefault = false,
@@ -380,7 +381,7 @@ class DevLibrary(big: Boolean = false) {
     val flakyRowId: String = rows.filter { it.enabledByDefault }[1].itemId
 
     private val proxyIds: Set<String> =
-        (artists + spotifyArtist + albums + tracks + spotifyAlbums + spotifyTracks + soundcloudAlbums + soundcloudTracks + playlists + radios).mapNotNull { it.art?.proxyId }.toSet()
+        (artists + spotifyArtist + albums + tracks + spotifyAlbums + spotifyTracks + soundcloudAlbums + soundcloudTracks + playlists + radios + audiobooks + podcasts).mapNotNull { it.art?.proxyId }.toSet()
 
     fun hasImage(proxyId: String): Boolean = proxyId in proxyIds
 
@@ -492,6 +493,7 @@ class DevLibrary(big: Boolean = false) {
         mediaType == "artist" -> artists.firstOrNull { it.spotifyId == itemId }
         mediaType == "album" -> albums.firstOrNull { it.spotifyId == itemId }
         mediaType == "track" -> tracks.firstOrNull { it.spotifyId == itemId }
+        provider == FILES && mediaType in setOf("audiobook", "podcast") -> itemsOf("${mediaType}s").firstOrNull { it.itemId == itemId }
         else -> null
     }
 
@@ -601,8 +603,8 @@ class DevLibrary(big: Boolean = false) {
             put("tracks", group("track", tracks + spotifyTracks + soundcloudTracks))
             put("playlists", group("playlist", playlists))
             put("radio", group("radio", radios))
-            put("audiobooks", none)
-            put("podcasts", none)
+            put("audiobooks", group("audiobook", audiobooks))
+            put("podcasts", group("podcast", podcasts))
             put("sound_effects", none)
         }
     }
@@ -641,6 +643,7 @@ class DevLibrary(big: Boolean = false) {
             }
         }
         if (uri == externalTrack.uri) return listOf(externalTrack)
+        if (provider == FILES && mediaType == "podcast_episode") return listOf(episode(itemId))
         if (provider != LIBRARY) throw DevError(2, "Item $uri not found")
         return when (mediaType) {
             "artist" -> tracksBy(artist(itemId))
@@ -649,6 +652,8 @@ class DevLibrary(big: Boolean = false) {
             "genre" -> (find("genres", itemId) as Genre).items.filterIsInstance<Track>()
             "track" -> listOf(track(itemId))
             "radio" -> listOf(radio(itemId))
+            "audiobook" -> listOf(find("audiobooks", itemId) as Audiobook)
+            "podcast" -> podcast(itemId, LIBRARY).episodes
             else -> throw DevError(13, "Can not play $uri")
         }
     }
@@ -661,6 +666,8 @@ class DevLibrary(big: Boolean = false) {
         "tracks" -> tracks
         "playlists" -> playlists
         "radios" -> radios
+        "audiobooks" -> audiobooks
+        "podcasts" -> podcasts
         "genres" -> genres.filter { it.items.isNotEmpty() }
         else -> throw DevError(12, "Invalid command: music/$kind")
     }
@@ -720,6 +727,15 @@ class DevLibrary(big: Boolean = false) {
     private fun track(itemId: String, provider: String = LIBRARY) = find("tracks", itemId, provider) as Track
 
     private fun playlist(itemId: String) = find("playlists", itemId) as Playlist
+
+    private fun podcast(itemId: String, provider: String) =
+        libraryItemOf("podcast", itemId, provider) as? Podcast ?: throw DevError(2, "Podcast $itemId not found in $provider")
+
+    private fun episode(itemId: String) = episodes.firstOrNull { it.itemId == itemId } ?: throw DevError(2, "Item $itemId not found in episodes")
+
+    /* As the service lists them, oldest first here; 2.11 sorts them, the newest first. */
+    fun podcastEpisodes(itemId: String, provider: String, newestFirst: Boolean): JsonArray =
+        JsonArray(podcast(itemId, provider).episodes.let { if (newestFirst) it.reversed() else it }.map { fullJson(it, position = it.position) })
 
     private fun radio(itemId: String) = find("radios", itemId) as Radio
 

@@ -31,11 +31,19 @@ private const val AUTOPLAY_BATCH = 5
 /* The real server stops a queue that stays paused this long, and the position is kept. */
 private const val PAUSE_SECONDS = 30
 
+/* What is played in its own order, so with shuffle off. */
+private val orderedTypes = listOf("album", "audiobook", "podcast", "podcast_episode")
+
 /* From here on in a track, Previous starts it again. */
 private const val RESTART_SECONDS = 5
 
 internal class Item(val queueItemId: String, val media: Playable, var addedByAutoplay: Boolean = false) {
     var speed = 1.0
+
+    /* Where a book was asked to start, over how far it is played. */
+    var startsAt: Double? = null
+
+    val begins: Double get() = startsAt ?: (media as? Spoken)?.resumesAt ?: 0.0
 
     /* Its place when nothing is shuffled, as the real server counts it. */
     var sortIndex = 0
@@ -110,7 +118,8 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
         items.addAll(index, played)
     }
 
-    fun begin(index: Int, position: Double = 0.0) {
+    /* An audiobook or episode goes on from where it was left. */
+    fun begin(index: Int, position: Double = items.getOrNull(index)?.begins ?: 0.0) {
         ended = false
         currentIndex = index
         elapsed = position
@@ -189,16 +198,23 @@ class DevWorld(
         val resolved = uris.map { it to library.resolve(it) }
         val startsNow = option == null || option == "play" || option == "replace"
         val endless = uris.any { it.startsWith(ENDLESS_MIX) }
-        val keepsShuffle = queue.shuffle && !queue.dynamic && "://album/" !in uris.firstOrNull().orEmpty()
+        val keepsShuffle = queue.shuffle && !queue.dynamic && orderedTypes.none { "://$it/" in uris.firstOrNull().orEmpty() }
         val shuffles = if (startsNow) endless || shuffle ?: keepsShuffle else queue.shuffle
-        val listed = resolved.flatMap { (uri, items) -> if (startItem != null && startsInside(uri)) from(items, startItem, keepsBefore = shuffles) else items }
+        val listed = resolved.flatMap { (uri, items) -> when {
+            "://podcast/" in uri -> podcastFrom(items, startItem)
+            startItem != null && startsInside(uri) -> from(items, startItem, keepsBefore = shuffles)
+            else -> items
+        } }
+        val chapter = startItem?.let { (listed.firstOrNull() as? Audiobook)?.startOfChapter(it) }
         if (listed.isEmpty()) throw DevError(2, "No playable items found")
         if (startsNow) {
+            left(queue)
             queue.dynamic = endless
             queue.shuffle = shuffles
             if (queue.dynamic) queue.repeat = "off"
         }
         val items = listed.map { newItem(library.asPlayed(it)) }
+        items.first().startsAt = chapter
         val played = when {
             !startsNow || !shuffles -> items
             startItem == null -> items.shuffled(Random(items.size))
@@ -246,6 +262,29 @@ class DevWorld(
     private fun staged(queue: Queue) {
         if (queue.currentIndex == null) queue.begin(0)
         queueItemsUpdated(queue)
+    }
+
+    /* As the real server: from the chosen episode on to the newest, or else from the oldest that is not played. */
+    private fun podcastFrom(episodes: List<Playable>, startItem: String?): List<Playable> {
+        val first = if (startItem == null) {
+            episodes.firstOrNull { (it as Episode).fullyPlayed != true } ?: episodes.firstOrNull()
+        } else {
+            episodes.firstOrNull { it.itemId == startItem || it.uri == startItem }
+        } ?: throw DevError(3, "Unable to resolve episode to play")
+        return episodes.dropWhile { it !== first }
+    }
+
+    private fun Audiobook.startOfChapter(number: String): Double {
+        val position = number.toIntOrNull() ?: throw DevError(999, "invalid literal for int(): $number")
+        return startOf((chapters.getOrNull(position - 1) ?: throw DevError(3, "Unable to resolve chapter to play for Audiobook $name")).start)
+    }
+
+    /* What is left of a book or an episode, so that it goes on from there. */
+    private fun left(queue: Queue, stillOn: Boolean = false) {
+        val item = queue.current ?: return
+        if (queue.state == State.IDLE) return
+        (item.media as? Spoken)?.played(queue.position(now()).toInt(), stillOn)
+        item.startsAt = null
     }
 
     private fun startsInside(uri: String) = !uri.startsWith(ENDLESS_MIX) && ("://album/" in uri || "://playlist/" in uri)
@@ -321,6 +360,7 @@ class DevWorld(
             if (queue.position(at) < duration) break
             val endedAt = queue.endsAt(duration)
             val index = queue.currentIndex!!
+            (queue.current?.media as? Spoken)?.played(duration, stillOn = false)
             val next = when {
                 queue.repeat == "one" -> index
                 index + 1 < queue.items.size -> index + 1
@@ -416,10 +456,10 @@ class DevWorld(
         startAt(queue, if (queue.position(now()) < RESTART_SECONDS) (index - 1).coerceAtLeast(0) else index)
     }
 
-    fun queuePlayIndex(queueId: String, index: JsonPrimitive, seekPosition: Int) = synchronized(lock) {
+    fun queuePlayIndex(queueId: String, index: JsonPrimitive, seekPosition: Int?) = synchronized(lock) {
         val queue = controllable(queueId)
         val position = indexOf(queue, index) ?: throw DevError(3, "Item $index not found in queue")
-        startAt(queue, position, seekPosition.toDouble())
+        startAt(queue, position, seekPosition?.toDouble())
     }
 
     fun queueSkip(queueId: String, seconds: Int) = synchronized(lock) {
@@ -479,7 +519,7 @@ class DevWorld(
         queueUpdated(queue)
     }
 
-    /* The real server takes another speed only for audiobooks and podcast episodes, which this one has none of. */
+    /* The real server takes another speed only for audiobooks and podcast episodes, not for tracks as here. */
     fun queueSpeed(queueId: String, speed: Double) = synchronized(lock) {
         val queue = controllable(queueId)
         if (speed !in 0.5..3.0) throw DevError(3, "Playback speed must be between 0.5 and 3.0, got $speed")
@@ -514,6 +554,7 @@ class DevWorld(
 
     private fun settled(queue: Queue) {
         val at = now()
+        left(queue, stillOn = true)
         queue.elapsed = queue.position(at)
         queue.lastUpdated = at
     }
@@ -816,9 +857,10 @@ class DevWorld(
         playersOf(queue).forEach(::playerUpdated)
     }
 
-    private fun startAt(queue: Queue, index: Int, position: Double = 0.0) {
+    private fun startAt(queue: Queue, index: Int, position: Double? = null) {
         release(queue)
-        queue.begin(index, position)
+        left(queue)
+        if (position == null) queue.begin(index) else queue.begin(index, position)
         queue.lastUpdated = now()
         queue.state = State.PLAYING
         fillAutoplay(queue)
@@ -843,6 +885,7 @@ class DevWorld(
     }
 
     private fun clear(queue: Queue) {
+        left(queue)
         queue.items.clear()
         queue.sources.clear()
         queue.currentIndex = null

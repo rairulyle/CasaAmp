@@ -169,10 +169,11 @@ private fun currentMediaJson(queue: Queue, item: Item) = buildJsonObject {
     val media = item.media
     val track = media as? Track
     val song = (media as? Radio)?.song
+    val spokenBy = (media as? Audiobook)?.author ?: (media as? Episode)?.podcast?.name
     put("uri", media.uri)
     put("media_type", media.mediaType)
     put("title", song?.title ?: media.name)
-    put("artist", song?.artist ?: track?.artist?.name)
+    put("artist", song?.artist ?: track?.artist?.name ?: spokenBy)
     put("album", track?.album?.name)
     put("album_artist", track?.album?.artist?.name)
     put("image_url", media.art?.let { "$STREAM_SERVER/imageproxy/${it.proxyId}?size=512&fmt=jpeg" })
@@ -381,8 +382,36 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
             put("duration", 0)
             put("is_dynamic", false)
         }
-        is Podcast, is Genre -> Unit
+        is Audiobook -> {
+            putJsonArray("authors") { add(credited(item.author, item.linked, "author")) }
+            putJsonArray("narrators") { add(credited(item.narrator, item.linked, "narrator")) }
+            put("publisher", JsonNull)
+            putSpoken(item)
+        }
+        is Episode -> {
+            put("podcast", relatedMappingJson(item.podcast))
+            putSpoken(item)
+        }
+        is Podcast -> {
+            put("publisher", item.publisher)
+            put("total_episodes", item.episodes.size)
+        }
+        is Genre -> Unit
     }
+}
+
+private fun JsonObjectBuilder.putSpoken(item: Spoken) {
+    put("duration", item.duration)
+    put("fully_played", item.fullyPlayed)
+    put("resume_position_ms", item.playedSeconds?.times(1_000))
+}
+
+private fun credited(name: String, linked: Boolean, type: String): JsonElement = if (!linked) JsonPrimitive(name) else buildJsonObject {
+    put("item_id", "${name.hashCode().mod(1_000) + 1_000}")
+    put("provider", LIBRARY)
+    put("name", name)
+    put("media_type", "artist")
+    put("artist_type", type)
 }
 
 internal fun mappingsOf(item: LibraryItem): List<Mapping> {
@@ -407,6 +436,7 @@ internal fun mappingsOf(item: LibraryItem): List<Mapping> {
         }
         is Genre -> emptyList()
         is Podcast -> listOf(Mapping(FILES, UNKNOWN_FORMAT))
+        is Spoken -> listOf(Mapping(FILES, item.format))
     }
 }
 
@@ -434,6 +464,19 @@ private val emptyMetadataKeys = listOf(
 
 private fun metadataJson(item: LibraryItem) = buildJsonObject {
     emptyMetadataKeys.forEach { put(it, JsonNull) }
+    ((item as? Spoken)?.description ?: (item as? Podcast)?.description)?.let { put("description", it) }
+    (item as? Spoken)?.chapters?.takeIf { it.isNotEmpty() }?.let { chapters ->
+        putJsonArray("chapters") {
+            chapters.forEachIndexed { i, chapter ->
+                addJsonObject {
+                    put("position", i + 1)
+                    put("name", chapter.name)
+                    put("start", chapter.start)
+                    put("end", chapters.getOrNull(i + 1)?.start ?: item.duration.toDouble())
+                }
+            }
+        }
+    }
     putJsonArray("images") { item.art?.let { add(artJson(it)) } }
     storedLyrics[item.itemId]?.takeIf { item is Track }?.let { lyrics ->
         put("lyrics", lyrics.plain)

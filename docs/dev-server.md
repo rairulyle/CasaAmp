@@ -135,6 +135,7 @@ Radio stations stream MP3 at 128 kbps from RadioBrowser (Poor). Albums list the 
 - `music/{artists,albums,tracks,playlists,radios}/count` (`album_artists_only` for artists).
 - `statistics/plays_over_time` (`day` and `month` only), `statistics/top_items` (tracks, artists, albums) and `statistics/listening_time` (by artist only) from 2.11, for the signed-in user. `users` and `all_users` are ignored.
 - `music/favorites/set_item` (2.11: true likes, false dislikes, null neither), `add_item` and `remove_item` (2.10), and `music/get_library_item`. Liking or disliking an album or track only Spotify has gives it a library id, but does not list it in the library.
+- Audiobooks and podcasts: `music/{audiobooks,podcasts}/library_items`, `get` and `count`, and `music/podcasts/podcast_episodes`, which 2.10 sends whole, as the service lists them (oldest first here) and in partial replies of 500, and 2.11 in one reply, the newest first, with `limit` and `offset`. They are found by `music/search`, and the ones in progress at the start are the Home row "In progress". "The Lighthouse That Kept Its Own Hours" (12 chapters, 2:03:04 into it, a description in HTML) and "The Ferryman's Almanac" (25 minutes, 40 s into it) are in progress, "Kettles: A Short History" is new and names its author as text only, "A Rough Guide to Quiet Places" is played and has no chapters. "The Kettle Hour Podcast" has two played episodes, two in progress (the fifth with chapters) and two new ones; "Nobody Has Recorded This Yet" has none. `play_media` goes on half a second before where an audiobook or episode was left, starts a finished one over, starts an audiobook at the chapter whose number is `start_item` (3 for one it does not have), and plays a podcast from the episode in `start_item`, else from the oldest that is not played, on to the newest. How far one is played is noted when it is paused, stopped or left, as one for every user; the real server keeps it for each and also notes it while it plays.
 - `music/playlists/add_playlist_tracks`: at once instead of in the background; a track the playlist has is left out, as on the real server. Both this and `save_as_playlist` last until the server stops.
 - `music/genres/overview`, and `library_items` and `get` for genres.
 - `music/{artists,albums,tracks}/letter_index` and `music/artists/artist_appears_on` from 2.11, and `music/artists/similar_artists`.
@@ -159,11 +160,11 @@ Radio stations stream MP3 at 128 kbps from RadioBrowser (Poor). Albums list the 
 
 - Audio. Nothing plays; time just passes. A setting that restarts the music on the real server only shows its new state here.
 - Commands of one connection that run at the same time: one waits for the one before it, except behind `beforePlayback`.
-- Every command not listed above (they get error 12), including the other playlist commands, browsing anything but the rows of Home, podcasts and audiobooks. Playing something does not change Recently played.
+- Every command not listed above (they get error 12), including the other playlist commands, browsing anything but the rows of Home, a single podcast episode, and the versions and collections of audiobooks and podcasts. Playing something does not change Recently played.
 - Group players (sync groups and universal groups), a leader handing its group over when it leaves, group volume commands, player options, Sendspin.
 - The lyrics lookup's normalizing (LRC text found in the plain field is not moved to `lrc`).
 - Token expiry. Any token the dev server issued is accepted after a restart (with the same token epoch) until it is revoked, and revocations are forgotten on restart.
-- The cut at 500 that 2.10 makes, whatever is asked, in an artist's library albums and tracks. Partial replies for anything but `playlist_tracks`, the outbound queue limit and the 25 s heartbeat timing beyond Ktor's own pings.
+- The cut at 500 that 2.10 makes, whatever is asked, in an artist's library albums and tracks. Partial replies for anything but `playlist_tracks` and `podcast_episodes`, the outbound queue limit and the 25 s heartbeat timing beyond Ktor's own pings.
 - Server-side search ranking and caching, shuffle-aware `add`, and the per-type default when `option` is missing.
 
 ## Debug switches

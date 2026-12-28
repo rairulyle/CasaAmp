@@ -2,10 +2,9 @@ package com.skullpluggery.casaamp.core.audio
 
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.PlayingStream
-
-private const val CONFIGURE_PLAYERS = "config.players.write"
-private const val CONTROL_QUEUES = "queues.control"
-private const val EVERY_SCOPE = "*"
+import com.skullpluggery.casaamp.core.session.CONFIGURE_PLAYERS
+import com.skullpluggery.casaamp.core.session.CONTROL_QUEUES
+import com.skullpluggery.casaamp.core.session.grants
 
 /* What Music Assistant does to the audio because of a setting an app may change, with the scope it asks for. */
 enum class ServerSetting(internal val scope: String) {
@@ -36,7 +35,7 @@ fun pathFixesOf(
         is NotBitPerfectReason.OutputResampled -> PathFix.MatchOutput.takeIf { matchingHelps && matchedCodecAt(reason.to) == SpeakerCodec.PCM }
         is NotBitPerfectReason.OutputReducedDepth -> PathFix.MatchOutput.takeIf { matchingHelps }
         else -> settingOf(reason)?.let { setting ->
-            holderOf(setting, playing, players)?.let { PathFix.Server(setting, it.playerId, it.name, allowed = mayChange(setting, scopes)) }
+            holderOf(setting, playing, players)?.let { PathFix.Server(setting, it.playerId, it.name, allowed = grants(scopes, setting.scope)) }
         }
     }
     fix?.let { reason to it }
@@ -50,8 +49,6 @@ private fun settingOf(reason: NotBitPerfectReason): ServerSetting? = when (reaso
     NotBitPerfectReason.Overlay -> ServerSetting.AMBIENT_SOUND
     else -> null
 }
-
-private fun mayChange(setting: ServerSetting, scopes: Set<String>?) = scopes == null || EVERY_SCOPE in scopes || setting.scope in scopes
 
 private fun holderOf(setting: ServerSetting, playing: PlayingStream, players: List<Player>): Player? {
     val player = { id: String -> players.firstOrNull { it.playerId == id } }

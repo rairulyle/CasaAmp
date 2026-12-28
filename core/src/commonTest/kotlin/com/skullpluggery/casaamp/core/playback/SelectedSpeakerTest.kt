@@ -102,7 +102,6 @@ class SelectedSpeakerTest {
     init {
         server.on("players/all") { Reply.Ok(maJson.parseToJsonElement(playersJson)) }
         server.on("player_queues/all") { Reply.Ok(maJson.parseToJsonElement(queuesJson)) }
-        server.on("time") { Reply.Ok(JsonPrimitive(SERVER_TIME)) }
         server.on("player_queues/items") { args ->
             sent += "player_queues/items" to args
             val offset = args!!["offset"]!!.jsonPrimitive.int
@@ -126,6 +125,7 @@ class SelectedSpeakerTest {
     )
 
     private suspend fun TestScope.stack(settings: MapSettings = this@SelectedSpeakerTest.settings): Stack {
+        server.on("time") { Reply.Ok(JsonPrimitive(SERVER_TIME + testScheduler.currentTime / 1000.0)) }
         val signedIn = signedIn(server)
         val clock = ServerClock(signedIn.client, signedIn.session, backgroundScope) {
             testScheduler.currentTime / 1000.0

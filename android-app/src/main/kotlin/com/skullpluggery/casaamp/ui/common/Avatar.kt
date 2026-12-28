@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -18,6 +19,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.skullpluggery.casaamp.core.image.serverImageUrl
 import com.skullpluggery.casaamp.core.session.Account
+import com.skullpluggery.casaamp.theme.rememberImageRetry
 
 fun initialOf(name: String): String = name.trim().firstOrNull()?.uppercaseChar()?.toString().orEmpty()
 
@@ -26,14 +28,18 @@ fun initialOf(name: String): String = name.trim().firstOrNull()?.uppercaseChar()
 fun Avatar(account: Account, initialStyle: TextStyle) {
     val url = serverImageUrl(account.baseUrl, account.avatarUrl)
     var loaded by remember(url) { mutableStateOf(false) }
+    val retry = rememberImageRetry(url)
     Box(modifier = Modifier.fillMaxSize().clip(CircleShape), contentAlignment = Alignment.Center) {
         if (!loaded) Text(text = initialOf(account.name), style = initialStyle)
-        if (url != null) {
+        if (url != null) key(retry.askedOn) {
             AsyncImage(
                 model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                onState = { loaded = it is AsyncImagePainter.State.Success },
+                onState = {
+                    loaded = it is AsyncImagePainter.State.Success
+                    retry.failed = it is AsyncImagePainter.State.Error
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         }

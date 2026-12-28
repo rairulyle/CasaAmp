@@ -62,8 +62,11 @@ internal val LocalArtwork = compositionLocalOf<ArtworkStatus> { ArtworkStatus.No
 internal fun rememberArtwork(artUrl: String?): ArtworkStatus {
     val context = LocalContext.current
     var latest by remember { mutableStateOf<ArtworkReading?>(null) }
-    LaunchedEffect(artUrl) {
-        latest = artUrl?.let { ArtworkReading(it, lookFor(context, it)) }
+    val retry = rememberImageRetry(artUrl)
+    LaunchedEffect(artUrl, retry.askedOn) {
+        val reading = artUrl?.let { ArtworkReading(it, lookFor(context, it)) }
+        latest = reading
+        retry.failed = reading != null && reading.look == null
     }
     return artUrl?.let(::readLook)?.let { ArtworkStatus.Loaded(it) } ?: artworkStatus(artUrl, latest)
 }

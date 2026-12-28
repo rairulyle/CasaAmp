@@ -82,11 +82,11 @@ fun ServerPicker(
     underField: @Composable () -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onRefresh() }
-    var focusedId by remember { mutableStateOf<String?>(null) }
+    var focusedUrl by remember { mutableStateOf<String?>(null) }
     var shown by remember { mutableStateOf(ui.servers) }
     /* Focus moves to the field before a focused row is removed: losing it would close Settings' editor and its text. */
     LaunchedEffect(ui.servers) {
-        if (focusedRowLeaves(focusedId, ui.servers)) focusRequester.tryRequestFocus()
+        if (focusedRowLeaves(focusedUrl, ui.servers)) focusRequester.tryRequestFocus()
         shown = ui.servers
     }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
@@ -125,7 +125,7 @@ fun ServerPicker(
         )
         if (shown.isNotEmpty()) FoundServers {
             shown.forEach { server ->
-                key(server.serverId) {
+                key(server.baseUrl) {
                     FoundServerRow(
                         server = server,
                         onClick = {
@@ -133,7 +133,7 @@ fun ServerPicker(
                             onPicked()
                         },
                         modifier = Modifier.onFocusChanged {
-                            if (it.isFocused) focusedId = server.serverId else if (focusedId == server.serverId) focusedId = null
+                            if (it.isFocused) focusedUrl = server.baseUrl else if (focusedUrl == server.baseUrl) focusedUrl = null
                         },
                     )
                 }
@@ -170,8 +170,8 @@ private fun FoundServers(rows: @Composable () -> Unit) {
     ) { rows() }
 }
 
-internal fun focusedRowLeaves(focusedId: String?, servers: List<DiscoveredServer>) =
-    focusedId != null && servers.none { it.serverId == focusedId }
+internal fun focusedRowLeaves(focusedUrl: String?, servers: List<DiscoveredServer>) =
+    focusedUrl != null && servers.none { it.baseUrl == focusedUrl }
 
 @Composable
 private fun FoundServerRow(server: DiscoveredServer, onClick: () -> Unit, modifier: Modifier = Modifier) {

@@ -27,12 +27,12 @@ A Music Assistant client for every screen you listen on. Big artwork, colours ta
 
 ## Platforms
 
-One shared core (Kotlin Multiplatform) with an interface made for each kind of device.
+One shared core (Kotlin Multiplatform) and one consistent interface on every device, by remote, touch or keyboard.
 
 | Platform | Status |
 | --- | --- |
 | Android TV, Google TV | Available |
-| Android phone, tablet, foldable | Early: works by touch, with a layout of its own to come |
+| Android phone, tablet, foldable | Available |
 | iOS, iPadOS | Planned |
 | Web | Planned |
 | Windows, macOS, Linux | Planned |

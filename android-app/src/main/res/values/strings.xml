@@ -262,6 +262,11 @@
     </plurals>
     <string name="speaker_muted">Muted</string>
     <string name="speaker_move_here">Move music here</string>
+    <string name="speaker_channels">Output channel mode</string>
+    <string name="speaker_channels_help">Set one speaker to the left channel and another to the right to make a stereo pair.</string>
+    <string name="speaker_channels_stereo">Stereo (both channels)</string>
+    <string name="speaker_channels_left">Left channel only</string>
+    <string name="speaker_channels_right">Right channel only</string>
     <string name="speaker_own_status">This device · %1$s</string>
     <string name="speaker_not_accepted">Music Assistant didn\'t accept this device as a speaker.</string>
     <string name="speaker_server_incompatible">This server\'s version doesn\'t work with this device\'s speaker.</string>

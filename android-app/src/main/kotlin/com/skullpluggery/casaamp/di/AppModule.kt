@@ -23,6 +23,7 @@ import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.players.PlayersRepository
+import com.skullpluggery.casaamp.core.players.SpeakerSettings
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
@@ -143,6 +144,7 @@ val appModule = module {
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
     single { PathFixes(get(), get(), get(), get(), get()) }
+    single { SpeakerSettings(get(), get<PathFixes>().scopes, get(), get()) }
     single { LibraryRepository(get()) }
     single { Likes(get(), get(), get()) }
     single { PlayingLikes(get(), get(), get<SelectedSpeaker>().nowPlaying, get()) }

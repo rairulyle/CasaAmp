@@ -9,6 +9,8 @@ Builds for download are made by GitHub Actions (`.github/workflows/release.yml`)
 
 The version code is the number of commits, so a newer build always installs over an older one.
 
+The release notes write themselves from the commit subjects since the previous tag (`.github/scripts/release-notes.sh`): `feat` commits under New, `fix` under Fixed, `perf` under Faster, each with its scope. Other types are left out, so a subject is worth writing for the person who reads the release.
+
 ## The build machine, set up once
 
 The workflow runs on a self-hosted runner labelled `windows-16c-64g` (Windows, 16 cores, 64 GB: the label says what the machine is, so a second machine gets its own). Give the label when registering: `config.cmd --labels windows-16c-64g`. The machine needs Git for Windows (its Bash runs the steps) and the Android SDK that Android Studio installs.

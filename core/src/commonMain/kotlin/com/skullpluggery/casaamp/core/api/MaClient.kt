@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -66,6 +67,9 @@ private val helloTimeout = 10.seconds
 /* However steadily its chunks arrive, a reply is given up after this. */
 private val longestReply = 5.minutes
 
+/* In characters, the chunks of a reply together: room for a playlist of about ten thousand tracks. */
+private const val LARGEST_REPLY = 32_000_000
+
 /* A Ktor socket throws CancellationException from its channels on ping timeout or engine
    shutdown; only the caller's own cancellation may escape, anything else counts as a socket failure. */
 private suspend fun rethrowIfOwnCancellation(e: Exception) {
@@ -80,6 +84,7 @@ class MaClient(
     private class PendingCall(val firstChunkOnly: Boolean) {
         val reply = CompletableDeferred<JsonElement?>()
         val partials = mutableListOf<JsonArray>()
+        var size = 0
         val chunks = Channel<Unit>(Channel.CONFLATED)
 
         /* False once the reply is complete. */
@@ -237,9 +242,9 @@ class MaClient(
         var connected = false
         try {
             coroutineScope {
-                val frames = socket.incoming.mapNotNull(::parseIncoming).produceIn(this)
+                val frames = socket.incoming.mapNotNull { text -> parseIncoming(text)?.let { Received(it, text.length) } }.produceIn(this)
                 val hello = withTimeoutOrNull(helloTimeout) {
-                    frames.receiveAsFlow().filterIsInstance<Incoming.Hello>().firstOrNull()
+                    frames.receiveAsFlow().map { it.frame }.filterIsInstance<Incoming.Hello>().firstOrNull()
                 }
                 if (hello == null) {
                     frames.cancel()
@@ -252,7 +257,7 @@ class MaClient(
                 }
                 connected = true
                 _state.value = ConnectionState.Connected(hello.server, opened, address.baseUrl)
-                frames.receiveAsFlow().collect(::dispatch)
+                frames.receiveAsFlow().collect { dispatch(it.frame, it.size) }
             }
         } catch (e: Exception) {
             rethrowIfOwnCancellation(e)
@@ -271,14 +276,21 @@ class MaClient(
         return connected
     }
 
-    private suspend fun dispatch(frame: Incoming) {
+    private class Received(val frame: Incoming, val size: Int)
+
+    private suspend fun dispatch(frame: Incoming, size: Int) {
         when (frame) {
             is Incoming.Event -> _events.tryEmit(frame)
             is Incoming.Result -> lock.withLock {
                 val call = pending[frame.messageId] ?: return@withLock
                 when {
                     frame.partial && call.firstChunkOnly -> call.reply.complete(frame.result)
+                    frame.partial && call.size + size > LARGEST_REPLY -> {
+                        call.partials.clear()
+                        call.reply.completeExceptionally(MaException(INVALID_DATA, details = null))
+                    }
                     frame.partial -> {
+                        call.size += size
                         (frame.result as? JsonArray)?.let(call.partials::add)
                         call.chunks.trySend(Unit)
                     }

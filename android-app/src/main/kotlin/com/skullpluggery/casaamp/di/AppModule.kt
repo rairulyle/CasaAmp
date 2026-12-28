@@ -14,6 +14,7 @@ import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.audio.PlayingAudio
+import com.skullpluggery.casaamp.core.diagnostics.LogRing
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.library.LibraryRepository
@@ -130,6 +131,7 @@ val appModule = module {
             install(WebSockets)
         }
     }
+    single { LogRing(now = System::currentTimeMillis) }
     single<MaSocketFactory> { KtorSocketFactory(get()) }
     single { MaClient(get(), get()) }
     single<SessionStore> {

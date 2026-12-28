@@ -166,7 +166,6 @@ data class PlayerQueue(
     @SerialName("playback_speed") val playbackSpeed: Double = 1.0,
     val state: PlaybackState = PlaybackState.UNKNOWN,
     @SerialName("current_item") val currentItem: QueueItem? = null,
-    @SerialName("next_item") val nextItem: QueueItem? = null,
     @SerialName("is_dynamic") val isDynamic: Boolean = false,
     @SerialName("autoplay_enabled") val autoplayEnabled: Boolean? = null,
     @Serializable(with = LenientList::class) val sources: List<MediaItem> = emptyList(),

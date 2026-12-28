@@ -270,6 +270,8 @@ val appModule = module {
             showLyrics = get<Preferences>().showLyrics,
             newConnections = get<MaSession>().state::newConnections,
             fetch = get<LyricsRepository>()::lyrics,
+            accountId = get<MaSession>().run { accounts.map { accountId } },
+            preferences = get<Preferences>().accounts,
         )
     }
     viewModel {

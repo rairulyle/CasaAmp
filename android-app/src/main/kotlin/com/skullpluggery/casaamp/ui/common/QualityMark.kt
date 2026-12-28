@@ -106,7 +106,7 @@ fun FittedQualityMark(line: QualityLine, style: TextStyle, from: FormatLevel = F
  * A list row's title and details with, under focus, the row's quality centred at their right. Neither line moves when
  * focus comes: a line that reaches the quality is only cut shorter, and a title too long for its room scrolls once. The
  * quality takes the fullest form that fits beside both lines; where none does, the shortest. `compact`, for a narrow
- * list, shows the tier's glyph alone.
+ * list, shows the tier's glyph alone. `mark` stands before the details.
  */
 @Composable
 fun RowText(
@@ -118,6 +118,7 @@ fun RowText(
     titleColor: Color = CasaTheme.colors.text,
     detailsColor: Color = CasaTheme.colors.textSecondary,
     compact: Boolean = false,
+    mark: (@Composable () -> Unit)? = null,
 ) {
     val marquee = rememberMarqueeGroup(round = title.takeIf { focused })
     val gap = with(LocalDensity.current) { CasaSpace.medium.roundToPx() }
@@ -126,7 +127,17 @@ fun RowText(
         content = {
             Column {
                 MarqueeText(text = title, style = CasaType.body, group = marquee, color = titleColor)
-                if (details.isNotEmpty()) Text(text = details, style = CasaType.caption, color = detailsColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val line: @Composable () -> Unit = {
+                    if (details.isNotEmpty()) Text(text = details, style = CasaType.caption, color = detailsColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (mark == null) {
+                    line()
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+                        mark()
+                        line()
+                    }
+                }
             }
             line?.takeIf { rowQualityShown(it, focused) }?.let { shown ->
                 if (compact) {

@@ -61,6 +61,8 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.model.formatTime
+import com.skullpluggery.casaamp.core.party.PartyMark
+import com.skullpluggery.casaamp.core.party.partyMarkOf
 import com.skullpluggery.casaamp.core.playback.Autoplay
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.QueueList
@@ -73,6 +75,7 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.PartyLabel
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlayingFromLine
@@ -127,6 +130,7 @@ internal fun queueMovesOf(index: Int, current: Int, total: Int) =
 fun QueuePanel(
     visible: Boolean,
     queue: QueueList?,
+    partyOn: Boolean,
     endlessMix: Boolean,
     playingFrom: PlayingFrom?,
     baseUrl: String,
@@ -148,7 +152,7 @@ fun QueuePanel(
         playingFrom?.takeUnless { queue?.items.isNullOrEmpty() }?.let {
             PlayingFromLine(from = it, onOpenPage = actions.openPage, modifier = Modifier.padding(start = PanelIndent - TextLinkRoom))
         }
-        QueueContent(queue = queue, baseUrl = baseUrl, actions = actions)
+        QueueContent(queue = queue, partyOn = partyOn, baseUrl = baseUrl, actions = actions)
     }
 }
 
@@ -189,7 +193,7 @@ private fun ClearButton(onClear: () -> Unit, onArmed: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions: QueueActions) {
+private fun ColumnScope.QueueContent(queue: QueueList?, partyOn: Boolean, baseUrl: String, actions: QueueActions) {
     val latestQueue by rememberUpdatedState(queue)
     val listState = rememberLazyListState()
     val messageFocus = remember { FocusRequester() }
@@ -265,6 +269,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, baseUrl: String, actions
                     QueueRow(
                         item = item,
                         artUrl = artworkUrl(baseUrl, item.art, ArtSize.S160),
+                        mark = partyMarkOf(item, partyOn),
                         placement = when {
                             index < current -> Placement.Played
                             index == current -> Placement.Current
@@ -384,6 +389,7 @@ private fun RetryButton(onRetry: () -> Unit, modifier: Modifier = Modifier) =
 private fun QueueRow(
     item: QueueItem,
     artUrl: String?,
+    mark: PartyMark?,
     placement: Placement,
     moves: QueueMoves,
     focusRequested: Boolean,
@@ -440,12 +446,12 @@ private fun QueueRow(
         },
     ) { focused ->
         val line = qualityOf(item.mediaItem.takeIf { focused }, plays = placement == Placement.Current)
-        QueueRowContent(item = item, artUrl = artUrl, placement = placement, focused = focused, line = line)
+        QueueRowContent(item = item, artUrl = artUrl, mark = mark, placement = placement, focused = focused, line = line)
     }
 }
 
 @Composable
-private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placement, focused: Boolean, line: QualityLine?) {
+private fun QueueRowContent(item: QueueItem, artUrl: String?, mark: PartyMark?, placement: Placement, focused: Boolean, line: QualityLine?) {
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
@@ -465,6 +471,7 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, placement: Placeme
             },
             detailsColor = if (placement == Placement.Played) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
             compact = true,
+            mark = mark?.let { { PartyLabel(it) } },
         )
         /* The narrow panel has room for one of them: the duration, or under focus the sign that Right opens actions. */
         when {
@@ -499,7 +506,7 @@ private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {
 private fun QueuePanelPreview(queue: QueueList?) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
-            QueuePanel(visible = true, endlessMix = false, playingFrom = PlayingFrom("Quiet Hours", endless = false, page = null), queue = queue, baseUrl = "https://music.example.com", message = null, actions = previewActions, onClose = {})
+            QueuePanel(visible = true, partyOn = false, endlessMix = false, playingFrom = PlayingFrom("Quiet Hours", endless = false, page = null), queue = queue, baseUrl = "https://music.example.com", message = null, actions = previewActions, onClose = {})
         }
     }
 }
@@ -535,7 +542,7 @@ private fun QueueRowSourcesPreview() {
         Column(modifier = Modifier.width(panelPreviewWidth), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
             previewSources.forEachIndexed { index, source ->
                 Box(modifier = Modifier.height(rowPreviewHeight).background(CasaTheme.colors.fillFocused, CasaTheme.shapes.card)) {
-                    QueueRowContent(item = previewItems[index], artUrl = null, placement = Placement.Upcoming, focused = true, line = previewLine(source))
+                    QueueRowContent(item = previewItems[index], artUrl = null, mark = PartyMark.entries.getOrNull(index), placement = Placement.Upcoming, focused = true, line = previewLine(source))
                 }
             }
         }

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea to talk through
+    url: https://github.com/rairulyle/CasaAmp/discussions
+    about: Ask how something works, share your setup, or float an idea before it becomes a request.
+  - name: Music Assistant itself
+    url: https://github.com/music-assistant/support
+    about: Problems with the server, a music service or a speaker belong with Music Assistant.

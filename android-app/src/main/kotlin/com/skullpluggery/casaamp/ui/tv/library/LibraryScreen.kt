@@ -161,10 +161,10 @@ private val LibraryTab.likesNothing: Boolean get() = likedOnly && page.endReache
 
 private enum class LibraryArea { Tabs, Content }
 
-private suspend fun FocusRequester.requestOnceLaidOut() {
+internal suspend fun FocusRequester.requestOnceLaidOut(isWanted: () -> Boolean = { true }) {
     repeat(JUMP_FOCUS_FRAMES) {
         withFrameNanos {}
-        if (tryRequestFocus()) return
+        if (!isWanted() || tryRequestFocus()) return
     }
 }
 
@@ -216,15 +216,6 @@ fun LibraryScreen(
         onDispose { if (inFolder) frame.innerPage = null }
     }
     BackHandler(enabled = backGoesUp(inFolder, inContent = lastArea == LibraryArea.Content && !frame.barFocused, touch = touch), onBack = browseActions.up)
-    /* What had focus went with the folder that was left, or with its placeholder: focus stays among what came instead,
-       unless a key took it elsewhere. */
-    val inPlace = remember { mutableStateOf(browse.place.visit to browse.place.page.items.isEmpty()) }
-    LaunchedEffect(browse.place.visit, browse.place.page.items.isEmpty()) {
-        val now = browse.place.visit to browse.place.page.items.isEmpty()
-        if (inPlace.value == now) return@LaunchedEffect
-        inPlace.value = now
-        if (browse.selected && !touch && lastArea == LibraryArea.Content && !frame.barFocused) contentFocus.requestOnceLaidOut()
-    }
     val reloading = tab.reloading && !browse.selected
     val hero = LocalHero.current
     val heroHeight = heroTextHeight(frame.barHeight)
@@ -283,9 +274,7 @@ fun LibraryScreen(
                 .alpha(if (reloading) RELOADING_ALPHA else 1f),
         ) {
             if (browse.selected) {
-                tabStates.SaveableStateProvider("browse/${browse.place.visit}/${browse.place.names}") {
-                    BrowseContent(browse.place, baseUrl, browseActions, trackActions, onItem, tabsFocus)
-                }
+                BrowseContent(browse.place, tabStates, baseUrl, browseActions, trackActions, onItem, tabsFocus)
             } else tabStates.SaveableStateProvider("${tab.kind}/${tab.load}") {
                 TabContent(tab, baseUrl, Paging(onLoadMore, onLoadBefore, onToTop), onItem, trackActions, tabsFocus, sortFocus) {
                     tabsFocus.tryRequestFocus()

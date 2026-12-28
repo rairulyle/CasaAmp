@@ -7,7 +7,7 @@ data class ServerAddress private constructor(val baseUrl: String) {
     val sendspinUrl: String get() = socketUrl("/sendspin")
 
     /* A server's id is public: without encryption any host on the network can repeat it and be handed the token. */
-    fun mayMoveTo(other: ServerAddress): Boolean = other.isSecure || !isSecure
+    fun needsConsentToMoveTo(other: ServerAddress): Boolean = isSecure && !other.isSecure
 
     private fun socketUrl(path: String) = "ws" + baseUrl.removePrefix("http") + path
 

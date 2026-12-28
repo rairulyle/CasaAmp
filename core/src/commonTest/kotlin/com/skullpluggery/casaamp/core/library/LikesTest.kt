@@ -230,22 +230,54 @@ class LikesTest {
         assertFalse(likes.known.value.isLiked(inLibrary.copy(favorite = true)))
     }
 
-    @Test fun aNewConnectionForgetsWhatMayHaveChangedMeanwhile() = runTest {
-        val likes = likes().first
-        likes.toggle(inLibrary)
-        likes.refresh(ofService)
+    private fun lookups() = server.received.count { it["command"] == JsonPrimitive("music/get_library_item") }
+
+    private suspend fun TestScope.reconnect() {
         server.drop()
         advanceTimeBy(1_001)
         runCurrent()
-        stored = false
-        assertFalse(likes.known.value.isLiked(inLibrary), "a list loaded anew decides")
-        assertFalse(likes.known.value.isLiked(ofService))
-        assertTrue(likes.known.value.isLiked(inLibrary.copy(favorite = true)))
-        likes.refresh(inLibrary)
+    }
+
+    @Test fun aLikeStaysOnANewConnection() = runTest {
+        val likes = likes().first
+        likes.toggle(inLibrary)
+        likes.refresh(ofService)
+        reconnect()
+        assertTrue(likes.known.value.isLiked(inLibrary), "a list read before does not know of it")
+        assertTrue(likes.known.value.isLiked(ofService))
+    }
+
+    @Test fun aNewConnectionReadsAgainWhatMayHaveChangedMeanwhile() = runTest {
+        val likes = likes().first
+        likes.toggle(inLibrary)
+        likes.refresh(ofService)
+        stored = null
+        reconnect()
         assertFalse(likes.known.value.isLiked(inLibrary.copy(favorite = true)))
+        assertFalse(likes.known.value.isLiked(ofService))
         sent.clear()
         likes.toggle(inLibrary)
         assertEquals(JsonPrimitive(true), sent.single().second?.get("favorite"))
+    }
+
+    @Test fun aLikeThatCannotBeReadAgainStays() = runTest {
+        val likes = likes().first
+        likes.toggle(inLibrary)
+        server.on("music/get_library_item") { Reply.Fail(999, "busy") }
+        reconnect()
+        assertTrue(likes.known.value.isLiked(inLibrary))
+    }
+
+    @Test fun aNewConnectionReadsOnlyTheLatestAgain() = runTest {
+        val likes = likes().first
+        server.on("music/get_library_item") { Reply.Fail(999, "busy") }
+        val many = List(150) { MediaItem("$it", "library", uri = "library://track/$it", mediaType = MediaType.TRACK) }
+        many.forEach { event("favorite_updated", """{"uri":"${it.uri}","favorite":true}""") }
+        listOf(null, true).forEach { event("favorite_updated", """{"uri":"${many.first().uri}","favorite":$it}""") }
+        val before = lookups()
+        reconnect()
+        assertEquals(100, lookups() - before)
+        assertEquals(listOf(many.first()) + many.takeLast(99), many.filter(likes.known.value::isLiked))
     }
 
     @Test fun anItemTheLibraryNoLongerHasIsNotLiked() = runTest {

@@ -87,7 +87,7 @@ fun TrackRow(
         actions = {
             RefreshLike(track, actions.refreshLike)
             RowActions(
-                actions = actionsFor(track, LocalLikes.current, actions, act, open),
+                actions = actionsFor(track, LocalLikes.current, LocalEmptyItems.current, actions, act, open),
                 firstFocus = firstActionFocus,
                 rowFocus = rowFocus,
             )

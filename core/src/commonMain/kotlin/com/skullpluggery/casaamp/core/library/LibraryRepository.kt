@@ -18,8 +18,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -180,6 +184,11 @@ internal suspend fun MaClient.itemOrNull(command: String, args: JsonObject): Med
 class LibraryRepository(private val client: MaClient, private val decoding: CoroutineDispatcher = Dispatchers.Default) {
     /* Told by 2.11 when anything about the signed-in user changes, the home layout included. */
     val homeLayoutChanges: Flow<Unit> = client.events.filter { it.event == "user_updated" }.map {}
+
+    private val knownEmpty = MutableStateFlow(EmptyItems())
+
+    /* Ids are each server's own, so what was found on another one is left out. */
+    val emptyItems: Flow<EmptyItems> = combine(client.state.filterIsInstance<ConnectionState.Connected>(), knownEmpty) { state, known -> known.of(state.server.serverId) }
 
     /* Reads the rows for one user, whose last known layout stands in for one that cannot be read. */
     fun homeRowsReader(): suspend () -> List<HomeRow> {
@@ -364,7 +373,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
     suspend fun libraryItemOf(item: MediaItem): MediaItem? = client.libraryItemOf(item)
 
     suspend fun albumTracks(itemId: String, provider: String): List<MediaItem> =
-        children("music/albums/album_tracks", itemId, provider)
+        children("music/albums/album_tracks", itemId, provider).alsoLearnIfEmpty(itemId, provider)
 
     /* Both rows come together, so that neither pushes the other down under the user. One that fails is empty. */
     suspend fun albumRows(album: MediaItem, listsArtistAlbums: (String) -> Boolean = { true }): AlbumRows = coroutineScope {
@@ -473,13 +482,35 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             .distinctUris()
 
     suspend fun playlistTracks(itemId: String, provider: String): List<MediaItem> =
-        children("music/playlists/playlist_tracks", itemId, provider, timeout = wholeListTimeout())
+        children("music/playlists/playlist_tracks", itemId, provider, timeout = wholeListTimeout()).alsoLearnIfEmpty(itemId, provider)
 
     private fun wholeListTimeout() = wholeListTimeout.takeIf { client.serverHas(VERSION_2_11) }
 
     /* Newest first, which 2.10 leaves to the app. */
     suspend fun podcastEpisodes(itemId: String, provider: String): List<MediaItem> =
         children("music/podcasts/podcast_episodes", itemId, provider, timeout = wholeListTimeout()).sortedByDescending { it.position ?: 0 }
+            .alsoLearnIfEmpty(itemId, provider)
+
+    private fun List<MediaItem>.alsoLearnIfEmpty(itemId: String, provider: String) = also { learnEmpty { read(itemId, provider, empty = isEmpty()) } }
+
+    private fun learnEmpty(what: EmptyItems.() -> EmptyItems) {
+        val server = (client.state.value as? ConnectionState.Connected)?.server?.serverId ?: return
+        knownEmpty.update { it.of(server).what() }
+    }
+
+    /* Reads the contents of what may hold nothing: a podcast without a count, and what was empty before. */
+    suspend fun checkEmpty(item: MediaItem) {
+        val uncounted = item.mediaType == MediaType.PODCAST && (item.totalEpisodes ?: 0) == 0
+        if (!uncounted && !knownEmpty.value.holds(item)) return
+        attempt {
+            when (item.mediaType) {
+                MediaType.ALBUM -> albumTracks(item.itemId, item.provider)
+                MediaType.PLAYLIST -> playlistTracks(item.itemId, item.provider)
+                MediaType.PODCAST -> podcastEpisodes(item.itemId, item.provider)
+                else -> Unit
+            }
+        }
+    }
 
     /* Without a limit Music Assistant 2.11 sends the first 500; 2.10 sends all in chunks of 500, of which only the
        first is read. */
@@ -521,6 +552,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
                 putJsonArray("uris") { add((stored ?: track).uri) }
             },
         )
+        learnEmpty { without(playlist) }
     }
 
     private suspend fun children(

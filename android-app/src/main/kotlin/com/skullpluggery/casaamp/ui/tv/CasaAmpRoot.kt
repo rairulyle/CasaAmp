@@ -90,6 +90,7 @@ import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalCardActions
+import com.skullpluggery.casaamp.ui.common.LocalEmptyItems
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
 import com.skullpluggery.casaamp.ui.common.LocalInputUsed
 import com.skullpluggery.casaamp.ui.common.LocalItemQualities
@@ -416,6 +417,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val providerNames by koinInject<ProvidersRepository>().names.collectAsStateWithLifecycle()
     val state by koinInject<MaSession>().state.collectAsStateWithLifecycle()
     val likes by playback.knownLikes.collectAsStateWithLifecycle()
+    val emptyItems by playback.emptyItems.collectAsStateWithLifecycle()
     val connecting = state is SessionState.Connecting
     val reconnecting by produceState(false, connecting) {
         value = false
@@ -431,6 +433,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalItemQualities provides koinInject<ItemQualities>(),
         LocalPlayingItem provides nowPlaying?.playingItem,
         LocalLikes provides likes,
+        LocalEmptyItems provides emptyItems,
         LocalMessageShown provides playback.messageShown,
         LocalInputUsed provides idle::keyPressed,
     ) {
@@ -696,6 +699,7 @@ private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Desti
         playlists = playback.playlists,
         page = page,
         writeTag = openTag?.let { open -> { open(TagSubject(it.name, item = it.uri)) } },
+        checkEmpty = playback::checkEmpty,
     )
 }
 

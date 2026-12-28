@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
@@ -420,6 +421,36 @@ class LibraryRepositoryTest {
         reply("music/podcasts/podcast_episodes", listOf(1, 3, 2).joinToString(",", "[", "]") { book("$it", "podcast_episode", ""","position":$it""") })
         assertEquals(listOf("3", "2", "1"), repository().podcastEpisodes("7", "library").map { it.itemId })
         assertEquals(args { put("item_id", "7"); put("provider_instance_id_or_domain", "library"); put("limit", 0) }, sent.single().second)
+    }
+
+    @Test fun aPodcastIsKnownToBeEmptyUntilItHasAnEpisode() = runTest {
+        val podcast = MediaItem("7", "library", mediaType = MediaType.PODCAST, totalEpisodes = 0)
+        val mapped = MediaItem("x", "files--1", mediaType = MediaType.PODCAST, providerMappings = listOf(ProviderMapping("7", "library", "library")))
+        reply("music/podcasts/podcast_episodes", "[]")
+        val repository = repository()
+        suspend fun empty(item: MediaItem) = repository.emptyItems.first().holds(item)
+        assertEquals(false, empty(podcast))
+        repository.checkEmpty(podcast)
+        assertEquals(true to true, empty(podcast) to empty(mapped))
+        reply("music/podcasts/podcast_episodes", "[${book("e", "podcast_episode")}]")
+        repository.checkEmpty(podcast)
+        assertEquals(false, empty(podcast))
+    }
+
+    @Test fun onlyWhatMayBeEmptyIsRead() = runTest {
+        reply("music/playlists/playlist_tracks", "[]")
+        reply("music/playlists/add_playlist_tracks", "{}")
+        val repository = repository()
+        val playlist = MediaItem("2", "library", mediaType = MediaType.PLAYLIST)
+        repository.checkEmpty(playlist)
+        repository.checkEmpty(MediaItem("7", "library", mediaType = MediaType.PODCAST, totalEpisodes = 3))
+        assertEquals(emptyList(), sent.toList())
+        repository.playlistTracks("2", "library")
+        assertEquals(true, repository.emptyItems.first().holds(playlist))
+        repository.checkEmpty(playlist)
+        assertEquals(2, sent.size)
+        repository.addToPlaylist(playlist, MediaItem("t", "library", uri = "library://track/t"))
+        assertEquals(false, repository.emptyItems.first().holds(playlist))
     }
 
     @Test fun searchFindsAudiobooksAndPodcasts() = runTest {

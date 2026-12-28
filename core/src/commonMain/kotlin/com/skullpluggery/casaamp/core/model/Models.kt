@@ -122,6 +122,8 @@ data class MediaItem(
     @Serializable(with = CreditedNames::class) val authors: List<String> = emptyList(),
     @Serializable(with = CreditedNames::class) val narrators: List<String> = emptyList(),
     val publisher: String? = null,
+    /* 0 also where the server has not counted them. */
+    @SerialName("total_episodes") val totalEpisodes: Int? = null,
     val podcast: MediaItem? = null,
     /* Of an episode: the higher, the newer. */
     val position: Int? = null,

@@ -14,6 +14,7 @@ import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.api.attempt
+import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.KnownLikes
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.LikeOutcome
@@ -297,6 +298,10 @@ class PlaybackViewModel(
             is LikeOutcome.WouldDislike -> show(PlaybackMessage(R.string.playback_would_dislike, MessageTone.Info, outcome.service))
         }
     }
+
+    val emptyItems: StateFlow<EmptyItems> = library.emptyItems.stateIn(viewModelScope, SharingStarted.Eagerly, EmptyItems())
+
+    suspend fun checkEmpty(item: MediaItem) = library.checkEmpty(item)
 
     suspend fun refreshLike(item: MediaItem) = likes.refresh(item)
 

@@ -4,7 +4,7 @@ These steps cover everything in plan 4 that only the real Music Assistant server
 
 Plan on about an hour and a half for steps 0 to 24, then the hour-long soak (step 25). Do the steps in order, in one sitting. Each step is one action at a time; each gives what you should see and, if it goes wrong, what that most likely means. When something fails, write down the clock time and carry on unless the step says to stop: the session log (step 2) already holds what is needed.
 
-Use a **debug** build: release builds keep every log line out of logcat.
+Use a **debug** build: release builds keep every log line out of logcat. Debug and perf builds are an app of their own, "CasaAmp Dev" (`com.skullpluggery.casaamp.dev`), beside a release copy and with their own sign-in and speaker. Where a step says CasaAmp, it means CasaAmp Dev.
 
 ## 0. Before anything
 
@@ -14,7 +14,7 @@ Use a **debug** build: release builds keep every log line out of logcat.
    - the Android version: `adb shell getprop ro.build.version.release`
    - the API level: `adb shell getprop ro.build.version.sdk` (24-bit audio is used from 31, Android 12)
    - the commit you install: `git rev-parse --short HEAD`
-4. If CasaAmp was ever installed on this TV, uninstall it (`adb uninstall com.skullpluggery.casaamp`) so this session starts as a fresh install. If that old install had registered the TV in Music Assistant, its old player stays there: delete it in Music Assistant's player settings.
+4. If CasaAmp Dev was ever installed on this TV, uninstall it (`adb uninstall com.skullpluggery.casaamp.dev`) so this session starts as a fresh install. If that old install had registered the TV in Music Assistant, its old player stays there: delete it in Music Assistant's player settings.
 5. Build and install: `./gradlew :android-app:installDebug`. Do not uninstall, reinstall from scratch or clear the app's data again during the session: that gives the TV a new identity, leaves an orphan player in Music Assistant and repeats the pairing. (`installDebug` on top of an installed build keeps the app's data and identity; only step 7's 24-bit fallback needs it.)
 6. Know the TV's name: Settings, Device Preferences, About, Device name. The app uses it for the speaker the first time it runs.
 7. Have Music Assistant's own web UI open on a phone or computer, through the **same server address** the TV will use.
@@ -82,7 +82,7 @@ adb logcat -v threadtime > casaamp-session.log
 
 Do this before any Home press, with the music playing.
 
-1. `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-1-services.txt`
+1. `adb shell dumpsys activity services com.skullpluggery.casaamp.dev > dump-1-services.txt`
 2. Expected in it: a `ServiceRecord` for `PlaybackService` with `isForeground=true`. The log shows `service foreground=true`.
 3. Failure: no `isForeground=true` while playing. media3 never promoted the service, so background playback is at risk: steps 13 to 18 will show how.
 4. Collect the other snapshots:
@@ -191,7 +191,7 @@ Grouped with another room (nothing but the real TV can show this: stand where yo
 
 1. In CasaAmp, press play on this TV and press Home within a second.
 2. Expected: the music keeps playing.
-3. Failure: it pauses after about two seconds. The service's promotion to the foreground was not seen in time: run `adb shell dumpsys activity services com.skullpluggery.casaamp` and note the time.
+3. Failure: it pauses after about two seconds. The service's promotion to the foreground was not seen in time: run `adb shell dumpsys activity services com.skullpluggery.casaamp.dev` and note the time.
 
 ## 20. Pause, leave, wait a minute: the speaker drops out
 
@@ -242,7 +242,7 @@ The server restarts while this TV plays in the background:
 
 Force-stop and relaunch:
 
-7. `adb shell am force-stop com.skullpluggery.casaamp`, then open CasaAmp from the launcher.
+7. `adb shell am force-stop com.skullpluggery.casaamp.dev`, then open CasaAmp from the launcher.
 8. Expected: the mini-player reads "Connecting…", then "This device", never another room first. The same player in Music Assistant comes back (same name, no second "This device" player, no new pairing), and the "This device" row shows the volume you set in step 10.
 9. Failure: a duplicate player appears in Music Assistant (the TV's identity was not kept), or the volume is back at 100 (the level is not stored).
 
@@ -275,7 +275,7 @@ A reverse proxy that does not pass `/sendspin` (only if you reach Music Assistan
 This is the first build that sends PCM through your speakers. A format mismatch would come out as full-scale noise, so keep the receiver low until step 3 says the sound is right.
 
 1. **Before the first play, turn the receiver down to a low level.**
-2. `adb shell am force-stop com.skullpluggery.casaamp`, open CasaAmp, and as the first play after the start, play a FLAC album at 44.1 kHz on this TV.
+2. `adb shell am force-stop com.skullpluggery.casaamp.dev`, open CasaAmp, and as the first play after the start, play a FLAC album at 44.1 kHz on this TV.
 3. Expected: clean music at the low level, starting within two seconds of pressing play, with no pause and no message. Then raise the receiver to your usual level.
 4. Failure (noise, distortion, crackle, music at the wrong speed, or anything else wrong): **turn the receiver down first.** Then, in CasaAmp's Settings, under "This device", switch "Match this device's audio output" to Off, and write down what you heard. In a debug or perf build, also copy the `CasaAmp.Output` and `CasaAmp.Speaker` `request` lines from the log.
 5. Expected in the log (debug and perf builds only, because release builds write no app log), in this order:
@@ -293,10 +293,10 @@ This is the first build that sends PCM through your speakers. A format mismatch 
 
 ## 28. Frame timing with the perf build
 
-The perf build is the release build (R8, shrunk, the libraries' baseline profiles) signed with the debug key and with the app's logs. It has the app's own id, so it installs over the installed copy and keeps its sign-in, its library and its speaker's identity. On the TV no script presses a key: you move through the app with the remote while `scripts/tv-frames.sh watch` only reads the frame statistics.
+The perf build is the release build (R8, shrunk, the libraries' baseline profiles) signed with the debug key and with the app's logs. Like the debug build it is CasaAmp Dev, so it installs over a debug copy and keeps its sign-in and its speaker's identity, and it leaves a release copy alone. If CasaAmp Dev is not on the TV yet, sign it in after installing it. On the TV no script presses a key: you move through the app with the remote while `scripts/tv-frames.sh watch` only reads the frame statistics.
 
 1. Build it: `./gradlew :android-app:assemblePerf`. Run the unit tests first; only a build whose tests pass goes on the TV.
-2. Install it over the installed copy and compile it as Android does after its idle maintenance: `adb -s <tv serial> install -r android-app/build/outputs/apk/perf/android-app-perf.apk`, then `adb -s <tv serial> shell cmd package compile -m speed-profile -f com.skullpluggery.casaamp`. Never uninstall or clear the app's data: that signs it out and orphans its speaker.
+2. Install it and compile it as Android does after its idle maintenance: `adb -s <tv serial> install -r android-app/build/outputs/apk/perf/android-app-perf.apk`, then `adb -s <tv serial> shell cmd package compile -m speed-profile -f com.skullpluggery.casaamp.dev`. Never uninstall or clear the app's data: that signs it out and orphans its speaker.
 3. For each leg below, the computer runs `sh scripts/tv-frames.sh watch <tv serial> <seconds> <label> | tee -a tv-frames.txt` and says "go"; you do the leg with the remote until the seconds are up:
    - `home-moving` (20 s): Home, moving left and right along shelves and down and up between them.
    - `open-album` (10 s): opening an album from a shelf and waiting until its page has its artwork and tracks.
@@ -428,7 +428,7 @@ Only the decisions behind these steps are tested (which key does what, no recogn
 6. In the top bar press OK on Search twice. Expected: the second press puts focus in the field; a third opens the keyboard. The keyboard has its own microphone key: try it too.
 7. Settings, This device, Speaker name, OK, then Right to the microphone: say a name. Expected: it fills the field and nothing is renamed yet. The check mark beside the field saves it and stops music on this speaker. Back instead leaves the old name, and the row says what was not saved; OK opens it again, and Back once more drops it.
 8. The remote's microphone or Assistant button: expected, the system's assistant opens and CasaAmp sees nothing; no app can change that. A remote or keyboard with a search key (or `adb shell input keyevent KEYCODE_SEARCH`): expected, Search opens and listens, from Home, an album, now playing and with the queue open. Without a recognizer, Search opens with focus in the field.
-9. `adb shell am start -a android.intent.action.SEARCH -n com.skullpluggery.casaamp/.MainActivity --es query "quill"`, with the app open and again after a force-stop. Expected: Search opens with the word and its results, and nothing plays. Then Home, and open CasaAmp from the recent apps: the search does not run again.
+9. `adb shell am start -a android.intent.action.SEARCH -n com.skullpluggery.casaamp.dev/com.skullpluggery.casaamp.MainActivity --es query "quill"`, with the app open and again after a force-stop. Expected: Search opens with the word and its results, and nothing plays. Then Home, and open CasaAmp from the recent apps: the search does not run again.
 10. Tell the assistant "search for" an artist "in CasaAmp", and "play" an artist "on CasaAmp". Write down what happens. The first may open CasaAmp's search, or the assistant may keep it to itself; the second is not supported and must not start anything in CasaAmp.
 11. In the TV's Developer options turn on "Don't keep activities", which makes the system throw CasaAmp's screen away under another app's. Clear CasaAmp's microphone permission in the TV's settings and do step 2 again. Expected: after the permission question CasaAmp is on Search and listens. Turn the option off again.
 
@@ -456,7 +456,7 @@ None of this has been seen on a screen yet: it was built with tests and previews
 ## 38. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
-   - `adb shell dumpsys activity services com.skullpluggery.casaamp > dump-2-services.txt`
+   - `adb shell dumpsys activity services com.skullpluggery.casaamp.dev > dump-2-services.txt`
    - `adb shell dumpsys media_session > dump-2-media-session.txt`
    - `adb shell dumpsys audio > dump-2-audio.txt`
    - `adb shell dumpsys media.audio_flinger > dump-2-audio-flinger.txt`

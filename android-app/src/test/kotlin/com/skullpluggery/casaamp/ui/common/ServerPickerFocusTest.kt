@@ -6,17 +6,26 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ServerPickerFocusTest {
-    private fun server(id: String) = DiscoveredServer(serverId = id, name = id, baseUrl = "http://192.0.2.20:8095", version = null)
+    private fun server(baseUrl: String, id: String = baseUrl) = DiscoveredServer(serverId = id, name = id, baseUrl = baseUrl, version = null)
+
+    private val attic = "http://192.0.2.20:8095"
+    private val den = "http://192.0.2.21:8095"
 
     @Test
     fun focusMustMoveWhenTheFocusedRowLeavesTheList() {
-        assertTrue(focusedRowLeaves("a", listOf(server("b"))))
-        assertTrue(focusedRowLeaves("a", emptyList()))
+        assertTrue(focusedRowLeaves(attic, listOf(server(den))))
+        assertTrue(focusedRowLeaves(attic, emptyList()))
     }
 
     @Test
     fun focusStaysWhenTheFocusedRowIsStillListedOrNoRowHasFocus() {
-        assertFalse(focusedRowLeaves("a", listOf(server("b"), server("a"))))
+        assertFalse(focusedRowLeaves(attic, listOf(server(den), server(attic))))
         assertFalse(focusedRowLeaves(null, emptyList()))
+    }
+
+    @Test
+    fun rowsThatShareAnIdAreToldApartByTheirAddress() {
+        assertFalse(focusedRowLeaves(attic, listOf(server(attic, id = "a"), server(den, id = "a"))))
+        assertTrue(focusedRowLeaves(attic, listOf(server(den, id = "a"))))
     }
 }

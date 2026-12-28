@@ -761,6 +761,8 @@ class DevWorld(
 
     private fun playersOf(queue: Queue) = speakers.values.filter { it.activeSource == queue.queueId }
 
+    fun tellOfPlayers(playerIds: Collection<String>) = synchronized(lock) { playerIds.mapNotNull(speakers::get).forEach(::playerUpdated) }
+
     private fun playerUpdated(player: Speaker) = event("player_updated", player.playerId, playerJson(player))
 
     private fun playerJson(player: Speaker) = playerJson(player, queues.getValue(player.activeSource), groupVolume(player), canGroupWith(player), is210)

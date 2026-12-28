@@ -360,10 +360,10 @@ private fun Profile(account: Account?, current: Boolean, onClick: () -> Unit, mo
 /* Over whatever screen is shown, in the empty strip above the bar's destinations, so it never moves anything. Opaque:
    it can lie over artwork. */
 @Composable
-fun ReconnectPill(visible: Boolean, modifier: Modifier = Modifier) {
+fun ReconnectPill(visible: Boolean, modifier: Modifier = Modifier, certificateWanted: Boolean = false) {
     AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier.padding(top = LocalWindowLayout.current.insets.top + CasaSpace.small / 2)) {
         Text(
-            text = stringResource(R.string.frame_reconnecting),
+            text = stringResource(if (certificateWanted) R.string.error_client_certificate else R.string.frame_reconnecting),
             style = CasaType.caption,
             color = CasaTheme.colors.text,
             modifier = Modifier

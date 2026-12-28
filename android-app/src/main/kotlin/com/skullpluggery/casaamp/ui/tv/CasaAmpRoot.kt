@@ -449,7 +449,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             FocusedHeroImage(target = if (heroOnTop) heroTarget else heroShown, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
             SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, reconnecting, panelOpen = panel != null, openPanel = openPanel, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
             if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), subpage = top !in sections, playback, audio, frame, reconnecting, panelOpen = panel != null, onPress)
-            ReconnectPill(visible = reconnecting, modifier = Modifier.align(Alignment.TopCenter))
+            ReconnectPill(visible = reconnecting, certificateWanted = (state as? SessionState.Connecting)?.certificateWanted == true, modifier = Modifier.align(Alignment.TopCenter))
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
                 playback = playback,
@@ -853,7 +853,10 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val streamFormat by viewModel.streamFormat.collectAsStateWithLifecycle()
     val speakerDelayMs by viewModel.speakerDelayMs.collectAsStateWithLifecycle()
     val autoSignIn by viewModel.autoSignIn.collectAsStateWithLifecycle()
-    val actions = remember(viewModel) {
+    val clientCertificate by viewModel.clientCertificate.collectAsStateWithLifecycle()
+    val certificateWanted by viewModel.certificateWanted.collectAsStateWithLifecycle()
+    val chooser = rememberCertificateChooser()
+    val actions = remember(viewModel, chooser) {
         SettingsActions(
             signOut = viewModel::signOut,
             removeAccount = accounts::remove,
@@ -877,6 +880,8 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             setAutoSignIn = viewModel::setAutoSignIn,
             openLicences = { onNavigate(Destination.Licences) },
             openDiagnostics = { onNavigate(Destination.Diagnostics) },
+            removeCertificate = viewModel::removeCertificate,
+            chooseCertificate = chooser?.let { { it.choose(viewModel.certificateFor, viewModel::certificateChosen) } },
         )
     }
     SettingsScreen(
@@ -905,6 +910,8 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             appVersion = BuildConfig.VERSION_NAME,
             speakerNameFixed = speakerNameFixed,
             renameFailure = renameFailure,
+            clientCertificate = clientCertificate,
+            certificateWanted = certificateWanted,
         ),
         actions = actions,
         startAt = startAt,

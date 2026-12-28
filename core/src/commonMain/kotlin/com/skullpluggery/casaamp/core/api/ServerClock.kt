@@ -4,7 +4,11 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
@@ -12,6 +16,7 @@ import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.minutes
 
 private const val SAMPLES = 5
+private const val ROUND_TRIPS_KEPT = 25
 private val measureEvery = 5.minutes
 
 class ServerClock(
@@ -25,9 +30,17 @@ class ServerClock(
     @Volatile var measured = false
         private set
 
+    private val _roundTrips = MutableStateFlow(emptyList<Double>())
+
+    /** In seconds, newest last, over the current connection. */
+    val roundTrips: StateFlow<List<Double>> = _roundTrips.asStateFlow()
+
     init {
         scope.launch {
-            session.state.collectLatest { state -> if (state is SessionState.Ready) measure() else measured = false }
+            session.state.collectLatest { state ->
+                _roundTrips.value = emptyList()
+                if (state is SessionState.Ready) measure() else measured = false
+            }
         }
     }
 
@@ -52,6 +65,7 @@ class ServerClock(
         repeat(SAMPLES) {
             val sample = sample() ?: return@buildList
             if (!measured) adopt(sample)
+            _roundTrips.update { (it + sample.roundTrip).takeLast(ROUND_TRIPS_KEPT) }
             add(sample)
         }
     }

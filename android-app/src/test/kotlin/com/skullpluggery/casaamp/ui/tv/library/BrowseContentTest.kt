@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.library
 
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.EmptyItems
+import com.skullpluggery.casaamp.core.library.ItemPlace
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.ui.common.MediaActions
@@ -50,7 +51,7 @@ class BrowseContentTest {
     @Test
     fun aFolderKnownToBeEmptyHasNoActions() {
         val folder = items(MediaType.FOLDER, 1).single().copy(path = "files://Crate")
-        val empty = EmptyItems(found = mapOf(("files" to "Crate") to true))
+        val empty = EmptyItems(found = mapOf(ItemPlace(MediaType.FOLDER, "files", "Crate") to true))
         assertEquals(emptyList(), folderActions(folder, empty, actions, play = {}))
         assertEquals(4, folderActions(folder.copy(path = "files://Shelf"), empty, actions, play = {}).size)
     }

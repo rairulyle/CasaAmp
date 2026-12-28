@@ -12,18 +12,18 @@ class EmptyItemsTest {
         val none = EmptyItems("a")
         assertEquals(List(2) { Contents.UNKNOWN }, listOf(null, 0).map { none.contentsOf(podcast.copy(totalEpisodes = it)) })
         assertEquals(Contents.SOME, none.contentsOf(podcast.copy(totalEpisodes = 3)))
-        assertEquals(Contents.NONE, none.read("7", "library", empty = true).contentsOf(podcast))
-        assertEquals(Contents.SOME, none.read("7", "library", empty = false).contentsOf(podcast))
+        assertEquals(Contents.NONE, none.read(ItemPlace(MediaType.PODCAST, "library", "7"), empty = true).contentsOf(podcast))
+        assertEquals(Contents.SOME, none.read(ItemPlace(MediaType.PODCAST, "library", "7"), empty = false).contentsOf(podcast))
     }
 
     @Test fun anythingElseHoldsSomethingUnlessItWasFoundEmpty() {
         val playlist = MediaItem("7", "library", mediaType = MediaType.PLAYLIST)
         assertEquals(Contents.SOME, EmptyItems("a").contentsOf(playlist))
-        assertEquals(Contents.NONE, EmptyItems("a").read("7", "library", empty = true).contentsOf(playlist))
+        assertEquals(Contents.NONE, EmptyItems("a").read(ItemPlace(MediaType.PLAYLIST, "library", "7"), empty = true).contentsOf(playlist))
     }
 
     @Test fun idsOfOneServerSayNothingAboutAnother() {
-        val known = EmptyItems("a").read("7", "library", empty = true)
+        val known = EmptyItems("a").read(ItemPlace(MediaType.PODCAST, "library", "7"), empty = true)
         assertEquals(Contents.NONE, known.of("a").contentsOf(podcast))
         assertEquals(Contents.UNKNOWN, known.of("b").contentsOf(podcast))
     }

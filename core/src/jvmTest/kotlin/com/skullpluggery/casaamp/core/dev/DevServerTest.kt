@@ -1127,6 +1127,7 @@ class DevServerTest {
     fun theLibraryOffersItsAudiobooksAndPodcasts() = devTest {
         signIn()
         assertEquals(LibraryKind.entries, library.offeredKinds())
+        library.albumTracks("3", "library")
         val podcasts = library.library(LibraryKind.PODCASTS, 0, 10).items.onEach { library.checkEmpty(it) }
         val empty = library.emptyItems.first()
         assertEquals(listOf("3"), podcasts.filter { empty.contentsOf(it) == Contents.NONE }.map { it.itemId })

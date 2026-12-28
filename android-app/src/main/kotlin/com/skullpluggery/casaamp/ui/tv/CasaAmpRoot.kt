@@ -913,7 +913,10 @@ private fun NowPlayingRoute(
     val position = remember(playback) { playback::position }
     val look by preferences.nowPlayingLook.collectAsStateWithLifecycle()
     val toggleLyrics = remember(preferences) { { preferences.setShowLyrics(!preferences.showLyrics.value) } }
-    val lyricsShown = remember(lyrics, hasLyrics, showLyrics) { LyricsShown(lyrics, present = hasLyrics, on = showLyrics, toggle = toggleLyrics) }
+    val lyricsShift by lyricsModel.shiftMs.collectAsStateWithLifecycle()
+    val lyricsShown = remember(lyrics, hasLyrics, showLyrics, lyricsShift) {
+        LyricsShown(lyrics, present = hasLyrics, on = showLyrics, toggle = toggleLyrics, shiftMs = lyricsShift, stepShift = lyricsModel::stepShift)
+    }
     NowPlayingScreen(
         look = look,
         state = nowPlaying,

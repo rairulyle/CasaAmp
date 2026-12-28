@@ -353,6 +353,8 @@ class LyricsShown(
     val present: Boolean,
     val on: Boolean,
     val toggle: () -> Unit,
+    val shiftMs: Int,
+    val stepShift: (later: Boolean) -> Unit,
 )
 
 /* What both arrangements show for a track. Cover and vinyl mode place the same pieces, so the focus
@@ -838,7 +840,7 @@ private fun NowPlayingPreview(
                     noSpeaker = R.string.mini_no_speaker_available,
                     message = null,
                     position = { 55.0 },
-                    lyrics = LyricsShown(lyrics, present = lyrics != Lyrics.None, on = true, toggle = {}),
+                    lyrics = LyricsShown(lyrics, present = lyrics != Lyrics.None, on = true, toggle = {}, shiftMs = 0, stepShift = {}),
                     sleepTimer = SleepTimer.Minutes(27),
                     like = state?.playingItem?.let { PlayingLike(state.speakerId, it) },
                     actions = previewActions,

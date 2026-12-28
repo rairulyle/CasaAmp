@@ -40,6 +40,7 @@ import kotlin.test.assertIs
 
 private const val HOME = "https://music.example.com"
 private const val OTHER = "https://other.example.com"
+private const val PLAIN = "http://192.0.2.20:8095"
 
 /* Answers every call with "authenticated". */
 private class AcceptingSocket : MaSocket {
@@ -199,6 +200,57 @@ class SettingsViewModelTest {
     fun theSignedInServerIsOfferedAtAnUnencryptedAddressToo() = runTest(dispatcher) {
         assertEquals(listOf("http://192.0.2.20:8095"), offeredTo("http://192.0.2.10:8095"))
         assertEquals(listOf("http://192.0.2.20:8095"), offeredTo(HOME))
+    }
+
+    private val asks = SettingsViewModel.AddressCheck.Failed(ChangeAddressError.NOT_ENCRYPTED)
+
+    private fun TestScope.encrypted(opened: MutableList<String>): Pair<SettingsViewModel, MaSession> {
+        val session = signedInSession(HOME) { url -> AcceptingSocket().also { opened += url } }
+        return viewModel(session).also { opened.clear() } to session
+    }
+
+    @Test
+    fun anUnencryptedAddressIsUsedOnlyOnceConfirmed() = runTest(dispatcher) {
+        val opened = mutableListOf<String>()
+        val (viewModel, session) = encrypted(opened)
+        viewModel.changeAddress(PLAIN)
+        runCurrent()
+        assertEquals(asks, viewModel.addressCheck.value)
+        viewModel.changeAddress(PLAIN)
+        runCurrent()
+        assertEquals(asks, viewModel.addressCheck.value)
+        assertEquals(emptyList(), opened)
+        viewModel.changeAddress(PLAIN, confirmed = true)
+        runCurrent()
+        assertEquals(SettingsViewModel.AddressCheck.Idle, viewModel.addressCheck.value)
+        assertEquals(PLAIN, assertIs<SessionState.Ready>(session.state.value).baseUrl)
+    }
+
+    @Test
+    fun aConfirmationCountsOnlyForTheAddressAskedAbout() = runTest(dispatcher) {
+        val opened = mutableListOf<String>()
+        val (viewModel, _) = encrypted(opened)
+        viewModel.changeAddress(PLAIN, confirmed = true)
+        runCurrent()
+        assertEquals(asks, viewModel.addressCheck.value)
+        viewModel.changeAddress("http://192.0.2.21:8095", confirmed = true)
+        runCurrent()
+        assertEquals(asks, viewModel.addressCheck.value)
+        assertEquals(emptyList(), opened)
+    }
+
+    @Test
+    fun aCancelledQuestionIsAskedAgain() = runTest(dispatcher) {
+        val opened = mutableListOf<String>()
+        val (viewModel, _) = encrypted(opened)
+        viewModel.changeAddress(PLAIN)
+        runCurrent()
+        viewModel.forgetAddressFailure()
+        assertEquals(SettingsViewModel.AddressCheck.Idle, viewModel.addressCheck.value)
+        viewModel.changeAddress(PLAIN, confirmed = true)
+        runCurrent()
+        assertEquals(asks, viewModel.addressCheck.value)
+        assertEquals(emptyList(), opened)
     }
 
     /* The check of the new address passes, and the session's own connection then never gets there. */

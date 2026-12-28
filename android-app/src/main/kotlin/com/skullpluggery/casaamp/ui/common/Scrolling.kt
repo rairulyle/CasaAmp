@@ -8,30 +8,39 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /* Room kept between a focused item and the edges, for its focus ring and scale. */
 val ScrollRoom = CasaSpace.control
@@ -232,22 +241,84 @@ private val besideRoom = 64.dp
 internal fun sideFades(scrolled: Int, hidden: Int, longest: Float): Pair<Float, Float> =
     scrolled.toFloat().coerceIn(0f, longest) to (hidden - scrolled).toFloat().coerceIn(0f, longest)
 
-/* A row of chips that can be longer than its room: what is cut at an edge fades, so it reads as going on, and focus
-   brings a chip whole into view with the start of the next one. For a finger see `shownWhenChosen`. */
+/* Where a chip stands in its row, in pixels from the row's start. */
+internal data class ChipPlace(val start: Int, val end: Int)
+
+/* How much of a row's room to leave free at its end, so that the edge runs through a chip with a good part on either side:
+   an edge that falls between two chips looks like the end of the row. Nothing where all of them fit. */
+internal fun endTrim(chips: List<ChipPlace>, room: Int, shown: Float, hidden: Float): Int {
+    if (chips.isEmpty() || chips.last().end <= room) return 0
+    val edge = chips.asReversed().firstNotNullOfOrNull { chip ->
+        val size = chip.end - chip.start
+        val latest = minOf(room, (chip.end - minOf(hidden, size * MOST_HIDDEN)).toInt())
+        latest.takeIf { it >= chip.start + minOf(shown, size * MOST_SHOWN) }
+    }
+    return room - (edge ?: room)
+}
+
+private const val MOST_HIDDEN = 0.3f
+private const val MOST_SHOWN = 0.5f
+
+/* Places the chips and tells where they stand. */
+private class ChipArrangement(gap: Dp, private val onPlaced: (List<ChipPlace>) -> Unit) : Arrangement.Horizontal {
+    private val arrangement = Arrangement.spacedBy(gap)
+    override val spacing: Dp = arrangement.spacing
+
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) {
+        with(arrangement) { arrange(totalSize, sizes, layoutDirection, outPositions) }
+        onPlaced(
+            sizes.indices.map { i ->
+                val start = if (layoutDirection == LayoutDirection.Ltr) outPositions[i] else totalSize - outPositions[i] - sizes[i]
+                ChipPlace(start, start + sizes[i])
+            },
+        )
+    }
+}
+
+/* A row of chips that can be longer than its room: what is cut at an edge fades, so it reads as going on, and a chip comes
+   whole into view with the start of the next one when it takes focus or is the `chosen` one, also where the row or its
+   room changes around it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ScrollingChips(modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit) {
+fun ScrollingChips(chosen: Int, gap: Dp, startRoom: Dp, endRoom: Dp, modifier: Modifier = Modifier, rowModifier: Modifier = Modifier, chips: @Composable RowScope.() -> Unit) {
     val state = rememberScrollState()
-    val margin = if (showsPointerControls()) 0f else with(LocalDensity.current) { besideRoom.toPx() }
-    val spec = remember(margin) { ScrollOnlyAsNeeded(margin) }
+    val density = LocalDensity.current
+    val beside = with(density) { besideRoom.toPx() }
+    val fade = with(density) { sideFade.toPx() }
+    val before = with(density) { startRoom.roundToPx() }
+    val spec = remember(beside) { ScrollOnlyAsNeeded(beside) }
+    var places by remember { mutableStateOf(emptyList<ChipPlace>()) }
+    /* Without the `endTrim`. */
+    var room by remember { mutableIntStateOf(0) }
+    var shown by remember { mutableIntStateOf(-1) }
+    val arrangement = remember(gap, before) { ChipArrangement(gap) { placed -> places = placed.map { ChipPlace(it.start + before, it.end + before) } } }
+    LaunchedEffect(chosen, places, room) {
+        val chip = places.getOrNull(chosen) ?: return@LaunchedEffect
+        val target = state.value + spec.calculateScrollDistance((chip.start - state.value).toFloat(), (chip.end - chip.start).toFloat(), room.toFloat()).roundToInt()
+        val moves = shown >= 0 && shown != chosen
+        shown = chosen
+        if (target != state.value) if (moves) state.animateScrollTo(target) else state.scrollTo(target)
+    }
+    val trimmed = Modifier.layout { measurable, constraints ->
+        val full = constraints.maxWidth
+        room = full - endTrim(places, full, shown = beside, hidden = fade)
+        val row = measurable.measure(constraints.copy(minWidth = minOf(constraints.minWidth, room), maxWidth = room))
+        layout(maxOf(row.width, constraints.minWidth), row.height) { row.placeRelative(0, 0) }
+    }
     val fading = Modifier.fadingIntoBackground {
         drawContent()
-        val (start, end) = sideFades(state.value, state.maxValue, sideFade.toPx())
+        val (start, end) = sideFades(state.value, state.maxValue, fade)
         val (left, right) = if (layoutDirection == LayoutDirection.Ltr) start to end else end to start
         fadeSide(0f, left, leftAlpha = 1f, rightAlpha = 0f)
         fadeSide(size.width - right, size.width, leftAlpha = 0f, rightAlpha = 1f)
     }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides spec) { content(modifier.then(fading).horizontalScroll(state)) }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+        Row(
+            modifier = modifier.then(trimmed).then(fading).horizontalScroll(state).padding(start = startRoom, end = endRoom).then(rowModifier),
+            horizontalArrangement = arrangement,
+            content = chips,
+        )
+    }
 }
 
 private const val TO_TOP_MILLIS = 300

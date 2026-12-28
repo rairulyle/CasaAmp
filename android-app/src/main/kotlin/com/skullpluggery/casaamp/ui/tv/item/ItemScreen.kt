@@ -50,6 +50,7 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
+import com.skullpluggery.casaamp.core.library.Contents
 import com.skullpluggery.casaamp.core.library.GenreShelf
 import com.skullpluggery.casaamp.core.library.Listened
 import com.skullpluggery.casaamp.core.library.ReleaseKind
@@ -128,6 +129,7 @@ import com.skullpluggery.casaamp.ui.common.previewTracks
 import com.skullpluggery.casaamp.ui.common.qualityOf
 import com.skullpluggery.casaamp.ui.common.releaseCardLine
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
+import com.skullpluggery.casaamp.ui.common.rememberOffer
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.showWhole
@@ -558,11 +560,21 @@ private fun Header(
     }
     val listened = listenedOf(header, playing)
     val resumes by remember(listened) { derivedStateOf { listened.value is Listened.Partly || listened.value is Listened.Playing } }
-    val playable = !LocalEmptyItems.current.holds(header)
-    /* The page can turn out empty with focus on Play already, which goes and takes the focus with it: read before it does. */
+    val offer = rememberOffer(Unit, contentsShown(LocalEmptyItems.current.contentsOf(header), tracks))
+    val playable = offer.plays
+    val waiting = offer.contents == Contents.UNKNOWN && tracks !is Loadable.Failed
+    /* What waits in the place of Play can go with focus on it, read before it does. The like that then gets the focus
+       ignores a press meant for Play. */
+    val hasLead = playable || waiting
     val buttonsFocused = remember { AtomicBoolean() }
-    val playHadFocus = remember(playable) { buttonsFocused.get() }
-    LaunchedEffect(playable) { if (!playable && playHadFocus) playFocus.tryRequestFocus() }
+    val leadHadFocus = remember(hasLead) { buttonsFocused.get() }
+    val likeBlock = remember { PlayBlock() }
+    LaunchedEffect(hasLead) {
+        if (hasLead) return@LaunchedEffect
+        likeBlock.start()
+        if (leadHadFocus) playFocus.tryRequestFocus()
+    }
+    val toggleLike = { likeBlock.unlessBlocked(actions.toggleLike) }
     val artSize = LocalWindowLayout.current.itemArtSize
     ArtAndDetails(
         modifier = inFrame
@@ -625,21 +637,29 @@ private fun Header(
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.control),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                if (playable) {
+                /* One pill, so the focus on it stays when Play takes over. */
+                if (hasLead) {
                     CasaPill(
-                        text = stringResource(if (header.mediaType == MediaType.AUDIOBOOK && resumes) R.string.action_resume else R.string.action_play),
-                        onClick = actions.play,
-                        icon = Icons.Rounded.PlayArrow,
+                        text = stringResource(
+                            when {
+                                waiting -> R.string.library_loading
+                                header.mediaType == MediaType.AUDIOBOOK && resumes -> R.string.action_resume
+                                else -> R.string.action_play
+                            },
+                        ),
+                        onClick = { if (!waiting) actions.play() },
+                        icon = Icons.Rounded.PlayArrow.takeUnless { waiting },
                         modifier = Modifier.focusRequester(playFocus),
                     )
                 }
-                val likeFocus = if (playable) Modifier else Modifier.focusRequester(playFocus)
+                if (waiting) return@FlowRow
+                val likeFocus = if (hasLead) Modifier else Modifier.focusRequester(playFocus)
                 val pills = playActions(header, playable, actions.playNext, actions.addToQueue, actions.shuffle).sortedBy { it.label != R.string.action_shuffle } +
                     listOfNotNull(mixAction(actions.startMix).takeIf { playable && hasEndlessMix(header.mediaType) })
                 if (LocalWindowLayout.current.itemActionsInMenu) {
                     val (inRow, inMenu) = pills.partition { it.label == R.string.action_shuffle }
                     inRow.forEach { ActionPill(it) }
-                    LikeButton(header, actions.toggleLike, likeFocus)
+                    LikeButton(header, toggleLike, likeFocus)
                     if (inMenu.isNotEmpty()) MenuAnchor(menu = { close -> ActionMenu(inMenu, close) }) { open ->
                         CasaIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), open, iconButtonSize, iconButtonIconSize)
                     }
@@ -648,12 +668,19 @@ private fun Header(
                     /* Together, so the like never stands alone on a line. */
                     Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
                         pills.lastOrNull()?.let { ActionPill(it) }
-                        LikeButton(header, actions.toggleLike, likeFocus)
+                        LikeButton(header, toggleLike, likeFocus)
                     }
                 }
             }
         }
     }
+}
+
+/* The contents the page itself has read are an answer too. */
+internal fun contentsShown(known: Contents, tracks: Loadable<List<MediaItem>>): Contents = when {
+    known != Contents.UNKNOWN || tracks !is Loadable.Ready -> known
+    tracks.value.isEmpty() -> Contents.NONE
+    else -> Contents.SOME
 }
 
 @Composable

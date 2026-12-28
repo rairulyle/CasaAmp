@@ -680,7 +680,7 @@ private fun openOrPlay(item: MediaItem, playback: PlaybackViewModel, onNavigate:
 }
 
 private fun openPage(item: MediaItem, onNavigate: (Destination) -> Unit) =
-    onNavigate(Destination.Item(item.mediaType, item.itemId, item.provider, item.name, item.uri, item.art?.proxyId))
+    onNavigate(Destination.Item(item.mediaType, item.itemId, item.provider, item.name, item.uri, item.art?.proxyId, item.totalEpisodes))
 
 @Composable
 private fun rememberBaseUrl(): String {

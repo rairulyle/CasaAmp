@@ -40,6 +40,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.library.BrowsePlace
+import com.skullpluggery.casaamp.core.library.Contents
 import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -119,7 +120,7 @@ internal fun folderActions(
     play: (MediaItem) -> Unit,
     act: ((MediaItem) -> Unit) -> () -> Unit = { action -> { action(folder) } },
 ): List<RowAction> =
-    if (!folder.isPlayable || empty.holds(folder)) {
+    if (!folder.isPlayable || empty.contentsOf(folder) == Contents.NONE) {
         emptyList()
     } else {
         listOf(

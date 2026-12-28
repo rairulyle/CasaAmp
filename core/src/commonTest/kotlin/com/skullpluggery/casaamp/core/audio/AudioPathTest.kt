@@ -157,7 +157,7 @@ class AudioPathTest {
     @Test fun matchedPcmMeansTheServerDidTheOneConversion() {
         val pcm = AudioFormat("s16le", 48000, 16)
         val path = path(stream(FLAC_16_44, delivered = pcm, bitPerfect = false), local(output = OutputFormat(48000, 16, fromDevice = true)))
-        assertVerdict(PathVerdict.GOOD, path, Reason.Resampled(44100, 48000))
+        assertVerdict(PathVerdict.GOOD, path, Reason.Resampled(44100, 48000), Reason.TimingAdjusted)
         val output = path.outputStage()
         assertTrue(output.matchedByServer)
         assertFalse(output.resampled)
@@ -184,10 +184,10 @@ class AudioPathTest {
     @Test fun aFloatOrWiderContainerIsNotDepthToLose() {
         val float = AudioFormat("f32le", 44100, 32)
         val path = path(stream(FLAC_16_44, delivered = float), local(output = OutputFormat(44100, 16, fromDevice = true)))
-        assertEquals(PathVerdict.BIT_PERFECT, path.verdict)
+        assertVerdict(PathVerdict.EXCELLENT, path, Reason.TimingAdjusted)
         assertFalse(path.outputStage().depthReduced)
         val wider = path(stream(FLAC_16_44, delivered = AudioFormat("s24le", 44100, 24)), local(output = OutputFormat(44100, 16, fromDevice = true)))
-        assertEquals(PathVerdict.BIT_PERFECT, wider.verdict)
+        assertVerdict(PathVerdict.EXCELLENT, wider, Reason.TimingAdjusted)
     }
 
     @Test fun anUnknownOutputClaimsNothing() {
@@ -213,14 +213,26 @@ class AudioPathTest {
         assertEquals(24, output.carriedDepth)
     }
 
-    @Test fun aLosslessPathWithNothingAgainstItIsBitPerfect() {
-        assertEquals(PathVerdict.BIT_PERFECT, path(stream()).verdict)
-        assertEquals(emptyList(), path(stream()).reasons)
-        assertEquals(PathVerdict.BIT_PERFECT, path(stream(), local()).verdict)
+    @Test fun aLosslessPathToAnotherSpeakerWithNothingAgainstItIsBitPerfect() {
+        assertVerdict(PathVerdict.BIT_PERFECT, path(stream()))
+        assertEquals(5.0, path(stream()).stars)
         assertEquals(AudioQuality.LOSSLESS, path(stream()).sourceQuality)
+    }
+
+    @Test fun thisDevicesOwnPlayerAdjustsTheTimingSoItIsNeverBitPerfect() {
         val cdIntoUnreportedDepth = local(output = OutputFormat(44100, null, fromDevice = false))
-        assertEquals(PathVerdict.BIT_PERFECT, path(stream(), cdIntoUnreportedDepth).verdict)
-        assertEquals(PathVerdict.BIT_PERFECT, path(stream(delivered = AudioFormat("f32le", 44100, 32)), cdIntoUnreportedDepth).verdict)
+        val clean = listOf(
+            path(stream(), local()),
+            path(stream(), cdIntoUnreportedDepth),
+            path(stream(delivered = AudioFormat("f32le", 44100, 32)), cdIntoUnreportedDepth),
+        )
+        clean.forEach {
+            assertVerdict(PathVerdict.EXCELLENT, it, Reason.TimingAdjusted)
+            assertEquals(4.0, it.stars)
+            assertEquals(QualityTier.LOSSLESS, it.line?.tier)
+        }
+        assertEquals(2.5, path(stream(), local(OutputFormat(48000, 16, fromDevice = true))).stars)
+        assertEquals(listOf(1.0, 0.5), path(stream(), local(volume = 80)).starCosts)
     }
 
     @Test fun levelChangesAreExcellent() {
@@ -232,16 +244,17 @@ class AudioPathTest {
             assertVerdict(PathVerdict.EXCELLENT, path(stream(queue = UNTOUCHED.copy(crossfadeMode = it), bitPerfect = false)), Reason.Crossfade)
         }
         assertVerdict(PathVerdict.EXCELLENT, path(stream(queue = UNTOUCHED.copy(crossfadeMode = CrossfadeMode.VOICE_OVER), bitPerfect = false)), Reason.VoiceOver)
-        assertVerdict(PathVerdict.EXCELLENT, path(stream(), local(volume = 80)), Reason.InAppVolume(80))
-        assertVerdict(PathVerdict.EXCELLENT, path(stream(), local(muted = true)), Reason.Muted)
+        assertVerdict(PathVerdict.EXCELLENT, path(stream(), local(volume = 80)), Reason.InAppVolume(80), Reason.TimingAdjusted)
+        assertVerdict(PathVerdict.EXCELLENT, path(stream(), local(muted = true)), Reason.Muted, Reason.TimingAdjusted)
     }
 
     @Test fun aLastStepThatCannotBeConfirmedIsExcellent() {
-        assertVerdict(PathVerdict.EXCELLENT, path(stream(), local(output = null)), Reason.OutputNotDetected)
+        assertVerdict(PathVerdict.EXCELLENT, path(stream(), local(output = null)), Reason.OutputNotDetected, Reason.TimingAdjusted)
         assertVerdict(
             PathVerdict.EXCELLENT,
             path(stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(48000, null, fromDevice = false))),
             Reason.OutputDepthUnreported,
+            Reason.TimingAdjusted,
         )
         listOf(null, false).forEach { assertVerdict(PathVerdict.EXCELLENT, path(stream(bitPerfect = it)), Reason.ServerUnconfirmed) }
     }
@@ -262,20 +275,20 @@ class AudioPathTest {
 
     @Test fun anOutputThatReshapesTheSamplesIsGood() {
         val output = OutputFormat(48000, 16, fromDevice = true)
-        assertVerdict(PathVerdict.GOOD, path(stream(), local(output)), Reason.OutputResampled(44100, 48000))
+        assertVerdict(PathVerdict.GOOD, path(stream(), local(output)), Reason.OutputResampled(44100, 48000), Reason.TimingAdjusted)
         val deep = stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES)
-        assertVerdict(PathVerdict.GOOD, path(deep, local(output)), Reason.OutputReducedDepth(24, 16))
+        assertVerdict(PathVerdict.GOOD, path(deep, local(output)), Reason.OutputReducedDepth(24, 16), Reason.TimingAdjusted)
         val asFloat = stream(FLAC_24_44, delivered = AudioFormat("f32le", 44100, 32), inputQuality = AudioQuality.HI_RES)
-        assertVerdict(PathVerdict.GOOD, path(asFloat, local()), Reason.OutputReducedDepth(24, 16))
+        assertVerdict(PathVerdict.GOOD, path(asFloat, local()), Reason.OutputReducedDepth(24, 16), Reason.TimingAdjusted)
     }
 
     @Test fun dsdHasNoBitDepthToKeepOrLose() {
         val hiRes = { delivered: AudioFormat, stage: LocalStage? -> path(stream(DSD_64, delivered, AudioQuality.HI_RES, bitPerfect = false), stage) }
         val toPcm = hiRes(FLAC_24_48, local(output = OutputFormat(48000, 16, fromDevice = true)))
         assertEquals(FormatParts("DSD", lossless = true, sampleRate = 352_800), toPcm.stages.filterIsInstance<PathStage.Source>().single().format)
-        assertVerdict(PathVerdict.GOOD, toPcm, Reason.Resampled(352_800, 48_000), Reason.OutputReducedDepth(24, 16))
+        assertVerdict(PathVerdict.FAIR, toPcm, Reason.Resampled(352_800, 48_000), Reason.OutputReducedDepth(24, 16), Reason.TimingAdjusted)
         val native = path(stream(DSD_64, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(352_800, 16, fromDevice = true)))
-        assertVerdict(PathVerdict.BIT_PERFECT, native)
+        assertVerdict(PathVerdict.EXCELLENT, native, Reason.TimingAdjusted)
         assertNull(native.outputStage().carriedDepth)
         assertNull(path(stream(FLAC_24_96, DSD_64, AudioQuality.HI_RES)).stages.filterIsInstance<PathStage.Delivery>().single().depthReducedFrom)
     }
@@ -283,16 +296,17 @@ class AudioPathTest {
     @Test fun bluetoothIsALossyLastStepOnlyWhereThisDeviceUsesIt() {
         fun via(route: OutputRoute?, volume: Int = 100) = local(OutputFormat(44100, 16, true, OutputDevice("Headphones", route, null, null)), volume)
         val bluetooth = via(OutputRoute.BLUETOOTH)
-        assertVerdict(PathVerdict.FAIR, path(stream(), bluetooth), Reason.Bluetooth)
+        assertVerdict(PathVerdict.FAIR, path(stream(), bluetooth), Reason.Bluetooth, Reason.TimingAdjusted)
         assertEquals(listOf(PathPlace.DEVICE), path(stream(), bluetooth).limitedAt)
-        assertVerdict(PathVerdict.FAIR, path(stream(), via(OutputRoute.BLUETOOTH, volume = 80)), Reason.Bluetooth, Reason.InAppVolume(80))
-        (OutputRoute.entries - OutputRoute.BLUETOOTH + null).forEach { assertVerdict(PathVerdict.BIT_PERFECT, path(stream(), via(it))) }
+        assertVerdict(PathVerdict.POOR, path(stream(), via(OutputRoute.BLUETOOTH, volume = 80)), Reason.Bluetooth, Reason.InAppVolume(80), Reason.TimingAdjusted)
+        (OutputRoute.entries - OutputRoute.BLUETOOTH + null).forEach { assertVerdict(PathVerdict.EXCELLENT, path(stream(), via(it)), Reason.TimingAdjusted) }
         val mp3 = AudioFormat("mp3", 44100, 16, bitRate = 320)
         assertVerdict(
-            PathVerdict.FAIR,
+            PathVerdict.POOR,
             path(stream(mp3, FLAC_16_44, AudioQuality.STANDARD, bitPerfect = false), bluetooth),
             Reason.LossySource(320, PathVerdict.FAIR),
             Reason.Bluetooth,
+            Reason.TimingAdjusted,
         )
     }
 
@@ -456,6 +470,7 @@ class AudioPathTest {
             Reason.Normalisation,
             Reason.Crossfade,
             Reason.InAppVolume(40),
+            Reason.TimingAdjusted,
         )
     }
 
@@ -481,7 +496,8 @@ class AudioPathTest {
 
     @Test fun aPathIsLimitedWhereTheChangesThatCostStarsAreMade() {
         val normalised = UNTOUCHED.copy(normalization = Normalization(NormalizationMode.MEASUREMENT_ONLY, appliedGainDb = -6.2))
-        assertEquals(emptyList(), path(stream(), local()).limitedAt)
+        assertEquals(emptyList(), path(stream()).limitedAt)
+        assertEquals(listOf(PathPlace.DEVICE), path(stream(), local()).limitedAt)
         assertEquals(listOf(PathPlace.SERVER), path(stream(bitPerfect = false, queue = normalised)).limitedAt)
         assertEquals(listOf(PathPlace.DEVICE), path(stream(), local(volume = 80)).limitedAt)
         assertEquals(listOf(PathPlace.SERVER, PathPlace.DEVICE), path(stream(bitPerfect = false, queue = normalised), local(volume = 80)).limitedAt)

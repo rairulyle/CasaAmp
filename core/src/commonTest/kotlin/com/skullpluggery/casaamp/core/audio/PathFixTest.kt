@@ -56,7 +56,7 @@ class PathFixTest {
             Reason.LossySource(320, PathVerdict.FAIR), Reason.LossyDelivery(null, PathVerdict.FAIR), Reason.Resampled(96000, 48000),
             Reason.ReducedDepth(24, 16), Reason.ChannelsChanged(2, 1), Reason.ChannelRouting("FL"), Reason.VoiceOver, Reason.InAppVolume(50),
             Reason.Muted, Reason.ServerUnconfirmed, Reason.OutputNotDetected, Reason.OutputDepthUnreported,
-            Reason.Bluetooth,
+            Reason.Bluetooth, Reason.TimingAdjusted,
         )
         assertEquals(emptyMap(), fixes(unfixable, matchingHelps = true))
     }

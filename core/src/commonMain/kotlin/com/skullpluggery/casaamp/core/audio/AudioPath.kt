@@ -154,6 +154,11 @@ sealed interface NotBitPerfectReason {
     data object OutputDepthUnreported : NotBitPerfectReason {
         override val cap get() = PathVerdict.EXCELLENT
     }
+
+    /* This device's own player interpolates samples whenever it drifts from the server's clock, alone or in a group. */
+    data object TimingAdjusted : NotBitPerfectReason {
+        override val cap get() = PathVerdict.EXCELLENT
+    }
 }
 
 /* Where a path is changed, in the order the audio passes. */
@@ -173,7 +178,7 @@ val NotBitPerfectReason.place: PathPlace
         -> PathPlace.SERVER
         is NotBitPerfectReason.OutputResampled, is NotBitPerfectReason.OutputReducedDepth, is NotBitPerfectReason.InAppVolume,
         NotBitPerfectReason.Bluetooth, NotBitPerfectReason.Muted, NotBitPerfectReason.OutputNotDetected,
-        NotBitPerfectReason.OutputDepthUnreported,
+        NotBitPerfectReason.OutputDepthUnreported, NotBitPerfectReason.TimingAdjusted,
         -> PathPlace.DEVICE
     }
 
@@ -374,6 +379,8 @@ private fun LocalStage.reasonsOf(stage: PathStage.Output?): List<NotBitPerfectRe
     NotBitPerfectReason.Muted.takeIf { muted },
     NotBitPerfectReason.OutputNotDetected.takeIf { output == null },
     NotBitPerfectReason.OutputDepthUnreported.takeIf { output != null && output.bitDepth == null && (stage?.carriedDepth ?: 0) > CD_DEPTH },
+    /* Always there, so last: what the user can change is charged before it. */
+    NotBitPerfectReason.TimingAdjusted,
 )
 
 private val activeCrossfades = setOf(CrossfadeMode.SMART_CROSSFADE, CrossfadeMode.STANDARD_CROSSFADE)

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
+import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.server.ServerSource
 import com.skullpluggery.casaamp.core.session.ChangeAddressError
@@ -52,6 +53,9 @@ class SettingsViewModel(
 
     private val _addressCheck = MutableStateFlow<AddressCheck>(AddressCheck.Idle)
     val addressCheck: StateFlow<AddressCheck> = _addressCheck.asStateFlow()
+
+    /* A confirmation is for one address, never for another one typed or picked since the question. */
+    private var askedAbout: ServerAddress? = null
 
     private val picker = ServerPickerState(serverSource, confirmServer, viewModelScope)
 
@@ -115,12 +119,15 @@ class SettingsViewModel(
 
     /* Leaving Settings must not end a change halfway: once the session has moved to the new address, only the rest
        of the change brings it back if it never gets there. The session bounds how long that takes. */
-    fun changeAddress(input: String) {
+    fun changeAddress(input: String, confirmed: Boolean = false) {
         if (_addressCheck.value == AddressCheck.Checking) return
+        val address = ServerAddress.parse(input)
+        val accepted = confirmed && address == askedAbout && _addressCheck.value == AddressCheck.Failed(ChangeAddressError.NOT_ENCRYPTED)
+        askedAbout = address
         _addressCheck.value = AddressCheck.Checking
         viewModelScope.launch {
             withContext(NonCancellable) {
-                _addressCheck.value = when (val result = session.changeAddress(input)) {
+                _addressCheck.value = when (val result = session.changeAddress(input, acceptUnencrypted = accepted)) {
                     ChangeAddressResult.Success -> AddressCheck.Idle
                     is ChangeAddressResult.Failed -> AddressCheck.Failed(result.error)
                 }

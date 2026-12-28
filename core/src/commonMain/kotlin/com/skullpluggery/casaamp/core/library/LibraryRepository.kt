@@ -111,6 +111,7 @@ private const val ADMIN_ROLE = "admin"
 
 private const val BROWSE = "music/browse"
 private const val PARENT_FOLDER = ".."
+private const val ROOT_FOLDER = "root"
 private const val PATH_START = "://"
 
 /* The server asks the music service while the app waits, and 2.10 answers with a folder of any size at once. */
@@ -247,12 +248,21 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
                     put("limit", limit)
                     put("offset", offset)
                 }
+                if (offset == 0) learnEmptyFolder(path, reply)
                 decoded { Page(browsedItems(reply), rawSizeOf(reply)) }
             } else {
-                val items = whole ?: browse(path).let { reply -> decoded { browsedItems(reply) } }.also { whole = it }
+                val items = whole ?: browse(path).also { learnEmptyFolder(path, it) }.let { reply -> decoded { browsedItems(reply) } }.also { whole = it }
                 items.drop(offset).take(limit).let { Page(it, it.size) }
             }
         }
+    }
+
+    /* An empty folder has only the way back up. A provider that is gone answers with the way back to the start, which says
+       nothing about the folder. */
+    private fun learnEmptyFolder(path: String, reply: JsonElement?) {
+        val only = (reply as? JsonArray)?.singleOrNull() as? JsonObject
+        if (only?.text("item_id") == ROOT_FOLDER) return
+        learnEmpty { readFolder(path, empty = only?.text("name") == PARENT_FOLDER) }
     }
 
     private suspend fun browse(path: String, page: JsonObjectBuilder.() -> Unit = {}): JsonElement? = client.call(

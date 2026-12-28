@@ -37,6 +37,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.library.BrowsePlace
+import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -48,6 +49,7 @@ import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.LocalEmptyItems
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaActions
@@ -107,8 +109,14 @@ internal fun browseLines(items: List<MediaItem>, columns: Int): List<BrowseLine>
     lines
 }
 
-internal fun folderActions(folder: MediaItem, actions: MediaActions, play: (MediaItem) -> Unit, act: ((MediaItem) -> Unit) -> () -> Unit = { action -> { action(folder) } }): List<RowAction> =
-    if (!folder.isPlayable) {
+internal fun folderActions(
+    folder: MediaItem,
+    empty: EmptyItems,
+    actions: MediaActions,
+    play: (MediaItem) -> Unit,
+    act: ((MediaItem) -> Unit) -> () -> Unit = { action -> { action(folder) } },
+): List<RowAction> =
+    if (!folder.isPlayable || empty.holds(folder)) {
         emptyList()
     } else {
         listOf(
@@ -219,40 +227,36 @@ private fun CardLine(cards: List<MediaItem>, columns: Int, baseUrl: String, page
     }
 }
 
-/* A folder that can be played has its actions where a track has them; OK opens it all the same. */
+/* A folder with something to play has its actions where a track has them; OK opens it all the same. */
 @Composable
 private fun FolderRow(folder: MediaItem, onOpen: () -> Unit, actions: MediaActions, play: (MediaItem) -> Unit, modifier: Modifier) {
     val rowFocus = remember { FocusRequester() }
     val firstActionFocus = remember { FocusRequester() }
     var actionsOpen by remember { mutableStateOf(false) }
     val playBlock = remember { PlayBlock() }
+    val inMenu = folderActions(folder, LocalEmptyItems.current, actions, play)
+    val inRow = folderActions(folder, LocalEmptyItems.current, actions, play) { action ->
+        {
+            action(folder)
+            playBlock.start()
+            rowFocus.requestFocus()
+        }
+    }
     ExpandableRow(
         expanded = actionsOpen,
         onExpandedChange = { actionsOpen = it },
-        canExpand = folder.isPlayable,
+        canExpand = inRow.isNotEmpty(),
         onClick = { playBlock.unlessBlocked(onOpen) },
         rowFocus = rowFocus,
         firstActionFocus = firstActionFocus,
         modifier = modifier.reportsFocus(folder),
         menu = { close ->
-            ActionMenu(folderActions(folder, actions, play)) {
+            ActionMenu(inMenu) {
                 playBlock.start()
                 close()
             }
         },
-        actions = {
-            RowActions(
-                actions = folderActions(folder, actions, play) { action ->
-                    {
-                        action(folder)
-                        playBlock.start()
-                        rowFocus.requestFocus()
-                    }
-                },
-                firstFocus = firstActionFocus,
-                rowFocus = rowFocus,
-            )
-        },
+        actions = { RowActions(actions = inRow, firstFocus = firstActionFocus, rowFocus = rowFocus) },
     ) { focused ->
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
@@ -268,7 +272,7 @@ private fun FolderRow(folder: MediaItem, onOpen: () -> Unit, actions: MediaActio
                 }
             }
             RowText(line = null, focused = focused, title = folder.name, details = "", modifier = Modifier.weight(1f))
-            if (folder.isPlayable) RowChevron(visible = focused)
+            if (inRow.isNotEmpty()) RowChevron(visible = focused)
         }
     }
 }

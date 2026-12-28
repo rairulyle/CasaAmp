@@ -23,6 +23,7 @@ import com.skullpluggery.casaamp.core.library.sourceChoiceOf
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.isSpoken
 import com.skullpluggery.casaamp.core.prefs.AccountChoices
 import com.skullpluggery.casaamp.core.prefs.AccountPreferences
 import com.skullpluggery.casaamp.core.providers.ProviderNames
@@ -69,6 +70,7 @@ class ItemViewModel(
     private val artistReleases: Releases,
     private val artistTopTracks: suspend (itemId: String, provider: String) -> ArtistTracks,
     private val playlistTracks: Children,
+    private val podcastEpisodes: Children,
     private val appearsOn: Children,
     private val similarArtists: Children,
     private val genreShelves: suspend (itemId: String, provider: String) -> List<GenreShelf>,
@@ -94,6 +96,7 @@ class ItemViewModel(
         artistReleases = library::artistReleases,
         artistTopTracks = library::artistTopTracks,
         playlistTracks = library::playlistTracks,
+        podcastEpisodes = library::podcastEpisodes,
         appearsOn = library::appearsOn,
         similarArtists = library::similarArtists,
         genreShelves = library::genreShelves,
@@ -181,6 +184,7 @@ class ItemViewModel(
             artistTopTracks(itemId, provider).also { _tracksKind.value = it.kind }.tracks
         }
         MediaType.PLAYLIST -> playlistTracks
+        MediaType.PODCAST -> podcastEpisodes
         else -> null
     }
 
@@ -188,6 +192,7 @@ class ItemViewModel(
     private var extrasJob: Job? = null
     private var headerLoaded = false
     private var albumsWithoutHeader = false
+    private var shownBefore = false
 
     init {
         loadHeader()
@@ -203,6 +208,17 @@ class ItemViewModel(
     /* A stored source this artist is not on outlives choosing what already shows. */
     fun showSource(key: String?) {
         if (key != source.value.current?.key) storeSource(key)
+    }
+
+    /* What was listened to since the page was last on top is read anew, in place of what still shows. */
+    fun shown() {
+        if (shownBefore && destination.mediaType.isSpoken) {
+            if (headerJob?.isActive != true) loadHeader()
+            if (_tracks.value is Loadable.Ready) loadTracks?.let { load ->
+                viewModelScope.launch { attempt { load(destination.itemId, destination.provider) }?.let { _tracks.value = Loadable.Ready(it) } }
+            }
+        }
+        shownBefore = true
     }
 
     fun retry() {

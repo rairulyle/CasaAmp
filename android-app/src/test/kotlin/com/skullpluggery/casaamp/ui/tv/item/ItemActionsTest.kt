@@ -17,6 +17,7 @@ class ItemActionsTest {
         addToQueue = { done += "queue" },
         startMix = { done += "mix" },
         playTrack = {},
+        playChapter = {},
         openPage = { done += "open" },
         toggleLike = {},
         sort = { _, _ -> },

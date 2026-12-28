@@ -317,6 +317,7 @@
     <string name="settings_address_none_found">This server wasn\'t found on the network. Type its address instead.</string>
     <string name="settings_address_checking">Checking…</string>
     <string name="settings_address_not_accepted">That server didn\'t accept this sign-in. Sign out and sign in there instead.</string>
+    <string name="settings_address_not_encrypted">That address isn\'t encrypted like the current one. Sign out and sign in there instead.</string>
     <string name="settings_address_different_server">That address is a different Music Assistant server. Sign out and sign in there instead.</string>
     <string name="settings_address_busy">Couldn\'t change the address right now. Try again.</string>
     <string name="settings_save">Save</string>

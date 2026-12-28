@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.lifecycle.SavedStateHandle
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocket
@@ -103,9 +104,12 @@ class ConnectViewModelTest {
 
     private class Setup(val viewModel: ConnectViewModel, val session: MaSession, val server: FakeServer)
 
-    private fun TestScope.waitingOnConnect(): Setup {
+    private fun TestScope.newSetup(
+        savedState: SavedStateHandle = SavedStateHandle(),
+        store: SettingsSessionStore = SettingsSessionStore(MapSettings()),
+    ): Setup {
         val server = FakeServer(backgroundScope)
-        val session = MaSession(MaClient(server, backgroundScope), SettingsSessionStore(MapSettings()), "CasaAmp test", backgroundScope)
+        val session = MaSession(MaClient(server, backgroundScope), store, "CasaAmp test", backgroundScope)
         session.start()
         val viewModel = ConnectViewModel(
             session = session,
@@ -114,12 +118,20 @@ class ConnectViewModelTest {
             serverInfo = { ServerInfo("srv", "2.10.16", 65, "Home") },
             newDeviceSignIn = { scope -> DeviceSignIn(portal, { "192.0.2.20" }, { testTexts }, scope, dispatcher) },
             deviceName = "CasaAmp on Test",
+            savedState = savedState,
         )
+        runCurrent()
+        return Setup(viewModel, session, server)
+    }
+
+    private fun TestScope.waitingOnConnect(savedState: SavedStateHandle = SavedStateHandle()): Setup {
+        val setup = newSetup(savedState)
+        val viewModel = setup.viewModel
         Snapshot.withMutableSnapshot { viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com") }
         viewModel.setShown(true)
         advanceTimeBy(1_000); runCurrent()
         assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value.state)
-        return Setup(viewModel, session, server)
+        return setup
     }
 
     private fun TestScope.handOver(token: String) {
@@ -338,5 +350,45 @@ class ConnectViewModelTest {
         signInTyped(setup)
         assertIs<SessionState.Ready>(setup.session.state.value)
         assertEquals("", setup.viewModel.password.text.toString())
+    }
+
+    private fun ConnectViewModel.addressAndUsername() = listOf(address, username).map { it.text.toString() }
+
+    private fun TestScope.type(setup: Setup, username: String) {
+        Snapshot.withMutableSnapshot {
+            setup.viewModel.username.setTextAndPlaceCursorAtEnd(username)
+            setup.viewModel.password.setTextAndPlaceCursorAtEnd("pw-typed")
+        }
+        runCurrent()
+    }
+
+    @Test fun theTypedAddressAndUsernameComeBackButNeverThePassword() = runTest(dispatcher) {
+        val savedState = SavedStateHandle()
+        type(waitingOnConnect(savedState), "listener")
+        assertEquals(false, savedState.keys().any { "pw-typed" in savedState.get<Any>(it).toString() })
+        val restored = newSetup(savedState).viewModel
+        assertEquals(listOf("https://music.example.com", "listener"), restored.addressAndUsername())
+        assertEquals("", restored.password.text.toString())
+    }
+
+    @Test fun nothingComesBackAfterDiscardOrASuccessfulSignIn() = runTest(dispatcher) {
+        val discarded = SavedStateHandle()
+        waitingOnConnect(discarded).also { type(it, "listener") }.viewModel.discard()
+        Snapshot.sendApplyNotifications(); runCurrent()
+        assertEquals(listOf("", ""), newSetup(discarded).viewModel.addressAndUsername())
+
+        val signedIn = SavedStateHandle()
+        signInTyped(waitingOnConnect(signedIn))
+        assertEquals(listOf("", ""), newSetup(signedIn).viewModel.addressAndUsername())
+    }
+
+    @Test fun whatWasTypedForOneAccountIsNotPutOverAnother() = runTest(dispatcher) {
+        val savedState = SavedStateHandle()
+        type(waitingOnConnect(savedState), "someone")
+        val store = SettingsSessionStore(MapSettings())
+        val session = newSetup(store = store).session
+        assertEquals(SignInResult.Success, session.signIn("https://other.example.com", "listener", "pw"))
+        session.signOut(); runCurrent()
+        assertEquals(listOf("https://other.example.com", "listener"), newSetup(savedState, store).viewModel.addressAndUsername())
     }
 }

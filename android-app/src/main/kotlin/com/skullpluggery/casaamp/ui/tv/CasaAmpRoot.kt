@@ -786,6 +786,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val whenIdle by viewModel.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
     val showLyrics by viewModel.showLyrics.collectAsStateWithLifecycle()
     val reduceEffects by viewModel.reduceEffects.collectAsStateWithLifecycle()
+    val useAsSpeaker by viewModel.useAsSpeaker.collectAsStateWithLifecycle()
     val matchOutput by viewModel.matchOutput.collectAsStateWithLifecycle()
     val autoSignIn by viewModel.autoSignIn.collectAsStateWithLifecycle()
     val actions = remember(viewModel) {
@@ -804,6 +805,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             setShowNowPlayingWhenIdle = viewModel::setShowNowPlayingWhenIdle,
             setShowLyrics = viewModel::setShowLyrics,
             setReduceEffects = viewModel::setReduceEffects,
+            setUseAsSpeaker = viewModel::setUseAsSpeaker,
             setMatchOutput = viewModel::setMatchOutput,
             switchAccount = { onNavigate(Destination.Accounts) },
             setAutoSignIn = viewModel::setAutoSignIn,
@@ -828,6 +830,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             showNowPlayingWhenIdle = whenIdle,
             showLyrics = showLyrics,
             reduceEffects = reduceEffects,
+            useAsSpeaker = useAsSpeaker,
             matchOutput = matchOutput,
             autoSignIn = autoSignIn,
             appVersion = BuildConfig.VERSION_NAME,

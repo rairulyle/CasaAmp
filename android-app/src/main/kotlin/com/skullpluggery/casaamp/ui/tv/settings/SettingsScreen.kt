@@ -118,6 +118,7 @@ data class SettingsValues(
     val showNowPlayingWhenIdle: Boolean,
     val showLyrics: Boolean,
     val reduceEffects: Boolean,
+    val useAsSpeaker: Boolean,
     val matchOutput: Boolean,
     val autoSignIn: Boolean,
     val appVersion: String,
@@ -138,6 +139,7 @@ class SettingsActions(
     val setShowNowPlayingWhenIdle: (Boolean) -> Unit,
     val setShowLyrics: (Boolean) -> Unit,
     val setReduceEffects: (Boolean) -> Unit,
+    val setUseAsSpeaker: (Boolean) -> Unit,
     val setMatchOutput: (Boolean) -> Unit,
     val switchAccount: () -> Unit,
     val setAutoSignIn: (Boolean) -> Unit,
@@ -316,7 +318,7 @@ private fun CategoryRows(category: SettingsCategory, values: SettingsValues, act
     var lastRow by rememberSaveable { mutableStateOf(category.settings.first()) }
     remember { startAt?.takeIf { it in category.settings }?.let { lastRow = it } }
     val lastRowFocus = remember { FocusRequester() }
-    val canRemove = values.accounts.removable.isNotEmpty()
+    val canRemove = Setting.RemoveAccount.isShown(values)
     LaunchedEffect(canRemove) {
         if (canRemove || lastRow != Setting.RemoveAccount) return@LaunchedEffect
         lastRow = Setting.SignOut
@@ -337,12 +339,12 @@ private fun CategoryRows(category: SettingsCategory, values: SettingsValues, act
             contentPadding = PaddingValues(start = focusRoom, top = ScrollRoom, end = focusRoom, bottom = endRoom(ExpandableRowHeight)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         ) {
-            items(category.groups) { group ->
+            items(category.groups.filter { group -> group.settings.any { it.isShown(values) } }) { group ->
                 val apart = group.heading == null && group != category.groups.first()
                 Column(modifier = Modifier.padding(top = if (apart) CasaSpace.medium else 0.dp)) {
                     group.heading?.let { SettingsHeading(stringResource(it), Modifier.padding(bottom = headingGap)) }
                     SettingRowGroup {
-                        group.settings.filter { it != Setting.RemoveAccount || canRemove }.forEachIndexed { index, setting ->
+                        group.settings.filter { it.isShown(values) }.forEachIndexed { index, setting ->
                             if (index > 0) SettingDivider()
                             SettingItem(
                                 setting = setting,
@@ -383,6 +385,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
             LookSetting(icon, label, NowPlayingLook.entries, values.nowPlayingLook, { it.words }, actions.setNowPlayingLook, modifier)
         Setting.LibraryLook -> LookSetting(icon, label, LibraryLook.entries, values.libraryLook, { it.words }, actions.setLibraryLook, modifier)
         Setting.ReduceEffects -> toggle(R.string.settings_reduce_effects_help, values.reduceEffects, actions.setReduceEffects)
+        Setting.UseAsSpeaker -> toggle(R.string.settings_use_as_speaker_help, values.useAsSpeaker, actions.setUseAsSpeaker)
         Setting.SpeakerName -> SettingEditRow(
             icon = icon,
             label = label,
@@ -544,6 +547,7 @@ private val previewValues = SettingsValues(
     showNowPlayingWhenIdle = false,
     showLyrics = true,
     reduceEffects = false,
+    useAsSpeaker = true,
     matchOutput = true,
     autoSignIn = true,
     appVersion = "0.1.0",
@@ -564,6 +568,7 @@ private val previewActions = SettingsActions(
     setShowNowPlayingWhenIdle = {},
     setShowLyrics = {},
     setReduceEffects = {},
+    setUseAsSpeaker = {},
     setMatchOutput = {},
     switchAccount = {},
     setAutoSignIn = {},

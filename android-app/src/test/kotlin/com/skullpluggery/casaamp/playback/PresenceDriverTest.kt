@@ -19,6 +19,7 @@ private class DriverHarness(scope: TestScope) {
     val foreground = MutableStateFlow(false)
     val isPlaying = MutableStateFlow(false)
     val signedIn = MutableStateFlow(true)
+    val useAsSpeaker = MutableStateFlow(true)
     val serviceInForeground = MutableStateFlow(false)
     var starts = 0
     var pauses = 0
@@ -26,6 +27,7 @@ private class DriverHarness(scope: TestScope) {
         foreground = foreground,
         playing = isPlaying,
         signedIn = signedIn,
+        useAsSpeaker = useAsSpeaker,
         serviceInForeground = serviceInForeground,
         now = { scope.testScheduler.currentTime },
         scope = scope.backgroundScope,
@@ -146,6 +148,20 @@ class PresenceDriverTest {
         assertTrue(h.serviceWanted)
         assertEquals(1, h.starts)
         h.signedIn.value = false
+        assertFalse(h.serviceWanted)
+    }
+
+    @Test
+    fun aDeviceThatIsNotASpeakerRunsNothing() = test { h ->
+        h.useAsSpeaker.value = false
+        h.foreground.value = true
+        assertEquals(absent, h.presence)
+        assertEquals(0, h.starts)
+        h.useAsSpeaker.value = true
+        assertEquals(present, h.presence)
+        assertEquals(1, h.starts)
+        h.useAsSpeaker.value = false
+        assertEquals(absent, h.presence)
         assertFalse(h.serviceWanted)
     }
 

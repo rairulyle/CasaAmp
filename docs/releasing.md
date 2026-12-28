@@ -11,7 +11,7 @@ The version code is the number of commits, so a newer build always installs over
 
 ## The build machine, set up once
 
-The workflow runs on a self-hosted runner labelled `windows`. The machine needs Git for Windows (its Bash runs the steps) and the Android SDK that Android Studio installs.
+The workflow runs on a self-hosted runner labelled `windows-16c-64g` (Windows, 16 cores, 64 GB: the label says what the machine is, so a second machine gets its own). Give the label when registering: `config.cmd --labels windows-16c-64g`. The machine needs Git for Windows (its Bash runs the steps) and the Android SDK that Android Studio installs.
 
 1. In the repository on GitHub: Settings, Actions, Runners, "New self-hosted runner", Windows. Follow the commands it shows; they download the runner and register it with a token that page generates.
 2. Run it under your own Windows account, so it finds the Android SDK in `%LOCALAPPDATA%\Android\Sdk` and the debug key in `%USERPROFILE%\.android`: either start `run.cmd` when you want builds, or answer yes to "run as a service" and give your account when `config.cmd` asks. An SDK elsewhere is named by an `ANDROID_HOME` environment variable for the runner.

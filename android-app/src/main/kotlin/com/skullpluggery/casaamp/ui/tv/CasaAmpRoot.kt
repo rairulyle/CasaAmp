@@ -982,6 +982,7 @@ private fun QueuePanelRoute(
 ) {
     val queue by playback.queueList.collectAsStateWithLifecycle()
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val partyOn by koinViewModel<PartyViewModel>().offered.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         QueueActions(
             watch = playback::watchQueue,
@@ -1000,6 +1001,7 @@ private fun QueuePanelRoute(
     QueuePanel(
         visible = visible,
         queue = queue,
+        partyOn = partyOn,
         endlessMix = nowPlaying?.ordersItself == true,
         playingFrom = nowPlaying?.playingFrom,
         baseUrl = nowPlaying?.baseUrl.orEmpty(),

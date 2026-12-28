@@ -110,6 +110,6 @@ jobs:
           name: CasaAmp ${{ env.VERSION_NAME }}
           files: casaamp-${{ env.VERSION_NAME }}.apk
           generate_release_notes: true
-          prerelease: ${{ github.ref_type != 'tag' }}
+          prerelease: ${{ github.ref_type != 'tag' || contains(github.ref_name, '-') }}
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true

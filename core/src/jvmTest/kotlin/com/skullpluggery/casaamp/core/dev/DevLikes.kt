@@ -49,7 +49,7 @@ internal class DevLikes(private val library: DevLibrary, private val perUser: Bo
                 put("media_type", mediaType)
                 put("item_id", item.getValue("item_id"))
                 put("favorite", favorite)
-                put("user_id", "casaamp-dev-${user.username}")
+                put("user_id", user.userId)
             }
         } else {
             JsonObject(item + ("favorite" to JsonPrimitive(favorite == true)))

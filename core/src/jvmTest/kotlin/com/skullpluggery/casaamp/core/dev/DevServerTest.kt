@@ -191,6 +191,81 @@ class DevServerTest {
     }
 
     @Test
+    fun aSpeakerAndItsQueuePauseAndGoOn() = devTest {
+        signIn()
+        players.setMembers(DevWorld.LIVING_ROOM, add = listOf(DevWorld.KITCHEN))
+        suspend fun awaitState(state: PlaybackState) = queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.state == state }
+        awaitState(PlaybackState.PLAYING)
+        repeat(2) { queues.pause(DevWorld.LIVING_ROOM) }
+        val paused = awaitState(PlaybackState.PAUSED).getValue(DevWorld.LIVING_ROOM)
+        queues.resume(DevWorld.LIVING_ROOM)
+        val resumed = awaitState(PlaybackState.PLAYING).getValue(DevWorld.LIVING_ROOM)
+        assertEquals(paused.currentItem?.queueItemId, resumed.currentItem?.queueItemId)
+        assertEquals(paused.elapsedTime, resumed.elapsedTime)
+        players.pause(DevWorld.KITCHEN)
+        awaitState(PlaybackState.PAUSED)
+        players.play(DevWorld.KITCHEN)
+        awaitState(PlaybackState.PLAYING)
+        players.setMembers(DevWorld.LIVING_ROOM, remove = listOf(DevWorld.KITCHEN))
+        assertEquals(8, errorCodeOf { players.play(DevWorld.KITCHEN) })
+        assertEquals(8, errorCodeOf { queues.resume(DevWorld.KITCHEN) })
+        players.play(DevWorld.OFFICE)
+        players.pause(DevWorld.OFFICE)
+    }
+
+    @Test
+    fun aSpeakerIsRemovedTurnedOffAndAddedAgain() = devTest {
+        signIn()
+        players.setMembers(DevWorld.LIVING_ROOM, add = listOf(DevWorld.BEDROOM))
+        players.awaitPlayer(DevWorld.LIVING_ROOM) { it.groupMembers.size == 2 }
+        server.world.removePlayer(DevWorld.BEDROOM)
+        players.players.awaitFirst { list -> list.none { it.playerId == DevWorld.BEDROOM } }
+        players.awaitPlayer(DevWorld.LIVING_ROOM) { it.groupMembers.isEmpty() }
+        assertEquals(10, errorCodeOf { queues.playIndex(DevWorld.BEDROOM, "0") })
+        server.world.addPlayer(DevWorld.BEDROOM)
+        players.awaitPlayer(DevWorld.BEDROOM) { it.available }
+        queues.queues.awaitFirst { it[DevWorld.BEDROOM]?.itemCount == 0 }
+
+        assertFalse(players.isDisabled(DevWorld.KITCHEN))
+        server.world.disablePlayer(DevWorld.KITCHEN)
+        players.awaitPlayer(DevWorld.KITCHEN) { !it.available }
+        assertTrue(players.isDisabled(DevWorld.KITCHEN))
+        assertFalse(players.isDisabled("no-such-speaker"))
+        server.world.addPlayer(DevWorld.KITCHEN)
+        players.awaitPlayer(DevWorld.KITCHEN) { it.available }
+        assertFalse(players.isDisabled(DevWorld.KITCHEN))
+    }
+
+    @Test
+    fun aMusicServiceThatIsUnloadedLosesItsName() = devTest {
+        signIn()
+        val names = ProvidersRepository(client, session, scope).names
+        names.awaitFirst { it.nameOf(SOUNDCLOUD) != null }
+        server.unloadProvider(SOUNDCLOUD)
+        names.awaitFirst { it.nameOf(SOUNDCLOUD) == null && it.nameOf(FILES) != null }
+        server.loadProvider(SOUNDCLOUD)
+        names.awaitFirst { it.nameOf(SOUNDCLOUD) != null }
+    }
+
+    @Test
+    fun from211ANewHomeLayoutIsToldToItsUser() = devTest {
+        fun hiding(vararg rows: String) = buildJsonObject { put("hidden", JsonArray(rows.map { JsonPrimitive(rowUri(it)) })) }
+        val newer = DevServer(0, serverVersion = "2.11.1")
+        withServer(newer) { client ->
+            val library = LibraryRepository(client)
+            val rows = library.homeRowsReader()
+            assertTrue(rows().any { it.itemId == "random_artists" })
+            coroutineScope {
+                val told = async(start = CoroutineStart.UNDISPATCHED) { client.events.first { it.event == "user_updated" } }
+                newer.saveHomeLayout(DEV_GUEST_USERNAME, hiding("recently_played"))
+                newer.saveHomeLayout(DEV_USERNAME, hiding("random_artists"))
+                assertEquals("casaamp-dev-demo", told.await().objectId)
+            }
+            assertTrue(rows().let { shown -> shown.none { it.itemId == "random_artists" } && shown.any { it.itemId == "recently_played" } })
+        }
+    }
+
+    @Test
     fun nextAdvancesTheCurrentItem() = devTest {
         signIn()
         speaker.nowPlaying.awaitFirst { it?.hasQueue == true }

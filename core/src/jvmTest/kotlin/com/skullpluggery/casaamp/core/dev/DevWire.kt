@@ -112,6 +112,16 @@ internal fun playerJson(player: Speaker, queue: Queue, groupVolume: Int, canGrou
     }
 }
 
+internal fun playerConfigJson(player: Speaker, enabled: Boolean) = buildJsonObject {
+    putJsonObject("values") {}
+    put("provider", player.provider)
+    put("player_id", player.playerId)
+    put("enabled", enabled)
+    put("name", JsonNull)
+    put("default_name", player.name)
+    put("player_type", player.type)
+}
+
 private fun protocolId(player: Speaker) = "${player.playerId}-protocol"
 
 /* A timer for the end of the track has a time only while the track plays. */

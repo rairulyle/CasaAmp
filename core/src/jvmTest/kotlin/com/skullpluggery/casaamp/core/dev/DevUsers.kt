@@ -50,6 +50,8 @@ internal class DevUser(
     private val players: List<String> = emptyList(),
     private val discoverRows: JsonObject? = null,
 ) {
+    val userId = "casaamp-dev-$username"
+
     fun accepts(username: String?, password: String?) = username == this.username && password == this.password
 
     fun newToken(prefix: String) = prefix + tokenMark + UUID.randomUUID()
@@ -76,8 +78,8 @@ internal class DevUser(
     private fun JsonElement.playerId() =
         (this as? JsonObject)?.let { it["player_id"] ?: it["queue_id"] }?.let { (it as? JsonPrimitive)?.contentOrNull }
 
-    fun json(serverUrl: String) = buildJsonObject {
-        put("user_id", "casaamp-dev-$username")
+    fun json(serverUrl: String, discoverRows: JsonObject? = this.discoverRows) = buildJsonObject {
+        put("user_id", userId)
         put("username", username)
         put("role", role)
         put("enabled", true)

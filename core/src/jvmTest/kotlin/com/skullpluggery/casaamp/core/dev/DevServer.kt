@@ -101,15 +101,44 @@ class DevServer(
     private val library get() = world.library
     private val listened = DevStatistics(library)
 
+    private val unloaded = ConcurrentHashMap.newKeySet<String>()
+    private val homeLayouts = ConcurrentHashMap<String, JsonObject>()
+
+    fun unloadProvider(instanceId: String) = providersChanged { unloaded += instanceId }
+
+    fun loadProvider(instanceId: String) = providersChanged { unloaded -= instanceId }
+
+    private fun providersChanged(change: () -> Unit) {
+        change()
+        tellEvent("providers_updated", objectId = null, providersJson(unloaded)) { true }
+    }
+
+    /* As saved in another app of this user, who alone is told, and only from 2.11. */
+    fun saveHomeLayout(username: String, rows: JsonObject) {
+        homeLayouts[username] = rows
+        if (!is210) tellEvent("user_updated", devUsers.first { it.username == username }.userId, JsonNull) { it.username == username }
+    }
+
+    private fun tellEvent(name: String, objectId: String?, data: JsonElement, whom: (DevUser) -> Boolean) = tell(
+        buildJsonObject {
+            put("event", name)
+            put("object_id", objectId)
+            put("data", data)
+        },
+        whom,
+    )
+
     var boundPort: Int = port
         private set
 
     private val commands: Map<String, (JsonObject) -> JsonElement?> = mapOf(
         "players/all" to { args -> world.players(args.bool("return_unavailable") ?: true) },
-        "providers" to { _ -> providersJson() },
+        "providers" to { _ -> providersJson(unloaded) },
         "providers/manifests" to { _ -> manifestsJson() },
         "providers/icon" to { args -> providerIconJson(args.text("provider"), args.optionalText("variant") ?: "default") },
         "players/cmd/play_pause" to action { args -> world.playerPlayPause(args.text("player_id")) },
+        "players/cmd/play" to action { args -> world.playerPlay(args.text("player_id")) },
+        "players/cmd/pause" to action { args -> world.playerPause(args.text("player_id")) },
         "players/cmd/volume_set" to action { args -> world.volumeSet(args.text("player_id"), args.number("volume_level")) },
         "players/cmd/group_volume_up" to action { args -> world.groupVolumeStep(args.text("player_id"), 1) },
         "players/cmd/group_volume_down" to action { args -> world.groupVolumeStep(args.text("player_id"), -1) },
@@ -127,6 +156,8 @@ class DevServer(
             world.items(args.text("queue_id"), args.number("limit", 500), args.number("offset", 0))
         },
         "player_queues/play_pause" to action { args -> world.queuePlayPause(args.text("queue_id")) },
+        "player_queues/pause" to action { args -> world.queuePause(args.text("queue_id")) },
+        "player_queues/resume" to action { args -> world.queueResume(args.text("queue_id")) },
         "player_queues/next" to action { args -> world.queueNext(args.text("queue_id")) },
         "player_queues/previous" to action { args -> world.queuePrevious(args.text("queue_id")) },
         "player_queues/skip" to action { args -> world.queueSkip(args.text("queue_id"), args.number("seconds", 10)) },
@@ -143,6 +174,7 @@ class DevServer(
         },
         "player_queues/overlay" to action { args -> world.queueAmbientSound(args.text("queue_id"), args.flag("enabled")) },
         "config/player_queues/save" to action { args -> world.queueConfigSave(args.text("queue_id"), args.child("values")) },
+        "config/players/get" to { args -> world.playerConfig(args.text("player_id")) },
         "config/players/dsp/get" to { args -> world.dspConfig(args.text("player_id")) },
         "config/players/dsp/save" to { args -> world.dspConfigSave(args.text("player_id"), args.child("config")) },
         "auth/scopes" to { _ -> roleScopesJson },
@@ -265,7 +297,7 @@ class DevServer(
 
     private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "auth/me", "time")
     private val readCommands =
-        sessionCommands + setOf("auth/scopes", "players/all", "players/currently_playing_track", "providers", "providers/manifests", "providers/icon", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
+        sessionCommands + setOf("auth/scopes", "config/players/get", "players/all", "players/currently_playing_track", "providers", "providers/manifests", "providers/icon", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
 
     fun start() {
         val started = embeddedServer(CIO, port = port, host = "127.0.0.1") { module() }.start(wait = false)
@@ -478,7 +510,7 @@ class DevServer(
                     revokedTokens += connection.token!!
                     null
                 } else if (command == "auth/me") {
-                    connection.user!!.json(url)
+                    shownUser(connection.user!!)
                 } else {
                     if (!connection.user!!.mayRun(command)) throw DevError(22, "This command requires another scope")
                     val user = connection.user!!
@@ -491,6 +523,8 @@ class DevServer(
         }
     }
 
+    private fun shownUser(user: DevUser) = homeLayouts[user.username]?.let { user.json(url, it) } ?: user.json(url)
+
     private fun login(args: JsonObject): JsonObject = buildJsonObject {
         val username = (args["username"] as? JsonPrimitive)?.content
         val password = (args["password"] as? JsonPrimitive)?.content
@@ -501,7 +535,7 @@ class DevServer(
         } else {
             put("success", true)
             put("access_token", user.newToken(tokenPrefix))
-            put("user", JsonObject(user.json(url) - "avatar_url"))
+            put("user", JsonObject(shownUser(user) - "avatar_url"))
         }
     }
 
@@ -515,7 +549,7 @@ class DevServer(
         subscribers += connection
         return buildJsonObject {
             put("authenticated", true)
-            put("user", user.json(url))
+            put("user", shownUser(user))
         }
     }
 

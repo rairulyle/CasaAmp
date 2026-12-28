@@ -4,14 +4,22 @@ import com.skullpluggery.casaamp.core.AudioFixtures
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.audio.LocalStage
+import com.skullpluggery.casaamp.core.audio.OutputDevice
+import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.OutputRoute
 import com.skullpluggery.casaamp.core.audio.PlayingPath
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
+import com.skullpluggery.casaamp.core.model.AudioFidelity
 import com.skullpluggery.casaamp.core.model.AudioFormat
+import com.skullpluggery.casaamp.core.model.AudioProcessing
+import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.OutputDetails
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.model.StreamDetails
@@ -339,9 +347,9 @@ class ItemQualitiesTest {
     )
     private val fromSpotify = StreamDetails("spotify--s", AudioFormat("flac", 44100, 24))
 
-    private fun play(item: MediaItem?, details: StreamDetails = fromSpotify) {
+    private fun play(item: MediaItem?, details: StreamDetails = fromSpotify, local: LocalStage? = null) {
         playing.value = item?.let {
-            PlayingPath(PlayingStream(details, "tv", "tv", "tv", it), null, audioPathOf(details, "tv", "tv", null, names.value)!!)
+            PlayingPath(PlayingStream(details, "tv", "tv", "tv", it), local, audioPathOf(details, "tv", "tv", local, names.value)!!)
         }
     }
 
@@ -362,6 +370,31 @@ class ItemQualitiesTest {
         assertEquals(16, qualities.now(spotifyTrack("other"))?.format?.bitDepth)
         play(spotifyTrack("s1"))
         assertEquals(streamed, qualities.now(inLibrary).shown())
+    }
+
+    @Test fun aRowKeepsTheOriginalWhateverComesOutAndOnlyTheQueuesPlayingRowShowsThat() = runTest {
+        val qualities = qualities()
+        val original = Triple(QualityTier.HI_RES, "FLAC", 96000)
+        fun QualityLine?.badge() = this?.let { Triple(it.tier, it.format.codec, it.format.sampleRate) }
+        fun delivered(format: AudioFormat, quality: AudioQuality) = StreamDetails(
+            "files--x",
+            AudioFormat("flac", 96000, 24),
+            audioProcessing = AudioProcessing(AudioFidelity(AudioQuality.HI_RES, null), null, listOf(OutputDetails(listOf("tv"), null, format, AudioFidelity(quality, false)))),
+        )
+        val bluetooth = LocalStage(null, OutputFormat(48000, 16, true, OutputDevice("Headphones", OutputRoute.BLUETOOTH, null, null)), 100, false)
+        val lossyEnds = listOf(
+            delivered(AudioFormat("flac", 48000, 24), AudioQuality.HI_RES) to bluetooth,
+            delivered(AudioFormat("mp3", 44100, 16, bitRate = 320), AudioQuality.STANDARD) to null,
+        )
+        lossyEnds.forEach { (details, local) ->
+            play(inLibrary, details, local)
+            runCurrent()
+            assertEquals(original, qualities.now(inLibrary).badge())
+            assertEquals(playing.value?.path?.line, qualities.now(inLibrary, plays = true))
+            play(null)
+            assertEquals(original, qualities.now(inLibrary).badge(), "what is remembered of it")
+        }
+        assertEquals(qualities.now(spotifyTrack("s9")), qualities.now(spotifyTrack("s9"), plays = true))
     }
 
     @Test fun whatATrackStreamedAsIsRememberedUntilItStreamsAsSomethingElse() = runTest {

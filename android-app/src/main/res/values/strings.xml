@@ -538,6 +538,16 @@
     <string name="settings_client_certificate">Client certificate</string>
     <string name="settings_client_certificate_change">Choose another</string>
     <string name="settings_client_certificate_remove">Remove certificate</string>
+    <string name="action_write_tag">Write to NFC tag</string>
+    <string name="tag_speaker">Speaker</string>
+    <string name="tag_speaker_selected">Whichever is selected</string>
+    <string name="tag_volume_unchanged">Don\'t change</string>
+    <string name="tag_volume_value">%1$d%%</string>
+    <string name="tag_hold">Hold a tag to the back of this device.</string>
+    <string name="tag_written">Tag written.</string>
+    <string name="tag_not_writable">This tag can\'t be written to.</string>
+    <string name="tag_too_small">This tag is too small.</string>
+    <string name="tag_write_failed">Couldn\'t write the tag. Lift it, then hold it still.</string>
     <string name="tag_playing_on">Playing on %1$s</string>
     <string name="tag_moved_to">Moved to %1$s</string>
     <string name="tag_nothing_to_resume">Nothing to resume on %1$s</string>

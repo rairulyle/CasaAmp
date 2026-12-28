@@ -72,6 +72,7 @@ import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.signin.rememberCertificateChooser
+import com.skullpluggery.casaamp.tags.rememberOffersTagWriting
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.LocalConnection
 import com.skullpluggery.casaamp.theme.LocalEffects
@@ -154,6 +155,8 @@ import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
 import com.skullpluggery.casaamp.ui.tv.panels.QueuePanel
 import com.skullpluggery.casaamp.ui.tv.panels.SpeakerActions
 import com.skullpluggery.casaamp.ui.tv.panels.SpeakersPanel
+import com.skullpluggery.casaamp.ui.tv.panels.TagPanel
+import com.skullpluggery.casaamp.ui.tv.panels.TagSubject
 import com.skullpluggery.casaamp.ui.tv.search.SearchKeyUse
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequest
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
@@ -274,7 +277,7 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination, target: List
     return true
 }
 
-private enum class Panel { Queue, Speakers, AudioPath }
+private enum class Panel { Queue, Speakers, AudioPath, Tag }
 
 /* An entry leaving with the pop transition is no longer on the back stack, so the section is remembered from when it opened. */
 private fun NavBackStack<NavKey>.sectionOf(destination: Destination): Destination {
@@ -308,6 +311,11 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         panel = opened
     }
     val closePanel = { panel = null }
+    var tagSubject by remember { mutableStateOf<TagSubject?>(null) }
+    val openTag = { subject: TagSubject ->
+        tagSubject = subject
+        panel = Panel.Tag
+    }.takeIf { rememberOffersTagWriting() }
     LaunchedEffect(panel) {
         if (panel == null) {
             returnFocus.firstOrNull { it.tryRequestFocus() }
@@ -447,7 +455,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
             val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
             FocusedHeroImage(target = if (heroOnTop) heroTarget else heroShown, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
-            SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, reconnecting, panelOpen = panel != null, openPanel = openPanel, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
+            SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, reconnecting, panelOpen = panel != null, openPanel = openPanel, openTag = openTag, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
             if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), subpage = top !in sections, playback, audio, frame, reconnecting, panelOpen = panel != null, onPress)
             ReconnectPill(visible = reconnecting, certificateWanted = (state as? SessionState.Connecting)?.certificateWanted == true, modifier = Modifier.align(Alignment.TopCenter))
             QueuePanelRoute(
@@ -457,7 +465,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 onNavigate = openFromNowPlaying,
                 onClose = closePanel,
             )
-            SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, message = message, onClose = closePanel)
+            SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, message = message, openTag = openTag, onClose = closePanel)
+            TagPanelRoute(visible = panel == Panel.Tag, subject = tagSubject, playback = playback, message = message, onClose = closePanel)
             AudioPathPanelRoute(
                 visible = panel == Panel.AudioPath,
                 audio = audio,
@@ -543,13 +552,14 @@ private fun SignedInNavigation(
     reconnecting: Boolean,
     panelOpen: Boolean,
     openPanel: (Panel, List<FocusRequester>) -> Unit,
+    openTag: ((TagSubject) -> Unit)?,
     openFromNowPlaying: (Destination) -> Unit,
     closeNowPlaying: () -> Unit,
     settingsStart: Setting?,
     onSettingsStarted: () -> Unit,
 ) {
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
-    val cardActions = rememberTrackActions(playback, navigate)
+    val cardActions = rememberTrackActions(playback, navigate, openTag = openTag)
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
         val section = remember(destination) { backStack.sectionOf(destination) }
         BrowseFrame(
@@ -557,6 +567,7 @@ private fun SignedInNavigation(
             section = section,
             onGoHome = { backStack.navigate(Destination.Home) },
             onTop = { backStack.lastOrNull() == destination },
+            covered = panelOpen,
             content = { CompositionLocalProvider(LocalCardActions provides cardActions, content = content) },
         )
     }
@@ -663,7 +674,7 @@ private fun rememberBaseUrl(): String {
 }
 
 @Composable
-private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Destination) -> Unit, page: MediaItem? = null) = remember(playback, page) {
+private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Destination) -> Unit, page: MediaItem? = null, openTag: ((TagSubject) -> Unit)? = null) = remember(playback, page, openTag != null) {
     MediaActions(
         playNext = { playback.playMedia(listOf(it.uri), PlayOption.NEXT, done = R.string.playback_playing_next) },
         addToQueue = { playback.playMedia(listOf(it.uri), PlayOption.ADD, done = R.string.playback_added_to_queue) },
@@ -675,6 +686,7 @@ private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Desti
         refreshLike = playback::refreshLike,
         playlists = playback.playlists,
         page = page,
+        writeTag = openTag?.let { open -> { open(TagSubject(it.name, item = it.uri)) } },
     )
 }
 
@@ -1052,7 +1064,7 @@ private fun QueuePanelRoute(
 }
 
 @Composable
-private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, message: PlaybackMessage?, onClose: () -> Unit) {
+private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, message: PlaybackMessage?, openTag: ((TagSubject) -> Unit)?, onClose: () -> Unit) {
     val speakers by playback.speakers.collectAsStateWithLifecycle()
     val loaded by playback.speakersLoaded.collectAsStateWithLifecycle()
     val group by playback.speakerGroup.collectAsStateWithLifecycle()
@@ -1061,7 +1073,7 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, me
     val party = koinViewModel<PartyViewModel>()
     val partyOffered by party.offered.collectAsStateWithLifecycle()
     var partyOpen by remember { mutableStateOf(false) }
-    val actions = remember(playback) {
+    val actions = remember(playback, openTag != null) {
         SpeakerActions(
             select = playback::select,
             changeVolume = { id, delta -> playback.act { changeVolume(id, delta) } },
@@ -1076,6 +1088,7 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, me
             rename = playback::renameSpeaker,
             setChannels = playback::setOutputChannels,
             showParty = { partyOpen = it },
+            writeTag = openTag?.let { open -> { open(TagSubject(it.name, speakerId = it.playerId)) } },
         )
     }
     SpeakersPanel(
@@ -1092,4 +1105,10 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, me
         actions = actions,
         onClose = onClose,
     )
+}
+
+@Composable
+private fun TagPanelRoute(visible: Boolean, subject: TagSubject?, playback: PlaybackViewModel, message: PlaybackMessage?, onClose: () -> Unit) {
+    val speakers by playback.speakers.collectAsStateWithLifecycle()
+    TagPanel(visible = visible, subject = subject, speakers = speakers.rows.map { it.player }, message = message, onClose = onClose)
 }

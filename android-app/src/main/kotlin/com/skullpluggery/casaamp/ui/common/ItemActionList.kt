@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Shuffle
@@ -36,6 +37,8 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.isSpoken
 import com.skullpluggery.casaamp.core.playback.hasEndlessMix
+import com.skullpluggery.casaamp.core.tags.PlayTag
+import com.skullpluggery.casaamp.core.tags.encodePlayTag
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
@@ -52,6 +55,8 @@ class MediaActions(
     val refreshLike: suspend (MediaItem) -> Unit,
     val playlists: PlaylistChoice,
     val page: MediaItem? = null,
+    /* Null where no tag can be written. */
+    val writeTag: ((MediaItem) -> Unit)? = null,
 )
 
 /* For the menu of any card on the screen; null where cards have none. */
@@ -80,6 +85,9 @@ private fun addToPlaylistAction(track: MediaItem, playlists: PlaylistChoice) = R
         }
     },
 )
+
+private fun writeTagAction(item: MediaItem, write: (MediaItem) -> Unit): RowAction? =
+    encodePlayTag(PlayTag(item = item.uri))?.let { RowAction(Icons.Rounded.Nfc, R.string.action_write_tag, onClick = { write(item) }) }
 
 internal fun pageActions(track: MediaItem, page: MediaItem?, open: (MediaItem) -> Unit): List<RowAction> = listOfNotNull(
     track.albumPage?.takeUnless { page?.mediaType == MediaType.ALBUM }
@@ -116,6 +124,7 @@ internal fun actionsFor(
         likeAction(likes.isLiked(item)) { actions.toggleLike(item) }.takeIf { item.canBeLiked },
         dislikeAction(likes.isDisliked(item)) { actions.toggleDislike(item) }.takeIf { offersDislike && item.canBeLiked && likes.canDislike },
         addToPlaylistAction(item, actions.playlists).takeIf { isTrack && item.canBeLiked },
+        actions.writeTag?.let { writeTagAction(item, it) },
     )
 }
 

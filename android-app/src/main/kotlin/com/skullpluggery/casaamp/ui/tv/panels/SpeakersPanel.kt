@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.IndeterminateCheckBox
+import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
@@ -92,6 +93,8 @@ import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.core.players.ChannelSetting
 import com.skullpluggery.casaamp.core.players.OutputChannels
+import com.skullpluggery.casaamp.core.tags.PlayTag
+import com.skullpluggery.casaamp.core.tags.encodePlayTag
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -142,6 +145,8 @@ class SpeakerActions(
     val rename: (String, String) -> Boolean,
     val setChannels: (String, OutputChannels) -> Unit,
     val showParty: (Boolean) -> Unit,
+    /* Null where no tag can be written. */
+    val writeTag: ((Player) -> Unit)? = null,
 )
 
 /* The speaker whose settings show in place of the list; null where it is gone or the settings are not offered any more. */
@@ -345,6 +350,7 @@ private fun SpeakerCard(
     val volumeDownFocus = remember { FocusRequester() }
     val buttonInRow = showsPointerControls()
     val buttonInActions = entry.canPlayPause && !buttonInRow
+    val writeTag = actions.writeTag?.takeIf { encodePlayTag(PlayTag(speaker = id)) != null }
 
     ExpandableRow(
         expanded = expanded,
@@ -367,7 +373,7 @@ private fun SpeakerCard(
                     onChange = { by -> actions.changeVolume(id, by) },
                     firstModifier = Modifier.focusRequester(volumeDownFocus).focusProperties { left = rowFocus },
                 )
-                if (buttonInActions || entry.canReceiveQueue || settingsOffered) {
+                if (buttonInActions || entry.canReceiveQueue || settingsOffered || writeTag != null) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
                         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
@@ -383,6 +389,9 @@ private fun SpeakerCard(
                         }
                         if (settingsOffered) {
                             SpeakerAction(R.string.nav_settings, Icons.Rounded.Settings, rowFocus) { actions.openSettings(id) }
+                        }
+                        writeTag?.let { write ->
+                            SpeakerAction(R.string.action_write_tag, Icons.Rounded.Nfc, rowFocus) { write(player) }
                         }
                     }
                 }

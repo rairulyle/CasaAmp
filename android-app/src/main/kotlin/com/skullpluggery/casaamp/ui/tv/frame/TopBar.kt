@@ -277,11 +277,11 @@ fun TopCorner(
             title?.let {
                 Text(
                     text = stringResource(it),
-                    style = CasaType.screenTitle,
+                    style = if (onBack == null) CasaType.screenTitle else CasaType.rowTitle,
                     color = CasaTheme.colors.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = CasaSpace.control).semantics { heading() },
+                    modifier = Modifier.padding(start = if (onBack == null) CasaSpace.control else 0.dp).semantics { heading() },
                 )
             }
         }

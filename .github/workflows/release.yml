@@ -20,6 +20,11 @@ jobs:
       run:
         shell: bash
     steps:
+      # On Windows a bare "bash" is the WSL launcher in System32, so Git's own comes first on the path.
+      - name: Git Bash
+        shell: powershell
+        run: Add-Content $env:GITHUB_PATH "$env:ProgramFiles\Git\bin"
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

@@ -1,8 +1,10 @@
 package com.skullpluggery.casaamp.ui.common
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +49,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -78,6 +82,8 @@ internal fun menuTakes(key: Key, type: KeyEventType, onPressed: () -> Unit, toPa
     return key !in menuKeys && toPage()
 }
 
+internal fun menuRoom(layout: WindowLayout): Dp = layout.height - layout.edges.top - layout.edges.bottom
+
 /* Hears of every message the screen shows. */
 val LocalMessageShown = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
 
@@ -87,12 +93,14 @@ val LocalInputUsed = staticCompositionLocalOf<() -> Unit> { {} }
 /* A window of its own, over the page: the control keeps its focus under it. It closes when a message shows, which it would
    cover. Keys that are not the menu's (the media and
    search keys) go to the activity, which would not see them otherwise. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     val activity = LocalActivity.current
     val density = LocalDensity.current
     val layout = LocalWindowLayout.current
     val position = remember(density, layout) { UnderAnchor(density, layout.edges, onCovers) }
+    val scrolling = remember(density) { ScrollOnlyAsNeeded(margin = with(density) { CasaSpace.small.toPx() }) }
     val messageShown = LocalMessageShown.current
     val inputUsed = LocalInputUsed.current
     val close by rememberUpdatedState(onClose)
@@ -101,15 +109,18 @@ fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content:
         Box(modifier = Modifier.onTouched(inputUsed).ignoresPressFromBefore().onPreviewKeyEvent { event ->
             menuTakes(event.key, event.type, inputUsed) { activity?.dispatchKeyEvent(event.nativeKeyEvent) == true }
         }) {
-            Column(
-                modifier = Modifier
-                    .background(CasaTheme.colors.surface, CasaTheme.shapes.card)
-                    .border(CasaSpace.hairline, CasaTheme.colors.outline, CasaTheme.shapes.card)
-                    .padding(CasaSpace.small)
-                    .then(if (layout.television) Modifier else Modifier.heightIn(max = layout.height - layout.edges.top - layout.edges.bottom - CasaSpace.medium).verticalScroll(rememberScrollState()))
-                    .width(IntrinsicSize.Max),
-                content = content,
-            )
+            CompositionLocalProvider(LocalBringIntoViewSpec provides scrolling) {
+                Column(
+                    modifier = Modifier
+                        .background(CasaTheme.colors.surface, CasaTheme.shapes.card)
+                        .border(CasaSpace.hairline, CasaTheme.colors.outline, CasaTheme.shapes.card)
+                        .heightIn(max = menuRoom(layout))
+                        .verticalScroll(rememberScrollState())
+                        .padding(CasaSpace.small)
+                        .width(IntrinsicSize.Max),
+                    content = content,
+                )
+            }
         }
     }
 }

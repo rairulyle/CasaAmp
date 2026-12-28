@@ -21,7 +21,7 @@ import com.skullpluggery.casaamp.core.image.serverImageUrl
 import com.skullpluggery.casaamp.core.session.Account
 import com.skullpluggery.casaamp.theme.rememberImageRetry
 
-fun initialOf(name: String): String = name.trim().firstOrNull()?.uppercaseChar()?.toString().orEmpty()
+fun initialOf(name: String): String = name.trim().ifEmpty { null }?.let { String(Character.toChars(Character.toUpperCase(it.codePointAt(0)))) }.orEmpty()
 
 /** The account's picture, or its initial while there is none; fills the circle it is put in. */
 @Composable

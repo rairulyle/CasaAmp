@@ -14,7 +14,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.playback.NowPlaying
-import com.skullpluggery.casaamp.core.playback.SKIP_SECONDS
+import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +57,8 @@ fun sessionPlayerStateOf(
             ?: idle
     }
     val track = SessionTrack(
-        id = "${nowPlaying.title}\n${nowPlaying.subtitle}",
+        /* Without the chapter, which begins without a change of item. */
+        id = listOf(nowPlaying.title, nowPlaying.artist, nowPlaying.album).joinToString("\n"),
         title = nowPlaying.title,
         artist = nowPlaying.subtitle,
         artworkUrl = nowPlaying.artUrl(ArtSize.S512),
@@ -98,8 +99,8 @@ class MaSessionPlayer(
             .setAvailableCommands(Player.Commands.Builder().addAll(*session.commands.toIntArray()).build())
             .setPlayWhenReady(session.playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)
             .setPlaybackState(session.playbackState)
-            .setSeekForwardIncrementMs(SKIP_SECONDS * MS_PER_SECOND)
-            .setSeekBackIncrementMs(SKIP_SECONDS * MS_PER_SECOND)
+            .setSeekForwardIncrementMs(skipSeconds * MS_PER_SECOND)
+            .setSeekBackIncrementMs(skipSeconds * MS_PER_SECOND)
         if (track == null) return builder.build()
         val current = itemOf(track, seekable = Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM in session.commands)
         val steps = Player.COMMAND_SEEK_TO_NEXT in session.commands
@@ -116,11 +117,13 @@ class MaSessionPlayer(
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> = when (seekCommand) {
         Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> send { speaker.nextOwn() }
         Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> send { speaker.previousOwn() }
-        Player.COMMAND_SEEK_FORWARD -> send { speaker.skipOwn(SKIP_SECONDS) }
-        Player.COMMAND_SEEK_BACK -> send { speaker.skipOwn(-SKIP_SECONDS) }
+        Player.COMMAND_SEEK_FORWARD -> send { speaker.skipOwn(skipSeconds) }
+        Player.COMMAND_SEEK_BACK -> send { speaker.skipOwn(-skipSeconds) }
         Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM -> send { speaker.seekOwn((positionMs / MS_PER_SECOND).toInt()) }
         else -> Futures.immediateVoidFuture()
     }
+
+    private val skipSeconds: Int get() = speaker.ownNowPlaying.value.skipSeconds
 
     private fun sessionState(): SessionPlayerState {
         val nowPlaying = speaker.ownNowPlaying.value

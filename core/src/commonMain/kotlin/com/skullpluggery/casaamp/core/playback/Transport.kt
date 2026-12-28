@@ -52,39 +52,45 @@ internal class Transport(
     }
 
     suspend fun next(source: PlaybackSource) {
+        if (source.isSpoken && jump(source, source.chapters::nextStart)) return
         source.transportQueue?.let { queues.next(it.queueId) }
     }
 
+    /* The server would go on from the bookmark of an audiobook or episode it starts again, so its start is a seek. */
     suspend fun previous(source: PlaybackSource) {
+        val isFirst = (source.transportQueue?.currentIndex ?: 0) == 0
+        if (source.isSpoken && jump(source) { from -> source.chapters.previousStart(from) ?: 0.takeIf { isFirst } }) return
         source.transportQueue?.let { queues.previous(it.queueId) }
     }
 
     suspend fun skip(source: PlaybackSource, seconds: Int) {
-        val queue = source.transportQueue ?: return
-        val duration = source.duration?.takeIf { it > 0 }
-        if (duration == null) {
-            queues.skip(queue.queueId, seconds)
-            return
-        }
+        if (jump(source) { from -> (from + seconds).toInt() }) return
+        source.transportQueue?.let { queues.skip(it.queueId, seconds) }
+    }
+
+    /* False when `to` leads nowhere or the length is not known, without which the server cannot seek. */
+    private suspend fun jump(source: PlaybackSource, to: (from: Double) -> Int?): Boolean {
+        val queue = source.transportQueue ?: return false
+        val duration = source.duration?.takeIf { it > 0 } ?: return false
         val itemId = queue.currentItem?.queueItemId
         val now = clock.now()
         val target = lastSkip.updateAndGet { last ->
-            val base = last
+            val from = last
                 ?.takeIf {
                     it.queueId == queue.queueId && it.itemId == itemId &&
                         it.stamp == queue.elapsedTimeLastUpdated && now - it.sentAt in 0.0..SKIP_BUILD_WINDOW
                 }
                 ?.position?.toDouble()
                 ?: queue.positionAt(now)
-            val position = (base + seconds).toInt().coerceIn(0, duration - 1)
-            SkipTarget(queue.queueId, itemId, queue.elapsedTimeLastUpdated, position, now)
-        }!!
+            to(from)?.let { SkipTarget(queue.queueId, itemId, queue.elapsedTimeLastUpdated, it.coerceIn(0, duration - 1), now) }
+        } ?: return false
         try {
             queues.seek(queue.queueId, target.position)
         } catch (e: Exception) {
             lastSkip.compareAndSet(target, null)
             throw e
         }
+        return true
     }
 
     suspend fun seek(source: PlaybackSource, position: Int) {

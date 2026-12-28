@@ -5,6 +5,9 @@ import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.image.serverImageUrl
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
+import com.skullpluggery.casaamp.core.library.ownPage
+import com.skullpluggery.casaamp.core.library.podcastPage
+import com.skullpluggery.casaamp.core.model.Chapter
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -15,6 +18,10 @@ import com.skullpluggery.casaamp.core.model.PlayerQueue
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.detailsLine
+import com.skullpluggery.casaamp.core.model.isSpoken
+
+private const val SKIP_SECONDS = 10
+private const val SPOKEN_SKIP_SECONDS = 30
 
 /* The song a radio station says it plays. */
 data class StationSong(val artist: String, val title: String)
@@ -46,20 +53,32 @@ data class NowPlaying(
     val playingItem: MediaItem? = null,
     val playingFrom: PlayingFrom? = null,
     val stationSong: StationSong? = null,
+    /* Of an audiobook or a podcast episode: the one it is in now. */
+    val chapter: Chapter? = null,
 ) {
     val hasTrack: Boolean get() = title.isNotBlank()
     val isRadio: Boolean get() = playingItem?.mediaType == MediaType.RADIO
 
+    /* An audiobook or a podcast episode. */
+    val isSpoken: Boolean get() = playingItem?.mediaType?.isSpoken == true
+
+
     /* A live station never ends and has no order: skipping needs something else in the queue. */
     val canSkip: Boolean get() = hasQueue && !(isRadio && queueItemCount <= 1)
-    val canReorder: Boolean get() = hasQueue && !ordersItself && !isRadio
+    val canReorder: Boolean get() = hasQueue && !ordersItself && !isRadio && !isSpoken
+
+    /* Where the chapter's name leads: the page that lists it with the others. */
+    val chapterPage: MediaItem? get() = playingItem?.takeIf { it.mediaType == MediaType.AUDIOBOOK }?.ownPage
 
     val sourceBeyondTrack: PlayingFrom? get() = playingFrom?.takeUnless { it.namedByTrack }
 
-    val subtitle: String get() = detailsLine(artist, album)
+    val subtitle: String get() = detailsLine(chapter?.name, artist, album)
 
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
 }
+
+/* How far a skip forward or back goes. */
+val NowPlaying?.skipSeconds: Int get() = if (this?.isSpoken == true) SPOKEN_SKIP_SECONDS else SKIP_SECONDS
 
 data class PlayingStream(val details: StreamDetails, val speakerId: String, val leaderId: String, val queueId: String, val item: MediaItem? = null)
 
@@ -74,6 +93,8 @@ internal class PlaybackSource(val player: Player, val leader: Player, queue: Pla
     val title: String = transportQueue?.currentItem?.title ?: leader.currentMedia?.title.orEmpty()
     val state: PlaybackState = transportQueue?.state ?: leader.playbackState
     val isPlaying: Boolean = player.available && state == PlaybackState.PLAYING
+    val isSpoken: Boolean = transportQueue?.currentItem?.mediaItem?.mediaType?.isSpoken == true
+    val chapters: List<Chapter> = transportQueue?.currentItem?.mediaItem?.takeIf { isSpoken }?.chapters.orEmpty()
 }
 
 internal fun sourceOf(player: Player, all: List<Player>, queues: Map<String, PlayerQueue>): PlaybackSource {
@@ -81,7 +102,7 @@ internal fun sourceOf(player: Player, all: List<Player>, queues: Map<String, Pla
     return PlaybackSource(player, leader, leader.activeSource?.let(queues::get) ?: queues[leader.playerId])
 }
 
-internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
+internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String, position: Double = 0.0): NowPlaying {
     val player = source.player
     val queue = source.activeQueue
     val item = source.transportQueue?.currentItem
@@ -95,7 +116,7 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
         repeat = queue?.repeatMode ?: RepeatMode.UNKNOWN,
         queueItemCount = queue?.itemCount ?: 0,
         title = source.title,
-        artist = (if (item != null) item.mediaItem?.artistNames else media?.artist).orEmpty(),
+        artist = (if (item != null) item.mediaItem?.byline else media?.artist).orEmpty(),
         album = (if (item != null) item.mediaItem?.album?.name else media?.album).orEmpty(),
         baseUrl = baseUrl,
         image = item?.art,
@@ -105,12 +126,13 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
         canSeek = item != null && (source.duration ?: 0) > 0,
         hasQueue = item != null,
         trackRef = item?.mediaItem?.takeIf { it.mediaType == MediaType.TRACK }?.let { it.itemId to it.provider },
-        artistPage = item?.mediaItem?.artistPage,
+        artistPage = item?.mediaItem?.let { it.artistPage ?: it.podcastPage },
         albumPage = item?.mediaItem?.albumPage,
         ordersItself = queue?.isDynamic ?: false,
         playingItem = item?.mediaItem?.identity,
         playingFrom = source.transportQueue?.let(::playingFromOf),
         stationSong = media?.takeIf { item?.mediaItem?.mediaType == MediaType.RADIO }?.let(::stationSongOf),
+        chapter = source.chapters.at(position),
     )
 }
 

@@ -71,6 +71,8 @@ private fun bigQueueItems(offset: Int, limit: Int) =
 
 private fun players(vararg json: String) = json.joinToString(",", "[", "]")
 
+private const val CHAPTERS = """[{"position":1,"name":"One","start":0},{"position":2,"name":"Two","start":600},{"position":3,"name":"Three","start":1200}]"""
+
 private const val DEV = "srv/dev"
 private const val GUEST = "srv/guest"
 
@@ -609,6 +611,79 @@ class SelectedSpeakerTest {
         speaker.skip(30)
         assertEquals(30, sentArgs("player_queues/skip").single()["seconds"]!!.jsonPrimitive.int)
         assertTrue(seekPositions().isEmpty())
+    }
+
+    /* It is at `elapsed` when the test begins. */
+    private fun bookQueue(type: String = "audiobook", chapters: String = CHAPTERS, index: Int = 0, elapsed: Int = 300) =
+        """{"queue_id":"living","active":true,"items":2,"current_index":$index,"state":"playing","shuffle_enabled":false,"repeat_mode":"off",
+            "elapsed_time":$elapsed,"elapsed_time_last_updated":$SERVER_TIME,"playback_speed":1.5,
+            "current_item":{"queue_id":"living","queue_item_id":"b-1","name":"The Kettle","duration":3600,
+            "media_item":{"item_id":"4","provider":"library","uri":"library://$type/4","name":"The Kettle","media_type":"$type","authors":["Ada Quill"],
+            "podcast":{"item_id":"9","provider":"library","name":"Kettle Hour","media_type":"podcast"},"metadata":{"chapters":$chapters}}}}"""
+
+    private suspend fun TestScope.listeningTo(queue: String): SelectedSpeaker {
+        queuesJson = "[$queue]"
+        return speaker()
+    }
+
+    @Test fun aBookSkipsThirtySecondsAndKeepsItsOrder() = runTest {
+        val book = listeningTo(bookQueue()).nowPlaying.value!!
+        assertEquals(true to 30, book.isSpoken to book.skipSeconds)
+        assertEquals(false, book.canReorder)
+        assertEquals("One · Ada Quill", book.subtitle)
+        assertEquals("library" to "4", book.chapterPage?.let { it.provider to it.itemId })
+        queuesJson = Fixtures.QUEUES
+        val track = speaker().nowPlaying.value!!
+        assertEquals(false to 10, track.isSpoken to track.skipSeconds)
+        assertNull(track.chapterPage)
+    }
+
+    @Test fun anEpisodeLeadsToItsPodcast() = runTest {
+        val episode = listeningTo(bookQueue(type = "podcast_episode", chapters = "null")).nowPlaying.value!!
+        assertEquals("Kettle Hour" to "9", episode.subtitle to episode.artistPage?.itemId)
+        assertEquals(true, episode.isSpoken)
+        assertNull(episode.chapterPage)
+    }
+
+    @Test fun theChapterFollowsThePositionAtTheSpeedOfTheBook() = runTest {
+        val speaker = listeningTo(bookQueue())
+        assertEquals("One", speaker.nowPlaying.value?.chapter?.name)
+        advanceTimeBy(195_000)
+        assertEquals("One", speaker.nowPlaying.value?.chapter?.name)
+        advanceTimeBy(8_000)
+        assertEquals("Two", speaker.nowPlaying.value?.chapter?.name)
+        event("queue_time_updated", "living", "1300.0")
+        assertEquals("Three", speaker.nowPlaying.value?.chapter?.name)
+    }
+
+    @Test fun nextAndPreviousStepThroughTheChapters() = runTest {
+        val speaker = listeningTo(bookQueue(elapsed = 700))
+        speaker.next()
+        speaker.previous()
+        speaker.previous()
+        speaker.previous()
+        assertEquals(listOf(1_200, 600, 0, 0), seekPositions())
+        assertEquals(List(4) { "player_queues/seek" }, commands())
+    }
+
+    @Test fun pastTheLastChapterNextIsTheNextItem() = runTest {
+        val speaker = listeningTo(bookQueue(elapsed = 1_500))
+        speaker.next()
+        assertEquals(listOf("player_queues/next"), commands())
+    }
+
+    @Test fun beforeTheFirstChapterPreviousIsTheItemBefore() = runTest {
+        val speaker = listeningTo(bookQueue(index = 1, elapsed = 1))
+        speaker.previous()
+        assertEquals(listOf("player_queues/previous"), commands())
+    }
+
+    @Test fun anEpisodeWithoutChaptersStartsAgainFromItsStart() = runTest {
+        val speaker = listeningTo(bookQueue(type = "podcast_episode", chapters = "null", index = 1))
+        speaker.previous()
+        speaker.next()
+        assertEquals(listOf("player_queues/seek", "player_queues/next"), commands())
+        assertEquals(listOf(0), seekPositions())
     }
 
     @Test fun playPauseOnNonQueueSourceUsesPlayerCommand() = runTest {

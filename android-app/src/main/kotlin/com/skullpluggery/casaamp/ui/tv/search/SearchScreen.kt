@@ -272,6 +272,8 @@ private fun SearchField(
 ) {
     val clearable = query.text.isNotEmpty()
     val filterable = source.options.isNotEmpty()
+    /* The words need the room: the microphone gives its place to the way to clear them. */
+    val narrow = LocalWindowLayout.current.compact
     val down = if (downBlocked) FocusRequester.Cancel else FocusRequester.Default
     val button = Modifier.focusProperties { this.down = down }
     Row(
@@ -285,7 +287,7 @@ private fun SearchField(
             state = query,
             focusRequester = fieldFocus,
             placeholder = stringResource(if (voice.listening) R.string.voice_listening else R.string.search_placeholder),
-            leadingIcon = Icons.Rounded.Search,
+            leadingIcon = Icons.Rounded.Search.takeUnless { narrow },
             imeAction = ImeAction.Search,
             onImeAction = onSearchNow,
             doneWithAction = true,
@@ -298,7 +300,7 @@ private fun SearchField(
                     right = if (voice.available || filterable || clearable) FocusRequester.Default else FocusRequester.Cancel
                 },
         )
-        VoiceButton(voice, contentDescription = stringResource(R.string.search_by_voice), fieldFocus = fieldFocus, modifier = button)
+        if (!narrow || !clearable || voice.listening) VoiceButton(voice, contentDescription = stringResource(R.string.search_by_voice), fieldFocus = fieldFocus, modifier = button)
         if (filterable) SourceButton(source = source, onChoose = onSource, size = FieldButtonSize, iconSize = FieldButtonIconSize, modifier = button)
         if (clearable) {
             CasaIconButton(

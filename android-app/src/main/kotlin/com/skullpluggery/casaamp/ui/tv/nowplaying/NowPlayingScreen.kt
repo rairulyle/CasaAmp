@@ -225,7 +225,8 @@ fun NowPlayingScreen(
     var menuOpen by remember { mutableStateOf(false) }
     val lyricsShow = track != null && lyrics.on && lyrics.present
     /* By touch the side buttons make way only for lyrics that move on; the bar and the transport always stay at hand. */
-    val stays = pointer && !(lyricsShow && track?.isPlaying == true)
+    val lyricsApart = pointer && column && layout.columnHoldsLyrics
+    val stays = pointer && (lyricsApart || !(lyricsShow && track?.isPlaying == true))
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
     LaunchedEffect(panelOpen, menuOpen, stays, scrub.held) { controls.hold(panelOpen || menuOpen || stays || scrub.held) }
     /* A change of look while the controls show replaces the focused control with the other arrangement's, and the queue
@@ -249,7 +250,7 @@ fun NowPlayingScreen(
         modifier = Modifier
             .fillMaxSize()
             .onTouched { if (controls.visible) controls.poke() }
-            .pointerInput(controls, lyricsShow) { detectTapGestures { if (controls.visible && lyricsShow) controls.hide() else controls.poke() } }
+            .pointerInput(controls, lyricsShow, lyricsApart) { detectTapGestures { if (controls.visible && lyricsShow && !lyricsApart) controls.hide() else controls.poke() } }
             .onPreviewKeyEvent { event ->
                 when {
                     event.key == Key.Back -> false
@@ -320,7 +321,7 @@ fun NowPlayingScreen(
         if (track != null) {
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus, firstControlFocus, screenFocus)) }
-            val view = TrackView(track, qualityLine, position, actions, controls.visible || pointer, firstControlFocus, speakerFocus, sideFocus, message, sideButtons, pane, controlsShown, barFocus, scrub)
+            val view = TrackView(track, qualityLine, position, actions, controls.visible || pointer, firstControlFocus, speakerFocus, sideFocus, message, sideButtons, pane, lyricsApart, controlsShown, barFocus, scrub)
             if (column) view.ColumnLayout(look) else view.CoverLayout()
         }
         if (track == null || !column) {
@@ -353,6 +354,7 @@ private class TrackView(
     val message: PlaybackMessage?,
     val sideButtons: @Composable (Modifier) -> Unit,
     val pane: Lyrics?,
+    val lyricsApart: Boolean,
     val controlsShown: State<Boolean>,
     val barFocus: FocusRequester,
     val scrub: Scrub,
@@ -494,7 +496,8 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook) {
             Title(short = layout.columnShort)
             Quality(below = speakerFocus)
             Box(modifier = (if (scrolls) Modifier.height(layout.columnMiddle) else Modifier.weight(1f)).fillMaxWidth()) {
-                if (pane != null) Lyrics(pane, LyricsArrangement.UnderControls, Modifier.fillMaxSize().padding(top = CasaSpace.medium).graphicsLayer { alpha = if (message == null) 1f else 0f })
+                val (arrangement, below) = if (lyricsApart) LyricsArrangement.AboveControls to layout.columnButtons else LyricsArrangement.UnderControls to 0.dp
+                if (pane != null) Lyrics(pane, arrangement, Modifier.fillMaxSize().padding(top = CasaSpace.medium, bottom = below).graphicsLayer { alpha = if (message == null) 1f else 0f })
                 Message(modifier = Modifier.align(Alignment.TopStart).padding(vertical = CasaSpace.medium))
                 sideButtons(
                     Modifier

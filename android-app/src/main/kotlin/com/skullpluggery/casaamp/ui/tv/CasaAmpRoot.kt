@@ -67,6 +67,7 @@ import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.core.statistics.offersStatistics
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
@@ -468,7 +469,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
             FocusedHeroImage(target = if (heroOnTop) heroTarget else heroShown, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
             SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, reconnecting, panelOpen = panel != null, openPanel = openPanel, openTag = openTag, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
-            if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), subpage = top !in sections, playback, audio, frame, reconnecting, panelOpen = panel != null, onPress)
+            if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), subpage = top !in sections, playback, audio, frame, state.offersStatistics, reconnecting, panelOpen = panel != null, onPress)
             ReconnectPill(visible = reconnecting, certificateWanted = (state as? SessionState.Connecting)?.certificateWanted == true, modifier = Modifier.align(Alignment.TopCenter))
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
@@ -502,6 +503,7 @@ private fun BarArea(
     playback: PlaybackViewModel,
     audio: AudioPathViewModel,
     frame: FrameState,
+    offersStats: Boolean,
     reconnecting: Boolean,
     panelOpen: Boolean,
     onPress: (BarItem) -> Unit,
@@ -533,6 +535,7 @@ private fun BarArea(
                     speaker = speaker,
                     noSpeaker = noSpeaker,
                     account = account,
+                    offersStats = offersStats,
                     frame = frame,
                     onPress = onPress,
                     onPlayPause = playPause,
@@ -542,7 +545,7 @@ private fun BarArea(
         if (layout.sectionsBelow) {
             Box(modifier = Modifier.align(Alignment.BottomStart).onSizeChanged { frame.bottomBarHeight = with(density) { it.height.toDp() } + BarGap }) {
                 DisposableEffect(frame) { onDispose { frame.bottomBarHeight = 0.dp } }
-                BottomBar(section, track, tier = line?.tier, silentHere = silentHere, frame = frame, onPress = onPress, onPlayPause = playPause)
+                BottomBar(section, track, tier = line?.tier, silentHere = silentHere, offersStats = offersStats, frame = frame, onPress = onPress, onPlayPause = playPause)
             }
         }
         val chipBottom = if (layout.sectionsBelow) frame.bottomBarHeight else layout.edges.bottom

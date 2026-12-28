@@ -239,7 +239,7 @@ private val albumsWithoutArt = setOf("8", "27", "52")
 private const val ALBUM_WITH_FORMATS_ON_TRACKS = "59"
 private const val ALBUM_WITHOUT_FORMATS = "60"
 private const val ARTIST_WITHOUT_ART = "18"
-private val trackCovers = mapOf("5" to Cover.WHITE, "6" to Cover.BLACK, "7" to Cover.RINGS, "8" to Cover.GRID)
+private val trackCovers = mapOf("5" to Cover.WHITE, "6" to Cover.BLACK, "7" to Cover.RINGS, "8" to Cover.GRID, SHOWCASE_TRACK_ID to Cover.HARBOUR)
 private const val TWO_DISC_ALBUM = "33"
 private val podcast = Podcast("1", "The Kettle Hour Podcast")
 internal const val ENDLESS_MIX = "radio_playlist://playlist/"
@@ -756,7 +756,7 @@ class DevLibrary(big: Boolean = false) {
                 val firstDiscSize = if (album.itemId == TWO_DISC_ALBUM) count / 2 else count
                 val disc = if (number > firstDiscSize) 2 else 1
                 val trackNumber = if (disc == 2) number - firstDiscSize else number
-                val duration = random.nextInt(25, 41).let { if (id == LONG_TRACK_ID) LONG_TRACK_SECONDS else it }
+                val duration = random.nextInt(25, 41).let { songLengths[id] ?: it }
                 val art = album.art?.let { Art(if (album.inLibrary) "tracks/$id.png" else "${album.provider.removeSuffix("--dev")}/tracks/$id.png") }
                 Track(id, title, artist, album, disc, trackNumber, duration, art)
                     .also(album.tracks::add)

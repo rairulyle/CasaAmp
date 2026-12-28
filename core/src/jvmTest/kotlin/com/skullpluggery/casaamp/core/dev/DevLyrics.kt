@@ -4,6 +4,9 @@ internal class LyricsText(val plain: String?, val lrc: String?)
 
 internal const val LONG_TRACK_ID = "16"
 internal const val LONG_TRACK_SECONDS = 240
+internal const val SHOWCASE_TRACK_ID = "24"
+internal const val SHOWCASE_TRACK_SECONDS = 218
+internal val songLengths = mapOf(LONG_TRACK_ID to LONG_TRACK_SECONDS, SHOWCASE_TRACK_ID to SHOWCASE_TRACK_SECONDS)
 
 /* Every line below is invented for the dev server; none comes from a real song. */
 private val metadataTagged = """
@@ -39,6 +42,28 @@ private val shortForms = """
     [0:05:50]ring them down the hill
     [00:09:25]all the way to Marrowby
     [0:13]and back again until
+""".trimIndent()
+
+private val showcase = """
+    [00:12.00]Morning comes in on the harbour wall
+    [00:17.00]salt on the rail and a gull on the call
+    [00:22.00]You left your coat on the garden gate
+    [00:27.00]I kept the kettle on, I kept it late
+    [00:33.00]
+    [00:36.00]Oh, hollow gardens, hold the light
+    [00:41.00]the boats are coming home tonight
+    [00:46.00]Hang every window with a flame
+    [00:51.00]and let the harbour learn your name
+    [00:57.00]
+    [01:06.00]Evening folds up like a paper sail
+    [01:11.00]I read the tide as if it were mail
+    [01:16.00]Half of the letters are only rain
+    [01:21.00]I read them over and over again
+    [01:27.00]
+    [01:30.00]Oh, hollow gardens, hold the light
+    [01:35.00]the boats are coming home tonight
+    [01:40.00]Hang every window with a flame
+    [01:45.00]and let the harbour learn your name
 """.trimIndent()
 
 private val openings = listOf("Down by the", "Up past the", "Over the", "Under the", "Round the back of the", "Halfway to the")
@@ -80,6 +105,7 @@ internal val storedLyrics: Map<String, LyricsText> = mapOf(
     ),
     "8" to LyricsText(null, shortForms),
     LONG_TRACK_ID to LyricsText(null, longLrc),
+    SHOWCASE_TRACK_ID to LyricsText(null, showcase),
 )
 
 /* What only `metadata/get_track_lyrics` finds, as an online lookup would. */

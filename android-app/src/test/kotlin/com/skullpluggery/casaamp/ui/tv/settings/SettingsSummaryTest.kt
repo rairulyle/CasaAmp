@@ -81,6 +81,13 @@ class SettingsSummaryTest {
     }
 
     @Test
+    fun theCertificateRowShowsOnlyWhereThereIsOneOrTheServerWantsOne() {
+        assertEquals(false, Setting.ClientCertificate.isShown(values))
+        assertEquals(true, Setting.ClientCertificate.isShown(values.copy(clientCertificate = "listener")))
+        assertEquals(true, Setting.ClientCertificate.isShown(values.copy(certificateWanted = true)))
+    }
+
+    @Test
     fun accountNamesThePersonAndTheServer() {
         assertEquals("Quiet Listener · Living Room Server", SettingsCategory.Account.says(values))
         assertEquals("listener · Living Room Server", SettingsCategory.Account.says(values.copy(displayName = null)))

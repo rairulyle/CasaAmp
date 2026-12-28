@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.SwitchAccount
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.StreamFormat
@@ -53,6 +54,7 @@ enum class Setting(@StringRes val label: Int, val icon: ImageVector) {
     AutoSignIn(R.string.settings_auto_sign_in, Icons.Rounded.Key),
     Server(R.string.settings_server, Icons.Rounded.Dns),
     ServerAddress(R.string.settings_server_address, Icons.Rounded.Link),
+    ClientCertificate(R.string.settings_client_certificate, Icons.Rounded.VerifiedUser),
     RemoveAccount(R.string.settings_remove_account, Icons.Rounded.PersonRemove),
     SignOut(R.string.settings_sign_out, Icons.AutoMirrored.Rounded.Logout),
     Version(R.string.settings_version, Icons.Rounded.Numbers),
@@ -103,7 +105,7 @@ enum class SettingsCategory(
         R.string.settings_category_account,
         Icons.Rounded.Person,
         SettingGroup(R.string.settings_group_profile, Setting.SignedInAs, Setting.SwitchAccount, Setting.AutoSignIn),
-        SettingGroup(R.string.settings_group_server, Setting.Server, Setting.ServerAddress),
+        SettingGroup(R.string.settings_group_server, Setting.Server, Setting.ServerAddress, Setting.ClientCertificate),
         SettingGroup(null, Setting.RemoveAccount, Setting.SignOut),
     ),
     About(
@@ -121,6 +123,7 @@ enum class SettingsCategory(
 fun Setting.isShown(values: SettingsValues): Boolean = when (this) {
     Setting.SpeakerName, Setting.SpeakerDelay, Setting.StreamFormat -> values.useAsSpeaker
     Setting.MatchOutput -> values.useAsSpeaker && values.streamFormat != StreamFormat.SMALLER
+    Setting.ClientCertificate -> values.clientCertificate != null || values.certificateWanted
     Setting.RemoveAccount -> values.accounts.removable.isNotEmpty()
     else -> true
 }

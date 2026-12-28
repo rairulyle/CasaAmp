@@ -16,6 +16,7 @@ import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.ChangeAddressResult
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
@@ -45,6 +46,8 @@ class SettingsViewModel(
     serverSource: ServerSource,
     confirmServer: suspend (DiscoveredServer) -> Boolean,
 ) : ViewModel() {
+    private val certificateRefusal = AddressCheck.Failed(ChangeAddressError.CLIENT_CERTIFICATE)
+
     sealed interface AddressCheck {
         data object Idle : AddressCheck
         data object Checking : AddressCheck
@@ -57,6 +60,10 @@ class SettingsViewModel(
         .map { accounts -> accounts.firstOrNull { it.active }?.displayName }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    val clientCertificate: StateFlow<String?> = session.accounts
+        .map { accounts -> accounts.firstOrNull { it.active }?.clientCertificate }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     private val _signingOut = MutableStateFlow(false)
     val signingOut: StateFlow<Boolean> = _signingOut.asStateFlow()
 
@@ -65,6 +72,11 @@ class SettingsViewModel(
 
     /* A confirmation is for one address, never for another one typed or picked since the question. */
     private var askedAbout: ServerAddress? = null
+
+    /** The server in use, or the address last asked for, refuses the connection for want of a certificate it accepts. */
+    val certificateWanted: StateFlow<Boolean> = combine(session.state, _addressCheck) { state, check ->
+        check == certificateRefusal || (state is SessionState.Connecting && state.certificateWanted)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val picker = ServerPickerState(serverSource, confirmServer, viewModelScope)
 
@@ -174,6 +186,23 @@ class SettingsViewModel(
     }
 
     fun forgetAddressFailure() = _addressCheck.update { if (it is AddressCheck.Failed) AddressCheck.Idle else it }
+
+    /** The address a certificate would be chosen for now. */
+    val certificateFor: String get() = refusedAddress?.baseUrl ?: session.state.value.baseUrl
+
+    private val refusedAddress get() = askedAbout?.takeIf { _addressCheck.value == certificateRefusal }
+
+    fun certificateChosen(alias: String) {
+        viewModelScope.launch {
+            val refused = refusedAddress ?: return@launch session.changeCertificate(alias)
+            session.chooseCertificate(refused.baseUrl, alias)
+            changeAddress(refused.baseUrl)
+        }
+    }
+
+    fun removeCertificate() {
+        viewModelScope.launch { session.changeCertificate(null) }
+    }
 
     private val SessionState.serverId: String?
         get() = when (this) {

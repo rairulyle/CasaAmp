@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -98,6 +99,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.accounts.host
+import com.skullpluggery.casaamp.ui.tv.connect.certificateMessage
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.barEntry
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
@@ -137,6 +139,8 @@ data class SettingsValues(
     val appVersion: String,
     val speakerNameFixed: Boolean = false,
     @StringRes val renameFailure: Int? = null,
+    val clientCertificate: String? = null,
+    val certificateWanted: Boolean = false,
 )
 
 class SettingsActions(
@@ -162,6 +166,8 @@ class SettingsActions(
     val setAutoSignIn: (Boolean) -> Unit,
     val openLicences: () -> Unit,
     val openDiagnostics: () -> Unit,
+    val removeCertificate: () -> Unit,
+    val chooseCertificate: (() -> Unit)?,
 )
 
 internal val SessionState.server: ServerInfo?
@@ -179,10 +185,10 @@ internal val SessionState.username: String
     }
 
 @StringRes
-internal fun reasonFor(error: ChangeAddressError): Int? = when (error) {
+internal fun reasonFor(error: ChangeAddressError, canChooseCertificate: Boolean = true): Int? = when (error) {
     ChangeAddressError.INVALID_ADDRESS -> R.string.error_invalid_address
     ChangeAddressError.UNREACHABLE -> R.string.error_unreachable
-    ChangeAddressError.CLIENT_CERTIFICATE -> R.string.error_client_certificate
+    ChangeAddressError.CLIENT_CERTIFICATE -> certificateMessage(canChooseCertificate)
     ChangeAddressError.SERVER_TOO_OLD -> R.string.error_server_too_old
     ChangeAddressError.NOT_ENCRYPTED -> R.string.settings_address_confirm_unencrypted
     ChangeAddressError.DIFFERENT_SERVER -> R.string.settings_address_different_server
@@ -328,13 +334,20 @@ private fun CategoryRow(category: SettingsCategory, summary: String, selected: B
     }
 }
 
+/* Where the focus goes from a row that leaves because of what was done on it. */
+private val Setting.focusedOnceGone: Setting?
+    get() = when (this) {
+        Setting.RemoveAccount -> Setting.SignOut
+        Setting.ClientCertificate -> Setting.ServerAddress
+        else -> null
+    }
+
 @Composable
 private fun CategoryRows(category: SettingsCategory, values: SettingsValues, actions: SettingsActions, place: SettingsPlace, focus: FocusRequester) {
     val lastRowFocus = remember { FocusRequester() }
-    val canRemove = Setting.RemoveAccount.isShown(values)
-    LaunchedEffect(canRemove) {
-        if (canRemove || place.lastRow(category) != Setting.RemoveAccount) return@LaunchedEffect
-        place.focused(Setting.SignOut)
+    LaunchedEffect(Setting.RemoveAccount.isShown(values), Setting.ClientCertificate.isShown(values)) {
+        val next = place.lastRow(category).takeUnless { it.isShown(values) }?.focusedOnceGone ?: return@LaunchedEffect
+        place.focused(next)
         withFrameNanos {}
         lastRowFocus.tryRequestFocus()
     }
@@ -419,6 +432,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.Server ->
             shown(values.session.server?.let { detailsLine(it.name, it.serverVersion) } ?: stringResource(R.string.speakers_connecting))
         Setting.ServerAddress -> ServerAddressRow(values, actions, modifier)
+        Setting.ClientCertificate -> ClientCertificateRow(values, actions, modifier)
         Setting.RemoveAccount -> RemoveAccountRow(values.accounts, onRemove = actions.removeAccount, modifier = modifier)
         Setting.SignOut -> SignOutRow(signingOut = values.signingOut, onSignOut = actions.signOut, modifier = modifier)
         Setting.Version -> shown(values.appVersion)
@@ -506,7 +520,7 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
         note = when (check) {
             AddressCheck.Idle -> null
             AddressCheck.Checking -> RowNote(stringResource(R.string.settings_address_checking))
-            is AddressCheck.Failed -> reasonFor(check.error)
+            is AddressCheck.Failed -> reasonFor(check.error, canChooseCertificate = actions.chooseCertificate != null)
                 ?.takeIf { !unencrypted || confirming.asking }
                 ?.let { RowNote(stringResource(it), isError = true) }
         },
@@ -536,6 +550,42 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
         },
         modifier = modifier,
     )
+}
+
+/* With no certificate yet, and a chooser to get one from, the row itself asks for it. */
+@Composable
+private fun ClientCertificateRow(values: SettingsValues, actions: SettingsActions, modifier: Modifier) {
+    val icon = Setting.ClientCertificate.icon
+    val label = stringResource(Setting.ClientCertificate.label)
+    val refusal = RowNote(stringResource(certificateMessage(canChoose = actions.chooseCertificate != null)), isError = true)
+        .takeIf { values.certificateWanted }
+    if (values.clientCertificate == null) {
+        SettingRow(icon = icon, label = label, note = refusal, onClick = actions.chooseCertificate ?: {}, modifier = modifier)
+        return
+    }
+    val firstFocus = remember { FocusRequester() }
+    SettingChoices(icon, label, firstFocus, modifier, detail = values.clientCertificate, note = refusal) { close ->
+        actions.chooseCertificate?.let { choose ->
+            SettingRow(
+                icon = Icons.Rounded.VerifiedUser,
+                label = stringResource(R.string.settings_client_certificate_change),
+                onClick = {
+                    close()
+                    choose()
+                },
+                modifier = Modifier.focusRequester(firstFocus),
+            )
+        }
+        SettingRow(
+            icon = Icons.Rounded.Remove,
+            label = stringResource(R.string.settings_client_certificate_remove),
+            onClick = {
+                close()
+                actions.removeCertificate()
+            },
+            modifier = if (actions.chooseCertificate == null) Modifier.focusRequester(firstFocus) else Modifier,
+        )
+    }
 }
 
 /* The account in use is not among them: Sign out removes that one. */
@@ -654,6 +704,8 @@ private val previewActions = SettingsActions(
     setAutoSignIn = {},
     openLicences = {},
     openDiagnostics = {},
+    removeCertificate = {},
+    chooseCertificate = {},
 )
 
 @Composable
@@ -719,3 +771,8 @@ private fun SettingsAddressRefusedPreview() =
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SettingsSigningOutPreview() = SettingsPreview(SettingsCategory.Account, previewValues.copy(signingOut = true))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun SettingsClientCertificatePreview() =
+    SettingsPreview(SettingsCategory.Account, previewValues.copy(clientCertificate = "listener", certificateWanted = true))

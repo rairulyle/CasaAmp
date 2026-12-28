@@ -103,7 +103,7 @@ class FocusedItemTest {
 
     @Test fun aQualityFoundLateJoinsTheHeroAndChangesNothingElse() = runTest {
         val found = CompletableDeferred<QualityLine?>()
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, albumQuality = { found.await() })
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, betterQuality = { found.await() })
         hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
         settle()
         val before = hero.shownAfterReady()!!
@@ -117,7 +117,7 @@ class FocusedItemTest {
     @Test fun theListedQualityShowsUntilABetterOneIsFound() = runTest {
         val found = CompletableDeferred<QualityLine?>()
         val listed = line.copy(source = null)
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { listed }, albumQuality = { found.await() })
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { listed }, betterQuality = { found.await() })
         hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
         settle()
         val before = hero.shownAfterReady()!!
@@ -129,7 +129,7 @@ class FocusedItemTest {
 
     @Test fun aQualityFoundBeforeTheColoursDoesNotHoldTheHeroUp() = runTest {
         val found = CompletableDeferred<QualityLine?>()
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, albumQuality = { found.await() })
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, betterQuality = { found.await() })
         hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
         settle()
         hero.ready("Quiet Hours@1024")
@@ -144,7 +144,7 @@ class FocusedItemTest {
 
     @Test fun theQualityIsLookedUpOnlyForTheFocusedCardOfAHeroScreen() = runTest {
         val looked = mutableListOf<String>()
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, albumQuality = {
+        val hero = FocusedItem(backgroundScope, artUrl, { null }, betterQuality = {
             delay(HERO_SETTLE)
             looked += it.name
             line

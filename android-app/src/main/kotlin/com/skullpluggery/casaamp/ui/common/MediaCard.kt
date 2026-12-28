@@ -41,7 +41,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,8 +66,6 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ClickableSurfaceScale
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.core.audio.QualityLine
-import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -172,15 +169,9 @@ private fun CardName(name: String, color: Color, centred: Boolean, focused: Stat
 /* Its room is kept without focus too, so a shelf does not change height. */
 @Composable
 private fun CardQuality(item: MediaItem, focused: State<Boolean>) {
-    val providers = LocalProviderNames.current
-    val albums = LocalAlbumQualities.current
-    val listed = remember(item, providers) { listedQualityOf(item, providers) }
-    val fromTracks by produceState<QualityLine?>(null, albums, item, focused.value) {
-        value = null
-        if (focused.value) value = albums?.of(item)
-    }
+    val quality = qualityUnderFocus(item, focused.value)
     Box(modifier = Modifier.padding(top = CasaSpace.small / 2).height(QualityBadgeHeight)) {
-        if (focused.value) (fromTracks ?: listed)?.let { FittedQualityMark(it, style = CasaType.caption) }
+        if (focused.value) quality?.let { FittedQualityMark(it, style = CasaType.caption) }
     }
 }
 

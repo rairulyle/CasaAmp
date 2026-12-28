@@ -356,24 +356,23 @@ class SelectedSpeaker(
         selectedSource()?.let { toggle(it) }
     }
 
-    suspend fun resume() {
-        val source = selectedSource() ?: return
-        asked(source.player)
-        transport.resume(source)
+    suspend fun playSelected() {
+        selected.value?.let { playSpeaker(it.playerId) }
     }
 
-    suspend fun pause() {
-        selectedSource()?.let { transport.pause(it) }
+    suspend fun pauseSelected() {
+        selected.value?.let { players.pause(it.playerId) }
     }
 
     /** For the button on a speaker's own row, which leaves the selection as it is. */
-    suspend fun playPause(playerId: String) {
+    suspend fun playPauseSpeaker(playerId: String) {
         val source = sourceOf(playerId)?.takeIf { it.player.available } ?: return
-        if (source.isPlaying) return players.pause(playerId)
-        resume(playerId)
+        if (source.isPlaying) players.pause(playerId) else playSpeaker(playerId)
     }
 
-    suspend fun resume(playerId: String) {
+    /* The server goes on with a paused speaker, starts the queue of a stopped one again and leaves one that plays alone,
+       where resuming the queue would start its stream afresh each time. */
+    suspend fun playSpeaker(playerId: String) {
         asked(player(playerId))
         players.play(playerId)
     }

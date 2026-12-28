@@ -49,6 +49,7 @@ import com.skullpluggery.casaamp.signin.DeviceSignInServer
 import com.skullpluggery.casaamp.signin.DeviceSignInTexts
 import com.skullpluggery.casaamp.signin.lanAddress
 import com.skullpluggery.casaamp.playback.GainVolumeControl
+import com.skullpluggery.casaamp.core.tags.TagTaps
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.DefaultNetworkCost
 import com.skullpluggery.casaamp.playback.OutputDetector
@@ -280,6 +281,7 @@ val appModule = module {
             savedState = get(),
         )
     }
+    single { TagTaps(get(), get(), get(), get()) }
     viewModelOf(::PlaybackViewModel)
     viewModelOf(::HeroViewModel)
     viewModelOf(::AccountsViewModel)

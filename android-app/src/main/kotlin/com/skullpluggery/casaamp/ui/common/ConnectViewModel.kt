@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.ServerInfo
@@ -35,6 +36,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private const val TYPED = "typed"
+
 class ConnectViewModel(
     private val session: MaSession,
     serverSource: ServerSource,
@@ -42,6 +45,7 @@ class ConnectViewModel(
     serverInfo: suspend (baseUrl: String) -> ServerInfo?,
     newDeviceSignIn: (CoroutineScope) -> DeviceSignIn,
     private val deviceName: String,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
     private val deviceSignIn = newDeviceSignIn(viewModelScope)
 
@@ -99,8 +103,12 @@ class ConnectViewModel(
        edits by the user and must not hide the error a sign-in may already have reported. */
     private var submitted: List<String>? = null
 
+    private var prefilled = listOf("", "")
+
     init {
         applyPrefill()
+        restoreTyped()
+        viewModelScope.launch { snapshotFlow { addressAndUsername() }.collect(::saveTyped) }
         viewModelScope.launch {
             session.state.drop(1).filter { it is SessionState.SignedOut }.collect { applyPrefill() }
         }
@@ -140,9 +148,25 @@ class ConnectViewModel(
         val prefill = (session.state.value as? SessionState.SignedOut)?.prefill
         val texts = listOf(prefill?.baseUrl.orEmpty(), prefill?.username.orEmpty(), "")
         submitted = texts
-        Snapshot.withMutableSnapshot {
-            listOf(address, username, password).zip(texts).forEach { (field, text) -> field.setTextAndPlaceCursorAtEnd(text) }
-        }
+        prefilled = texts.take(2)
+        fill(texts)
+    }
+
+    /* Restored only over the prefill it was typed over: the screen may come back for another account. */
+    private fun restoreTyped() {
+        val (over, typed) = savedState.get<ArrayList<String>>(TYPED)?.chunked(2) ?: return
+        if (over == prefilled) fill(typed)
+    }
+
+    /* Never the password: saved state is written to disk. */
+    private fun saveTyped(typed: List<String>) {
+        if (typed == prefilled) savedState.remove<ArrayList<String>>(TYPED) else savedState[TYPED] = ArrayList(prefilled + typed)
+    }
+
+    private fun addressAndUsername() = listOf(address, username).map { it.text.toString() }
+
+    private fun fill(texts: List<String>) = Snapshot.withMutableSnapshot {
+        listOf(address, username, password).zip(texts).forEach { (field, text) -> field.setTextAndPlaceCursorAtEnd(text) }
     }
 
     fun signIn() {
@@ -167,6 +191,7 @@ class ConnectViewModel(
         return viewModelScope.launch {
             val error = (signIn() as? SignInResult.Failed)?.error
             val edited = texts() != submitted
+            if (error == null) savedState.remove<ArrayList<String>>(TYPED)
             if (error == null || (error == SignInError.WRONG_CREDENTIALS && !edited)) {
                 password.clearText()
                 submitted = texts()

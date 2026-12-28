@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.library
 
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.ui.common.MediaActions
@@ -38,12 +39,20 @@ class BrowseContentTest {
     @Test
     fun onlyAFolderTheServerCanPlayHasActions() {
         val folder = items(MediaType.FOLDER, 1).single()
-        assertEquals(emptyList(), folderActions(folder.copy(isPlayable = false), actions, play = {}))
+        assertEquals(emptyList(), folderActions(folder.copy(isPlayable = false), EmptyItems(), actions, play = {}))
         val played = mutableListOf<MediaItem>()
-        val offered = folderActions(folder, actions, play = played::add)
+        val offered = folderActions(folder, EmptyItems(), actions, play = played::add)
         assertEquals(listOf(R.string.action_play, R.string.action_play_next, R.string.action_add_to_queue, R.string.action_shuffle), offered.map { it.label })
         offered.first().onClick()
         assertEquals(listOf(folder), played)
+    }
+
+    @Test
+    fun aFolderKnownToBeEmptyHasNoActions() {
+        val folder = items(MediaType.FOLDER, 1).single().copy(path = "files://Crate")
+        val empty = EmptyItems(places = setOf("files" to "Crate"))
+        assertEquals(emptyList(), folderActions(folder, empty, actions, play = {}))
+        assertEquals(4, folderActions(folder.copy(path = "files://Shelf"), empty, actions, play = {}).size)
     }
 
     @Test

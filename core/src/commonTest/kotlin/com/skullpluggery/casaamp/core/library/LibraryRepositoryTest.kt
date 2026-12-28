@@ -437,6 +437,29 @@ class LibraryRepositoryTest {
         assertEquals(false, empty(podcast))
     }
 
+    @Test fun aFolderThatWasOpenedAndHeldNothingIsKnownToBeEmpty() = runTest {
+        listOf(FakeMaServer.HELLO_2_10_16, FakeMaServer.HELLO_2_11_1).forEach { hello ->
+            server.helloJson = hello
+            val repository = repository()
+            val crate = "files--x://Shelf/Crate"
+            /* The server gives the folder's own id and its service's domain, which another folder can share. */
+            val folder = MediaItem("Crate", "files", mediaType = MediaType.FOLDER, path = crate)
+            suspend fun empty(item: MediaItem = folder) = repository.emptyItems.first().holds(item)
+            suspend fun open(vararg listed: String) {
+                reply("music/browse", listed.joinToString(",", "[", "]"))
+                repository.folderPages(crate)(0, 96)
+            }
+            assertFalse(empty())
+            open(parent)
+            assertTrue(empty())
+            assertFalse(empty(folder.copy(path = "files--y://Shelf/Crate")))
+            open(parent, """{"item_id":"s","provider":"files--x","name":"Rain","uri":"files--x://sound_effect/s","media_type":"sound_effect"}""")
+            assertFalse(empty())
+            open(folder("library", "root", "root", ".."))
+            assertFalse(empty(), "the provider is gone, which says nothing about the folder")
+        }
+    }
+
     @Test fun onlyWhatMayBeEmptyIsRead() = runTest {
         reply("music/playlists/playlist_tracks", "[]")
         reply("music/playlists/add_playlist_tracks", "{}")

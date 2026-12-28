@@ -1,7 +1,11 @@
 package com.skullpluggery.casaamp.ui.common
 
 import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
@@ -16,6 +20,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -23,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.KeyEventType
@@ -32,8 +38,10 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.tv.material3.ClickableSurfaceBorder
 import androidx.tv.material3.ClickableSurfaceColors
@@ -203,6 +211,28 @@ class Confirming(private val now: () -> Long = SystemClock::uptimeMillis) {
 }
 
 private const val DOUBLE_PRESS_MILLIS = 500L
+
+/* How far, as a part of its size, or how fast in a second a finger swipes something away. */
+internal const val DISMISS_FRACTION = 0.3f
+internal val dismissSpeed = 800.dp
+
+/* A whole screen that a finger pulls down to leave, as Back does. */
+@Composable
+fun Modifier.pulledDown(onAway: () -> Unit): Modifier {
+    val layout = LocalWindowLayout.current
+    if (layout.television) return this
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val pulled = remember { Animatable(0f) }
+    return graphicsLayer { translationY = pulled.value }.draggable(
+        orientation = Orientation.Vertical,
+        state = rememberDraggableState { by -> scope.launch { pulled.snapTo((pulled.value + by).coerceAtLeast(0f)) } },
+        onDragStopped = { speed ->
+            val away = with(density) { pulled.value > layout.height.toPx() * DISMISS_FRACTION || (pulled.value > 0f && speed > dismissSpeed.toPx()) }
+            if (away) onAway() else pulled.animateTo(0f)
+        },
+    )
+}
 
 /* The question goes by itself after `window`. By default only a pointer needs that: with keys, moving on takes it back. */
 @Composable

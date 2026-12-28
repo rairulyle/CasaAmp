@@ -80,10 +80,10 @@ import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
-import com.skullpluggery.casaamp.core.lyrics.LyricLine
-import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.library.PlayingLike
 import com.skullpluggery.casaamp.core.library.canBeLiked
+import com.skullpluggery.casaamp.core.lyrics.LyricLine
+import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
@@ -107,19 +107,20 @@ import com.skullpluggery.casaamp.ui.common.FittedText
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
-import com.skullpluggery.casaamp.ui.common.TrackTitleFitsOneLine
-import com.skullpluggery.casaamp.ui.common.byTouch
-import com.skullpluggery.casaamp.ui.common.onTouched
-import com.skullpluggery.casaamp.ui.common.showsPointerControls
-import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.PlayingFromLine
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
 import com.skullpluggery.casaamp.ui.common.TrackTitleFits
+import com.skullpluggery.casaamp.ui.common.TrackTitleFitsOneLine
+import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.formatTime
+import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.previewPlaylists
+import com.skullpluggery.casaamp.ui.common.pulledDown
 import com.skullpluggery.casaamp.ui.common.sharedWidths
+import com.skullpluggery.casaamp.ui.common.showsPointerControls
+import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
@@ -249,6 +250,7 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .pulledDown(onBack)
             .onTouched { if (controls.visible) controls.poke() }
             .pointerInput(controls, lyricsShow, lyricsApart) { detectTapGestures { if (controls.visible && lyricsShow && !lyricsApart) controls.hide() else controls.poke() } }
             .onPreviewKeyEvent { event ->

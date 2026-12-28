@@ -68,10 +68,12 @@ import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.ThemedSurface
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
+import com.skullpluggery.casaamp.ui.common.DISMISS_FRACTION
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.TouchTarget
+import com.skullpluggery.casaamp.ui.common.dismissSpeed
 import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
 import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -85,8 +87,6 @@ internal val fadeLength = 32.dp
 private val closeIconSize = 24.dp
 
 /* How far, as a part of its width, or how fast a panel is swiped away. */
-private const val DISMISS_FRACTION = 0.3f
-private val dismissSpeed = 800.dp
 
 /* Lines up a panel's own text with what its rows hold: the list's room for their focus and their own padding. */
 val PanelIndent = CasaSpace.small * 2

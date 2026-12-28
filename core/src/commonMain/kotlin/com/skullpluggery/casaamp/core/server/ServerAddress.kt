@@ -2,8 +2,12 @@ package com.skullpluggery.casaamp.core.server
 
 @ConsistentCopyVisibility
 data class ServerAddress private constructor(val baseUrl: String) {
+    val isSecure: Boolean get() = baseUrl.startsWith("https://")
     val wsUrl: String get() = socketUrl("/ws")
     val sendspinUrl: String get() = socketUrl("/sendspin")
+
+    /* A server's id is public: without encryption any host on the network can repeat it and be handed the token. */
+    fun mayMoveTo(other: ServerAddress): Boolean = other.isSecure || !isSecure
 
     private fun socketUrl(path: String) = "ws" + baseUrl.removePrefix("http") + path
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -31,6 +32,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -50,7 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val textMaxWidth = 960.dp
+internal val readingMaxWidth = 960.dp
 private val actionMaxWidth = 560.dp
 private const val SCROLL_STEP_FRACTION = 0.6f
 
@@ -95,10 +97,24 @@ private fun rememberParagraphs(@RawRes text: Int): List<String> {
     return paragraphs
 }
 
+@Composable
+fun TextPage(title: String, paragraphs: List<String>, action: (@Composable (Modifier) -> Unit)? = null) {
+    ReadingPage(title, spacing = CasaSpace.medium, action = action) {
+        items(paragraphs) { paragraph ->
+            Text(
+                text = paragraph,
+                style = CasaType.body,
+                color = CasaTheme.colors.textSecondary,
+                modifier = Modifier.widthIn(max = readingMaxWidth),
+            )
+        }
+    }
+}
+
 /* Text has nothing to focus, so the list itself takes focus and Up and Down scroll it by most of a screen.
    Up at the top is left to the frame: to the action above the list, or to the top bar. */
 @Composable
-fun TextPage(title: String, paragraphs: List<String>, action: (@Composable (Modifier) -> Unit)? = null) {
+internal fun ReadingPage(title: String, spacing: Dp, action: (@Composable (Modifier) -> Unit)? = null, content: LazyListScope.() -> Unit) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val motion = LocalEffects.current.motion
@@ -131,17 +147,9 @@ fun TextPage(title: String, paragraphs: List<String>, action: (@Composable (Modi
                 }
                 .focusable(),
             contentPadding = PaddingValues(bottom = LocalWindowLayout.current.edges.bottom),
-            verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
-        ) {
-            items(paragraphs) { paragraph ->
-                Text(
-                    text = paragraph,
-                    style = CasaType.body,
-                    color = CasaTheme.colors.textSecondary,
-                    modifier = Modifier.widthIn(max = textMaxWidth),
-                )
-            }
-        }
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            content = content,
+        )
     }
 }
 

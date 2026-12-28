@@ -1,0 +1,8 @@
+body:
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup
+      description: The device, the speakers, a photo of it running. Leave your server's address out of screenshots.
+    validations:
+      required: true

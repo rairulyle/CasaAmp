@@ -1,0 +1,24 @@
+name: Feature request
+description: Something CasaAmp should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: The situation, not the solution. For example "I want to keep listening to an artist after the album ends".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where you use CasaAmp
+      multiple: true
+      options:
+        - Android TV or Google TV
+        - Android phone
+        - Android tablet or foldable

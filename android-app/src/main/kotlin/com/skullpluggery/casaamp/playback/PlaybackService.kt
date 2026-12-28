@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.playback
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -144,6 +145,7 @@ class PlaybackService : MediaSessionService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) foregroundServiceType != NOT_IN_FOREGROUND else requested
 
     /* Android keeps the processor awake for audio that is heard, not while this device is silent in its group. */
+    @SuppressLint("WakelockTimeout") // Music can stream for hours: the end of the stream releases the lock, and so does the service.
     private fun keepAwake(hold: Boolean) {
         holdWifi(hold)
         when {

@@ -547,6 +547,9 @@ class DevServer(
                 } else {
                     if (!connection.user!!.mayRun(command, is210)) throw DevError(22, "This command requires another scope")
                     val user = connection.user!!
+                    if (!user.mayReach(command, args.optionalText("queue_id") ?: args.optionalText("player_id"))) {
+                        throw DevError(22, "${user.username} does not have access to this player")
+                    }
                     val answer = statisticsCommands[command]?.invoke(user, args)
                         ?: userCommands[command]?.let { return likes.shown(it(user, args), user) }
                         ?: user.visible(command, commands.getValue(command)(args))

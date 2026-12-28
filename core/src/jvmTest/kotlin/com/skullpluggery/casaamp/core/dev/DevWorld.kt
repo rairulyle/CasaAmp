@@ -27,8 +27,17 @@ internal enum class State(val wire: String) { IDLE("idle"), PAUSED("paused"), PL
 private const val RUNNING_LOW = 5
 private const val AUTOPLAY_BATCH = 5
 
+/* The real server stops a queue that stays paused this long, and the position is kept. */
+private const val PAUSE_SECONDS = 30
+
+/* From here on in a track, Previous starts it again. */
+private const val RESTART_SECONDS = 5
+
 internal class Item(val queueItemId: String, val media: Playable, var addedByAutoplay: Boolean = false) {
     var speed = 1.0
+
+    /* Its place when nothing is shuffled, as the real server counts it. */
+    var sortIndex = 0
 
     /* The queue's crossfade when this item started, which it keeps. */
     var crossfades = true
@@ -63,6 +72,12 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
     var state = State.IDLE
     var elapsed = 0.0
     var lastUpdated = 0.0
+
+    /* When a listener paused it, for the server to stop it a while after. */
+    var pausedAt: Double? = null
+
+    /* Played to its end, where it stays on its last item until something is played. */
+    var ended = false
     var shuffle = false
     var repeat = "off"
     var dynamic = false
@@ -81,7 +96,14 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
 
     fun endsAt(duration: Int) = lastUpdated + (duration - elapsed) / speed
 
+    /* Everything from here on, the new items first, counts on from its own place, so a later end of shuffle knows the order. */
+    fun insert(index: Int, listed: List<Item>, played: List<Item> = listed) {
+        (listed + items.drop(index)).forEachIndexed { i, item -> item.sortIndex += index + i }
+        items.addAll(index, played)
+    }
+
     fun begin(index: Int, position: Double = 0.0) {
+        ended = false
         currentIndex = index
         elapsed = position
         current?.crossfades = crossfade
@@ -118,14 +140,14 @@ class DevWorld(
     init {
         val started = now()
         queues.getValue(LIVING_ROOM).apply {
-            items += library.tracks.take(14).map(::newItem)
+            insert(0, library.tracks.take(14).map(::newItem))
             sources += library.tracks.first().album
             currentIndex = 3
             state = State.PLAYING
             lastUpdated = started
         }
         queues.getValue(BEDROOM).apply {
-            items += library.tracks.subList(14, 20).map(::newItem)
+            insert(0, library.tracks.subList(14, 20).map(::newItem))
             currentIndex = 1
             state = State.PAUSED
             elapsed = 12.0
@@ -137,7 +159,7 @@ class DevWorld(
         }
         if (bigQueue) {
             queues.getValue(KITCHEN).apply {
-                items += library.bigPlaylist.tracks.take(1_200).map(::newItem)
+                insert(0, library.bigPlaylist.tracks.take(1_200).map(::newItem))
                 currentIndex = 640
                 lastUpdated = started
             }
@@ -168,41 +190,54 @@ class DevWorld(
             queue.shuffle = shuffles
             if (queue.dynamic) queue.repeat = "off"
         }
-        val playables = when {
-            !startsNow || !shuffles -> listed
-            startItem == null -> listed.shuffled(Random(listed.size))
-            else -> listed.take(1) + listed.drop(1).shuffled(Random(listed.size))
+        val items = listed.map { newItem(library.asPlayed(it)) }
+        val played = when {
+            !startsNow || !shuffles -> items
+            startItem == null -> items.shuffled(Random(items.size))
+            else -> items.take(1) + items.drop(1).shuffled(Random(items.size))
+        }
+        val wentOnFromEnd = queue.ended && option == "add"
+        if (queue.ended && option != "add") {
+            queue.items.clear()
+            queue.currentIndex = null
+            queue.ended = false
         }
         if (option != "add" && option != "next") queue.sources.clear()
         queue.sources += uris.mapNotNull(library::sourceOf).filter { added -> queue.sources.none { it.uri == added.uri } }
-        val items = playables.map { newItem(library.asPlayed(it)) }
         val afterCurrent = (queue.currentIndex ?: -1) + 1
         when (option ?: "play") {
             "play" -> {
-                queue.items.addAll(afterCurrent, items)
+                queue.insert(afterCurrent, items, played)
                 loadAndStart(queue, afterCurrent)
             }
             "replace" -> {
                 queue.items.clear()
-                queue.items += items
+                queue.insert(0, items, played)
                 loadAndStart(queue, 0)
             }
             "next" -> {
-                queue.items.addAll(afterCurrent, items)
-                queueItemsUpdated(queue)
+                queue.insert(afterCurrent, items)
+                staged(queue)
             }
             "replace_next" -> {
                 queue.items.subList(afterCurrent, queue.items.size).clear()
-                queue.items += items
-                queueItemsUpdated(queue)
+                queue.insert(afterCurrent, items)
+                staged(queue)
             }
             "add" -> {
                 val autoplayed = queue.items.withIndex().firstOrNull { (i, item) -> i >= afterCurrent && item.addedByAutoplay }?.index
-                queue.items.addAll(autoplayed ?: queue.items.size, items)
-                queueItemsUpdated(queue)
+                queue.insert(autoplayed ?: queue.items.size, items)
+                if (wentOnFromEnd) queue.begin(afterCurrent)
+                staged(queue)
             }
             else -> throw DevError(3, "Invalid option: $option")
         }
+    }
+
+    /* Music that waits in a queue that had none makes its first item the current one. */
+    private fun staged(queue: Queue) {
+        if (queue.currentIndex == null) queue.begin(0)
+        queueItemsUpdated(queue)
     }
 
     private fun startsInside(uri: String) = !uri.startsWith(ENDLESS_MIX) && ("://album/" in uri || "://playlist/" in uri)
@@ -217,6 +252,7 @@ class DevWorld(
     fun asMixes(media: JsonElement) = JsonArray(mediaUris(media).map { JsonPrimitive(if (it.startsWith(ENDLESS_MIX)) it else ENDLESS_MIX + it) })
 
     private fun loadAndStart(queue: Queue, index: Int) {
+        release(queue)
         queue.begin(index)
         queue.lastUpdated = now()
         queue.state = State.PLAYING
@@ -267,6 +303,7 @@ class DevWorld(
             }
         }
         queues.values.filter { it.state == State.PLAYING }.forEach { queue -> advanceFinished(queue, at) }
+        queues.values.filter { it.state == State.PAUSED && (it.pausedAt ?: at) + PAUSE_SECONDS <= at }.forEach(::stop)
     }
 
     private fun advanceFinished(queue: Queue, at: Double) {
@@ -285,6 +322,7 @@ class DevWorld(
             if (next == null) {
                 queue.state = State.IDLE
                 queue.elapsed = 0.0
+                queue.ended = true
             } else {
                 queue.begin(next)
             }
@@ -330,7 +368,7 @@ class DevWorld(
 
     private fun stop(queue: Queue) {
         if (queue.state == State.IDLE) return
-        pause(queue)
+        settled(queue)
         queue.state = State.IDLE
         queueUpdated(queue)
         playersOf(queue).forEach(::playerUpdated)
@@ -351,60 +389,56 @@ class DevWorld(
     fun queueResume(queueId: String) = synchronized(lock) {
         val queue = controllable(queueId)
         if (queue.items.isEmpty()) throw DevError(8, "Queue is empty")
-        startAt(queue, queue.currentIndex ?: 0, queue.position(now()))
+        if (queue.ended) startAt(queue, 0) else startAt(queue, queue.currentIndex ?: 0, queue.position(now()))
     }
 
+    /* The real server answers that it went well where there is nothing to go to. */
     fun queueNext(queueId: String) = synchronized(lock) {
-        val queue = controllable(queueId)
-        val index = queue.currentIndex ?: throw DevError(8, "Queue is empty")
-        val next = when {
-            index + 1 < queue.items.size -> index + 1
-            queue.repeat == "all" -> 0
-            else -> throw DevError(8, "No more tracks left in the queue.")
+        val queue = active(queueId)
+        val index = queue.currentIndex ?: return@synchronized
+        when {
+            index + 1 < queue.items.size -> startAt(queue, index + 1)
+            queue.repeat == "all" -> startAt(queue, 0)
         }
-        startAt(queue, next)
     }
 
     fun queuePrevious(queueId: String) = synchronized(lock) {
-        val queue = controllable(queueId)
-        val index = queue.currentIndex ?: throw DevError(8, "Queue is empty")
-        startAt(queue, (index - 1).coerceAtLeast(0))
+        val queue = active(queueId)
+        val index = queue.currentIndex ?: return@synchronized
+        startAt(queue, if (queue.position(now()) < RESTART_SECONDS) (index - 1).coerceAtLeast(0) else index)
     }
 
     fun queuePlayIndex(queueId: String, index: JsonPrimitive, seekPosition: Int) = synchronized(lock) {
         val queue = controllable(queueId)
-        val position = indexOf(queue, index) ?: throw DevError(999, "Item $index not found in queue")
+        val position = indexOf(queue, index) ?: throw DevError(3, "Item $index not found in queue")
         startAt(queue, position, seekPosition.toDouble())
     }
 
     fun queueSkip(queueId: String, seconds: Int) = synchronized(lock) {
-        val queue = controllable(queueId)
+        val queue = active(queueId)
         seekTo(queue, (queue.position(now()) + seconds).toInt())
     }
 
-    fun queueSeek(queueId: String, position: Int) = synchronized(lock) { seekTo(controllable(queueId), position) }
+    fun queueSeek(queueId: String, position: Int) = synchronized(lock) { seekTo(active(queueId), position) }
 
     fun queueShuffle(queueId: String, enabled: Boolean) = synchronized(lock) {
         val queue = controllable(queueId)
-        if (queue.dynamic && enabled != queue.shuffle) throw DevError(12, "Cannot change shuffle while the queue is in dynamic mode")
-        val reorder = enabled && !queue.shuffle
+        if (enabled == queue.shuffle) return@synchronized
+        if (queue.dynamic) throw DevError(12, "Cannot change shuffle while the queue is in dynamic mode")
         queue.shuffle = enabled
-        if (reorder) {
-            val upcoming = (queue.currentIndex ?: -1) + 1
-            if (upcoming < queue.items.size) {
-                val shuffled = queue.items.subList(upcoming, queue.items.size).shuffled(Random(queue.items.size))
-                shuffled.forEachIndexed { i, item -> queue.items[upcoming + i] = item }
-            }
-            queueItemsUpdated(queue)
-        } else {
-            queueUpdated(queue)
-        }
+        val upcoming = (queue.currentIndex ?: -1) + 1
+        val tail = queue.items.drop(upcoming)
+        val ordered = if (enabled) tail else tail.sortedBy { it.sortIndex }
+        queue.items.subList(upcoming, queue.items.size).clear()
+        queue.insert(upcoming, ordered, if (enabled) ordered.shuffled(Random(queue.items.size)) else ordered)
+        queueItemsUpdated(queue)
     }
 
     fun queueRepeat(queueId: String, mode: String) = synchronized(lock) {
         val queue = controllable(queueId)
         if (mode !in setOf("off", "one", "all")) throw DevError(3, "Invalid repeat mode: $mode")
-        if (queue.dynamic && mode != queue.repeat) throw DevError(12, "Cannot change repeat while the queue is in dynamic mode")
+        if (mode == queue.repeat) return@synchronized
+        if (queue.dynamic) throw DevError(12, "Cannot change repeat while the queue is in dynamic mode")
         queue.repeat = mode
         queueUpdated(queue)
     }
@@ -426,7 +460,7 @@ class DevWorld(
     private fun fillAutoplay(queue: Queue) {
         val index = queue.currentIndex ?: return
         if (!queue.autoplays(is210) || queue.dynamic || queue.items.last().media is Radio || queue.items.size - index >= RUNNING_LOW) return
-        queue.items += library.tracks.shuffled(Random(queue.items.size)).take(AUTOPLAY_BATCH).map { newItem(it).apply { addedByAutoplay = true } }
+        queue.insert(queue.items.size, library.tracks.shuffled(Random(queue.items.size)).take(AUTOPLAY_BATCH).map { newItem(it).apply { addedByAutoplay = true } })
         queueItemsUpdated(queue)
     }
 
@@ -479,17 +513,18 @@ class DevWorld(
     fun queueMoveItem(queueId: String, queueItemId: String, shift: Int) = synchronized(lock) {
         val queue = controllable(queueId)
         val from = queue.items.indexOfFirst { it.queueItemId == queueItemId }
-        if (from < 0) throw DevError(999, "Item $queueItemId not found in queue")
+        if (from < 0) throw DevError(3, "Item $queueItemId not found in queue")
         val firstUpcoming = (queue.currentIndex ?: -1) + 1
         if (from < firstUpcoming) throw DevError(999, "Cannot move an item that is already played or buffered")
-        val to = (if (shift == 0) firstUpcoming else from + shift).coerceIn(firstUpcoming, queue.items.size - 1)
-        queue.items.add(to, queue.items.removeAt(from).apply { addedByAutoplay = false })
+        val to = if (shift == 0) firstUpcoming else from + shift
+        if (to !in firstUpcoming..queue.items.size) return@synchronized
+        queue.items.add(minOf(to, queue.items.size - 1), queue.items.removeAt(from).apply { addedByAutoplay = false })
         queueItemsUpdated(queue)
     }
 
     fun queueDeleteItem(queueId: String, itemIdOrIndex: JsonPrimitive) = synchronized(lock) {
         val queue = controllable(queueId)
-        val index = indexOf(queue, itemIdOrIndex) ?: return@synchronized
+        val index = indexOf(queue, itemIdOrIndex) ?: throw DevError(if (itemIdOrIndex.isString) 3 else 999, "Item $itemIdOrIndex not found in queue")
         if (index <= (queue.currentIndex ?: -1)) if (is210) return@synchronized else throw DevError(12, "An item that was already played or is playing can not be removed")
         queue.items.removeAt(index)
         queueItemsUpdated(queue)
@@ -518,6 +553,8 @@ class DevWorld(
         target.currentIndex = source.currentIndex
         target.elapsed = source.position(at)
         target.lastUpdated = at
+        target.pausedAt = null
+        target.ended = source.ended
         target.shuffle = source.shuffle
         target.dynamic = source.dynamic
         target.repeat = source.repeat
@@ -544,7 +581,7 @@ class DevWorld(
         add.filter { it in joining }.map(speakers::getValue).filter { it.syncedTo != targetId }.forEach { child ->
             child.syncedTo?.let { touched += leave(speakers.getValue(it), child) }
             speakers.values.filter { it.syncedTo == child.playerId }.forEach { touched += leave(child, it) }
-            queues.getValue(child.playerId).takeIf { it.state == State.PLAYING }?.let(::pause)
+            stop(queues.getValue(child.playerId))
             child.syncedTo = targetId
             touched += child
         }
@@ -555,7 +592,7 @@ class DevWorld(
     }
 
     fun volumeSet(playerId: String, level: Int) = synchronized(lock) {
-        val player = usable(playerId)
+        val player = reached(playerId) ?: return@synchronized
         if ("volume_set" !in player.features) throw DevError(9, "Player ${player.name} does not support volume")
         player.volume = level.coerceIn(0, 100)
         playerUpdated(player)
@@ -565,7 +602,7 @@ class DevWorld(
     /* As the real server: every member moves towards 100 or 0 by the same part of its way, so the balance stays. It goes
        by the levels of the first of a run of changes; here each counts from the last. */
     fun groupVolumeStep(playerId: String, direction: Int) = synchronized(lock) {
-        val leader = speakers.getValue(usable(playerId).activeSource)
+        val leader = speakers.getValue((reached(playerId) ?: return@synchronized).activeSource)
         val level = groupVolume(leader)
         val step = when (level) {
             in 0..9, in 91..100 -> 1
@@ -591,7 +628,7 @@ class DevWorld(
     }
 
     fun volumeMute(playerId: String, muted: Boolean) = synchronized(lock) {
-        val player = usable(playerId)
+        val player = reached(playerId) ?: return@synchronized
         if ("volume_mute" !in player.features) throw DevError(9, "Player ${player.name} does not support mute")
         player.muted = muted
         playerUpdated(player)
@@ -693,6 +730,21 @@ class DevWorld(
         return queue
     }
 
+    /* A speaker that plays along has a queue of its own, which only a play takes up again. */
+    private fun active(queueId: String): Queue {
+        val queue = controllable(queueId)
+        if (speakers.getValue(queueId).syncedTo != null) throw DevError(12, "Queue $queueId is not active")
+        return queue
+    }
+
+    /* A speaker that plays along and is given music of its own leaves the group first. */
+    private fun release(queue: Queue) {
+        val player = speakers.getValue(queue.queueId)
+        val leader = player.syncedTo?.let(speakers::getValue) ?: return
+        leave(leader, player)
+        playerUpdated(leader)
+    }
+
     private fun indexOf(queue: Queue, itemIdOrIndex: JsonPrimitive): Int? =
         if (itemIdOrIndex.isString) {
             queue.items.indexOfFirst { it.queueItemId == itemIdOrIndex.content }.takeIf { it >= 0 }
@@ -703,8 +755,9 @@ class DevWorld(
     private fun play(queue: Queue) {
         when {
             queue.items.isEmpty() -> throw DevError(8, "Queue is empty")
-            queue.currentIndex == null -> startAt(queue, 0)
+            queue.currentIndex == null || queue.ended -> startAt(queue, 0)
             else -> {
+                release(queue)
                 queue.state = State.PLAYING
                 queue.lastUpdated = now()
                 queueUpdated(queue)
@@ -717,11 +770,13 @@ class DevWorld(
     private fun pause(queue: Queue) {
         settled(queue)
         queue.state = State.PAUSED
+        queue.pausedAt = queue.lastUpdated
         queueUpdated(queue)
         playersOf(queue).forEach(::playerUpdated)
     }
 
     private fun startAt(queue: Queue, index: Int, position: Double = 0.0) {
+        release(queue)
         queue.begin(index, position)
         queue.lastUpdated = now()
         queue.state = State.PLAYING
@@ -750,6 +805,7 @@ class DevWorld(
         queue.items.clear()
         queue.sources.clear()
         queue.currentIndex = null
+        queue.ended = false
         queue.state = State.IDLE
         queue.elapsed = 0.0
         queue.lastUpdated = now()

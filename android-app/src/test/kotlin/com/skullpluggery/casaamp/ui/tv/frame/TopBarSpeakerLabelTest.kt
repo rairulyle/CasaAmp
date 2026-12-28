@@ -1,6 +1,10 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
+import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.WindowLayout
 import java.io.File
 import kotlin.math.ceil
 import kotlin.test.Test
@@ -9,10 +13,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /*
- * The bar at 1920x1080 is 960 dp wide, 864 dp inside its 48 dp edges, in every theme (themes change colours and
- * corners, not sizes) and with or without the compact player (its 240 dp place is kept while it is away). Text
- * widths come from the advances of Roboto Regular, Android's default face, written down here because a font asked
- * of the JVM is a different one on each system. 10% is to spare for a device with its own face.
+ * The bar at 1920x1080 is 960 dp wide, less the screen's edges and the bar's own start padding, in every theme
+ * (themes change colours and corners, not sizes) and with or without the compact player (its place is kept while
+ * it is away). Text widths come from the advances of Roboto Regular, Android's default face, written down here
+ * because a font asked of the JVM is a different one on each system. 10% is to spare for a device with its own face.
  */
 class TopBarSpeakerLabelTest {
     private val strings: Map<String, String> = Regex("""<string name="([^"]+)">([^<]*)</string>""")
@@ -21,15 +25,15 @@ class TopBarSpeakerLabelTest {
 
     private fun textWidth(name: String): Int {
         val units = strings.getValue(name).sumOf { robotoAdvances[it] ?: error("Add Roboto Regular's advance for '$it'") }
-        return ceil(units * BODY_SP * SPARE / UNITS_PER_EM).toInt()
+        return ceil(units * bodySize * SPARE / UNITS_PER_EM).toInt()
     }
 
-    private fun pill(text: Int) = PADDING + text + PADDING
+    private fun pill(text: Int) = padding + text + padding
 
     private fun speakerTextRoom(): Int {
-        val centre = listOf("nav_home", "nav_search", "nav_library", "nav_stats").sumOf { pill(textWidth(it)) } + PILL_ICON + SPACING + 3 * SPACING
-        val right = rightRoom(BAR_WIDTH, MiniPlayerWidth.value.toInt(), centre, BAR_GAP)
-        val pillRoom = right - BarItemHeight.value.toInt() - BAR_GAP
+        val centre = listOf("nav_home", "nav_search", "nav_library", "nav_stats").sumOf { pill(textWidth(it)) } + PILL_ICON + spacing + 3 * spacing
+        val right = rightRoom(barWidth, MiniPlayerWidth.value.toInt(), centre, barGap)
+        val pillRoom = right - BarItemHeight.value.toInt() - barGap
         return minOf(pillRoom - pill(0), speakerTextMaxWidth.value.toInt())
     }
 
@@ -50,12 +54,13 @@ class TopBarSpeakerLabelTest {
     }
 
     private companion object {
-        const val BAR_WIDTH = 960 - 2 * 48
-        const val BAR_GAP = 16
-        const val PADDING = 16
-        const val SPACING = 8
+        val layout = WindowLayout(960.dp, 540.dp, television = true)
+        val barWidth = (layout.width - layout.edges.start - CasaSpace.control - layout.edges.end).value.toInt()
+        val barGap = CasaSpace.medium.value.toInt()
+        val padding = CasaSpace.medium.value.toInt()
+        val spacing = CasaSpace.small.value.toInt()
+        val bodySize = CasaType.body.fontSize.value
         const val PILL_ICON = 18
-        const val BODY_SP = 16
         const val SPARE = 1.1
         const val UNITS_PER_EM = 2048
 

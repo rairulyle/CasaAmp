@@ -3,8 +3,12 @@ package com.skullpluggery.casaamp.core.dev
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Font
+import java.awt.GradientPaint
 import java.awt.Graphics2D
 import java.awt.RenderingHints
+import java.awt.geom.Ellipse2D
+import java.awt.geom.Path2D
+import java.awt.geom.Rectangle2D
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
@@ -12,8 +16,8 @@ import javax.imageio.ImageIO
 /* Artwork that tests how the app treats the extremes: plain white and black, and two hard-edged covers
    full of fine detail; and four that look like real artwork, with a face or type right at the top and bottom
    edges, where a crop or a shade would show: a bright poster, a dark night scene, lettering, and a wide (16:9)
-   photo, as artist images often are. Every other image is a two-colour gradient from its id. */
-internal enum class Cover { GRADIENT, WHITE, BLACK, RINGS, GRID, POSTER, NIGHT, LETTERING, PORTRAIT, GROUP }
+   photo, as artist images often are; and a harbour at dusk, for screenshots. Every other image is a two-colour gradient from its id. */
+internal enum class Cover { GRADIENT, WHITE, BLACK, RINGS, GRID, POSTER, NIGHT, LETTERING, PORTRAIT, GROUP, HARBOUR }
 
 private val ringColours = listOf(0xF2C230, 0xE8432E, 0x1D3A8F, 0xF5F1E6, 0x0E7A5F, 0x161616).map(::Color)
 private val gridColours = listOf(0x0B1E3F, 0xF26B21, 0xF4E9D8, 0x2BB3C0).map(::Color)
@@ -35,6 +39,7 @@ internal fun coverPng(id: String, cover: Cover, size: Int): ByteArray {
         Cover.LETTERING -> drawLettering(g, size)
         Cover.PORTRAIT -> drawPortrait(g, size, height, name = "OSKAR VELLMOND")
         Cover.GROUP -> drawPortrait(g, size, height, name = null)
+        Cover.HARBOUR -> drawHarbour(g, size)
     }
     g.dispose()
     return ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
@@ -141,6 +146,45 @@ private fun drawLettering(g: Graphics2D, size: Int) {
     listOf("SLOW", "COMET", "1978").forEachIndexed { i, word ->
         g.text(word, size, 0.3f, if (i == 1) Color(0xFFF1D0) else Color(0x1B1B1E), (size * 0.03).toInt(), (size * (0.27 + i * 0.355)).toInt())
     }
+}
+
+/* A low sun between hills, its light on the water, and a sailing boat. */
+private fun drawHarbour(g: Graphics2D, size: Int) {
+    val s = size.toDouble()
+    val horizon = 0.6
+    fun band(top: Double, bottom: Double, from: Int, to: Int) {
+        g.paint = GradientPaint(0f, (s * top).toFloat(), Color(from), 0f, (s * bottom).toFloat(), Color(to))
+        g.fill(Rectangle2D.Double(0.0, s * top, s, s * (bottom - top) + 1))
+    }
+    fun shape(colour: Int, vararg points: Pair<Double, Double>) {
+        val path = Path2D.Double()
+        points.forEachIndexed { i, (x, y) -> if (i == 0) path.moveTo(s * x, s * y) else path.lineTo(s * x, s * y) }
+        path.closePath()
+        g.color = Color(colour)
+        g.fill(path)
+    }
+    fun hills(colour: Int, height: Double, wave: Double, shift: Double) = shape(
+        colour,
+        *(0..100).map { it / 100.0 to horizon - height * (1 + Math.sin(it / 100.0 * wave + shift)) / 2 }.toTypedArray(),
+        1.0 to horizon + 0.002,
+        0.0 to horizon + 0.002,
+    )
+    band(0.0, 0.32, 0x2B1B5A, 0xB23A76)
+    band(0.32, horizon, 0xB23A76, 0xFFB45C)
+    g.color = Color(0xFFE9B0)
+    g.fill(Ellipse2D.Double(s * 0.39, s * 0.3, s * 0.24, s * 0.24))
+    hills(0x8C3470, height = 0.2, wave = 7.0, shift = 1.2)
+    hills(0x4E2460, height = 0.12, wave = 10.0, shift = 3.4)
+    band(horizon, 1.0, 0xE07A5F, 0x1C1440)
+    (0 until 13).forEach { i ->
+        val width = 0.25 - i * 0.014
+        val x = 0.51 - width / 2 + 0.018 * Math.sin(i * 2.1)
+        g.color = Color(255, 226, 160, 220 - i * 15)
+        g.fill(Rectangle2D.Double(s * x, s * (horizon + 0.012 + i * 0.028), s * width, s * 0.009))
+    }
+    shape(0x1A1035, 0.70 to 0.68, 0.90 to 0.68, 0.86 to 0.725, 0.74 to 0.725)
+    shape(0xFFF1D6, 0.79 to 0.42, 0.79 to 0.665, 0.69 to 0.665)
+    shape(0xF2A65A, 0.80 to 0.46, 0.80 to 0.665, 0.88 to 0.665)
 }
 
 /* A wide group photo: three people whose heads are near the top edge, and a name at the bottom left if given. */

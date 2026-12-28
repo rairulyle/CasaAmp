@@ -42,7 +42,7 @@ All names are invented.
 | Study Web Player | `private` but not hidden, so the app lists it; cannot group with any speaker |
 | Alcove Light | type `light`, not hidden, as Music Assistant 2.11 shows a client without audio; the app does not list it, though it is first by name |
 
-The queues hold library tracks. As on the real server, a queue's `sources` name the artists, albums, playlists and endless mixes that were played or added to it; Bedroom and the big queue start without any, for checks of a server that names none. Tracks are 25 to 40 s long, so track changes can be watched. The one exception is track 16, Bedroom's current item: it is 4 minutes long, with dense synced lyrics, for watching the lyrics scroll.
+The queues hold library tracks. As on the real server, a queue's `sources` name the artists, albums, playlists and endless mixes that were played or added to it; Bedroom and the big queue start without any, for checks of a server that names none. Tracks are 25 to 40 s long, so track changes can be watched. Two are longer: track 16, Bedroom's current item, is 4 minutes long, with dense synced lyrics, for watching the lyrics scroll; track 24, "Harbour Song" on "Hollow Gardens" (album 3), is 3:38, FLAC 24/96, bit-perfect, with synced lyrics and a cover of its own (a harbour at dusk), for screenshots of now playing.
 
 ### The library
 
@@ -82,6 +82,7 @@ All lyric text is invented. Living Room's queue holds tracks 1 to 14 (it plays t
 | 7 | neither | `[plain, null]` |
 | 8 | `lrc_lyrics` with `[m:ss]` and `[mm:ss:xx]` timestamps | the same |
 | 16 | `lrc_lyrics`: a line every 3 to 5 s for 4 minutes, two of them blank | the same |
+| 24 | `lrc_lyrics`: verses and a chorus, with blank lines between them | the same |
 | any other | neither | `[null, null]` |
 
 ### Audio path and quality

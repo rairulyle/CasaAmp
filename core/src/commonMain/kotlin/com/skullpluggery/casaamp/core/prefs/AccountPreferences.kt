@@ -5,6 +5,8 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
+import com.skullpluggery.casaamp.core.lyrics.lyricsShiftRange
+import com.skullpluggery.casaamp.core.lyrics.steppedShift
 import com.skullpluggery.casaamp.core.session.Account
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +19,7 @@ import kotlinx.serialization.builtins.serializer
 
 private const val ACCOUNT_CHOICES_KEY = "account_choices"
 private const val RECENT_SEARCH_LIMIT = 8
+private const val LYRICS_SHIFT_LIMIT = 100
 private const val DEVICE_ALBUM_SORT_KEY = "album_sort"
 
 /* What one account chose on this device. Only what differs from a default is kept. */
@@ -32,6 +35,8 @@ data class AccountChoices(
     val artistSource: String? = null,
     val librarySource: String? = null,
     val searchSource: String? = null,
+    /* In milliseconds by track, the last adjusted at the end. */
+    private val lyricsShifts: Map<String, Int> = emptyMap(),
 ) {
     val libraryKind: LibraryKind get() = LibraryKind.entries.firstOrNull { it.path == libraryTab } ?: LibraryKind.ARTISTS
 
@@ -42,6 +47,15 @@ data class AccountChoices(
     /* The latest first; the same words in other capitals are the same search. */
     fun withSearch(query: String): AccountChoices =
         copy(recentSearches = (listOf(query) + recentSearches.filterNot { it.equals(query, ignoreCase = true) }).take(RECENT_SEARCH_LIMIT))
+
+    fun lyricsShift(itemId: String, provider: String): Int = (lyricsShifts["$provider/$itemId"] ?: 0).coerceIn(lyricsShiftRange)
+
+    fun withLyricsStep(itemId: String, provider: String, later: Boolean): AccountChoices {
+        val key = "$provider/$itemId"
+        val shift = steppedShift(lyricsShift(itemId, provider), later)
+        val others = lyricsShifts - key
+        return copy(lyricsShifts = if (shift == 0) others else (others + (key to shift)).entries.toList().takeLast(LYRICS_SHIFT_LIMIT).associate { it.toPair() })
+    }
 
     fun withSort(section: SortSection, order: SortOrder): AccountChoices =
         copy(sorts = if (order == section.default) sorts - section.key else sorts + (section.key to order.key))

@@ -107,6 +107,7 @@ import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.common.artworkInView
+import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.heroScreens
 import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
@@ -271,6 +272,11 @@ private val sections = listOf(Destination.Home, Destination.Search, Destination.
 /* Screens that fill the whole frame, without the top bar. */
 private val fullScreens = setOf<NavKey>(Destination.NowPlaying, Destination.Accounts)
 
+/* By touch no screen takes the focus kept for it, and a later one, opened with keys, would. */
+internal fun FrameState.dropBarFocus(touch: Boolean) {
+    if (touch) pendingBarFocus = null
+}
+
 private val directionKeys = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
 @Composable
@@ -305,6 +311,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         onTop(top)
         heroes.focused.setHeroOnTop(top in heroScreens)
     }
+    val touch = byTouch()
+    LaunchedEffect(top, touch) { frame.dropBarFocus(touch) }
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val whenIdle by preferences.showNowPlayingWhenIdle.collectAsStateWithLifecycle()

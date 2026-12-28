@@ -27,6 +27,7 @@ import coil3.request.ImageRequest
 import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
 import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.rememberImageRetry
 
 private const val ICON_TO_FONT = 1.25f
 private val backingInset = 2.dp
@@ -44,9 +45,9 @@ fun sourceIconSize(style: TextStyle): Dp = with(LocalDensity.current) { (style.f
 @Composable
 fun SourceIcon(source: ProviderSource, size: Dp, color: Color, modifier: Modifier = Modifier) {
     val ref = source.icon
-    var failed by remember(ref) { mutableStateOf(false) }
+    val retry = rememberImageRetry(ref)
     var loaded by remember(ref) { mutableStateOf(false) }
-    if (ref == null || failed) {
+    if (ref == null || retry.failed) {
         Icon(imageVector = Icons.Rounded.Album, contentDescription = source.name, tint = color, modifier = modifier.size(size))
         return
     }
@@ -60,7 +61,7 @@ fun SourceIcon(source: ProviderSource, size: Dp, color: Color, modifier: Modifie
         contentScale = ContentScale.Fit,
         colorFilter = if (ref.tinted) remember(color) { ColorFilter.tint(color) } else null,
         onState = { state ->
-            failed = state is AsyncImagePainter.State.Error
+            retry.failed = state is AsyncImagePainter.State.Error
             loaded = state is AsyncImagePainter.State.Success
         },
         modifier = modifier

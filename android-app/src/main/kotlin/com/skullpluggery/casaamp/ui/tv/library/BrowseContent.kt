@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,14 +22,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +80,7 @@ import com.skullpluggery.casaamp.ui.common.SourceIcon
 import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.addToQueueAction
 import com.skullpluggery.casaamp.ui.common.bottomCut
+import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.playNextAction
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewMediaActions
@@ -81,6 +89,7 @@ import com.skullpluggery.casaamp.ui.common.reportsFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.shuffleAction
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private const val FOOTER_KEY = "footer"
 private const val PATH_SEPARATOR = " / "
@@ -158,20 +167,88 @@ private fun BrowsePath(names: List<String>) {
     }
 }
 
-/* Something here takes focus at every moment, also while a folder loads and in one that is empty, so that Back goes up from it. */
+internal enum class BrowsePhase { Loading, Listed, Empty, Failed }
+
+/* What shows is replaced only when one of these changes; another page only adds to the list. */
+internal data class BrowseStep(val visit: Int, val phase: BrowsePhase)
+
+internal val BrowsePlace.step: BrowseStep
+    get() = BrowseStep(
+        visit,
+        when {
+            page.items.isNotEmpty() -> BrowsePhase.Listed
+            page.failed -> BrowsePhase.Failed
+            page.endReached -> BrowsePhase.Empty
+            else -> BrowsePhase.Loading
+        },
+    )
+
+internal enum class FocusKeeper { Content, Holder }
+
+/* Who has the focus that is in the folder. The holder takes it from a row before that row goes, and has it until what
+   replaces the row can take it. */
+internal fun focusKeeper(shown: BrowseStep, next: BrowseStep): FocusKeeper =
+    if (shown == next && (shown.phase == BrowsePhase.Listed || shown.phase == BrowsePhase.Failed)) FocusKeeper.Content else FocusKeeper.Holder
+
+private class LastPlace(var place: BrowsePlace)
+
+/* Removing what has focus sends it to the first thing on the screen, the compact player. So what is left stays for the one
+   frame in which the holder, which fills the list's place and is never removed, takes focus from it. */
 @Composable
-internal fun BrowseContent(place: BrowsePlace, baseUrl: String, actions: BrowseActions, itemActions: MediaActions, onItem: (MediaItem) -> Unit, tabsFocus: FocusRequester) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        BrowsePath(place.names)
+internal fun BrowseContent(
+    place: BrowsePlace,
+    states: SaveableStateHolder,
+    baseUrl: String,
+    actions: BrowseActions,
+    itemActions: MediaActions,
+    onItem: (MediaItem) -> Unit,
+    tabsFocus: FocusRequester,
+) {
+    var shownStep by remember { mutableStateOf(place.step) }
+    val last = remember { LastPlace(place) }
+    if (place.step == shownStep) last.place = place
+    val shown = last.place
+    val touch by rememberUpdatedState(byTouch())
+    val holderFocus = remember { FocusRequester() }
+    val contentFocus = remember { FocusRequester() }
+    var focusInside by remember { mutableStateOf(false) }
+    var holderFocused by remember { mutableStateOf(false) }
+    val keeper = focusKeeper(shownStep, place.step)
+    LaunchedEffect(place.step) {
+        if (shownStep != place.step && focusInside && !touch) holderFocus.tryRequestFocus()
+        shownStep = place.step
+    }
+    LaunchedEffect(shownStep, keeper) {
+        if (keeper == FocusKeeper.Content && holderFocused) contentFocus.requestOnceLaidOut(isWanted = { holderFocused })
+    }
+    Column(modifier = Modifier.fillMaxSize().onFocusChanged { focusInside = it.hasFocus }) {
+        BrowsePath(shown.names)
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val waiting = Modifier.fillMaxSize().focusProperties { up = tabsFocus }.focusable()
-            when {
-                place.page.items.isNotEmpty() -> BrowseList(place.page, baseUrl, actions, itemActions, onItem, tabsFocus)
-                place.page.failed -> ScreenMessage(stringResource(R.string.library_failed)) {
-                    CasaPill(text = stringResource(R.string.action_retry), onClick = actions.loadMore)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .focusRequester(holderFocus)
+                    .onFocusChanged { holderFocused = it.isFocused }
+                    .focusProperties {
+                        /* Never false while it has focus, which would drop it. */
+                        canFocus = keeper == FocusKeeper.Holder || holderFocused
+                        up = tabsFocus
+                        left = FocusRequester.Cancel
+                        right = FocusRequester.Cancel
+                    }
+                    .focusable(),
+            )
+            Box(modifier = Modifier.fillMaxSize().focusRequester(contentFocus).focusGroup()) {
+                states.SaveableStateProvider("browse/${shown.visit}/${shown.names}") {
+                    when (shown.step.phase) {
+                        BrowsePhase.Listed -> BrowseList(shown.page, baseUrl, actions, itemActions, onItem, tabsFocus)
+                        BrowsePhase.Failed -> ScreenMessage(stringResource(R.string.library_failed)) {
+                            CasaPill(text = stringResource(R.string.action_retry), onClick = actions.loadMore)
+                        }
+                        BrowsePhase.Empty -> ScreenMessage(stringResource(R.string.browse_empty))
+                        BrowsePhase.Loading -> SkeletonTrackRows(modifier = Modifier.padding(CasaSpace.control))
+                    }
                 }
-                place.page.endReached -> Box(modifier = waiting) { ScreenMessage(stringResource(R.string.browse_empty)) }
-                else -> Box(modifier = waiting) { SkeletonTrackRows(modifier = Modifier.padding(CasaSpace.control)) }
             }
         }
     }
@@ -307,7 +384,7 @@ private fun previewFolder(name: String, playable: Boolean = false) = previewItem
 private fun BrowsePreview(place: BrowsePlace) {
     CasaAmpTheme {
         Box(modifier = Modifier.background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            BrowseContent(place, baseUrl = "", BrowseActions(), previewMediaActions, onItem = {}, tabsFocus = remember { FocusRequester() })
+            BrowseContent(place, rememberSaveableStateHolder(), baseUrl = "", BrowseActions(), previewMediaActions, onItem = {}, tabsFocus = remember { FocusRequester() })
         }
     }
 }

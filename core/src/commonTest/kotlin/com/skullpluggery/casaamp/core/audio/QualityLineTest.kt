@@ -105,6 +105,18 @@ class QualityLineTest {
         assertEquals(QualityTier.HI_RES, qualityLineOf(hiResAt48k, "living", "living", thisDevice(OutputFormat(48000, 24, true)), PROVIDERS)!!.tier)
     }
 
+    @Test fun dsdIsNamedByItsCodecWithoutABitDepth() {
+        listOf("dsd_lsbf", "dsd_msbf", "dsd_lsbf_planar", "dsd_msbf_planar").forEach { codec ->
+            val line = listed(DSD_64.copy(codecType = codec))!!
+            assertEquals(FormatParts("DSD", lossless = true, sampleRate = 352_800), line.format, codec)
+            assertEquals(QualityTier.HI_RES, line.tier, codec)
+        }
+        assertEquals("DSD", listed(AudioFormat("dsf", 352_800, 16))!!.format.codec)
+        val playing = qualityLineOf(stream(DSD_64, FLAC_24_48, AudioQuality.HI_RES), "living", "living", thisDevice(OutputFormat(48000, 24, true)), PROVIDERS)!!
+        assertEquals(FormatParts("DSD", lossless = true, bitDepth = 24, sampleRate = 48000), playing.format)
+        assertEquals(QualityTier.HI_RES, playing.tier)
+    }
+
     @Test fun onThisDeviceTheLineShowsWhatReachesTheOutput() {
         val hiRes = stream(FLAC_24_44, inputQuality = AudioQuality.HI_RES)
         fun format(output: OutputFormat?) = qualityLineOf(hiRes, "living", "living", thisDevice(output), PROVIDERS)!!.format

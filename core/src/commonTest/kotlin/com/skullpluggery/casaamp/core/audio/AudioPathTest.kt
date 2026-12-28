@@ -30,6 +30,8 @@ internal val FLAC_16_44 = AudioFormat("flac", 44100, 16)
 internal val FLAC_24_44 = AudioFormat("flac", 44100, 24)
 internal val FLAC_24_48 = AudioFormat("flac", 48000, 24)
 internal val FLAC_24_96 = AudioFormat("flac", 96000, 24)
+/* DSD64 as ffprobe reports it, by its bytes. */
+internal val DSD_64 = AudioFormat("dsf", 352_800, 8, codecType = "dsd_lsbf_planar")
 internal val NAMES = ProviderNames(mapOf("qobuz--a1" to "Qobuz"), mapOf("qobuz" to "Qobuz"))
 
 private val UNTOUCHED = QueueProcessing(pcmFormat = AudioFormat("s16le", 44100, 16), crossfadeMode = CrossfadeMode.DISABLED)
@@ -265,6 +267,17 @@ class AudioPathTest {
         assertVerdict(PathVerdict.GOOD, path(deep, local(output)), Reason.OutputReducedDepth(24, 16))
         val asFloat = stream(FLAC_24_44, delivered = AudioFormat("f32le", 44100, 32), inputQuality = AudioQuality.HI_RES)
         assertVerdict(PathVerdict.GOOD, path(asFloat, local()), Reason.OutputReducedDepth(24, 16))
+    }
+
+    @Test fun dsdHasNoBitDepthToKeepOrLose() {
+        val hiRes = { delivered: AudioFormat, stage: LocalStage? -> path(stream(DSD_64, delivered, AudioQuality.HI_RES, bitPerfect = false), stage) }
+        val toPcm = hiRes(FLAC_24_48, local(output = OutputFormat(48000, 16, fromDevice = true)))
+        assertEquals(FormatParts("DSD", lossless = true, sampleRate = 352_800), toPcm.stages.filterIsInstance<PathStage.Source>().single().format)
+        assertVerdict(PathVerdict.GOOD, toPcm, Reason.Resampled(352_800, 48_000), Reason.OutputReducedDepth(24, 16))
+        val native = path(stream(DSD_64, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(352_800, 16, fromDevice = true)))
+        assertVerdict(PathVerdict.BIT_PERFECT, native)
+        assertNull(native.outputStage().carriedDepth)
+        assertNull(path(stream(FLAC_24_96, DSD_64, AudioQuality.HI_RES)).stages.filterIsInstance<PathStage.Delivery>().single().depthReducedFrom)
     }
 
     @Test fun lossyAudioIsFairAndALowBitRateSourceIsPoor() {

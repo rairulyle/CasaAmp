@@ -51,7 +51,7 @@ fun sessionPlayerStateOf(
     msSinceBlank: Long = 0,
     localPlaying: Boolean = false,
 ): SessionPlayerState {
-    if (nowPlaying == null || !nowPlaying.speakerAvailable || (nowPlaying.title.isBlank() && !nowPlaying.hasQueue)) {
+    if (nowPlaying == null || !nowPlaying.speakerAvailable || (!nowPlaying.hasTrack && !nowPlaying.hasQueue)) {
         return previous?.takeIf { it.track != null && (localPlaying || msSinceBlank < STOPPED_GRACE_MS) }
             ?.copy(playWhenReady = localPlaying)
             ?: idle

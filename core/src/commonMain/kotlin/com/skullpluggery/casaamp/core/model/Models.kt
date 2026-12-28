@@ -169,6 +169,7 @@ data class QueueItem(
     val available: Boolean = true,
     @SerialName("added_by_autoplay") val addedByAutoplay: Boolean = false,
     val origin: QueueItemOrigin? = null,
+    @SerialName("extra_attributes") val extras: QueueItemExtras = QueueItemExtras(),
 ) {
     val title: String get() = mediaItem?.name?.takeIf { it.isNotEmpty() } ?: name
 
@@ -181,6 +182,12 @@ data class QueueItem(
 /* The album, playlist or other item it was queued from; servers before 2.11 do not tell. */
 @Serializable
 data class QueueItemOrigin(val container: MediaItem? = null)
+
+@Serializable
+data class QueueItemExtras(
+    @SerialName("party_guest") val partyGuest: Boolean = false,
+    @SerialName("party_boosted") val partyBoosted: Boolean = false,
+)
 
 @Serializable
 data class PlayerQueue(

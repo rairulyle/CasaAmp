@@ -236,7 +236,7 @@ private fun ServerPickerPreview(ui: ServerPickerState.Ui) {
             Column(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
                 ServerPicker(
                     state = TextFieldState(),
-                    focusRequester = FocusRequester(),
+                    focusRequester = remember { FocusRequester() },
                     ui = ui,
                     onRefresh = {},
                     onPicked = {},

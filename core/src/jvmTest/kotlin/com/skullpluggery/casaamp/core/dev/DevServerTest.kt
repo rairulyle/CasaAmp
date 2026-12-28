@@ -26,6 +26,7 @@ import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.audio.qualityLineOf
 import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
+import com.skullpluggery.casaamp.core.library.Contents
 import com.skullpluggery.casaamp.core.library.FolderBrowser
 import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.library.LibraryKind
@@ -1128,7 +1129,7 @@ class DevServerTest {
         assertEquals(LibraryKind.entries, library.offeredKinds())
         val podcasts = library.library(LibraryKind.PODCASTS, 0, 10).items.onEach { library.checkEmpty(it) }
         val empty = library.emptyItems.first()
-        assertEquals(listOf("3"), podcasts.filter { empty.holds(it) }.map { it.itemId })
+        assertEquals(listOf("3"), podcasts.filter { empty.contentsOf(it) == Contents.NONE }.map { it.itemId })
         assertEquals((6 downTo 1).map { "1-$it" }, library.podcastEpisodes("1", "library").map { it.itemId })
         val book = library.item(MediaType.AUDIOBOOK, "1", "library")
         assertEquals("Petra Saltmarsh" to listOf("Osric Thimblewood"), book.byline to book.narrators)

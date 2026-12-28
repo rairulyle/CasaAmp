@@ -27,8 +27,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.library.Contents
 import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.KnownLikes
+import com.skullpluggery.casaamp.core.library.Offer
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.canBeLiked
@@ -118,27 +120,41 @@ internal fun playActions(item: MediaItem, playable: Boolean, playNext: () -> Uni
     )
 }
 
+/* `key` tells one item from the next in the same place. */
+@Composable
+internal fun rememberOffer(key: Any?, contents: Contents): Offer {
+    val last = remember(key) { arrayOfNulls<Offer>(1) }
+    return (last[0]?.then(contents) ?: Offer(contents)).also { last[0] = it }
+}
+
+/* The offer for an item in a menu or row, which reads its contents if they are not known. */
+@Composable
+internal fun checkedOffer(item: MediaItem, actions: MediaActions): Offer {
+    LaunchedEffect(item.uri) { actions.checkEmpty(item) }
+    return rememberOffer(item.uri, LocalEmptyItems.current.contentsOf(item))
+}
+
 /* In a track's row and in a card's menu. `act` runs what plays or queues, `open` what leaves the page. A dislike is for
    cards only (`offersDislike`): a row's icons have no room for one more. */
 internal fun actionsFor(
     item: MediaItem,
     likes: KnownLikes,
-    empty: EmptyItems,
+    offer: Offer,
     actions: MediaActions,
     act: ((MediaItem) -> Unit) -> () -> Unit = { action -> { action(item) } },
     open: (MediaItem) -> Unit = actions.openPage,
     offersDislike: Boolean = false,
 ): List<RowAction> {
     val isTrack = item.mediaType == MediaType.TRACK
-    val playable = !empty.holds(item)
-    return playActions(item, playable, act(actions.playNext), act(actions.addToQueue), act(actions.shuffle)) + (if (isTrack || item.mediaType == MediaType.PODCAST_EPISODE) pageActions(item, actions.page, open) else emptyList()) + listOfNotNull(
+    val playable = offer.plays
+    val plays = playActions(item, playable, act(actions.playNext), act(actions.addToQueue), act(actions.shuffle))
+    return plays.takeUnless { offer.late }.orEmpty() + (if (isTrack || item.mediaType == MediaType.PODCAST_EPISODE) pageActions(item, actions.page, open) else emptyList()) + listOfNotNull(
         trackPageAction(item, actions.page, open),
         mixAction(act(actions.startMix)).takeIf { playable && hasEndlessMix(item.mediaType) },
         likeAction(likes.isLiked(item)) { actions.toggleLike(item) }.takeIf { item.canBeLiked },
         dislikeAction(likes.isDisliked(item)) { actions.toggleDislike(item) }.takeIf { offersDislike && item.canBeLiked && likes.canDislike },
         addToPlaylistAction(item, actions.playlists).takeIf { isTrack && item.canBeLiked },
-        actions.writeTag?.takeIf { playable }?.let { writeTagAction(item, it) },
-    )
+    ) + plays.takeIf { offer.late }.orEmpty() + listOfNotNull(actions.writeTag?.takeIf { playable }?.let { writeTagAction(item, it) })
 }
 
 private val menuIconSize = 18.dp
@@ -147,8 +163,7 @@ private val menuIconSize = 18.dp
 @Composable
 internal fun ColumnScope.ItemMenu(item: MediaItem, actions: MediaActions, offersDislike: Boolean = false, close: () -> Unit) {
     RefreshLike(item, actions.refreshLike)
-    LaunchedEffect(item.uri) { actions.checkEmpty(item) }
-    ActionMenu(actionsFor(item, LocalLikes.current, LocalEmptyItems.current, actions, offersDislike = offersDislike), close)
+    ActionMenu(actionsFor(item, LocalLikes.current, checkedOffer(item, actions), actions, offersDislike = offersDislike), close)
 }
 
 @Composable

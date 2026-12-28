@@ -508,10 +508,10 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         knownEmpty.update { it.of(server).what() }
     }
 
-    /* Reads the contents of what may hold nothing: a podcast without a count, and what was empty before. */
+    /* Reads the contents of what may hold nothing, and of what was empty before. */
     suspend fun checkEmpty(item: MediaItem) {
-        val uncounted = item.mediaType == MediaType.PODCAST && (item.totalEpisodes ?: 0) == 0
-        if (!uncounted && !knownEmpty.value.holds(item)) return
+        val server = (client.state.value as? ConnectionState.Connected)?.server?.serverId ?: return
+        if (knownEmpty.value.of(server).contentsOf(item) == Contents.SOME) return
         attempt {
             when (item.mediaType) {
                 MediaType.ALBUM -> albumTracks(item.itemId, item.provider)

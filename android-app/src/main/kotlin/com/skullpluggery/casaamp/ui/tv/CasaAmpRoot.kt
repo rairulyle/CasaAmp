@@ -87,6 +87,7 @@ import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalCardActions
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
+import com.skullpluggery.casaamp.ui.common.LocalInputUsed
 import com.skullpluggery.casaamp.ui.common.LocalItemQualities
 import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.LocalMessageShown
@@ -400,6 +401,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalPlayingItem provides nowPlaying?.playingItem,
         LocalLikes provides likes,
         LocalMessageShown provides playback.messageShown,
+        LocalInputUsed provides idle::keyPressed,
     ) {
         // The one backdrop behind every signed-in screen: the bar, frames and screens draw none of their own.
         Box(

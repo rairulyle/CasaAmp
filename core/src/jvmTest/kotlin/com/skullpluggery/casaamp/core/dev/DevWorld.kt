@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.dev
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -95,7 +96,7 @@ class DevWorld(
     private val lock = Any()
     val library = DevLibrary(bigLibrary)
 
-    private val speakers = listOf(
+    private val everySpeaker = listOf(
         Speaker(LIVING_ROOM, "Living Room", groupsWith = listOf(SPEAKERS_PROVIDER), protocol = "AirPlay", volume = 35),
         Speaker(KITCHEN, "Kitchen", groupsWith = listOf(LIVING_ROOM, BEDROOM), protocol = "Chromecast", volume = 20),
         Speaker(BEDROOM, "Bedroom", groupsWith = listOf(SPEAKERS_PROVIDER), protocol = "DLNA", volume = 15),
@@ -106,7 +107,11 @@ class DevWorld(
         Speaker(LIGHT, "Alcove Light", provider = LIGHTS_PROVIDER, type = "light", features = listOf("set_members"), volume = 100),
     ).associateBy { it.playerId }
 
-    private val queues = speakers.keys.associateWith { Queue(it) }
+    private val everyQueue = everySpeaker.keys.associateWith { Queue(it) }
+    private val removed = mutableSetOf<String>()
+    private val disabled = mutableSetOf<String>()
+    private val speakers get() = everySpeaker - removed - disabled
+    private val queues get() = everyQueue - removed - disabled
 
     init {
         val started = now()
@@ -331,6 +336,19 @@ class DevWorld(
     fun queuePlayPause(queueId: String) = synchronized(lock) {
         val queue = controllable(queueId)
         if (queue.state == State.PLAYING) pause(queue) else play(queue)
+    }
+
+    fun queuePause(queueId: String) = synchronized(lock) {
+        val queue = queues[queueId] ?: return@synchronized
+        usable(queueId)
+        if (queue.state == State.PLAYING) pause(queue)
+    }
+
+    /* While it plays, the real server starts the item again at the same position. */
+    fun queueResume(queueId: String) = synchronized(lock) {
+        val queue = controllable(queueId)
+        if (queue.items.isEmpty()) throw DevError(8, "Queue is empty")
+        startAt(queue, queue.currentIndex ?: 0, queue.position(now()))
     }
 
     fun queueNext(queueId: String) = synchronized(lock) {
@@ -581,6 +599,59 @@ class DevWorld(
         if (queue.state == State.PLAYING) pause(queue) else play(queue)
     }
 
+    fun playerPlay(playerId: String) = synchronized(lock) {
+        val queue = reached(playerId)?.let { queues.getValue(it.activeSource) } ?: return@synchronized
+        if (queue.state != State.PLAYING) play(queue)
+    }
+
+    fun playerPause(playerId: String) = synchronized(lock) {
+        val queue = reached(playerId)?.let { queues.getValue(it.activeSource) } ?: return@synchronized
+        if (queue.state == State.PLAYING) pause(queue)
+    }
+
+    /* A speaker someone deletes from the server, with its settings and its queue. */
+    fun removePlayer(playerId: String) = synchronized(lock) {
+        val player = usable(playerId)
+        val touched = unregister(player)
+        clear(queues.getValue(playerId))
+        removed += playerId
+        event("player_removed", playerId, JsonNull)
+        touched.forEach(::playerUpdated)
+    }
+
+    /* A speaker turned off in its settings: gone from the lists too, but told as unavailable. */
+    fun disablePlayer(playerId: String) = synchronized(lock) {
+        val player = usable(playerId)
+        val touched = unregister(player)
+        stop(queues.getValue(playerId))
+        val gone = JsonObject(playerJson(player) + ("available" to JsonPrimitive(false)))
+        disabled += playerId
+        event("player_updated", playerId, gone)
+        touched.forEach(::playerUpdated)
+    }
+
+    fun addPlayer(playerId: String) = synchronized(lock) {
+        removed -= playerId
+        disabled -= playerId
+        event("player_added", playerId, playerJson(speakers.getValue(playerId)))
+        event("queue_added", playerId, queueJson(queues.getValue(playerId)))
+    }
+
+    /* Every speaker this one was grouped with, which plays on without it. */
+    private fun unregister(player: Speaker): List<Speaker> {
+        val leader = player.syncedTo?.let(speakers::getValue)
+        val members = speakers.values.filter { it.syncedTo == player.playerId }
+        leader?.let { leave(it, player) }
+        members.forEach { leave(player, it) }
+        return listOfNotNull(leader) + members
+    }
+
+    /* Also of a speaker that is turned off, which only this tells. */
+    fun playerConfig(playerId: String): JsonObject = synchronized(lock) {
+        val player = everySpeaker[playerId]?.takeIf { playerId !in removed } ?: throw DevError(999, "No config found for player id $playerId")
+        playerConfigJson(player, enabled = playerId !in disabled)
+    }
+
     private fun leave(leader: Speaker, child: Speaker): List<Speaker> {
         child.syncedTo = null
         leader.groupMembers = groupOf(leader)
@@ -609,6 +680,9 @@ class DevWorld(
         if (!player.available) throw DevError(10, "Player ${player.name} is not available")
         return player
     }
+
+    /* The real server ignores most speaker commands for a speaker that is not there, and answers that they went well. */
+    private fun reached(playerId: String): Speaker? = speakers[playerId]?.takeIf { it.available }
 
     private fun controllable(queueId: String): Queue {
         val queue = queues[queueId] ?: throw DevError(10, "Queue $queueId is not available")

@@ -36,8 +36,8 @@ private val providers = listOf(
     DevProvider("dev_web", "dev_web", "Dev Web Players", type = "player"),
 )
 
-internal fun providersJson(): JsonArray = JsonArray(
-    providers.map { provider ->
+internal fun providersJson(unloaded: Set<String> = emptySet()): JsonArray = JsonArray(
+    providers.filterNot { it.instanceId in unloaded }.map { provider ->
         buildJsonObject {
             put("type", provider.type)
             put("domain", provider.domain)

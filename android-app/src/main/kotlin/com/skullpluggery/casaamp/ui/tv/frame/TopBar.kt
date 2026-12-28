@@ -71,6 +71,7 @@ import com.skullpluggery.casaamp.ui.common.Avatar
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.ContentScroll
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -103,6 +104,9 @@ class FrameState {
     var bottomBarHeight by mutableStateOf(0.dp)
         internal set
     var typing by mutableStateOf(false)
+
+    /* The scrolling of the screen in front. */
+    internal var content by mutableStateOf<ContentScroll?>(null)
 
     /* A page that a screen shows inside itself, by its name: Settings' rows where its categories stand alone. */
     @get:StringRes

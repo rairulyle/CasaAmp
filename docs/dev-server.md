@@ -169,7 +169,7 @@ Radio stations stream MP3 at 128 kbps from RadioBrowser (Poor). Albums list the 
 Debug builds and the perf build (not release builds) have a receiver that sets the display and audio preferences from a computer, for scripted runs. The normal way to choose a look is in Settings, Appearance. It is protected by the `DUMP` permission, which the adb shell holds:
 
 ```sh
-adb shell am broadcast -n com.skullpluggery.casaamp/.debug.DebugPreferencesReceiver --es now_playing_look vinyl --ez reduce_effects false
+adb shell am broadcast -n com.skullpluggery.casaamp.dev/com.skullpluggery.casaamp.debug.DebugPreferencesReceiver --es now_playing_look vinyl --ez reduce_effects false
 ```
 
 - `now_playing_look`: how now playing looks, `cover` or `vinyl` (`NowPlayingLook`, see `docs/theming.md`).
@@ -200,10 +200,10 @@ Enter `http://127.0.0.1:8095` on Connect (with `--ez dev_servers true` so the re
 A third receiver, under the same protection, opens a screen that measures what the graphics chip costs for almost nothing. It draws a frame at every vsync, each with a one-pixel mark moved, over one opaque colour (`color`) or over the app's backdrop alone, with no artwork (`backdrop`), and closes itself after the given seconds. It sends nothing to any server and plays nothing:
 
 ```sh
-adb shell am broadcast -n com.skullpluggery.casaamp/.debug.FloorReceiver --es mode color --ei seconds 10
+adb shell am broadcast -n com.skullpluggery.casaamp.dev/com.skullpluggery.casaamp.debug.FloorReceiver --es mode color --ei seconds 10
 ```
 
-Reset the app's frame statistics a second after it opens (`adb shell dumpsys gfxinfo com.skullpluggery.casaamp reset`) and read them before it closes: the frame and GPU percentiles are the floor every screen pays on top of its own drawing.
+Reset the app's frame statistics a second after it opens (`adb shell dumpsys gfxinfo com.skullpluggery.casaamp.dev reset`) and read them before it closes: the frame and GPU percentiles are the floor every screen pays on top of its own drawing.
 
 ### Audio output probe
 
@@ -211,9 +211,9 @@ A second debug receiver (also in the perf build), under the same `DUMP` protecti
 
 ```sh
 adb logcat -s CasaAmp.AudioProbe
-adb shell am broadcast -n com.skullpluggery.casaamp/.debug.AudioOutputProbeReceiver --es mode report
-adb shell am broadcast -n com.skullpluggery.casaamp/.debug.AudioOutputProbeReceiver --es mode play
-adb shell am broadcast -n com.skullpluggery.casaamp/.debug.AudioOutputProbeReceiver --es mode play --ei only 5
+adb shell am broadcast -n com.skullpluggery.casaamp.dev/com.skullpluggery.casaamp.debug.AudioOutputProbeReceiver --es mode report
+adb shell am broadcast -n com.skullpluggery.casaamp.dev/com.skullpluggery.casaamp.debug.AudioOutputProbeReceiver --es mode play
+adb shell am broadcast -n com.skullpluggery.casaamp.dev/com.skullpluggery.casaamp.debug.AudioOutputProbeReceiver --es mode play --ei only 5
 ```
 
 - `report` logs the output devices with their formats, the direct profiles and mixer attributes, and a support matrix (direct and offloaded playback for PCM 16, 24, 32 bit and float at 44.1 to 192 kHz in stereo, 5.1 and 7.1). It takes a second or two.

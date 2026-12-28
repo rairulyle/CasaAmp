@@ -262,7 +262,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
     private fun learnEmptyFolder(path: String, reply: JsonElement?) {
         val only = (reply as? JsonArray)?.singleOrNull() as? JsonObject
         if (only?.text("item_id") == ROOT_FOLDER) return
-        learnEmpty { readFolder(path, empty = only?.text("name") == PARENT_FOLDER) }
+        learnEmpty { read(folderPlace(path), empty = only?.text("name") == PARENT_FOLDER) }
     }
 
     private suspend fun browse(path: String, page: JsonObjectBuilder.() -> Unit = {}): JsonElement? = client.call(
@@ -383,7 +383,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
     suspend fun libraryItemOf(item: MediaItem): MediaItem? = client.libraryItemOf(item)
 
     suspend fun albumTracks(itemId: String, provider: String): List<MediaItem> =
-        children("music/albums/album_tracks", itemId, provider).alsoLearnIfEmpty(itemId, provider)
+        children("music/albums/album_tracks", itemId, provider).alsoLearnIfEmpty(MediaType.ALBUM, itemId, provider)
 
     /* Both rows come together, so that neither pushes the other down under the user. One that fails is empty. */
     suspend fun albumRows(album: MediaItem, listsArtistAlbums: (String) -> Boolean = { true }): AlbumRows = coroutineScope {
@@ -492,16 +492,17 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             .distinctUris()
 
     suspend fun playlistTracks(itemId: String, provider: String): List<MediaItem> =
-        children("music/playlists/playlist_tracks", itemId, provider, timeout = wholeListTimeout()).alsoLearnIfEmpty(itemId, provider)
+        children("music/playlists/playlist_tracks", itemId, provider, timeout = wholeListTimeout()).alsoLearnIfEmpty(MediaType.PLAYLIST, itemId, provider)
 
     private fun wholeListTimeout() = wholeListTimeout.takeIf { client.serverHas(VERSION_2_11) }
 
     /* Newest first, which 2.10 leaves to the app. */
     suspend fun podcastEpisodes(itemId: String, provider: String): List<MediaItem> =
         children("music/podcasts/podcast_episodes", itemId, provider, timeout = wholeListTimeout()).sortedByDescending { it.position ?: 0 }
-            .alsoLearnIfEmpty(itemId, provider)
+            .alsoLearnIfEmpty(MediaType.PODCAST, itemId, provider)
 
-    private fun List<MediaItem>.alsoLearnIfEmpty(itemId: String, provider: String) = also { learnEmpty { read(itemId, provider, empty = isEmpty()) } }
+    private fun List<MediaItem>.alsoLearnIfEmpty(mediaType: MediaType, itemId: String, provider: String) =
+        also { learnEmpty { read(ItemPlace(mediaType, provider, itemId), empty = isEmpty()) } }
 
     private fun learnEmpty(what: EmptyItems.() -> EmptyItems) {
         val server = (client.state.value as? ConnectionState.Connected)?.server?.serverId ?: return

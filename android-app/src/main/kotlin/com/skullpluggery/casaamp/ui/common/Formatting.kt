@@ -2,7 +2,9 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.library.Listened
 import com.skullpluggery.casaamp.core.library.ReleaseKind
+import com.skullpluggery.casaamp.core.library.listened
 import com.skullpluggery.casaamp.core.library.releaseKindOf
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -22,11 +24,18 @@ fun albumMetaLine(album: MediaItem, tracks: List<MediaItem>?, trackCount: (Int) 
 fun trackMetaLine(track: MediaItem): String =
     detailsLine(track.version, track.duration.takeIf { it > 0 }?.let { formatTime(it.toDouble()) })
 
+/* A new audiobook says nothing of it; in a list of episodes `new` tells one from the others. */
+fun listenedLine(item: MediaItem, played: String, stoppedAt: (String) -> String, new: String = ""): String = when (val listened = item.listened) {
+    null, Listened.New -> new
+    is Listened.Partly -> stoppedAt(formatTime(listened.seconds.toDouble()))
+    Listened.Played -> played
+}
+
 fun playlistMetaLine(tracks: List<MediaItem>?, trackCount: (Int) -> String): String =
     trackSummary(tracks, trackCount).joinToString(DETAIL_SEPARATOR)
 
-fun artistMetaLine(albums: List<MediaItem>?, albumCount: (Int) -> String): String =
-    albums?.size?.takeIf { it > 0 }?.let(albumCount).orEmpty()
+fun countMetaLine(items: List<MediaItem>?, count: (Int) -> String): String =
+    items?.size?.takeIf { it > 0 }?.let(count).orEmpty()
 
 /* The index of each track that starts a new disc, with that disc's number; the first disc has no break. */
 fun discStarts(tracks: List<MediaItem>): Map<Int, Int> =

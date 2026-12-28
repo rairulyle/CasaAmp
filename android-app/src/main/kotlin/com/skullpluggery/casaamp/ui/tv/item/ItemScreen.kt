@@ -46,6 +46,7 @@ import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.GenreShelf
+import com.skullpluggery.casaamp.core.library.Listened
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.ReleaseSection
 import com.skullpluggery.casaamp.core.library.SortChoice
@@ -56,10 +57,16 @@ import com.skullpluggery.casaamp.core.library.TrackRows
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.canBeLiked
+import com.skullpluggery.casaamp.core.library.listened
 import com.skullpluggery.casaamp.core.library.releaseSourceOf
 import com.skullpluggery.casaamp.core.library.trackVersionLine
+import com.skullpluggery.casaamp.core.model.Chapter
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.Metadata
+import com.skullpluggery.casaamp.core.model.detailsLine
+import com.skullpluggery.casaamp.core.model.isSpoken
+import com.skullpluggery.casaamp.core.model.plainTextOf
 import com.skullpluggery.casaamp.core.playback.hasEndlessMix
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -98,9 +105,9 @@ import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.addToQueueAction
 import com.skullpluggery.casaamp.ui.common.albumKindOf
 import com.skullpluggery.casaamp.ui.common.albumMetaLine
-import com.skullpluggery.casaamp.ui.common.artistMetaLine
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
+import com.skullpluggery.casaamp.ui.common.countMetaLine
 import com.skullpluggery.casaamp.ui.common.discStarts
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.markOf
@@ -143,7 +150,12 @@ private const val APPEARS_ON_KEY = "appears-on"
 private const val SIMILAR_KEY = "similar"
 private const val GENRE_STATE_KEY = "genre-state"
 
+private const val DESCRIPTION_KEY = "description"
+private const val CHAPTERS_TITLE_KEY = "chapters-title"
+
 private fun trackKey(index: Int) = "track:$index"
+
+private fun chapterKey(index: Int) = "chapter:$index"
 
 private fun releasesKey(kind: ReleaseKind) = "releases:$kind"
 
@@ -160,6 +172,8 @@ private fun titleOf(type: MediaType): Int = when (type) {
     MediaType.ALBUM -> R.string.library_tab_albums
     MediaType.PLAYLIST -> R.string.library_tab_playlists
     MediaType.RADIO -> R.string.library_tab_radio
+    MediaType.AUDIOBOOK -> R.string.library_tab_audiobooks
+    MediaType.PODCAST -> R.string.library_tab_podcasts
     else -> R.string.library_tab_tracks
 }
 
@@ -180,6 +194,7 @@ data class ItemActions(
     val addToQueue: () -> Unit,
     val startMix: () -> Unit,
     val playTrack: (MediaItem) -> Unit,
+    val playChapter: (Chapter) -> Unit,
     val openPage: (MediaItem) -> Unit,
     val toggleLike: () -> Unit,
     val sort: (SortSection, SortOrder) -> Unit,
@@ -203,9 +218,10 @@ private fun metaLineOf(header: MediaItem, tracks: Loadable<List<MediaItem>>, rel
     val readyTracks = (tracks as? Loadable.Ready)?.value
     return when (header.mediaType) {
         MediaType.ALBUM -> albumMetaLine(header, readyTracks, trackCount)
-        MediaType.TRACK -> trackMetaLine(header)
+        MediaType.TRACK, MediaType.AUDIOBOOK -> trackMetaLine(header)
         MediaType.PLAYLIST -> playlistMetaLine(readyTracks, trackCount)
-        MediaType.ARTIST -> artistMetaLine((releases as? Loadable.Ready)?.value?.flatMap { it.items }) { n ->
+        MediaType.PODCAST -> countMetaLine(readyTracks) { n -> resources.getQuantityString(R.plurals.item_episode_count, n, n) }
+        MediaType.ARTIST -> countMetaLine((releases as? Loadable.Ready)?.value?.flatMap { it.items }) { n ->
             resources.getQuantityString(R.plurals.item_release_count, n, n)
         }
         else -> ""
@@ -228,6 +244,7 @@ fun ItemScreen(
     albumRows: AlbumRows = AlbumRows(),
     trackRows: TrackRows = TrackRows(),
     genre: Loadable<List<GenreShelf>>? = null,
+    playingChapter: Chapter? = null,
 ) {
     val memory = rememberFocusMemory()
     val playFocus = remember { FocusRequester() }
@@ -309,6 +326,28 @@ fun ItemScreen(
                     albumModifier = remembered(ALBUM_KEY),
                     buttonsModifier = remembered(HEADER_KEY),
                 )
+            }
+            header.metadata?.description?.takeIf { header.mediaType.isSpoken }?.let(::plainTextOf)?.takeIf { it.isNotEmpty() }?.let { description ->
+                item(key = DESCRIPTION_KEY, contentType = DESCRIPTION_KEY) {
+                    Description(description, modifier = remembered(DESCRIPTION_KEY).then(inFrame).padding(horizontal = CasaSpace.control))
+                }
+            }
+            if (header.mediaType == MediaType.AUDIOBOOK && header.chapters.isNotEmpty()) {
+                item(key = CHAPTERS_TITLE_KEY, contentType = CHAPTERS_TITLE_KEY) { SectionTitle(stringResource(R.string.item_chapters)) }
+                header.chapters.forEachIndexed { index, chapter ->
+                    item(key = chapterKey(index), contentType = "chapter") {
+                        ChapterRow(
+                            chapter = chapter,
+                            number = index + 1,
+                            playing = chapter == playingChapter,
+                            onClick = {
+                                memory.opened(chapterKey(index))
+                                actions.playChapter(chapter)
+                            },
+                            modifier = remembered(chapterKey(index)).then(inFrame).padding(horizontal = CasaSpace.control),
+                        )
+                    }
+                }
             }
             artistTracksTitleOf(tracksKind, tracks)?.takeIf { isArtist }?.let { title ->
                 item(key = TRACKS_TITLE_KEY, contentType = TRACKS_TITLE_KEY) {
@@ -446,11 +485,17 @@ private fun LazyListScope.tracksSection(
             }
         }
         Loadable.Failed -> item(key = TRACKS_STATE_KEY, contentType = "failed") {
-            SectionMessage(stringResource(R.string.item_failed), onRetry = onRetry, modifier = rowModifier(TRACKS_STATE_KEY).then(inFrame))
+            val failed = if (header.mediaType == MediaType.PODCAST) R.string.item_episodes_failed else R.string.item_failed
+            SectionMessage(stringResource(failed), onRetry = onRetry, modifier = rowModifier(TRACKS_STATE_KEY).then(inFrame))
         }
         is Loadable.Ready -> {
-            if (tracks.value.isEmpty() && (header.mediaType == MediaType.ALBUM || header.mediaType == MediaType.PLAYLIST)) {
-                item(key = TRACKS_STATE_KEY, contentType = "empty") { SectionMessage(stringResource(R.string.item_no_tracks), modifier = inFrame) }
+            val empty = when (header.mediaType) {
+                MediaType.ALBUM, MediaType.PLAYLIST -> R.string.item_no_tracks
+                MediaType.PODCAST -> R.string.item_no_episodes
+                else -> null
+            }
+            if (tracks.value.isEmpty() && empty != null) {
+                item(key = TRACKS_STATE_KEY, contentType = "empty") { SectionMessage(stringResource(empty), modifier = inFrame) }
             }
             val numbered = header.mediaType == MediaType.ALBUM
             val discs = if (numbered) discStarts(tracks.value) else emptyMap()
@@ -466,7 +511,11 @@ private fun LazyListScope.tracksSection(
                         onClick = { onTrack(index, track) },
                         actions = actions.track,
                         modifier = rowModifier(trackKey(index)).then(inFrame).padding(horizontal = CasaSpace.control),
-                        secondLine = if (header.mediaType == MediaType.ARTIST) track.album?.name.orEmpty() else track.artistNames.takeUnless { numbered && it == header.artistNames }.orEmpty(),
+                        secondLine = when (header.mediaType) {
+                            MediaType.ARTIST -> track.album?.name.orEmpty()
+                            MediaType.PODCAST -> listenedLineOf(track, new = stringResource(R.string.listened_new))
+                            else -> track.artistNames.takeUnless { numbered && it == header.artistNames }.orEmpty()
+                        },
                     )
                 }
             }
@@ -491,6 +540,8 @@ private fun Header(
         MediaType.GENRE -> R.string.item_kind_genre
         MediaType.PLAYLIST -> R.string.item_kind_playlist
         MediaType.TRACK -> R.string.item_kind_track
+        MediaType.AUDIOBOOK -> R.string.item_kind_audiobook
+        MediaType.PODCAST -> R.string.item_kind_podcast
         else -> albumKindOf(header.albumType)
     }
     val artSize = LocalWindowLayout.current.itemArtSize
@@ -516,7 +567,7 @@ private fun Header(
             val lineHeight = with(LocalDensity.current) { CasaType.body.lineHeight.toDp() } + CasaSpace.focusRingWidth * 2
             Row(modifier = Modifier.padding(top = CasaSpace.small).heightIn(min = lineHeight), verticalAlignment = Alignment.CenterVertically) {
                 val links = listOf(
-                    Triple(header.artistNames, header.artistPage, artistModifier),
+                    Triple(header.byline, header.artistPage, artistModifier),
                     Triple(header.album?.name.orEmpty(), header.albumPage, albumModifier),
                 ).filter { (name) -> name.isNotEmpty() }
                 links.forEachIndexed { index, (name, page, modifier) ->
@@ -536,6 +587,10 @@ private fun Header(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (header.mediaType == MediaType.AUDIOBOOK) {
+                val narrators = header.narrators.joinToString(", ").takeIf { it.isNotEmpty() }?.let { stringResource(R.string.item_read_by, it) }
+                Text(text = detailsLine(narrators, listenedLineOf(header)), style = CasaType.body, color = CasaTheme.colors.textSecondary)
+            }
             if (header.hasFormat) {
                 val quality = qualityOf(header)
                 /* Its room is kept, so the buttons do not move when a quality is found. */
@@ -552,13 +607,13 @@ private fun Header(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 CasaPill(
-                    text = stringResource(R.string.action_play),
+                    text = stringResource(if (header.mediaType == MediaType.AUDIOBOOK && header.listened is Listened.Partly) R.string.action_resume else R.string.action_play),
                     onClick = actions.play,
                     icon = Icons.Rounded.PlayArrow,
                     modifier = Modifier.focusRequester(playFocus),
                 )
                 val pills = listOfNotNull(
-                    shuffleAction(actions.shuffle).takeIf { header.mediaType != MediaType.TRACK },
+                    shuffleAction(actions.shuffle).takeIf { header.mediaType != MediaType.TRACK && !header.mediaType.isSpoken },
                     playNextAction(actions.playNext),
                     addToQueueAction(actions.addToQueue),
                     mixAction(actions.startMix).takeIf { hasEndlessMix(header.mediaType) },
@@ -642,7 +697,7 @@ private fun SectionMessage(text: String, modifier: Modifier = Modifier, onRetry:
     }
 }
 
-private val previewActions = ItemActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, previewMediaActions)
+private val previewActions = ItemActions({}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, previewMediaActions)
 
 private val previewAlbum = previewItem(MediaType.ALBUM, "Quiet Hours", "The Example Band", year = 1983)
 
@@ -711,6 +766,33 @@ private fun ItemGenrePreview() = ItemPreview(
     previewItem(MediaType.GENRE, "Harbour jazz"),
     Loadable.Ready(emptyList()),
     genre = Loadable.Ready(previewShelfItems.groupBy { it.mediaType }.map { (type, items) -> GenreShelf(type, items) }),
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ItemAudiobookPreview() = ItemPreview(
+    previewItem(MediaType.AUDIOBOOK, "The Lighthouse That Kept Its Own Hours").copy(
+        authors = listOf("Petra Saltmarsh"),
+        narrators = listOf("Osric Thimblewood"),
+        duration = 34_200,
+        resumePositionMs = 7_384_000,
+        metadata = Metadata(
+            description = "A keeper, a lamp and a clock that will not agree. ".repeat(8),
+            chapters = listOf("The Lamp Room", "A Visitor by the Low Road", "").mapIndexed { i, name -> Chapter(i + 1, name, i * 2_850.0) },
+        ),
+    ),
+    Loadable.Ready(emptyList()),
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ItemPodcastPreview() = ItemPreview(
+    previewItem(MediaType.PODCAST, "The Kettle Hour").copy(publisher = "Kettle Hour Productions"),
+    Loadable.Ready(
+        listOf("Whistle Notes" to null, "Live from the Harbour" to 3_905_000, "Limescale" to 0).map { (name, at) ->
+            previewItem(MediaType.PODCAST_EPISODE, name).copy(duration = 5_640, resumePositionMs = at, fullyPlayed = at == 0)
+        },
+    ),
 )
 
 @Preview(device = "id:tv_1080p")

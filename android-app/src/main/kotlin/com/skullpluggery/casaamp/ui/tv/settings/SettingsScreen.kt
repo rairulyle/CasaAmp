@@ -204,8 +204,8 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
         categoriesFocus.tryRequestFocus()
     }
     Column(modifier = Modifier.fillMaxSize().padding(start = CasaSpace.control)) {
-        if (!layout.titleInCorner) Text(
-            text = stringResource(innerPage ?: R.string.settings_title),
+        if (!layout.sectionsBelow) Text(
+            text = stringResource(R.string.settings_title),
             style = CasaType.screenTitle,
             color = CasaTheme.colors.text,
             modifier = Modifier.padding(top = ScrollRoom),

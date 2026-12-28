@@ -2,8 +2,8 @@
 # Frame timing for CasaAmp Dev, the debug and perf builds. See "The perf build and frame timing" in docs/dev-server.md.
 #
 #   scripts/tv-frames.sh watch <adb serial> <seconds> <label>
-#       Sends nothing. Resets the app's frame statistics, waits while a person uses the app (on a TV, the
-#       owner with his remote), then prints the frames, the janky frames (deadline missed) and the frame
+#       Sends nothing. Resets the app's frame statistics, waits while a person uses the app (on a TV, with
+#       the remote), then prints the frames, the janky frames (deadline missed) and the frame
 #       time percentiles. Use it on a real TV.
 #   scripts/tv-frames.sh route <emulator serial>
 #       Drives a fixed D-pad route on the emulator, signed in to the dev server: Home shelves, an album

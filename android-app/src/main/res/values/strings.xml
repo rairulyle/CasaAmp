@@ -348,6 +348,13 @@
     <string name="settings_summary_speaker_off">Speaker off</string>
     <string name="settings_match_output">Match this device\'s audio output</string>
     <string name="settings_match_output_help">Music in a format it can play. Turn off if it sounds wrong.</string>
+    <string name="settings_stream_format">Stream format</string>
+    <string name="stream_format_automatic">Automatic</string>
+    <string name="stream_format_automatic_description">Lossless, or smaller on mobile data</string>
+    <string name="stream_format_lossless">Lossless</string>
+    <string name="stream_format_lossless_description">FLAC or PCM</string>
+    <string name="stream_format_smaller">Smaller</string>
+    <string name="stream_format_smaller_description">Opus, uses less data</string>
     <string name="settings_server_address">Server address</string>
     <string name="settings_address_none_found">This server wasn\'t found on the network. Type its address instead.</string>
     <string name="settings_address_checking">Checking…</string>

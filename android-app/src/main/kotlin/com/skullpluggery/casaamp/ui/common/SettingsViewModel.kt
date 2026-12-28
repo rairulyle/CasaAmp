@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.ownSpeakerName
 import com.skullpluggery.casaamp.core.prefs.Preferences
@@ -98,6 +99,10 @@ class SettingsViewModel(
     val matchOutput: StateFlow<Boolean> = preferences.matchOutput
 
     fun setMatchOutput(on: Boolean) = preferences.setMatchOutput(on)
+
+    val streamFormat: StateFlow<StreamFormat> = preferences.streamFormat
+
+    fun setStreamFormat(format: StreamFormat) = preferences.setStreamFormat(format)
 
     val speakerDelayMs: StateFlow<Int> = preferences.speakerDelayMs
 

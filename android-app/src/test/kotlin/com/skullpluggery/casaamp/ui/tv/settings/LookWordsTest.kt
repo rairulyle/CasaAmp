@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.settings
 
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
@@ -17,5 +18,13 @@ class LookWordsTest {
         assertEquals(listOf("Dynamic" to "From the artwork", "OLED black" to "Pure black, white focus"), ColorSource.entries.map { it.words.english() })
         assertEquals(listOf("Standard" to null), HomeLook.entries.map { it.words.english() })
         assertEquals(listOf("Standard" to null), LibraryLook.entries.map { it.words.english() })
+    }
+
+    @Test
+    fun aStreamFormatSaysWhatItSends() {
+        assertEquals(
+            listOf("Automatic" to "Lossless, or smaller on mobile data", "Lossless" to "FLAC or PCM", "Smaller" to "Opus, uses less data"),
+            StreamFormat.entries.map { it.words.english() },
+        )
     }
 }

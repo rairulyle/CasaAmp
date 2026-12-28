@@ -65,6 +65,9 @@ object CasaFocus {
 
     val wideScale: ClickableSurfaceScale = scaleOf(FOCUSED_SCALE_WIDE)
 
+    /* For what stands so near an edge that clips it that growing would cut its ring. */
+    val still: ClickableSurfaceScale = scaleOf(1f)
+
     val avatarScale: ClickableSurfaceScale = scaleOf(FOCUSED_SCALE_AVATAR)
 
     private fun scaleOf(focused: Float) = ClickableSurfaceDefaults.scale(

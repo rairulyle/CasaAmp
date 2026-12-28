@@ -33,6 +33,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 data class HomeRow(
     val itemId: String,
@@ -95,6 +97,9 @@ private const val SIMILAR_LIMIT = 20
 private const val SHELF_LIMIT = 25
 private const val FIRST_PLAYLISTS = 500
 private const val ADMIN_ROLE = "admin"
+
+/* 2.11 sends a playlist in one reply once it has read all of it; 2.10 sends chunks as it reads. */
+private val wholePlaylistTimeout = 2.minutes
 
 /* The provider of the server's own rows, the only ones it cuts, at this many items. Any other row comes whole. */
 private const val LIBRARY_ROWS = "recommendations"
@@ -394,7 +399,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             .distinctUris()
 
     suspend fun playlistTracks(itemId: String, provider: String): List<MediaItem> =
-        children("music/playlists/playlist_tracks", itemId, provider)
+        children("music/playlists/playlist_tracks", itemId, provider, timeout = wholePlaylistTimeout.takeIf { client.serverHas(VERSION_2_11) })
 
     /* Without a limit Music Assistant 2.11 sends the first 500; 2.10 sends all in chunks of 500, of which only the
        first is read. */
@@ -443,13 +448,14 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         itemId: String,
         provider: String,
         limit: Int = NO_LIMIT,
+        timeout: Duration? = null,
         page: JsonObjectBuilder.() -> Unit = {},
     ): List<MediaItem> {
         val args = buildJsonObject {
             put("limit", limit)
             page()
         }
-        val reply = client.call(command, JsonObject(itemArgs(itemId, provider) + args))
+        val reply = client.call(command, JsonObject(itemArgs(itemId, provider) + args), timeout = timeout)
         return decoded { decodeList(reply) }
     }
 

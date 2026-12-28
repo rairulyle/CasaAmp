@@ -34,6 +34,10 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration.Companion.seconds
+
+/* The server allows itself 60 s to look up what to play, then 5 s for the speaker to start. */
+private val startTimeout = 75.seconds
 
 class QueuesRepository(
     private val client: MaClient,
@@ -74,22 +78,22 @@ class QueuesRepository(
             ),
         )
 
-    suspend fun playPause(queueId: String) = command("play_pause", queueId)
+    suspend fun playPause(queueId: String) = start("play_pause", queueId)
 
     suspend fun pause(queueId: String) = command("pause", queueId)
 
-    suspend fun resume(queueId: String) = command("resume", queueId)
+    suspend fun resume(queueId: String) = start("resume", queueId)
 
-    suspend fun next(queueId: String) = command("next", queueId)
+    suspend fun next(queueId: String) = start("next", queueId)
 
-    suspend fun previous(queueId: String) = command("previous", queueId)
+    suspend fun previous(queueId: String) = start("previous", queueId)
 
-    suspend fun skip(queueId: String, seconds: Int) = command("skip", queueId) { put("seconds", seconds) }
+    suspend fun skip(queueId: String, seconds: Int) = start("skip", queueId) { put("seconds", seconds) }
 
-    suspend fun seek(queueId: String, position: Int) = command("seek", queueId) { put("position", position) }
+    suspend fun seek(queueId: String, position: Int) = start("seek", queueId) { put("position", position) }
 
     suspend fun playIndex(queueId: String, queueItemId: String) =
-        command("play_index", queueId) { put("index", queueItemId) }
+        start("play_index", queueId) { put("index", queueItemId) }
 
     suspend fun setShuffle(queueId: String, enabled: Boolean) =
         command("shuffle", queueId) { put("shuffle_enabled", enabled) }
@@ -122,7 +126,7 @@ class QueuesRepository(
 
     /* `shuffled` also turns the queue's own shuffle on; without it the server settles that itself. */
     suspend fun playMedia(queueId: String, uris: List<String>, option: PlayOption, startItem: String?, shuffled: Boolean = false) =
-        command("play_media", queueId) {
+        start("play_media", queueId) {
             put("media", uris.singleOrNull()?.let(::JsonPrimitive) ?: JsonArray(uris.map(::JsonPrimitive)))
             put("option", option.wire)
             startItem?.let { put("start_item", it) }
@@ -136,6 +140,7 @@ class QueuesRepository(
                 put("source_queue_id", sourceQueueId)
                 put("target_queue_id", targetQueueId)
             },
+            timeout = startTimeout,
         )
     }
 
@@ -153,6 +158,10 @@ class QueuesRepository(
 
     private suspend fun command(name: String, queueId: String, extra: JsonObjectBuilder.() -> Unit = {}) {
         client.call("player_queues/$name", queueArgs(queueId, extra))
+    }
+
+    private suspend fun start(name: String, queueId: String, extra: JsonObjectBuilder.() -> Unit = {}) {
+        client.call("player_queues/$name", queueArgs(queueId, extra), timeout = startTimeout)
     }
 
     private suspend fun follow(connection: Int) = client.followSnapshot(

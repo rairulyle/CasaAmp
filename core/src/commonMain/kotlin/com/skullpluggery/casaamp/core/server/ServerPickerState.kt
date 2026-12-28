@@ -28,14 +28,24 @@ class ServerPickerState(
     private val confirm: suspend (DiscoveredServer) -> Boolean,
     private val scope: CoroutineScope,
 ) {
-    /** `searched` once a scan has ended, so "none found" is never said before anyone looked. */
-    data class Ui(val scanning: Boolean = false, val servers: List<DiscoveredServer> = emptyList(), val searched: Boolean = false) {
+    /**
+     * `searched` once a scan has ended, so "none found" is never said before anyone looked. `hidesUnencrypted` when
+     * addresses were found but left out of `servers` for not being encrypted.
+     */
+    data class Ui(
+        val scanning: Boolean = false,
+        val servers: List<DiscoveredServer> = emptyList(),
+        val searched: Boolean = false,
+        val hidesUnencrypted: Boolean = false,
+    ) {
         /** The addresses a session with this server, now at `current`, may move to. */
-        fun onlyServer(serverId: String?, current: ServerAddress?): Ui = copy(
-            servers = servers.filter { found ->
-                found.serverId == serverId && ServerAddress.parse(found.baseUrl)?.let { current?.mayMoveTo(it) } == true
-            },
-        )
+        fun onlyServer(serverId: String?, current: ServerAddress?): Ui {
+            if (current == null) return copy(servers = emptyList())
+            val (allowed, unencrypted) = servers
+                .filter { it.serverId == serverId }
+                .partition { found -> ServerAddress.parse(found.baseUrl)?.let(current::mayMoveTo) == true }
+            return copy(servers = allowed, hidesUnencrypted = unencrypted.isNotEmpty())
+        }
     }
 
     private val _ui = MutableStateFlow(Ui())

@@ -501,7 +501,9 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
                 ui = values.servers,
                 onRefresh = actions.findServers,
                 onPicked = { edit.focus.tryRequestFocus() },
-                noneFound = stringResource(R.string.settings_address_none_found),
+                noneFound = stringResource(
+                    if (values.servers.hidesUnencrypted) R.string.settings_address_only_unencrypted else R.string.settings_address_none_found,
+                ),
                 onImeAction = edit.confirm,
                 besideField = { SaveButton(edit) },
                 underField = edit.note,

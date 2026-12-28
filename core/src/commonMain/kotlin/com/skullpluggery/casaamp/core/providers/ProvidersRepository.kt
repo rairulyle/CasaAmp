@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.reconnectDelay
 import com.skullpluggery.casaamp.core.library.SourceOption
 import com.skullpluggery.casaamp.core.library.librarySource
+import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -18,7 +19,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -36,6 +41,7 @@ private data class ProviderInstance(
     val type: String = "",
     val domain: String = "",
     val name: String = "",
+    val available: Boolean = true,
     @SerialName("is_streaming_provider") val isStreamingProvider: Boolean? = null,
     @SerialName("supported_features") val supportedFeatures: List<String> = emptyList(),
 )
@@ -57,6 +63,7 @@ data class ProviderNames(
     private val serverId: String = "",
     private val music: Set<String> = emptySet(),
     private val searchable: Set<String> = emptySet(),
+    private val playable: Set<String>? = null,
 ) {
     fun nameOf(instanceOrDomain: String): String? = byInstance[instanceOrDomain] ?: byDomain[instanceOrDomain]
 
@@ -77,6 +84,10 @@ data class ProviderNames(
     fun searchSources(): List<SourceOption> = listOf(librarySource) + sourcesOf(searchable)
 
     internal fun isNonStreaming(instanceId: String): Boolean = instanceId in nonStreaming
+
+    /* The server skips a source that is not available now, and lets another account of a streaming service stand in. */
+    internal fun canPlay(mapping: ProviderMapping): Boolean =
+        playable == null || mapping.providerInstance in playable || mapping.providerDomain in playable
 
     /* Before the list is read, every provider may be asked; the server answers an empty list for one that cannot. */
     fun listsArtistAlbums(instanceId: String): Boolean = artistAlbums?.contains(instanceId) ?: true
@@ -103,6 +114,7 @@ private fun namesOf(providers: List<ProviderInstance>, manifests: List<ProviderM
         serverId = serverId,
         music = providers.filter { it.type == MUSIC }.map { it.instanceId }.toSet(),
         searchable = providers.filter { it.type == MUSIC && SEARCH in it.supportedFeatures }.map { it.instanceId }.toSet(),
+        playable = providers.filter { it.available }.flatMap { listOfNotNull(it.instanceId, it.domain.takeIf { _ -> it.isStreamingProvider == true }) }.toSet(),
     )
 }
 
@@ -137,14 +149,14 @@ class ProvidersRepository(
                 .collectLatest { wanted ->
                     iconsLock.withLock { icons.clear() }
                     when (wanted) {
-                        is Wanted.Load -> load(wanted.serverId)
+                        is Wanted.Load -> merge(flowOf(Unit), client.events.filter { it.event == "providers_updated" }.map {}).collectLatest { load(wanted.serverId) }
                         Wanted.Forget -> _names.value = ProviderNames.NONE
                     }
                 }
         }
     }
 
-    /* Tried again until it succeeds: the names are read once per connection, so one failure would leave them off. */
+    /* Tried again until it succeeds: the names are read seldom, so one failure would leave them off. */
     private suspend fun load(serverId: String) {
         var attempt = 0
         while (true) {

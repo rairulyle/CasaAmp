@@ -87,6 +87,35 @@ class LyricsLayoutTest {
     }
 
     @Test
+    fun linesReachingIntoTheTakenTopHideAndTheOthersStay() {
+        val free = syncedTarget(five, current = 2, viewTop = 0, viewBottom = 200)
+        val taken = syncedTarget(five, current = 2, viewTop = 0, viewBottom = 200, topTaken = 56)
+        assertEquals(free.offset, taken.offset)
+        assertEquals(1..3, free.window)
+        assertEquals(2..3, taken.window)
+    }
+
+    @Test
+    fun theCurrentLineMovesOnlyAsFarAsTheTakenTopAsks() {
+        val target = syncedTarget(five, current = 2, viewTop = 0, viewBottom = 140, topTaken = 56)
+        assertEquals(56 - 100, target.offset)
+        assertEquals(2..2, target.window)
+    }
+
+    @Test
+    fun theCurrentLineShowsUnderTheTakenTopEvenWhereItDoesNotFit() {
+        val target = syncedTarget(five, current = 2, viewTop = 0, viewBottom = 80, topTaken = 56)
+        assertEquals(56 - 100, target.offset)
+        assertEquals(2..2, target.window)
+    }
+
+    @Test
+    fun beforeTheFirstLineTheTakenTopMovesNothing() = assertEquals(
+        syncedTarget(five, current = NO_LINE, viewTop = 0, viewBottom = 200),
+        syncedTarget(five, current = NO_LINE, viewTop = 0, viewBottom = 200, topTaken = 56),
+    )
+
+    @Test
     fun plainLyricsStartAtTheTopAndEndAtTheBottom() {
         assertEquals(0, plainTarget(five, progress = 0f, viewTop = 0, viewBottom = 120).offset)
         assertEquals(120 - 240, plainTarget(five, progress = 1f, viewTop = 0, viewBottom = 120).offset)

@@ -27,6 +27,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -40,13 +43,13 @@ import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.TouchTarget
-import com.skullpluggery.casaamp.ui.common.onTouched
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 private const val STEP_REPEAT_MILLIS = 200L
 private val timingIconSize = 24.dp
 private val timingTextWidth = 104.dp
+private val timingRoom = TouchTarget + CasaSpace.small
 
 /* Whether a remote or a finger is on the lyrics. */
 @Stable
@@ -81,10 +84,11 @@ fun LyricsView(
     }
     /* Lyrics that go while they have focus do not tell that it is gone. */
     DisposableEffect(use) { onDispose { use.focused = false } }
+    val timing = shown.lyrics is Lyrics.Synced && timingShows(arrangement, controlsShown.value, use.focused, touched = use.touches > 0)
     Box(
         modifier = modifier
             .onFocusChanged { use.focused = it.hasFocus }
-            .then(if (LocalWindowLayout.current.television) Modifier else Modifier.onTouched(use.touch)),
+            .then(if (LocalWindowLayout.current.television) Modifier else Modifier.onLetGo(use.touch)),
     ) {
         LyricsPane(
             lyrics = shown.lyrics,
@@ -97,8 +101,9 @@ fun LyricsView(
             use = use,
             focusable = focusable,
             onSeek = onSeek,
+            topTaken = if (timing) timingRoom else 0.dp,
         )
-        if (shown.lyrics is Lyrics.Synced && timingShows(arrangement, controlsShown.value, use.focused, touched = use.touches > 0)) {
+        if (timing) {
             LyricsTiming(
                 shiftMs = shown.shiftMs,
                 onStep = shown.stepShift,
@@ -107,6 +112,13 @@ fun LyricsView(
                 modifier = Modifier.align(Alignment.TopEnd),
             )
         }
+    }
+}
+
+/* Not when the finger comes down: the control would then hide the line under it before the tap is done. */
+private fun Modifier.onLetGo(action: () -> Unit): Modifier = pointerInput(action) {
+    awaitPointerEventScope {
+        while (true) if (awaitPointerEvent(PointerEventPass.Final).type == PointerEventType.Release) action()
     }
 }
 

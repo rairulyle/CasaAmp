@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocket
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.prefs.Preferences
+import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -20,7 +21,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -82,15 +83,15 @@ class SettingsViewModelTest {
         backgroundScope,
     )
 
-    private fun TestScope.viewModel(session: MaSession = signedOutSession()): SettingsViewModel =
+    private fun TestScope.viewModel(session: MaSession = signedOutSession(), found: List<DiscoveredServer> = emptyList()): SettingsViewModel =
         SettingsViewModel(
             session,
             preferences,
             speakerName,
             renameSpeaker = { name -> (name.isNotBlank()).also { if (it) speakerName.value = name } },
             switchSpeaker = { switched += it },
-            serverSource = { emptyFlow() },
-            confirmServer = { false },
+            serverSource = { found.asFlow() },
+            confirmServer = { true },
         ).also { runCurrent() }
 
     @Test
@@ -172,6 +173,23 @@ class SettingsViewModelTest {
         runCurrent()
         viewModel.forgetAddressFailure()
         assertEquals(SettingsViewModel.AddressCheck.Idle, viewModel.addressCheck.value)
+    }
+
+    private fun TestScope.offeredTo(sessionAt: String): List<String> {
+        val found = listOf(
+            DiscoveredServer(serverId = "srv", name = "Home", baseUrl = "http://192.0.2.20:8095", version = null),
+            DiscoveredServer(serverId = "srv-2", name = "Den", baseUrl = "http://192.0.2.21:8095", version = null),
+        )
+        val viewModel = viewModel(signedInSession(sessionAt) { AcceptingSocket() }, found)
+        viewModel.findServers()
+        runCurrent()
+        return viewModel.servers.value.servers.map { it.baseUrl }
+    }
+
+    @Test
+    fun aFoundServerIsOfferedOnlyWhereTheSessionMayMoveToIt() = runTest(dispatcher) {
+        assertEquals(listOf("http://192.0.2.20:8095"), offeredTo("http://192.0.2.10:8095"))
+        assertEquals(emptyList(), offeredTo(HOME))
     }
 
     /* The check of the new address passes, and the session's own connection then never gets there. */

@@ -4,6 +4,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MenuKeysTest {
@@ -29,5 +30,11 @@ class MenuKeysTest {
         assertTrue(press(Key.MediaPlayPause))
         assertTrue(press(Key.Search))
         assertEquals(listOf(Key.MediaPlayPause, Key.Search), sentToPage)
+    }
+
+    @Test
+    fun tabStaysInTheMenu() {
+        assertFalse(press(Key.Tab))
+        assertEquals(emptyList(), sentToPage)
     }
 }

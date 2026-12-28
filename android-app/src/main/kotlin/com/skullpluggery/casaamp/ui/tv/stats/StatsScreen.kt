@@ -69,6 +69,7 @@ import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.rememberSkeletonPulse
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
+import com.skullpluggery.casaamp.ui.common.shownWhenChosen
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import java.text.NumberFormat
@@ -180,7 +181,7 @@ private fun Periods(selected: StatsPeriod, selectedFocus: FocusRequester, onSele
                 text = stringResource(period.label),
                 selected = period == selected,
                 onClick = { onSelect(period) },
-                modifier = if (period == selected) Modifier.focusRequester(selectedFocus) else Modifier,
+                modifier = Modifier.shownWhenChosen(period == selected).then(if (period == selected) Modifier.focusRequester(selectedFocus) else Modifier),
             )
         }
     }

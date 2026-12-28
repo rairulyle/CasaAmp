@@ -7,6 +7,8 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -155,6 +157,15 @@ internal fun Modifier.tappable(interactions: MutableInteractionSource, enabled: 
             onTap = { tap() },
         )
     }
+}
+
+/* Scrolls what a finger chose at the edge of a row wholly into view, as focus does for keys. */
+@Composable
+fun Modifier.shownWhenChosen(chosen: Boolean): Modifier {
+    if (!showsPointerControls()) return this
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(chosen) { if (chosen) requester.bringIntoView() }
+    return bringIntoViewRequester(requester)
 }
 
 /* Tells of every finger put down, before what is under it reacts. */

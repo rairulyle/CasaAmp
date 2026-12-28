@@ -64,6 +64,11 @@ internal fun SignInError.message(): Int? = when (this) {
     SignInError.BUSY -> null
 }
 
+internal fun SignInError.isAboutAddress(): Boolean = when (this) {
+    SignInError.INVALID_ADDRESS, SignInError.UNREACHABLE, SignInError.SERVER_TOO_OLD -> true
+    SignInError.WRONG_CREDENTIALS, SignInError.FAILED, SignInError.BUSY -> false
+}
+
 @Composable
 fun ConnectScreen(
     adding: Boolean,
@@ -90,7 +95,7 @@ fun ConnectScreen(
             ?: button.requestFocus()
     }
     LaunchedEffect(ui.error) {
-        if (ui.error != null) passwordFocus.requestFocus()
+        ui.error?.let { (if (it.isAboutAddress()) addressFocus else passwordFocus).requestFocus() }
     }
 
     FormArea {

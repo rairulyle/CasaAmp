@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
@@ -206,7 +207,8 @@ private fun Arranged(labels: SideLabels, line: String, named: Boolean, modifier:
             )
             val perRow = LocalWindowLayout.current.sideButtonsPerRow
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(if (perRow == Int.MAX_VALUE) CasaSpace.small / 2 else CasaSpace.large),
+                modifier = if (perRow == Int.MAX_VALUE) Modifier else Modifier.fillMaxWidth(),
+                horizontalArrangement = if (perRow == Int.MAX_VALUE) Arrangement.spacedBy(CasaSpace.small / 2) else Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
                 maxItemsInEachRow = perRow,
             ) { buttons() }

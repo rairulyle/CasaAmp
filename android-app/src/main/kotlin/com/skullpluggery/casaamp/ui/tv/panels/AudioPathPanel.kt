@@ -419,7 +419,7 @@ private fun AudioPathPreview(path: AudioPath?) {
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun AudioPathBitPerfectPreview() = AudioPathPreview(
-    audioPathOf(previewStream(cd), "living", "living", previewDevice(OutputFormat(44100, 16, fromDevice = true, previewReceiver)), previewNames),
+    audioPathOf(previewStream(cd), "living", "living", null, previewNames),
 )
 
 @Preview(device = "id:tv_1080p")

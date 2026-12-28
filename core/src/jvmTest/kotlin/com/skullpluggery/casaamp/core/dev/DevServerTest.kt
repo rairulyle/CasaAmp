@@ -695,6 +695,27 @@ class DevServerTest {
     }
 
     @Test
+    fun aTrackListedFromFilesThatStreamsFromSpotifyShowsSpotifyOnceItPlays() = devTest {
+        signIn()
+        val names = ProvidersRepository(client, session, scope).names
+        names.awaitFirst { it.nameOf(FILES) != null }
+        val qualities = qualitiesWith(names)
+        val playlist = library.library(LibraryKind.PLAYLISTS, 0, 10).items.single { it.name == "Songs Spotify Also Has" }
+        val row = library.playlistTracks(playlist.itemId, playlist.provider).single { it.itemId == STREAMED_FROM_SPOTIFY }
+        val libraryRow = library.item(MediaType.TRACK, row.itemId, row.provider)
+        assertEquals("Dev Files", qualities.predict(row)?.source?.name)
+        assertEquals("Dev Files", qualities.now(libraryRow)?.source?.name)
+
+        val streamed = QualityLine(QualityTier.HI_RES, FormatParts("FLAC", true, 24, 44_100), names.value.sourceOf(SPOTIFY))
+        selectSpeaker(DevWorld.LIVING_ROOM)
+        speaker.playMedia(listOf(playlist.uri), PlayOption.REPLACE, startItem = row.uri)
+        listOf(row, libraryRow).forEach { shown -> assertEquals(streamed, qualities.of(shown).first { it == streamed }) }
+        speaker.next()
+        speaker.nowPlaying.awaitFirst { it != null && it.title != row.name }
+        listOf(row, libraryRow).forEach { assertEquals(streamed, qualities.now(it)) }
+    }
+
+    @Test
     fun aPlaylistListsSpotifysTracksAndTheirLibraryItemsPlayBetterFromFiles() = devTest {
         signIn()
         val names = ProvidersRepository(client, session, scope).names.awaitFirst { it.nameOf(FILES) != null }

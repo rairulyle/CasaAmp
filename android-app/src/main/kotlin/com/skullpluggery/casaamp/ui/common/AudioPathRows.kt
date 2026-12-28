@@ -114,10 +114,10 @@ fun reasonText(reason: NotBitPerfectReason, s: Strings): String = when (reason) 
     is NotBitPerfectReason.ChannelsChanged ->
         if (reason.to == 1) s.get(R.string.audio_reason_mono) else s.get(R.string.audio_reason_channels, "${reason.from}$ARROW${reason.to}")
     is NotBitPerfectReason.ChannelRouting -> when (reason.channel) {
-        LEFT -> s.get(R.string.audio_reason_left_only)
-        RIGHT -> s.get(R.string.audio_reason_right_only)
-        BOTH -> s.get(R.string.audio_reason_mono)
-        else -> s.get(R.string.audio_reason_one_channel, reason.channel)
+        LEFT -> s.get(R.string.audio_reason_source_channel, s.get(R.string.audio_channel_left))
+        RIGHT -> s.get(R.string.audio_reason_source_channel, s.get(R.string.audio_channel_right))
+        BOTH -> s.get(R.string.audio_reason_mixed_to_mono)
+        else -> s.get(R.string.audio_reason_source_channel, reason.channel)
     }
     NotBitPerfectReason.Dsp -> s.get(R.string.audio_dsp)
     is NotBitPerfectReason.PlaybackSpeed -> s.get(R.string.audio_reason_speed, shortNumber(reason.speed))
@@ -155,6 +155,7 @@ private fun stageRows(stage: PathStage, path: AudioPath, s: Strings): PathStageR
     val formatRow = { format: FormatParts? ->
         format?.let { PathFactRow.Words(s.get(R.string.audio_fact_format), formatText(if (path.verdict == null) it else it.copy(bitRate = null), s)) }
     }
+    val sourceName = path.stages.firstNotNullOfOrNull { (it as? PathStage.Source)?.providerName } ?: s.get(R.string.audio_place_source)
     val words = { label: Int, value: String -> PathFactRow.Words(s.get(label), value) }
     return when (stage) {
         is PathStage.Source -> PathStageRows(
@@ -171,8 +172,8 @@ private fun stageRows(stage: PathStage, path: AudioPath, s: Strings): PathStageR
             s.get(R.string.audio_stage_server),
             listOfNotNull(
                 formatRow(stage.pcm),
-                normalisation(stage.normalization, s)?.let { PathFactRow.Words(s.get(R.string.audio_normalisation), it) },
-                crossfadeText(stage.crossfade)?.let { PathFactRow.Words(s.get(R.string.audio_crossfade), s.get(it)) },
+                normalisation(stage.normalization, sourceName, s)?.let { PathFactRow.Words(s.get(R.string.audio_normalisation), it) },
+                crossfadeText(stage.crossfade)?.let { PathFactRow.Words(s.get(R.string.audio_crossfade), s.get(it, sourceName)) },
                 dsp(stage.dsp, s)?.let { PathFactRow.Words(s.get(R.string.audio_dsp), it) },
             ),
         )
@@ -204,7 +205,7 @@ private fun outputRows(output: OutputFormat, s: Strings): List<PathFactRow> {
 }
 
 private fun depthAndRate(bitDepth: Int?, sampleRate: Int?, s: Strings): String? =
-    listOfNotNull(bitDepth?.let { s.get(R.string.audio_bits, it) }, sampleRate?.let { s.get(R.string.audio_khz, kiloHertz(it)) })
+    listOfNotNull(sampleRate?.let { s.get(R.string.audio_khz, kiloHertz(it)) }, bitDepth?.let { s.get(R.string.audio_bits, it) })
         .joinToString(DETAIL_SEPARATOR).ifEmpty { null }
 
 @StringRes
@@ -230,14 +231,14 @@ private fun rates(from: Int, to: Int, s: Strings) = s.get(R.string.audio_khz, ki
 private fun depths(from: Int, to: Int, s: Strings) = "$from$ARROW${s.get(R.string.audio_bits, to)}"
 
 /* The server leaves normalisation out both when it is off and when its mode is unknown. */
-private fun normalisation(normalization: Normalization?, s: Strings): String? {
-    val mode = normalization?.mode?.let(::normalisationText)?.let { s.get(it) } ?: return null
+private fun normalisation(normalization: Normalization?, sourceName: String, s: Strings): String? {
+    val mode = normalization?.mode?.let(::normalisationText)?.let { s.get(it, sourceName) } ?: return null
     val gain = normalization.appliedGainDb?.takeIf { normalization.mode != NormalizationMode.SOURCE } ?: return mode
     return listOf(mode, s.get(R.string.audio_decibels, signedDecibels(gain))).joinToString(DETAIL_SEPARATOR)
 }
 
 private fun dsp(dsp: DspDetails?, s: Strings): String? = when (dsp?.state) {
-    DspState.DISABLED_BY_UNSUPPORTED_GROUP -> s.get(R.string.audio_dsp_off_in_group)
+    DspState.DISABLED_BY_UNSUPPORTED_GROUP -> s.get(R.string.audio_dsp_unavailable_in_group)
     DspState.ENABLED -> {
         val filters = dsp.filters.filter { it.enabled }.map { s.get(filterText(it.type)) }
         val gains = listOf(R.string.audio_dsp_input_gain to dsp.inputGain, R.string.audio_dsp_output_gain to dsp.outputGain)

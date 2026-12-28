@@ -75,17 +75,17 @@ class AudioPathRowsTest {
         val sheet = sheet(stream())
         assertEquals("Bit-perfect", sheet.verdict)
         assertEquals(emptyList(), sheet.changes.map { it.text })
-        assertEquals(listOf("Source", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
-        assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to lossless), sheet.facts("Source"))
-        assertEquals(mapOf<String, Any>("Format" to "PCM · 16-bit · 44.1\u00A0kHz"), sheet.facts("Music Assistant"))
-        assertEquals(mapOf("Format" to "FLAC · 16-bit · 44.1\u00A0kHz", "Quality" to lossless), sheet.facts("Delivery"))
+        assertEquals(listOf("Input", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
+        assertEquals(mapOf("Format" to "FLAC · 44.1\u00A0kHz · 16-bit", "From" to "Qobuz", "Quality" to lossless), sheet.facts("Input"))
+        assertEquals(mapOf<String, Any>("Format" to "PCM · 44.1\u00A0kHz · 16-bit"), sheet.facts("Music Assistant"))
+        assertEquals(mapOf("Format" to "FLAC · 44.1\u00A0kHz · 16-bit", "Quality" to lossless), sheet.facts("Delivery"))
     }
 
     @Test fun withoutAChainTheHeadingSaysSoAndOnlyTheSourceIsListed() {
         val sheet = sheet(stream(chain = false))
         assertEquals("Not enough information", sheet.verdict)
         assertEquals(emptyList(), sheet.changes.map { it.text })
-        assertEquals(listOf("Source"), sheet.stages.map { it.heading })
+        assertEquals(listOf("Input"), sheet.stages.map { it.heading })
     }
 
     @Test fun theStagesSayWhatTheChangesDoNot() {
@@ -100,34 +100,41 @@ class AudioPathRowsTest {
         val sheet = sheet(stream(FLAC_24_96, delivered = AudioFormat("flac", 48000, 24), quality = AudioQuality.HI_RES, bitPerfect = false, queue = queue, dsp = dsp, channel = "FL"))
         assertEquals("Fair", sheet.verdict)
         assertEquals(
-            listOf("96 \u2192 48\u00A0kHz", "Left channel only", "DSP", "Speed 1.25×", "Ambient sound", "Normalisation", "Crossfade"),
+            listOf("96 \u2192 48\u00A0kHz", "Source channel: Left", "DSP", "Speed 1.25×", "Ambient sound", "Normalisation", "Crossfade"),
             sheet.changes.map { it.text },
         )
         assertEquals(
             mapOf<String, Any>(
-                "Format" to "PCM · 32-bit float · 96\u00A0kHz",
+                "Format" to "32-bit float PCM · 96\u00A0kHz",
                 "Normalisation" to "Measured · \u22126.2 dB",
                 "Crossfade" to "Standard",
-                "DSP" to "Parametric EQ, output \u22122.0 dB",
+                "DSP" to "Parametric EQ, Output Gain (\u22122 dB)",
             ),
             sheet.facts("Music Assistant"),
         )
-        assertEquals(mapOf("Format" to "FLAC · 24-bit · 48\u00A0kHz", "Quality" to hiRes), sheet.facts("Delivery"))
+        assertEquals(mapOf("Format" to "FLAC · 48\u00A0kHz · 24-bit", "Quality" to hiRes), sheet.facts("Delivery"))
+    }
+
+    @Test fun whatTheSourceAppliedNamesIt() {
+        val queue = untouched.copy(normalization = Normalization(NormalizationMode.SOURCE), crossfadeMode = CrossfadeMode.SOURCE)
+        val facts = sheet(stream(queue = queue)).facts("Music Assistant")
+        assertEquals("Applied by Qobuz", facts["Normalisation"])
+        assertEquals("Applied by Qobuz", facts["Crossfade"])
     }
 
     @Test fun aDspThatDoesNothingIsLeftOutAndOneAGroupTurnsOffIsNot() {
         assertNull(sheet(stream(dsp = DspDetails(DspState.ENABLED))).facts("Music Assistant")["DSP"])
-        assertEquals("Off in group", sheet(stream(dsp = DspDetails(DspState.DISABLED_BY_UNSUPPORTED_GROUP))).facts("Music Assistant")["DSP"])
+        assertEquals("Unavailable for this group", sheet(stream(dsp = DspDetails(DspState.DISABLED_BY_UNSUPPORTED_GROUP))).facts("Music Assistant")["DSP"])
     }
 
     @Test fun onThisDeviceTheOutputIsAddedAndADecoderOnlyWhenItDiffers() {
         val sheet = sheet(stream(), thisDevice(OutputFormat(48000, 16, fromDevice = true)))
-        assertEquals(listOf("Source", "Music Assistant", "Delivery", "Output"), sheet.stages.map { it.heading })
-        assertEquals(mapOf<String, Any>("Running at" to "16-bit · 48\u00A0kHz"), sheet.facts("Output"))
+        assertEquals(listOf("Input", "Music Assistant", "Delivery", "Output"), sheet.stages.map { it.heading })
+        assertEquals(mapOf<String, Any>("Running at" to "48\u00A0kHz · 16-bit"), sheet.facts("Output"))
         assertEquals("Good", sheet.verdict)
         assertEquals(listOf("Output 44.1 \u2192 48\u00A0kHz"), sheet.changes.map { it.text })
         val deep = sheet(stream(FLAC_24_96, quality = AudioQuality.HI_RES), thisDevice(OutputFormat(96000, null, fromDevice = false)))
-        assertEquals(mapOf<String, Any>("Format" to "FLAC · 16-bit · 44.1\u00A0kHz"), deep.facts("Decoder"))
+        assertEquals(mapOf<String, Any>("Format" to "FLAC · 44.1\u00A0kHz · 16-bit"), deep.facts("Decoder"))
         assertEquals(mapOf<String, Any>("Running at" to "96\u00A0kHz"), deep.facts("Output"))
         assertEquals(listOf("Output depth unknown"), deep.changes.map { it.text })
     }
@@ -138,8 +145,8 @@ class AudioPathRowsTest {
             mapOf<String, Any>(
                 "Device" to "AV Receiver",
                 "Connection" to "HDMI",
-                "Running at" to "16-bit · 48\u00A0kHz",
-                "Supports" to "24-bit · 192\u00A0kHz",
+                "Running at" to "48\u00A0kHz · 16-bit",
+                "Supports" to "192\u00A0kHz · 24-bit",
             ),
             output(OutputDevice("AV Receiver", OutputRoute.HDMI, 192000, 24)),
         )
@@ -158,10 +165,10 @@ class AudioPathRowsTest {
 
     @Test fun onlyChannelsOtherThanStereoAreListedAndOnlyOnce() {
         val surround = FLAC_16_44.copy(channels = 6)
-        assertNull(sheet(stream()).facts("Source")["Channels"])
-        assertEquals("6", sheet(stream(surround)).facts("Source")["Channels"])
-        assertEquals("Mono", sheet(stream(FLAC_16_44.copy(channels = 1))).facts("Source")["Channels"])
-        assertNull(sheet(stream(surround, delivered = FLAC_16_44)).facts("Source")["Channels"])
+        assertNull(sheet(stream()).facts("Input")["Channels"])
+        assertEquals("6", sheet(stream(surround)).facts("Input")["Channels"])
+        assertEquals("Mono", sheet(stream(FLAC_16_44.copy(channels = 1))).facts("Input")["Channels"])
+        assertNull(sheet(stream(surround, delivered = FLAC_16_44)).facts("Input")["Channels"])
     }
 
     @Test fun theAudioSettingsAreOfferedOnceAndOnlyOnThisDevice() {
@@ -177,7 +184,7 @@ class AudioPathRowsTest {
         val sheet = sheet(stream(), thisDevice(output = null, volume = 80))
         assertEquals("Excellent", sheet.verdict)
         assertEquals(listOf("Volume 80%", "Output unknown"), sheet.changes.map { it.text })
-        assertEquals(listOf("Source", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
+        assertEquals(listOf("Input", "Music Assistant", "Delivery"), sheet.stages.map { it.heading })
     }
 
     @Test fun eachChangeSaysTheStarsItTakesOff() {
@@ -197,7 +204,7 @@ class AudioPathRowsTest {
         val poor = sheet(stream(AudioFormat("mp3", 44100, 16, bitRate = 128), delivered = FLAC_16_44, quality = AudioQuality.LOW, bitPerfect = false))
         assertEquals("Poor", poor.verdict)
         assertEquals(listOf("Lossy source · 128\u00A0kbps"), poor.changes.map { it.text })
-        assertEquals(mapOf("Format" to "MP3 · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to lossy), poor.facts("Source"))
+        assertEquals(mapOf("Format" to "MP3 · 44.1\u00A0kHz", "From" to "Qobuz", "Quality" to lossy), poor.facts("Input"))
         val fair = sheet(stream(AudioFormat("ogg", 44100, 16, bitRate = 320), delivered = FLAC_16_44, quality = AudioQuality.STANDARD, bitPerfect = false))
         assertEquals("Fair", fair.verdict)
     }
@@ -213,10 +220,10 @@ class AudioPathRowsTest {
             NotBitPerfectReason.ReducedDepth(24, 16) to "24 \u2192 16-bit",
             NotBitPerfectReason.ChannelsChanged(6, 2) to "6 \u2192 2 channels",
             NotBitPerfectReason.ChannelsChanged(2, 1) to "Mono",
-            NotBitPerfectReason.ChannelRouting("FL") to "Left channel only",
-            NotBitPerfectReason.ChannelRouting("FR") to "Right channel only",
-            NotBitPerfectReason.ChannelRouting("ALL") to "Mono",
-            NotBitPerfectReason.ChannelRouting("LFE") to "LFE channel only",
+            NotBitPerfectReason.ChannelRouting("FL") to "Source channel: Left",
+            NotBitPerfectReason.ChannelRouting("FR") to "Source channel: Right",
+            NotBitPerfectReason.ChannelRouting("ALL") to "Mixed to mono",
+            NotBitPerfectReason.ChannelRouting("LFE") to "Source channel: LFE",
             NotBitPerfectReason.Dsp to "DSP",
             NotBitPerfectReason.PlaybackSpeed(1.25) to "Speed 1.25×",
             NotBitPerfectReason.Overlay to "Ambient sound",

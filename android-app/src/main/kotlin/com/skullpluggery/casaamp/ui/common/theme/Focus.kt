@@ -28,7 +28,6 @@ import androidx.tv.material3.ClickableSurfaceScale
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.ui.common.byTouch
-import com.skullpluggery.casaamp.theme.overArt
 import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.theme.overArtFocused
 import kotlinx.coroutines.flow.first

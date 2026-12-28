@@ -14,7 +14,7 @@ class LookWordsTest {
     @Test
     fun aLookSaysHowItDiffersWhereThereIsAChoice() {
         assertEquals(listOf("Cover" to "The artwork, large", "Vinyl" to "A spinning record"), NowPlayingLook.entries.map { it.words.english() })
-        assertEquals(listOf("Dynamic" to null), ColorSource.entries.map { it.words.english() })
+        assertEquals(listOf("Dynamic" to "From the artwork", "OLED black" to "Pure black, white focus"), ColorSource.entries.map { it.words.english() })
         assertEquals(listOf("Standard" to null), HomeLook.entries.map { it.words.english() })
         assertEquals(listOf("Standard" to null), LibraryLook.entries.map { it.words.english() })
     }

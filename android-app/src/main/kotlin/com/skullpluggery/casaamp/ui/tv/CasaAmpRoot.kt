@@ -179,6 +179,7 @@ fun CasaAmpRoot() {
     val state by session.state.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
     val reduceEffects by preferences.reduceEffects.collectAsStateWithLifecycle()
+    val colorSource by preferences.colorSource.collectAsStateWithLifecycle()
     val playback = koinViewModel<PlaybackViewModel>()
     val heroes = koinViewModel<HeroViewModel>()
     val accounts = koinViewModel<AccountsViewModel>()
@@ -188,7 +189,7 @@ fun CasaAmpRoot() {
     var top by remember { mutableStateOf<NavKey?>(null) }
     val signedOut = state is SessionState.SignedOut
     val artUrl = artworkInView(top, colours, playingArt).takeUnless { signedOut }
-    CasaTheme(spec = Themes.dynamic, artUrl = artUrl, reduceEffects = reduceEffects) {
+    CasaTheme(spec = Themes.dynamic, artUrl = artUrl, reduceEffects = reduceEffects, colorSource = colorSource) {
         CasaAmpTheme {
             PointerUse { ProvideWindowLayout {
                 // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.

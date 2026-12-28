@@ -69,7 +69,8 @@ internal class LookWords(@StringRes val name: Int, @StringRes val description: I
 
 internal val ColorSource.words: LookWords
     get() = when (this) {
-        ColorSource.DYNAMIC -> LookWords(R.string.colours_dynamic)
+        ColorSource.DYNAMIC -> LookWords(R.string.colours_dynamic, R.string.colours_dynamic_description)
+        ColorSource.OLED_BLACK -> LookWords(R.string.colours_oled_black, R.string.colours_oled_black_description)
     }
 
 internal val HomeLook.words: LookWords

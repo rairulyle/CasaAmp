@@ -331,6 +331,9 @@
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
     <string name="colours_dynamic">Dynamic</string>
+    <string name="colours_oled_black">OLED black</string>
+    <string name="colours_dynamic_description">From the artwork</string>
+    <string name="colours_oled_black_description">Pure black, white focus</string>
     <string name="look_standard">Standard</string>
     <string name="look_cover">Cover</string>
     <string name="look_vinyl">Vinyl</string>

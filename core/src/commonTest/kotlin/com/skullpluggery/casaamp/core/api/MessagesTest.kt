@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.api
 
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -7,6 +8,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -61,5 +63,11 @@ class MessagesTest {
             maJson.parseToJsonElement(encodeCommand("m1", "auth", buildJsonObject { put("token", "t") })),
         )
         assertFalse("args" in maJson.parseToJsonElement(encodeCommand("m2", "players/all", null)).jsonObject)
+    }
+
+    @Test fun nestingWithoutEndIsRefused() {
+        val nested = "[".repeat(100_000) + "]".repeat(100_000)
+        assertFailsWith<SerializationException> { maJson.parseToJsonElement(nested) }
+        assertNull(parseIncoming("""{"message_id":"m1","result":$nested}"""))
     }
 }

@@ -103,7 +103,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
     val probe = QualityProbe(FakeDecoders())
     val output = MutableStateFlow<OutputFormat?>(null)
     val matchOutput = MutableStateFlow(true)
-    val streamFormat = MutableStateFlow(StreamFormat.AUTOMATIC)
+    val streamFormat = MutableStateFlow(StreamFormat.LOSSLESS)
     val metered = MutableStateFlow(false)
     val delayMs = MutableStateFlow(0)
     val own = MutableStateFlow<OwnPlayback?>(OwnPlayback("track-1", playing = true))
@@ -818,6 +818,7 @@ class LocalSpeakerTest {
 
     @Test
     fun anAutomaticFormatFollowsTheNetworkAndAChosenOneDoesNot() = test { h ->
+        h.streamFormat.value = StreamFormat.AUTOMATIC
         h.speaker.setWanted(true)
         h.ready()
         assertEquals(listOf(AudioCodec.FLAC), assertNotNull(h.config).codecPreference)

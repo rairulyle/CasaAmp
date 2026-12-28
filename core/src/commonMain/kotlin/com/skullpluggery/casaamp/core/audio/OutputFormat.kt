@@ -1,7 +1,7 @@
 package com.skullpluggery.casaamp.core.audio
 
 private const val MIXER_RATE = 48_000
-private const val BASE_DEPTH = 16
+internal const val BASE_DEPTH = 16
 private const val HI_RES_DEPTH = 24
 
 /**
@@ -17,8 +17,8 @@ enum class OutputRoute { HDMI, HDMI_ARC, HDMI_EARC, USB, BLUETOOTH, DIGITAL, ANA
 /** What the system says of the device media goes to; what it can take at most is not what it is running at. */
 data class OutputDevice(val name: String?, val route: OutputRoute?, val maxSampleRate: Int?, val maxBitDepth: Int?)
 
-/** [PCM] is the uncompressed 16-bit 48 kHz stream every Sendspin server must produce; FLAC is offered at 48 and 44.1 kHz. */
-enum class SpeakerCodec { FLAC, PCM }
+/** [PCM] is the uncompressed 16-bit 48 kHz stream every Sendspin server must produce; FLAC is offered at 48 and 44.1 kHz; OPUS is lossy, at 48 kHz. */
+enum class SpeakerCodec { FLAC, PCM, OPUS }
 
 /** What this TV advertises to the server, best first. */
 data class SpeakerRequest(val codec: SpeakerCodec, val bitDepth: Int)
@@ -27,7 +27,7 @@ data class SpeakerRequest(val codec: SpeakerCodec, val bitDepth: Int)
  * Music Assistant keeps a track's own rate whenever the player advertises it, so the only way to have
  * its resampler and dither do the one conversion to a 48 kHz 16-bit output is to advertise nothing else.
  */
-fun requestFor(output: OutputFormat?, canPlay24Bit: Boolean, matchOutput: Boolean): SpeakerRequest {
+internal fun losslessRequestFor(output: OutputFormat?, canPlay24Bit: Boolean, matchOutput: Boolean): SpeakerRequest {
     val flac = SpeakerRequest(SpeakerCodec.FLAC, if (canPlay24Bit) HI_RES_DEPTH else BASE_DEPTH)
     if (!matchOutput || output?.bitDepth != BASE_DEPTH) return flac
     return SpeakerRequest(matchedCodecAt(output.sampleRate), BASE_DEPTH)
@@ -38,4 +38,4 @@ internal fun matchedCodecAt(sampleRate: Int): SpeakerCodec = if (sampleRate == M
 
 /* Whether the matching is off and would change what this device asks for. */
 fun matchingHelps(output: OutputFormat?, matchOutput: Boolean): Boolean =
-    !matchOutput && requestFor(output, canPlay24Bit = true, matchOutput = true) != requestFor(output, canPlay24Bit = true, matchOutput = false)
+    !matchOutput && losslessRequestFor(output, canPlay24Bit = true, matchOutput = true) != losslessRequestFor(output, canPlay24Bit = true, matchOutput = false)

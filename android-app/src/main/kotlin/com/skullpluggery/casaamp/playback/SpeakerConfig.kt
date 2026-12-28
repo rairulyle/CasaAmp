@@ -28,6 +28,7 @@ fun buildConfig(inputs: SpeakerInputs, endpoint: Endpoint.WebSocket, volume: Vol
     deviceName = inputs.name,
     codecPreference = when (inputs.request.codec) {
         SpeakerCodec.FLAC -> listOf(AudioCodec.FLAC)
+        SpeakerCodec.OPUS -> listOf(AudioCodec.OPUS)
         // With no codec listed, the module advertises only PCM at 48 kHz and 16 bits.
         SpeakerCodec.PCM -> emptyList()
     },

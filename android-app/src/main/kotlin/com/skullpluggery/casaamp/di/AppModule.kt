@@ -12,6 +12,7 @@ import com.skullpluggery.casaamp.core.api.KtorSocketFactory
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerClock
+import com.skullpluggery.casaamp.core.audio.NetworkCost
 import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.audio.PlayingAudio
 import com.skullpluggery.casaamp.core.diagnostics.LogRing
@@ -47,6 +48,7 @@ import com.skullpluggery.casaamp.signin.DeviceSignInTexts
 import com.skullpluggery.casaamp.signin.lanAddress
 import com.skullpluggery.casaamp.playback.GainVolumeControl
 import com.skullpluggery.casaamp.playback.LocalSpeaker
+import com.skullpluggery.casaamp.playback.DefaultNetworkCost
 import com.skullpluggery.casaamp.playback.OutputDetector
 import com.skullpluggery.casaamp.playback.outputDetector
 import com.skullpluggery.casaamp.playback.OwnPlayback
@@ -181,6 +183,7 @@ val appModule = module {
     single { GainVolumeControl(get(speakerSettings)) }
     single { QualityProbe(AndroidDecoderFactory()) }
     single { outputDetector(androidContext(), get()) }
+    single<NetworkCost> { DefaultNetworkCost(androidContext()) }
     single {
         val context = androidContext()
         val session = get<MaSession>()
@@ -204,6 +207,8 @@ val appModule = module {
             probe = probe,
             output = output,
             matchOutput = matchOutput,
+            streamFormat = get<Preferences>().streamFormat,
+            metered = get<NetworkCost>().metered,
             delayMs = get<Preferences>().speakerDelayMs,
             ownState = selected.ownNowPlaying
                 .map { it?.let { now -> OwnPlayback(now.trackRef?.toString() ?: now.title, now.isPlaying) } }

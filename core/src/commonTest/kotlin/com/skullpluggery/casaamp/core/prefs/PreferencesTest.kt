@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.statistics.StatsPeriod
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
@@ -42,6 +43,14 @@ class PreferencesTest {
         assertEquals(false, preferences.matchOutput.value)
         assertEquals(false, settings.getBooleanOrNull("match_output"))
         assertEquals(false, Preferences(settings).matchOutput.value)
+    }
+
+    @Test fun theStreamFormatIsAutomaticUntilOneIsChosen() {
+        val preferences = Preferences(settings)
+        assertEquals(StreamFormat.AUTOMATIC, preferences.streamFormat.value)
+        preferences.setStreamFormat(StreamFormat.SMALLER)
+        assertEquals("smaller", settings.getStringOrNull("stream_format"))
+        assertEquals(StreamFormat.SMALLER, Preferences(settings).streamFormat.value)
     }
 
     @Test fun autoSignInDefaultsOnAndIsStored() {

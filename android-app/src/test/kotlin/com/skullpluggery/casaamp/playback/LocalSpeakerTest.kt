@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.session.SessionState
 import io.music_assistant.sendspin.api.AudioCodec
@@ -102,6 +103,8 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
     val probe = QualityProbe(FakeDecoders())
     val output = MutableStateFlow<OutputFormat?>(null)
     val matchOutput = MutableStateFlow(true)
+    val streamFormat = MutableStateFlow(StreamFormat.AUTOMATIC)
+    val metered = MutableStateFlow(false)
     val delayMs = MutableStateFlow(0)
     val own = MutableStateFlow<OwnPlayback?>(OwnPlayback("track-1", playing = true))
     var failResume = false
@@ -129,6 +132,8 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
         probe = probe,
         output = output,
         matchOutput = matchOutput,
+        streamFormat = streamFormat,
+        metered = metered,
         delayMs = delayMs,
         ownState = own,
         now = { nowMs },
@@ -809,6 +814,23 @@ class LocalSpeakerTest {
         h.matchOutput.value = false
         assertEquals(listOf(AudioCodec.FLAC), assertNotNull(h.config).codecPreference)
         assertEquals(24, assertNotNull(h.config).bitDepth)
+    }
+
+    @Test
+    fun anAutomaticFormatFollowsTheNetworkAndAChosenOneDoesNot() = test { h ->
+        h.speaker.setWanted(true)
+        h.ready()
+        assertEquals(listOf(AudioCodec.FLAC), assertNotNull(h.config).codecPreference)
+        h.metered.value = true
+        assertEquals(listOf(AudioCodec.OPUS), assertNotNull(h.config).codecPreference)
+        h.streamFormat.value = StreamFormat.LOSSLESS
+        assertEquals(listOf(AudioCodec.FLAC), assertNotNull(h.config).codecPreference)
+        val before = h.player.history.size
+        h.metered.value = false
+        h.metered.value = true
+        assertEquals(before, h.player.history.size)
+        h.streamFormat.value = StreamFormat.SMALLER
+        assertEquals(listOf(AudioCodec.OPUS), assertNotNull(h.config).codecPreference)
     }
 
     @Test

@@ -12,7 +12,7 @@ enum class ReleaseKind(val sorts: SortSection) {
     SINGLE(SortSection.ARTIST_SINGLES),
 }
 
-/* An artist's releases as each source lists them, the providers' by instance. */
+/* An artist's releases as each source lists them, the providers' by instance. Merging them takes a while for a long list. */
 data class ArtistReleases(val library: List<MediaItem>, val byProvider: Map<String, List<MediaItem>> = emptyMap()) {
     val all: List<MediaItem> by lazy { mergeArtistAlbums(library, byProvider.values.toList()) }
 
@@ -71,7 +71,10 @@ fun releaseSections(
 /* A track names its album without the type, so an album and a single of one name are told apart by their ids first. */
 private fun List<MediaItem>.holding(track: MediaItem): List<MediaItem> {
     val album = track.album ?: return emptyList()
-    return filter { it.isItem(album) }.ifEmpty { filter { it.isSameAlbumAs(album) } }
+    return filter { it.isItem(album) }.ifEmpty {
+        val named = NamedAlbum(album)
+        filter { NamedAlbum(it).isSameAs(named) }
+    }
 }
 
 /* A release a provider lists that is not in the library is told apart by its source. */
@@ -83,9 +86,9 @@ fun releaseSourceOf(release: MediaItem, providers: ProviderNames): ProviderSourc
    albums are one when their types, names and versions match and their years do not differ (the core of the
    server's `compare_album`, without the external ids and track lists the listings do not carry). */
 fun mergeArtistAlbums(library: List<MediaItem>, providerListings: List<List<MediaItem>>): List<MediaItem> =
-    providerListings.flatten().fold(library) { shown, candidate ->
-        if (shown.any { it.isSameAlbumAs(candidate) }) shown else shown + candidate
-    }
+    providerListings.flatten().map(::NamedAlbum).fold(library.map(::NamedAlbum)) { shown, candidate ->
+        if (shown.any { it.isSameAs(candidate) }) shown else shown + candidate
+    }.map { it.item }
 
 fun albumsNotAmong(known: List<MediaItem>, albums: List<MediaItem>): List<MediaItem> =
     mergeArtistAlbums(known, listOf(albums)).drop(known.size)
@@ -93,14 +96,17 @@ fun albumsNotAmong(known: List<MediaItem>, albums: List<MediaItem>): List<MediaI
 private fun MediaItem.isItem(other: MediaItem): Boolean =
     uri == other.uri || providerMappings.any { it.providerInstance == other.provider && it.itemId == other.itemId }
 
-private fun MediaItem.isSameAlbumAs(other: MediaItem): Boolean =
-    isItem(other) ||
-        (
-            (albumType == null || other.albumType == null || albumType == other.albumType) &&
-                albumNameKey(name) == albumNameKey(other.name) &&
-                version.equals(other.version, ignoreCase = true) &&
-                (year == null || other.year == null || year == other.year)
-            )
+/* Keeps the key of its name, which costs too much to work out for every comparison. */
+private class NamedAlbum(val item: MediaItem) {
+    private val nameKey by lazy(LazyThreadSafetyMode.NONE) { albumNameKey(item.name) }
+
+    fun isSameAs(other: NamedAlbum): Boolean = item.isItem(other.item) || (item.mayBe(other.item) && nameKey == other.nameKey)
+
+    private fun MediaItem.mayBe(other: MediaItem) =
+        (albumType == null || other.albumType == null || albumType == other.albumType) &&
+            version.equals(other.version, ignoreCase = true) &&
+            (year == null || other.year == null || year == other.year)
+}
 
 private val retailSuffix = Regex("""(\s+[-\u2013\u2014]\s*(ep|single)\s*|\s*[(\[](ep|single)[)\]]\s*)$""", RegexOption.IGNORE_CASE)
 

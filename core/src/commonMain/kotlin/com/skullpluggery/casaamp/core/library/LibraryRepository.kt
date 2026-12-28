@@ -369,7 +369,9 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             .map { mapping -> async { mapping.providerInstance to optional { artistAlbums(mapping.itemId, mapping.providerInstance) } } }
         val ownAlbums = own.await()
         val listings = providers.awaitAll().toMap()
-        if (provider == LIBRARY) ArtistReleases(ownAlbums, listings) else ArtistReleases(library?.await().orEmpty(), mapOf(provider to ownAlbums) + listings)
+        val libraryAlbums = if (provider == LIBRARY) ownAlbums else library?.await().orEmpty()
+        val byProvider = if (provider == LIBRARY) listings else mapOf(provider to ownAlbums) + listings
+        decoded { ArtistReleases(libraryAlbums, byProvider).also { it.all } }
     }
 
     /* A lost connection still fails the page, so that it loads again on the next one. */

@@ -16,6 +16,10 @@ private val offsetTag = Regex("""^\[offset:\s*([+-]?\d+)\s*]""", RegexOption.IGN
 
 private const val MAX_MINUTES = 1_000_000L
 private const val MAX_OFFSET_MS = 86_400_000L
+private const val SHIFT_STEP_MS = 500
+
+/* How far a listener can move a track's lyrics: later when positive, unlike LRC's `[offset:]`. */
+internal val lyricsShiftRange = -10_000..10_000
 
 private fun MatchResult.timeMs(): Long? {
     val (minutes, seconds, fraction) = destructured
@@ -46,12 +50,20 @@ fun lyricsOf(lrc: String?, plain: String?): Lyrics {
     return text?.let(Lyrics::Plain) ?: Lyrics.None
 }
 
-fun currentLineIndex(lines: List<LyricLine>, positionMs: Long): Int {
+private fun LyricLine.dueMs(shiftMs: Int): Long = timeMs + shiftMs
+
+fun currentLineIndex(lines: List<LyricLine>, positionMs: Long, shiftMs: Int = 0): Int {
     var low = 0
     var high = lines.size
     while (low < high) {
         val middle = (low + high) ushr 1
-        if (lines[middle].timeMs <= positionMs) low = middle + 1 else high = middle
+        if (lines[middle].dueMs(shiftMs) <= positionMs) low = middle + 1 else high = middle
     }
     return low - 1
 }
+
+/* The server seeks to whole seconds, so this is the one the line starts in: up to a second before it, never into it. */
+fun lineSeekSeconds(lines: List<LyricLine>, index: Int, shiftMs: Int, duration: Int): Int =
+    (lines[index].dueMs(shiftMs) / 1_000).coerceIn(0L, (duration - 1).coerceAtLeast(0).toLong()).toInt()
+
+fun steppedShift(shiftMs: Int, later: Boolean): Int = (shiftMs + if (later) SHIFT_STEP_MS else -SHIFT_STEP_MS).coerceIn(lyricsShiftRange)

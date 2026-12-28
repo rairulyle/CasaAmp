@@ -672,6 +672,18 @@ class DevServerTest {
     }
 
     @Test
+    fun anAlbumAtTwoSourcesListsOnlySpotifysFormatAndPlaysBetterFromFiles() = devTest {
+        signIn()
+        val names = ProvidersRepository(client, session, scope).names.awaitFirst { it.nameOf(FILES) != null }
+        val album = library.library(LibraryKind.ALBUMS, 0, 100).items.single { it.name == "Live at the Slow Compass" }
+        assertEquals(QualityLine(QualityTier.LOSSLESS, FormatParts("FLAC", true, 16, 44_100), names.sourceOf(SPOTIFY)), listedQualityOf(album, names))
+        assertEquals(
+            QualityLine(QualityTier.HI_RES, FormatParts("FLAC", true, 24, 96_000), names.sourceOf(FILES)),
+            albumQualityOf(album, library.albumTracks(album.itemId, album.provider), names),
+        )
+    }
+
+    @Test
     fun providersServeAShapeToTintColoursOnlyOrNoIcon() = devTest {
         signIn()
         val providers = ProvidersRepository(client, session, scope)
@@ -1163,7 +1175,7 @@ class DevServerTest {
         val names = ProvidersRepository(client, session, scope).names.awaitFirst { it != ProviderNames.NONE }
         val sources = library.librarySources(LibraryKind.ALBUMS, names)
         assertEquals(listOf("filesystem_local--dev", "spotify"), sources.map { it.key })
-        assertEquals(setOf("Weather for Two", "Attic Light", "Borrowed Staircase"), library.library(LibraryKind.ALBUMS, 0, 100, source = sources.last()).items.map { it.name }.toSet())
+        assertEquals(setOf("Weather for Two", "Attic Light", "Borrowed Staircase", "Live at the Slow Compass"), library.library(LibraryKind.ALBUMS, 0, 100, source = sources.last()).items.map { it.name }.toSet())
         assertEquals(emptyList(), library.librarySources(LibraryKind.RADIO, names))
     }
 

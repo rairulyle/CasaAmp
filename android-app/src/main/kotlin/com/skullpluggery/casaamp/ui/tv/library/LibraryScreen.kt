@@ -107,7 +107,6 @@ import com.skullpluggery.casaamp.ui.common.rememberSkeletonPulse
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.reportsFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
-import com.skullpluggery.casaamp.ui.common.shownWhenChosen
 import com.skullpluggery.casaamp.ui.common.skeletonOverflow
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -321,13 +320,13 @@ private fun LibraryTabs(
     val selectedFocus = remember { FocusRequester() }
     TabsAndChips(modifier) { tabsModifier ->
         /* Where they do not fit, the tabs scroll and the chips beside them stay whole. */
-        ScrollingChips(tabsModifier) { scrolling -> Row(
-            modifier = scrolling
-                .padding(start = CasaSpace.control, end = CasaSpace.small)
-                .focusRequester(tabsFocus)
-                .focusRestorer(selectedFocus)
-                .focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(tabGap),
+        ScrollingChips(
+            chosen = if (browse.selected) tab.kinds.size else tab.kinds.indexOf(tab.kind),
+            gap = tabGap,
+            startRoom = CasaSpace.control,
+            endRoom = CasaSpace.small,
+            modifier = tabsModifier,
+            rowModifier = Modifier.focusRequester(tabsFocus).focusRestorer(selectedFocus).focusGroup(),
         ) {
             tab.kinds.forEach { kind ->
                 val selected = kind == tab.kind && !browse.selected
@@ -337,7 +336,6 @@ private fun LibraryTabs(
                     onClick = { onOpen(kind) },
                     modifier = Modifier
                         .onFocusChanged { if (it.isFocused) onSelect(kind) }
-                        .shownWhenChosen(selected)
                         .then(if (selected) Modifier.focusRequester(selectedFocus) else Modifier)
                         .then(if (tab.likesNothing && !browse.selected) Modifier.focusProperties { down = likedOnlyFocus } else Modifier),
                 )
@@ -349,11 +347,10 @@ private fun LibraryTabs(
                     onClick = onOpenBrowse,
                     modifier = Modifier
                         .onFocusChanged { if (it.isFocused) onSelectBrowse() }
-                        .shownWhenChosen(browse.selected)
                         .then(if (browse.selected) Modifier.focusRequester(selectedFocus) else Modifier),
                 )
             }
-        } }
+        }
         if (browse.selected) return@TabsAndChips
         Row(
             modifier = Modifier.onFocusChanged { onChips(it.hasFocus) },

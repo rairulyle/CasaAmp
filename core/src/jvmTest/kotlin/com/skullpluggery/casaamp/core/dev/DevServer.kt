@@ -78,7 +78,6 @@ class DevServer(
     private val eventDelayMillis: Long = 0,
     private val musicDelayMillis: Long = 0,
     private val flaky: Boolean = false,
-    private val statistics: Boolean = true,
     tokenEpoch: String = "",
     private val serverId: String = DEV_SERVER_ID,
     private val serverVersion: String = DEV_SERVER_VERSION,
@@ -94,7 +93,7 @@ class DevServer(
     /* Commands run synchronously on the thread that answers them, so the events a command emits can be held per thread. */
     private val heldEvents = ThreadLocal<MutableList<JsonObject>?>()
 
-    val world = DevWorld(bigQueue, bigLibrary) { event ->
+    val world = DevWorld(bigQueue, bigLibrary, is210 = is210) { event ->
         heldEvents.get()?.add(event) ?: broadcast(event)
     }
 
@@ -177,7 +176,7 @@ class DevServer(
         "config/players/get" to { args -> world.playerConfig(args.text("player_id")) },
         "config/players/dsp/get" to { args -> world.dspConfig(args.text("player_id")) },
         "config/players/dsp/save" to { args -> world.dspConfigSave(args.text("player_id"), args.child("config")) },
-        "auth/scopes" to { _ -> roleScopesJson },
+        "auth/scopes" to { _ -> roleScopesJson(is210) },
         "player_queues/move_item" to action { args ->
             world.queueMoveItem(args.text("queue_id"), args.text("queue_item_id"), args.number("pos_shift", 1))
         },
@@ -206,7 +205,7 @@ class DevServer(
             if (flaky && itemId == library.flakyRowId) throw DevError(1, "Provider recommendations is not available")
             library.recommendationItems(provider, itemId).let { if (is210) it else JsonArray(it.take(LIBRARY_ROW_LIMIT)) }
         },
-        "music/browse" to { args -> library.browseRow(args.text("path")).limited(args) },
+        "music/browse" to { args -> if (is210) JsonArray(listOf(rootJson())) else library.browseRow(args.text("path")).limited(args) },
         "music/search" to { args ->
             val mediaTypes = args["media_types"]?.let { args.texts("media_types") }
             library.search(args.text("search_query"), mediaTypes, args.number("limit", 25), args["providers"]?.let { args.texts("providers") })
@@ -218,7 +217,7 @@ class DevServer(
         "music/tracks/track_albums" to { args -> library.trackAlbums(args.text("item_id"), args.provider()).childList(args) },
         "music/tracks/similar_tracks" to { args -> library.similarTracks(args.text("item_id"), args.provider()).limited(args) },
         "music/artists/artist_albums" to { args -> artistAlbums(args) },
-        "music/artists/top_tracks" to { args -> library.topTracks(args.text("item_id"), args.provider()).childList(args) },
+        "music/artists/top_tracks" to { args -> library.topTracks(args.text("item_id"), args.provider(), withExternal = !is210).childList(args) },
         "music/artists/artist_appears_on" to { args -> library.appearsOn(args.text("item_id"), args.provider()).limited(args) },
         "music/artists/similar_artists" to { args -> library.similarArtists(args.text("item_id"), args.provider()).limited(args) },
         "music/artists/artist_tracks" to { args -> library.artistTracks(args.text("item_id")).childList(args) },
@@ -233,7 +232,12 @@ class DevServer(
 
     private val likes = DevLikes(library, perUser = !is210) { event, user -> tell(event) { user == null || it === user } }
 
-    private fun likedOnly(user: DevUser, args: JsonObject) = args.bool("favorite")?.let { likes.of(user, it) }
+    /* 2.10 knows no dislikes: what is not liked is everything else. */
+    private fun ofFavorite(user: DevUser, args: JsonObject): (LibraryItem) -> Boolean {
+        val favorite = args.bool("favorite") ?: return { true }
+        val uris = likes.of(user, favorite || is210)
+        return { (it.uri in uris) == (favorite || !is210) }
+    }
 
     /* These depend on the user who asks too. */
     private val userCommands: Map<String, (DevUser, JsonObject) -> JsonElement?> = mapOf(
@@ -264,9 +268,10 @@ class DevServer(
                 offset = args.number("offset", 0),
                 orderBy = args.optionalText("order_by") ?: "sort_name",
                 albumArtistsOnly = args.bool("album_artists_only") ?: false,
-                liked = likedOnly(user, args),
+                shown = ofFavorite(user, args),
                 providers = args.providers(),
-                seed = args["random_seed"]?.let { args.number("random_seed") },
+                seed = args["random_seed"]?.takeUnless { is210 }?.let { args.number("random_seed") },
+                refusesUnknownOrder = !is210,
             )
         }
     } + listOf("artists", "albums", "tracks").associate { kind ->
@@ -276,14 +281,14 @@ class DevServer(
                 args.optionalText("sort_field"),
                 descending = args.optionalText("sort_direction") == "desc",
                 albumArtistsOnly = args.bool("album_artists_only") ?: false,
-                liked = likedOnly(user, args),
+                shown = ofFavorite(user, args),
                 providers = args.providers(),
             )
         }
     }
 
     /* These answer about the user who asks. */
-    private val statisticsCommands: Map<String, (DevUser, JsonObject) -> JsonElement> = if (!statistics) emptyMap() else mapOf(
+    private val statisticsCommands: Map<String, (DevUser, JsonObject) -> JsonElement> = mapOf(
         "statistics/plays_over_time" to { user, args ->
             listened.playsOverTime(user.username, args.period(), args.optionalText("granularity") ?: "day", args.optionalText("timezone") ?: "UTC")
         },
@@ -294,6 +299,9 @@ class DevServer(
             listened.listeningTime(user.username, args.period(), args.optionalText("group_by") ?: "artist", args.number("limit", 10))
         },
     )
+
+    private val from211 = statisticsCommands.keys + listOf("artists", "albums", "tracks").map { "music/$it/letter_index" } +
+        setOf("music/favorites/set_item", "music/artists/artist_appears_on", "players/currently_playing_track")
 
     private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "auth/me", "time")
     private val readCommands =
@@ -322,7 +330,7 @@ class DevServer(
     private fun hello() = buildJsonObject {
         put("server_id", serverId)
         put("server_version", serverVersion)
-        put("schema_version", 65)
+        put("schema_version", if (is210) 65 else 133)
         put("min_supported_schema_version", 28)
         put("base_url", url)
         put("homeassistant_addon", false)
@@ -499,7 +507,7 @@ class DevServer(
     }
 
     private fun execute(connection: Connection, command: String, args: JsonObject): JsonElement? {
-        if (command !in sessionCommands && command !in commands && command !in userCommands && command !in statisticsCommands) throw DevError(12, "Invalid command: $command")
+        if (command !in sessionCommands && command !in commands && command !in userCommands && command !in statisticsCommands || is210 && command in from211) throw DevError(12, "Invalid command: $command")
         return when (command) {
             "time" -> JsonPrimitive(System.currentTimeMillis() / 1000.0)
             "auth/login" -> login(args)
@@ -512,7 +520,7 @@ class DevServer(
                 } else if (command == "auth/me") {
                     shownUser(connection.user!!)
                 } else {
-                    if (!connection.user!!.mayRun(command)) throw DevError(22, "This command requires another scope")
+                    if (!connection.user!!.mayRun(command, is210)) throw DevError(22, "This command requires another scope")
                     val user = connection.user!!
                     val answer = statisticsCommands[command]?.invoke(user, args)
                         ?: userCommands[command]?.let { return likes.shown(it(user, args), user) }
@@ -616,7 +624,6 @@ fun main() {
         eventDelayMillis = System.getenv("CASAAMP_DEV_EVENT_DELAY_MS")?.toLongOrNull() ?: 0,
         musicDelayMillis = if (System.getenv("CASAAMP_DEV_SLOW") == "1") SLOW_MUSIC_MILLIS else 0,
         flaky = System.getenv("CASAAMP_DEV_FLAKY") == "1",
-        statistics = System.getenv("CASAAMP_DEV_NO_STATISTICS") != "1",
         tokenEpoch = System.getenv("CASAAMP_DEV_TOKEN_EPOCH").orEmpty(),
         serverId = System.getenv("CASAAMP_DEV_SERVER_ID") ?: DEV_SERVER_ID,
         serverVersion = System.getenv("CASAAMP_DEV_SERVER_VERSION") ?: DEV_SERVER_VERSION,

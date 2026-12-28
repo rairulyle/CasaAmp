@@ -146,6 +146,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class DevServerTest {
     private val server = DevServer(0).apply { start() }
+    private val newer = lazy { DevServer(0, serverVersion = "2.11.1").apply { start() } }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val http = HttpClient(OkHttp) { install(WebSockets) }
     private val client = MaClient(KtorSocketFactory(http), scope)
@@ -155,13 +156,16 @@ class DevServerTest {
     private val queues = QueuesRepository(client, session, clock, scope)
     private val speaker = SelectedSpeaker(players, queues, clock, session, MapSettings(), Preferences(MapSettings()), scope)
     private val library = LibraryRepository(client)
-    private val baseUrl = "http://127.0.0.1:${server.boundPort}"
+    private val baseUrl = server.address
+
+    private val DevServer.address get() = "http://127.0.0.1:$boundPort"
 
     @After
     fun tearDown() {
         scope.cancel()
         http.close()
         server.stop()
+        if (newer.isInitialized()) newer.value.stop()
     }
 
     @Test
@@ -545,9 +549,9 @@ class DevServerTest {
     }
 
     @Test
-    fun theVisitorSeesEverySpeakerButControlsNone() = devTest {
+    fun from211TheVisitorSeesEverySpeakerButControlsNone() = devTest {
         session.start()
-        assertEquals(SignInResult.Success, session.signIn(baseUrl, DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD))
+        assertEquals(SignInResult.Success, session.signIn(newer.value.address, DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD))
         speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.LIVING_ROOM && it.hasQueue }
         assertEquals(14, queueItems(DevWorld.LIVING_ROOM).size)
         assertTrue(library.homeRowsReader()().isNotEmpty())
@@ -705,9 +709,9 @@ class DevServerTest {
         assertEquals(22, errorCodeOf { queues.turnOffNormalisation(DevWorld.BEDROOM) })
         assertEquals(22, errorCodeOf { players.turnOffDsp(DevWorld.BEDROOM) })
         queues.turnOffCrossfade(DevWorld.BEDROOM)
-        session.leave()
-        assertEquals(SignInResult.Success, session.signIn(baseUrl, DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD))
-        assertEquals(22, errorCodeOf { queues.turnOffCrossfade(DevWorld.BEDROOM) })
+        session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
+        queues.turnOffCrossfade(DevWorld.BEDROOM)
+        assertEquals(22, errorCodeOf { queues.turnOffNormalisation(DevWorld.BEDROOM) })
     }
 
     @Test
@@ -1058,7 +1062,7 @@ class DevServerTest {
 
     @Test
     fun aRandomLibraryKeepsItsShuffleAcrossPages() = devTest {
-        signIn()
+        signIn(on = newer.value)
         suspend fun albums(offset: Int, limit: Int, seed: Int) = library.library(LibraryKind.ALBUMS, offset, limit, SortOrder.RANDOM, seed = seed).items
         val whole = albums(0, 100, seed = 7)
         assertEquals(whole, albums(0, 40, seed = 7) + albums(40, 60, seed = 7))
@@ -1325,7 +1329,7 @@ class DevServerTest {
 
     @Test
     fun aTopTrackKnownOnlyToMusicBrainzPlaysButItsAlbumDoesNotOpen() = devTest {
-        signIn()
+        signIn(on = newer.value)
         val track = library.artistTopTracks("3", "library").tracks.single { it.provider == "external" }
         assertEquals("Rooms Above the Ferry Office", track.album?.name)
         assertNull(track.albumPage)
@@ -1436,7 +1440,7 @@ class DevServerTest {
 
     @Test
     fun theSleepTimerStopsTheMusicInTimeOrAtTheEndOfTheTrack() = devTest {
-        signIn()
+        signIn(on = newer.value)
         selectSpeaker(DevWorld.LIVING_ROOM)
         speaker.nowPlaying.awaitFirst { it?.isPlaying == true }
         speaker.cycleSleepTimer()
@@ -1570,7 +1574,7 @@ class DevServerTest {
 
     @Test
     fun autoplayMarksWhatItAddedAndTakesItOutAgain() = devTest {
-        signIn()
+        signIn(on = newer.value)
         selectSpeaker(DevWorld.BEDROOM)
         speaker.watchQueue(true)
         suspend fun shown(size: Int) = speaker.queueList.awaitFirst { it?.items?.size == size && it.total == size }!!.autoplay
@@ -1786,7 +1790,7 @@ class DevServerTest {
     @Test
     fun statisticsTellEachUsersOwnListening() = devTest {
         val statistics = StatisticsRepository(client, library, timeZone = { "Europe/Amsterdam" })
-        signIn()
+        signIn(on = newer.value)
         val month = statistics.listening(StatsPeriod.LAST_30_DAYS)
         assertTrue(month.plays.size in 31..32)
         assertEquals(10, month.topTracks.size)
@@ -1800,33 +1804,56 @@ class DevServerTest {
         assertTrue(statistics.firstDay()!!.startsWith(all.plays.first().date))
         assertEquals(LibraryTotals(artists = 24, albums = library.count(LibraryKind.ALBUMS), tracks = library.count(LibraryKind.TRACKS), playlists = 9), statistics.libraryTotals())
 
-        session.use(DEV_GUEST_USERNAME, DEV_GUEST_PASSWORD)
+        session.use(DEV_GUEST_USERNAME, DEV_GUEST_PASSWORD, on = newer.value)
         assertTrue(statistics.listening(StatsPeriod.ALL_TIME).totalPlays in 1 until all.totalPlays)
-        session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
+        session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD, on = newer.value)
         assertEquals(0, statistics.listening(StatsPeriod.ALL_TIME).totalPlays)
         assertNull(statistics.firstDay())
     }
 
     @Test
-    fun withoutStatisticsTheCommandsAreUnknownAsBefore211() = devTest {
-        withServer(DevServer(0, statistics = false)) { client ->
-            assertFailsWith<StatisticsUnsupportedException> {
-                StatisticsRepository(client, LibraryRepository(client), timeZone = { "UTC" }).listening(StatsPeriod.LAST_7_DAYS)
-            }
-        }
+    fun before211TheNewCommandsAreUnknownAndTheirArgumentsIgnored() = devTest {
+        signIn()
+        val statistics = StatisticsRepository(client, library, timeZone = { "UTC" })
+        assertFailsWith<StatisticsUnsupportedException> { statistics.listening(StatsPeriod.LAST_7_DAYS) }
+        listOf("music/favorites/set_item", "music/albums/letter_index", "music/artists/artist_appears_on", "players/currently_playing_track")
+            .forEach { command -> assertEquals(12, errorCodeOf { client.call(command) }, command) }
+        assertEquals(999, errorCodeOf { players.setSleepTimer(DevWorld.LIVING_ROOM, SleepTimer.EndOfTrack) })
+        suspend fun albums(favorite: Boolean?) = decodeList<MediaItem>(
+            client.call("music/albums/library_items", buildJsonObject { favorite?.let { put("favorite", it) }; put("order_by", "no_such_order") }),
+        )
+        assertEquals(albums(null).size - albums(true).size, albums(false).size)
     }
 
-    private suspend fun MaSession.use(username: String, password: String) {
+    @Test
+    fun before211TheAppOffersOnlyWhatTheServerHas() = devTest {
+        signIn()
+        selectSpeaker(DevWorld.BEDROOM)
+        speaker.watchQueue(true)
+        speaker.queueList.awaitFirst { it?.autoplay == Autoplay(enabled = true, at = 6) }
+        speaker.toggleAutoplay()
+        assertEquals(6, speaker.queueList.awaitFirst { it?.autoplay?.enabled == false }?.items?.size)
+        assertTrue(library.appearsOn("3", "library").isEmpty())
+        assertTrue(library.artistTopTracks("3", "library").tracks.none { it.provider == "external" })
+        do {
+            val before = speaker.sleepTimer.value
+            speaker.cycleSleepTimer()
+            val timer = speaker.sleepTimer.awaitFirst { it != before }
+            assertNotEquals(SleepTimer.EndOfTrack, timer)
+        } while (timer != SleepTimer.Off)
+    }
+
+    private suspend fun MaSession.use(username: String, password: String, on: DevServer = server) {
         leave()
-        assertEquals(SignInResult.Success, signIn(baseUrl, username, password))
+        assertEquals(SignInResult.Success, signIn(on.address, username, password))
         state.awaitFirst { it is SessionState.Ready }
     }
 
     private suspend fun LibraryRepository.count(kind: LibraryKind) = library(kind, 0, 1_000).rawSize
 
-    private suspend fun signIn() {
+    private suspend fun signIn(on: DevServer = server) {
         session.start()
-        assertEquals(SignInResult.Success, session.signIn(baseUrl, "demo", "demo"))
+        assertEquals(SignInResult.Success, session.signIn(on.address, "demo", "demo"))
         session.state.awaitFirst { it is SessionState.Ready }
     }
 

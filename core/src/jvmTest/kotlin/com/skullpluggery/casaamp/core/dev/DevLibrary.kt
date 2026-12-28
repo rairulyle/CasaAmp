@@ -411,23 +411,24 @@ class DevLibrary(big: Boolean = false) {
 
     private fun row(provider: String, itemId: String) = rows.firstOrNull { it.itemId == itemId }?.takeIf { provider == RECOMMENDATIONS }
 
-    /* `liked` leaves only those of these uris, `providers` those that come from one of these. */
-    fun libraryItems(
+    /* `providers` leaves only those that come from one of these. */
+    internal fun libraryItems(
         kind: String,
         limit: Int,
         offset: Int,
         orderBy: String,
         albumArtistsOnly: Boolean,
-        liked: Set<String>? = null,
+        shown: (LibraryItem) -> Boolean = { true },
         providers: List<String> = emptyList(),
         seed: Int? = null,
+        refusesUnknownOrder: Boolean = true,
     ): JsonArray =
-        JsonArray(ordered(kind, orderBy, albumArtistsOnly, liked, providers, seed).drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
+        JsonArray(ordered(kind, orderBy, albumArtistsOnly, shown, providers, seed, refusesUnknownOrder).drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
 
     /* As 2.11: where each letter begins in the same list, "#" for anything but a letter, and nothing for another order. */
-    fun letterIndex(kind: String, sortField: String?, descending: Boolean, albumArtistsOnly: Boolean, liked: Set<String>? = null, providers: List<String> = emptyList()): JsonArray {
+    internal fun letterIndex(kind: String, sortField: String?, descending: Boolean, albumArtistsOnly: Boolean, shown: (LibraryItem) -> Boolean = { true }, providers: List<String> = emptyList()): JsonArray {
         if (sortField != null && sortField !in setOf("name", "sort_name")) return JsonArray(emptyList())
-        val letters = ordered(kind, "sort_name" + if (descending) "_desc" else "", albumArtistsOnly, liked, providers)
+        val letters = ordered(kind, "sort_name" + if (descending) "_desc" else "", albumArtistsOnly, shown, providers)
             .map { item -> item.sortName.first().takeIf { it in 'a'..'z' }?.uppercase() ?: "#" }
         return JsonArray(
             letters.distinct().map { letter ->
@@ -439,8 +440,16 @@ class DevLibrary(big: Boolean = false) {
         )
     }
 
-    private fun ordered(kind: String, orderBy: String, albumArtistsOnly: Boolean, liked: Set<String>?, providers: List<String>, seed: Int? = null): List<LibraryItem> {
-        val items = listed(kind, albumArtistsOnly).filter { liked == null || it.uri in liked }
+    private fun ordered(
+        kind: String,
+        orderBy: String,
+        albumArtistsOnly: Boolean,
+        shown: (LibraryItem) -> Boolean,
+        providers: List<String>,
+        seed: Int? = null,
+        refusesUnknown: Boolean = true,
+    ): List<LibraryItem> {
+        val items = listed(kind, albumArtistsOnly).filter(shown)
             .filter { item -> providers.isEmpty() || mappingsOf(item).any { it.instance in providers } }
         return when (orderBy) {
             "random" -> items.shuffled(seed?.let(::Random) ?: Random)
@@ -456,7 +465,7 @@ class DevLibrary(big: Boolean = false) {
                 .sortedWith(compareBy<Album> { it.artist.name.lowercase() }.thenByDescending { it.year ?: 0 })
             "track_artist_name" -> items.map { it as? Track ?: throw unsupportedOrder(orderBy, kind) }
                 .sortedWith(compareBy({ it.artist.name.lowercase() }, { it.name.lowercase() }))
-            else -> throw unsupportedOrder(orderBy, kind)
+            else -> if (refusesUnknown) throw unsupportedOrder(orderBy, kind) else items
         }
     }
 
@@ -542,8 +551,8 @@ class DevLibrary(big: Boolean = false) {
     /* What the server's top tracks of a library artist give: Spotify's ranking, each resolved to its library track
        where there is one, so one track here is only on Spotify. Artists Spotify does not know have none, except the
        one with ListenBrainz's ranking. */
-    fun topTracks(itemId: String, provider: String = LIBRARY): JsonArray {
-        if (provider == LIBRARY && itemId == EXTERNAL_TOP_TRACK_ARTIST) {
+    fun topTracks(itemId: String, provider: String = LIBRARY, withExternal: Boolean = true): JsonArray {
+        if (withExternal && provider == LIBRARY && itemId == EXTERNAL_TOP_TRACK_ARTIST) {
             return JsonArray((tracksBy(externalTrack.artist).take(3) + externalTrack).map { fullJson(it) })
         }
         val artist = if (provider == LIBRARY) artist(itemId) else artists.firstOrNull { it.spotifyId == itemId }

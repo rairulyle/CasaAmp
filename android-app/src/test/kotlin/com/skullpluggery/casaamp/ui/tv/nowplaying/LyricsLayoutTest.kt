@@ -125,6 +125,14 @@ class LyricsLayoutTest {
     }
 
     @Test
+    fun rightReachesTheTimingAndLeftIsNotTheLyricsOwn() {
+        listOf(true, false).forEach {
+            assertEquals(LyricsKey.Timing, lyricsKeyOf(Key.DirectionRight, canSeek = it))
+            assertNull(lyricsKeyOf(Key.DirectionLeft, canSeek = it))
+        }
+    }
+
+    @Test
     fun theHighlightStaysWithinTheLines() {
         assertEquals(3, movedLine(from = 4, by = -1, count = 6))
         assertEquals(0, movedLine(from = 0, by = -1, count = 6))
@@ -136,6 +144,16 @@ class LyricsLayoutTest {
     @Test
     fun focusedLyricsShowInFullWhereverTheyStand() =
         LyricsArrangement.entries.forEach { assertEquals(1f, lyricsAlpha(it, controlsShown = true, focused = true)) }
+
+    @Test
+    fun theTimingShowsOnlyWhileTheLyricsAreUsedAndSeen() {
+        LyricsArrangement.entries.forEach { place ->
+            assertFalse(timingShows(place, controlsShown = false, focused = false, touched = false))
+            assertTrue(timingShows(place, controlsShown = true, focused = true, touched = false))
+            assertTrue(timingShows(place, controlsShown = false, focused = false, touched = true))
+        }
+        assertFalse(timingShows(LyricsArrangement.UnderControls, controlsShown = true, focused = false, touched = true))
+    }
 
     @Test
     fun sideButtonsMakeWayForFocusedLyricsOnlyInTheSamePlace() {

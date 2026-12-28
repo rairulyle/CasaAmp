@@ -68,6 +68,7 @@ import com.skullpluggery.casaamp.theme.lyricNearAlpha
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.rememberKeyThrottle
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -109,6 +110,7 @@ fun LyricsPane(
     controlsShown: State<Boolean>,
     arrangement: LyricsArrangement,
     modifier: Modifier = Modifier,
+    shiftMs: Int = 0,
     use: LyricsUse = remember { LyricsUse() },
     focusable: Boolean = false,
     onSeek: ((seconds: Int) -> Unit)? = null,
@@ -123,7 +125,7 @@ fun LyricsPane(
     if (text == null) {
         Box(modifier)
     } else {
-        key(lyrics) { PaneLines(text, duration, position, controlsShown, arrangement, use, focusable, onSeek, modifier) }
+        key(lyrics) { PaneLines(text, duration, position, controlsShown, arrangement, shiftMs, use, focusable, onSeek, modifier) }
     }
 }
 
@@ -178,6 +180,7 @@ private fun PaneLines(
     position: () -> Double,
     controlsShown: State<Boolean>,
     arrangement: LyricsArrangement,
+    shiftMs: Int,
     use: LyricsUse,
     focusable: Boolean,
     onSeek: ((seconds: Int) -> Unit)?,
@@ -190,14 +193,15 @@ private fun PaneLines(
     val gap = with(density) { sizes.gap.roundToPx() }
     val nearAlpha = lyricNearAlpha()
     val timed = text.timed
-    FollowPosition(state, timed, duration, position)
+    FollowPosition(state, timed, shiftMs, duration, position)
     LaunchedEffect(state) { state.followAgain() }
+    val shift by rememberUpdatedState(shiftMs)
     val seek by rememberUpdatedState(onSeek)
     val seekTo = remember(state, timed, duration) {
         { line: Int ->
             if (timed != null && duration != null) seek?.let { go ->
                 state.choose(line, seeks = true)
-                go(lineSeekSeconds(timed, line, shiftMs = 0, duration))
+                go(lineSeekSeconds(timed, line, shift, duration))
             }
         }
     }
@@ -274,6 +278,7 @@ private fun Modifier.linesByKeys(state: PaneState, count: Int, use: LyricsUse, f
                 LyricsKey.PreviousLine -> if (throttle.accepts(event)) state.choose(movedLine(state.centre, by = -1, count), seeks = false)
                 LyricsKey.NextLine -> if (throttle.accepts(event)) state.choose(movedLine(state.centre, by = 1, count), seeks = false)
                 LyricsKey.Seek -> if (pressed) seekTo(state.centre.coerceAtLeast(0))
+                LyricsKey.Timing -> if (pressed) use.timing.tryRequestFocus()
             }
             true
         }
@@ -283,12 +288,12 @@ private fun Modifier.linesByKeys(state: PaneState, count: Int, use: LyricsUse, f
 /* The only reader of the position: it writes the current line (or, for plain lyrics, the progress) four
    times a second, and a write that changes nothing invalidates nothing. */
 @Composable
-private fun FollowPosition(state: PaneState, timed: List<LyricLine>?, duration: Int?, position: () -> Double) {
+private fun FollowPosition(state: PaneState, timed: List<LyricLine>?, shiftMs: Int, duration: Int?, position: () -> Double) {
     val read by rememberUpdatedState(position)
-    LaunchedEffect(state, timed, duration) {
+    LaunchedEffect(state, timed, shiftMs, duration) {
         while (true) {
             val now = read()
-            if (timed != null) state.current = currentLineIndex(timed, (now * 1000).toLong()) else state.progress = trackFraction(now, duration)
+            if (timed != null) state.current = currentLineIndex(timed, (now * 1000).toLong(), shiftMs) else state.progress = trackFraction(now, duration)
             delay(TICK_MILLIS)
         }
     }

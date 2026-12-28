@@ -43,6 +43,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
@@ -87,6 +88,13 @@ internal val NowPlayingLook.words: LookWords
 internal val LibraryLook.words: LookWords
     get() = when (this) {
         LibraryLook.STANDARD -> LookWords(R.string.look_standard)
+    }
+
+internal val StreamFormat.words: LookWords
+    get() = when (this) {
+        StreamFormat.AUTOMATIC -> LookWords(R.string.stream_format_automatic, R.string.stream_format_automatic_description)
+        StreamFormat.LOSSLESS -> LookWords(R.string.stream_format_lossless, R.string.stream_format_lossless_description)
+        StreamFormat.SMALLER -> LookWords(R.string.stream_format_smaller, R.string.stream_format_smaller_description)
     }
 
 /* Focus on any of the choices shows all of them, clear of the settings' lower edge, where a row that is cut fades out. */

@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.settings
 
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.theme.ColorSource
@@ -35,6 +36,7 @@ class SettingsSummaryTest {
         reduceEffects = false,
         useAsSpeaker = true,
         matchOutput = true,
+        streamFormat = StreamFormat.AUTOMATIC,
         speakerDelayMs = 0,
         autoSignIn = true,
         appVersion = "0.1.0",
@@ -68,8 +70,14 @@ class SettingsSummaryTest {
     @Test
     fun aDeviceThatIsNotASpeakerShowsOnlyTheSwitch() {
         fun shown(values: SettingsValues) = SettingsCategory.ThisDevice.settings.filter { it.isShown(values) }
-        assertEquals(listOf(Setting.UseAsSpeaker, Setting.SpeakerName, Setting.SpeakerDelay, Setting.MatchOutput), shown(values))
+        assertEquals(listOf(Setting.UseAsSpeaker, Setting.SpeakerName, Setting.SpeakerDelay, Setting.StreamFormat, Setting.MatchOutput), shown(values))
         assertEquals(listOf(Setting.UseAsSpeaker), shown(values.copy(useAsSpeaker = false)))
+    }
+
+    @Test
+    fun matchingTheOutputIsNotOfferedForAStreamItDoesNotChange() {
+        assertEquals(true, Setting.MatchOutput.isShown(values.copy(streamFormat = StreamFormat.LOSSLESS)))
+        assertEquals(false, Setting.MatchOutput.isShown(values.copy(streamFormat = StreamFormat.SMALLER)))
     }
 
     @Test

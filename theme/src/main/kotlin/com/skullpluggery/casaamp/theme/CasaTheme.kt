@@ -9,6 +9,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.ThemeColors
 import com.skullpluggery.casaamp.core.theme.ThemeShapes
 import com.skullpluggery.casaamp.core.theme.ThemeSpec
@@ -38,7 +39,13 @@ internal class ThemeLook(val spec: ThemeSpec) {
     val shapes = casaShapes(spec.shapes)
 }
 
-internal fun themeColors(spec: ThemeSpec, fromArtwork: ThemeColors?): CasaColors = casaColors(fromArtwork ?: artworkPalette(spec.fallbackSeed))
+internal fun themeColors(spec: ThemeSpec, fromArtwork: ThemeColors?, source: ColorSource = ColorSource.DYNAMIC): CasaColors {
+    val palette = fromArtwork ?: artworkPalette(spec.fallbackSeed)
+    return when (source) {
+        ColorSource.DYNAMIC -> casaColors(palette)
+        ColorSource.OLED_BLACK -> oledBlackColors(palette.accent)
+    }
+}
 
 /* Apart, so a palette that changes with the track recomposes only what reads colours. */
 internal val LocalThemeLook = compositionLocalOf { ThemeLook(Themes.dynamic) }
@@ -48,12 +55,18 @@ internal val LocalCasaColors = compositionLocalOf { themeColors(Themes.dynamic, 
    shade and the palette, and provides `LocalEffects`. Changing `spec` keeps
    that artwork and every state below. The palette changes once per track, in one step, when the new artwork is read: every colour reader recomposes then, so it is never animated. */
 @Composable
-fun CasaTheme(spec: ThemeSpec, artUrl: String?, reduceEffects: Boolean, content: @Composable () -> Unit) {
+fun CasaTheme(
+    spec: ThemeSpec,
+    artUrl: String?,
+    reduceEffects: Boolean,
+    colorSource: ColorSource = ColorSource.DYNAMIC,
+    content: @Composable () -> Unit,
+) {
     val effects = remember(reduceEffects) { effectsFor(reduceEffects) }
     val artwork = rememberArtwork(artUrl)
     val fromArtwork = artworkColors(artwork)
     val look = remember(spec) { ThemeLook(spec) }
-    val colors = remember(spec, fromArtwork) { themeColors(spec, fromArtwork) }
+    val colors = remember(spec, fromArtwork, colorSource) { themeColors(spec, fromArtwork, colorSource) }
     CompositionLocalProvider(
         LocalEffects provides effects,
         LocalThemeLook provides look,

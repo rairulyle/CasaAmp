@@ -42,6 +42,9 @@ private const val RAISED_TONE = 17.0
 private const val HUE_REACH = 15.0
 private const val MEANINGFUL_SHARE = 0.02
 private const val NEUTRAL_SEED = 0xFF808080.toInt()
+private const val BLACK = 0xFF000000.toInt()
+private const val WHITE = 0xFFFFFFFF.toInt()
+private const val RAISED_ON_BLACK = 0xFF1A1A1A.toInt()
 
 private class Cluster(val argb: Int, val share: Double) {
     val hct: Hct = Hct.fromInt(argb)
@@ -102,6 +105,17 @@ internal fun artworkPalette(seed: Int): ThemeColors {
         scrim = scheme.scrim.withAlpha(SCRIM_ALPHA),
     )
 }
+
+private val blackPalette = artworkPalette(NEUTRAL_SEED).copy(
+    background = BLACK,
+    surface = BLACK,
+    surfaceFocused = RAISED_ON_BLACK,
+    text = WHITE,
+    focus = WHITE,
+)
+
+/* For OLED screens, whose black pixels are off. */
+internal fun oledBlackPalette(accent: Int): ThemeColors = blackPalette.copy(accent = accent)
 
 internal fun artworkLookPalette(pixels: IntArray): ThemeColors = artworkPalette(seedOf(pixels))
 

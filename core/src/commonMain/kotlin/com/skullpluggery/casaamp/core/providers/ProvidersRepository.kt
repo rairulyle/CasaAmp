@@ -83,6 +83,8 @@ data class ProviderNames(
 
     fun searchSources(): List<SourceOption> = listOf(librarySource) + sourcesOf(searchable)
 
+    internal fun instanceOf(domain: String): String? = domains.entries.firstOrNull { it.value == domain }?.key
+
     internal fun isNonStreaming(instanceId: String): Boolean = instanceId in nonStreaming
 
     /* The server skips a source that is not available now, and lets another account of a streaming service stand in. */

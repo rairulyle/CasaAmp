@@ -66,10 +66,14 @@ data class PlayingStream(val details: StreamDetails, val speakerId: String, val 
 /* A speaker and what it plays: its group leader's queue, while that queue is the leader's source.
    Transport commands go to the queue only while it also has a current item. */
 internal class PlaybackSource(val player: Player, val leader: Player, queue: PlayerQueue?) {
+    val playsAlong: Boolean = leader.playerId != player.playerId
     val activeQueue: PlayerQueue? =
         queue?.takeIf { leader.activeSource == null || leader.activeSource == it.queueId }
     val transportQueue: PlayerQueue? = activeQueue?.takeIf { it.currentItem != null }
     val duration: Int? = transportQueue?.currentItem?.duration ?: leader.currentMedia?.duration
+    val title: String = transportQueue?.currentItem?.title ?: leader.currentMedia?.title.orEmpty()
+    val state: PlaybackState = transportQueue?.state ?: leader.playbackState
+    val isPlaying: Boolean = player.available && state == PlaybackState.PLAYING
 }
 
 internal fun sourceOf(player: Player, all: List<Player>, queues: Map<String, PlayerQueue>): PlaybackSource {
@@ -82,7 +86,6 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
     val queue = source.activeQueue
     val item = source.transportQueue?.currentItem
     val media = source.leader.currentMedia
-    val state = source.transportQueue?.state ?: source.leader.playbackState
     return NowPlaying(
         speakerId = player.playerId,
         speakerName = player.name,
@@ -91,14 +94,14 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String): NowPlaying {
         shuffle = queue?.shuffleEnabled ?: false,
         repeat = queue?.repeatMode ?: RepeatMode.UNKNOWN,
         queueItemCount = queue?.itemCount ?: 0,
-        title = item?.title ?: media?.title.orEmpty(),
+        title = source.title,
         artist = (if (item != null) item.mediaItem?.artistNames else media?.artist).orEmpty(),
         album = (if (item != null) item.mediaItem?.album?.name else media?.album).orEmpty(),
         baseUrl = baseUrl,
         image = item?.art,
         imageUrl = media?.imageUrl,
         duration = source.duration,
-        isPlaying = player.available && state == PlaybackState.PLAYING,
+        isPlaying = source.isPlaying,
         canSeek = item != null && (source.duration ?: 0) > 0,
         hasQueue = item != null,
         trackRef = item?.mediaItem?.takeIf { it.mediaType == MediaType.TRACK }?.let { it.itemId to it.provider },

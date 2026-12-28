@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.playback
 
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.model.PlayerQueue
 
 sealed interface SpeakerStatus {
     data class Playing(val title: String?) : SpeakerStatus
@@ -20,37 +21,40 @@ data class SpeakerRow(
     val canReceiveQueue: Boolean,
     val status: SpeakerStatus,
     val isOwn: Boolean,
+    /** Whether the speaker has something to play or pause; one that plays along leaves that to its leader. */
+    val canPlayPause: Boolean = false,
+    val isPlaying: Boolean = false,
 )
 
-internal fun statusOf(player: Player, all: List<Player>): SpeakerStatus {
-    val leaderName = groupLeaderOf(player, all).takeIf { it.playerId != player.playerId }?.name
-    return when {
-        !player.available -> SpeakerStatus.Unavailable
-        leaderName != null -> SpeakerStatus.Grouped(leaderName)
-        player.playbackState == PlaybackState.PLAYING ->
-            SpeakerStatus.Playing(player.currentMedia?.title?.takeIf { it.isNotEmpty() })
-        player.playbackState == PlaybackState.PAUSED -> SpeakerStatus.Paused
-        else -> SpeakerStatus.Idle
-    }
+internal fun statusOf(source: PlaybackSource): SpeakerStatus = when {
+    !source.player.available -> SpeakerStatus.Unavailable
+    source.playsAlong -> SpeakerStatus.Grouped(source.leader.name)
+    source.isPlaying -> SpeakerStatus.Playing(source.player.currentMedia?.title?.ifEmpty { null })
+    source.state == PlaybackState.PAUSED -> SpeakerStatus.Paused
+    else -> SpeakerStatus.Idle
 }
 
 internal fun speakerRows(
     listed: List<Player>,
     selected: Player?,
     all: List<Player>,
+    queues: Map<String, PlayerQueue>,
     hasMusic: Boolean,
     ownId: String?,
 ): List<SpeakerRow> {
     return listed.map { player ->
+        val source = sourceOf(player, all, queues)
         val isSelected = player.playerId == selected?.playerId
-        val playsWithSelected = selected != null && groupLeaderOf(player, all).playerId == groupLeaderOf(selected, all).playerId
+        val playsWithSelected = selected != null && source.leader.playerId == groupLeaderOf(selected, all).playerId
         SpeakerRow(
             player = player,
             selected = isSelected,
             followerCount = followersOf(player).size,
             canReceiveQueue = hasMusic && player.available && !playsWithSelected,
-            status = statusOf(player, all),
+            status = statusOf(source),
             isOwn = player.playerId == ownId,
+            canPlayPause = player.available && !source.playsAlong && source.title.isNotBlank(),
+            isPlaying = source.isPlaying,
         )
     }
 }

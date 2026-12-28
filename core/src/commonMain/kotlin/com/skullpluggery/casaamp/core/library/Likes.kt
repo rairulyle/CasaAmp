@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.core.library
 
-import com.skullpluggery.casaamp.core.api.ConnectionState
 import com.skullpluggery.casaamp.core.api.Incoming
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.attempt
@@ -10,9 +9,11 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.accountEnds
 import com.skullpluggery.casaamp.core.session.newConnections
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -29,10 +30,9 @@ import kotlinx.serialization.json.put
 val MediaItem.canBeLiked: Boolean
     get() = uri.isNotEmpty() && provider != EXTERNAL && mediaType != MediaType.FOLDER && mediaType != MediaType.UNKNOWN
 
-/* What the server has said about likes on one connection, over what the lists that hold the items said: by the uri of
+/* What the server has said about likes, over what the lists that hold the items said: by the uri of
    the library's item, and which of those stands for an item of a service. */
 data class KnownLikes(
-    internal val connection: Int? = null,
     val canDislike: Boolean = false,
     private val favorites: Map<String, Boolean?> = emptyMap(),
     private val libraryUris: Map<String, String> = emptyMap(),
@@ -46,7 +46,12 @@ data class KnownLikes(
 
     internal fun knows(libraryUri: String) = libraryUri in favorites
 
-    internal fun with(libraryUri: String, favorite: Boolean?) = copy(favorites = favorites + (libraryUri to favorite))
+    /* The last changed at the end. */
+    internal val uris: List<String> get() = favorites.keys.toList()
+
+    internal fun with(libraryUri: String, favorite: Boolean?) = copy(favorites = favorites - libraryUri + (libraryUri to favorite))
+
+    internal fun only(uris: Set<String>) = copy(favorites = favorites.filterKeys { it in uris }, libraryUris = libraryUris.filterValues { it in uris })
 
     internal fun standingFor(item: MediaItem, libraryUri: String) = copy(libraryUris = libraryUris + (item.uri to libraryUri))
 }
@@ -77,6 +82,15 @@ private val dislikesInstead = mapOf(
     "plex" to Service("Plex", setOf(MediaType.ALBUM, MediaType.TRACK)),
 )
 
+private const val READ_AGAIN = 100
+private const val READ_AT_ONCE = 4
+
+private val itemUri = Regex("(.+?)://([^/]+)/(.+)")
+
+private fun itemAt(uri: String): MediaItem? = itemUri.matchEntire(uri)?.destructured?.let { (provider, type, itemId) ->
+    MediaType.entries.firstOrNull { it.name.lowercase() == type }?.let { MediaItem(itemId, provider, uri = uri, mediaType = it) }
+}
+
 /* Likes are Music Assistant's favourites: each user's own from 2.11, one set for the whole server before. Liking an item
    puts it in the library and tells the service it comes from; taking the like back leaves it in the library. A dislike,
    from 2.11, does not put it there. */
@@ -91,16 +105,23 @@ class Likes(private val client: MaClient, session: MaSession, scope: CoroutineSc
     init {
         scope.launch { client.events.collect(::apply) }
         scope.launch { accountEnds(session.state, session.accounts).collect { _known.value = nothingKnown() } }
-        /* A change made while there was no connection was never heard of. */
-        scope.launch { session.state.newConnections().collect { learn { this } } }
+        scope.launch { session.state.newConnections().collectLatest { readAgain() } }
     }
 
-    private fun nothingKnown() =
-        KnownLikes((client.state.value as? ConnectionState.Connected)?.seq, canDislike = client.serverHas(VERSION_2_11))
+    private fun nothingKnown() = KnownLikes(canDislike = client.serverHas(VERSION_2_11))
 
     private fun learn(what: KnownLikes.() -> KnownLikes) {
-        val fresh = nothingKnown()
-        _known.update { (if (it.connection == fresh.connection) it else fresh).what() }
+        val canDislike = client.serverHas(VERSION_2_11)
+        _known.update { it.copy(canDislike = canDislike).what() }
+    }
+
+    /* A change made while there was no connection was never heard of. The lists that are open are older than what is known,
+       so that stands until the server has answered. */
+    private suspend fun readAgain() {
+        learn { only(uris.takeLast(READ_AGAIN).toSet()) }
+        known.value.uris.asReversed().mapNotNull(::itemAt).chunked(READ_AT_ONCE).forEach { items ->
+            coroutineScope { items.forEach { launch { refresh(it) } } }
+        }
     }
 
     /** Leaves an item that is already liked as it is. */

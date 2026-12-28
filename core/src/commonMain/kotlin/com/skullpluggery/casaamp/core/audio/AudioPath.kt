@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.audio
 
+import com.skullpluggery.casaamp.core.model.AudioFidelity
 import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.AudioProcessing
 import com.skullpluggery.casaamp.core.model.AudioQuality
@@ -224,9 +225,14 @@ data class AudioPath(
         }
 }
 
-internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: String): OutputDetails? {
+/* Music Assistant can go on describing the old format after this device reconnects with another, so where the two disagree
+   on whether the stream is lossy, what this device decodes is what plays, and the server's rating of the other is dropped. */
+internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: String, local: LocalStage?): OutputDetails? {
     val outputs = chain?.outputs.orEmpty()
-    return outputs.firstOrNull { speakerId in it.playerIds } ?: outputs.firstOrNull { leaderId in it.playerIds }
+    val described = outputs.firstOrNull { speakerId in it.playerIds } ?: outputs.firstOrNull { leaderId in it.playerIds }
+    val decoded = local?.decoded?.asFormat()?.takeUnless { it.family == CodecFamily.UNKNOWN } ?: return described
+    val agrees = (decoded.family == CodecFamily.LOSSY) == (described?.outputFormat?.family == CodecFamily.LOSSY)
+    return if (agrees) described else (described ?: OutputDetails(listOf(speakerId))).copy(outputFormat = decoded, fidelity = AudioFidelity())
 }
 
 /* What plays has no lossless rating once anything up to the listener is lossy, whatever the server rates its part. Only the
@@ -261,7 +267,7 @@ fun audioPathOf(
     val sourceQuality = sourceQualityOf(stream.audioFormat, chain?.inputFidelity?.quality ?: AudioQuality.UNKNOWN)
     val source = PathStage.Source(stream.audioFormat?.let(::partsOf), stream.audioFormat?.channels?.takeIf { it > 0 }, providers.sourceOf(stream.provider), sourceQuality)
     val line = qualityLineOf(stream, speakerId, leaderId, local, providers)
-    val output = outputFor(chain, speakerId, leaderId)
+    val output = outputFor(chain, speakerId, leaderId, local)
         ?: return AudioPath(judged = false, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null, line)
 
     val queue = chain?.queueProcessing

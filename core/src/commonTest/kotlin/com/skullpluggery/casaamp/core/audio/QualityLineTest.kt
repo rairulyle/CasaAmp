@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.OutputDetails
 import com.skullpluggery.casaamp.core.model.ProviderMapping
+import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.providers.ProviderIconRef
 import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
 import com.skullpluggery.casaamp.core.providers.ProviderNames
@@ -169,6 +170,13 @@ class QualityLineTest {
     @Test fun onThisDeviceALossyDeliveryIsWhatIsShown() {
         val line = qualityLineOf(stream(FLAC_16_44, delivered = AudioFormat("mp3", 44100, 16, bitRate = 320)), "living", "living", thisDevice(OutputFormat(48000, 16, true)), PROVIDERS)!!
         assertEquals(FormatParts("MP3", lossless = false, bitRate = 320), line.format)
+    }
+
+    @Test fun aLossyStreamHasNoBadgeWhileTheServerHasNotDescribedThePath() {
+        val opus = LocalStage(StreamQualityInfo("OPUS", 48000, 16), OutputFormat(48000, 24, fromDevice = true), 100, false)
+        val line = qualityLineOf(stream(FLAC_24_48, withChain = false), "living", "living", opus, PROVIDERS)!!
+        assertNull(line.tier)
+        assertEquals("OPUS", line.format.codec)
     }
 
     @Test fun onThisDeviceTheDepthShownIsWhatTheDeliveryCarries() {

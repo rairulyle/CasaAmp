@@ -485,7 +485,7 @@ class LiveFeatureCheck : LiveServerTest("casaamp-feature-check", ::readOnly) {
         val stream = queue.currentItem?.streamDetails
         val chain = stream?.audioProcessing
         val processing = chain?.queueProcessing
-        val output = outputFor(chain, queue.queueId, queue.queueId)
+        val output = outputFor(chain, queue.queueId, queue.queueId, local = null)
         val path = audioPathOf(stream, queue.queueId, queue.queueId, local = null, ProviderNames.NONE)
         report.line(
             subject,

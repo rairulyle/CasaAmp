@@ -70,8 +70,8 @@ internal fun VinylRecord(artUrl: String?, names: List<String>, spinning: Boolean
     val plainLabel = CasaTheme.colors.fill
     Box(modifier = modifier.graphicsLayer { rotationZ = angle.floatValue }, contentAlignment = Alignment.Center) {
         RecordLettering(names, Modifier.fillMaxSize())
-        val label = Modifier.fillMaxSize(LABEL_RADIUS).clip(CircleShape)
-        if (artUrl != null) HeldArtwork(artUrl, label, alpha = LABEL_ALPHA) else Box(modifier = label.drawBehind { drawPlainLabel(plainLabel) })
+        val label = Modifier.fillMaxSize(LABEL_RADIUS).clip(CircleShape).drawBehind { drawPlainLabel(plainLabel) }
+        if (artUrl != null) HeldArtwork(artUrl, label, alpha = LABEL_ALPHA) else Box(modifier = label)
     }
 }
 

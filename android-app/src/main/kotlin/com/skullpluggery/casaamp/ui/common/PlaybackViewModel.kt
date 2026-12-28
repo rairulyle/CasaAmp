@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathFixes
@@ -68,6 +69,7 @@ internal fun playMediaMessage(started: Boolean, connecting: Boolean, @StringRes 
 
 internal fun failureMessage(error: Exception): PlaybackMessage = PlaybackMessage(
     text = when {
+        error is NoReplyException -> R.string.playback_no_reply
         error is NotConnectedException -> R.string.playback_not_connected
         error is MaException && error.isPermissionDenied -> R.string.playback_not_allowed
         else -> R.string.playback_failed

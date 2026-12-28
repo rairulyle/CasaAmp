@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.model.Player
 import kotlin.test.Test
@@ -45,6 +46,12 @@ class PlaybackMessageTest {
         assertEquals(PlaybackMessage(R.string.playback_not_allowed, MessageTone.Error), failureMessage(MaException(22, "scope")))
         assertEquals(PlaybackMessage(R.string.audio_fix_not_allowed, MessageTone.Error), fixFailureMessage(MaException(22, "scope")))
         assertEquals(PlaybackMessage(R.string.playback_failed, MessageTone.Error), fixFailureMessage(MaException(1, "boom")))
+    }
+
+    @Test
+    fun aCommandWithoutAReplyIsNotCalledDisconnected() {
+        assertEquals(PlaybackMessage(R.string.playback_no_reply, MessageTone.Error), failureMessage(NoReplyException()))
+        assertEquals(PlaybackMessage(R.string.playback_not_connected, MessageTone.Error), failureMessage(NotConnectedException()))
     }
 
     @Test

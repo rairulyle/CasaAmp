@@ -200,7 +200,7 @@ fun NowPlayingScreen(
     onBack: () -> Unit,
     controls: ControlsVisibility = rememberControlsVisibility(),
 ) {
-    val track = state?.takeIf { it.title.isNotEmpty() }
+    val track = state?.takeIf { it.hasTrack }
     val screenFocus = remember { FocusRequester() }
     val firstControlFocus = remember { FocusRequester() }
     val speakerFocus = remember { FocusRequester() }

@@ -154,7 +154,7 @@ class PlaybackViewModel(
     val playingLike: StateFlow<PlayingLike?> = playingLikes.current
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
     val backgroundArt: StateFlow<String?> = speaker.nowPlaying
-        .map { it?.takeIf { playing -> playing.title.isNotEmpty() }?.artUrl(ArtSize.S80) }
+        .map { it?.takeIf { playing -> playing.hasTrack }?.artUrl(ArtSize.S80) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val selected: StateFlow<Player?> = speaker.selected
     val sleepTimer: StateFlow<SleepTimer> = speaker.sleepTimer

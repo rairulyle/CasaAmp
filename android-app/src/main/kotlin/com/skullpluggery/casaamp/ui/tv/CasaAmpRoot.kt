@@ -481,7 +481,7 @@ private fun BarArea(
     val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val layout = LocalWindowLayout.current
-    val track = nowPlaying?.takeIf { it.title.isNotEmpty() }
+    val track = nowPlaying?.takeIf { it.hasTrack }
     val account = accounts.firstOrNull { it.active }
     val playPause = remember(playback) { { playback.act { playPause() }; Unit } }
     Box(modifier = Modifier.fillMaxSize()) {

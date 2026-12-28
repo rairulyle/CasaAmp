@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.playback
 
 import androidx.media3.common.Player
+import com.skullpluggery.casaamp.core.model.Chapter
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
@@ -83,6 +84,15 @@ class MaSessionPlayerStateTest {
     fun noSeekWhenTheSourceCannotSeek() {
         assertEquals(transport + queueSteps, sessionPlayerStateOf(nowPlaying(canSeek = false)).commands)
         assertEquals(transport, sessionPlayerStateOf(nowPlaying(canSeek = false, hasQueue = false)).commands)
+    }
+
+    @Test
+    fun aChapterIsNamedButIsNoItemOfItsOwn() {
+        val first = nowPlaying().copy(album = "", chapter = Chapter(1, "The Lamp Room"))
+        val second = first.copy(chapter = Chapter(2, "Seventeen Steps", 2_850.0))
+        val tracks = listOf(first, second).map { sessionPlayerStateOf(it).track!! }
+        assertEquals(listOf("The Lamp Room · Aurora", "Seventeen Steps · Aurora"), tracks.map { it.artist })
+        assertEquals(tracks[0].id, tracks[1].id)
     }
 
     @Test

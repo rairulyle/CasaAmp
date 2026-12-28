@@ -37,7 +37,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.model.formatTime
-import com.skullpluggery.casaamp.core.playback.SKIP_SECONDS
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -78,6 +77,7 @@ fun ProgressBar(
     position: State<Double>,
     duration: Int,
     seekable: Boolean,
+    skipSeconds: Int,
     onSkip: (Int) -> Unit,
     onSeek: (seconds: Int) -> Unit,
     down: FocusRequester,
@@ -117,8 +117,8 @@ fun ProgressBar(
             }
             .onKeyEvent { event ->
                 val step = when (event.key) {
-                    Key.DirectionLeft -> -SKIP_SECONDS
-                    Key.DirectionRight -> SKIP_SECONDS
+                    Key.DirectionLeft -> -skipSeconds
+                    Key.DirectionRight -> skipSeconds
                     else -> return@onKeyEvent false
                 }
                 if (throttle.accepts(event)) onSkip(step)

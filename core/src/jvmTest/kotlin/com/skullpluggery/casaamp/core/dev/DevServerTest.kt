@@ -62,6 +62,7 @@ import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
+import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.players.ChannelSetting
 import com.skullpluggery.casaamp.core.players.OutputChannels
 import com.skullpluggery.casaamp.core.players.PlayersRepository
@@ -1120,6 +1121,21 @@ class DevServerTest {
         assertEquals("Bram Oddfellow", library.item(MediaType.AUDIOBOOK, "2", "library").byline)
         val found = library.search("kettle")
         assertEquals(listOf("2") to listOf("1"), found.audiobooks.map { it.itemId } to found.podcasts.map { it.itemId })
+    }
+
+    @Test
+    fun aBookStepsThroughItsChaptersAndSkipsHalfAMinute() = devTest {
+        signIn()
+        selectSpeaker(DevWorld.KITCHEN)
+        speaker.playMedia(listOf("library://audiobook/1"), PlayOption.REPLACE, startItem = "2")
+        assertEquals("Petra Saltmarsh", speaker.nowPlaying.awaitFirst { it?.chapter?.name == "A Visitor by the Low Road" }?.artist)
+        speaker.next()
+        val third = speaker.nowPlaying.awaitFirst { it?.chapter?.name == "Seventeen Steps" }
+        speaker.skip(third.skipSeconds)
+        assertEquals(5_731, kitchen().elapsedTime.toInt())
+        speaker.previous()
+        speaker.previous()
+        speaker.nowPlaying.awaitFirst { it?.chapter?.name == "A Visitor by the Low Road" }
     }
 
     private suspend fun plays(uri: String, startItem: String? = null): PlayerQueue {

@@ -272,14 +272,15 @@ private fun StreamQualityInfo.asFormat() = AudioFormat(contentType = codec.lower
 
 private fun deliveryStageOf(source: AudioFormat?, delivered: AudioFormat?, output: OutputDetails, via: String?): PathStage.Delivery {
     val resampled = source != null && delivered != null && delivered.sampleRate != source.sampleRate
-    val reduced = source != null && delivered != null && source.family == CodecFamily.LOSSLESS &&
-        delivered.family == CodecFamily.LOSSLESS && delivered.bitDepth < source.bitDepth
+    val sourceDepth = source?.takeIf { it.family == CodecFamily.LOSSLESS }?.sampleDepth
+    val deliveredDepth = delivered?.takeIf { it.family == CodecFamily.LOSSLESS }?.sampleDepth
+    val reduced = sourceDepth != null && deliveredDepth != null && deliveredDepth < sourceDepth
     return PathStage.Delivery(
         format = delivered?.let(::partsOf),
         quality = output.fidelity.quality,
         bitPerfect = output.fidelity.bitPerfect,
         resampledFrom = source?.sampleRate?.takeIf { resampled && it > 0 },
-        depthReducedFrom = source?.bitDepth?.takeIf { reduced && it > 0 },
+        depthReducedFrom = sourceDepth?.takeIf { reduced && it > 0 },
         via = via,
     )
 }

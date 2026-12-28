@@ -13,14 +13,14 @@ private val pcmCodecs = setOf(
     "pcm", "s16le", "s24le", "s32le", "f32le", "f64le", "s16be", "s24be", "s32be", "pcm_bluray", "pcm_dvd",
 )
 private val floatCodecs = setOf("f32le", "f64le")
+private val dsdCodecs = setOf("dsf", "dsd_lsbf", "dsd_msbf", "dsd_lsbf_planar", "dsd_msbf_planar")
 
 /*
  * Music Assistant's ContentType.is_lossless (music_assistant_models/enums.py), except that it also counts
  * the G.711 telephone codecs alaw and mulaw as PCM; those are lossy and are not counted here.
  */
-private val losslessCodecs = pcmCodecs + setOf(
-    "dsf", "flac", "aiff", "wav", "alac", "wavpack", "tak", "ape", "wmalossless", "truehd",
-    "dsd_lsbf", "dsd_msbf", "dsd_lsbf_planar", "dsd_msbf_planar", "ralf",
+private val losslessCodecs = pcmCodecs + dsdCodecs + setOf(
+    "flac", "aiff", "wav", "alac", "wavpack", "tak", "ape", "wmalossless", "truehd", "ralf",
 )
 
 /*
@@ -56,12 +56,15 @@ internal val AudioFormat.isHiRes: Boolean get() = bitDepth > CD_DEPTH || sampleR
 
 internal val AudioFormat.isFloat: Boolean get() = codec in floatCodecs
 
+/* DSD is one bit at a very high rate; the depth the server lists for it is the size of its bytes. */
+internal val AudioFormat.sampleDepth: Int? get() = bitDepth.takeUnless { codec in dsdCodecs }
+
 /* A float or wider container holds the source's samples untouched, so it carries no more depth than the source. */
 internal fun carriedDepth(source: AudioFormat?, delivered: AudioFormat): Int? {
     if (delivered.family != CodecFamily.LOSSLESS) return null
-    val sourceDepth = source?.takeIf { it.family == CodecFamily.LOSSLESS }?.bitDepth
+    val sourceDepth = source?.takeIf { it.family == CodecFamily.LOSSLESS }?.sampleDepth
     if (delivered.isFloat) return sourceDepth
-    return listOfNotNull(delivered.bitDepth, sourceDepth).min()
+    return listOfNotNull(delivered.sampleDepth, sourceDepth).minOrNull()
 }
 
 /* Music Assistant's get_audio_quality (controllers/streams/audio_processing.py). */
@@ -99,9 +102,13 @@ internal fun partsOf(format: AudioFormat): FormatParts? {
         CodecFamily.LOSSY -> false
     }
     return FormatParts(
-        codec = if (format.isPcm) "PCM" else format.codec.uppercase(),
+        codec = when (format.codec) {
+            in pcmCodecs -> "PCM"
+            in dsdCodecs -> "DSD"
+            else -> format.codec.uppercase()
+        },
         lossless = lossless,
-        bitDepth = format.bitDepth.takeIf { lossless && it > 0 },
+        bitDepth = format.sampleDepth?.takeIf { lossless && it > 0 },
         sampleRate = format.sampleRate.takeIf { it > 0 },
         bitRate = format.kbps.takeIf { !lossless && it > 0 },
         isFloat = format.isFloat,

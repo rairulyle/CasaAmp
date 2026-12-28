@@ -1,0 +1,55 @@
+name: Bug report
+description: Something does not work or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for testing. Please leave your server's address, account names and passwords out of anything you paste.
+  - type: input
+    id: version
+    attributes:
+      label: CasaAmp version
+      description: Settings, About. For example 0.1.0-beta.1.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Model and Android version. For example Homatics Box R 4K Plus, Android TV 12.
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Music Assistant version
+      placeholder: "2.11.2"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: And what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Library, Albums
+        2. Hold OK on a card
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Speakers and sources
+      description: Which speaker was playing (this device, a receiver, a group) and where the music came from (local files, Spotify, Tidal, ...).
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or logs
+      description: A photo of the screen is fine.

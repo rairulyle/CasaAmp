@@ -1,0 +1,8 @@
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you would like to do with CasaAmp, and how you picture it working.
+    validations:
+      required: true

@@ -441,6 +441,52 @@ class LocalSpeakerTest {
         assertEquals(listOf("pause"), h.calls)
     }
 
+    private suspend fun TestScope.loseFocusWithoutAConnection(h: Harness) {
+        h.speaker.setWanted(true)
+        h.ready()
+        h.listed.value += PLAYER_ID
+        h.player.connect()
+        h.calls.clear()
+        h.failPause = true
+        h.player.emit(PlayerEvent.PlaybackStopped(StopCause.FocusLost))
+        advanceTimeBy(5_001)
+        assertEquals(listOf("pause", "pause"), h.calls)
+    }
+
+    @Test
+    fun aFocusLossWhosePauseFailsIsPausedOnceTheConnectionIsBack() = test { h ->
+        loseFocusWithoutAConnection(h)
+        h.failPause = false
+        advanceTimeBy(120_000)
+        assertEquals(listOf("pause", "pause", "pause"), h.calls)
+        h.player.emit(PlayerEvent.FocusRegained)
+        assertEquals("resume", h.calls.last())
+    }
+
+    @Test
+    fun aFocusLossStopsAskingForThePauseAfterAMinute() = test { h ->
+        loseFocusWithoutAConnection(h)
+        advanceTimeBy(600_000)
+        assertEquals(12, h.calls.size)
+    }
+
+    @Test
+    fun aFocusLossIsNotPausedAgainOnceTheMusicPausedStartedOrTheFocusCameBack() {
+        val endings = listOf<suspend (Harness) -> Unit>(
+            { it.own.value = OwnPlayback("track-1", playing = false) },
+            { it.player.emit(PlayerEvent.PlaybackStarted(PLAYER_ID)) },
+            { it.player.emit(PlayerEvent.FocusRegained) },
+        )
+        endings.forEach { end ->
+            test { h ->
+                loseFocusWithoutAConnection(h)
+                end(h)
+                advanceTimeBy(120_000)
+                assertEquals(2, h.calls.count { it == "pause" })
+            }
+        }
+    }
+
     @Test
     fun starvedAndSinkFailedPause() = test { h ->
         h.speaker.setWanted(true)

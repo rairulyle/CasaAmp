@@ -98,8 +98,9 @@ private const val MESSAGE_KEY = "message"
 private const val RECENT_KEY = "recent"
 
 /* The list reaches the screen's end for its shelves; what does not scroll sideways stops at the margin. */
-private val Modifier.insideEdges: Modifier
-    @Composable get() = padding(start = CasaSpace.control, end = LocalWindowLayout.current.edges.end + CasaSpace.control)
+@Composable
+private fun Modifier.insideEdges(): Modifier =
+    padding(start = CasaSpace.control, end = LocalWindowLayout.current.edges.end + CasaSpace.control)
 
 private enum class SearchArea { Field, Results }
 
@@ -192,7 +193,7 @@ fun SearchScreen(
                     onSource = onSource,
                     onSearchNow = onSearchNow,
                     modifier = Modifier
-                        .insideEdges
+                        .insideEdges()
                         .padding(bottom = CasaSpace.medium)
                         .onFocusChanged {
                             if (!it.hasFocus) return@onFocusChanged
@@ -322,7 +323,7 @@ private fun SearchField(
 @Composable
 private fun RecentSearches(recent: List<String>, onRecent: (String) -> Unit, onClear: () -> Unit) {
     val latestFocus = remember { FocusRequester() }
-    Column(modifier = Modifier.insideEdges, verticalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
+    Column(modifier = Modifier.insideEdges(), verticalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
         Text(text = stringResource(R.string.search_recent), style = CasaType.rowTitle, color = CasaTheme.colors.text)
         FlowRow(
             modifier = Modifier.focusRestorer(latestFocus).focusGroup(),

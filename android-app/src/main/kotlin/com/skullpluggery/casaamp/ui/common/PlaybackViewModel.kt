@@ -36,6 +36,10 @@ import com.skullpluggery.casaamp.core.playback.speakerNameOf
 import com.skullpluggery.casaamp.core.players.ChannelSetting
 import com.skullpluggery.casaamp.core.players.OutputChannels
 import com.skullpluggery.casaamp.core.players.SpeakerSettings
+import com.skullpluggery.casaamp.core.tags.PlayTag
+import com.skullpluggery.casaamp.core.tags.TagTaps
+import com.skullpluggery.casaamp.core.tags.TapOutcome
+import com.skullpluggery.casaamp.core.tags.TapResult
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import kotlinx.coroutines.Job
@@ -82,6 +86,17 @@ internal fun failureMessage(error: Exception): PlaybackMessage = PlaybackMessage
     },
     tone = MessageTone.Error,
 )
+
+/* Null for an outcome without a word: the tap only opened the app. */
+internal fun tapMessage(outcome: TapOutcome?): PlaybackMessage? = when (outcome?.result) {
+    null -> null
+    TapResult.PLAYING, TapResult.RESUMED, TapResult.KEPT -> PlaybackMessage(R.string.tag_playing_on, MessageTone.Info, outcome.speaker)
+    TapResult.MOVED -> PlaybackMessage(R.string.tag_moved_to, MessageTone.Info, outcome.speaker)
+    TapResult.NOTHING_TO_RESUME -> PlaybackMessage(R.string.tag_nothing_to_resume, MessageTone.Info, outcome.speaker)
+    TapResult.SPEAKER_MISSING -> PlaybackMessage(R.string.tag_speaker_missing, MessageTone.Error)
+    TapResult.NO_SPEAKER -> PlaybackMessage(R.string.playback_pick_speaker, MessageTone.Error)
+    TapResult.UNREADABLE -> PlaybackMessage(R.string.tag_unreadable, MessageTone.Error)
+}
 
 private val fixNotAllowed = PlaybackMessage(R.string.audio_fix_not_allowed, MessageTone.Error)
 
@@ -159,6 +174,7 @@ class PlaybackViewModel(
     private val playingLikes: PlayingLikes,
     private val library: LibraryRepository,
     private val speakerSettings: SpeakerSettings,
+    private val tags: TagTaps,
 ) : ViewModel() {
     val knownLikes: StateFlow<KnownLikes> = likes.known
     val playingLike: StateFlow<PlayingLike?> = playingLikes.current
@@ -201,9 +217,22 @@ class PlaybackViewModel(
     /* How each play the user asked for here was started, once the speaker accepted it. */
     private val _played = MutableSharedFlow<PlayOption>(extraBufferCapacity = 1)
     val played: SharedFlow<PlayOption> = _played.asSharedFlow()
+    private var tap: Job? = null
 
     init {
         viewModelScope.launch { localSpeaker.stopMessages.collect { show(PlaybackMessage(it, MessageTone.Error)) } }
+        viewModelScope.launch {
+            tags.tapped.collect { tag ->
+                tap?.cancel()
+                tap = attempt(::failureMessage) { act(tag) }
+            }
+        }
+    }
+
+    private suspend fun act(tag: PlayTag?) {
+        val outcome = tags.act(tag)
+        tapMessage(outcome)?.let(::show)
+        if (outcome?.result == TapResult.PLAYING) _played.tryEmit(PlayOption.REPLACE)
     }
 
     fun position(): Double = speaker.position()

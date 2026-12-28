@@ -538,4 +538,9 @@
     <string name="settings_client_certificate">Client certificate</string>
     <string name="settings_client_certificate_change">Choose another</string>
     <string name="settings_client_certificate_remove">Remove certificate</string>
+    <string name="tag_playing_on">Playing on %1$s</string>
+    <string name="tag_moved_to">Moved to %1$s</string>
+    <string name="tag_nothing_to_resume">Nothing to resume on %1$s</string>
+    <string name="tag_speaker_missing">This tag\'s speaker isn\'t available.</string>
+    <string name="tag_unreadable">CasaAmp can\'t read this tag.</string>
 </resources>

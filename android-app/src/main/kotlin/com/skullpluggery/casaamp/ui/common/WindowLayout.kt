@@ -118,6 +118,9 @@ data class WindowLayout(
        only repeat the compact player at the bottom. */
     val heroBottom: Dp? = (height * HERO_CONTENT_TOP).coerceAtMost(heroMaxBottom).takeUnless { short || compact }
 
+    /* Library's heart, letters, source and order stand under its tabs where the row does not hold both. */
+    val chipsBelowTabs = width < roomyFrom && !short
+
     val libraryColumns = ((width - edges.start - edges.end - CasaSpace.control * 2 + gridGap) / (shelfCard + gridGap)).toInt().coerceAtLeast(2)
 
     val panelWidth = when {

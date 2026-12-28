@@ -185,6 +185,16 @@ class QueuesRepositoryTest {
         assertEquals(7, repository.queues.value.getValue("living").itemCount)
     }
 
+    @Test fun unreadableItemsUpdatedStillEmitsItemsChanged() = runTest {
+        val repository = ready().repository
+        val changed = mutableListOf<String>()
+        backgroundScope.launch { repository.itemsChanged.collect { changed += it } }
+        runCurrent()
+        event("queue_items_updated", "living", "42")
+        assertEquals(listOf("living"), changed)
+        assertEquals(2, allCalls())
+    }
+
     @Test fun itemsPagesWithOffsetAndLimit() = runTest {
         val repository = ready().repository
         val items = repository.items("living", offset = 500, limit = 250)

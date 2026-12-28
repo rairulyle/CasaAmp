@@ -1352,7 +1352,7 @@ class DevServerTest {
         speaker.playMedia(listOf(album.uri), PlayOption.REPLACE)
         val plain = speaker.nowPlaying.awaitFirst { it?.ordersItself == false }!!
         assertFalse(plain.shuffle)
-        assertEquals(PlayingFrom(album.name, endless = false, page = plain.playingFrom?.page), plain.playingFrom)
+        assertEquals(PlayingFrom(album.name, endless = false, page = plain.playingFrom?.page, namedByTrack = true), plain.playingFrom)
         assertEquals(album.uri, plain.playingFrom?.page?.uri)
     }
 

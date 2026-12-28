@@ -53,6 +53,8 @@ data class NowPlaying(
     val canSkip: Boolean get() = hasQueue && !(isRadio && queueItemCount <= 1)
     val canReorder: Boolean get() = hasQueue && !ordersItself && !isRadio
 
+    val sourceBeyondTrack: PlayingFrom? get() = playingFrom?.takeUnless { it.namedByTrack }
+
     val subtitle: String get() = detailsLine(artist, album)
 
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)

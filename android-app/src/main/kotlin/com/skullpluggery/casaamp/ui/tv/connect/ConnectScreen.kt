@@ -148,7 +148,12 @@ fun ConnectScreen(
             }
             if (otherDevice.visible) {
                 Box(modifier = Modifier.width(otherDeviceWidth)) {
-                    OtherDeviceSignIn(state = otherDevice.state, signingIn = ui.signingIn, onNewCode = onNewCode)
+                    OtherDeviceSignIn(
+                        state = otherDevice.state,
+                        signingIn = ui.signingIn,
+                        onNewCode = onNewCode,
+                        takeFocus = { button.tryRequestFocus() },
+                    )
                 }
             }
         }

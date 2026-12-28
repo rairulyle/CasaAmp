@@ -5,7 +5,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +24,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -92,6 +90,7 @@ import com.skullpluggery.casaamp.ui.common.MediaCard
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
+import com.skullpluggery.casaamp.ui.common.ScrollingChips
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.SortControl
 import com.skullpluggery.casaamp.ui.common.SourceButton
@@ -321,10 +320,9 @@ private fun LibraryTabs(
 ) {
     val selectedFocus = remember { FocusRequester() }
     TabsAndChips(modifier) { tabsModifier ->
-        /* They fit in English at the usual text size; else the tabs scroll and the chips stay whole. */
-        Row(
-            modifier = tabsModifier
-                .horizontalScroll(rememberScrollState())
+        /* Where they do not fit, the tabs scroll and the chips beside them stay whole. */
+        ScrollingChips(tabsModifier) { scrolling -> Row(
+            modifier = scrolling
                 .padding(start = CasaSpace.control, end = CasaSpace.small)
                 .focusRequester(tabsFocus)
                 .focusRestorer(selectedFocus)
@@ -355,7 +353,7 @@ private fun LibraryTabs(
                         .then(if (browse.selected) Modifier.focusRequester(selectedFocus) else Modifier),
                 )
             }
-        }
+        } }
         if (browse.selected) return@TabsAndChips
         Row(
             modifier = Modifier.onFocusChanged { onChips(it.hasFocus) },

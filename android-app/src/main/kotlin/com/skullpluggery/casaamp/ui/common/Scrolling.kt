@@ -7,9 +7,11 @@ import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -25,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
@@ -210,6 +213,33 @@ fun Modifier.scrollEdges(spacing: Dp, bottomCut: () -> Float): Modifier {
 }
 
 private val touchedFade = 48.dp
+
+private val sideFade = 32.dp
+
+/* More than the fade, so that the start of the neighbor shows clear of it. */
+private val besideRoom = 64.dp
+
+/* How long the fades at the start and the end of a row are, each growing with what is hidden there. */
+internal fun sideFades(scrolled: Int, hidden: Int, longest: Float): Pair<Float, Float> =
+    scrolled.toFloat().coerceIn(0f, longest) to (hidden - scrolled).toFloat().coerceIn(0f, longest)
+
+/* A row of chips that can be longer than its room: what is cut at an edge fades, so it reads as going on, and focus
+   brings a chip whole into view with the start of the next one. For a finger see `shownWhenChosen`. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ScrollingChips(modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit) {
+    val state = rememberScrollState()
+    val margin = if (showsPointerControls()) 0f else with(LocalDensity.current) { besideRoom.toPx() }
+    val spec = remember(margin) { ScrollOnlyAsNeeded(margin) }
+    val fading = Modifier.fadingIntoBackground {
+        drawContent()
+        val (start, end) = sideFades(state.value, state.maxValue, sideFade.toPx())
+        val (left, right) = if (layoutDirection == LayoutDirection.Ltr) start to end else end to start
+        fadeSide(0f, left, leftAlpha = 1f, rightAlpha = 0f)
+        fadeSide(size.width - right, size.width, leftAlpha = 0f, rightAlpha = 1f)
+    }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides spec) { content(modifier.then(fading).horizontalScroll(state)) }
+}
 
 private const val TO_TOP_MILLIS = 300
 private const val TO_TOP_ITEMS = 2

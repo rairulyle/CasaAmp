@@ -48,6 +48,7 @@ internal class QueueWatcher(
     private val watching = MutableStateFlow(false)
     private val loaded = MutableStateFlow<LoadedQueue?>(null)
     private val loading = Mutex()
+    private val loadingMore = Mutex()
     private val reloads = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     val list: StateFlow<QueueList?> = combine(loaded, queues.queues) { page, queueMap ->
@@ -72,22 +73,28 @@ internal class QueueWatcher(
     }
 
     fun loadMore() {
-        if (!watching.value) return
+        if (!watching.value || !loadingMore.tryLock()) return
         scope.launch {
-            loading.withLock {
-                val current = loaded.value ?: return@withLock
-                val queueId = current.queueId ?: return@withLock
-                val total = queues.queues.value[queueId]?.itemCount ?: return@withLock
-                if (current.items.size >= total) return@withLock
-                val page = fetchPage(queueId, current.items.size)
-                val next = if (page == null) {
-                    current.copy(failed = true)
-                } else {
-                    LoadedQueue(queueId, (current.items + page).distinctBy { it.queueItemId }, toEnd = page.size < QUEUE_PAGE_SIZE)
-                }
-                loaded.compareAndSet(current, next)
+            try {
+                loading.withLock { loadNextPage() }
+            } finally {
+                loadingMore.unlock()
             }
         }
+    }
+
+    private suspend fun loadNextPage() {
+        val current = loaded.value ?: return
+        val queueId = current.queueId ?: return
+        val total = queues.queues.value[queueId]?.itemCount ?: return
+        if (current.items.size >= total) return
+        val page = fetchPage(queueId, current.items.size)
+        val next = if (page == null) {
+            current.copy(failed = true)
+        } else {
+            LoadedQueue(queueId, (current.items + page).distinctBy { it.queueItemId }, toEnd = page.size < QUEUE_PAGE_SIZE)
+        }
+        loaded.compareAndSet(current, next)
     }
 
     fun retry() {

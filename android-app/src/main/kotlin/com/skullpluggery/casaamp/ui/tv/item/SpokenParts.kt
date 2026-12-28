@@ -16,8 +16,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -46,6 +48,7 @@ import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.listenedLine
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.tv.nowplaying.rememberPosition
+import kotlinx.coroutines.launch
 
 private const val DESCRIPTION_LINES = 3
 
@@ -73,14 +76,22 @@ internal fun listenedLineOf(listened: Listened?, new: String = ""): String {
     return listenedLine(listened, played = stringResource(R.string.listened_played), stoppedAt = { stopped.format(it) }, playingAt = { playing.format(it) }, new = new)
 }
 
-/* The first lines; a press shows the rest, where there is more. */
+/* The first lines; a press shows the rest, where there is more. `onOpened` is called once that is laid out. */
 @Composable
-internal fun Description(text: String, modifier: Modifier = Modifier) {
+internal fun Description(text: String, onOpened: suspend () -> Unit, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     var cut by remember(text) { mutableStateOf(false) }
     val opens = cut || open
+    val scope = rememberCoroutineScope()
     CasaSurface(
-        onClick = { open = !open },
+        onClick = {
+            open = !open
+            if (open) scope.launch {
+                /* The first frame to come lays it out, the second one knows its new size. */
+                repeat(2) { withFrameNanos {} }
+                onOpened()
+            }
+        },
         pressable = opens,
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(container = Color.Transparent),

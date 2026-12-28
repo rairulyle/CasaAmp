@@ -45,23 +45,9 @@ class IconRenderingTest {
         assertFailsWith<RenderDeadlineExceededException> { budget.checkDeadline() }
     }
 
-    @Test fun anIconPastItsDeadlineIsRememberedAsFailed() {
-        var now = 0L
-        val failures = IconFailures()
-        assertFailsWith<NoProviderIconException> {
-            renderOnce(ref, failures, { true }) {
-                val budget = RenderBudget(ICON_RENDER_BUDGET, deadlineNanos = 10) { now }
-                now = 11
-                budget.checkDeadline()
-            }
-        }
-        assertTrue(ref in failures)
-    }
-
     @Test fun aRefusedOrFailedIconIsRememberedAndNotTriedAgain() {
         listOf<() -> Throwable>(
             { RenderBudgetExceededException(ICON_RENDER_BUDGET) },
-            { RenderDeadlineExceededException() },
             { StackOverflowError() },
             { IllegalArgumentException() },
         ).forEach { failure ->
@@ -77,16 +63,18 @@ class IconRenderingTest {
         assertTrue(ref in refused)
     }
 
-    @Test fun runningOutOfMemoryIsTriedAgainAFewTimesBeforeGivingUp() {
-        val failures = IconFailures(memoryAttempts = 3)
-        repeat(2) {
-            assertFailsWith<NoProviderIconException> { renderOnce(ref, failures, { true }) { throw OutOfMemoryError() } }
-            assertFalse(ref in failures)
+    @Test fun aMomentaryFailureIsTriedAgainAFewTimesBeforeGivingUp() {
+        listOf<() -> Throwable>({ OutOfMemoryError() }, { RenderDeadlineExceededException() }).forEach { failure ->
+            val failures = IconFailures(attempts = 3)
+            repeat(2) {
+                assertFailsWith<NoProviderIconException> { renderOnce(ref, failures, { true }) { throw failure() } }
+                assertFalse(ref in failures)
+            }
+            assertFailsWith<NoProviderIconException> { renderOnce(ref, failures, { true }) { throw failure() } }
+            assertTrue(ref in failures)
+            failures.clear()
+            assertEquals("drawn", renderOnce(ref, failures, { true }) { "drawn" })
         }
-        assertFailsWith<NoProviderIconException> { renderOnce(ref, failures, { true }) { throw OutOfMemoryError() } }
-        assertTrue(ref in failures)
-        failures.clear()
-        assertEquals("drawn", renderOnce(ref, failures, { true }) { "drawn" })
     }
 
     @Test fun aDrawnIconOrACancelledOneIsNotRemembered() {

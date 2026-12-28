@@ -833,6 +833,22 @@ class LocalSpeakerTest {
     }
 
     @Test
+    fun streamingCoversTheBufferingAfterASeek() = test { h ->
+        assertFalse(h.speaker.isStreaming.value)
+        listOf(AudioPhase.Playing, AudioPhase.Buffering).forEach { phase ->
+            h.player.connect(phase = phase)
+            assertTrue(h.speaker.isStreaming.value, phase.name)
+            h.player.state.value = PlayerState.Reconnecting(1, null, AudioStatus(phase, 500, false))
+            assertTrue(h.speaker.isStreaming.value, phase.name)
+        }
+        h.player.connect(phase = AudioPhase.Idle)
+        assertFalse(h.speaker.isStreaming.value)
+        h.player.connect(phase = AudioPhase.Buffering)
+        h.player.state.value = PlayerState.Disabled
+        assertFalse(h.speaker.isStreaming.value)
+    }
+
+    @Test
     fun statusLogNeverCarriesTheTokenOrHost() {
         val lines = mutableListOf<String>()
         Logger.setLogWriters(

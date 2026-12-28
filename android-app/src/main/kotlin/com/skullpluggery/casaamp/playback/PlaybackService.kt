@@ -86,7 +86,7 @@ class PlaybackService : MediaSessionService() {
             .build()
         session = built
         addSession(built)
-        mainScope.launch { localSpeaker.isPlaying.collect(::keepAwake) }
+        mainScope.launch { localSpeaker.isStreaming.collect(::keepAwake) }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session

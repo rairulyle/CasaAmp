@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,9 +28,14 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.library.Listened
+import com.skullpluggery.casaamp.core.library.listened
 import com.skullpluggery.casaamp.core.model.Chapter
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.formatTime
+import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.playback.isOn
+import com.skullpluggery.casaamp.core.playback.listenedTo
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -37,6 +45,7 @@ import com.skullpluggery.casaamp.ui.common.PlayingMark
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.listenedLine
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.tv.nowplaying.rememberPosition
 
 private const val DESCRIPTION_LINES = 3
 
@@ -45,10 +54,23 @@ private const val OPEN_DESCRIPTION_LINES = 14
 private val descriptionMaxWidth = 720.dp
 private val numberWidth = 48.dp
 
+/* What plays, and where it is, for the page of an item to follow. */
+@Stable
+class Playing(val now: NowPlaying? = null, val position: () -> Double = { 0.0 })
+
+/* A state, so that a position that moves on recomposes only what shows it. */
 @Composable
-internal fun listenedLineOf(item: MediaItem, new: String = ""): String {
-    val template = stringResource(R.string.listened_partly)
-    return listenedLine(item, played = stringResource(R.string.listened_played), stoppedAt = { template.format(it) }, new = new)
+internal fun listenedOf(item: MediaItem, playing: Playing): State<Listened?> {
+    if (!playing.now.isOn(item)) return remember(item) { mutableStateOf(item.listened) }
+    val position = rememberPosition(playing.position)
+    return remember(item, playing, position) { derivedStateOf { playing.now.listenedTo(item) { position.value } } }
+}
+
+@Composable
+internal fun listenedLineOf(listened: Listened?, new: String = ""): String {
+    val stopped = stringResource(R.string.listened_partly)
+    val playing = stringResource(R.string.listened_playing)
+    return listenedLine(listened, played = stringResource(R.string.listened_played), stoppedAt = { stopped.format(it) }, playingAt = { playing.format(it) }, new = new)
 }
 
 /* The first lines; a press shows the rest, where there is more. */

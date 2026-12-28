@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.common
 
+import com.skullpluggery.casaamp.core.library.Listened
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import kotlin.test.Test
@@ -21,12 +22,12 @@ private val album = MediaItem(
 class MetaLineTest {
     @Test
     fun anEpisodeSaysHowFarItWasListenedTo() {
-        val episode = MediaItem(itemId = "e", mediaType = MediaType.PODCAST_EPISODE, duration = 5_640)
-        fun line(item: MediaItem) = listenedLine(item, played = "Played", stoppedAt = { "Stopped at $it" }, new = "New")
-        assertEquals("New", line(episode))
-        assertEquals("Stopped at 1:05:05", line(episode.copy(resumePositionMs = 3_905_000)))
-        assertEquals("Played", line(episode.copy(fullyPlayed = true)))
-        assertEquals("", listenedLine(episode, played = "Played", stoppedAt = { it }))
+        fun line(listened: Listened?, new: String = "New") = listenedLine(listened, played = "Played", stoppedAt = { "Stopped at $it" }, playingAt = { "Playing at $it" }, new = new)
+        assertEquals("New", line(Listened.New))
+        assertEquals("Stopped at 1:05:05", line(Listened.Partly(3_905)))
+        assertEquals("Playing at 1:17", line(Listened.Playing(77)))
+        assertEquals("Played", line(Listened.Played))
+        assertEquals("", line(Listened.New, new = ""))
     }
 
     @Test

@@ -9,6 +9,7 @@ private const val MILLIS_PER_SECOND = 1000
 sealed interface Listened {
     data object New : Listened
     data class Partly(val seconds: Int) : Listened
+    data class Playing(val seconds: Int) : Listened
     data object Played : Listened
 }
 

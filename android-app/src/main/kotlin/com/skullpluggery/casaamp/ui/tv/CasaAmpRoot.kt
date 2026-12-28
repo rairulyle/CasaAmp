@@ -58,7 +58,6 @@ import com.skullpluggery.casaamp.BuildConfig
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.library.ItemQualities
-import com.skullpluggery.casaamp.core.library.matches
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
@@ -142,6 +141,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.barPress
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.item.ItemActions
 import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
+import com.skullpluggery.casaamp.ui.tv.item.Playing
 import com.skullpluggery.casaamp.ui.tv.library.BrowseActions
 import com.skullpluggery.casaamp.ui.tv.library.LibraryScreen
 import com.skullpluggery.casaamp.ui.tv.library.RowScreen
@@ -776,6 +776,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val genre by viewModel.genre.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel, onTop) { if (onTop) viewModel.shown() }
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel, nowPlaying?.playingItem?.uri, nowPlaying?.isPlaying, tracks is Loadable.Ready) { viewModel.playingChanged(nowPlaying) }
     RefreshLike(header, playback::refreshLike)
     val trackActions = rememberTrackActions(playback, onNavigate, page = header)
     val uri = destination.uri
@@ -816,7 +817,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
         albumRows = albumRows,
         trackRows = trackRows,
         genre = genre,
-        playingChapter = nowPlaying?.takeIf { it.playingItem?.matches(header) == true }?.chapter,
+        playing = remember(playback, nowPlaying) { Playing(nowPlaying, playback::position) },
     )
 }
 

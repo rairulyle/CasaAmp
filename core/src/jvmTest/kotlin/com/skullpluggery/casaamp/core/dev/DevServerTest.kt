@@ -26,6 +26,7 @@ import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.audio.qualityLineOf
 import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
+import com.skullpluggery.casaamp.core.library.FolderBrowser
 import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
@@ -1308,6 +1309,83 @@ class DevServerTest {
             assertEquals(shelf.items, whole.state.value.items.take(10))
             assertTrue(newer.rowItems(row.copy(itemId = "favorite_radio")).let { !it.hasMore && it.items.isNotEmpty() })
         }
+    }
+
+    @Test
+    fun theFoldersOfAProviderAreWalked() = devTest { walksFolders() }
+
+    @Test
+    fun from211TheFoldersOfAProviderAreWalked() = devTest { walksFolders(newer.value) }
+
+    private suspend fun walksFolders(on: DevServer = server) {
+        signIn(on)
+        val names = ProvidersRepository(client, session, scope).names.awaitFirst { it != ProviderNames.NONE }
+        val browser = FolderBrowser(pageSize = 96, readRoot = { library.browseRoot(names) }, pagesOf = library::folderPages)
+        suspend fun page() = browser.place.first().page
+        suspend fun open(name: String) {
+            assertTrue(browser.open(page().items.single { it.name == name }))
+            browser.loadMore()
+        }
+        browser.refresh()
+        assertEquals(listOf("Dev Files", "Spotify", "RadioBrowser"), page().items.map { it.name })
+        assertEquals(listOf("Dev Files", "Spotify", "RadioBrowser"), page().items.map { names.browsedSource(it)?.name })
+        open("Dev Files")
+        assertEquals("Untitled Tape.flac", page().items.last().name)
+        open("Empty Crate")
+        assertTrue(page().let { it.endReached && it.items.isEmpty() })
+        browser.up()
+        open("Loose Takes")
+        assertFalse(page().endReached)
+        repeat(2) { browser.loadMore() }
+        assertEquals(240, page().items.size)
+        assertTrue(page().endReached)
+        browser.up()
+        open("Hollin Vey")
+        open("Attic Light")
+        assertEquals(listOf("Dev Files", "Hollin Vey", "Attic Light"), browser.place.first().names)
+        val track = page().items.first()
+        assertEquals("filesystem_local--dev://track/Hollin Vey/Attic Light/${track.name}", track.uri)
+        assertEquals("library", library.item(MediaType.TRACK, track.itemId, track.provider).provider)
+        repeat(3) { browser.up() }
+        open("Spotify")
+        assertEquals(listOf(false, true), page().items.map { it.isPlayable })
+        open("New Releases")
+        assertTrue(page().items.all { it.mediaType == MediaType.ALBUM && it.provider == SPOTIFY })
+    }
+
+    @Test
+    fun onlyFrom211AFolderComesInPages() = devTest {
+        fun request(limit: Int, offset: Int) = buildJsonObject {
+            put("path", "$FILES://Loose Takes")
+            put("limit", limit)
+            put("offset", offset)
+        }
+        signIn()
+        assertEquals(241, client.call("music/browse", request(10, 5))!!.jsonArray.size)
+        withServer(DevServer(0, serverVersion = "2.11.1")) { client ->
+            assertEquals("..", client.call("music/browse", request(10, 0))!!.jsonArray.first().jsonObject.of("name"))
+            assertEquals(6, client.call("music/browse", request(10, 235))!!.jsonArray.size)
+        }
+    }
+
+    @Test
+    fun aProviderThatHasNoFoldersOrIsGoneIsNotBrowsed() = devTest {
+        signIn()
+        suspend fun list(path: String) = client.call("music/browse", buildJsonObject { put("path", path) })!!.jsonArray.map { it.jsonObject.of("path") }
+        assertEquals(999, errorCodeOf { list("$SOUNDCLOUD://") })
+        assertEquals(999, errorCodeOf { list("$FILES://No Such Folder") })
+        server.unloadProvider(FILES)
+        assertEquals(listOf("root"), list("$FILES://Loose Takes"))
+        assertEquals(listOf("$SPOTIFY://", "$RADIO://"), list("root"))
+    }
+
+    @Test
+    fun aFolderPlaysWithAllBelowIt() = devTest {
+        signIn()
+        assertEquals("Attic Light", plays("$FILES://folder/Hollin Vey/Attic Light").currentItem?.mediaItem?.album?.name)
+        assertTrue(plays("$FILES://folder/Hollin Vey").itemCount > 50)
+        assertEquals(2, errorCodeOf { plays("$FILES://folder/Empty Crate") })
+        assertEquals("library", plays("$FILES://track/Untitled Tape.flac").currentItem?.mediaItem?.provider)
     }
 
     @Test

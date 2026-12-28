@@ -71,6 +71,7 @@ import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.LocalConnection
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.preloadArtwork
@@ -85,7 +86,6 @@ import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalCardActions
-import com.skullpluggery.casaamp.ui.common.LocalConnection
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
 import com.skullpluggery.casaamp.ui.common.LocalItemQualities
 import com.skullpluggery.casaamp.ui.common.LocalLikes
@@ -194,7 +194,8 @@ fun CasaAmpRoot() {
     var top by remember { mutableStateOf<NavKey?>(null) }
     val signedOut = state is SessionState.SignedOut
     val artUrl = artworkInView(top, colours, playingArt).takeUnless { signedOut }
-    CasaTheme(spec = Themes.dynamic, artUrl = artUrl, reduceEffects = reduceEffects, colorSource = colorSource) {
+    /* Around the theme too: it asks again for the artwork its colours come from. */
+    CompositionLocalProvider(LocalConnection provides (state as? SessionState.Ready)?.seq) { CasaTheme(spec = Themes.dynamic, artUrl = artUrl, reduceEffects = reduceEffects, colorSource = colorSource) {
         CasaAmpTheme {
             PointerUse { ProvideWindowLayout {
                 // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.
@@ -212,7 +213,7 @@ fun CasaAmpRoot() {
                 }
             } }
         }
-    }
+    } }
 }
 
 @Composable
@@ -388,7 +389,6 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalTextFieldFocus provides reportTyping,
         LocalProviderNames provides providerNames,
         LocalItemQualities provides koinInject<ItemQualities>(),
-        LocalConnection provides (state as? SessionState.Ready)?.seq,
         LocalPlayingItem provides nowPlaying?.playingItem,
         LocalLikes provides likes,
         LocalMessageShown provides playback.messageShown,

@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.KnownLikes
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.theme.LocalConnection
 
 val LocalLikes = compositionLocalOf { KnownLikes() }
 

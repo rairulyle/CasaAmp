@@ -57,9 +57,7 @@ import com.skullpluggery.casaamp.core.audio.AudioPath
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.MAX_STARS
 import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
-import com.skullpluggery.casaamp.core.audio.OutputDevice
 import com.skullpluggery.casaamp.core.audio.OutputFormat
-import com.skullpluggery.casaamp.core.audio.OutputRoute
 import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.audio.audioPathOf
@@ -393,8 +391,6 @@ private fun previewStream(
 )
 
 private val cd = AudioFormat("flac", 44100, 16)
-
-private val previewReceiver = OutputDevice("AV Receiver", OutputRoute.HDMI, maxSampleRate = 192000, maxBitDepth = 24)
 
 private val previewSpeaker = Player("living", name = "Living Room", outputProtocols = listOf(OutputProtocol("a", "AirPlay")), activeOutputProtocol = "a")
 

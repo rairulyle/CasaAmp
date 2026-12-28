@@ -636,18 +636,21 @@ private fun Header(
             ) {
                 /* One pill, so the focus on it stays when Play takes over. */
                 if (hasLead) {
-                    CasaPill(
-                        text = stringResource(
-                            when {
-                                waiting -> R.string.library_loading
-                                header.mediaType == MediaType.AUDIOBOOK && resumes -> R.string.action_resume
-                                else -> R.string.action_play
-                            },
-                        ),
-                        onClick = { if (!waiting) actions.play() },
-                        icon = Icons.Rounded.PlayArrow.takeUnless { waiting },
-                        modifier = Modifier.focusRequester(playFocus),
-                    )
+                    /* As tall as the row with the like in it, so nothing moves when that comes. */
+                    Box(modifier = if (waiting) Modifier.heightIn(min = iconButtonSize) else Modifier, contentAlignment = Alignment.CenterStart) {
+                        CasaPill(
+                            text = stringResource(
+                                when {
+                                    waiting -> R.string.library_loading
+                                    header.mediaType == MediaType.AUDIOBOOK && resumes -> R.string.action_resume
+                                    else -> R.string.action_play
+                                },
+                            ),
+                            onClick = { if (!waiting) actions.play() },
+                            icon = Icons.Rounded.PlayArrow.takeUnless { waiting },
+                            modifier = Modifier.focusRequester(playFocus),
+                        )
+                    }
                 }
                 if (waiting) return@FlowRow
                 val likeFocus = if (hasLead) Modifier else Modifier.focusRequester(playFocus)

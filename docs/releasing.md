@@ -4,7 +4,7 @@ Builds for download are made by GitHub Actions (`.github/workflows/release.yml`)
 
 ## Making a build
 
-- **A release:** push a tag that starts with `v`, for example `v0.2.0`. The release is named after the tag, and the app's version name is the tag without the `v`.
+- **A release:** push a tag that starts with `v` and follows semantic versioning, for example `v0.2.0`. The release is named after the tag, and the app's version name is the tag without the `v`. A tag with a pre-release part, such as `v0.2.0-beta.1`, is published as a pre-release.
 - **A test build:** on GitHub, open Actions, choose "Release", then "Run workflow". It is published as a pre-release named `build-<number>`.
 
 The version code is the number of commits, so a newer build always installs over an older one.

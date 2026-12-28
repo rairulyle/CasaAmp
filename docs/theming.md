@@ -4,7 +4,7 @@ This guide describes how CasaAmp gets its appearance, for someone who has not re
 
 | Row | What it decides | Choices today |
 |---|---|---|
-| **Colours** | where the whole app's colours come from | Dynamic (the artwork in view) |
+| **Colours** | where the whole app's colours come from | Dynamic (the artwork in view), OLED black (black and greys) |
 | **Home** | how Home is laid out | Standard |
 | **Now playing** | how now playing is laid out | Cover (the artwork, large), Vinyl (a record on a turntable) |
 | **Library** | how Library is laid out | Standard |
@@ -13,9 +13,14 @@ Under them lies one theme for the whole app: its corner sizes, and the seed colo
 
 ## Choices
 
-A choice is an entry of `ColorSource`, `HomeLook`, `NowPlayingLook` or `LibraryLook` in `core/.../core/theme/Looks.kt`. It is stored on the device, not per account, in the preferences `color_source`, `home_look`, `now_playing_look` and `library_look` as the entry's name in lower case; a stored value the app does not know shows the first one. `NowPlayingScreen` and `NowPlayingArt` take the look as a parameter. Nothing branches on the other three, as each has one entry.
+A choice is an entry of `ColorSource`, `HomeLook`, `NowPlayingLook` or `LibraryLook` in `core/.../core/theme/Looks.kt`. It is stored on the device, not per account, in the preferences `color_source`, `home_look`, `now_playing_look` and `library_look` as the entry's name in lower case; a stored value the app does not know shows the first one. `NowPlayingScreen` and `NowPlayingArt` take the look as a parameter. `CasaTheme` takes the colour source. Nothing branches on the other two, as each has one entry.
 
 A single stored `theme` used to cover the whole app. `Preferences` splits it once: `vinyl` becomes the Vinyl look of now playing, anything else leaves every choice at its first entry, and the old key is removed.
+
+The colour sources:
+
+- **Dynamic**, the default: the whole palette comes from the artwork (see "Palette").
+- **OLED black**: for screens whose black pixels are off (see "OLED black").
 
 The looks of now playing:
 
@@ -27,7 +32,7 @@ A change of look keeps the screen, the back stack, open panels and the loaded ar
 ### Add a look or a colour source
 
 1. Add an entry to its enum in `Looks.kt`.
-2. The compiler then points at each `when` to complete: its words in `LookSetting.kt` (`words`, with a line saying how it differs, for the picker) and, for now playing, what `NowPlayingArt` draws. The arrangement around it is in `NowPlayingScreen`. Home's or Library's second look is where their screens start to take the look as a parameter, and a second colour source is where the theme's palette starts to follow the choice.
+2. The compiler then points at each `when` to complete: its words in `LookSetting.kt` (`words`, with a line saying how it differs, for the picker) and, for now playing, what `NowPlayingArt` draws. The arrangement around it is in `NowPlayingScreen`. Home's or Library's second look is where their screens start to take the look as a parameter, and a colour source is mapped to its colours in `themeColors` (`CasaTheme.kt`).
 3. The row in Settings needs nothing: with one choice it only shows its name, and with two or more it opens a list.
 
 ## What a theme is
@@ -74,13 +79,25 @@ The colours follow the music. The app takes a seed colour from the artwork in vi
 - **The roles** come from the scheme: `background` ← surface, `surface` and `surfaceFocused` as above (for a grey seed surfaceContainer and surfaceContainerHigh), `text` ← onSurface, `textSecondary` ← onSurfaceVariant, `textTertiary` ← the neutral-variant palette at tone 70, `accent` and `focus` as above (for a grey seed primary), `outline` ← outlineVariant, `track` ← onSurface at 25%, `error` ← error, `scrim` ← scrim at 55%. Material's own outline (tone 60) is meant for borders; as text on a raised fill it falls below 4.5:1, so tertiary text takes tone 70, and the raised fill is the high container rather than the highest.
 - **When it changes.** The scheme is built with the artwork, in the same load, off the main thread. The palette changes once per change of the artwork in view (a new track; on Home, Library and Search, a new item once focus has rested on it; a page opened), in one step, when the new artwork has been read. While the next artwork loads, the previous palette stays. With no artwork, or before the first artwork is read, the palette comes from `fallbackSeed`. The backdrop fades to its new gradient over 600 ms; text, icons and surfaces switch at once.
 
+### OLED black
+
+Its colours are `oledBlackColors` in the theme module; screens draw with the same roles and know nothing of it.
+
+- `background`, `surface` and the whole backdrop are exactly `#000000`, so the hero and the cover fade to black. Panels and menus are told from what is behind them by their `outline` edge.
+- `focus` and `text` are exactly white; the other text roles, `outline` and `track` are Material's neutral greys.
+- `fill` is `#1A1A1A`, and the focused fill and the top bar's current destination step up from it in grey instead of in the accent's hue. The top bar's other items are `fill` at 85%, as a black backing would vanish on black.
+- `accent` alone comes from the artwork: what is playing, what is on or chosen, and the bars of the plays chart. The quality badges keep their own colours.
+- The turntable is an object, not a background: its plinth is mixed from `surface` as in Dynamic, so it is black to `#1C1C1C`.
+
+`OledBlackTest` checks the blacks, the white ring, the greys and the contrast.
+
 ### Surfaces and the backdrop
 
 These are the same for every theme:
 
 - **Panels** (queue, speakers, audio path) are a solid `surface` fill with a hairline `outline` edge.
 - **Buttons, chips, the text field, skeleton placeholders** and the top bar's current destination are filled with `fill` and `fillFocused` (see "Colours the app derives").
-- **The backdrop** is a vertical gradient from a dark tone in the accent's hue at the top (tone 16, chroma at most 24; tone 11 when the palette has no hue, so a black cover does not look like a hole in a grey screen) to `background` at the bottom, so the music's colour reaches the whole screen. It never moves. It fades to the new gradient over 600 ms when the palette changes, or switches at once with "reduce effects".
+- **The backdrop** (black in OLED black) is a vertical gradient from a dark tone in the accent's hue at the top (tone 16, chroma at most 24; tone 11 when the palette has no hue, so a black cover does not look like a hole in a grey screen) to `background` at the bottom, so the music's colour reaches the whole screen. It never moves. It fades to the new gradient over 600 ms when the palette changes, or switches at once with "reduce effects".
 
 ### Shapes
 
@@ -115,7 +132,7 @@ Every role is an ARGB number. "Must contrast with" is the rule a palette has to 
 
 ### Colours the app derives
 
-A theme does not set these. The theme module derives them from the roles, so every theme gets them right.
+A theme does not set these. The theme module derives them from the roles, so every theme gets them right. OLED black makes them its own way (see "OLED black").
 
 | Colour | How it is made |
 |---|---|

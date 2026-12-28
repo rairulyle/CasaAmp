@@ -82,6 +82,12 @@ class PreferencesTest {
         )
     }
 
+    @Test fun oledBlackIsKept() {
+        Preferences(settings).setColorSource(ColorSource.OLED_BLACK)
+        assertEquals("oled_black", settings.getStringOrNull("color_source"))
+        assertEquals(ColorSource.OLED_BLACK, Preferences(settings).colorSource.value)
+    }
+
     @Test fun aLookFromALaterVersionShowsTheDefaultAndIsKept() {
         settings.putString("now_playing_look", "cassette")
         assertEquals(defaults, Preferences(settings).looks())

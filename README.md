@@ -108,7 +108,7 @@ The first sign-in can be done with a code or QR from another device, so you neve
 
 ### 🎨 Accounts and appearance
 - Several accounts on one device, with a "Who's listening?" screen and each person's own speaker, sort orders and searches
-- A look per area: colours, Home, Now playing and Library
+- A look per area: colours (from the artwork, or pure black for OLED screens), Home, Now playing and Library
 
 ## Requirements
 

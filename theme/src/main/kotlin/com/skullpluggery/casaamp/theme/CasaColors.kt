@@ -2,11 +2,13 @@ package com.skullpluggery.casaamp.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import com.materialkolor.hct.Hct
 import com.skullpluggery.casaamp.core.theme.ThemeColors
 
 private const val OVER_ART_ALPHA = 0.7f
+
+/* Grey lets more of a bright hero through than black does. */
+private const val OVER_ART_ON_BLACK_ALPHA = 0.85f
 private const val OVER_ART_CURRENT_LIGHTENING = 0.14f
 private const val FOCUSED_TONE_STEP = 7.0
 private const val TONAL_TOP_TONE = 16.0
@@ -17,8 +19,9 @@ private const val GREY_CHROMA = 5.0
 private const val TINT_MAX_CHROMA = 24.0
 
 /* The palette's roles as Compose colours. `fill` and `fillFocused` are the resting and focused fill of
-   controls, chips and placeholders: `surfaceFocused`, a step above panels, and focused, the accent's hue a few
-   tones lighter and softened, which keeps every text role at 4.5:1 on it. */
+   controls, chips and placeholders: `surfaceFocused`, a step above panels, and focused, the hue of `tint` a few
+   tones lighter and softened, which keeps every text role at 4.5:1 on it. `tonalTop` is the top of the backdrop. `overArt`
+   backs what sits over the hero (the top bar's items), dark enough behind the bar's text whatever artwork lies under it. */
 @Immutable
 class CasaColors internal constructor(
     val background: Color,
@@ -35,9 +38,28 @@ class CasaColors internal constructor(
     val scrim: Color,
     val fill: Color,
     val fillFocused: Color,
+    val overArt: Color,
+    internal val tonalTop: Color,
+    internal val tint: Color,
 )
 
-internal fun casaColors(colors: ThemeColors): CasaColors {
+internal fun casaColors(colors: ThemeColors): CasaColors = casaColors(
+    colors = colors,
+    tint = colors.accent,
+    tonalTop = tonalTopOf(colors.accent),
+    overArt = Color(colors.scrim).copy(alpha = OVER_ART_ALPHA),
+)
+
+internal fun oledBlackColors(accent: Int): CasaColors = oledBlackPalette(accent).let {
+    casaColors(
+        colors = it,
+        tint = it.focus,
+        tonalTop = Color(it.background),
+        overArt = Color(it.surfaceFocused).copy(alpha = OVER_ART_ON_BLACK_ALPHA),
+    )
+}
+
+private fun casaColors(colors: ThemeColors, tint: Int, tonalTop: Color, overArt: Color): CasaColors {
     val surfaceFocused = Color(colors.surfaceFocused)
     return CasaColors(
         background = Color(colors.background),
@@ -53,27 +75,27 @@ internal fun casaColors(colors: ThemeColors): CasaColors {
         error = Color(colors.error),
         scrim = Color(colors.scrim),
         fill = surfaceFocused,
-        fillFocused = inAccentHue(colors.accent, Hct.fromInt(colors.surfaceFocused).tone + FOCUSED_TONE_STEP),
+        fillFocused = inHueOf(tint, Hct.fromInt(colors.surfaceFocused).tone + FOCUSED_TONE_STEP),
+        overArt = overArt,
+        tonalTop = tonalTop,
+        tint = Color(tint),
     )
 }
 
 /* Derived, so a palette whose dark is not black still works. */
 internal val CasaColors.shade: Color get() = scrim.copy(alpha = 1f)
 
-/* Backings for what sits over the hero (the top bar's items), dark enough behind the bar's text whatever
-   artwork lies under them. The current destination is opaque, so it stands apart in every theme; the
-   focused item steps up from it. */
-val CasaColors.overArt: Color get() = shade.copy(alpha = OVER_ART_ALPHA)
-val CasaColors.overArtCurrent: Color get() = mix(surfaceFocused, accent, OVER_ART_CURRENT_LIGHTENING)
+/* The current destination is opaque, so it stands apart in every theme; the focused item steps up from it. */
+val CasaColors.overArtCurrent: Color get() = mix(surfaceFocused, tint, OVER_ART_CURRENT_LIGHTENING)
 val CasaColors.overArtFocused: Color get() = fillFocused
 
-/* The top of the backdrop: dark, in the accent's hue, so the music's colour reaches the whole screen. */
-internal val CasaColors.tonalTop: Color
-    get() = accent.toArgb().let { inAccentHue(it, if (Hct.fromInt(it).chroma < GREY_CHROMA) GREY_TOP_TONE else TONAL_TOP_TONE) }
+/* Dark, in the accent's hue, so the music's colour reaches the whole screen. */
+private fun tonalTopOf(accent: Int): Color =
+    inHueOf(accent, if (Hct.fromInt(accent).chroma < GREY_CHROMA) GREY_TOP_TONE else TONAL_TOP_TONE)
 
-/* Calm: a dark tone at the accent's full chroma would glow. */
-private fun inAccentHue(accent: Int, tone: Double): Color =
-    Hct.fromInt(accent).let { Color(Hct.from(it.hue, it.chroma.coerceAtMost(TINT_MAX_CHROMA), tone).toInt()) }
+/* Calm: a dark tone at the tint's full chroma would glow. */
+private fun inHueOf(tint: Int, tone: Double): Color =
+    Hct.fromInt(tint).let { Color(Hct.from(it.hue, it.chroma.coerceAtMost(TINT_MAX_CHROMA), tone).toInt()) }
 
 /* In sRGB, as the tokens these replace were picked and as a gradient interpolates; Compose's `lerp` mixes in
    Oklab. */

@@ -15,31 +15,31 @@ A Music Assistant client for every screen you listen on. Big artwork, colours ta
   <tr>
     <td width="50%" align="center">
       <img src="docs/readme/home.jpg" alt="Home, coloured by the focused album" />
-      <br /><b>Home</b><br /><sub>Shelves from your server, coloured by whatever is in focus.</sub>
+      <br /><b>Home</b><br /><sub>Shelves coloured by what is in focus.</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/readme/now-playing-vinyl.jpg" alt="Now playing in the Vinyl look, with synced lyrics" />
-      <br /><b>Now playing</b><br /><sub>A spinning record with synced lyrics beside it.</sub>
+      <br /><b>Now playing</b><br /><sub>A spinning record with synced lyrics.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <img src="docs/readme/library.jpg" alt="Library, coloured by the focused album" />
-      <br /><b>Library</b><br /><sub>Sort, jump to a letter, filter by source, and see each album's quality.</sub>
+      <br /><b>Library</b><br /><sub>Sort, filter by source, see the quality.</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/readme/audio-path.jpg" alt="The audio path panel" />
-      <br /><b>Audio path</b><br /><sub>Every step between the file and the speaker, and what each one costs.</sub>
+      <br /><b>Audio path</b><br /><sub>Every step from file to speaker.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <img src="docs/readme/stats.jpg" alt="Listening stats" />
-      <br /><b>Stats</b><br /><sub>Plays, busiest days and what you listen to most.</sub>
+      <br /><b>Stats</b><br /><sub>Plays, busiest days, top music.</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/readme/speakers.jpg" alt="The speakers panel" />
-      <br /><b>Speakers</b><br /><sub>Pick a speaker, set its volume, or play several together.</sub>
+      <br /><b>Speakers</b><br /><sub>Pick, group and set the volume.</sub>
     </td>
   </tr>
 </table>

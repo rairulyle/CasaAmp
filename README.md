@@ -70,43 +70,43 @@ The first sign-in can be done with a code or QR from another device, so you neve
 
 ## Features
 
-### Browse
+### 🏠 Browse
 - Home follows the rows and order you chose in Music Assistant's Discover page
 - Library by artist, album, playlist, track, radio and genre, each with its own sort order and a jump to any letter
 - Artist pages with popular tracks, albums, EPs and singles, the albums an artist appears on, and similar artists
 - The whole screen takes its colours from the artwork in view
 - Hold any card for play next, add to queue, shuffle, endless mix, like and add to playlist
 
-### Search
+### 🔎 Search
 - Search by voice or with the keyboard, with your recent searches one step away
 - Results across artists, albums, tracks, playlists and radio
 
-### Now playing
+### 🎵 Now playing
 - Two looks: a full cover, or a turntable with the cover as the record's label
 - Lyrics that follow the song
 - Like, add to playlist, sleep timer, and the artist and album one step away
 - Shows by itself after a minute of music, if you want it to
 
-### Audio quality
+### 🎧 Audio quality
 - A hi-res or lossless badge on every track, and the format that really reaches the speaker
 - The audio path: five stars, what each change costs, and which stage made it
 - Turn off normalisation, DSP or crossfade for a speaker straight from the panel
 - For the device itself: the output it plays through, the format it runs at and what it supports
 
-### Speakers
+### 🔊 Speakers
 - Play to any Music Assistant speaker, and move the queue between them
 - Group speakers on the fly, with one volume for the group
 - The device you hold is a synchronised speaker itself, and steps aside when another app needs the sound
 
-### Queue
+### 📋 Queue
 - Play next, add to queue, shuffle and endless mix from any track, album, artist or playlist
 - Autoplay when the queue ends, shown where it takes over
 - Save the queue as a playlist
 
-### Stats
+### 📊 Stats
 - Plays over time, your busiest day, and your top tracks, artists and albums
 
-### Accounts and appearance
+### 🎨 Accounts and appearance
 - Several accounts on one device, with a "Who's listening?" screen and each person's own speaker, sort orders and searches
 - A look per area: colours, Home, Now playing and Library
 

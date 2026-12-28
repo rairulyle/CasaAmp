@@ -173,6 +173,19 @@ class AccountsViewModelTest {
         assertEquals(false, setup.viewModel.takeReturnToPicker())
     }
 
+    @Test fun leavingSignInForASignedOutAccountGoesBackToTheAccountAndThePicker() = runTest(dispatcher) {
+        val setup = setup(dev, guest.copy(token = null), autoSignIn = true, sockets = onlyHomeAnswers)
+        setup.viewModel.pick(guest.id) { error("not in use") }
+        runCurrent()
+        assertEquals(true, setup.viewModel.signingIn.value)
+        assertEquals(SessionState.SignedOut(Prefill(URL, "guest")), setup.session.state.value)
+        setup.viewModel.backToAccounts(); runCurrent()
+        assertEquals(false, setup.viewModel.signingIn.value)
+        assertEquals(dev.id, setup.session.accountId)
+        assertIs<SessionState.Ready>(setup.session.state.value)
+        assertEquals(true, setup.viewModel.takeReturnToPicker())
+    }
+
     @Test fun leavingAddAccountOpenedWhileSignedOutSwitchesToNoAccount() = runTest(dispatcher) {
         val viewModel = setup(dev, guest).viewModel
         viewModel.add(); runCurrent()

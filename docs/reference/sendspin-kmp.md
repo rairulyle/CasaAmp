@@ -1,6 +1,6 @@
 # sendspin-kmp reference
 
-Source: https://github.com/music-assistant/mobile-app at commit `21a09006ead556b2f3d912fcafdc563cb08cffc4` (2026-12-13, "Translations update (#1562)"). Paths below are relative to that repository's root. CasaAmp vendors the module as `vendor/sendspin-kmp/` (see `vendor/sendspin-kmp/VENDORED.md`).
+Source: https://github.com/music-assistant/mobile-app at commit `21a09006ead556b2f3d912fcafdc563cb08cffc4` (2026-12-13, "Translations update (#1562)"). Paths below are relative to that repository's root. CasaAmp vendors the module as `vendor/sendspin-kmp/` (see `vendor/sendspin-kmp/vendored.md`).
 Licence: repo `LICENSE` is Apache-2.0 (full text). NO per-file licence/SPDX headers in any .kt (0 of 124 files). Module POM declares Apache-2.0.
 
 ## 0. Blockers for the CasaAmp setup (read first)

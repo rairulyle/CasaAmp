@@ -19,7 +19,7 @@ sendspin-kmp
   Commit: 21a09006ead556b2f3d912fcafdc563cb08cffc4
   Licence: Apache License 2.0, see vendor/sendspin-kmp/LICENSE
   The sources under vendor/sendspin-kmp/src are upstream's apart from the changes listed in
-  vendor/sendspin-kmp/VENDORED.md; the build file is trimmed.
+  vendor/sendspin-kmp/vendored.md; the build file is trimmed.
 
 Adapted code
   android-app/src/main/kotlin/com/skullpluggery/casaamp/playback/WireVersions.kt

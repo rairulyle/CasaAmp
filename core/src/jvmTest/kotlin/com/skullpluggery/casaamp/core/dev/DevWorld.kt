@@ -144,40 +144,41 @@ class DevWorld(
     internal fun cover(proxyId: String): Cover = library.cover(proxyId)
 
     /* As the real server: a play that starts now settles the queue's shuffle, where `shuffle` wins and an album keeps
-       its own order without it; a shuffled play starts anywhere, or at the chosen item. */
+       its own order without it; a shuffled play starts anywhere, or at the chosen item. What comes before the chosen
+       item of an album or playlist is left out, unless the play is shuffled, where it joins the rest. */
     fun playMedia(queueId: String, media: JsonElement, option: String?, startItem: String?, shuffle: Boolean? = null) = synchronized(lock) {
         val queue = controllable(queueId)
         val uris = mediaUris(media)
-        val listed = uris.flatMap(library::resolve)
-        if (listed.isEmpty()) throw DevError(2, "No playable items found")
+        val resolved = uris.map { it to library.resolve(it) }
         val startsNow = option == null || option == "play" || option == "replace"
+        val endless = uris.any { it.startsWith(ENDLESS_MIX) }
+        val keepsShuffle = queue.shuffle && !queue.dynamic && "://album/" !in uris.firstOrNull().orEmpty()
+        val shuffles = if (startsNow) endless || shuffle ?: keepsShuffle else queue.shuffle
+        val listed = resolved.flatMap { (uri, items) -> if (startItem != null && startsInside(uri)) from(items, startItem, keepsBefore = shuffles) else items }
+        if (listed.isEmpty()) throw DevError(2, "No playable items found")
         if (startsNow) {
-            val ordered = queue.dynamic || "://album/" in uris.first()
-            queue.dynamic = uris.any { it.startsWith(ENDLESS_MIX) }
-            queue.shuffle = queue.dynamic || shuffle ?: (queue.shuffle && !ordered)
+            queue.dynamic = endless
+            queue.shuffle = shuffles
             if (queue.dynamic) queue.repeat = "off"
         }
-        val chosen = listed.indexOfFirst { it.itemId == startItem || it.uri == startItem }
-        val shuffles = startsNow && queue.shuffle
         val playables = when {
-            !shuffles -> listed
-            chosen < 0 -> listed.shuffled(Random(listed.size))
-            else -> listOf(listed[chosen]) + listed.filterIndexed { i, _ -> i != chosen }.shuffled(Random(listed.size))
+            !startsNow || !shuffles -> listed
+            startItem == null -> listed.shuffled(Random(listed.size))
+            else -> listed.take(1) + listed.drop(1).shuffled(Random(listed.size))
         }
         if (option != "add" && option != "next") queue.sources.clear()
         queue.sources += uris.mapNotNull(library::sourceOf).filter { added -> queue.sources.none { it.uri == added.uri } }
-        val start = if (shuffles) 0 else chosen.coerceAtLeast(0)
         val items = playables.map { newItem(library.asPlayed(it)) }
         val afterCurrent = (queue.currentIndex ?: -1) + 1
         when (option ?: "play") {
             "play" -> {
                 queue.items.addAll(afterCurrent, items)
-                loadAndStart(queue, afterCurrent + start)
+                loadAndStart(queue, afterCurrent)
             }
             "replace" -> {
                 queue.items.clear()
                 queue.items += items
-                loadAndStart(queue, start)
+                loadAndStart(queue, 0)
             }
             "next" -> {
                 queue.items.addAll(afterCurrent, items)
@@ -195,6 +196,14 @@ class DevWorld(
             }
             else -> throw DevError(3, "Invalid option: $option")
         }
+    }
+
+    private fun startsInside(uri: String) = !uri.startsWith(ENDLESS_MIX) && ("://album/" in uri || "://playlist/" in uri)
+
+    private fun from(items: List<Playable>, startItem: String, keepsBefore: Boolean): List<Playable> {
+        val before = items.takeWhile { it.itemId != startItem && it.uri != startItem }
+        if (before.size == items.size) return emptyList()
+        return items.drop(before.size) + if (keepsBefore) before else emptyList()
     }
 
     /* What the deprecated `radio_mode` stands for. */

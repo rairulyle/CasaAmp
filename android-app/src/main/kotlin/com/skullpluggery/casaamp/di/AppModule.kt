@@ -193,6 +193,7 @@ val appModule = module {
             probe = probe,
             output = output,
             matchOutput = matchOutput,
+            delayMs = get<Preferences>().speakerDelayMs,
             ownState = selected.ownNowPlaying
                 .map { it?.let { now -> OwnPlayback(now.trackRef?.toString() ?: now.title, now.isPlaying) } }
                 .stateIn(get(), SharingStarted.Eagerly, null),

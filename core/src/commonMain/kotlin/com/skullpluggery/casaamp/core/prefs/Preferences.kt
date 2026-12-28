@@ -12,6 +12,10 @@ import kotlinx.coroutines.flow.asStateFlow
 
 private const val OLD_THEME_KEY = "theme"
 private const val NOW_PLAYING_LOOK_KEY = "now_playing_look"
+private const val SPEAKER_DELAY_KEY = "speaker_delay_ms"
+
+private const val SPEAKER_DELAY_STEP_MS = 10
+private val speakerDelayRange = 0..500
 
 private val Enum<*>.stored: String get() = name.lowercase()
 
@@ -56,6 +60,8 @@ class Preferences(private val settings: Settings) {
     private val deviceAsSpeaker = Flag("use_as_speaker", default = true)
     private val signInOnStart = Flag("auto_sign_in", default = true)
 
+    private val speakerDelay = MutableStateFlow(settings.getInt(SPEAKER_DELAY_KEY, 0).coerceIn(speakerDelayRange))
+
     private val colors = Choice("color_source", ColorSource.entries, ColorSource.DYNAMIC)
     private val home = Choice("home_look", HomeLook.entries, HomeLook.STANDARD)
     private val nowPlaying = Choice(NOW_PLAYING_LOOK_KEY, NowPlayingLook.entries, NowPlayingLook.COVER)
@@ -72,6 +78,9 @@ class Preferences(private val settings: Settings) {
     val showNowPlayingWhenIdle: StateFlow<Boolean> = nowPlayingWhenIdle.value
     val useAsSpeaker: StateFlow<Boolean> = deviceAsSpeaker.value
     val autoSignIn: StateFlow<Boolean> = signInOnStart.value
+
+    /* How late what this device is plugged into, such as a receiver or a soundbar, plays what it is given. */
+    val speakerDelayMs: StateFlow<Int> = speakerDelay.asStateFlow()
 
     val accounts = AccountPreferences(settings)
 
@@ -91,4 +100,10 @@ class Preferences(private val settings: Settings) {
     fun setShowNowPlayingWhenIdle(on: Boolean) = nowPlayingWhenIdle.set(on)
     internal fun setUseAsSpeaker(on: Boolean) = deviceAsSpeaker.set(on)
     fun setAutoSignIn(on: Boolean) = signInOnStart.set(on)
+
+    fun stepSpeakerDelay(up: Boolean) {
+        val next = (speakerDelay.value + if (up) SPEAKER_DELAY_STEP_MS else -SPEAKER_DELAY_STEP_MS).coerceIn(speakerDelayRange)
+        settings.putInt(SPEAKER_DELAY_KEY, next)
+        speakerDelay.value = next
+    }
 }

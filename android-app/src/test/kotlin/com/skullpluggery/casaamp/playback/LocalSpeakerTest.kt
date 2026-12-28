@@ -102,6 +102,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
     val probe = QualityProbe(FakeDecoders())
     val output = MutableStateFlow<OutputFormat?>(null)
     val matchOutput = MutableStateFlow(true)
+    val delayMs = MutableStateFlow(0)
     val own = MutableStateFlow<OwnPlayback?>(OwnPlayback("track-1", playing = true))
     var failResume = false
     var onPause: () -> Unit = { own.value = own.value?.copy(playing = false) }
@@ -131,6 +132,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
         probe = probe,
         output = output,
         matchOutput = matchOutput,
+        delayMs = delayMs,
         ownState = own,
         now = { nowMs },
         name = { "Living Room TV" },
@@ -805,6 +807,19 @@ class LocalSpeakerTest {
         assertEquals(LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, 70, muted = true), h.speaker.stage.value)
         h.output.value = null
         assertEquals(null, h.speaker.stage.value?.output)
+    }
+
+    @Test
+    fun aNewDelayReachesTheConnectedSpeakerAndChangesNothingElse() = test { h ->
+        h.delayMs.value = 40
+        h.speaker.setWanted(true)
+        h.ready()
+        val before = assertNotNull(h.config)
+        assertEquals(-40, before.userDelayMs)
+        h.player.connect(phase = AudioPhase.Playing)
+        h.delayMs.value = 120
+        assertEquals(listOf(null, before, before.copy(userDelayMs = -120)), h.player.history)
+        assertSame(before.endpoint, h.config?.endpoint)
     }
 
     @Test

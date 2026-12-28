@@ -132,6 +132,28 @@ class PreferencesTest {
         assertEquals(false, Preferences(settings).useAsSpeaker.value)
     }
 
+    @Test fun theSpeakerDelayStartsAtNoneAndIsStoredForTheDevice() {
+        val preferences = Preferences(settings)
+        assertEquals(0, preferences.speakerDelayMs.value)
+        repeat(12) { preferences.stepSpeakerDelay(up = true) }
+        preferences.stepSpeakerDelay(up = false)
+        assertEquals(110, preferences.speakerDelayMs.value)
+        assertEquals(110, settings.getIntOrNull("speaker_delay_ms"))
+        assertEquals(110, Preferences(settings).speakerDelayMs.value)
+    }
+
+    @Test fun theSpeakerDelayStaysBetweenNoneAndHalfASecond() {
+        val preferences = Preferences(settings)
+        preferences.stepSpeakerDelay(up = false)
+        assertEquals(0, preferences.speakerDelayMs.value)
+        repeat(60) { preferences.stepSpeakerDelay(up = true) }
+        assertEquals(500, preferences.speakerDelayMs.value)
+        settings.putInt("speaker_delay_ms", 9_000)
+        assertEquals(500, Preferences(settings).speakerDelayMs.value)
+        settings.putInt("speaker_delay_ms", -40)
+        assertEquals(0, Preferences(settings).speakerDelayMs.value)
+    }
+
     @Test fun showNowPlayingWhenIdleDefaultsOnAndIsStored() {
         val preferences = Preferences(settings)
         assertEquals(true, preferences.showNowPlayingWhenIdle.value)

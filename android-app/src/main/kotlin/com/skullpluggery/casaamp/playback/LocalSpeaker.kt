@@ -145,6 +145,7 @@ class LocalSpeaker(
     private val probe: QualityProbe,
     output: StateFlow<OutputFormat?>,
     matchOutput: StateFlow<Boolean>,
+    private val delayMs: StateFlow<Int>,
     private val ownState: StateFlow<OwnPlayback?>,
     private val now: () -> Long,
     name: () -> String,
@@ -204,7 +205,7 @@ class LocalSpeaker(
 
     init {
         scope.launch {
-            combine(session, wanted, request, retries, _name) { state, isWanted, asked, _, _ -> Triple(state, isWanted, asked) }
+            combine(session, wanted, request, retries, combine(_name, delayMs, ::Pair)) { state, isWanted, asked, _, _ -> Triple(state, isWanted, asked) }
                 .collectLatest { (state, isWanted, asked) -> apply(state, isWanted, asked) }
         }
         scope.launch {
@@ -298,7 +299,7 @@ class LocalSpeaker(
     private fun inputsFor(state: SessionState.Ready, request: SpeakerRequest): SpeakerInputs? {
         val url = ServerAddress.parse(state.baseUrl)?.sendspinUrl ?: return null
         val token = token(state.baseUrl) ?: return null
-        return SpeakerInputs(url, token, state.server.serverVersion, name.value, request)
+        return SpeakerInputs(url, token, state.server.serverVersion, name.value, request, delayMs.value)
     }
 
     /* A failed player only leaves that state when it sees its config go away and come back, so the

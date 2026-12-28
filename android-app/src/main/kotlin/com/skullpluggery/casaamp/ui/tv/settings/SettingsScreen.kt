@@ -34,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -187,17 +186,7 @@ internal fun reasonFor(error: ChangeAddressError): Int? = when (error) {
 
 @Composable
 fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Setting? = null) {
-    var category by rememberSaveable { mutableStateOf(SettingsCategory.entries.first()) }
-    var leftFromRows by rememberSaveable { mutableStateOf(false) }
-    var rowsShown by rememberSaveable { mutableStateOf(false) }
-    /* Opened again further down the back stack, the screen comes back as it was left, but still starts at `startAt`. */
-    remember {
-        startAt?.let { start ->
-            category = SettingsCategory.entries.first { start in it.settings }
-            leftFromRows = true
-            rowsShown = true
-        }
-    }
+    val place = rememberSettingsPlace(startAt)
     var rowsFocused by remember { mutableStateOf(false) }
     val categoriesFocus = remember { FocusRequester() }
     val rowsFocus = remember { FocusRequester() }
@@ -206,13 +195,13 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
     val focusBar = { frame.focusBar(barEntry(Destination.Settings)) }
     val layout = LocalWindowLayout.current
     val bottom = if (layout.television) CasaSpace.edgeVertical else 0.dp
-    val innerPage = category.label.takeIf { rowsShown && !layout.settingsPanes }
+    val innerPage = place.category.label.takeIf { place.rowsShown && !layout.settingsPanes }
     DisposableEffect(frame, innerPage) {
         frame.innerPage = innerPage
         onDispose { frame.innerPage = null }
     }
-    BackHandler(enabled = rowsFocused || (rowsShown && !layout.settingsPanes)) {
-        rowsShown = false
+    BackHandler(enabled = rowsFocused || (place.rowsShown && !layout.settingsPanes)) {
+        place.rowsShown = false
         categoriesFocus.tryRequestFocus()
     }
     Column(modifier = Modifier.fillMaxSize().padding(start = if (layout.settingsPanes) CasaSpace.control else 0.dp)) {
@@ -225,36 +214,36 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
         Row(
             modifier = Modifier
                 .weight(1f)
-                .focusRestorer(if (leftFromRows) rowsFocus else categoriesFocus)
+                .focusRestorer(if (place.leftFromRows) rowsFocus else categoriesFocus)
                 .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(layout.settingsPanesGap),
         ) {
-            if (layout.settingsPanes || !rowsShown) Categories(
-                selected = category.takeIf { layout.settingsPanes },
+            if (layout.settingsPanes || !place.rowsShown) Categories(
+                selected = place.category.takeIf { layout.settingsPanes },
                 values = values,
-                onSelect = { category = it },
+                onSelect = { place.category = it },
                 onOpen = {
-                    category = it
-                    rowsShown = true
+                    place.category = it
+                    place.rowsShown = true
                     rowsFocus.tryRequestFocus()
                 },
                 modifier = Modifier
                     .then(if (layout.settingsPanes) Modifier.width(layout.settingsCategoriesWidth) else Modifier.fillMaxWidth())
-                    .onFocusChanged { if (it.hasFocus) leftFromRows = false }
+                    .onFocusChanged { if (it.hasFocus) place.leftFromRows = false }
                     .leftOnlyUpOrAcross(focusBar)
                     .focusRequester(categoriesFocus),
             )
-            if (layout.settingsPanes || rowsShown) Box(
+            if (layout.settingsPanes || place.rowsShown) Box(
                 modifier = Modifier
                     .weight(1f)
                     .padding(bottom = bottom)
                     .onFocusChanged {
                         rowsFocused = it.hasFocus
-                        if (it.hasFocus) leftFromRows = true
+                        if (it.hasFocus) place.leftFromRows = true
                     }
                     .leftOnlyUpOrAcross(focusBar),
             ) {
-                rowStates.SaveableStateProvider(category.name) { CategoryRows(category, values, actions, startAt, focus = rowsFocus) }
+                rowStates.SaveableStateProvider(place.category.name) { CategoryRows(place.category, values, actions, place, focus = rowsFocus) }
             }
         }
     }
@@ -333,14 +322,12 @@ private fun CategoryRow(category: SettingsCategory, summary: String, selected: B
 }
 
 @Composable
-private fun CategoryRows(category: SettingsCategory, values: SettingsValues, actions: SettingsActions, startAt: Setting?, focus: FocusRequester) {
-    var lastRow by rememberSaveable { mutableStateOf(category.settings.first()) }
-    remember { startAt?.takeIf { it in category.settings }?.let { lastRow = it } }
+private fun CategoryRows(category: SettingsCategory, values: SettingsValues, actions: SettingsActions, place: SettingsPlace, focus: FocusRequester) {
     val lastRowFocus = remember { FocusRequester() }
     val canRemove = Setting.RemoveAccount.isShown(values)
     LaunchedEffect(canRemove) {
-        if (canRemove || lastRow != Setting.RemoveAccount) return@LaunchedEffect
-        lastRow = Setting.SignOut
+        if (canRemove || place.lastRow(category) != Setting.RemoveAccount) return@LaunchedEffect
+        place.focused(Setting.SignOut)
         withFrameNanos {}
         lastRowFocus.tryRequestFocus()
     }
@@ -370,8 +357,8 @@ private fun CategoryRows(category: SettingsCategory, values: SettingsValues, act
                                 values = values,
                                 actions = actions,
                                 modifier = Modifier
-                                    .onFocusChanged { if (it.hasFocus) lastRow = setting }
-                                    .then(if (setting == lastRow) Modifier.focusRequester(lastRowFocus) else Modifier),
+                                    .onFocusChanged { if (it.hasFocus) place.focused(setting) }
+                                    .then(if (setting == place.lastRow(category)) Modifier.focusRequester(lastRowFocus) else Modifier),
                             )
                         }
                     }

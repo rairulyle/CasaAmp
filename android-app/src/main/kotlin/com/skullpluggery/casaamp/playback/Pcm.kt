@@ -13,10 +13,6 @@ fun gainFor(level: Int, muted: Boolean): Float {
     return fraction * fraction
 }
 
-fun scalePcm(src: ByteArray, offset: Int, length: Int, bitDepth: Int, gain: Float, dst: ByteArray) {
-    rampPcm(src, offset, length, bitDepth, channels = 1, from = gain, to = gain, dst)
-}
-
 /* Frame i of n gets from + (to - from) * i / (n - 1): the first frame plays at the old gain and the
    last at the new one, so a change of volume does not click. */
 fun rampPcm(src: ByteArray, offset: Int, length: Int, bitDepth: Int, channels: Int, from: Float, to: Float, dst: ByteArray) {

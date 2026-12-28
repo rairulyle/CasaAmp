@@ -4,9 +4,11 @@ import org.junit.Assume.assumeTrue
 import org.kxml2.io.KXmlParser
 import java.io.File
 import java.util.Base64
+import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val XLINK = "http://www.w3.org/1999/xlink"
@@ -25,6 +27,11 @@ private fun svg(body: String, head: String = "") =
 private fun accepted(text: String) = isAcceptableSvgIcon(text.encodeToByteArray(), KXmlParser())
 
 private fun accepted(bytes: ByteArray) = isAcceptableSvgIcon(bytes, KXmlParser())
+
+private const val MA_SERVER_CLONE = "CASAAMP_MA_SERVER_CLONE"
+
+private fun serverSources(variable: (String) -> String? = System::getenv): File? =
+    variable(MA_SERVER_CLONE)?.let { clone -> File(clone, "music_assistant").takeIf { it.isDirectory } }
 
 /* KXmlParser from kxml2 2.3.0, the parser Android's own XmlPull parser is derived from, stands in for the device's
    android.util.Xml.newPullParser() that AndroidSVG 1.4 uses. */
@@ -241,10 +248,23 @@ class SvgIconCheckTest {
         assertFalse(accepted(svg("<style>${List(MAX_STYLE_RULES + 1) { ".a" }.joinToString(",")}{fill:#fff}</style>")))
     }
 
-    /* Opt-in, local: runs only where the reference clone exists, and reads the icons in place. */
+    @Test fun theServersSourcesAreFoundThroughTheEnvironmentVariable() {
+        val clone = createTempDirectory("ma-server").toFile()
+        try {
+            val sources = clone.resolve("music_assistant").apply { mkdir() }
+            assertEquals(sources, serverSources { name -> clone.path.takeIf { name == MA_SERVER_CLONE } })
+            assertNull(serverSources { null })
+            assertNull(serverSources { sources.path })
+        } finally {
+            clone.deleteRecursively()
+        }
+    }
+
+    /* Opt-in, local: runs only where the variable names a clone, and reads the icons in place. */
     @Test fun theServersOwnIconsPass() {
-        val providers = File("D:/git/reference/ma-server/music_assistant")
-        assumeTrue(providers.isDirectory)
+        val providers = serverSources()
+        assumeTrue("Set $MA_SERVER_CLONE to a clone of github.com/music-assistant/server to check its icons", providers != null)
+        requireNotNull(providers)
         val icons = providers.walkTopDown().filter { it.isFile && it.name.startsWith("icon") && it.extension == "svg" }.toList()
         val refused = icons.filterNot { accepted(it.readBytes()) }
         println("SvgIconCheck corpus: ${icons.size - refused.size} of ${icons.size} server icons pass")

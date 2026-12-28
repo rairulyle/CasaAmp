@@ -50,7 +50,7 @@ class BrowseContentTest {
     @Test
     fun aFolderKnownToBeEmptyHasNoActions() {
         val folder = items(MediaType.FOLDER, 1).single().copy(path = "files://Crate")
-        val empty = EmptyItems(places = setOf("files" to "Crate"))
+        val empty = EmptyItems(found = mapOf(("files" to "Crate") to true))
         assertEquals(emptyList(), folderActions(folder, empty, actions, play = {}))
         assertEquals(4, folderActions(folder.copy(path = "files://Shelf"), empty, actions, play = {}).size)
     }

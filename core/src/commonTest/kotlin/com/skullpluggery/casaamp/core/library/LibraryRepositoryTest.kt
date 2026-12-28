@@ -428,13 +428,13 @@ class LibraryRepositoryTest {
         val mapped = MediaItem("x", "files--1", mediaType = MediaType.PODCAST, providerMappings = listOf(ProviderMapping("7", "library", "library")))
         reply("music/podcasts/podcast_episodes", "[]")
         val repository = repository()
-        suspend fun empty(item: MediaItem) = repository.emptyItems.first().holds(item)
-        assertEquals(false, empty(podcast))
+        suspend fun contents(item: MediaItem) = repository.emptyItems.first().contentsOf(item)
+        assertEquals(Contents.UNKNOWN, contents(podcast))
         repository.checkEmpty(podcast)
-        assertEquals(true to true, empty(podcast) to empty(mapped))
+        assertEquals(Contents.NONE to Contents.NONE, contents(podcast) to contents(mapped))
         reply("music/podcasts/podcast_episodes", "[${book("e", "podcast_episode")}]")
         repository.checkEmpty(podcast)
-        assertEquals(false, empty(podcast))
+        assertEquals(Contents.SOME, contents(podcast))
     }
 
     @Test fun aFolderThatWasOpenedAndHeldNothingIsKnownToBeEmpty() = runTest {
@@ -444,7 +444,7 @@ class LibraryRepositoryTest {
             val crate = "files--x://Shelf/Crate"
             /* The server gives the folder's own id and its service's domain, which another folder can share. */
             val folder = MediaItem("Crate", "files", mediaType = MediaType.FOLDER, path = crate)
-            suspend fun empty(item: MediaItem = folder) = repository.emptyItems.first().holds(item)
+            suspend fun empty(item: MediaItem = folder) = repository.emptyItems.first().contentsOf(item) == Contents.NONE
             suspend fun open(vararg listed: String) {
                 reply("music/browse", listed.joinToString(",", "[", "]"))
                 repository.folderPages(crate)(0, 96)
@@ -469,11 +469,11 @@ class LibraryRepositoryTest {
         repository.checkEmpty(MediaItem("7", "library", mediaType = MediaType.PODCAST, totalEpisodes = 3))
         assertEquals(emptyList(), sent.toList())
         repository.playlistTracks("2", "library")
-        assertEquals(true, repository.emptyItems.first().holds(playlist))
+        assertEquals(Contents.NONE, repository.emptyItems.first().contentsOf(playlist))
         repository.checkEmpty(playlist)
         assertEquals(2, sent.size)
         repository.addToPlaylist(playlist, MediaItem("t", "library", uri = "library://track/t"))
-        assertEquals(false, repository.emptyItems.first().holds(playlist))
+        assertEquals(Contents.SOME, repository.emptyItems.first().contentsOf(playlist))
     }
 
     @Test fun searchFindsAudiobooksAndPodcasts() = runTest {

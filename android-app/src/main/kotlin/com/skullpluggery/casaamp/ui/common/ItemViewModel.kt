@@ -61,6 +61,7 @@ private fun Destination.Item.toMediaItem() = MediaItem(
     uri = uri,
     mediaType = mediaType,
     image = artProxyId?.let { MediaImage(proxyId = it) },
+    totalEpisodes = totalEpisodes,
 )
 
 private fun ArtistReleases.sourceChoice(names: ProviderNames, chosen: AccountChoices) = sourceChoiceOf(sources(names), chosen.artistSource)

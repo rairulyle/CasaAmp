@@ -175,6 +175,42 @@ class QueuesRepositoryTest {
         assertEquals(clock.now(), queue.elapsedTimeLastUpdated, 1e-9)
     }
 
+    private fun QueuesRepository.position(clock: ServerClock) = queues.value.getValue("living").positionAt(clock.now())
+
+    /* From a speaker still busy with a longer track, after the next one was announced. */
+    @Test fun aTimePastTheEndOfTheTrackIsNotItsOwn() = runTest {
+        val (repository, clock) = ready().let { it.repository to it.clock }
+        event("queue_time_updated", "living", "10.0")
+        event("queue_time_updated", "living", "300.0")
+        assertEquals(10.0, repository.position(clock), 1e-6)
+    }
+
+    /* As the server sends them when a track ends by itself: the time of the next one, half a second later its name. */
+    @Test fun theStartOfTheNextTrackIsNotShownOnTheOneThatEnds() = runTest {
+        val (repository, clock) = ready().let { it.repository to it.clock }
+        event("queue_time_updated", "living", "214.5")
+        advanceTimeBy(600)
+        event("queue_time_updated", "living", "0.1")
+        assertEquals(215.0, repository.position(clock), 1e-6)
+    }
+
+    @Test fun aRepeatedTrackIsBelievedToBeginAgainWithTheSecondTime() = runTest {
+        val (repository, clock) = ready().let { it.repository to it.clock }
+        repeat(2) {
+            event("queue_time_updated", "living", "214.9")
+            event("queue_time_updated", "living", "0.1")
+            event("queue_time_updated", "living", "0.6")
+            assertEquals(0.6, repository.position(clock), 1e-6)
+        }
+    }
+
+    @Test fun aSeekBackToTheStartFromTheMiddleIsShown() = runTest {
+        val (repository, clock) = ready().let { it.repository to it.clock }
+        event("queue_time_updated", "living", "100.0")
+        event("queue_time_updated", "living", "0.0")
+        assertEquals(0.0, repository.position(clock), 1e-6)
+    }
+
     @Test fun queueItemsUpdatedEmitsItemsChanged() = runTest {
         val repository = ready().repository
         val changed = mutableListOf<String>()

@@ -36,8 +36,11 @@ internal enum class ColumnWords(val title: List<TextFit>, val lines: Int, val na
     val titleGap get() = if (tight) 0.dp else TitleGap
 }
 
+/* The line with the times: `gap` above it, and whether what it says stands in the middle, over the speaker. */
+internal data class ColumnTimes(val gap: Dp, val centred: Boolean)
+
 /* `qualityBelow` is for a stack beside words that are too narrow for the quality: it then has the column's width under both. */
-internal data class ColumnPlan(val place: PrimaryPlace, val words: ColumnWords, val source: Boolean, val transport: Dp, val qualityBelow: Boolean) {
+internal data class ColumnPlan(val place: PrimaryPlace, val words: ColumnWords, val source: Boolean, val transport: Dp, val qualityBelow: Boolean, val times: ColumnTimes) {
     val gap: Dp get() = gapOf(words)
 }
 
@@ -45,8 +48,9 @@ internal data class ColumnPlan(val place: PrimaryPlace, val words: ColumnWords, 
  * What gives way where a touch layout's column is too low for all of it, so that play and its neighbors always stand whole:
  * the empty space, the artwork above it (WindowLayout.artMaxHeight), what the music plays from, the third line of the title
  * and the names, the gaps and the size of the transport, the lyrics' card (holdsLyricsCard), the quality, and last the names.
+ * What is not `timed`, a radio station, has no bar: its room, which every plan counts, pays for a gap that never goes.
  */
-internal fun columnPlan(look: NowPlayingLook, actions: List<PlayerAction>, layout: WindowLayout): ColumnPlan {
+internal fun columnPlan(look: NowPlayingLook, actions: List<PlayerAction>, layout: WindowLayout, timed: Boolean = true): ColumnPlan {
     val place = primaryPlace(look, actions, layout)
     val words = when (place) {
         PrimaryPlace.Row -> ColumnWords.entries.firstOrNull { layout.rowColumnHeight(it) <= layout.columnRoom + slack } ?: ColumnWords.TitleOnly
@@ -61,6 +65,7 @@ internal fun columnPlan(look: NowPlayingLook, actions: List<PlayerAction>, layou
         qualityBelow = place == PrimaryPlace.StackBeside &&
             layout.columnWidth - MoreSize - PillsWidth - BesideGap * 2 < layout.emsOf(CasaType.body, QUALITY_EMS) &&
             layout.roomAboveBar >= tallestStack + CasaSpace.small + layout.qualityHeight,
+        times = if (timed) ColumnTimes(gap = 0.dp, centred = false) else ColumnTimes(gap = CasaSpace.small, centred = layout.speakerBelowTimes),
     )
 }
 

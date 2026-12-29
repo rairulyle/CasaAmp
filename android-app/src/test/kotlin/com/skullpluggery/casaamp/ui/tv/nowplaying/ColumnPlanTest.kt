@@ -108,6 +108,26 @@ class ColumnPlanTest {
         }
     }
 
+    @Test fun aStationsLineKeepsAGapInTheRoomOfTheBarItHasNot() {
+        every.flatMap { listOf(it, it.withCard()) }.forEach { layout ->
+            NowPlayingLook.entries.forEach { look ->
+                val timed = columnPlan(look, radio, layout)
+                val live = columnPlan(look, radio, layout, timed = false)
+                assertEquals(timed.copy(times = live.times), live, "$look $layout")
+                assertTrue(live.times.gap in 8.dp..ProgressBarHeight, "$look $layout")
+                assertEquals(0.dp, timed.times.gap)
+            }
+        }
+    }
+
+    @Test fun aStationsLineStandsOverTheSpeakerWhereThatIsUnderIt() {
+        every.forEach { layout ->
+            assertEquals(layout.speakerBelowTimes, columnPlan(NowPlayingLook.COVER, radio, layout, timed = false).times.centred, "$layout")
+            assertFalse(columnPlan(NowPlayingLook.COVER, radio, layout).times.centred)
+        }
+        assertTrue(book.at(2f).speakerBelowTimes)
+    }
+
     @Test fun besidePillsTheQualityTakesTheColumnsWidthWhereTheWordsAreNarrow() {
         assertTrue(columnPlan(NowPlayingLook.VINYL, music, unfoldedSideways).qualityBelow)
         assertTrue(columnPlan(NowPlayingLook.VINYL, music, book).qualityBelow)

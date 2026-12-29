@@ -47,7 +47,8 @@ private const val CONTENT_FOCUS_GIVE_UP_MILLIS = 5_000L
    replaced (a list by a message, a Retry by a skeleton). Like a first focus that found nothing in the content,
    it goes back into the content once there is something there to focus, unless the user presses a key first or
    5 seconds pass; it waits while the window has no focus. A panel opened from the content (`covered`) keeps the focus it
-   took from there until it closes. */
+   took from there until it closes. Coming out from under now playing (`underPlayer`) it takes focus back like a page that
+   opens. */
 @Composable
 fun BrowseFrame(
     screen: Destination,
@@ -55,6 +56,7 @@ fun BrowseFrame(
     onGoHome: () -> Unit,
     onTop: () -> Boolean,
     covered: Boolean = false,
+    underPlayer: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val frame = LocalFrame.current
@@ -84,15 +86,20 @@ fun BrowseFrame(
         frame.focusBar(entry)
     }
 
-    InitialFocusEffect {
+    val takeFocus = {
         val pending = frame.takePendingBarFocus()
-        if (pending != null && frame.focusBar(pending)) return@InitialFocusEffect
-        if (!contentFocus.tryRequestFocus()) {
+        if (!(pending != null && frame.focusBar(pending)) && !contentFocus.tryRequestFocus()) {
             awaitingContent = true
             focusBar()
         }
     }
+    InitialFocusEffect { if (!underPlayer) takeFocus() }
+    var wasUnderPlayer by remember { mutableStateOf(underPlayer) }
     val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(underPlayer) {
+        if (wasUnderPlayer && !underPlayer && !touch) takeFocus()
+        wasUnderPlayer = underPlayer
+    }
     LaunchedEffect(awaitingContent, windowFocused, touch) {
         if (touch) awaitingContent = false
         if (!awaitingContent || !windowFocused) return@LaunchedEffect
@@ -104,7 +111,7 @@ fun BrowseFrame(
     }
 
     val action by remember(screen, touch) { derivedStateOf { backAction(screen, onBar = frame.barFocused, scrolled = scroll.scrolled, touch = touch) } }
-    BackHandler(enabled = action != BackAction.GoBack && action != BackAction.Leave) {
+    BackHandler(enabled = !underPlayer && action != BackAction.GoBack && action != BackAction.Leave) {
         when (action) {
             BackAction.ToTopAndBar -> {
                 scroll.jumpedToTop = contentEntry(afterJumpToTop = true) == ContentEntry.FirstRow

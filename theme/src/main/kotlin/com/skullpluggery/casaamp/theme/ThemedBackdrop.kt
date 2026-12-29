@@ -63,8 +63,7 @@ fun ThemedBackdrop(modifier: Modifier = Modifier) {
 /* What the backdrop shows, shared with a list's edge fading into it. `origin` and `size` are the backdrop's own, in the
    root's pixels. */
 @Stable
-internal class BackdropState {
-    val tones = Crossfade<TonalTones>()
+internal class BackdropState(val tones: Crossfade<TonalTones> = Crossfade()) {
     var origin = Offset.Zero
     var size = Size.Zero
 }

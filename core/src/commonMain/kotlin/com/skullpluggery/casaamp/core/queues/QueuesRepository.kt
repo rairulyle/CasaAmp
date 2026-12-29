@@ -38,6 +38,9 @@ import kotlin.time.Duration.Companion.seconds
 /* The server allows itself 60 s to look up what to play, then 5 s for the speaker to start. */
 internal val playbackStartTimeout = 75.seconds
 
+/* How near its end a track counts as over. */
+private const val TRACK_END_SECONDS = 3.0
+
 class QueuesRepository(
     private val client: MaClient,
     session: MaSession,
@@ -51,6 +54,9 @@ class QueuesRepository(
 
     /** The connection the queues were last read on; on a newer one they are still what the server said before it dropped. */
     val readOn: StateFlow<Int?> = _readOn.asStateFlow()
+
+    /* The item of each queue at whose end another was heard to begin. Only touched where the events are followed. */
+    private val begunAfter = mutableMapOf<String, String?>()
 
     private val _itemsChanged = MutableSharedFlow<String>(extraBufferCapacity = 64)
     val itemsChanged: SharedFlow<String> = _itemsChanged.asSharedFlow()
@@ -188,6 +194,8 @@ class QueuesRepository(
                 val queueId = event.objectId ?: return true
                 val elapsed = (event.data as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull ?: return true
                 val stamp = clock.now()
+                if (_queues.value[queueId]?.let { isOfAnotherTrack(elapsed, it, stamp) } == true) return true
+                begunAfter.remove(queueId)
                 _queues.update { queues ->
                     val queue = queues[queueId] ?: return@update queues
                     queues + (queueId to queue.copy(elapsedTime = elapsed, elapsedTimeLastUpdated = stamp))
@@ -195,6 +203,17 @@ class QueuesRepository(
             }
         }
         return true
+    }
+
+    /* The event does not name its track: a speaker still busy with a long one can be heard of after a shorter one was
+       announced, and a track that just began is heard of half a second before the server names it. The latter is passed
+       over once only, as a track that is repeated begins again without another word. */
+    private fun isOfAnotherTrack(elapsed: Double, queue: PlayerQueue, now: Double): Boolean {
+        val duration = queue.currentItem?.duration?.takeIf { it > 0 } ?: return false
+        if (elapsed > duration + TRACK_END_SECONDS) return true
+        val justBegan = elapsed < TRACK_END_SECONDS && queue.positionAt(now) > maxOf(duration - TRACK_END_SECONDS, TRACK_END_SECONDS)
+        val itemId = queue.currentItem?.queueItemId
+        return justBegan && begunAfter.put(queue.queueId, itemId) != itemId
     }
 
     private fun put(queue: PlayerQueue) = _queues.update { it + (queue.queueId to queue) }

@@ -32,8 +32,8 @@ import com.skullpluggery.casaamp.theme.HERO_CONTENT_TOP
 import com.skullpluggery.casaamp.theme.HERO_HEIGHT
 import com.skullpluggery.casaamp.theme.HERO_WIDTH
 import com.skullpluggery.casaamp.theme.HeroArt
-import com.skullpluggery.casaamp.theme.QualityBadgeHeight
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
+import com.skullpluggery.casaamp.theme.qualityBadgeHeight
 import com.skullpluggery.casaamp.ui.common.FittedText
 import com.skullpluggery.casaamp.ui.common.Hero
 import com.skullpluggery.casaamp.ui.common.HeroDetails
@@ -100,7 +100,7 @@ fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(top = CasaSpace.small),
             )
         }
-        Box(modifier = Modifier.padding(top = CasaSpace.small).height(QualityBadgeHeight), contentAlignment = Alignment.CenterStart) {
+        Box(modifier = Modifier.padding(top = CasaSpace.small).height(qualityBadgeHeight()), contentAlignment = Alignment.CenterStart) {
             hero.quality?.let { FittedQualityMark(it, style = CasaType.body, from = FormatLevel.SHORT) }
         }
     }

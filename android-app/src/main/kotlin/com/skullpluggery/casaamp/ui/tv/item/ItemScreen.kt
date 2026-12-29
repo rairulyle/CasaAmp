@@ -78,7 +78,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
-import com.skullpluggery.casaamp.theme.QualityBadgeHeight
+import com.skullpluggery.casaamp.theme.qualityBadgeHeight
 import com.skullpluggery.casaamp.ui.common.ActionMenu
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.Artwork
@@ -622,7 +622,7 @@ private fun Header(
             if (header.hasFormat) {
                 val quality = qualityOf(header)
                 /* Its room is kept, so the buttons do not move when a quality is found. */
-                Box(modifier = Modifier.padding(top = CasaSpace.small).height(QualityBadgeHeight), contentAlignment = Alignment.CenterStart) {
+                Box(modifier = Modifier.padding(top = CasaSpace.small).height(qualityBadgeHeight()), contentAlignment = Alignment.CenterStart) {
                     quality?.let { FittedQualityMark(it, style = CasaType.body, from = FormatLevel.SHORT) }
                 }
             }

@@ -76,7 +76,7 @@ import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.theme.QualityBadgeHeight
+import com.skullpluggery.casaamp.theme.qualityBadgeHeight
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import kotlin.math.floor
@@ -174,7 +174,7 @@ private fun CardName(name: String, color: Color, centred: Boolean, focused: Stat
 @Composable
 private fun CardQuality(item: MediaItem, focused: State<Boolean>) {
     val quality = qualityOf(item.takeIf { focused.value })
-    Box(modifier = Modifier.padding(top = CasaSpace.small / 2).height(QualityBadgeHeight)) {
+    Box(modifier = Modifier.padding(top = CasaSpace.small / 2).height(qualityBadgeHeight())) {
         quality?.let { FittedQualityMark(it, style = CasaType.caption) }
     }
 }

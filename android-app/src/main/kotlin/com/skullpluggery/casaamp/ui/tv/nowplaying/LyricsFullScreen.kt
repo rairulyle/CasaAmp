@@ -101,6 +101,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.coerceAtLeast
@@ -187,6 +188,7 @@ private val handleLength = 100.dp
 private val handleThickness = 5.dp
 private val handleDown = 10.dp
 private const val HANDLE_ALPHA = 0.6f
+private val handleRoom = TouchTarget - handleDown * 2
 
 /* How a line of the page is drawn, by where it stands from the current one. */
 internal data class PageLineLook(val alpha: Float, val scale: Float, val blur: Float)
@@ -203,6 +205,9 @@ internal fun pageLineLook(index: Int, current: Int, nearAlpha: Float, reading: B
 
 /* Lyrics beside the cover and the controls, or between them. */
 internal val WindowLayout.lyricsBeside: Boolean get() = !artAbove
+
+/* Beside the cover the words begin where the handle, over the middle of the window, ends. */
+internal fun wordsTop(layout: WindowLayout): Dp = maxOf(layout.textEdges.top, layout.insets.top + handleRoom)
 
 /* Around now playing: by touch it makes room for the lyrics' card at the bottom of `player`, and opens the lyrics over it,
    which then hold the focus as a panel does. */
@@ -282,7 +287,7 @@ private fun LyricsFullScreen(
                 controls(Modifier)
             }
             Box(modifier = inCard) {
-                words(Modifier.fillMaxSize().padding(start = (layout.book?.end ?: across) + CasaSpace.large - blurRoom, top = top, end = end, bottom = bottom))
+                words(Modifier.fillMaxSize().padding(start = (layout.book?.end ?: across) + CasaSpace.large - blurRoom, top = wordsTop(layout), end = end, bottom = bottom))
             }
         } else {
             Column(modifier = inCard.padding(bottom = bottom), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -354,7 +359,7 @@ private fun Handle(stage: LyricsStage, modifier: Modifier) {
     Box(
         modifier = modifier
             .graphicsLayer { alpha = smoothStep(stage.progress) }
-            .size(width = handleLength + TouchTarget, height = TouchTarget - handleDown * 2)
+            .size(width = handleLength + TouchTarget, height = handleRoom)
             .semantics { contentDescription = label }
             .pressed(stage::hide),
         contentAlignment = Alignment.TopCenter,

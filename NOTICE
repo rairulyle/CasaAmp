@@ -92,7 +92,7 @@ Mochy Music
   android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/LookPicker.kt
     how the player and the cards beside it are drawn, from PlayerSelector.kt,
     and the hold itself, from holdAnywhere in StudioHaptics.kt.
-  The next three are from 7fdce1d79c68f3be92aa0673cb66480d93a27218, directory
+  The next four are from 7fdce1d79c68f3be92aa0673cb66480d93a27218, directory
   app/src/main/kotlin/com/mochyy/mochymusic/ui/player/:
   android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
   LyricsStage.kt
@@ -108,8 +108,11 @@ Mochy Music
   LyricsFullScreen.kt
     how the list follows the song and fades at its ends, from LyricsScreen.kt,
     the look of its lines, from LyricsGlowLine.kt, the small cover's size and
-    place, from MorphingCover.kt, the handle, from PlayerHandle.kt, and the
-    arrangement of a wide window, from flagship/FlagshipLandscape.kt.
+    place, from MorphingCover.kt, and the arrangement of a wide window, from
+    flagship/FlagshipLandscape.kt.
+  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
+  SheetHandle.kt
+    the handle at the top of the player and of the lyrics, from PlayerHandle.kt.
   android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/frame/PlayerSheet.kt
     (the same commit) the corner and the hairline of the player's sheet, from
     app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt.

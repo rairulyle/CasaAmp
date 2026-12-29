@@ -16,10 +16,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +59,9 @@ private const val STATUS_SHADE = 0.42f
 /* How far down the shade is gone, in heights of the bar: far enough to show no line. */
 private const val STATUS_SHADE_REACH = 4f
 
+/* So much of its height at its lower end is melted away so far that a title over it still reads. */
+const val COVER_AS_GOOD_AS_GONE = 0.125f
+
 /* Where the cover stands in the window, from the top left corner, as fractions of the window. It melts away toward the
    side that is left for the text, and is gone where it ends. */
 @Immutable
@@ -66,7 +72,8 @@ data class CoverPlace(val width: Float, val height: Float) {
 /* Now playing's cover on a touch screen, over the whole window: the artwork from edge to edge at `place`, melting into a
    surface made of itself, blurred and dark enough for text; on pure black it melts into the black. A null `place` leaves
    only the surface. Both are baked once per track off the main thread, on every Android version alike, so a frame draws
-   two images and no blur. They change together, and the previous track's stay until then. */
+   two images and no blur. They change together, and the previous ones stay until then, also when it is the place that
+   changes. */
 @Composable
 fun CoverStage(artUrl: String?, place: CoverPlace?, statusBar: Dp, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -80,18 +87,19 @@ private fun StagePlaceholder(place: CoverPlace?) {
     if (place != null) Box(modifier = Modifier.fillMaxWidth(place.width).fillMaxHeight(place.height)) { FadedPlaceholder(place.melt) }
 }
 
-private class StageImages(val surface: ImageBitmap?, val cover: ImageBitmap?)
+/* Each picture keeps the place it was baked for. */
+private class StageImages(val url: String, val window: IntSize, val place: CoverPlace?, val surface: ImageBitmap?, val cover: ImageBitmap?)
 
 @Composable
 private fun StagePicture(url: String, place: CoverPlace?, placeholder: @Composable () -> Unit) {
     val context = LocalContext.current
     val colors = CasaTheme.colors
     val motion by rememberUpdatedState(LocalEffects.current.motion)
-    val images = remember(place, colors.pureBlack) { Crossfade<StageImages>() }
+    val images = remember(colors.pureBlack) { Crossfade<StageImages>() }
     var window by remember { mutableStateOf(IntSize.Zero) }
     val retry = rememberImageRetry(url)
     var missing by remember(url) { mutableStateOf(false) }
-    LaunchedEffect(url, images, window, retry.askedOn) {
+    LaunchedEffect(url, place, images, window, retry.askedOn) {
         if (window == IntSize.Zero) return@LaunchedEffect
         val (surface, cover) = coroutineScope {
             val surface = surfaceFor(colors, place ?: CoverPlace(1f, 1f), window.width.toFloat() / window.height)
@@ -99,27 +107,40 @@ private fun StagePicture(url: String, place: CoverPlace?, placeholder: @Composab
             val cover = place?.let { async { load(context, url, it.within(window), CoverFade(it.melt)) } }
             surface?.await() to cover?.await()
         }
-        missing = if (place == null) surface == null && !colors.pureBlack else cover == null
-        retry.failed = missing
-        if (missing) return@LaunchedEffect images.clear()
+        val failed = if (place == null) surface == null && !colors.pureBlack else cover == null
+        retry.failed = failed
+        missing = failed && images.above?.url != url
+        if (failed) return@LaunchedEffect if (missing) images.clear() else Unit
         images.begin(
-            StageImages(surface?.image?.toBitmap()?.asImageBitmap(), cover?.image?.toBitmap()?.asImageBitmap()),
+            StageImages(url, window, place, surface?.image?.toBitmap()?.asImageBitmap(), cover?.image?.toBitmap()?.asImageBitmap()),
             crossfade = motion,
             fromNothing = (cover ?: surface)?.dataSource != DataSource.MEMORY_CACHE,
         )
     }
-    LaunchedEffect(images, images.above) { images.above?.let { images.run(it) } }
+    RunCrossfade(images)
     Box(
         modifier = Modifier.fillMaxSize().onSizeChanged { window = it }.graphicsLayer().drawBehind {
             val whole = IntSize(size.width.roundToInt(), size.height.roundToInt())
             images.forEachShown { shown, strength ->
-                if (shown.surface != null) drawImage(shown.surface, dstSize = whole, alpha = strength) else drawRect(colors.background, alpha = strength)
-                if (shown.cover != null && place != null) drawImage(shown.cover, dstOffset = IntOffset.Zero, dstSize = place.within(whole), alpha = strength)
+                asOne(strength) {
+                    if (shown.surface != null) drawImage(shown.surface, dstSize = whole) else drawRect(colors.background)
+                    /* In a window of another shape the cover would be stretched; the surface does not show it. */
+                    if (shown.cover != null && shown.place != null && shown.window == whole) drawImage(shown.cover, dstOffset = IntOffset.Zero, dstSize = shown.place.within(whole))
+                }
             }
         },
     ) {
         if (missing) placeholder()
     }
+}
+
+/* Two images faded one after the other would let what is behind both through twice, and a change between two bright covers
+   would go dark halfway. */
+private inline fun DrawScope.asOne(strength: Float, draw: DrawScope.() -> Unit) {
+    if (strength <= 0f) return
+    if (strength < 1f) drawContext.canvas.saveLayer(size.toRect(), Paint().apply { alpha = strength })
+    draw()
+    if (strength < 1f) drawContext.canvas.restore()
 }
 
 private fun CoverPlace.within(window: IntSize) = IntSize((window.width * width).roundToInt(), (window.height * height).roundToInt())

@@ -60,6 +60,7 @@ import coil3.size.pxOrElse
 import coil3.toBitmap
 import coil3.transform.Transformation
 import com.skullpluggery.casaamp.core.theme.Themes
+import kotlinx.coroutines.delay
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
@@ -105,6 +106,10 @@ const val HERO_CONTENT_TOP = 0.5f
    beside it. */
 internal enum class FadeShape { SIDE, CENTRED, BELOW, BESIDE }
 
+/* A track without artwork has nothing to load. Its placeholder waits as long as a cover would, for the answer whether there
+   are lyrics, which may move the text to the other place. */
+private const val PLACEHOLDER_WAIT_MILLIS = 400L
+
 /* Beside the lyrics the cover takes this much of the screen's width; centred it is a square as high as the screen. */
 private const val COVER_WIDTH = 0.52f
 
@@ -128,6 +133,7 @@ internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: B
         retry.failed = artUrl != null && result == null
         val image = result?.image?.toBitmap()?.asImageBitmap()
         val held = covers.above?.takeIf { it.url == artUrl && it.shape == shape }
+        if (image == null && held == null && covers.above != null) delay(PLACEHOLDER_WAIT_MILLIS)
         when {
             held == null || held.image == null && image != null ->
                 covers.begin(CoverPicture(artUrl, shape, image, light), crossfade = motion, fromNothing = image != null && result.dataSource != DataSource.MEMORY_CACHE)
@@ -144,7 +150,7 @@ internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: B
                 covers.forEachShown { cover, strength ->
                     val bounds = coverBounds(cover.shape, IntSize(size.width.roundToInt(), size.height.roundToInt()))
                     val image = cover.image
-                    if (image == null) drawPlaceholder(cover.shape, bounds, colors, strength) else drawCropped(image, bounds, strength)
+                    if (image == null) drawPlaceholder(cover.shape, bounds, colors, strength, noteAt = size.height * textTop() / 2) else drawCropped(image, bounds, strength)
                 }
             },
         )
@@ -476,16 +482,16 @@ private fun alphaAt(stops: List<Pair<Float, Float>>, at: Float): Float {
 private fun fadeShader(stops: List<Pair<Float, Float>>, color: Color, from: Offset, to: Offset) =
     LinearGradientShader(from, to, stops.map { color.copy(alpha = color.alpha * it.second) }, stops.map { it.first })
 
-/* With no artwork: the fill, drawn through the same fade as a cover, and a note, except where the title stands in its
-   place. */
-internal fun DrawScope.drawPlaceholder(shape: FadeShape, bounds: IntRect, colors: CasaColors, alpha: Float = 1f) {
+/* With no artwork: the fill, drawn through the same fade as a cover, and a note around `noteAt`, except in the middle,
+   where the text is. */
+internal fun DrawScope.drawPlaceholder(shape: FadeShape, bounds: IntRect, colors: CasaColors, alpha: Float = 1f, noteAt: Float = bounds.center.y.toFloat()) {
     val area = bounds.toRect()
     val down = fadeShader(downStops(shape), Color.Black, area.topLeft, area.bottomLeft)
     val across = fadeShader(acrossStops(shape), colors.fill, area.topLeft, area.topRight)
     drawRect(ShaderBrush(ComposeShader(across, down, PorterDuff.Mode.DST_IN)), topLeft = area.topLeft, size = area.size, alpha = alpha)
     if (shape == FadeShape.CENTRED) return
     val side = area.minDimension * PLACEHOLDER_ICON_FRACTION
-    val corner = area.center - Offset(side / 2, side / 2)
+    val corner = Offset(area.center.x, noteAt) - Offset(side / 2, side / 2)
     translate(corner.x, corner.y) {
         scale(side / noteViewport, pivot = Offset.Zero) { drawPath(notePath, colors.textTertiary, alpha = alpha) }
     }

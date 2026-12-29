@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -59,6 +60,27 @@ class WindowLayoutTest {
         assertEquals(listOf(null, null, null), listOf(cover, halfBeside, unfoldedPortrait).map { it.heroBottom }, "the compact player says the same")
         assertNull(coverSideways.heroBottom)
         assertNull(halfBelow.heroBottom)
+    }
+
+    @Test fun onATvHomeAndLibraryKeepTheFocusedItemsHero() {
+        assertTrue(showsFocusedHero(Destination.Home, tv) && showsFocusedHero(Destination.Library, tv))
+        listOf(Destination.Search, Destination.NowPlaying, null).forEach { assertFalse(showsFocusedHero(it, tv) || showsHero(it, tv), "$it") }
+    }
+
+    @Test fun byTouchHomeHasAHeroOfItsOwnInEveryWindow() {
+        phones.forEach {
+            assertTrue(showsHero(Destination.Home, it), "$it")
+            assertFalse(showsFocusedHero(Destination.Home, it), "$it")
+        }
+    }
+
+    @Test fun byTouchLibraryHasAHeroOnlyWhereItLeavesRoom() {
+        assertEquals(listOf(true, false, false, false, false, false), phones.map { showsHero(Destination.Library, it) })
+    }
+
+    @Test fun homesOwnHeroLeavesAShelfInView() {
+        phones.forEach { assertTrue(it.height - it.homeHeroHeight >= 130.dp, "$it") }
+        assertEquals(listOf(false, false, false, true, false, true), phones.map { it.homeHeroLow })
     }
 
     @Test fun panelsFillACompactWindowAndLeaveSomethingBesideThemElsewhere() {

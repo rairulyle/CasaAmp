@@ -69,7 +69,7 @@ fun FocusedHeroImage(target: Hero?, shown: Hero?, visible: Boolean, onLoaded: (u
 }
 
 @Composable
-private fun detailsLine(details: HeroDetails): String =
+internal fun detailsLine(details: HeroDetails): String =
     (listOfNotNull(details.kind?.let { stringResource(it) }) + details.parts).joinToString(DETAIL_SEPARATOR)
 
 /* The hero's name and details, at the top left where the hero's image has faded out completely, so the text
@@ -114,11 +114,11 @@ fun heroTextHeight(top: Dp): Dp = heroTextHeight(LocalWindowLayout.current.heroB
 internal fun heroTextHeight(heroBottom: Dp?, top: Dp): Dp = heroBottom?.let { (it - top).coerceAtLeast(CasaSpace.large) } ?: ScrollRoom
 
 /* By touch no card has focus to follow. While nothing plays, whose artwork would show, the first item stands for the
-   screen. */
+   screen. Not where no hero shows: its artwork would be waited for and never drawn. */
 @Composable
 fun HeroByTouch(first: MediaItem?) {
     val reporter = LocalFocusReporter.current ?: return
-    val item = first.takeIf { byTouch() && LocalPlayingItem.current == null } ?: return
+    val item = first.takeIf { byTouch() && LocalWindowLayout.current.heroBottom != null && LocalPlayingItem.current == null } ?: return
     DisposableEffect(reporter, item) {
         val owner = Any()
         reporter.focused(item, owner)

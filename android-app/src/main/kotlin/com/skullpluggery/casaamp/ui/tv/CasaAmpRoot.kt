@@ -62,6 +62,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.playback.defaultPlayOption
+import com.skullpluggery.casaamp.core.playback.homeHeroOf
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -83,6 +84,7 @@ import com.skullpluggery.casaamp.ui.common.AudioPathViewModel
 import com.skullpluggery.casaamp.ui.common.BrowseViewModel
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.HeroViewModel
+import com.skullpluggery.casaamp.ui.common.HomeShelf
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.IdleConditions
 import com.skullpluggery.casaamp.ui.common.IdleWatch
@@ -115,7 +117,9 @@ import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.byTouch
-import com.skullpluggery.casaamp.ui.common.heroScreens
+import com.skullpluggery.casaamp.ui.common.heroShelves
+import com.skullpluggery.casaamp.ui.common.showsFocusedHero
+import com.skullpluggery.casaamp.ui.common.showsHero
 import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
 import com.skullpluggery.casaamp.ui.common.rememberVoiceInput
@@ -132,6 +136,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.BottomBar
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
 import com.skullpluggery.casaamp.ui.tv.frame.FocusedHeroImage
 import com.skullpluggery.casaamp.ui.tv.frame.FrameState
+import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroActions
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
@@ -140,6 +145,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.TopBar
 import com.skullpluggery.casaamp.ui.tv.frame.TopCorner
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
+import com.skullpluggery.casaamp.ui.tv.home.TouchedHero
 import com.skullpluggery.casaamp.ui.tv.item.ItemActions
 import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
 import com.skullpluggery.casaamp.ui.tv.item.Playing
@@ -333,9 +339,10 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     }
     val backStack = rememberNavBackStack(*start)
     val top = backStack.lastOrNull()
-    LaunchedEffect(top) {
+    val layout = LocalWindowLayout.current
+    LaunchedEffect(top, layout) {
         onTop(top)
-        heroes.focused.setHeroOnTop(top in heroScreens)
+        heroes.focused.setHeroOnTop(showsHero(top, layout))
     }
     val touch = byTouch()
     LaunchedEffect(top, touch) { frame.dropBarFocus(touch) }
@@ -470,7 +477,9 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             }
             val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
             val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
-            FocusedHeroImage(target = if (heroOnTop) heroTarget else heroShown, shown = heroShown, visible = top in heroScreens, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
+            val focusedHero = showsFocusedHero(top, layout)
+            val ownHero = showsHero(top, layout) && !focusedHero
+            FocusedHeroImage(target = if (heroOnTop) heroTarget.takeUnless { ownHero } else heroShown, shown = heroShown, visible = focusedHero, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
             SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, reconnecting, panelOpen = panel != null, openPanel = openPanel, openTag = openTag, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
             if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), subpage = top !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), reconnecting, panelOpen = panel != null, onPress)
             ReconnectPill(visible = reconnecting, certificateWanted = (state as? SessionState.Connecting)?.certificateWanted == true, modifier = Modifier.align(Alignment.TopCenter))
@@ -601,7 +610,12 @@ private fun SignedInNavigation(
         popTransitionSpec = { fade() },
         predictivePopTransitionSpec = { fade() },
         entryProvider = entryProvider {
-            entry<Destination.Home> { framed(Destination.Home) { withHero { HomeRoute(playback, navigate) } } }
+            entry<Destination.Home> {
+                framed(Destination.Home) {
+                    /* Home's own hero follows the music, not the focus. */
+                    if (LocalWindowLayout.current.television) withHero { HomeRoute(playback, heroes, navigate) } else HomeRoute(playback, heroes, navigate)
+                }
+            }
             entry<Destination.Row> { framed(it) { RowRoute(it, playback, navigate) } }
             entry<Destination.Search> {
                 framed(Destination.Search) {
@@ -646,7 +660,7 @@ private fun SignedInNavigation(
 }
 
 @Composable
-private fun HomeRoute(playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
+private fun HomeRoute(playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit) {
     val viewModel = koinViewModel<HomeViewModel>()
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val topArtists by viewModel.topArtists.collectAsStateWithLifecycle()
@@ -658,7 +672,23 @@ private fun HomeRoute(playback: PlaybackViewModel, onNavigate: (Destination) -> 
         onStats = { onNavigate(Destination.Stats) },
         onRow = { onNavigate(Destination.Row(it.itemId, it.provider, it.name)) },
         onRetry = viewModel::retry,
+        hero = if (LocalWindowLayout.current.television) null else rememberTouchedHero(rows, playback, heroes, onNavigate),
     )
+}
+
+@Composable
+private fun rememberTouchedHero(rows: Loadable<List<HomeShelf>>, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit): TouchedHero {
+    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val shows = remember(nowPlaying, rows) { homeHeroOf(nowPlaying, heroShelves(rows)) }
+    val actions = remember(playback, onNavigate) {
+        HomeHeroActions(
+            openPlaying = { onNavigate(Destination.NowPlaying) },
+            playPause = { playback.act { playPause() } },
+            open = { openOrPlay(it, playback, onNavigate) },
+            play = { playback.playMedia(listOf(it.uri), defaultPlayOption(it.mediaType)) },
+        )
+    }
+    return TouchedHero(shows, heroes.focused, actions)
 }
 
 @Composable

@@ -1,0 +1,244 @@
+/*
+ * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
+ * 7fdce1d79c68f3be92aa0673cb66480d93a27218, file app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HeroCarousel.kt
+ * (heroLabelSwap: how the words change), licensed under the GNU General Public License, version 3. Changed for CasaAmp:
+ * used for the title and the artist together, and not with reduced effects.
+ */
+package com.skullpluggery.casaamp.ui.tv.frame
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.playback.HomeHero
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.HomeHeroArt
+import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.FocusedItem
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.ScrollRoom
+import com.skullpluggery.casaamp.ui.common.TouchTarget
+import com.skullpluggery.casaamp.ui.common.heroDetails
+import com.skullpluggery.casaamp.ui.common.tappable
+import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+
+/* The hero's own spaces; its height is WindowLayout's. */
+private val underButton = CasaSpace.medium
+private val textMaxWidth = 560.dp
+private const val LOW_TEXT_WIDTH = 0.45f
+
+/* The scroll over which the text is gone, as a part of the hero's height: before it runs under the bar at the top. */
+private const val TEXT_GONE_BY = 0.4f
+
+class HomeHeroActions(val openPlaying: () -> Unit, val playPause: () -> Unit, val open: (MediaItem) -> Unit, val play: (MediaItem) -> Unit)
+
+/* What the artwork behind the list needs to know of the hero in it, in pixels. */
+@Stable
+class HomeHeroPlace(private val list: LazyListState) {
+    internal var height by mutableIntStateOf(0)
+    internal var textHeight by mutableIntStateOf(0)
+    internal val gone: Boolean get() = list.firstVisibleItemIndex > 0
+    internal val scrolled: Int get() = list.firstVisibleItemScrollOffset
+}
+
+private class Shown(val label: String, val title: String, val byline: String, val playing: Boolean, val opens: String?, val onOpen: () -> Unit, val onButton: () -> Unit)
+
+@Composable
+private fun shown(hero: HomeHero, actions: HomeHeroActions): Shown? = when (hero) {
+    HomeHero.Awaited -> null
+    is HomeHero.Track -> Shown(
+        label = stringResource(if (hero.isPlaying) R.string.queue_now_playing else R.string.speaker_paused),
+        title = hero.title,
+        byline = hero.byline,
+        playing = hero.isPlaying,
+        opens = stringResource(R.string.queue_now_playing),
+        onOpen = actions.openPlaying,
+        onButton = actions.playPause,
+    )
+    is HomeHero.Suggestion -> Shown(
+        label = hero.shelf,
+        title = hero.item.name,
+        byline = detailsLine(heroDetails(hero.item)),
+        playing = false,
+        opens = null,
+        onOpen = { actions.open(hero.item) },
+        onButton = { actions.play(hero.item) },
+    )
+}
+
+/* Home's own hero on a device used by touch, as the first item of its list: the artwork is behind the list (see
+   HomeHeroBackground), this is the text and the one button on it. Touching it anywhere else opens what it shows. With no
+   artwork to show it is only as tall as its text. */
+@Composable
+fun HomeHeroItem(hero: HomeHero, place: HomeHeroPlace, focused: FocusedItem, actions: HomeHeroActions) {
+    val layout = LocalWindowLayout.current
+    val motion = LocalEffects.current.motion
+    val target by focused.target.collectAsStateWithLifecycle()
+    val pictured = hero == HomeHero.Awaited || target?.largeArt != null
+    val height by animateDpAsState(
+        targetValue = if (pictured) (layout.homeHeroHeight - LocalFrame.current.barHeight - ScrollRoom).coerceAtLeast(0.dp) else 0.dp,
+        animationSpec = if (motion) spring() else snap(),
+        label = "homeHeroHeight",
+    )
+    val text = shown(hero, actions)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onSizeChanged { place.height = it.height }
+            .heightIn(min = height)
+            .then(if (text == null) Modifier else Modifier.tappable(remember { MutableInteractionSource() }, enabled = true, onTap = text.onOpen))
+            .graphicsLayer { alpha = if (place.gone) 0f else (1f - place.scrolled / (place.height * TEXT_GONE_BY).coerceAtLeast(1f)).coerceIn(0f, 1f) },
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        if (text != null) HeroWords(text, Modifier.onSizeChanged { place.textHeight = it.height })
+    }
+}
+
+@Composable
+private fun HeroWords(text: Shown, modifier: Modifier) {
+    val layout = LocalWindowLayout.current
+    val motion = LocalEffects.current.motion
+    val colors = CasaTheme.colors
+    Column(modifier = modifier.padding(start = CasaSpace.control, end = CasaSpace.control, bottom = underButton).widthIn(max = if (layout.homeHeroLow) (layout.width - layout.edges.start) * LOW_TEXT_WIDTH else textMaxWidth)) {
+        Column(
+            modifier = Modifier.semantics(mergeDescendants = true) {
+                onClick(label = text.opens) {
+                    text.onOpen()
+                    true
+                }
+            },
+        ) {
+            Text(text = text.label, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            AnimatedContent(targetState = text.title to text.byline, transitionSpec = { if (motion) wordsChange() else atOnce() }, label = "homeHeroWords") { (title, byline) ->
+                Column {
+                    Text(
+                        text = title,
+                        style = if (layout.compact) CasaType.screenTitle else CasaType.trackTitle,
+                        color = colors.text,
+                        maxLines = if (layout.homeHeroLow) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (byline.isNotEmpty()) Text(text = byline, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        PlayButton(text.playing, text.onButton)
+    }
+}
+
+/* A finger that lands just beside the button means it, not the hero under it. */
+@Composable
+private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
+    val colors = CasaTheme.colors
+    Box(
+        modifier = Modifier.padding(top = CasaSpace.small).heightIn(min = TouchTarget).tappable(remember { MutableInteractionSource() }, enabled = true, onTap = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        CasaPill(
+            text = stringResource(if (playing) R.string.action_pause else R.string.action_play),
+            icon = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            onClick = onClick,
+            colors = CasaFocus.colors(container = colors.text.copy(alpha = BUTTON_ALPHA), content = colors.background),
+        )
+    }
+}
+
+private const val BUTTON_ALPHA = 0.8f
+
+/* The new words rise into place while the old ones leave upward. */
+private fun <S> AnimatedContentTransitionScope<S>.wordsChange(): ContentTransform =
+    (slideInVertically(spring(dampingRatio = 0.8f, stiffness = 420f)) { it / 3 } + fadeIn(tween(220)))
+        .togetherWith(slideOutVertically(tween(160)) { -it / 3 } + fadeOut(tween(140)))
+        .using(SizeTransform(clip = false))
+
+private fun <S> AnimatedContentTransitionScope<S>.atOnce(): ContentTransform =
+    (EnterTransition.None togetherWith ExitTransition.None).using(null)
+
+/* The hero's artwork, from edge to edge of the window and up under the bar at the top. It stands behind the list, which
+   is cut off under that bar, and moves with it. */
+@Composable
+fun HomeHeroBackground(place: HomeHeroPlace, focused: FocusedItem) {
+    val layout = LocalWindowLayout.current
+    val density = LocalDensity.current
+    val barHeight = LocalFrame.current.barHeight
+    val target by focused.target.collectAsStateWithLifecycle()
+    val shown by focused.shown.collectAsStateWithLifecycle()
+    val above = with(density) { (barHeight + ScrollRoom).toPx() }
+    val underText = with(density) { ScrollRoom.toPx() }
+    HomeHeroArt(
+        targetUrl = target?.largeArt,
+        shownUrl = shown?.largeArt,
+        onLoaded = focused::ready,
+        onFailed = focused::failed,
+        height = { above + place.height },
+        textTop = { above + place.height - place.textHeight - underText },
+        scrolled = { if (place.gone) above + place.height else place.scrolled.toFloat() },
+        modifier = Modifier.fromTheWindowsCorner(layout.width, layout.homeHeroHeight, start = layout.edges.start, top = barHeight),
+        textEnd = if (layout.homeHeroLow) layout.edges.start / layout.width + LOW_TEXT_WIDTH else null,
+    )
+}
+
+private fun Modifier.fromTheWindowsCorner(width: Dp, height: Dp, start: Dp, top: Dp) = layout { measurable, _ ->
+    val placeable = measurable.measure(Constraints.fixed(width.roundToPx(), height.roundToPx()))
+    layout(0, 0) { placeable.place(-start.roundToPx(), -top.roundToPx()) }
+}
+
+/* The suggested item's artwork and colors are the hero's; while a track is there, the track's are. */
+@Composable
+fun SuggestedItemEffect(hero: HomeHero?, focused: FocusedItem) {
+    val item = (hero as? HomeHero.Suggestion)?.item ?: return
+    DisposableEffect(focused, item) {
+        val owner = Any()
+        focused.focused(item, owner)
+        onDispose { focused.unfocused(owner) }
+    }
+}

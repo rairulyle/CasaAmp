@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.RowItems
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.playback.HeroShelf
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.statistics.StatisticsRepository
@@ -29,6 +30,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class HomeShelf(val row: HomeRow, val items: Loadable<List<MediaItem>>, val hasMore: Boolean = false)
+
+/* Null while it is not known which shelves there are. */
+fun heroShelves(rows: Loadable<List<HomeShelf>>): List<HeroShelf>? = when (rows) {
+    Loadable.Loading -> null
+    Loadable.Failed -> emptyList()
+    is Loadable.Ready -> rows.value.map { HeroShelf(it.row.name, (it.items as? Loadable.Ready)?.value) }
+}
 
 private fun isShown(shelf: HomeShelf) = when (val items = shelf.items) {
     Loadable.Loading -> true

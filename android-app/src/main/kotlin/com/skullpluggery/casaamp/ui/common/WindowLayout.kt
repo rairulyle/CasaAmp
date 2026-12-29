@@ -45,6 +45,7 @@ private val coverFrom = 700.dp
 private val sideColumnHeight = 472.dp
 private val deckTextWidth = 340.dp
 private val oneButtonRowFrom = 382.dp
+private const val HOME_HERO_HEIGHT = 0.6f
 private const val PANEL_WIDTH = 0.4f
 private const val ART_HEIGHT_ABOVE = 0.45f
 private val artLeastHeight = 120.dp
@@ -113,9 +114,13 @@ data class WindowLayout(
     /* What the compact player at the bottom leaves free at its end: in a book it keeps to the first half. */
     val playerEnd = book?.let { (width - edges.end - it.start + CasaSpace.small).coerceAtLeast(0.dp) } ?: 0.dp
 
-    /* Where Home's shelves and Library's tabs begin; null where the hero would take the room they need, and where it would
+    /* Where a TV's Home shelves and Library's tabs begin; null where the hero would take the room they need, and where it would
        only repeat the compact player at the bottom. */
     val heroBottom: Dp? = (height * HERO_CONTENT_TOP).coerceAtMost(heroMaxBottom).takeUnless { short || sectionsBelow }
+
+    /* Home's own hero, on a device used by touch, runs from the window's top edge to here. */
+    val homeHeroHeight = height * HOME_HERO_HEIGHT
+    val homeHeroLow = short && !sectionsBelow
 
     /* Library's heart, letters, source and order stand under its tabs where the row does not hold both. */
     val chipsBelowTabs = width < roomyFrom && !short

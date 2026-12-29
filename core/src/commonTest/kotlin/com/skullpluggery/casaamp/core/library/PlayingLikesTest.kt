@@ -77,6 +77,17 @@ class PlayingLikesTest {
 
     private suspend fun TestScope.press(likes: PlayingLikes) = likes.toggle(likes.current.value!!).also { runCurrent() }
 
+    /* A queue holds what whoever filled it thought of a track then. */
+    @Test fun aQueueSaysNothingOfADislike() = runTest {
+        val track = item(MediaType.TRACK, "7")
+        val shown = listOf(false, null, true).map { favorite ->
+            now.value = playing(track.copy(favorite = favorite))
+            val item = playingLikes().current.value?.item!!
+            KnownLikes(canDislike = true).let { it.isDisliked(item) to it.isLiked(item) }
+        }
+        assertEquals(listOf(false to false, false to false, false to true), shown)
+    }
+
     @Test fun aTrackIsLikedItself() = runTest {
         val track = item(MediaType.TRACK, "7")
         now.value = playing(track)

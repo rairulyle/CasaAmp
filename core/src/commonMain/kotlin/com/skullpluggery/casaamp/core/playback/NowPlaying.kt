@@ -144,9 +144,11 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String, position: Dou
 private fun stationSongOf(media: PlayerMedia): StationSong? =
     if (media.artist.isNullOrBlank() || media.title.isNullOrBlank()) null else StationSong(media.artist, media.title)
 
-/* Only what tells whether an item listed somewhere is this one, and whether it is liked. */
+/* Only what tells whether an item listed somewhere is this one, and whether it is liked. From 2.11 the server keeps a queue's
+   items with what the user who queued them thought of them, so a dislike there may be someone else's: only the answer for
+   the user of this app tells of one. */
 internal val MediaItem.identity: MediaItem
-    get() = MediaItem(itemId = itemId, provider = provider, name = name, uri = uri, mediaType = mediaType, providerMappings = providerMappings, favorite = favorite)
+    get() = MediaItem(itemId = itemId, provider = provider, name = name, uri = uri, mediaType = mediaType, providerMappings = providerMappings, favorite = favorite.takeIf { it == true })
 
 internal fun playingStreamOf(source: PlaybackSource): PlayingStream? =
     source.transportQueue?.let { queue ->

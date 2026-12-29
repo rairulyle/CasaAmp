@@ -21,8 +21,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
 
 private const val MS_PER_SECOND = 1000L
 
@@ -89,7 +91,15 @@ class MaSessionPlayer(
     private var blankExpiry: Job? = null
 
     init {
-        mainScope.launch { combine(speaker.ownPlayingNow, localPlaying) { _, _ -> }.collect { invalidateState() } }
+        mainScope.launch {
+            combine(speaker.ownPlayingNow, localPlaying) { now, _ -> now }.collectLatest { now ->
+                invalidateState()
+                val wait = speaker.ownStartsIn(now)
+                if (wait == Duration.ZERO) return@collectLatest
+                delay(wait)
+                invalidateState()
+            }
+        }
     }
 
     override fun getState(): State {
@@ -99,7 +109,7 @@ class MaSessionPlayer(
         val builder = State.Builder()
             .setAvailableCommands(Player.Commands.Builder().addAll(*session.commands.toIntArray()).build())
             .setPlayWhenReady(session.playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)
-            .setPlaybackState(session.playbackState)
+            .setPlaybackState(if (speaker.ownStartsIn(now) > Duration.ZERO && session.playbackState == Player.STATE_READY) Player.STATE_BUFFERING else session.playbackState)
             .setSeekForwardIncrementMs(skipSeconds * MS_PER_SECOND)
             .setSeekBackIncrementMs(skipSeconds * MS_PER_SECOND)
         if (track == null) return builder.build()

@@ -880,12 +880,12 @@ class SelectedSpeakerTest {
         val speaker = speaker()
         val rain = speaker.playingNow.value
         advanceTimeBy(5_000)
-        event("queue_updated", "living", playing(3, 44_100).replace("\"elapsed_time\":40.0", "\"elapsed_time\":0.0").replace("1700000000.5", "1700000015.5"))
+        event("queue_updated", "living", playing(3, 44_100).replace("\"elapsed_time\":40.0", "\"elapsed_time\":0.5").replace("1700000000.5", "1700000015.5"))
         val next = speaker.playingNow.value
         assertEquals(listOf("Neon Rain", "Song 3"), listOf(rain, next).map { it?.track?.title })
-        assertEquals(listOf(55.0, 0.0), listOf(rain, next).map { speaker.position(it) })
+        assertEquals(listOf(55.0, 0.5), listOf(rain, next).map { speaker.position(it) })
         advanceTimeBy(2_000)
-        assertEquals(2.0, speaker.position(), 1e-6)
+        assertEquals(2.5, speaker.position(), 1e-6)
     }
 
     @Test fun positionFreezesWhileNotReady() = runTest {

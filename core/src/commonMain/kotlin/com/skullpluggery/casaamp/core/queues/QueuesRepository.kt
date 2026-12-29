@@ -194,11 +194,11 @@ class QueuesRepository(
                 val queueId = event.objectId ?: return true
                 val elapsed = (event.data as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull ?: return true
                 val stamp = clock.now()
-                if (_queues.value[queueId]?.let { isOfAnotherTrack(elapsed, it, stamp) } == true) return true
+                if (_queues.value[queueId]?.let { !it.startedBy(elapsed) || isOfAnotherTrack(elapsed, it, stamp) } == true) return true
                 begunAfter.remove(queueId)
                 _queues.update { queues ->
                     val queue = queues[queueId] ?: return@update queues
-                    queues + (queueId to queue.copy(elapsedTime = elapsed, elapsedTimeLastUpdated = stamp))
+                    queues + (queueId to queue.copy(elapsedTime = elapsed, elapsedTimeLastUpdated = stamp, startsBy = null))
                 }
             }
         }
@@ -216,7 +216,7 @@ class QueuesRepository(
         return justBegan && begunAfter.put(queue.queueId, itemId) != itemId
     }
 
-    private fun put(queue: PlayerQueue) = _queues.update { it + (queue.queueId to queue) }
+    private fun put(queue: PlayerQueue) = _queues.update { it + (queue.queueId to queue.heldUntilStarted(it[queue.queueId])) }
 
     private fun decodeQueue(data: JsonElement?): PlayerQueue? =
         runCatching { maJson.decodeFromJsonElement(PlayerQueue.serializer(), data as JsonObject) }.getOrNull()

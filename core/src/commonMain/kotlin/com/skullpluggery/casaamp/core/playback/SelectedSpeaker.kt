@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private const val DEVICE_CHOICE_KEY = "selected_player"
@@ -338,6 +339,9 @@ class SelectedSpeaker(
     fun position(of: PlayingNow? = playingNow.value): Double = positionOf(of, lastPosition).also { lastPosition = it }?.seconds ?: 0.0
 
     fun ownPosition(of: PlayingNow? = ownPlayingNow.value): Double = positionOf(of, lastOwnPosition).also { lastOwnPosition = it }?.seconds ?: 0.0
+
+    /** How long this device's track may still wait to start; zero once it plays. */
+    fun ownStartsIn(of: PlayingNow?): Duration = of?.progress?.startsBy?.let { it - clock.now() }?.coerceAtLeast(0.0)?.seconds ?: Duration.ZERO
 
     private fun positionOf(now: PlayingNow?, last: ShownPosition?): ShownPosition? = now?.let { positionOf(it.track.speakerId, it.progress, last) }
 

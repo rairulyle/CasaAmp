@@ -36,6 +36,7 @@ private val orderedTypes = listOf("album", "audiobook", "podcast", "podcast_epis
 
 /* From here on in a track, Previous starts it again. */
 private const val RESTART_SECONDS = 5
+private const val START_SECONDS = 1.0
 
 internal class Item(val queueItemId: String, val media: Playable, var addedByAutoplay: Boolean = false) {
     var speed = 1.0
@@ -92,6 +93,12 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
     var elapsed = 0.0
     var lastUpdated = 0.0
 
+    /* After next or previous: when the item announced at once is really started. */
+    var startsAt: Double? = null
+
+    /* When the next item began to sound, while the queue still names the last one. */
+    var overAt: Double? = null
+
     /* When a listener paused it, for the server to stop it a while after. */
     var pausedAt: Double? = null
 
@@ -124,6 +131,8 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
     /* An audiobook or episode goes on from where it was left. */
     fun begin(index: Int, position: Double = items.getOrNull(index)?.begins ?: 0.0) {
         ended = false
+        startsAt = null
+        overAt = null
         currentIndex = index
         elapsed = position
         current?.crossfades = crossfade
@@ -357,8 +366,11 @@ class DevWorld(
         )
     }
 
-    fun tick() = synchronized(lock) {
+    /* The real server hears from the speaker that a track began and passes its position on at once, but looks at what plays
+       only `naming` seconds later: until then the position stands by the track before. */
+    fun tick(naming: Double = 0.0) = synchronized(lock) {
         val at = now()
+        queues.values.filter { queue -> queue.startsAt?.let { it <= at } == true }.forEach { startAt(it, it.currentIndex!!) }
         speakers.values.filter { it.sleeps }.forEach { player ->
             val queue = queues.getValue(player.playerId)
             val ended = queue.state == State.PLAYING && queue.position(at) >= (queue.current?.media?.duration ?: Int.MAX_VALUE)
@@ -367,8 +379,18 @@ class DevWorld(
                 stop(queues.getValue(player.activeSource))
             }
         }
-        queues.values.filter { it.state == State.PLAYING }.forEach { queue -> advanceFinished(queue, at) }
+        queues.values.filter { it.state == State.PLAYING }.forEach { queue -> if (named(queue, at, naming)) advanceFinished(queue, at) }
         queues.values.filter { it.state == State.PAUSED && (it.pausedAt ?: at) + PAUSE_SECONDS <= at }.forEach(::stop)
+    }
+
+    private fun named(queue: Queue, at: Double, naming: Double): Boolean {
+        val duration = queue.current?.media?.duration ?: return true
+        if (naming == 0.0 || queue.position(at) < duration || queue.repeat != "one" && queue.currentIndex == queue.items.lastIndex) return true
+        if (queue.overAt == null) {
+            queue.overAt = at
+            event("queue_time_updated", queue.queueId, JsonPrimitive(queue.position(at) - duration))
+        }
+        return at >= queue.overAt!! + naming
     }
 
     private fun advanceFinished(queue: Queue, at: Double) {
@@ -435,6 +457,7 @@ class DevWorld(
     private fun stop(queue: Queue) {
         if (queue.state == State.IDLE) return
         settled(queue)
+        queue.startsAt = null
         queue.state = State.IDLE
         queueUpdated(queue)
         playersOf(queue).forEach(::playerUpdated)
@@ -463,15 +486,15 @@ class DevWorld(
         val queue = active(queueId)
         val index = queue.currentIndex ?: return@synchronized
         when {
-            index + 1 < queue.items.size -> startAt(queue, index + 1)
-            queue.repeat == "all" -> startAt(queue, 0)
+            index + 1 < queue.items.size -> announce(queue, index + 1)
+            queue.repeat == "all" -> announce(queue, 0)
         }
     }
 
     fun queuePrevious(queueId: String) = synchronized(lock) {
         val queue = active(queueId)
         val index = queue.currentIndex ?: return@synchronized
-        startAt(queue, if (queue.position(now()) < RESTART_SECONDS) (index - 1).coerceAtLeast(0) else index)
+        announce(queue, if (queue.position(now()) < RESTART_SECONDS) (index - 1).coerceAtLeast(0) else index)
     }
 
     fun queuePlayIndex(queueId: String, index: JsonPrimitive, seekPosition: Int?) = synchronized(lock) {
@@ -869,8 +892,21 @@ class DevWorld(
 
     private fun pause(queue: Queue) {
         settled(queue)
+        queue.startsAt = null
         queue.state = State.PAUSED
         queue.pausedAt = queue.lastUpdated
+        queueUpdated(queue)
+        playersOf(queue).forEach(::playerUpdated)
+    }
+
+    /* As the real server on next and previous: the item is named at once, at its start and in the state the queue was in, and
+       started a second later, when no other press followed. */
+    private fun announce(queue: Queue, index: Int) {
+        release(queue)
+        left(queue)
+        queue.begin(index)
+        queue.lastUpdated = now()
+        queue.startsAt = queue.lastUpdated + START_SECONDS
         queueUpdated(queue)
         playersOf(queue).forEach(::playerUpdated)
     }
@@ -891,21 +927,20 @@ class DevWorld(
     private fun seekTo(queue: Queue, position: Int) {
         val duration = queue.current?.media?.duration ?: throw DevError(12, "Queue has no item to seek in")
         if (position > duration) throw DevError(12, "Position $position exceeds the item duration $duration")
-        val wasPlaying = queue.state == State.PLAYING
+        queue.startsAt = null
         queue.elapsed = position.coerceAtLeast(0).toDouble()
         queue.lastUpdated = now()
         queue.state = State.PLAYING
-        if (!wasPlaying) {
-            queueUpdated(queue)
-            playersOf(queue).forEach(::playerUpdated)
-        }
+        queueUpdated(queue)
         queueTimeUpdated(queue)
+        playersOf(queue).forEach(::playerUpdated)
     }
 
     private fun clear(queue: Queue) {
         left(queue)
         queue.items.clear()
         queue.sources.clear()
+        queue.startsAt = null
         queue.currentIndex = null
         queue.ended = false
         queue.state = State.IDLE

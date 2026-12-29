@@ -144,6 +144,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -655,8 +656,7 @@ class DevServerTest {
         val moved = queues.queues.awaitFirst { it[DevWorld.KITCHEN]?.itemCount == 14 && it[DevWorld.LIVING_ROOM]?.itemCount == 0 }
         assertEquals(PlaybackState.PLAYING, moved.getValue(DevWorld.KITCHEN).state)
         assertEquals(PlaybackState.IDLE, moved.getValue(DevWorld.LIVING_ROOM).state)
-        val nowPlaying = speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.KITCHEN }!!
-        assertTrue(nowPlaying.isPlaying)
+        speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.KITCHEN && it.isPlaying }
         assertEquals(14, queueItems(DevWorld.KITCHEN).size)
     }
 
@@ -840,6 +840,50 @@ class DevServerTest {
             ),
         )
         assertEquals(all.drop(10).take(4), page)
+    }
+
+    private fun told(events: List<JsonObject>) = events.filter { it.getValue("event").jsonPrimitive.content.startsWith("queue_") }.map { event ->
+        when (val data = event.getValue("data")) {
+            is JsonObject -> maJson.decodeFromJsonElement(PlayerQueue.serializer(), data).run { "${currentItem!!.title} ${elapsedTime.toInt()}" }
+            else -> "at ${data.jsonPrimitive.double.toInt()}"
+        }
+    }
+
+    /* player_queues/controller.py `next`: the item is named at once at its start, and only a second later it is started. */
+    @Test
+    fun nextNamesTheTrackAtItsStartAndStartsItASecondLater() {
+        var now = 1_000.0
+        val events = mutableListOf<JsonObject>()
+        val world = DevWorld(now = { now }, emit = { synchronized(events) { events += it } })
+        world.queueNext(DevWorld.LIVING_ROOM)
+        assertEquals(listOf("Distant Thimble 0"), told(events))
+        events.clear()
+        now += 0.6
+        world.queueNext(DevWorld.LIVING_ROOM)
+        now += 0.6
+        world.tick()
+        assertEquals(listOf("Distant Garden (Reprise) 0"), told(events), "another press puts the start off")
+        events.clear()
+        now += 0.5
+        world.tick()
+        assertEquals(listOf("Distant Garden (Reprise) 0", "at 0"), told(events))
+    }
+
+    /* `on_player_position_jumped` tells the time at once, `on_player_update` the item half a second later. */
+    @Test
+    fun atTheEndOfATrackTheNextOnesTimeComesBeforeItsName() {
+        var now = 1_000.0
+        val events = mutableListOf<JsonObject>()
+        val world = DevWorld(now = { now }, emit = { synchronized(events) { events += it } })
+        val start = queueOf(world, DevWorld.LIVING_ROOM)
+        now += start.currentItem!!.duration!! - start.elapsedTime + 0.1
+        world.tick(naming = 0.5)
+        assertEquals(listOf("at 0"), told(events))
+        assertEquals(start.currentIndex, queueOf(world, DevWorld.LIVING_ROOM).currentIndex)
+        now += 0.5
+        world.tick(naming = 0.5)
+        assertEquals("Distant Thimble 0", told(events)[1])
+        assertEquals(0.6, queueOf(world, DevWorld.LIVING_ROOM).positionAt(now), 0.001)
     }
 
     @Test
@@ -1035,6 +1079,7 @@ class DevServerTest {
         signIn()
         val audio = PlayingAudio(speaker.playingNow, flowOf(false), flowOf(null), ProvidersRepository(client, session, scope).names, players.players, scope)
         val seen = MutableStateFlow(emptySet<Pair<String, Int?>>())
+        selectSpeaker(DevWorld.LIVING_ROOM)
         speaker.playMedia(listOf("library://track/5", "library://track/6"), PlayOption.REPLACE)
         audio.track.awaitFirst { it?.track?.title == "Distant Thimble" }
         val watching = scope.launch(Dispatchers.Unconfined) { audio.track.collect { now -> now?.let { seen.value += it.track.title to it.quality?.format?.sampleRate } } }

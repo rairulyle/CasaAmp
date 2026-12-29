@@ -75,7 +75,8 @@ data class Edges(val start: Dp = 0.dp, val top: Dp = 0.dp, val end: Dp = 0.dp, v
 data class Hinge(val upright: Boolean, val start: Dp, val end: Dp)
 
 /* Every size and arrangement that follows from the window, in one place. On a TV's 960 by 540 dp each value is the one
-   the screens were designed with. `insets` are the system's bars and the display's cutout; on a TV there are none. */
+   the screens were designed with. `insets` are the system's bars and the display's cutout; on a TV there are none.
+   `lyricsCard` is the part of the insets' bottom that now playing's lyrics take: it comes and goes with the track. */
 @Immutable
 data class WindowLayout(
     val width: Dp,
@@ -84,6 +85,7 @@ data class WindowLayout(
     val insets: Edges = Edges(),
     val fontScale: Float = 1f,
     val hinge: Hinge? = null,
+    val lyricsCard: Dp = 0.dp,
 ) {
     val book = hinge?.takeIf { it.upright }
     val laptop = hinge?.takeUnless { it.upright }

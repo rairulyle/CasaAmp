@@ -52,7 +52,7 @@ object CasaFocus {
         return ClickableSurfaceDefaults.border(
             border = resting,
             focusedBorder = ring,
-            pressedBorder = ring,
+            pressedBorder = pressedBorder(byTouch(), resting, ring),
             disabledBorder = Border.None,
             focusedDisabledBorder = ring,
         )
@@ -68,12 +68,14 @@ object CasaFocus {
     /* For what stands so near an edge that clips it that growing would cut its ring. */
     val still: ClickableSurfaceScale = scaleOf(1f)
 
-    val avatarScale: ClickableSurfaceScale = scaleOf(FOCUSED_SCALE_AVATAR)
+    /* A picture hides the fill that shows a press elsewhere, so under a finger it goes in a little instead. */
+    @Composable
+    fun pictureScale(focused: Float = FOCUSED_SCALE): ClickableSurfaceScale = scaleOf(focused, pressed = picturePressedScale(byTouch()))
 
-    private fun scaleOf(focused: Float) = ClickableSurfaceDefaults.scale(
+    private fun scaleOf(focused: Float, pressed: Float = 1f) = ClickableSurfaceDefaults.scale(
         scale = 1f,
         focusedScale = focused,
-        pressedScale = 1f,
+        pressedScale = pressed,
         disabledScale = 1f,
         focusedDisabledScale = focused,
     )
@@ -111,6 +113,13 @@ object CasaFocus {
         )
     }
 }
+
+/* The ring says where a remote or a keyboard is; a finger needs no telling. */
+internal fun pressedBorder(touch: Boolean, resting: Border, ring: Border): Border = if (touch) resting else ring
+
+internal fun picturePressedScale(touch: Boolean): Float = if (touch) PICTURE_PRESSED_SCALE else 1f
+
+private const val PICTURE_PRESSED_SCALE = 0.96f
 
 fun Modifier.focusRing(shape: Shape, focusedScale: Float = CasaFocus.FOCUSED_SCALE): Modifier = composed {
     var focused by remember { mutableStateOf(false) }

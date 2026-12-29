@@ -80,6 +80,9 @@ internal const val HERO_MAX_SCALE = 1.2f
 private const val PLACEHOLDER_ICON_FRACTION = 0.3f
 private const val FADE_STOPS = 16
 
+/* On a touch screen, where the cover starts to melt, as a fraction of its own length toward the text. */
+internal const val MELT_FROM = 0.6f
+
 /* A cover brighter than this on average is dimmed to it: a plain white one would light up the room. */
 private const val BRIGHTEST_MEAN = 0.82f
 
@@ -93,8 +96,9 @@ const val HERO_HEIGHT = 0.62f
 const val HERO_CONTENT_TOP = 0.5f
 
 /* How a cover melts into the background: beside the lyrics it fades toward the right, centred toward both
-   sides; each also fades toward the bottom. */
-internal enum class FadeShape { SIDE, CENTRED }
+   sides; each also fades toward the bottom. On a touch screen it fades only toward the text, which stands below or
+   beside it. */
+internal enum class FadeShape { SIDE, CENTRED, BELOW, BESIDE }
 
 /* The artwork with no edges: it fades out toward the right (both sides when `centred`) and the bottom into
    the background. The fade is baked into the image once per track, off the main thread, so a frame draws
@@ -162,7 +166,7 @@ private suspend fun loadHero(context: Context, url: String, fade: HeroFade): Ima
     load(context, url, IntSize(fade.boxWidth, fade.boxHeight), fade)?.image?.toBitmap()?.asImageBitmap()
 
 /* Decoded no larger than it takes to fill `box`. */
-private suspend fun load(context: Context, url: String, box: IntSize, baking: Transformation?): SuccessResult? = orNoArtwork {
+internal suspend fun load(context: Context, url: String, box: IntSize, baking: Transformation?): SuccessResult? = orNoArtwork {
     val request = ImageRequest.Builder(context)
         .data(url)
         .size(box.width, box.height)
@@ -294,7 +298,7 @@ internal data class CoverFade(val shape: FadeShape) : Transformation() {
         val aspect = size.width.pxOrElse { input.width }.toFloat() / size.height.pxOrElse { input.height }
         val (width, height) = coverCrop(input.width, input.height, aspect)
         val argb = IntArray(width * height)
-        input.getPixels(argb, 0, width, (input.width - width) / 2, (input.height - height) / 2, width, height)
+        input.getPixels(argb, 0, width, (input.width - width) / 2, ((input.height - height) * cropFromTop(shape)).roundToInt(), width, height)
         val faded = fadeCover(calmed(Pixels(argb, width, height)), shape)
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { setPixels(faded.argb, 0, width, 0, 0, width, height) }
     }
@@ -303,10 +307,13 @@ internal data class CoverFade(val shape: FadeShape) : Transformation() {
 internal fun coverCrop(width: Int, height: Int, boxAspect: Float): Pair<Int, Int> =
     min(width, (height * boxAspect).roundToInt()).coerceAtLeast(1) to min(height, (width / boxAspect).roundToInt()).coerceAtLeast(1)
 
+/* The share cut from the top of an image taller than its box: a cover that melts away at the bottom keeps its head. */
+internal fun cropFromTop(shape: FadeShape): Float = if (shape == FadeShape.BELOW) HERO_CROP_FROM_TOP else 0.5f
+
 /* The cover's own alpha times the fade at each pixel's centre. */
 internal fun fadeCover(image: Pixels, shape: FadeShape): Pixels {
     val across = acrossStops(shape).let { stops -> FloatArray(image.width) { alphaAt(stops, (it + 0.5f) / image.width) } }
-    val down = downStops.let { stops -> FloatArray(image.height) { alphaAt(stops, (it + 0.5f) / image.height) } }
+    val down = downStops(shape).let { stops -> FloatArray(image.height) { alphaAt(stops, (it + 0.5f) / image.height) } }
     return Pixels(
         IntArray(image.argb.size) { i ->
             val argb = image.argb[i]
@@ -344,7 +351,7 @@ internal fun calmed(image: Pixels): Pixels {
 }
 
 /* How much of the cover shows at `x`, `y` (fractions of its box), as the gradients interpolate their stops. */
-internal fun coverFadeAlpha(x: Float, y: Float, shape: FadeShape): Float = alphaAt(acrossStops(shape), x) * alphaAt(downStops, y)
+internal fun coverFadeAlpha(x: Float, y: Float, shape: FadeShape): Float = alphaAt(acrossStops(shape), x) * alphaAt(downStops(shape), y)
 
 /* From 0 to 1 without a corner at either end: where a fade's slope changes at once, the eye sees a line. */
 internal fun eased(t: Float): Float = t * t * t * (t * (t * 6 - 15) + 10)
@@ -358,9 +365,19 @@ internal fun easedStops(solid: Float, gone: Float): List<Pair<Float, Float>> = L
 private fun acrossStops(shape: FadeShape) = when (shape) {
     FadeShape.SIDE -> easedStops(SOLID_TO_RIGHT, GONE_TO_RIGHT)
     FadeShape.CENTRED -> easedStops(SOLID_FROM_LEFT_CENTRED, GONE_TO_LEFT).reversed() + easedStops(SOLID_TO_RIGHT_CENTRED, GONE_TO_RIGHT)
+    FadeShape.BELOW -> unfaded
+    FadeShape.BESIDE -> meltStops
 }
 
-private val downStops = easedStops(SOLID_TO_BOTTOM, GONE_TO_BOTTOM)
+private fun downStops(shape: FadeShape) = when (shape) {
+    FadeShape.SIDE, FadeShape.CENTRED -> bottomStops
+    FadeShape.BELOW -> meltStops
+    FadeShape.BESIDE -> unfaded
+}
+
+private val bottomStops = easedStops(SOLID_TO_BOTTOM, GONE_TO_BOTTOM)
+private val meltStops = easedStops(MELT_FROM, 1f)
+private val unfaded = listOf(0f to 1f, 1f to 1f)
 
 private val heroAcrossStops = easedStops(HERO_SOLID_FROM_LEFT, HERO_GONE_TO_LEFT).reversed()
 private val heroDownStops = easedStops(HERO_SOLID_TO, HERO_CONTENT_TOP)
@@ -383,11 +400,11 @@ private fun fadeShader(stops: List<Pair<Float, Float>>, color: Color, from: Offs
 
 /* With no artwork: the fill and a note, drawn through the same fade as a cover in one shader each. */
 @Composable
-private fun FadedPlaceholder(shape: FadeShape) {
+internal fun FadedPlaceholder(shape: FadeShape) {
     val colors = CasaTheme.colors
     Box(
         modifier = Modifier.fillMaxSize().drawWithCache {
-            val down = fadeShader(downStops, Color.Black, Offset.Zero, Offset(0f, size.height))
+            val down = fadeShader(downStops(shape), Color.Black, Offset.Zero, Offset(0f, size.height))
             val brush = { color: Color ->
                 ShaderBrush(ComposeShader(fadeShader(acrossStops(shape), color, Offset.Zero, Offset(size.width, 0f)), down, PorterDuff.Mode.DST_IN))
             }

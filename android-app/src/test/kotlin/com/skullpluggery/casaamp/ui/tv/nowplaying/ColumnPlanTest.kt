@@ -1,29 +1,18 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
-import android.annotation.SuppressLint
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.fontscaling.FontScaleConverterFactory
 import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.Hinge
+import com.skullpluggery.casaamp.ui.common.SystemText
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-
-/* Text as Android enlarges it: small sizes by the whole scale, large ones by less. */
-@SuppressLint("RestrictedApi")
-private class SystemText(override val fontScale: Float) : Density {
-    override val density = 1f
-    private val converter = FontScaleConverterFactory.forScale(fontScale)
-    override fun TextUnit.toDp(): Dp = (converter?.convertSpToDp(value) ?: (value * fontScale)).dp
-}
 
 class ColumnPlanTest {
     private val music = listOf(PlayerAction.PREVIOUS, PlayerAction.PLAY_PAUSE, PlayerAction.NEXT)

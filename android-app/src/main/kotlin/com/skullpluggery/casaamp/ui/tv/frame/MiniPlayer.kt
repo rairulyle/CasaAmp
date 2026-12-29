@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -48,13 +49,16 @@ import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.QualityBadgeHeight
 import com.skullpluggery.casaamp.theme.QualityIcon
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MarqueeText
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.TouchTarget
+import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.rememberMarqueeGroup
@@ -65,6 +69,8 @@ import com.skullpluggery.casaamp.ui.common.tierLabel
 /* What the emulator frame route (scripts/tv-frames.sh) looks for before it presses OK. */
 const val MINI_PLAYER_TAG = "mini-player"
 val BarItemHeight = 56.dp
+private val barItemMostHeight = 72.dp
+private val lineMargin = CasaSpace.small / 2
 internal val MiniPlayerWidth = 228.dp
 internal val MiniPlayerMostWidth = 360.dp
 private val artSize = 40.dp
@@ -79,16 +85,31 @@ internal val MessageTone.color: Color
         MessageTone.Info -> CasaTheme.colors.textSecondary
     }
 
+internal data class MiniPlayerFit(val height: Dp, val details: Boolean)
+
+/* With a large font the compact player grows until it holds both its lines, and where that would be too much of a small
+   window, the second one goes. Neither is ever cut. */
+internal fun miniPlayerFit(layout: WindowLayout): MiniPlayerFit {
+    val title = layout.lineOf(CasaType.body) + lineMargin * 2
+    val both = title + maxOf(layout.lineOf(CasaType.caption), QualityBadgeHeight)
+    return when {
+        layout.television -> MiniPlayerFit(BarItemHeight, details = true)
+        both <= barItemMostHeight -> MiniPlayerFit(maxOf(both, BarItemHeight), details = true)
+        else -> MiniPlayerFit(maxOf(title, BarItemHeight), details = false)
+    }
+}
+
 /* The bar's compact player: what plays and whether it plays. Names too long for it scroll once for each track and
    again when it takes focus, then rest. OK opens now playing; the glyph only shows the state. On a browse screen the
    remote's play/pause key pauses and resumes, as everywhere in the app; by touch the glyph does. */
 @Composable
 fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpen: () -> Unit, onPlayPause: () -> Unit, modifier: Modifier = Modifier) {
     val touch = showsPointerControls()
+    val fit = miniPlayerFit(LocalWindowLayout.current)
     var timesFocused by remember { mutableIntStateOf(0) }
     CasaSurface(
         onClick = onOpen,
-        modifier = modifier.onFocusChanged { if (it.isFocused) timesFocused++ }.height(BarItemHeight).testTag(MINI_PLAYER_TAG),
+        modifier = modifier.onFocusChanged { if (it.isFocused) timesFocused++ }.height(fit.height).testTag(MINI_PLAYER_TAG),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.overArt(),
         border = CasaFocus.border(CasaTheme.shapes.card, resting = CasaFocus.edge(CasaTheme.shapes.card)),
@@ -96,14 +117,14 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpe
     ) {
         val marquee = rememberMarqueeGroup(round = Triple(track.title, track.subtitle, timesFocused))
         Row(
-            modifier = Modifier.height(BarItemHeight).padding(horizontal = (BarItemHeight - artSize) / 2),
+            modifier = Modifier.height(fit.height).padding(horizontal = (BarItemHeight - artSize) / 2),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize), shape = CasaTheme.shapes.thumb)
             Column(modifier = Modifier.weight(1f)) {
                 MarqueeText(text = track.title, style = CasaType.body, group = marquee)
-                Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+                if (fit.details) Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
                     tier?.let { QualityIcon(tier = it, label = stringResource(tierLabel(it))) }
                     val line = if (silentHere) stringResource(R.string.speaker_silent_here) else track.subtitle
                     if (line.isNotEmpty()) {

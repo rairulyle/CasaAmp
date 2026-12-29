@@ -74,12 +74,11 @@ private const val FAINTEST_SET_ASIDE = 0.02f
 
 internal val LocalBackdrop = staticCompositionLocalOf { BackdropState() }
 
-/* At most two values are alive: the one fading in and the one under it, and with `fadeOut` those that changes
-   mid-fade set aside, each fading out from where it was. A change during a fade keeps whichever of the two
-   shows more. `begin` puts the next value on top at once, still invisible, so a caller can
-   time it with other changes of the same frame; `run` then fades it in. An opaque value stays whole under the
-   one fading in; with `fadeOut` (values with transparent parts, of different shapes) it fades out meanwhile, or
-   wherever the next one does not cover it, it would stay whole and then vanish in one frame. */
+/* The value fading in, the one under it, and those that changes mid-fade set aside. `begin` puts the next value on top at
+   once, still invisible, so a caller can time it with other changes of the same frame; `run` then fades it in. An opaque
+   value stays under the one fading in as it showed when that began; with `fadeOut` (values with transparent parts, of
+   different shapes) it fades out meanwhile, or wherever the next one does not cover it, it would stay whole and then
+   vanish in one frame. */
 @Stable
 internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
     var below by mutableStateOf<T?>(null)
@@ -102,7 +101,11 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
             setAside = emptyList()
             return false
         }
-        if (fade >= 0.5f) {
+        if (!fadeOut) {
+            setAside = if (aboveStrength() >= 1f) emptyList() else stacked(setAside + listOfNotNull(below?.let { it to belowStrength }))
+            belowStrength = aboveStrength()
+            below = above
+        } else if (fade >= 0.5f) {
             putAside(below, belowAlpha())
             belowStrength = aboveStrength()
             below = above
@@ -115,35 +118,49 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
         return true
     }
 
+    /* Cut short it leaves the fade where it is, for the next run to go on from: the value on top is the wanted one, however
+       little of it shows yet. */
     suspend fun run(next: T) {
         if (fade >= 1f) return
-        try {
-            animate(fade, 1f, animationSpec = tween(CROSSFADE_MILLIS)) { value, _ -> if (above === next) fade = value }
-        } finally {
-            /* Also when cut short (the caller's effect was cancelled): one value at full strength, the one that
-               showed more, unless a later value has already taken over. */
-            if (above === next) {
-                below?.takeIf { fade < 0.5f }?.let { above = it }
-                below = null
-                fade = 1f
-                belowStrength = 1f
-                setAside = emptyList()
-            }
-        }
+        animate(fade, 1f, animationSpec = tween(CROSSFADE_MILLIS)) { value, _ -> if (above === next) fade = value }
+        if (above === next) settle()
+    }
+
+    private fun settle() {
+        below = null
+        fade = 1f
+        belowStrength = 1f
+        setAside = emptyList()
+    }
+
+    /* Past the cap the lowest takes over the strength of the one let go over it, or what is behind them all would show more. */
+    private fun stacked(values: List<Pair<T, Float>>): List<Pair<T, Float>> {
+        if (values.size <= MAX_SET_ASIDE) return values
+        val (lowest, next) = values
+        return listOf(lowest.first to 1 - (1 - lowest.second) * (1 - next.second)) + values.drop(2)
     }
 
     /* Each value set aside before goes on from the strength it shows now. One too faint to see is let go; past
        the cap (changes faster than a fade, which the callers do not make) the faintest is. */
     private fun putAside(value: T?, strength: Float) {
-        if (!fadeOut) return
         val carried = setAside.map { (old, oldStrength) -> old to oldStrength * (1 - fade) }
         val kept = (carried + listOfNotNull(value?.let { it to strength })).filter { it.second >= FAINTEST_SET_ASIDE }
         val faintest = kept.sortedBy { it.second }.take((kept.size - MAX_SET_ASIDE).coerceAtLeast(0))
         setAside = kept - faintest.toSet()
     }
 
+    /* Begins and runs in one. Cut short, it leaves the one of the two that showed more, whole, for the caller's next `show`
+       to start from. */
     suspend fun show(next: T, crossfade: Boolean) {
-        if (begin(next, crossfade)) run(next)
+        if (!begin(next, crossfade)) return
+        try {
+            run(next)
+        } finally {
+            if (above === next) {
+                below?.takeIf { fade < 0.5f }?.let { above = it }
+                settle()
+            }
+        }
     }
 
     fun clear() {
@@ -156,15 +173,23 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
 
     /* With `fadeOut` the value under fades from the strength it had when the next one began, so a change mid-fade
        does not make it jump back to full. */
-    private fun belowAlpha() = if (fadeOut) belowStrength * (1 - fade) else 1f
+    private fun belowAlpha() = if (fadeOut) belowStrength * (1 - fade) else belowStrength
 
     private fun aboveStrength() = if (below != null || fade < 1f) fade else 1f
 
     inline fun forEachShown(draw: (T, Float) -> Unit) {
-        setAside.forEach { (value, strength) -> draw(value, strength * (1 - fade)) }
+        setAside.forEach { (value, strength) -> draw(value, if (fadeOut) strength * (1 - fade) else strength) }
         below?.let { draw(it, belowAlpha()) }
         above?.let { draw(it, aboveStrength()) }
     }
+}
+
+/* Fades in whatever `begin` puts on top. The value is read here and not in the effect, which can start late enough to find
+   the one after it: it would then run that one, and be cancelled for it. */
+@Composable
+internal fun <T : Any> RunCrossfade(images: Crossfade<T>) {
+    val above = images.above
+    LaunchedEffect(images, above) { above?.let { images.run(it) } }
 }
 
 internal fun tonalTones(colors: CasaColors) = TonalTones(top = colors.tonalTop, bottom = colors.background)

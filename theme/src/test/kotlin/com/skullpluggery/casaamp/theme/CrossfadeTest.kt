@@ -89,6 +89,29 @@ class CrossfadeTest {
         assertEquals(1f, early.fade)
     }
 
+    /* The caller's effect is started anew whenever the value on top changes, so a cancelled one is not the end of the fade. */
+    @Test
+    fun aRunCutShortNeverBringsThePreviousValueBack() = runTest {
+        listOf(false, true).forEach { fadeOut ->
+            val fade = Crossfade<String>(fadeOut)
+            fade.begin("old", crossfade = false)
+            fade.begin("new", crossfade = true)
+            val first = launch(frames()) { fade.run("new") }
+            advanceTimeBy(100)
+            first.cancel()
+            runCurrent()
+            val reached = fade.fade
+            assertEquals("new", fade.above)
+            assertEquals("old", fade.below)
+            assertTrue(reached in 0.01f..0.49f, "$reached")
+            launch(frames()) { fade.run("new") }
+            advanceTimeBy(32)
+            assertTrue(fade.fade >= reached, "the fade started over: ${fade.fade} after $reached")
+            advanceTimeBy(1_000)
+            assertEquals(listOf("new" to 1f), fade.shown())
+        }
+    }
+
     @Test
     fun theCrossfadeThatTookOverIsNotCutByTheOneItReplaced() = runTest {
         val fade = Crossfade<String>()
@@ -218,6 +241,32 @@ class CrossfadeTest {
         fadeTo(fade, 0.5f)
         assertEquals("a" to 1f, fade.shown().first())
         advanceTimeBy(1_000)
+    }
+
+    /* What shows through opaque values drawn over one another, "light" being the strength of those that are not the dark behind. */
+    private fun Crossfade<String>.light() = shown().fold(0f) { light, (_, strength) -> light * (1 - strength) + strength }
+
+    @Test
+    fun opaqueValuesChangedMidFadeNeverLetTheDarkBehindThemThrough() = runTest {
+        listOf(true, false).forEach { fromNothing ->
+            val fade = Crossfade<String>()
+            fade.begin("v0", crossfade = true, fromNothing = fromNothing)
+            var light = fade.light()
+            var running = launch(frames()) { fade.run("v0") }
+            listOf("v1", "v2", "v3", "v4", "v5", "v6").forEach { next ->
+                repeat(12) {
+                    advanceTimeBy(16)
+                    assertTrue(fade.light() >= light - 1e-4f, "darker before $next: ${fade.light()} after $light")
+                    light = fade.light()
+                }
+                fade.begin(next, crossfade = true)
+                assertEquals(light, fade.light(), 1e-4f)
+                running.cancel()
+                running = launch(frames()) { fade.run(next) }
+            }
+            advanceTimeBy(1_000)
+            assertEquals(listOf("v6" to 1f), fade.shown())
+        }
     }
 
     @Test

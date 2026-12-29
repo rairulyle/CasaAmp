@@ -65,6 +65,15 @@ class LyricsStageTest {
     }
 
     @Test
+    fun wordsBesideTheCoverStartUnderTheHandle() {
+        val sideways = WindowLayout(914.dp, 411.dp, television = false, insets = Edges(top = 24.dp))
+        listOf(sideways, sideways.copy(width = 841.dp, height = 701.dp), sideways.copy(insets = Edges())).forEach {
+            assertTrue(wordsTop(it) >= it.insets.top + 28.dp)
+            assertTrue(wordsTop(it) >= it.textEdges.top)
+        }
+    }
+
+    @Test
     fun onlyTheCurrentLineIsBrightAndSharp() {
         val current = pageLineLook(index = 4, current = 4, nearAlpha = 0.55f, reading = false)
         assertEquals(1f, current.alpha)

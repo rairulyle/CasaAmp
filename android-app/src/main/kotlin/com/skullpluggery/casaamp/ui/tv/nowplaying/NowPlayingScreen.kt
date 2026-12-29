@@ -205,6 +205,7 @@ fun NowPlayingScreen(
     onOpenAudioPath: (returnFocus: List<FocusRequester>) -> Unit,
     onBack: () -> Unit,
     controls: ControlsVisibility = rememberControlsVisibility(),
+    onHold: (() -> Unit)? = null,
 ) {
     val track = state?.takeIf { it.hasTrack }
     val screenFocus = remember { FocusRequester() }
@@ -268,6 +269,7 @@ fun NowPlayingScreen(
             .pulledDown(onBack)
             .onTouched { if (controls.visible) controls.poke() }
             .pointerInput(controls, lyricsShow, lyricsApart) { detectTapGestures { if (controls.visible && lyricsShow && !lyricsApart) controls.hide() else controls.poke() } }
+            .then(if (onHold == null) Modifier else Modifier.heldStill(onHold))
             .onPreviewKeyEvent { event ->
                 when {
                     event.key == Key.Back -> false
@@ -697,7 +699,7 @@ private fun TrackView.Playback(aboveBar: FocusRequester?) {
             onSeek = actions.seek,
             scrub = scrub,
             down = playPauseFocus,
-            modifier = Modifier.focusRequester(barFocus).focusProperties { aboveBar?.let { up = it } },
+            modifier = Modifier.neverHeld().focusRequester(barFocus).focusProperties { aboveBar?.let { up = it } },
         )
         Spacer(modifier = Modifier.height(CasaSpace.small))
     } else {

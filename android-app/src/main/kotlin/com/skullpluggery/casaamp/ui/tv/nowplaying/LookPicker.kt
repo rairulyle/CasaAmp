@@ -1,0 +1,298 @@
+/*
+ * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
+ * 7fdce1d79c68f3be92aa0673cb66480d93a27218, files
+ * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/studio/PlayerSelector.kt (studioSheetLayer, which turns the player
+ * into a card, and the cards beside it with their corner, gap and hairline) and
+ * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/studio/StudioHaptics.kt (holdAnywhere, the hold on what nothing
+ * else takes), licensed under the GNU General Public License, version 3. Changed for CasaAmp: the cards hold CasaAmp's
+ * own now playing, one pill names the look and chooses it, and a line of text tells of the hold once.
+ */
+package com.skullpluggery.casaamp.ui.tv.nowplaying
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.Effects
+import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.WindowLayout
+import com.skullpluggery.casaamp.ui.common.byTouch
+import com.skullpluggery.casaamp.ui.tv.settings.words
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+
+private val cardCorner = 34.dp
+private val cardGap = 18.dp
+private val shortBelow = 480.dp
+private const val DIMMED_AROUND_CARDS = 0.5f
+
+private val hintAfter = 1.seconds
+private val hintFor = 5.seconds
+
+internal class LookCard(val look: NowPlayingLook, @StringRes val title: Int)
+
+internal val lookCards = NowPlayingLook.entries.map { LookCard(it, it.words.name) }
+
+/* How the picker asks for the player: as itself, or `still` as the preview on a card. `picking` while cards can be chosen.
+   `onHold` opens the picker; null where it cannot. */
+class PlayerShown(val look: NowPlayingLook, val still: Boolean, val picking: Boolean, val onHold: (() -> Unit)?)
+
+/* Around now playing: holding the player turns it into a card among the other looks' cards, and the one chosen grows back
+   into the player. The live player keeps its place in the composition throughout. */
+@Composable
+fun LookPicker(
+    look: NowPlayingLook,
+    hasTrack: Boolean,
+    panelOpen: Boolean,
+    hintDue: Boolean,
+    onHinted: () -> Unit,
+    onChoose: (NowPlayingLook) -> Unit,
+    player: @Composable (PlayerShown) -> Unit,
+) {
+    val layout = LocalWindowLayout.current
+    if (layout.television) return player(PlayerShown(look, still = false, picking = false, onHold = null))
+    val scope = rememberCoroutineScope()
+    val picker = remember { LookPickerState(scope) }
+    val motion = LocalEffects.current.motion
+    SideEffect { picker.motion = motion }
+    val haptics = LocalHapticFeedback.current
+    val live = lookCards.indexOfFirst { it.look == look }
+    val liveNow by rememberUpdatedState(live)
+    val hinted by rememberUpdatedState(onHinted)
+    val offered = picksByHold(layout.television, hasTrack, panelOpen)
+    LaunchedEffect(offered) { if (!offered) picker.close(liveNow) }
+    val onHold = remember(picker) {
+        {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            hinted()
+            picker.open(liveNow)
+        }
+    }
+    val colors = CasaTheme.colors
+    Box(modifier = Modifier.fillMaxSize().onPreviewKeyEvent { picker.engaged && it.key != Key.Back }) {
+        if (picker.engaged) {
+            Box(modifier = Modifier.fillMaxSize().drawBehind { drawRect(colors.scrim.copy(alpha = 1f), alpha = DIMMED_AROUND_CARDS * picker.shrink.value.coerceIn(0f, 1f)) })
+        }
+        Box(modifier = if (picker.engaged) Modifier.fillMaxSize().clearAndSetSemantics { }.card(picker, live, layout) { 1f } else Modifier.fillMaxSize()) {
+            player(PlayerShown(look, still = false, picking = picker.isOpen, onHold = onHold.takeIf { offered }))
+        }
+        if (picker.engaged) {
+            CompositionLocalProvider(LocalEffects provides Effects(motion = false)) {
+                lookCards.forEachIndexed { index, card ->
+                    key(card.look) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clearAndSetSemantics { }
+                                .focusProperties { onEnter = { cancelFocusChange() } }
+                                .focusGroup()
+                                .card(picker, index, layout) { if (index == live) picker.cover.value else 1f },
+                        ) {
+                            player(PlayerShown(card.look, still = true, picking = true, onHold = null))
+                        }
+                    }
+                }
+            }
+            /* After the players, whose own handlers would else answer Back first. */
+            BackHandler(enabled = picker.isOpen) { picker.close(live) }
+            Choices(picker, live, layout, onChoose)
+        }
+        if (offered && !picker.engaged) HoldHint(hintDue, layout, onHinted)
+    }
+}
+
+/* What takes every touch while the picker is up, and the name of the look in the middle, which also chooses it. */
+@Composable
+private fun BoxScope.Choices(picker: LookPickerState, live: Int, layout: WindowLayout, onChoose: (NowPlayingLook) -> Unit) {
+    val density = LocalDensity.current
+    val window = with(density) { Size(layout.width.toPx(), layout.height.toPx()) }
+    val resting = remember(window, density) { density.places(shrink = 1f, window, layout) }
+    val last = lookCards.lastIndex
+    val middle by remember(picker) { derivedStateOf { picker.page.roundToInt().coerceIn(0, last) } }
+    val choose = { card: Int -> if (card == live) picker.close(live) else picker.choose(card) { onChoose(lookCards[card].look) } }
+    val onTap by rememberUpdatedState { tap: CardTap ->
+        when (tap) {
+            is CardTap.Choose -> choose(tap.card)
+            is CardTap.BringForward -> picker.bringForward(tap.card)
+            CardTap.Close -> picker.close(live)
+        }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .draggable(
+                state = rememberDraggableState { by -> picker.drag(by / resting.stride, last) },
+                orientation = Orientation.Horizontal,
+                startDragImmediately = picker.gliding,
+                onDragStopped = { speed -> picker.letGo(-speed / resting.stride, last) },
+            )
+            .pointerInput(resting) { detectTapGestures { at -> onTap(resting.tapped(at, picker.page, lookCards.size)) } },
+    )
+    CasaPill(
+        text = stringResource(lookCards[middle].title),
+        onClick = { choose(middle) },
+        icon = Icons.Rounded.Check.takeIf { middle == live },
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = with(density) { resting.bottom.toDp() } + CasaSpace.medium)
+            .graphicsLayer { alpha = picker.shrink.value.coerceIn(0f, 1f) },
+    )
+}
+
+/* Tells of the hold over the artwork, once on this device: `due` ends as soon as it shows. */
+@Composable
+private fun BoxScope.HoldHint(due: Boolean, layout: WindowLayout, onHinted: () -> Unit) {
+    val dueNow by rememberUpdatedState(due)
+    var shows by remember { mutableStateOf(false) }
+    val touch = byTouch()
+    LaunchedEffect(touch) {
+        shows = false
+        delay(hintAfter)
+        if (!dueNow || !touch || !layout.artShown) return@LaunchedEffect
+        shows = true
+        onHinted()
+        delay(hintFor)
+        shows = false
+    }
+    Box(
+        contentAlignment = Alignment.TopCenter,
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .fillMaxWidth(if (layout.artAbove) 1f else layout.artMaxWidth / layout.width)
+            .padding(top = layout.edges.top + CasaSpace.small, start = CasaSpace.medium, end = CasaSpace.medium),
+    ) {
+        AnimatedVisibility(visible = shows, enter = fadeIn(), exit = fadeOut()) {
+            Text(
+                text = stringResource(R.string.now_playing_hold_hint),
+                style = CasaType.body,
+                color = CasaTheme.colors.text,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.background(CasaTheme.colors.overArt, CasaTheme.shapes.pill).padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
+            )
+        }
+    }
+}
+
+private fun Density.places(shrink: Float, window: Size, layout: WindowLayout) =
+    CardPlaces(shrink, window, gap = cardGap.toPx(), short = layout.height < shortBelow)
+
+/* The whole window drawn as the card at `index`. */
+@Composable
+private fun Modifier.card(picker: LookPickerState, index: Int, layout: WindowLayout, strength: () -> Float): Modifier {
+    val colors = CasaTheme.colors
+    return graphicsLayer {
+        val places = places(picker.shrink.value, size, layout)
+        if (!places.shows(index, picker.page)) {
+            alpha = 0f
+            return@graphicsLayer
+        }
+        alpha = strength()
+        scaleX = places.scale
+        scaleY = places.scale
+        translationX = places.across(index, picker.page)
+        translationY = places.down
+        shape = RoundedCornerShape(cardCorner.toPx() * picker.shrink.value.coerceIn(0f, 1f) / places.scale)
+        clip = true
+    }.drawWithContent {
+        val shrunk = picker.shrink.value.coerceIn(0f, 1f)
+        val scale = places(shrunk, size, layout).scale
+        drawRect(colors.background, alpha = shrunk)
+        drawContent()
+        drawRoundRect(
+            color = colors.outline,
+            cornerRadius = CornerRadius(cardCorner.toPx() * shrunk / scale),
+            alpha = shrunk,
+            style = Stroke(CasaSpace.hairline.toPx() * 2 / scale),
+        )
+    }
+}
+
+/* A finger held still where nothing else takes it. Placed inside the screen's own tap, so that what a control takes is
+   already marked as taken and the screen's tap is not. The rest of that touch belongs to the hold. */
+internal fun Modifier.heldStill(onHold: () -> Unit): Modifier = pointerInput(onHold) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        if (down.isConsumed) return@awaitEachGesture
+        val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (true) {
+                val event = awaitPointerEvent()
+                val finger = event.changes.firstOrNull { it.id == down.id } ?: break
+                val moved = (finger.position - down.position).getDistance()
+                if (!staysHeld(finger.pressed, finger.isConsumed, event.changes.size, moved, viewConfiguration.touchSlop)) break
+            }
+        }
+        if (ended != null) return@awaitEachGesture
+        onHold()
+        while (true) {
+            val event = awaitPointerEvent()
+            event.changes.forEach { it.consume() }
+            if (event.changes.none { it.pressed }) break
+        }
+    }
+}
+
+/* Takes every finger put down on what it is around. The progress bar needs it: its gestures start in a coroutine of their
+   own, which misses the very first touch and leaves it to the hold. */
+internal fun Modifier.neverHeld(): Modifier = pointerInput(Unit) {
+    awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() }
+}

@@ -38,11 +38,11 @@ class PlayerSheetTest {
         val sheet = PlayerSheet(open = true)
         var left = 0
         sheet.pull(0.5f)
-        sheet.letGo(0f, fast, motion = false) { left++ }
+        sheet.letGo(0f, fast, motion = false) { left++ >= 0 }
         sheet.settle(open = false, motion = false)
         assertTrue(sheet.gone)
         sheet.pull(-0.5f)
-        sheet.letGo(2f, fast, motion = false) { left++ }
+        sheet.letGo(2f, fast, motion = false) { left++ >= 0 }
         assertTrue(sheet.gone)
         assertTrue(left == 1)
     }
@@ -79,6 +79,13 @@ class PlayerSheetTest {
         opening.leave()
         dispatcher.onBackPressed()
         assertEquals(listOf("player", "page"), pressed)
+    }
+
+    @Test fun aLongPullSpringsBackWhereItMayNotLeave() = runTest {
+        val sheet = PlayerSheet(open = true)
+        sheet.pull(0.6f)
+        sheet.letGo(0f, fast, motion = false) { false }
+        assertTrue(sheet.covers)
     }
 
     @Test fun aShortPullSpringsBack() = runTest {

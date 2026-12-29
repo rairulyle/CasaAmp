@@ -230,7 +230,9 @@ fun NowPlayingScreen(
     var timerSeen by remember { mutableStateOf(false) }
     LaunchedEffect(sleepTimer) { if (sleepTimer != SleepTimer.Off) timerSeen = true }
 
-    BackHandler { if (controls.visible && track != null && layout.television) controls.hide() else onBack() }
+    val layers = LocalPlayerLayers.current
+    layers.Holds(PlayerLayer.More, isOpen = { more.open }, close = more::close)
+    if (layout.television) BackHandler { if (controls.visible && track != null) controls.hide() else onBack() }
     InitialFocusEffect { (if (track == null) browseFocus else screenFocus).requestFocus() }
     var menuOpen by remember { mutableStateOf(false) }
     val lyricsPlace = lyricsPlaceOf(track, lyrics, layout.television)
@@ -274,7 +276,7 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pulledDown(onBack)
+            .pulledDown { layers?.close(PlayerLayer.Sheet) == true }
             .then(if (lyricsStage == null) Modifier else Modifier.behindLyrics(lyricsStage))
             .onTouched { if (controls.visible) controls.poke() }
             .pointerInput(controls) { detectTapGestures { controls.poke() } }
@@ -363,6 +365,7 @@ fun NowPlayingScreen(
         }
         if (lyricsStage != null && lyricsPlace == LyricsPlace.InCard && layout.lyricsCard > 0.dp) Box(modifier = Modifier.fillMaxSize().cardComesIn(cardEase)) { LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position) }
         if (!layout.television) {
+            SheetHandle(R.string.now_playing_close, { layers?.close(PlayerLayer.Sheet) }, Modifier.align(Alignment.TopCenter).padding(top = layout.insets.top))
             val back = listOf(more.focus, screenFocus)
             MoreActions(
                 menu = more,
@@ -393,7 +396,6 @@ fun NowPlayingScreen(
                 }
             }
         }
-        if (!layout.television) SheetHandle(R.string.now_playing_close, onBack, Modifier.align(Alignment.TopCenter).padding(top = layout.insets.top))
         if (layout.television && (track == null || !column)) {
             sideButtons(
                 Modifier

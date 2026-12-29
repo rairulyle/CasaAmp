@@ -85,15 +85,13 @@ class PlayerSheet(open: Boolean) {
         if (open) down.snapTo(down.value + by)
     }
 
-    /* `speed` is in heights a second. */
-    internal suspend fun letGo(speed: Float, fast: Float, motion: Boolean, onAway: () -> Unit) {
+    /* `speed` is in heights a second. `leave` says whether it may go; else it springs back. */
+    internal suspend fun letGo(speed: Float, fast: Float, motion: Boolean, leave: () -> Boolean) {
         if (!open) return
-        if (pulledAway(down.value, speed, fast)) {
-            letGoAt = speed
-            onAway()
-        } else {
-            glide(speed, motion)
-        }
+        letGoAt = speed
+        if (pulledAway(down.value, speed, fast) && leave()) return
+        letGoAt = 0f
+        glide(speed, motion)
     }
 
     private suspend fun glide(speed: Float, motion: Boolean) {
@@ -189,7 +187,7 @@ private fun DrawScope.hairline(color: Color, edge: Float) = drawRoundRect(
 
 /* Where a finger pulls the sheet down, to leave now playing as Back does. */
 @Composable
-fun Modifier.pulledDown(onAway: () -> Unit): Modifier {
+fun Modifier.pulledDown(leave: () -> Boolean): Modifier {
     val sheet = LocalPlayerSheet.current ?: return this
     val height = with(LocalDensity.current) { LocalWindowLayout.current.height.toPx() }
     val fast = with(LocalDensity.current) { dismissSpeed.toPx() } / height
@@ -198,6 +196,6 @@ fun Modifier.pulledDown(onAway: () -> Unit): Modifier {
     return draggable(
         orientation = Orientation.Vertical,
         state = rememberDraggableState { by -> scope.launch { sheet.pull(by / height) } },
-        onDragStopped = { speed -> sheet.letGo(speed / height, fast, motion, onAway) },
+        onDragStopped = { speed -> sheet.letGo(speed / height, fast, motion, leave) },
     )
 }

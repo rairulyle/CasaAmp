@@ -13,7 +13,6 @@
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animate
@@ -240,7 +239,8 @@ private fun LyricsFullScreen(
     scrub: Scrub,
     actions: NowPlayingActions,
 ) {
-    BackHandler(enabled = stage.open, onBack = stage::hide)
+    val layers = LocalPlayerLayers.current
+    layers.Holds(PlayerLayer.Lyrics, isOpen = { stage.open }, close = stage::hide)
     if (!stage.shown) return
     val layout = LocalWindowLayout.current
     val colors = CasaTheme.colors
@@ -304,7 +304,7 @@ private fun LyricsFullScreen(
                 controls(Modifier.widthIn(max = pageMaxWidth).then(margin).padding(bottom = CasaSpace.large))
             }
         }
-        SheetHandle(R.string.lyrics_close, stage::hide, Modifier.align(Alignment.TopCenter).padding(top = layout.insets.top).graphicsLayer { alpha = smoothStep(stage.progress) })
+        SheetHandle(R.string.lyrics_close, { layers?.close(PlayerLayer.Lyrics) }, Modifier.align(Alignment.TopCenter).padding(top = layout.insets.top).graphicsLayer { alpha = smoothStep(stage.progress) })
         FlyingCover(stage, look, track.artUrl(ArtSize.S1024))
     }
 }

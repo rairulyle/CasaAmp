@@ -8,7 +8,6 @@
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -20,10 +19,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -120,13 +116,12 @@ internal class MoreState(
 
 @Composable
 internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreState, onAction: (MoreAction) -> Unit) {
-    if (menu.open) BackHandler { menu.close() }
     var opened by remember { mutableStateOf(false) }
     LaunchedEffect(menu.open) {
         if (opened && !menu.open) menu.focus.tryRequestFocus()
         opened = menu.open
     }
-    AnimatedVisibility(visible = menu.open, enter = EnterTransition.None, exit = ExitTransition.None, modifier = Modifier.fillMaxSize()) {
+    AnimatedVisibility(visible = menu.open, enter = EnterTransition.None, exit = ExitTransition.None, modifier = Modifier.fillMaxSize().pulledClosed(PlayerLayer.More, LocalPlayerLayers.current)) {
         /* One whose last press made it useless stays until the menu is opened again: nothing moves under the finger. */
         val listed = remember(state.playingItem?.uri) { actions }
         val motion = LocalEffects.current.motion
@@ -136,8 +131,7 @@ internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreS
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind { drawRect(background, alpha = dim) }
-                .pointerInput(menu) { detectTapGestures { menu.close() } }
-                .draggable(rememberDraggableState { }, Orientation.Vertical, onDragStopped = { menu.close() }),
+                .pointerInput(menu) { detectTapGestures { menu.close() } },
         )
         Placed(menu, listed) { index, action, atStart ->
             val risen = Modifier.risen(transition, listed.size - 1 - index, motion)

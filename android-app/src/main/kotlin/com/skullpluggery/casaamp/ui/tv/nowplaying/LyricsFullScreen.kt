@@ -52,7 +52,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -84,6 +86,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -237,6 +242,7 @@ private fun LyricsFullScreen(
     val touch = byTouch()
     val playFocus = remember { FocusRequester() }
     val use = remember { LyricsUse() }
+    val pull = remember { PagePull() }
     LaunchedEffect(stage.open, touch) {
         if (touch) return@LaunchedEffect
         withFrameNanos { }
@@ -259,11 +265,11 @@ private fun LyricsFullScreen(
         }
     }
     val controls: @Composable (Modifier) -> Unit = { modifier -> PageControls(track, position, scrub, actions, playFocus, modifier.risesWithLyrics(stage) { 4 }) }
-    val words: @Composable (Modifier) -> Unit = { modifier -> PageWords(stage, shown, track.duration, position, use, playFocus, seek, modifier) }
+    val words: @Composable (Modifier) -> Unit = { modifier -> PageWords(stage, shown, track.duration, position, use, pull, playFocus, seek, modifier) }
 
     val (start, top, end, bottom) = layout.textEdges
     val inCard = Modifier.fillMaxSize().insideGrowingCard(stage)
-    Box(modifier = Modifier.fillMaxSize().growingGlass(stage, colors.text, colors.scrim).pulledIntoCard(stage)) {
+    Box(modifier = Modifier.fillMaxSize().growingGlass(stage, colors.text, colors.scrim).pulledIntoCard(stage, pull)) {
         if (layout.lyricsBeside) {
             /* The card is at the side of the words, so only they come out of it. */
             val across = layout.book?.start ?: (layout.width * BESIDE_WIDTH)
@@ -298,39 +304,42 @@ private fun LyricsFullScreen(
     }
 }
 
-/* A drag downwards pushes the page back into the card: anywhere but on the lines, which scroll, until those are at their
-   top. */
+/* A drag downwards pushes the page back into the card; over the lines, where `pull` says so. */
 @Composable
-private fun Modifier.pulledIntoCard(stage: LyricsStage): Modifier {
+private fun Modifier.pulledIntoCard(stage: LyricsStage, pull: PagePull): Modifier {
     val fallback = with(LocalDensity.current) { LocalWindowLayout.current.height.toPx() }
     val distance = { (stage.card?.top ?: fallback).coerceAtLeast(1f) }
-    val lines = remember(stage) {
+    val lines = remember(stage, pull) {
         object : NestedScrollConnection {
-            private var taken = false
-
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (!taken) return Offset.Zero
-                stage.move(-available.y / distance())
-                return available.copy(x = 0f)
+            private fun moved(by: Offset, source: NestedScrollSource, takes: () -> Boolean): Offset {
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
+                val held = pull.taken
+                if (!takes()) return Offset.Zero
+                if (!held) stage.take()
+                stage.move(-by.y / distance())
+                return by.copy(x = 0f)
             }
 
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (taken || source != NestedScrollSource.UserInput || available.y <= 0f || consumed.y != 0f) return Offset.Zero
-                taken = true
-                stage.take()
-                stage.move(-available.y / distance())
-                return available.copy(x = 0f)
-            }
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset = moved(available, source) { pull.takesBefore(available.y) }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+                if (pull.taken) Offset.Zero else moved(available, source) { pull.takesAfter(consumed.y, available.y) }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (!taken) return Velocity.Zero
-                taken = false
+                if (!pull.letGo()) return Velocity.Zero
                 stage.letGo(-available.y / distance())
                 return available
             }
         }
     }
-    return nestedScroll(lines).draggable(
+    return pointerInput(pull) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type == PointerEventType.Press || event.type == PointerEventType.Release) pull.touch(event.changes.any { it.pressed && it.type != PointerType.Mouse })
+            }
+        }
+    }.nestedScroll(lines).draggable(
         orientation = Orientation.Vertical,
         state = rememberDraggableState { by -> stage.move(-by / distance()) },
         onDragStarted = { stage.take() },
@@ -439,6 +448,7 @@ private fun PageWords(
     duration: Int?,
     position: () -> Double,
     use: LyricsUse,
+    pull: PagePull,
     playFocus: FocusRequester,
     onSeek: ((Int) -> Unit)?,
     modifier: Modifier,
@@ -449,7 +459,7 @@ private fun PageWords(
             Lyrics.None -> Box(modifier = room.padding(start = blurRoom), contentAlignment = Alignment.CenterStart) { BreakDots(pageDot) { 0f } }
             is Lyrics.Plain -> PlainWords(stage, lyrics.text, room.padding(start = blurRoom))
             is Lyrics.Synced -> {
-                SyncedWords(stage, lyrics, shown.shiftMs, duration, position, use, playFocus, onSeek, room.onLetGo(use.touch))
+                SyncedWords(stage, lyrics, shown.shiftMs, duration, position, use, pull, playFocus, onSeek, room.onLetGo(use.touch))
                 LaunchedEffect(use.touches) {
                     if (use.touches == 0) return@LaunchedEffect
                     delay(LYRICS_USE_MILLIS)
@@ -495,6 +505,7 @@ private fun SyncedWords(
     duration: Int?,
     position: () -> Double,
     use: LyricsUse,
+    pull: PagePull,
     playFocus: FocusRequester,
     onSeek: ((Int) -> Unit)?,
     modifier: Modifier,
@@ -505,11 +516,15 @@ private fun SyncedWords(
     val motion = LocalEffects.current.motion
     val now = rememberPosition(position)
     var reading by remember(lines) { mutableStateOf(false) }
+    val dragged by list.interactionSource.collectIsDraggedAsState()
+    SideEffect { pull.linesFollow = !reading }
+    DisposableEffect(pull) { onDispose { pull.linesFollow = false } }
     FollowPosition(state, lines, shiftMs, duration, position)
     LaunchedEffect(state) { state.followAgain() }
-    ReadsAround(list, reading) { reading = it }
-    LaunchedEffect(state, reading, motion) {
-        if (!reading) snapshotFlow { state.centre.coerceAtLeast(0) }.collectLatest { list.moveOnTo(it, motion) }
+    ReadsAround(list, dragged && pull.scrolls, reading) { reading = it }
+    /* A finger on the lines ends their own motion, also when the page takes the drag, so they follow anew after it. */
+    LaunchedEffect(state, reading, dragged, motion) {
+        if (!reading && !dragged) snapshotFlow { state.centre.coerceAtLeast(0) }.collectLatest { list.moveOnTo(it, motion) }
     }
     val shift by rememberUpdatedState(shiftMs)
     val seek by rememberUpdatedState(onSeek)
@@ -568,12 +583,12 @@ private fun SyncedWords(
 
 /* Someone who scrolls is reading elsewhere, and the lines wait for a while after. */
 @Composable
-private fun ReadsAround(list: LazyListState, reading: Boolean, onReading: (Boolean) -> Unit) {
-    val dragged by list.interactionSource.collectIsDraggedAsState()
+private fun ReadsAround(list: LazyListState, dragged: Boolean, reading: Boolean, onReading: (Boolean) -> Unit) {
+    val held by rememberUpdatedState(dragged)
     LaunchedEffect(dragged) { if (dragged) onReading(true) }
     LaunchedEffect(list, reading) {
         if (!reading) return@LaunchedEffect
-        snapshotFlow { dragged || list.isScrollInProgress }.collectLatest { moves ->
+        snapshotFlow { held || list.isScrollInProgress }.collectLatest { moves ->
             if (moves) return@collectLatest
             delay(READING_MILLIS)
             onReading(false)

@@ -26,6 +26,7 @@ import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.playback.PlayingStream
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.signedIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
@@ -138,6 +139,69 @@ class ItemQualitiesTest {
     @Test fun nothingIsAskedForAnAlbumThatListsEverySource() = runTest {
         assertEquals(QualityTier.HI_RES, qualities().predict(twoSourceAlbum("1", AudioFormat("flac", 96000, 24)))?.tier)
         assertEquals(0, asked.size)
+    }
+
+    private val hiResListing = album("3", AudioFormat("flac", 96000, 24))
+    private val shortForm = hiResListing.copy(providerMappings = emptyList())
+    private val hiResFromFiles = QualityTier.HI_RES to "My Music"
+
+    private fun QualityLine?.told() = this?.let { it.tier to it.source?.name }
+
+    private fun mixedTracks() = Reply.Ok(
+        maJson.parseToJsonElement(
+            listOf("files" to AudioFixtures.format("flac", 96000, 24), "spotify" to AudioFixtures.format("mp3", 44100, 16)).withIndex().joinToString(",", "[", "]") { (i, source) ->
+                val (domain, format) = source
+                """{"item_id":"$i","provider":"library","name":"$i","uri":"library://track/$i","media_type":"track","provider_mappings":[""" +
+                    """{"item_id":"$i","provider_domain":"$domain","provider_instance":"$domain--${domain.first().let { if (it == 'f') 'x' else 's' }}","available":true,"audio_format":$format}]}"""
+            },
+        ),
+    )
+
+    private fun fullItem(item: MediaItem): Reply = Reply.Ok(maJson.encodeToJsonElement(MediaItem.serializer(), item))
+
+    private fun itemsAre(kind: String, reply: Reply) = server.on("music/$kind/get") { args ->
+        asked += "$kind/${args!!.getValue("provider_instance_id_or_domain").jsonPrimitive.content}/${args.getValue("item_id").jsonPrimitive.content}"
+        reply
+    }
+
+    @Test fun aMixedAlbumsShortFormTellsWhatItsFullListingTellsWhicheverComesFirst() = runTest {
+        reply = mixedTracks()
+        itemsAre("albums", fullItem(hiResListing))
+        listOf(listOf(shortForm, hiResListing), listOf(hiResListing, shortForm)).forEach { order ->
+            val qualities = qualities()
+            order.forEach { assertEquals(hiResFromFiles, qualities.predict(it).told()) }
+            order.forEach { assertEquals(hiResFromFiles, qualities.now(it).told()) }
+        }
+    }
+
+    @Test fun aFullListingWinsOverAWeakerGuessAndReplacesIt() = runTest {
+        reply = Reply.Fail(999, "boom")
+        val qualities = qualities()
+        val partial = twoSourceAlbum("3", AudioFormat("?", 44100, 16))
+        assertEquals(QualityTier.LOSSLESS to "Spotify", qualities.predict(partial).told())
+        assertEquals(hiResFromFiles, qualities.now(hiResListing).told())
+        qualities.predict(hiResListing)
+        assertEquals(listOf(hiResFromFiles, hiResFromFiles), listOf(partial, shortForm).map { qualities.now(it).told() })
+    }
+
+    @Test fun aLookupThatEndsAfterAFullListingCameDoesNotReplaceIt() = runTest {
+        val qualities = qualities()
+        val partial = twoSourceAlbum("3", AudioFormat("?", 44100, 16))
+        server.on("music/albums/album_tracks") {
+            launch(Dispatchers.Unconfined) { qualities.predict(hiResListing) }
+            Reply.Fail(999, "boom")
+        }
+        assertEquals(hiResFromFiles, qualities.predict(partial).told())
+        assertEquals(hiResFromFiles, qualities.now(partial).told())
+    }
+
+    @Test fun aShortFormThatGivesNothingIsNotRemembered() = runTest {
+        val qualities = qualities()
+        itemsAre("albums", Reply.Fail(999, "boom"))
+        assertNull(qualities.predict(shortForm))
+        assertEquals(listOf("albums/library/3"), asked.toList())
+        itemsAre("albums", fullItem(hiResListing))
+        assertEquals(hiResFromFiles, qualities.predict(shortForm).told())
     }
 
     private val onSpotify = ProviderMapping("s1", "spotify", "spotify--s", true, false, AudioFormat("flac", 44100, 16))

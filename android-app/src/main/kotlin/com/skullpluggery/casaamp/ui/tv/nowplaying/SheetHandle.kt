@@ -39,6 +39,8 @@ private val pill = RoundedCornerShape(percent = 50)
 /* What a finger can press of it, below the system's bar. */
 internal val handleRoom = TouchTarget - handleDown * 2
 
+internal val handleBottom = handleDown + handleThickness / 2 + handleRim
+
 /* At the top of what a finger pulls down. A tap on it closes that; a drag is left to what is around it. */
 @Composable
 internal fun SheetHandle(@StringRes label: Int, onClose: () -> Unit, modifier: Modifier) {

@@ -113,6 +113,10 @@ Mochy Music
   android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
   SheetHandle.kt
     the handle at the top of the player and of the lyrics, from PlayerHandle.kt.
+  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
+  VinylPlace.kt
+    (the same commit) where the record starts under the window's top edge, from
+    customize/DiscCover.kt and customize/DiscCoverStack.kt in that directory.
   android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/frame/PlayerSheet.kt
     (the same commit) the corner and the hairline of the player's sheet, from
     app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt.

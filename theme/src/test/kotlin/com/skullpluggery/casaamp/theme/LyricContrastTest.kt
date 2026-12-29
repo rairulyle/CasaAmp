@@ -31,6 +31,20 @@ class LyricContrastTest {
         assertTrue(contrast(Color.White.copy(alpha = near - 0.02f), behind) < 4.5)
     }
 
+    /* Over the brightest point of the surface baked from a cover of any one color, with that cover's own palette. */
+    @Test
+    fun nearLinesReadOnTheSurfaceOfAnyCover() {
+        val colors = (0 until 24).flatMap { hue -> listOf(40.0, 100.0).flatMap { chroma -> listOf(30.0, 55.0, 85.0).map { Hct.from(hue * 15.0, chroma, it).toInt() } } }
+        val corners = (0..7).map { at -> listOf(16, 8, 0).foldIndexed(0xFF shl 24) { i, argb, shift -> if (at shr i and 1 == 1) argb or (0xFF shl shift) else argb } }
+        (colors + corners).forEach { argb ->
+            val text = casaColors(artworkPalette(argb)).text
+            val surface = bakeSurface(Pixels(IntArray(16) { argb }, 4, 4), CoverPlace(1f, 1f), aspect = 1f).argb
+            val brightest = Color(surface.maxBy { Color(it).luminance() })
+            val near = contrast(text.copy(alpha = nearAlphaOnCover(text)), brightest)
+            assertTrue(near >= 4.5, "$near on $brightest of ${argb.toUInt().toString(16)}")
+        }
+    }
+
     @Test
     fun everyPaletteReads() {
         val seeds = (0 until 24).map { Hct.from(it * 15.0, 48.0, 50.0).toInt() } + listOf(0xFF000000, 0xFFFFFFFF, 0xFF808080).map { it.toInt() }

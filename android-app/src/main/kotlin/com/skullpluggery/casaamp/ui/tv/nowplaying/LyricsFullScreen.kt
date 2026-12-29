@@ -128,6 +128,7 @@ import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.CoverStage
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.bareLabelIn
 import com.skullpluggery.casaamp.theme.lyricNearAlpha
@@ -221,12 +222,21 @@ fun WithLyrics(look: NowPlayingLook, state: NowPlaying?, lyrics: LyricsShown, po
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
     LaunchedEffect(carded) { if (!carded) stage.hide() }
     Box(modifier = Modifier.fillMaxSize()) {
+        if (carded) PageSurface(stage, look, track?.artUrl(ArtSize.S1024))
         CompositionLocalProvider(
             LocalLyricsStage provides stage,
             LocalWindowLayout provides if (carded) layout.withLyricsCard() else layout,
         ) { player(stage.open) }
         if (track != null) LyricsFullScreen(stage, look, track, lyrics, position, scrub, actions)
     }
+}
+
+/* What the lyrics' page stands on, under the player, which fades off it: made ready while the card shows. The turntable's
+   page keeps the app's backdrop, as its player does. */
+@Composable
+private fun PageSurface(stage: LyricsStage, look: NowPlayingLook, artUrl: String?) = when (look) {
+    NowPlayingLook.COVER -> CoverStage(artUrl = artUrl, place = null, statusBar = 0.dp, modifier = Modifier.graphicsLayer { alpha = if (stage.progress > 0f) 1f else 0f })
+    NowPlayingLook.VINYL -> Unit
 }
 
 /* The lyrics over the whole screen. */
@@ -270,7 +280,7 @@ private fun LyricsFullScreen(
         }
     }
     val controls: @Composable (Modifier) -> Unit = { modifier -> PageControls(track, position, scrub, actions, playFocus, modifier.risesWithLyrics(stage) { 4 }) }
-    val words: @Composable (Modifier) -> Unit = { modifier -> PageWords(stage, shown, track.duration, position, use, pull, playFocus, seek, modifier) }
+    val words: @Composable (Modifier) -> Unit = { modifier -> PageWords(stage, look, shown, track.duration, position, use, pull, playFocus, seek, modifier) }
 
     val (start, top, end, bottom) = layout.textEdges
     val inCard = Modifier.fillMaxSize().insideGrowingCard(stage)
@@ -449,6 +459,7 @@ private fun PageControls(track: NowPlaying, position: () -> Double, scrub: Scrub
 @Composable
 private fun PageWords(
     stage: LyricsStage,
+    look: NowPlayingLook,
     shown: LyricsShown,
     duration: Int?,
     position: () -> Double,
@@ -464,7 +475,7 @@ private fun PageWords(
             Lyrics.None -> Box(modifier = room.padding(start = blurRoom), contentAlignment = Alignment.CenterStart) { BreakDots(pageDot) { 0f } }
             is Lyrics.Plain -> PlainWords(stage, lyrics.text, room.padding(start = blurRoom))
             is Lyrics.Synced -> {
-                SyncedWords(stage, lyrics, shown.shiftMs, duration, position, use, pull, playFocus, onSeek, room.onLetGo(use.touch))
+                SyncedWords(stage, look, lyrics, shown.shiftMs, duration, position, use, pull, playFocus, onSeek, room.onLetGo(use.touch))
                 LaunchedEffect(use.touches) {
                     if (use.touches == 0) return@LaunchedEffect
                     delay(LYRICS_USE_MILLIS)
@@ -505,6 +516,7 @@ private fun PlainWords(stage: LyricsStage, text: String, modifier: Modifier) {
 @Composable
 private fun SyncedWords(
     stage: LyricsStage,
+    look: NowPlayingLook,
     lyrics: Lyrics.Synced,
     shiftMs: Int,
     duration: Int?,
@@ -552,7 +564,12 @@ private fun SyncedWords(
             }
         }
     }
-    val nearAlpha = lyricNearAlpha()
+    val nearAlpha = lyricNearAlpha(
+        onCover = when (look) {
+            NowPlayingLook.COVER -> true
+            NowPlayingLook.VINYL -> false
+        },
+    )
     val wordsAt = with(LocalDensity.current) { blurRoom.toPx() }
     BoxWithConstraints(
         modifier = modifier
@@ -566,10 +583,10 @@ private fun SyncedWords(
             modifier = Modifier.fillMaxSize(),
         ) {
             itemsIndexed(lines) { index, line ->
-                val look = remember(state, index, nearAlpha) { derivedStateOf { pageLineLook(index, state.centre, nearAlpha, reading) } }
+                val lineLook = remember(state, index, nearAlpha) { derivedStateOf { pageLineLook(index, state.centre, nearAlpha, reading) } }
                 PageLine(
                     line = line,
-                    look = look,
+                    look = lineLook,
                     motion = motion,
                     onTap = onSeek?.let { { seekTo(index) } },
                     passed = { breakPassed(LyricsBrief.Break(index, line.timeMs + shiftMs, lines.getOrNull(index + 1)?.let { it.timeMs + shiftMs }), now.value) },

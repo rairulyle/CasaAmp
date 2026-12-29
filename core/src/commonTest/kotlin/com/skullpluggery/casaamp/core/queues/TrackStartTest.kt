@@ -1,0 +1,95 @@
+package com.skullpluggery.casaamp.core.queues
+
+import com.skullpluggery.casaamp.core.model.PlaybackState
+import com.skullpluggery.casaamp.core.model.PlayerQueue
+import com.skullpluggery.casaamp.core.model.QueueExtras
+import com.skullpluggery.casaamp.core.model.QueueItem
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/* The updates as music_assistant/controllers/player_queues sends them, with the times of its clock. */
+class TrackStartTest {
+    private fun told(item: String, elapsed: Double, at: Double, starting: Boolean = false, state: PlaybackState = PlaybackState.PLAYING) =
+        PlayerQueue("q", state = state, currentItem = QueueItem(item, "q", duration = 200), elapsedTime = elapsed, elapsedTimeLastUpdated = at, extras = QueueExtras(starting))
+
+    private fun after(vararg updates: PlayerQueue): PlayerQueue = updates.reduce { before, next -> next.heldUntilStarted(before) }
+
+    private val playing = told("a", elapsed = 50.3, at = 100.0)
+    private val named = told("b", elapsed = 0.0, at = 150.0)
+    private val beingStarted = arrayOf(named.copy(extras = QueueExtras(starting = true)), told("b", elapsed = 0.0, at = 151.4, starting = true))
+
+    @Test
+    fun aTrackThatWasOnlyNamedWaitsAtItsStart() {
+        val shown = after(playing, named, named)
+        listOf(150.0, 151.0, 152.9).forEach { assertEquals(0.0, shown.positionAt(it)) }
+    }
+
+    @Test
+    fun itCountsFromWhatTheSpeakerReportsOnceItPlays() {
+        val waiting = after(playing, named, *beingStarted)
+        assertEquals(0.0, waiting.positionAt(152.0))
+        val started = after(playing, named, *beingStarted, told("b", elapsed = 0.2, at = 152.0))
+        assertEquals(1.2, started.positionAt(153.0), 1e-9)
+    }
+
+    @Test
+    fun aTrackThatStartsAtOnceDoesNotWait() {
+        assertEquals(0.51, after(playing, told("b", elapsed = 0.01, at = 150.0)).positionAt(150.5), 1e-9)
+    }
+
+    @Test
+    fun aSpeakerThatFillsItsBufferForSecondsIsWaitedFor() {
+        assertEquals(0.0, after(playing, named, *beingStarted).positionAt(159.0))
+    }
+
+    @Test
+    fun withoutAnyWordOfAStartThePositionCountsAllTheSameWithoutAJump() {
+        val onlyNamed = after(playing, named)
+        assertEquals(listOf(0.0, 1.0), listOf(150.0, 151.0).map { onlyNamed.positionAt(it + NAMED_SECONDS) })
+        val neverHeard = after(playing, named, *beingStarted)
+        assertEquals(listOf(0.0, 1.0), listOf(151.4, 152.4).map { neverHeard.positionAt(it + STARTING_SECONDS) })
+    }
+
+    @Test
+    fun aSeekAndAResumeWaitAtTheirPlace() {
+        listOf(playing, told("a", elapsed = 50.3, at = 100.0, state = PlaybackState.IDLE)).forEach { before ->
+            val sought = told("a", elapsed = 120.0, at = 150.0, starting = true)
+            assertEquals(120.0, after(before, sought).positionAt(153.0))
+            assertEquals(121.1, after(before, sought, told("a", elapsed = 120.1, at = 153.0)).positionAt(154.0), 1e-9)
+        }
+    }
+
+    @Test
+    fun theTrackThatPlaysGoesOnWhileSomethingElseIsLookedUp() {
+        val asked = after(playing, playing.copy(extras = QueueExtras(starting = true)))
+        assertEquals(60.3, asked.positionAt(110.0), 1e-9)
+        assertEquals(60.3, asked.copy(extras = QueueExtras()).heldUntilStarted(asked).positionAt(110.0), 1e-9)
+    }
+
+    @Test
+    fun aTrackThatRunsIntoTheNextOrRepeatsNeverPauses() {
+        val next = after(told("a", elapsed = 199.9, at = 149.0), told("b", elapsed = 0.52, at = 150.0))
+        assertEquals(1.52, next.positionAt(151.0), 1e-9)
+        val again = after(told("a", elapsed = 199.9, at = 149.0), told("a", elapsed = 0.52, at = 150.0))
+        assertEquals(1.52, again.positionAt(151.0), 1e-9)
+    }
+
+    @Test
+    fun aNextWhilePausedStaysAtTheStart() {
+        assertEquals(0.0, after(playing.copy(state = PlaybackState.PAUSED), named.copy(state = PlaybackState.PAUSED)).positionAt(170.0))
+    }
+
+    @Test
+    fun whatIsReadOnAConnectionIsTakenAsItIs() = assertEquals(10.0, named.heldUntilStarted(before = null).positionAt(160.0))
+
+    @Test
+    fun aBareTimeStartsAWaitingTrackOnlyWhenItCanBeItsOwn() {
+        val waiting = after(playing, named)
+        assertTrue(waiting.startedBy(0.3))
+        assertFalse(waiting.startedBy(101.0), "the track before still sounds")
+        assertFalse(after(playing, named, *beingStarted).startedBy(0.0), "the server has yet to say that it plays")
+        assertTrue(playing.startedBy(101.0))
+    }
+}

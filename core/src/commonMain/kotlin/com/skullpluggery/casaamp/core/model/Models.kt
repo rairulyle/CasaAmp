@@ -4,6 +4,7 @@ package com.skullpluggery.casaamp.core.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.UseSerializers
 
 @Serializable
@@ -194,6 +195,12 @@ data class QueueItemExtras(
 )
 
 @Serializable
+data class QueueExtras(
+    /* Only while the server works on starting something: a press on next has it false until the start a second later. */
+    @SerialName("play_action_in_progress") val starting: Boolean = false,
+)
+
+@Serializable
 data class PlayerQueue(
     @SerialName("queue_id") val queueId: String,
     val active: Boolean = false,
@@ -211,17 +218,27 @@ data class PlayerQueue(
     @SerialName("is_dynamic") val isDynamic: Boolean = false,
     @SerialName("autoplay_enabled") val autoplayEnabled: Boolean? = null,
     @Serializable(with = LenientList::class) val sources: List<MediaItem> = emptyList(),
+    @SerialName("extra_attributes") val extras: QueueExtras = QueueExtras(),
+    /* Not from the server: see `heldUntilStarted`. */
+    @Transient val startsBy: Double? = null,
 ) {
     val progress: Progress
-        get() = Progress(elapsedTime, elapsedTimeLastUpdated, playbackSpeed.takeIf { state == PlaybackState.PLAYING } ?: 0.0, currentItem?.duration?.takeIf { it > 0 })
+        get() = Progress(
+            elapsed = elapsedTime,
+            stamp = elapsedTimeLastUpdated,
+            speed = playbackSpeed.takeIf { state == PlaybackState.PLAYING } ?: 0.0,
+            duration = currentItem?.duration?.takeIf { it > 0 },
+            startsBy = startsBy,
+        )
 
     fun positionAt(serverNow: Double): Double = progress.at(serverNow)
 }
 
-/* Where a track was at `stamp` on the server's clock, and how fast it goes on from there. */
-data class Progress(val elapsed: Double, val stamp: Double, val speed: Double, val duration: Int?) {
+/* Where a track was at `stamp` on the server's clock, and how fast it goes on from there. One that was named but not heard to
+   have started waits there until `startsBy`. */
+data class Progress(val elapsed: Double, val stamp: Double, val speed: Double, val duration: Int?, val startsBy: Double? = null) {
     fun at(serverNow: Double): Double {
-        val position = (elapsed + (serverNow - stamp).coerceAtLeast(0.0) * speed).coerceAtLeast(0.0)
+        val position = (elapsed + (serverNow - (startsBy ?: stamp)).coerceAtLeast(0.0) * speed).coerceAtLeast(0.0)
         return if (duration == null) position else position.coerceAtMost(duration.toDouble())
     }
 }

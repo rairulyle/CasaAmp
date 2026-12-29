@@ -50,7 +50,7 @@ fun lyricsOf(lrc: String?, plain: String?): Lyrics {
     return text?.let(Lyrics::Plain) ?: Lyrics.None
 }
 
-private fun LyricLine.dueMs(shiftMs: Int): Long = timeMs + shiftMs
+internal fun LyricLine.dueMs(shiftMs: Int): Long = timeMs + shiftMs
 
 fun currentLineIndex(lines: List<LyricLine>, positionMs: Long, shiftMs: Int = 0): Int {
     var low = 0

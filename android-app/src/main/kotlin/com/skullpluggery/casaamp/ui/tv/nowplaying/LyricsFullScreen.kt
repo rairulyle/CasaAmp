@@ -218,9 +218,10 @@ fun WithLyrics(look: NowPlayingLook, state: NowPlaying?, lyrics: LyricsShown, po
     if (layout.television) return player(false)
     val stage = rememberLyricsStage()
     val track = state?.takeIf { it.hasTrack }
-    val carded = lyricsPlaceOf(track, lyrics, television = false) == LyricsPlace.InCard
+    val offered = lyricsPlaceOf(track, lyrics, television = false) == LyricsPlace.InCard
+    val carded = offered && layout.holdsLyricsCard
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
-    LaunchedEffect(carded) { if (!carded) stage.hide() }
+    LaunchedEffect(offered) { if (!offered) stage.hide() }
     Box(modifier = Modifier.fillMaxSize()) {
         if (carded) PageSurface(stage, look, track?.artUrl(ArtSize.S1024))
         CompositionLocalProvider(

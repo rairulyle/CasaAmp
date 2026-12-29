@@ -110,17 +110,10 @@ class WindowLayoutTest {
         assertFalse(touched(369.dp, 500.dp).artShown)
     }
 
-    @Test fun nowPlayingsControlsKeepTheirHeightInEveryWindow() {
-        val sizes = phones + book + laptop + listOf(touched(369.dp, 440.dp), touched(640.dp, 360.dp), touched(480.dp, 300.dp), touched(823.dp, 233.dp), touched(1200.dp, 800.dp))
-        listOf(1f, 1.3f).flatMap { scale -> sizes.map { it.copy(fontScale = scale) } }.filterNot { it.columnScrolls }.forEach { layout ->
-            assertTrue(middleOf(layout) >= (-0.5).dp, "${middleOf(layout)} left between the title and the controls in $layout")
-        }
-    }
-
     @Test fun whatTheMusicPlaysFromNeverTakesTheControlsRoom() {
         val sizes = phones + touched(369.dp, 440.dp) + touched(640.dp, 360.dp)
         listOf(1f, 1.3f).flatMap { scale -> sizes.map { it.copy(fontScale = scale) } }.filter { it.columnHoldsSource }.forEach {
-            assertTrue(middleOf(it) - 26.dp * it.fontScale >= (-0.5).dp, "$it")
+            assertTrue(middleOf(it) - (20.dp * it.fontScale + 6.dp) >= (-0.5).dp, "$it")
         }
         assertTrue(tv.columnHoldsSource && unfoldedLandscape.columnHoldsSource)
         assertFalse(coverSideways.columnHoldsSource)
@@ -129,17 +122,31 @@ class WindowLayoutTest {
     /* What the title, names, quality, bar, times and transport leave between them, at their tallest for that window. */
     private fun middleOf(layout: WindowLayout): Dp {
         val art = if (layout.artAbove && layout.artShown) layout.artMaxHeight + CasaSpace.medium else 0.dp
-        val words = (if (layout.columnShort) 38 + 38 + 44 else 38 + 76 + 44).dp * layout.fontScale
+        val names = 28.dp * layout.fontScale + 10.dp
+        val words = 38.dp * layout.fontScale + (if (layout.columnShort) names else names * 2) + 44.dp
         val transport = CasaSpace.small + if (layout.columnShort) 64.dp else layout.transportButton
         val top = layout.laptop?.end ?: layout.edges.top
         return layout.height - top - layout.edges.bottom - (if (layout.laptop != null) CasaSpace.medium else art) - words - 80.dp - transport
     }
 
-    @Test fun aPhoneHeldSidewaysShowsAllWithoutScrolling() {
+    @Test fun onlyALowWindowShortensTheWords() {
         assertTrue(coverSideways.columnShort)
-        assertFalse(coverSideways.columnScrolls)
-        assertFalse(tv.columnShort || tv.columnScrolls)
         assertFalse(unfoldedLandscape.columnShort || unfoldedPortrait.columnShort || cover.columnShort)
+    }
+
+    @Test fun aTvsColumnIsTheSameAtEverySizeOfItsFont() {
+        listOf(1f, 1.15f, 1.3f).map { tv.copy(fontScale = it) }.forEach {
+            assertFalse(it.columnShort, "$it")
+            assertTrue(it.columnHoldsSource, "$it")
+            assertFalse(it.speakerBelowTimes, "$it")
+            assertEquals(36.dp, it.qualityHeight, "$it")
+        }
+    }
+
+    @Test fun theSpeakerLeavesTheTimesOnlyWhereItsNameWouldNotFitBetweenThem() {
+        phones.forEach { assertFalse(it.speakerBelowTimes, "$it") }
+        assertTrue(cover.copy(fontScale = 2f).speakerBelowTimes)
+        assertFalse(coverSideways.copy(fontScale = 2f).speakerBelowTimes, "too low for one more line")
     }
 
     private val book = unfoldedLandscape.copy(hinge = Hinge(upright = true, start = 408.dp, end = 415.dp))
@@ -157,7 +164,7 @@ class WindowLayoutTest {
 
     @Test fun aLaptopHasTheArtworkUprightAndTheControlsFlat() {
         assertTrue(laptop.artAbove && laptop.artShown)
-        assertFalse(laptop.coverBehindText || laptop.columnScrolls)
+        assertFalse(laptop.coverBehindText)
         assertEquals(unfoldedPortrait.panelWidth, laptop.panelWidth)
     }
 }

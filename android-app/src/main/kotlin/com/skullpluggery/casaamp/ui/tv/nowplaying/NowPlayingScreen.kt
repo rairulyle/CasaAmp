@@ -31,8 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Pause
@@ -63,15 +61,18 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -118,9 +119,10 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlayingFromLine
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
+import com.skullpluggery.casaamp.ui.common.TextFit
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
-import com.skullpluggery.casaamp.ui.common.TouchTarget
+import com.skullpluggery.casaamp.ui.common.TitleGap
 import com.skullpluggery.casaamp.ui.common.TrackTitleFits
 import com.skullpluggery.casaamp.ui.common.TrackTitleFitsOneLine
 import com.skullpluggery.casaamp.ui.common.byTouch
@@ -148,13 +150,8 @@ private const val TITLE_MAX_LINES = 2
 private const val TITLE_BLOCK_MAX_LINES = 3
 private val messageMaxWidth = 480.dp
 private val placeholderArtSize = 200.dp
-private val qualityLineHeight = 36.dp
 private val pausedIconSize = 28.dp
 private val timesHeight = 24.dp
-private val timesWidth = 72.dp
-
-/* A focused name's ring and growth stay clear of the title's descenders. */
-private val titleGap = CasaSpace.small / 2
 
 private val revealOnlyKeys = setOf(
     Key.DirectionUp,
@@ -367,7 +364,7 @@ fun NowPlayingScreen(
             speakerLine(Modifier.align(Alignment.BottomCenter).padding(bottom = layout.edges.bottom))
             MoreButton(more, MoreSize, Modifier.align(Alignment.BottomEnd).padding(end = layout.textEdges.end, bottom = layout.edges.bottom))
         }
-        if (lyricsStage != null && lyricsPlace == LyricsPlace.InCard) Box(modifier = Modifier.fillMaxSize().cardComesIn(cardEase)) { LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position) }
+        if (lyricsStage != null && lyricsPlace == LyricsPlace.InCard && layout.lyricsCard > 0.dp) Box(modifier = Modifier.fillMaxSize().cardComesIn(cardEase)) { LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position) }
         if (!layout.television) {
             val back = listOf(more.focus, screenFocus)
             MoreActions(
@@ -387,7 +384,12 @@ fun NowPlayingScreen(
                     MoreAction.SHUFFLE -> actions.toggleShuffle()
                     MoreAction.REPEAT -> actions.cycleRepeat()
                     MoreAction.SLEEP_TIMER -> actions.cycleSleepTimer()
-                    MoreAction.LYRICS -> lyrics.toggle()
+                    MoreAction.LYRICS -> if (lyricsStage != null && lyricsPlace == LyricsPlace.InCard && layout.lyricsCard == 0.dp) {
+                        more.close()
+                        lyricsStage.show()
+                    } else {
+                        lyrics.toggle()
+                    }
                     MoreAction.AUDIO_PATH -> onOpenAudioPath(back)
                     MoreAction.PARTY -> onOpenParty(back)
                     MoreAction.ADD_TO_PLAYLIST -> Unit
@@ -597,7 +599,7 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
         val layout = LocalWindowLayout.current
         if (!layout.television) TouchColumn(look, modifier.lyricsColumn().easedOverCard(cardEase, layout)) else Column(modifier = modifier) {
             if (layout.columnHoldsSource) Source()
-            Title(short = layout.columnShort)
+            Title(fits = if (layout.columnShort) TrackTitleFitsOneLine else TrackTitleFits, blockLines = if (layout.columnShort) TITLE_MAX_LINES else TITLE_BLOCK_MAX_LINES)
             Quality(below = speakerFocus)
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 if (pane != null) Lyrics(pane, Modifier.fillMaxSize().padding(top = CasaSpace.medium).graphicsLayer { alpha = if (message == null) 1f else 0f })
@@ -622,16 +624,17 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
 @Composable
 private fun TrackView.TouchColumn(look: NowPlayingLook, modifier: Modifier) {
     val layout = LocalWindowLayout.current
-    val place = primaryPlace(look, track.transportActions, layout)
-    val short = layout.columnShort
-    val withSource = layout.columnHoldsSource
-    Column(modifier = if (layout.columnScrolls) modifier.verticalScroll(rememberScrollState()) else modifier) {
-        val free = (if (layout.columnScrolls) Modifier.heightIn(min = TouchTarget) else Modifier.weight(1f)).fillMaxWidth()
-        when (place) {
-            PrimaryPlace.Row -> {
-                Box(modifier = free) { TouchMessage() }
-                if (withSource) Source()
-                TitleAndButtons(short)
+    val plan = columnPlan(look, track.transportActions, layout)
+    Column(modifier = modifier) {
+        val free = Modifier.weight(1f).fillMaxWidth()
+        when (plan.place) {
+            /* The controls get their height first, however high the words turn out to be. */
+            PrimaryPlace.Row -> Column(modifier = free) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) { TouchMessage() }
+                Column(modifier = Modifier.reachingUp()) {
+                    if (plan.source) Source()
+                    TitleAndButtons(plan)
+                }
             }
             PrimaryPlace.Stack -> {
                 Box(modifier = free) {
@@ -639,17 +642,20 @@ private fun TrackView.TouchColumn(look: NowPlayingLook, modifier: Modifier) {
                     buttons.Pills(Modifier.align(Alignment.BottomEnd).wrapContentHeight(Alignment.Bottom, unbounded = true))
                 }
                 Spacer(modifier = Modifier.height(stackGap))
-                MoreAndTitle(withSource, short)
+                MoreAndTitle(plan)
             }
-            PrimaryPlace.StackBeside -> Row(modifier = free, horizontalArrangement = Arrangement.spacedBy(BesideGap), verticalAlignment = Alignment.Bottom) {
-                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) { TouchMessage() }
-                    MoreAndTitle(withSource, short)
+            PrimaryPlace.StackBeside -> {
+                Row(modifier = free, horizontalArrangement = Arrangement.spacedBy(BesideGap), verticalAlignment = Alignment.Bottom) {
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) { TouchMessage() }
+                        MoreAndTitle(plan, Modifier.reachingUp())
+                    }
+                    buttons.Pills()
                 }
-                buttons.Pills()
+                if (plan.qualityBelow) Box(modifier = Modifier.padding(start = MoreSize + BesideGap)) { TouchQuality(plan) }
             }
         }
-        TouchPlayback(place)
+        TouchPlayback(plan)
     }
 }
 
@@ -657,29 +663,39 @@ private fun TrackView.TouchColumn(look: NowPlayingLook, modifier: Modifier) {
 private fun TrackView.TouchMessage(modifier: Modifier = Modifier) =
     Message(modifier.fillMaxSize().wrapContentHeight(Alignment.Bottom, unbounded = true).padding(vertical = CasaSpace.small), overLyrics = true)
 
+/* Words higher than their room pass its top, and none of them is cut. */
+private fun Modifier.reachingUp() = wrapContentHeight(Alignment.Bottom, unbounded = true)
+
 @Composable
-private fun TrackView.TitleAndButtons(short: Boolean) {
+private fun TrackView.TitleAndButtons(plan: ColumnPlan) {
     Row(horizontalArrangement = Arrangement.spacedBy(BesideGap)) {
-        Box(modifier = Modifier.weight(1f)) { Title(short = short) }
+        Box(modifier = Modifier.weight(1f)) { TouchTitle(plan) }
         buttons.LikeAndMore(more)
     }
-    Quality(below = barFocus.takeIf { seekable } ?: speakerFocus)
+    if (plan.words.quality) TouchQuality(plan)
 }
 
 @Composable
-private fun TrackView.MoreAndTitle(withSource: Boolean, short: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(BesideGap), verticalAlignment = Alignment.CenterVertically) {
+private fun TrackView.TouchTitle(plan: ColumnPlan) = Title(fits = plan.words.title, blockLines = plan.words.lines, withNames = plan.words.names, nameStyle = plan.words.nameStyle, titleGap = plan.words.titleGap)
+
+@Composable
+private fun TrackView.TouchQuality(plan: ColumnPlan) = Quality(below = barFocus.takeIf { seekable } ?: speakerFocus, gap = plan.gap)
+
+@Composable
+private fun TrackView.MoreAndTitle(plan: ColumnPlan, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(BesideGap), verticalAlignment = Alignment.CenterVertically) {
         MoreButton(more, MoreSize, Modifier.focusProperties { up = playPauseFocus })
         Column(modifier = Modifier.weight(1f)) {
-            if (withSource) Source()
-            Title(short = short)
-            Quality(below = barFocus.takeIf { seekable } ?: speakerFocus)
+            if (plan.source) Source()
+            TouchTitle(plan)
+            if (plan.words.quality && !plan.qualityBelow) TouchQuality(plan)
         }
     }
 }
 
 @Composable
-private fun TrackView.TouchPlayback(place: PrimaryPlace) {
+private fun TrackView.TouchPlayback(plan: ColumnPlan) {
+    val row = plan.place == PrimaryPlace.Row
     val duration = track.duration?.takeIf { it > 0 }
     val elapsed = rememberPosition(position)
     if (duration != null) {
@@ -692,26 +708,53 @@ private fun TrackView.TouchPlayback(place: PrimaryPlace) {
             onSeek = actions.seek,
             scrub = scrub,
             down = speakerFocus,
-            modifier = Modifier.padding(top = CasaSpace.small).neverHeld().focusRequester(barFocus).focusProperties { if (track.hasQueue) up = quality.focus },
+            modifier = Modifier.padding(top = plan.gap).neverHeld().focusRequester(barFocus).focusProperties { if (track.hasQueue) up = quality.focus },
         )
     }
-    Box(modifier = Modifier.fillMaxWidth().graphicsLayer(), contentAlignment = Alignment.Center) {
-        if (duration != null) {
-            ElapsedTime(position = elapsed, duration = duration, scrub = scrub, modifier = Modifier.align(Alignment.CenterStart))
-            Text(text = formatTime(duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textSecondary, modifier = Modifier.align(Alignment.CenterEnd))
-        }
-        if (track.isRadio) {
-            Text(text = stringResource(R.string.now_playing_live_radio), style = CasaType.caption, color = CasaTheme.colors.textSecondary, modifier = Modifier.align(Alignment.CenterStart))
-        }
-        speakerLine(
-            (if (place == PrimaryPlace.Row) Modifier else Modifier.aboveLyricsCard()).padding(horizontal = timesWidth * LocalWindowLayout.current.fontScale).focusProperties {
-                if (seekable) up = barFocus
-                if (place == PrimaryPlace.Row) down = playPauseFocus
-            },
-        )
-    }
-    if (place == PrimaryPlace.Row) buttons.TransportRow(Modifier.padding(top = CasaSpace.small).aboveLyricsCard().focusProperties { up = speakerFocus })
+    TimesAndSpeaker(
+        below = LocalWindowLayout.current.speakerBelowTimes,
+        start = {
+            when {
+                duration != null -> ElapsedTime(position = elapsed, duration = duration, scrub = scrub)
+                track.isRadio -> Text(text = stringResource(R.string.now_playing_live_radio), style = CasaType.caption, color = CasaTheme.colors.textSecondary)
+            }
+        },
+        end = { if (duration != null) Text(text = formatTime(duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textSecondary) },
+        speaker = {
+            speakerLine(
+                (if (row) Modifier else Modifier.aboveLyricsCard()).focusProperties {
+                    if (seekable) up = barFocus
+                    if (row) down = playPauseFocus
+                },
+            )
+        },
+    )
+    if (row) buttons.TransportRow(Modifier.padding(top = plan.gap).aboveLyricsCard().focusProperties { up = speakerFocus }, most = plan.transport)
 }
+
+/* The speaker in the middle of the line with the times, with all that the wider of the two leaves it, or under them. */
+@Composable
+private fun TimesAndSpeaker(below: Boolean, start: @Composable () -> Unit, end: @Composable () -> Unit, speaker: @Composable () -> Unit) = Layout(
+    contents = listOf(start, end, speaker),
+    modifier = Modifier.fillMaxWidth().graphicsLayer(),
+) { (starts, ends, speakers), constraints ->
+    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+    val left = starts.map { it.measure(loose) }
+    val right = ends.map { it.measure(loose) }
+    val times = left + right
+    val room = if (below) loose.maxWidth else (loose.maxWidth - times.maxWidth() * 2).coerceAtLeast(0)
+    val middle = speakers.map { it.measure(loose.copy(maxWidth = room)) }
+    val timesHeight = if (below) times.maxHeight() else maxOf(times.maxHeight(), middle.maxHeight())
+    layout(constraints.maxWidth, if (below) timesHeight + middle.maxHeight() else timesHeight) {
+        left.forEach { it.place(0, (timesHeight - it.height) / 2) }
+        right.forEach { it.place(constraints.maxWidth - it.width, (timesHeight - it.height) / 2) }
+        middle.forEach { it.place((constraints.maxWidth - it.width) / 2, if (below) timesHeight else (timesHeight - it.height) / 2) }
+    }
+}
+
+private fun List<Placeable>.maxWidth() = maxOfOrNull { it.width } ?: 0
+
+private fun List<Placeable>.maxHeight() = maxOfOrNull { it.height } ?: 0
 
 /* Down goes past the names where neither opens anything: a side button can be nearer than the quality. */
 @Composable
@@ -728,28 +771,34 @@ private fun TrackView.Source(centred: Boolean = false) {
 }
 
 /* The title and the names under it share three lines. The artist and the album stand on one line; when they do not
-   fit there and the title leaves two, each takes its own, else they share the one, cut short. In a `short` column the
+   fit there and the title leaves two, each takes its own, else they share the one, cut short. In a low column the
    title keeps to one line and so do the names. */
 @Composable
-private fun TrackView.Title(centred: Boolean = false, short: Boolean = false) {
-    val blockLines = if (short) TITLE_MAX_LINES else TITLE_BLOCK_MAX_LINES
+private fun TrackView.Title(
+    centred: Boolean = false,
+    fits: List<TextFit> = TrackTitleFits,
+    blockLines: Int = TITLE_BLOCK_MAX_LINES,
+    withNames: Boolean = true,
+    nameStyle: TextStyle = CasaType.rowTitle,
+    titleGap: Dp = TitleGap,
+) {
     /* Written while measuring and read only when Down is pressed. */
     val stackedNames = remember { AtomicBoolean() }
-    val names = listOf(track.chapter?.name.orEmpty() to track.chapterPage, track.artist to track.artistPage, track.album to track.albumPage).filter { (name, _) -> name.isNotEmpty() }
+    val names = listOf(track.chapter?.name.orEmpty() to track.chapterPage, track.artist to track.artistPage, track.album to track.albumPage).filter { (name, _) -> withNames && name.isNotEmpty() }
     Layout(
         content = {
             FittedText(
                 text = track.title,
-                fits = if (short) TrackTitleFitsOneLine else TrackTitleFits,
+                fits = fits,
                 color = CasaTheme.colors.text,
                 textAlign = if (centred) TextAlign.Center else TextAlign.Start,
             )
-            LinkSeparator(CasaType.rowTitle)
+            LinkSeparator(nameStyle)
             names.forEachIndexed { index, (name, page) ->
                 val linkBelow = names.drop(index + 1).any { (_, below) -> below != null }
                 TextLink(
                     text = name,
-                    style = CasaType.rowTitle,
+                    style = nameStyle,
                     onClick = page?.let { { actions.openPage(it) } },
                     focusable = controlsVisible,
                     /* In the vinyl arrangement a long name also reaches over the side buttons, which can be nearer. */
@@ -793,16 +842,16 @@ class QualityLineShown(val line: QualityLine?, val focus: FocusRequester, val op
 /* What really plays, under the title, shown at rest and never moving. With the controls shown it takes focus and OK
    opens the audio path. For a queue its room is kept while the next stream is not known yet, so the title stays put. */
 @Composable
-private fun TrackView.Quality(centred: Boolean = false, below: FocusRequester?) {
+private fun TrackView.Quality(centred: Boolean = false, below: FocusRequester?, gap: Dp = CasaSpace.small) {
     val line = quality.line
     if (line == null && !track.hasQueue) return
     CasaSurface(
         onClick = quality.open,
         pressable = controlsVisible,
         modifier = Modifier
-            .padding(top = CasaSpace.small)
+            .padding(top = gap)
             .then(if (centred) Modifier else Modifier.offset(x = -CasaSpace.small))
-            .height(qualityLineHeight)
+            .height(LocalWindowLayout.current.qualityHeight)
             .focusRequester(quality.focus)
             .focusProperties {
                 canFocus = controlsVisible && (line != null || track.hasQueue)

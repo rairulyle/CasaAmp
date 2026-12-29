@@ -74,7 +74,7 @@ private val smallIconSize = 20.dp
 internal val PillsWidth = pillSize.width
 internal val BesideGap = 14.dp
 internal val MoreSize = 43.dp
-private val besideTitleSize = 40.dp
+internal val BesideTitleSize = 40.dp
 
 private const val BUTTON_GAP = 0.09f
 private const val BUTTON_ICON = 0.73f
@@ -104,7 +104,7 @@ internal fun primaryPlace(look: NowPlayingLook, actions: List<PlayerAction>, lay
     NowPlayingLook.VINYL -> when {
         PlayerAction.SKIP_BACK in actions -> PrimaryPlace.Row
         layout.pillsAboveTitle -> if (layout.artOverPills == null) PrimaryPlace.Row else PrimaryPlace.Stack
-        layout.roomAboveBar >= stackHeight(MOST_PILLS) + CasaSpace.small -> PrimaryPlace.StackBeside
+        layout.roomAboveBar >= tallestStack -> PrimaryPlace.StackBeside
         else -> PrimaryPlace.Row
     }
 }
@@ -119,6 +119,9 @@ internal val WindowLayout.artOverPills: Dp?
         ?.coerceAtMost(artMaxHeight)
 
 internal fun stackHeight(count: Int): Dp = pillSize.height * count + pillGap * (count - 1)
+
+/* With the gap to the bar under it. */
+internal val tallestStack = stackHeight(MOST_PILLS) + CasaSpace.small
 
 internal class RowSizes(val button: Dp, val gap: Dp)
 
@@ -146,8 +149,7 @@ internal fun PlayerButtonState.Pills(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun PlayerButtonState.TransportRow(modifier: Modifier = Modifier) {
-    val most = LocalWindowLayout.current.transportButton
+internal fun PlayerButtonState.TransportRow(modifier: Modifier = Modifier, most: Dp = LocalWindowLayout.current.transportButton) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val shown = track.transportActions
         val sizes = rowSizes(maxWidth, shown.size, most)
@@ -161,8 +163,8 @@ internal fun PlayerButtonState.TransportRow(modifier: Modifier = Modifier) {
 @Composable
 internal fun PlayerButtonState.LikeAndMore(menu: MoreMenu, modifier: Modifier = Modifier) {
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-        LikeButton(DpSize(besideTitleSize, besideTitleSize))
-        MoreButton(menu, besideTitleSize)
+        LikeButton(DpSize(BesideTitleSize, BesideTitleSize))
+        MoreButton(menu, BesideTitleSize)
     }
 }
 

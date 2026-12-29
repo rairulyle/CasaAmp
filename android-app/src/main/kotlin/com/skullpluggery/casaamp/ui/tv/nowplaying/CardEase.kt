@@ -57,7 +57,7 @@ internal fun rememberCardEase(): CardEase {
 }
 
 /* On the column, which stands on the card, or on the window's end without one. */
-internal fun Modifier.easedOverCard(ease: CardEase, layout: WindowLayout): Modifier = if (layout.columnScrolls) this else graphicsLayer {
+internal fun Modifier.easedOverCard(ease: CardEase, layout: WindowLayout): Modifier = graphicsLayer {
     translationY = columnLift(ease.taken, layout.lyricsCard).toPx()
 }
 

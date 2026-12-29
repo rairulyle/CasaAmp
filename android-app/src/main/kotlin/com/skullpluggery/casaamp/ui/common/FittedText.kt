@@ -17,8 +17,11 @@ class TextFit(val style: TextStyle, val lines: Int)
 
 /* A longer name steps down in size before it is cut; the smaller sizes take about the height of the larger one's lines. */
 val HeroNameFits = listOf(TextFit(CasaType.hero, lines = 2), TextFit(CasaType.screenTitle.copy(lineHeight = 32.sp), lines = 3))
-val TrackTitleFits = listOf(TextFit(CasaType.trackTitle, lines = 2), TextFit(CasaType.trackTitle.copy(fontSize = 24.sp, lineHeight = 28.sp), lines = 3))
-val TrackTitleFitsOneLine = listOf(TextFit(CasaType.trackTitle, lines = 1), TextFit(CasaType.trackTitle.copy(fontSize = 24.sp, lineHeight = 28.sp), lines = 1))
+private val smallTrackTitle = CasaType.trackTitle.copy(fontSize = 24.sp, lineHeight = 28.sp)
+val TrackTitleFits = listOf(TextFit(CasaType.trackTitle, lines = 2), TextFit(smallTrackTitle, lines = 3))
+val TrackTitleFitsOneLine = listOf(TextFit(CasaType.trackTitle, lines = 1), TextFit(smallTrackTitle, lines = 1))
+val TrackTitleFitsSmall = TrackTitleFitsOneLine.takeLast(1)
+val TrackTitleFitsLeast = listOf(TextFit(CasaType.trackTitle.copy(fontSize = 20.sp, lineHeight = 24.sp), lines = 1))
 
 /* The text in the first of `fits` that holds it whole, or cut short in the last. */
 @Composable

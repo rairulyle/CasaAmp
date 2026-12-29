@@ -90,7 +90,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
-private const val DIM = 0.92f
+private const val DIM = 0.98f
 private const val RISE_MILLIS = 260
 private const val LEAVE_MILLIS = 160
 private const val STEP_MILLIS = 30

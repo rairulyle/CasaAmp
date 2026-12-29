@@ -129,7 +129,6 @@ import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewPlaylists
-import com.skullpluggery.casaamp.ui.common.pulledDown
 import com.skullpluggery.casaamp.ui.common.sharedWidths
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.textOf
@@ -139,6 +138,7 @@ import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
+import com.skullpluggery.casaamp.ui.tv.frame.pulledDown
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 

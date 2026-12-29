@@ -141,10 +141,13 @@ import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroActions
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
+import com.skullpluggery.casaamp.ui.tv.frame.PlayerSheetHost
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectPill
 import com.skullpluggery.casaamp.ui.tv.frame.TopBar
 import com.skullpluggery.casaamp.ui.tv.frame.TopCorner
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
+import com.skullpluggery.casaamp.ui.tv.frame.rememberPlayerSheet
+import com.skullpluggery.casaamp.ui.tv.frame.underPlayer
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.home.TouchedHero
 import com.skullpluggery.casaamp.ui.tv.item.ItemActions
@@ -346,11 +349,15 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val backStack = rememberNavBackStack(*start)
     val top = backStack.lastOrNull()
     val layout = LocalWindowLayout.current
+    val pages = if (layout.television) backStack else backStack.filter { it != Destination.NowPlaying }
+    /* The page in front, or right under now playing. */
+    val page = pages.lastOrNull()
+    val sheet = rememberPlayerSheet(open = top == Destination.NowPlaying && !layout.television)
+    val touch = byTouch()
     LaunchedEffect(top, layout) {
         onTop(top)
-        heroes.focused.setHeroOnTop(showsHero(top, layout))
+        heroes.focused.setHeroOnTop(showsHero(page, layout))
     }
-    val touch = byTouch()
     LaunchedEffect(top, touch) { frame.dropBarFocus(touch) }
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
@@ -364,8 +371,11 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         if (backStack.navigate(Destination.NowPlaying)) nowPlayingOpenedFrom = from
     }
     val closeNowPlaying: () -> Unit = {
-        frame.pendingBarFocus = nowPlayingOpenedFrom
-        backStack.removeLastOrNull()
+        /* It is still there while it leaves: a second press then must not close the page under it. */
+        if (backStack.lastOrNull() == Destination.NowPlaying) {
+            frame.pendingBarFocus = nowPlayingOpenedFrom
+            backStack.removeLastOrNull()
+        }
     }
     LaunchedEffect(playback) {
         playback.played.collect { option ->
@@ -483,11 +493,29 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             }
             val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
             val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
-            val focusedHero = showsFocusedHero(top, layout)
-            val ownHero = showsHero(top, layout) && !focusedHero
-            FocusedHeroImage(target = if (heroOnTop) heroTarget.takeUnless { ownHero } else heroShown, shown = heroShown, visible = focusedHero, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
-            SignedInNavigation(backStack, playback, lyrics, heroes, audio, accounts, reconnecting, panelOpen = panel != null, openPanel = openPanel, openTag = openTag, openFromNowPlaying = openFromNowPlaying, closeNowPlaying = closeNowPlaying, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
-            if (top is Destination && top !in fullScreens) BarArea(backStack.sectionOf(top), subpage = top !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), reconnecting, panelOpen = panel != null, onPress)
+            val focusedHero = showsFocusedHero(page, layout)
+            val ownHero = showsHero(page, layout) && !focusedHero
+            val player: @Composable () -> Unit = {
+                NowPlayingRoute(
+                    playback = playback,
+                    lyricsModel = lyrics,
+                    audio = audio,
+                    reconnecting = reconnecting,
+                    panelOpen = panel != null,
+                    onOpenQueue = { openPanel(Panel.Queue, it) },
+                    onOpenSpeakers = { openPanel(Panel.Speakers, it) },
+                    onOpenAudioPath = { openPanel(Panel.AudioPath, it) },
+                    onOpenParty = { openPanel(Panel.Party, it) },
+                    onNavigate = openFromNowPlaying,
+                    onBack = closeNowPlaying,
+                )
+            }
+            Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
+                FocusedHeroImage(target = if (heroOnTop) heroTarget.takeUnless { ownHero } else heroShown, shown = heroShown, visible = focusedHero, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
+                SignedInNavigation(backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, player = player, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
+                if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), reconnecting, panelOpen = panel != null, onPress)
+            }
+            PlayerSheetHost(sheet, player)
             ReconnectPill(visible = reconnecting, certificateWanted = (state as? SessionState.Connecting)?.certificateWanted == true, modifier = Modifier.align(Alignment.TopCenter))
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
@@ -577,17 +605,14 @@ private fun BarArea(
 @Composable
 private fun SignedInNavigation(
     backStack: NavBackStack<NavKey>,
+    pages: List<NavKey>,
     playback: PlaybackViewModel,
-    lyrics: LyricsViewModel,
     heroes: HeroViewModel,
-    audio: AudioPathViewModel,
     accounts: AccountsViewModel,
-    reconnecting: Boolean,
     panelOpen: Boolean,
-    openPanel: (Panel, List<FocusRequester>) -> Unit,
+    underPlayer: Boolean,
     openTag: ((TagSubject) -> Unit)?,
-    openFromNowPlaying: (Destination) -> Unit,
-    closeNowPlaying: () -> Unit,
+    player: @Composable () -> Unit,
     settingsStart: Setting?,
     onSettingsStarted: () -> Unit,
 ) {
@@ -601,6 +626,7 @@ private fun SignedInNavigation(
             onGoHome = { backStack.navigate(Destination.Home) },
             onTop = { backStack.lastOrNull() == destination },
             covered = panelOpen,
+            underPlayer = underPlayer,
             content = { CompositionLocalProvider(LocalCardActions provides cardActions, content = content) },
         )
     }
@@ -609,7 +635,7 @@ private fun SignedInNavigation(
         CompositionLocalProvider(LocalFocusReporter provides heroes.focused, LocalHero provides { hero }, content = content)
     }
     NavDisplay(
-        backStack = backStack,
+        backStack = pages,
         onBack = { backStack.removeLastOrNull() },
         entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
         transitionSpec = { fade() },
@@ -647,21 +673,7 @@ private fun SignedInNavigation(
                 BackHandler(enabled = open, onBack = close)
                 AccountsRoute(accounts, onClose = close)
             }
-            entry<Destination.NowPlaying> {
-                NowPlayingRoute(
-                    playback = playback,
-                    lyricsModel = lyrics,
-                    audio = audio,
-                    reconnecting = reconnecting,
-                    panelOpen = panelOpen,
-                    onOpenQueue = { openPanel(Panel.Queue, it) },
-                    onOpenSpeakers = { openPanel(Panel.Speakers, it) },
-                    onOpenAudioPath = { openPanel(Panel.AudioPath, it) },
-                    onOpenParty = { openPanel(Panel.Party, it) },
-                    onNavigate = openFromNowPlaying,
-                    onBack = closeNowPlaying,
-                )
-            }
+            entry<Destination.NowPlaying> { player() }
         },
     )
 }

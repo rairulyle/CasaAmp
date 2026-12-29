@@ -63,6 +63,7 @@ class Preferences(private val settings: Settings) {
     private val nowPlayingWhenIdle = Flag("now_playing_when_idle", default = true)
     private val deviceAsSpeaker = Flag("use_as_speaker", default = true)
     private val signInOnStart = Flag("auto_sign_in", default = true)
+    private val lookHint = Flag("look_hint_due", default = true)
 
     private val speakerDelay = MutableStateFlow(settings.getInt(SPEAKER_DELAY_KEY, 0).coerceIn(speakerDelayRange))
 
@@ -84,6 +85,9 @@ class Preferences(private val settings: Settings) {
     val showNowPlayingWhenIdle: StateFlow<Boolean> = nowPlayingWhenIdle.value
     val useAsSpeaker: StateFlow<Boolean> = deviceAsSpeaker.value
     val autoSignIn: StateFlow<Boolean> = signInOnStart.value
+
+    /* Whether now playing still has to tell, once, that holding it offers its other looks. */
+    val lookHintDue: StateFlow<Boolean> = lookHint.value
 
     /* How late what this device is plugged into, such as a receiver or a soundbar, plays what it is given. */
     val speakerDelayMs: StateFlow<Int> = speakerDelay.asStateFlow()
@@ -107,6 +111,7 @@ class Preferences(private val settings: Settings) {
     fun setShowNowPlayingWhenIdle(on: Boolean) = nowPlayingWhenIdle.set(on)
     internal fun setUseAsSpeaker(on: Boolean) = deviceAsSpeaker.set(on)
     fun setAutoSignIn(on: Boolean) = signInOnStart.set(on)
+    fun lookHintGiven() = lookHint.set(false)
 
     fun stepSpeakerDelay(up: Boolean) {
         val next = (speakerDelay.value + if (up) SPEAKER_DELAY_STEP_MS else -SPEAKER_DELAY_STEP_MS).coerceIn(speakerDelayRange)

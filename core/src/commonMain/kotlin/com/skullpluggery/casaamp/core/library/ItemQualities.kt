@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -61,6 +62,9 @@ private class Recent<K, V>(private val all: Map<K, V> = emptyMap()) {
 /* The server plays a track from the best source of its library item, which a service's own listing does not know. */
 private val MediaItem.listsWhatPlays: Boolean get() = if (mediaType == MediaType.TRACK) provider == LIBRARY else listsEveryFormat
 
+/* What a page is opened with and what other items name: it says nothing of its sources. */
+private val MediaItem.isShortForm: Boolean get() = mediaType == MediaType.ALBUM && providerMappings.isEmpty()
+
 /* The places in view, then the next ones the way the list moves, nearest first. Before any came into view, as under
    a tall header, the first ones. */
 internal fun placesNear(seen: IntRange, before: IntRange): List<Int> = when {
@@ -70,7 +74,7 @@ internal fun placesNear(seen: IntRange, before: IntRange): List<Int> = when {
 }
 
 /* The source and original quality of any item, wherever it is listed: of what streams while it plays, then of what it last
-   streamed as, and until either is known of what would play. What its own listing leaves out of that is looked up: an album's formats on its
+   streamed as, and until either is known of what would play: what a full listing of it says, before what was looked up. What its own listing leaves out of that is looked up: an album's formats on its
    tracks once it has focus, a service's track in the library already when it comes near the view. */
 class ItemQualities(
     private val library: LibraryRepository,
@@ -94,7 +98,7 @@ class ItemQualities(
 
     /* What is known of it at once. `plays` is for the one row that stands for what plays now: it shows what comes out. */
     fun now(item: MediaItem, plays: Boolean = false): QualityLine? =
-        playingPath(item)?.path?.line?.takeIf { plays } ?: streamed(item) ?: known(item) ?: listedQualityOf(item, providers.value)
+        playingPath(item)?.path?.line?.takeIf { plays } ?: streamed(item) ?: expected(item)
 
     /* The same, and what is still found out. The caller cancels this when focus moves on, so passing over an item asks the
        server nothing. */
@@ -117,11 +121,21 @@ class ItemQualities(
         if (item != null) streams.update { it.with(account to item.uri, Streamed(account, item.identity, details.copy(audioProcessing = null))) }
     }
 
+    private fun expected(item: MediaItem): QualityLine? {
+        val listed = listedQualityOf(item, providers.value)
+        return if (item.listsWhatPlays) listed ?: known(item) else known(item) ?: listed
+    }
+
     internal fun known(item: MediaItem): QualityLine? = keyOf(item)?.let { kept.value[it] }
+
+    /* So a form of it that lists less gives the same answer. */
+    private fun learn(item: MediaItem, listed: QualityLine?) {
+        if (listed != null && providers.value != ProviderNames.NONE) keyOf(item)?.let { keep(it, listed) }
+    }
 
     internal suspend fun predict(item: MediaItem): QualityLine? {
         if (!item.hasFormat) return null
-        if (item.listsWhatPlays) return listedQualityOf(item, providers.value)
+        if (item.listsWhatPlays) return listedQualityOf(item, providers.value).also { learn(item, it) }
         loadedProviders()
         val key = keyOf(item) ?: return null
         val known = withTimeoutOrNull(LOOKUP_REST) { kept.first { key in it } } ?: return lookUp(key, item)
@@ -161,7 +175,7 @@ class ItemQualities(
             when {
                 key in kept.value -> kept.value[key]
                 session.state.value !is SessionState.Ready -> null
-                else -> ask(item, key.providers).also { keep(key, it) }
+                else -> ask(item, key)
             }
         } catch (_: NotConnectedException) {
             null
@@ -170,12 +184,16 @@ class ItemQualities(
         }
     }
 
-    private suspend fun ask(item: MediaItem, names: ProviderNames): QualityLine? =
-        if (item.mediaType == MediaType.TRACK) {
-            trackQualityOf(item, unlessRefused { library.libraryItemOf(item) }, names)
-        } else {
-            albumQualityOf(item, unlessRefused { library.albumTracks(item.itemId, item.provider) }.orEmpty(), names)
-        }
+    private suspend fun ask(item: MediaItem, key: AccountItem): QualityLine? {
+        val full = if (item.isShortForm) unlessRefused { library.item(item.mediaType, item.itemId, item.provider) } ?: return null else item
+        return keepUnlessKnown(key, qualityOf(full, key.providers))
+    }
+
+    private suspend fun qualityOf(item: MediaItem, names: ProviderNames): QualityLine? = when {
+        item.mediaType == MediaType.TRACK -> trackQualityOf(item, unlessRefused { library.libraryItemOf(item) }, names)
+        item.listsEveryFormat -> listedQualityOf(item, names)
+        else -> albumQualityOf(item, unlessRefused { library.albumTracks(item.itemId, item.provider) }.orEmpty(), names)
+    }
 
     /* A refusal is an answer and is kept; a lost connection is not, or every row near the view would keep it. */
     private suspend fun <T> unlessRefused(block: suspend () -> T): T? = try {
@@ -185,4 +203,8 @@ class ItemQualities(
     }
 
     private fun keep(key: AccountItem, quality: QualityLine?) = kept.update { it.with(key, quality) }
+
+    /* A full listing that came while this was looked up stands. */
+    private fun keepUnlessKnown(key: AccountItem, quality: QualityLine?): QualityLine? =
+        kept.updateAndGet { if (key in it) it else it.with(key, quality) }[key]
 }

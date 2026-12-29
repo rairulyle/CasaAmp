@@ -33,7 +33,8 @@ This product includes code adapted from Mochy Music, by realidkroo:
 
 Mochy Music
   Source: https://github.com/realidkroo/Mochy-Music
-  Commit: 7d1e6b389e4b89066a95dec6e2b887aba79a8320
+  Commit: 7d1e6b389e4b89066a95dec6e2b887aba79a8320, whose files named below for
+    the turntable are the same in 7fdce1d79c68f3be92aa0673cb66480d93a27218
   Licence: GNU General Public License, version 3
   Adapted, and changed for CasaAmp, for the turntable of vinyl mode. Each file
   names what it took in its header. Nothing else from Mochy Music is used.
@@ -43,13 +44,18 @@ Mochy Music
     slab it stands on, and the stylus reach and angle that put the stylus on a
     groove, from app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/
     TurntableArt.kt, TurntableArm.kt and DiscCover.kt (the arm's size against
-    the record).
+    the record); and, for the turntable without a plinth, the pill-shaped slab
+    under the arm, from drawArmBase in TurntableArt.kt.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Turntable.kt
     the plinth's finish (a soft shadow of widening copies, a diagonal gradient
     and an edge that catches the light), from drawArmBase in TurntableArt.kt,
     the noise function of its brushed grain, from hash in TurntableArt.kt, and
     the framing (a record larger than its box, running off the edges), from
-    discGeometryFor in DiscCover.kt.
+    discGeometryFor in DiscCover.kt. For the turntable without a plinth: where
+    the arm stands beside the record, from TurntableArm.kt, the shadow under the
+    record, from DiscCover.kt, and how it is sized and placed in a narrow and in
+    a wide window, from turntableStageWidth and turntableLeftOffset in
+    DiscCoverStack.kt.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/VinylRecord.kt
     the record's surface (grooves, the light on them, track gaps, run-out and
     lip), from drawVinyl in TurntableArt.kt, and the size of its label, from

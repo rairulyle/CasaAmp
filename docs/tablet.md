@@ -37,12 +37,12 @@ Now playing, by the window's shape:
 
 | Window | Cover | Vinyl |
 |---|---|---|
-| wide, and at least 700 × 520 dp | as on a TV: the text over the cover, the lyrics beside it | the turntable as high as the window where the text keeps 340 dp, else filling the left 44% of the window |
+| wide, and at least 700 × 520 dp | as on a TV: the text over the cover, the lyrics beside it | the turntable at the left, as high as the window or at most 44% of its width |
 | wide and lower | the cover at the left, the text beside it | the turntable at the left |
-| upright | the cover above the text | the turntable above the text, from side to side and under the status bar |
-| half open | the cover in one half, the text and controls in the other: beside each other as a book, above and below as a laptop | the same, with the turntable filling its half from the window's edges to the fold |
+| upright | the cover above the text | the turntable above the text; from 600 dp wide its record is whole and in the middle |
+| half open | the cover in one half, the text and controls in the other: beside each other as a book, above and below as a laptop | the same, with the turntable in its half |
 
-The turntable never stands in a box: in a place of another shape than a TV's half it is as large as fits with its arm whole, at the right, and its plinth reaches on to the other edges.
+Off a TV the turntable has no plinth and no platter: the record, the arm and the slab under it stand straight on the backdrop, so there is no edge between them and the text. The arm and its slab are always whole and clear of the status bar. Only the record may run off, over the left edge, where the window is narrow or the text stands beside it (`bareDeckPlaceIn` in the `theme` module; the place it is given is `VinylPlace` in `ui/tv/nowplaying`).
 
 The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it. Where the text and the controls still lack height, the title and the names keep one line each and the line above the buttons goes; lower still they scroll. No control is squeezed below 48 dp of room.
 

@@ -148,12 +148,13 @@ data class WindowLayout(
     val letterSize = if (television) 36.dp else 44.dp
 
     /* Now playing. The cover fills the window's side or middle, with the text over it, only in a wide enough window; else
-       the artwork stands beside the text or, in an upright window, above it. The turntable is as high as the window
-       where that leaves the text its room, and elsewhere fills the artwork's place. At a fold the artwork takes one half and the text and the
+       the artwork stands beside the text or, in an upright window, above it. On a TV the turntable is as
+       high as the window and fills its side; elsewhere it stands on the backdrop in the artwork's place. At a fold the artwork takes one half and the text and the
        controls the other. */
     val artAbove = if (hinge != null) laptop != null else width < height
     val coverBehindText = hinge == null && !artAbove && width >= coverFrom && height - edges.top - edges.bottom >= sideColumnHeight
-    val deckToEdges = hinge == null && !artAbove && width - height * TURNTABLE_ASPECT >= deckTextWidth
+    private val columnBesideWide = hinge == null && !artAbove && width - height * TURNTABLE_ASPECT >= deckTextWidth
+    val deckToEdges = television && columnBesideWide
     val artMaxHeight: Dp
         get() {
             val below = if (sideButtonsPerRow == Int.MAX_VALUE) columnHeight else columnHeightTwoRows
@@ -168,7 +169,7 @@ data class WindowLayout(
                 artAbove || compact -> textEdges.start + textEdges.end
                 else -> artMaxWidth + textEdges.start * 2 + textEdges.end
             }
-            return if (deckToEdges || width - taken >= oneButtonRowFrom) Int.MAX_VALUE else 4
+            return if (columnBesideWide || width - taken >= oneButtonRowFrom) Int.MAX_VALUE else 4
         }
 
     private val columnRoom: Dp

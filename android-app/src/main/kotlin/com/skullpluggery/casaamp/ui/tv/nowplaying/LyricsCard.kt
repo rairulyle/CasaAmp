@@ -99,6 +99,7 @@ private val rollFade = spring<Float>(stiffness = Spring.StiffnessMediumLow)
 private val slideSpring = spring<Float>(stiffness = Spring.StiffnessVeryLow)
 
 private val lyricsCardRoom = TouchTarget
+internal val lyricsCardTakes = lyricsCardRoom + CasaSpace.small
 
 /* Where the lyrics stand in now playing: among the player's own parts where a remote drives it, else in a card at its bottom
    that opens them over the whole screen. */
@@ -121,7 +122,7 @@ internal fun cardAcross(columnStart: Float, columnEnd: Float, maxWidth: Float): 
 }
 
 /* The player with the card's room taken from it counts that as the system's. */
-internal fun WindowLayout.withLyricsCard(): WindowLayout = copy(insets = insets.copy(bottom = insets.bottom + lyricsCardRoom + CasaSpace.small))
+internal fun WindowLayout.withLyricsCard(): WindowLayout = copy(insets = insets.copy(bottom = insets.bottom + lyricsCardTakes), lyricsCard = lyricsCardTakes)
 
 /* One line of the lyrics at the bottom of the player. A press or a pull upwards opens them all. */
 @Composable

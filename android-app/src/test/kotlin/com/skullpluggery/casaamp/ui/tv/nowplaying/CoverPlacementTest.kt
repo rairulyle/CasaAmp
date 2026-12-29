@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.theme.COVER_AS_GOOD_AS_GONE
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.Hinge
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -35,6 +36,17 @@ class CoverPlacementTest {
             val place = assertNotNull(coverPlace(layout))
             assertEquals(1f, place.height)
             assertEquals(0.44f, place.width, 1e-3f)
+        }
+    }
+
+    @Test fun theLyricsCardDoesNotChangeTheCoversSize() {
+        listOf(phone, phoneSideways, unfolded, unfoldedSideways, tablet).forEach { assertEquals(coverPlace(it), coverPlace(it.withLyricsCard()), "$it") }
+    }
+
+    @Test fun textThatTheCardLiftsStandsWhereTheCoverIsAsGoodAsGone() {
+        listOf(phone, unfolded).flatMap { window -> listOf(1f, 1.3f, 1.5f).map { window.copy(fontScale = it).withLyricsCard() } }.forEach { layout ->
+            val cover = layout.height * assertNotNull(coverPlace(layout)).height
+            assertTrue(layout.artMaxHeight + layout.textEdges.top >= cover * (1 - COVER_AS_GOOD_AS_GONE) - 0.5.dp, "$layout")
         }
     }
 

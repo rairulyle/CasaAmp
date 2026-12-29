@@ -242,6 +242,7 @@ fun NowPlayingScreen(
     val lyricsPlace = lyricsPlaceOf(track, lyrics, layout.television)
     val lyricsShow = lyricsPlace == LyricsPlace.InPlayer
     val lyricsStage = LocalLyricsStage.current
+    val cardEase = rememberCardEase()
     val arrangement = if (column) LyricsArrangement.UnderControls else LyricsArrangement.BesideControls
     val lyricsUse = remember { LyricsUse() }
     val pane = lyrics.takeIf { lyricsShow }
@@ -360,13 +361,13 @@ fun NowPlayingScreen(
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus, firstControlFocus, screenFocus)) }
             val view = TrackView(track, qualityLine, position, actions, controls.visible || pointer, firstControlFocus, speakerFocus, sideFocus, message, sideButtons, pane, arrangement, lyricsUse, controlsShown, barFocus, scrub, PlayerButtonState(track, like, actions, firstControlFocus), more, speakerLine)
-            if (column) view.ColumnLayout(look) else view.CoverLayout()
+            if (column) view.ColumnLayout(look, cardEase) else view.CoverLayout()
         }
         if (track == null && !layout.television) {
             speakerLine(Modifier.align(Alignment.BottomCenter).padding(bottom = layout.edges.bottom))
             MoreButton(more, MoreSize, Modifier.align(Alignment.BottomEnd).padding(end = layout.textEdges.end, bottom = layout.edges.bottom))
         }
-        if (lyricsStage != null && lyricsPlace == LyricsPlace.InCard) LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position)
+        if (lyricsStage != null && lyricsPlace == LyricsPlace.InCard) Box(modifier = Modifier.fillMaxSize().cardComesIn(cardEase)) { LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position) }
         if (!layout.television) {
             val back = listOf(more.focus, screenFocus)
             MoreActions(
@@ -572,7 +573,7 @@ private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (VinylPlace?, Mo
    progress bar and transport. The title stays at the top with the controls and without. The message stands at the
    middle's top, clear of the side buttons; the lyrics step aside for it. */
 @Composable
-private fun TrackView.ColumnLayout(look: NowPlayingLook) {
+private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
     val artUrl = track.artUrl(ArtSize.S1024)
     if (look == NowPlayingLook.COVER) LocalWindowLayout.current.let { CoverStage(artUrl = artUrl, place = coverPlace(it), statusBar = it.insets.top) }
     ArtAndColumn(
@@ -588,13 +589,13 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook) {
                     bare = vinyl?.bare == true,
                     progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
                     names = listOf(track.title, track.artist).filter { it.isNotEmpty() },
-                    modifier = modifier.lyricsArt(),
+                    modifier = modifier.lyricsArt().easedTurntable(cardEase, LocalWindowLayout.current, centred = vinyl?.centred == true),
                 )
             }
         },
     ) { modifier ->
         val layout = LocalWindowLayout.current
-        if (!layout.television) TouchColumn(look, modifier.lyricsColumn()) else Column(modifier = modifier) {
+        if (!layout.television) TouchColumn(look, modifier.lyricsColumn().easedOverCard(cardEase, layout)) else Column(modifier = modifier) {
             if (layout.columnHoldsSource) Source()
             Title(short = layout.columnShort)
             Quality(below = speakerFocus)

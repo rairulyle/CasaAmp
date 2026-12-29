@@ -142,6 +142,7 @@ private val levelTrackHeightDragged = 12.dp
 /* A second for the length of a panel. Slower than this a finger means the level. */
 private val swipeSpeed = 600.dp
 private val levelNumberWidth = 32.dp
+private val levelBesideButtonFrom = 480.dp
 
 class SpeakerActions(
     val select: (String) -> Unit,
@@ -165,8 +166,8 @@ class SpeakerActions(
 internal fun settingsShownFor(speakers: List<SpeakerRow>, offered: Boolean, open: OpenSpeakerSettings?): SpeakerRow? =
     speakers.firstOrNull { offered && it.player.playerId == open?.playerId }
 
-/* In a compact window the name needs the room that the level takes beside a button. */
-internal fun showsLevelInRow(layout: WindowLayout, button: Boolean): Boolean = !(layout.compact && button)
+/* In a compact window, or a panel as narrow as one, the name needs the room that the level takes beside a button. */
+internal fun showsLevelInRow(layout: WindowLayout, button: Boolean): Boolean = !(button && (layout.compact || layout.panelWidth < levelBesideButtonFrom))
 
 @Composable
 fun SpeakersPanel(

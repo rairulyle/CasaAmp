@@ -74,6 +74,7 @@ import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ContentScroll
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.TouchTarget
+import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -134,6 +135,11 @@ private val barGap = CasaSpace.medium
 val BarGap = CasaSpace.small
 private val profileSize = BarItemHeight
 private val sectionIconSize = 24.dp
+private val sectionIconMargin = CasaSpace.small / 4
+
+/* A destination at the bottom, high enough for its icon and its name at every size of the font. */
+internal fun destinationHeight(layout: WindowLayout): Dp =
+    maxOf(BarItemHeight, sectionIconSize + sectionIconMargin * 2 + layout.lineOf(CasaType.caption) + CasaSpace.small)
 
 /* Across the top of every browse screen, inside the overscan margins. It draws no surface of its own across
    the screen: only its items have fills. Up from a screen lands on the screen's own destination; Left and
@@ -330,7 +336,7 @@ fun BottomBar(section: Destination, track: NowPlaying?, tier: QualityTier?, sile
                 val current = place.destination == section
                 CasaSurface(
                     onClick = { onPress(place.item) },
-                    modifier = frame.follows(place.item).weight(1f).height(BarItemHeight).semantics { selected = current },
+                    modifier = frame.follows(place.item).weight(1f).height(destinationHeight(LocalWindowLayout.current)).semantics { selected = current },
                     shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
                     colors = CasaFocus.colors(container = Color.Transparent, content = if (current) CasaTheme.colors.text else CasaTheme.colors.textSecondary),
                     border = CasaFocus.border(CasaTheme.shapes.card),
@@ -340,7 +346,7 @@ fun BottomBar(section: Destination, track: NowPlaying?, tier: QualityTier?, sile
                         Box(
                             modifier = Modifier
                                 .background(if (current) CasaTheme.colors.fill else Color.Transparent, CasaTheme.shapes.pill)
-                                .padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small / 4),
+                                .padding(horizontal = CasaSpace.medium, vertical = sectionIconMargin),
                         ) {
                             Icon(imageVector = place.icon, contentDescription = null, modifier = Modifier.size(sectionIconSize))
                         }

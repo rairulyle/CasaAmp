@@ -7,7 +7,10 @@ plugins {
 
 android {
     namespace = "com.skullpluggery.casaamp.theme"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        val (api, minor) = libs.versions.android.compileSdk.get().split(".").map(String::toInt)
+        version = release(api) { minorApiLevel = minor }
+    }
 
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()

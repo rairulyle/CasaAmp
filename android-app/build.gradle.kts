@@ -8,7 +8,10 @@ plugins {
 
 android {
     namespace = "com.skullpluggery.casaamp"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        val (api, minor) = libs.versions.android.compileSdk.get().split(".").map(String::toInt)
+        version = release(api) { minorApiLevel = minor }
+    }
 
     defaultConfig {
         applicationId = "com.skullpluggery.casaamp"

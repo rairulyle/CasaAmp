@@ -20,15 +20,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.HERO_CONTENT_TOP
 import com.skullpluggery.casaamp.theme.TURNTABLE_ASPECT
+import com.skullpluggery.casaamp.ui.tv.nowplaying.ProgressBarHeight
 
 private val compactBelow = 600.dp
 private val roomyFrom = 840.dp
@@ -52,14 +56,21 @@ private val artLeastHeight = 120.dp
 /* Now playing's column, from its own pieces: a line of the title, one of the names, the quality, and the controls under
    them. On a TV those are the line that names the side buttons, the buttons, and the bar with the transport; elsewhere the bar,
    the line with the times and the speaker, and the transport. */
-private val titleLine = 38.dp
-private val namesLine = 38.dp
-private val qualityLine = 44.dp
-private val sourceLine = 26.dp
 private val televisionControls = 192.dp
-private val barAndTimes = 80.dp
 private const val TRANSPORT_WIDTH = 0.21f
-private val transportLeast = 64.dp
+
+/* Over and under a name, which is a link, and between the title and the names. */
+val LinkRoom = CasaSpace.focusRingWidth * 2
+val TitleGap = CasaSpace.small / 2
+private val qualityLineLeast = 36.dp
+
+/* Between the times the speaker has its icon and its ends besides its name, of a dozen letters for a common room. The
+   widest time is one with hours. */
+private val speakerEnds = 38.dp
+private const val FONT_HEIGHT = 1.172f
+private const val ROOM_NAME_EMS = 6.2f
+private const val TIME_EMS = 3.9f
+internal val transportLeast = 64.dp
 private val transportMost = 96.dp
 
 /* The least a finger should have to press. */
@@ -76,7 +87,8 @@ data class Hinge(val upright: Boolean, val start: Dp, val end: Dp)
 
 /* Every size and arrangement that follows from the window, in one place. On a TV's 960 by 540 dp each value is the one
    the screens were designed with. `insets` are the system's bars and the display's cutout; on a TV there are none.
-   `lyricsCard` is the part of the insets' bottom that now playing's lyrics take: it comes and goes with the track. */
+   `lyricsCard` is the part of the insets' bottom that now playing's lyrics take: it comes and goes with the track.
+   `textScale` is the system's own scale, which enlarges small text more than large; without it all text grows by `fontScale`. */
 @Immutable
 data class WindowLayout(
     val width: Dp,
@@ -86,6 +98,7 @@ data class WindowLayout(
     val fontScale: Float = 1f,
     val hinge: Hinge? = null,
     val lyricsCard: Dp = 0.dp,
+    val textScale: Density? = null,
 ) {
     val book = hinge?.takeIf { it.upright }
     val laptop = hinge?.takeUnless { it.upright }
@@ -163,28 +176,60 @@ data class WindowLayout(
         get() = (height * ART_HEIGHT_ABOVE).coerceAtMost(roomAboveTitle - CasaSpace.medium - CasaSpace.small - transportButton)
     val artShown = hinge != null || if (artAbove) artMaxHeight >= artLeastHeight else !(compact && short)
     val artMaxWidth get() = width * ART_WIDTH_BESIDE
-    private val columnRoom: Dp
+    private val halfRoom get() = if (laptop != null) height - laptop.end - CasaSpace.medium - edges.bottom else height - edges.top - edges.bottom
+    val columnRoom: Dp
+        get() = if (laptop == null && artAbove && artShown) halfRoom - artMaxHeight - CasaSpace.medium else halfRoom
+    val columnWidth: Dp
         get() = when {
-            laptop != null -> height - laptop.end - CasaSpace.medium - edges.bottom
-            artAbove && artShown -> height - edges.top - artMaxHeight - CasaSpace.medium - edges.bottom
-            else -> height - edges.top - edges.bottom
+            book != null -> width - book.end - CasaSpace.large - textEdges.end
+            laptop != null || artAbove || !artShown -> width - textEdges.start - textEdges.end
+            else -> width - artMaxWidth - CasaSpace.large - textEdges.end
         }
 
-    /* A touch layout's transport, high as well as wide. Above it the column has the title and names, of three lines at
+    /* What each part of the column takes, as high as its text at this size of the system's font. */
+    val titleLine get() = lineOf(CasaType.trackTitle)
+    val namesLine get() = lineOf(CasaType.rowTitle) + LinkRoom + TitleGap
+    val qualityHeight get() = maxOf(qualityLineLeast, lineOf(CasaType.body))
+    val sourceLine get() = lineOf(CasaType.caption) + LinkRoom
+    val timesLine get() = lineOf(CasaType.timecode)
+    val timesHeight get() = if (speakerBelowTimes) timesLine + TouchTarget else TouchTarget
+    private val barAndTimes get() = CasaSpace.small + ProgressBarHeight + timesHeight
+
+    /* At a large font a narrow column has no room for a room's name between the times, and gives it a line of its own. */
+    val speakerBelowTimes: Boolean
+        get() {
+            val between = columnWidth - emsOf(CasaType.timecode, TIME_EMS) * 2 - speakerEnds
+            val room = halfRoom - titleLine - namesLine - CasaSpace.small - qualityHeight - ProgressBarHeight - TouchTarget - transportLeast
+            return !television && between < emsOf(CasaType.caption, ROOM_NAME_EMS) && room >= timesLine
+        }
+
+    fun emsOf(style: TextStyle, ems: Float): Dp = scaled(style.fontSize) * ems
+
+    /* The system enlarges a line's height by less than its text, and a line is never lower than the text's font. */
+    fun lineOf(style: TextStyle): Dp = maxOf(scaled(style.lineHeight), scaled(style.fontSize) * FONT_HEIGHT)
+
+    private fun scaled(size: TextUnit): Dp = textScale?.run { size.toDp() } ?: (size.value * fontScale).dp
+
+    /* A touch layout's transport, high as well as wide. Above it the column has the title and names, of four lines at
        most, and the bar with the times. The artwork above gets all the room these leave. */
     val transportButton: Dp
         get() = if (compact || artAbove) ((width - textEdges.start - textEdges.end) * TRANSPORT_WIDTH).coerceIn(transportLeast, transportMost) else transportLeast
-    private val wordsInFull get() = (titleLine + namesLine * 2 + qualityLine) * fontScale
+
+    /* Whatever the title: a line of its own over two of names, or all the lines of a long one over one of them,
+       which may reach into the gap above. */
+    val wordsInFull: Dp
+        get() {
+            val title = TrackTitleFits.maxOf { lineOf(it.style) * it.lines }
+            return maxOf(titleLine + namesLine * 2, title + namesLine - CasaSpace.small) + CasaSpace.small + qualityHeight
+        }
     val roomAboveTitle get() = height - edges.top - edges.bottom - wordsInFull - barAndTimes
     val roomAboveBar get() = columnRoom - barAndTimes
     private val columnInFull get() = wordsInFull + if (television) televisionControls else barAndTimes + CasaSpace.small + transportButton
-    private val columnAtLeast get() = (titleLine + namesLine + qualityLine) * fontScale + barAndTimes + CasaSpace.small + transportLeast
 
-    /* Too low for all of it, the column keeps one line for the title and one for the names. Lower still it scrolls, so no
-       control is ever squeezed. What the music plays from stands above the title only where there is room besides. */
+    /* Too low for all of it, the column keeps one line for the title and one for the names. What the music plays from stands
+       above the title only where there is room besides. A touch layout's column has more to give: see ColumnPlan. */
     val columnShort get() = columnRoom < columnInFull - 1.dp
-    val columnHoldsSource get() = columnRoom >= columnInFull + sourceLine * fontScale
-    val columnScrolls get() = columnRoom < columnAtLeast
+    val columnHoldsSource get() = columnRoom >= columnInFull + sourceLine
 
     private fun marginsOf(across: Dp, down: Dp) = Edges(
         start = clear(across, insets.start),
@@ -215,6 +260,7 @@ fun ProvideWindowLayout(content: @Composable () -> Unit) {
             television = television,
             insets = if (television) Edges() else systemEdges(),
             fontScale = fontScale,
+            textScale = this,
             hinge = fold?.let { hingeOf(it, IntSize(size.width, size.height), this) },
         )
     }

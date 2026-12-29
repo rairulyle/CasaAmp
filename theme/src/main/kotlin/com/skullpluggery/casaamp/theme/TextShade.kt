@@ -2,12 +2,9 @@ package com.skullpluggery.casaamp.theme
 
 import android.graphics.ComposeShader
 import android.graphics.PorterDuff
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -50,11 +47,19 @@ internal fun textShadeFor(artLuminance: Float, text: Color, shade: Color): Float
     return high.toFloat()
 }
 
-/* No artwork needs no shade; artwork not read yet is shaded as if it were white. */
-internal fun textShadeOf(artwork: ArtworkStatus, text: Color, shade: Color, centred: Boolean = false): Float = when (artwork) {
+/* The luminance of the artwork's brightest part under the text: nothing without artwork, and white while it is not read
+   yet. */
+internal fun brightestUnderText(artwork: ArtworkStatus, centred: Boolean): Float = when (artwork) {
     ArtworkStatus.None -> 0f
-    is ArtworkStatus.Loading -> textShadeFor(1f, text, shade)
-    is ArtworkStatus.Loaded -> textShadeFor(if (centred) artwork.look.centredTextLuminance else artwork.look.textLuminance, text, shade)
+    is ArtworkStatus.Loading -> 1f
+    is ArtworkStatus.Loaded -> if (centred) artwork.look.centredTextLuminance else artwork.look.textLuminance
+}
+
+/* The same of all the pictures that show, one fading into another: they are blended as encoded colors. */
+internal fun Crossfade<CoverPicture>.brightness(): Float {
+    var behind = 0.0
+    forEachShown { cover, strength -> behind += strength * encoded(cover.luminance.toDouble()) }
+    return linear(behind.coerceAtMost(1.0)).toFloat()
 }
 
 /* The colour the shade's strength is worked out against: the backdrop's own gradient, whose lightest point under the
@@ -70,17 +75,16 @@ private fun linear(v: Double) = if (v <= 0.04045) v / 12.92 else ((v + 0.055) / 
 private fun encoded(luminance: Double) =
     if (luminance <= 0.0031308) luminance * 12.92 else 1.055 * luminance.pow(1 / 2.4) - 0.055
 
-/* Over now playing's cover: a shade behind the title block, as strong as the current artwork needs for the
+/* Over now playing's cover: a shade behind the title block, as strong as artwork of this `brightness` needs for the
    theme's secondary text to read, falling off softly to the right and above so the cover still melts into
-   the backdrop everywhere else. Its strength eases over a track change and is read only when drawing, as is `textTop`, where the
+   the backdrop everywhere else. The brightness is read only when drawing, as is `textTop`, where the
    text starts as a fraction of the height. */
 @Composable
-fun TextShade(modifier: Modifier = Modifier, centred: Boolean = false, textTop: () -> Float = { TEXT_TOP }) {
+internal fun TextShade(centred: Boolean, textTop: () -> Float, brightness: () -> Float) {
     val colors = CasaTheme.colors
     val tones = tonalTones(colors)
     val shade = textShadeColor(tones)
-    val strength by animateFloatAsState(textShadeOf(LocalArtwork.current, colors.textSecondary, shade, centred), if (LocalEffects.current.motion) tween(CROSSFADE_MILLIS) else snap(), label = "textShade")
-    Box(modifier = modifier.textShade(shade, tones, centred, textTop) { strength })
+    Box(modifier = Modifier.fillMaxSize().textShade(shade, tones, centred, textTop) { textShadeFor(brightness(), colors.textSecondary, shade) })
 }
 
 internal fun shadeStart(textTop: Float): Float = (minOf(textTop, TEXT_TOP) - SHADE_RISE).coerceAtLeast(0f)

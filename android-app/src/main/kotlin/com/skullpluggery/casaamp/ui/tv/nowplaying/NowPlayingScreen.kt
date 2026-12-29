@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -107,7 +106,6 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.CoverStage
 import com.skullpluggery.casaamp.theme.NowPlayingArt
-import com.skullpluggery.casaamp.theme.TextShade
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
@@ -142,7 +140,6 @@ import com.skullpluggery.casaamp.ui.tv.frame.pulledDown
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
-private const val COVER_WIDTH_FRACTION = 0.52f
 private const val DETAILS_WIDTH_FRACTION = 0.46f
 private const val LYRICS_START_FRACTION = 0.525f
 private const val LYRICS_WIDTH_FRACTION = 0.36f
@@ -462,13 +459,9 @@ private fun TrackView.CoverLayout() {
             artUrl = track.artUrl(ArtSize.S1024),
             playing = track.isPlaying,
             centred = centred,
-            modifier = if (centred) {
-                Modifier.align(Alignment.TopCenter).fillMaxHeight().aspectRatio(1f)
-            } else {
-                Modifier.fillMaxHeight().fillMaxWidth(COVER_WIDTH_FRACTION)
-            }.lyricsArt(),
+            textTop = { detailsTop },
+            modifier = Modifier.lyricsArt(),
         )
-        TextShade(modifier = Modifier.fillMaxSize(), centred = centred, textTop = { detailsTop })
         Column(
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
             modifier = Modifier

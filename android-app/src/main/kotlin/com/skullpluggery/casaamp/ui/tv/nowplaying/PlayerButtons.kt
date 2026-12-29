@@ -33,14 +33,18 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
@@ -197,17 +201,21 @@ private fun PlayerButtonState.ActionButton(action: PlayerAction, size: DpSize, i
 
 /* The open menu draws its own in this one's place. */
 @Composable
-internal fun MoreButton(menu: MoreMenu, size: Dp, modifier: Modifier = Modifier) = TouchButton(
-    icon = Icons.Rounded.ExpandLess,
-    label = stringResource(R.string.action_more),
-    onClick = { menu.open = true },
-    size = DpSize(size, size),
-    iconSize = chevronIconSize,
-    modifier = modifier
-        .onGloballyPositioned { menu.anchor = it.boundsInRoot() }
-        .alpha(if (menu.open) 0f else 1f)
-        .focusRequester(menu.focus),
-)
+internal fun MoreButton(menu: MoreMenu, size: Dp, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val layout = LocalWindowLayout.current
+    TouchButton(
+        icon = Icons.Rounded.ExpandLess,
+        label = stringResource(R.string.action_more),
+        onClick = menu::show,
+        size = DpSize(size, size),
+        iconSize = chevronIconSize,
+        modifier = modifier
+            .onGloballyPositioned { menu.stands(with(density) { DpRect(it.positionInRoot().let { at -> DpOffset(at.x.toDp(), at.y.toDp()) }, it.size.toSize().toDpSize()) }, layout) }
+            .alpha(if (menu.open) 0f else 1f)
+            .focusRequester(menu.focus),
+    )
+}
 
 @Composable
 internal fun SpeakerLine(name: String, available: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = CasaSurface(

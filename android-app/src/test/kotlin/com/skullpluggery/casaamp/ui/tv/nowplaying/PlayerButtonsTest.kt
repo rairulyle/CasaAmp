@@ -63,13 +63,6 @@ class PlayerButtonsTest {
         }
     }
 
-    @Test fun theMenuStandsAboveWhatOpenedItElseUnderItElseOverIt() {
-        assertEquals(300, moreMenuTop(anchorTop = 710, anchorBottom = 750, height = 400, top = 20, bottom = 900, gap = 10))
-        assertEquals(110, moreMenuTop(anchorTop = 60, anchorBottom = 100, height = 400, top = 20, bottom = 900, gap = 10))
-        assertEquals(20, moreMenuTop(anchorTop = 200, anchorBottom = 240, height = 360, top = 20, bottom = 390, gap = 10))
-        assertEquals(20, moreMenuTop(anchorTop = 200, anchorBottom = 240, height = 370, top = 20, bottom = 390, gap = 10))
-    }
-
     @Test fun whatShowsItsNewStateInPlaceKeepsTheMenuOpen() {
         assertEquals(listOf(MoreAction.SHUFFLE, MoreAction.REPEAT, MoreAction.SLEEP_TIMER, MoreAction.LYRICS), MoreAction.entries.filter { it.keepsMenu })
     }

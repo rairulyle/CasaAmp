@@ -59,8 +59,10 @@ private class Recent<K, V>(private val all: Map<K, V> = emptyMap()) {
     fun newest(matches: (V) -> Boolean) = all.values.lastOrNull(matches)
 }
 
-/* The server plays a track from the best source of its library item, which a service's own listing does not know. */
-private val MediaItem.listsWhatPlays: Boolean get() = if (mediaType == MediaType.TRACK) provider == LIBRARY && !isShortForm else listsEveryFormat
+/* The server plays an item of a service from the best source of its library item, which the service's own listing does
+   not know. */
+private val MediaItem.listsWhatPlays: Boolean
+    get() = provider == LIBRARY && if (mediaType == MediaType.TRACK) !isShortForm else listsEveryFormat
 
 /* What a page is opened with and what other items name: it says nothing of its sources. */
 private val MediaItem.isShortForm: Boolean get() = providerMappings.isEmpty() && provider != EXTERNAL
@@ -74,8 +76,9 @@ internal fun placesNear(seen: IntRange, before: IntRange): List<Int> = when {
 }
 
 /* The source and original quality of any item, wherever it is listed: of what streams while it plays, then of what it last
-   streamed as, and until either is known of what would play: what a full listing of it says, before what was looked up. What its own listing leaves out of that is looked up: an album's formats on its
-   tracks once it has focus, a service's track in the library already when it comes near the view. */
+   streamed as, and until either is known of what would play: what a full listing of it says, before what was looked up.
+   What its own listing leaves out of that is looked up: an album's formats on its tracks and a service's album in the
+   library once it has focus, a service's track there already when it comes near the view. */
 class ItemQualities(
     private val library: LibraryRepository,
     private val session: MaSession,
@@ -185,14 +188,17 @@ class ItemQualities(
     }
 
     private suspend fun ask(item: MediaItem, key: AccountItem): QualityLine? {
-        val full = if (item.isShortForm) unlessRefused { library.item(item.mediaType, item.itemId, item.provider) } ?: return null else item
+        val full = if (item.isShortForm) unlessRefused { library.item(item.mediaType, item.itemId, item.provider) } ?: return kept.value[key] else item
         return keepUnlessKnown(key, qualityOf(full, key.providers))
     }
 
-    private suspend fun qualityOf(item: MediaItem, names: ProviderNames): QualityLine? = when {
-        item.listsWhatPlays -> listedQualityOf(item, names)
-        item.mediaType == MediaType.TRACK -> trackQualityOf(item, unlessRefused { library.libraryItemOf(item) }, names)
-        else -> albumQualityOf(item, unlessRefused { library.albumTracks(item.itemId, item.provider) }.orEmpty(), names)
+    private suspend fun qualityOf(item: MediaItem, names: ProviderNames): QualityLine? {
+        if (item.listsWhatPlays) return listedQualityOf(item, names)
+        val inLibrary = if (item.provider == LIBRARY) item else unlessRefused { library.libraryItemOf(item) }
+        if (item.mediaType == MediaType.TRACK) return trackQualityOf(item, inLibrary, names)
+        val played = inLibrary ?: item
+        if (played.listsEveryFormat) return listedQualityOf(played, names)
+        return albumQualityOf(played, unlessRefused { library.albumTracks(played.itemId, played.provider) }.orEmpty(), names)
     }
 
     /* A refusal is an answer and is kept; a lost connection is not, or every row near the view would keep it. */

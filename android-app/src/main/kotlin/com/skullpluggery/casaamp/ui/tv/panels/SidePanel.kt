@@ -48,6 +48,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -169,11 +171,8 @@ fun SidePanel(
                             bottom = layout.edges.bottom,
                         ),
                 ) {
-                    PanelHeader(title = title, subtitle = subtitle) {
-                        action()
-                        if (layout.compact) {
-                            CasaIconButton(Icons.Rounded.Close, stringResource(R.string.panel_close), onClose, TouchTarget, closeIconSize)
-                        }
+                    PanelHeader(title = title, subtitle = subtitle, action = action) {
+                        if (layout.compact) CasaIconButton(Icons.Rounded.Close, stringResource(R.string.panel_close), onClose, TouchTarget, closeIconSize)
                     }
                     Spacer(modifier = Modifier.height(CasaSpace.medium))
                     content()
@@ -204,26 +203,48 @@ private fun Modifier.keepsFocus(open: Boolean): Modifier {
         .focusRequester(panelFocus)
 }
 
+/* The title, then the panel's own buttons and the one that closes it. By touch the panel's buttons go under a title that
+   they would leave too little room. */
 @Composable
-private fun PanelHeader(title: String, subtitle: String?, action: @Composable RowScope.() -> Unit) {
-    Row(
+private fun PanelHeader(title: String, subtitle: String?, action: @Composable RowScope.() -> Unit, close: @Composable () -> Unit) {
+    val television = LocalWindowLayout.current.television
+    Layout(
+        contents = listOf(
+            {
+                Column {
+                    Text(text = title, style = CasaType.screenTitle, color = CasaTheme.colors.text, maxLines = 1, overflow = if (television) TextOverflow.Clip else TextOverflow.Ellipsis)
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = CasaType.caption,
+                            color = CasaTheme.colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            },
+            { Text(text = title, style = CasaType.screenTitle, maxLines = 1, softWrap = false) },
+            { Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.CenterVertically, content = action) },
+            close,
+        ),
         modifier = Modifier.fillMaxWidth().padding(horizontal = PanelIndent),
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = CasaType.screenTitle, color = CasaTheme.colors.text, maxLines = 1)
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = CasaType.caption,
-                    color = CasaTheme.colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+    ) { (words, whole, buttons, closes), constraints ->
+        val gap = CasaSpace.medium.roundToPx()
+        val loose = Constraints(maxWidth = constraints.maxWidth)
+        val closing = closes.firstOrNull()?.measure(loose)
+        val acting = buttons.first().measure(loose)
+        val besideClose = constraints.maxWidth - (closing?.let { it.width + gap } ?: 0)
+        val besideAll = besideClose - if (acting.width > 0) acting.width + gap else 0
+        val under = !television && acting.width > 0 && whole.first().maxIntrinsicWidth(Constraints.Infinity) > besideAll
+        val text = words.first().measure(Constraints(maxWidth = (if (under) besideClose else besideAll).coerceAtLeast(0)))
+        val first = maxOf(text.height, closing?.height ?: 0, if (under) 0 else acting.height)
+        val underTop = first + CasaSpace.small.roundToPx()
+        layout(constraints.maxWidth, if (under) underTop + acting.height else first) {
+            text.place(0, (first - text.height) / 2)
+            if (under) acting.place(0, underTop) else acting.place(besideClose - acting.width, (first - acting.height) / 2)
+            closing?.place(constraints.maxWidth - closing.width, (first - closing.height) / 2)
         }
-        action()
     }
 }
 

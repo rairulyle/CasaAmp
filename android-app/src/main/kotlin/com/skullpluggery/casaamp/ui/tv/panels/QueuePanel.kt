@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -361,7 +362,7 @@ private fun AutoplayRow(on: Boolean, onToggle: () -> Unit, modifier: Modifier = 
     val state = stringResource(if (on) R.string.settings_on else R.string.settings_off)
     CasaSurface(
         onClick = onToggle,
-        modifier = modifier.fillMaxWidth().height(ExpandableRowHeight).semantics {
+        modifier = modifier.fillMaxWidth().heightIn(min = ExpandableRowHeight).semantics {
             role = Role.Switch
             stateDescription = state
         },
@@ -371,7 +372,7 @@ private fun AutoplayRow(on: Boolean, onToggle: () -> Unit, modifier: Modifier = 
         scale = CasaFocus.wideScale,
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
+            modifier = Modifier.heightIn(min = ExpandableRowHeight).padding(CasaSpace.small),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {

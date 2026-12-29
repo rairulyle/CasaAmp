@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.audio.PlayingAudio
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.library.isSameItemAs
 import com.skullpluggery.casaamp.core.model.AudioFormat
@@ -17,6 +18,7 @@ import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.prefs.AccountPreferences
 import com.skullpluggery.casaamp.core.prefs.Preferences
+import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -24,6 +26,10 @@ import com.skullpluggery.casaamp.core.session.SignInResult
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -350,7 +356,7 @@ class SelectedSpeakerTest {
 
     @Test fun exposesTheCurrentItemsStreamDetails() = runTest {
         val speaker = speaker()
-        val playing = speaker.playingStream.value!!
+        val playing = speaker.playingNow.value?.stream!!
         assertEquals("filesystem--x", playing.details.provider)
         assertEquals(AudioFormat("flac", 96000, 24, 2), playing.details.audioFormat)
         assertEquals("living" to "living", playing.speakerId to playing.leaderId)
@@ -360,19 +366,19 @@ class SelectedSpeakerTest {
         playersJson = players(Fixtures.LIVING_ROOM, KITCHEN_SYNCED)
         val speaker = speaker()
         speaker.select("kitchen"); runCurrent()
-        assertEquals("kitchen" to "living", speaker.playingStream.value?.let { it.speakerId to it.leaderId })
-        assertEquals("living", speaker.playingStream.value?.queueId)
+        assertEquals("kitchen" to "living", speaker.playingNow.value?.stream?.let { it.speakerId to it.leaderId })
+        assertEquals("living", speaker.playingNow.value?.stream?.queueId)
     }
 
     @Test fun noStreamWithoutStreamDetails() = runTest {
         queuesJson = "[${Fixtures.PLAYING_QUEUE.replace(Fixtures.CURRENT_ITEM, Fixtures.RADIO_ITEM)}]"
-        assertNull(speaker().playingStream.value)
+        assertNull(speaker().playingNow.value?.stream)
     }
 
     @Test fun streamDetailsDoNotReEmitOnUnrelatedEvents() = runTest {
         val speaker = speaker()
         val seen = mutableListOf<PlayingStream?>()
-        backgroundScope.launch { speaker.playingStream.collect { seen += it } }
+        backgroundScope.launch { speaker.playingNow.map { it?.stream }.distinctUntilChanged().collect { seen += it } }
         runCurrent()
         event("player_updated", "kitchen", Fixtures.KITCHEN.replace("\"volume_level\":20", "\"volume_level\":25"))
         event("player_updated", "living", Fixtures.LIVING_ROOM.replace("\"volume_level\":35", "\"volume_level\":40"))
@@ -388,6 +394,20 @@ class SelectedSpeakerTest {
         val item = Fixtures.CURRENT_ITEM.replace("qi-2", "qi-$index").replace("Neon Rain", "Song $index")
         val streamed = if (sampleRate == null) item.replace("\"streamdetails\":{", "\"streamdetails\":null,\"former\":{") else item.replace("96000", "$sampleRate")
         return Fixtures.PLAYING_QUEUE.replace(Fixtures.CURRENT_ITEM, streamed)
+    }
+
+    @Test fun noStateMixesTheTitleOfOneTrackWithTheQualityOfAnother() = runTest {
+        val stack = stack()
+        val names = MutableStateFlow(ProviderNames.NONE)
+        val audio = PlayingAudio(stack.speaker.playingNow, flowOf(false), flowOf(null), names, stack.players.players, backgroundScope)
+        val seen = mutableListOf<Pair<String, Int?>>()
+        backgroundScope.launch { audio.track.collect { now -> now?.let { seen += it.track.title to it.quality?.format?.sampleRate } } }
+        runCurrent()
+        event("queue_updated", "living", playing(3, 44_100))
+        event("queue_updated", "living", playing(4, null))
+        names.value = ProviderNames(mapOf("filesystem--x" to "Files"), emptyMap())
+        event("queue_updated", "living", playing(4, 192_000))
+        assertEquals(listOf("Neon Rain" to 96_000, "Song 3" to 44_100, "Song 4" to null, "Song 4" to 192_000), seen.distinct())
     }
 
     @Test fun aTrackWithoutArtworkNeverShowsTheOneBeforeItsArtwork() = runTest {

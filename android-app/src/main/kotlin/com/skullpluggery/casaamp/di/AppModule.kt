@@ -167,7 +167,7 @@ val appModule = module {
     single { PartyRepository(get(), get(), get<ProvidersRepository>().names, get<PlayersRepository>().players, get()) }
     single {
         val selected = get<SelectedSpeaker>()
-        PlayingAudio(selected.playingStream, selected.isOwnSelected, get<LocalSpeaker>().stage, get<ProvidersRepository>().names, get<PlayersRepository>().players, get())
+        PlayingAudio(selected.playingNow, selected.isOwnSelected, get<LocalSpeaker>().stage, get<ProvidersRepository>().names, get<PlayersRepository>().players, get())
     }
     single {
         ItemQualities(get(), get(), get<ProvidersRepository>().names, get<PlayingAudio>().now, get<SelectedSpeaker>().queueList.mapNotNull { it?.items }, get())
@@ -292,7 +292,7 @@ val appModule = module {
     viewModelOf(::HeroViewModel)
     viewModelOf(::AccountsViewModel)
     viewModelOf(::PartyViewModel)
-    viewModel { AudioPathViewModel(get<PlayingAudio>().now, get<PlayersRepository>().players, get<PathFixes>().scopes, get<Preferences>().matchOutput) }
+    viewModel { AudioPathViewModel(get<PlayingAudio>().track, get<PlayersRepository>().players, get<PathFixes>().scopes, get<Preferences>().matchOutput) }
     viewModel {
         LyricsViewModel(
             nowPlaying = get<SelectedSpeaker>().nowPlaying,

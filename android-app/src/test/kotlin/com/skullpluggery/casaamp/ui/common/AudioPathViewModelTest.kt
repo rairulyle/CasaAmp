@@ -17,13 +17,16 @@ import com.skullpluggery.casaamp.core.model.OutputDetails
 import com.skullpluggery.casaamp.core.model.QueueProcessing
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.StreamDetails
+import com.skullpluggery.casaamp.core.playback.PlayingNow
 import com.skullpluggery.casaamp.core.playback.PlayingStream
 import com.skullpluggery.casaamp.core.providers.ProviderNames
+import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -50,6 +53,7 @@ private val details = StreamDetails(
 @OptIn(ExperimentalCoroutinesApi::class)
 class AudioPathViewModelTest {
     private val stream = MutableStateFlow<PlayingStream?>(PlayingStream(details, "tv", "tv", "tv"))
+    private val playing = stream.map { PlayingNow(previewNowPlaying, it) }
     private val own = MutableStateFlow(false)
     private val stage = MutableStateFlow<LocalStage?>(null)
     private val names = MutableStateFlow(ProviderNames.NONE)
@@ -67,11 +71,11 @@ class AudioPathViewModelTest {
 
     private val scope = CoroutineScope(UnconfinedTestDispatcher())
 
-    private fun viewModel() = AudioPathViewModel(PlayingAudio(stream, own, stage, names, players, scope).now, players, scopes, matchOutput)
+    private fun viewModel() = AudioPathViewModel(PlayingAudio(playing, own, stage, names, players, scope).track, players, scopes, matchOutput)
 
     @Test fun anotherSpeakerGetsTheServersPathAndTier() = runTest {
         val model = viewModel()
-        assertEquals(QualityTier.HI_RES, model.line.value?.tier)
+        assertEquals(QualityTier.HI_RES, model.playing.value?.quality?.tier)
         assertEquals(PathVerdict.BIT_PERFECT, model.path.value?.verdict)
         assertFalse(model.path.value!!.onThisDevice)
     }
@@ -80,20 +84,20 @@ class AudioPathViewModelTest {
         val model = viewModel()
         own.value = true
         assertNull(model.path.value, "this device's stage is not known yet")
-        assertNull(model.line.value)
+        assertNull(model.playing.value?.quality)
         stage.value = LocalStage(null, OutputFormat(48000, 16, fromDevice = true), 100, muted = false)
         assertTrue(model.path.value!!.onThisDevice)
-        assertEquals(QualityTier.LOSSLESS, model.line.value?.tier)
-        assertEquals(48000, model.line.value?.format?.sampleRate)
+        assertEquals(QualityTier.LOSSLESS, model.playing.value?.quality?.tier)
+        assertEquals(48000, model.playing.value?.quality?.format?.sampleRate)
         stage.value = stage.value!!.copy(volumeLevel = 50)
         assertEquals(50, model.path.value!!.stages.filterIsInstance<com.skullpluggery.casaamp.core.audio.PathStage.Volume>().single().level)
     }
 
     @Test fun theSourceNameArrivesWithTheProviders() = runTest {
         val model = viewModel()
-        assertNull(model.line.value?.source?.name)
+        assertNull(model.playing.value?.quality?.source?.name)
         names.value = ProviderNames(mapOf("qobuz--a" to "Qobuz"), emptyMap())
-        assertEquals("Qobuz", model.line.value?.source?.name)
+        assertEquals("Qobuz", model.playing.value?.quality?.source?.name)
     }
 
     @Test fun theFixesFollowTheAccountAndTheSetting() = runTest {
@@ -116,7 +120,7 @@ class AudioPathViewModelTest {
     @Test fun nothingPlayingGivesNothing() = runTest {
         val model = viewModel()
         stream.value = null
-        assertNull(model.line.value)
+        assertNull(model.playing.value?.quality)
         assertNull(model.path.value)
     }
 }

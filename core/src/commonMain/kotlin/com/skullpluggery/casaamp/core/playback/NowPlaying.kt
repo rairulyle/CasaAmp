@@ -84,6 +84,9 @@ data class NowPlaying(
 /* How far a skip forward or back goes. */
 val NowPlaying?.skipSeconds: Int get() = if (this?.isSpoken == true) SPOKEN_SKIP_SECONDS else SKIP_SECONDS
 
+/* What plays and how it is streamed, both of the same track. No `stream` while the new track's is not known yet. */
+data class PlayingNow(val track: NowPlaying, val stream: PlayingStream?)
+
 data class PlayingStream(val details: StreamDetails, val speakerId: String, val leaderId: String, val queueId: String, val item: MediaItem? = null)
 
 /* A speaker and what it plays: its group leader's queue, while that queue is the leader's source.

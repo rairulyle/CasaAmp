@@ -110,3 +110,6 @@ Mochy Music
     the look of its lines, from LyricsGlowLine.kt, the small cover's size and
     place, from MorphingCover.kt, the handle, from PlayerHandle.kt, and the
     arrangement of a wide window, from flagship/FlagshipLandscape.kt.
+  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/frame/PlayerSheet.kt
+    (the same commit) the corner and the hairline of the player's sheet, from
+    app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt.

@@ -1,3 +1,10 @@
+/*
+ * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
+ * 7fdce1d79c68f3be92aa0673cb66480d93a27218, file app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt
+ * (the sheet's corner and the hairline around it, and how soon they go at the end of its way), licensed under the GNU
+ * General Public License, version 3. Changed for CasaAmp: they come as the open player is pulled down, and the page under
+ * it is dimmed.
+ */
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.compose.animation.core.Animatable
@@ -8,6 +15,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -22,10 +30,17 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CarriedBackdrop
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.DISMISS_FRACTION
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
@@ -35,6 +50,12 @@ import kotlinx.coroutines.launch
 /* Settles in about half a second, without a bounce. */
 private const val STIFFNESS = 187f
 private const val SETTLED = 0.0005f
+
+private val corner = 20.dp
+
+/* How far down the sheet has its whole edge, as a part of its height. */
+private const val EDGE_BY = 0.08f
+private const val PAGE_DIM = 0.4f
 
 /* Now playing on a device used by touch: a sheet over the page it was opened from. That page stays as it is under it, so
    it is there from the first moment the sheet is pulled down. */
@@ -79,6 +100,12 @@ class PlayerSheet(open: Boolean) {
     }
 }
 
+/* How much of its edge, the corner and the hairline, the sheet has: none where it fills the window. */
+internal fun sheetEdge(offset: Float): Float = (offset / EDGE_BY).coerceIn(0f, 1f)
+
+/* The page under it, often on the same backdrop, is darker the more the sheet covers. */
+internal fun pageDim(offset: Float): Float = PAGE_DIM * (1f - offset)
+
 /* Both speeds are in heights a second. */
 internal fun pulledAway(offset: Float, speed: Float, fast: Float): Boolean = offset > DISMISS_FRACTION || offset > 0f && speed > fast
 
@@ -94,22 +121,48 @@ fun rememberPlayerSheet(open: Boolean): PlayerSheet {
 
 /* The page under the sheet: not drawn where nothing of it shows, and out of reach while the sheet is open. */
 fun Modifier.underPlayer(sheet: PlayerSheet): Modifier = this
-    .drawWithContent { if (!sheet.covers) drawContent() }
+    .drawWithContent {
+        if (sheet.covers) return@drawWithContent
+        drawContent()
+        if (!sheet.gone) drawRect(Color.Black, alpha = pageDim(sheet.offset))
+    }
     .then(if (sheet.open) Modifier.clearAndSetSemantics { } else Modifier)
 
 @Composable
 fun PlayerSheetHost(sheet: PlayerSheet, player: @Composable () -> Unit) {
     if (sheet.gone) return
+    val outline = CasaTheme.colors.outline
     CompositionLocalProvider(LocalPlayerSheet provides sheet) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationY = sheet.offset * size.height }
+                .graphicsLayer {
+                    translationY = sheet.offset * size.height
+                    val edge = sheetEdge(sheet.offset)
+                    if (edge > 0f) {
+                        shape = RoundedCornerShape(topStart = corner * edge, topEnd = corner * edge)
+                        clip = true
+                    }
+                }
+                .drawWithContent {
+                    drawContent()
+                    val edge = sheetEdge(sheet.offset)
+                    if (edge > 0f) hairline(outline, edge)
+                }
                 .focusProperties { onExit = { if (sheet.open) cancelFocusChange() } }
                 .focusGroup(),
         ) { CarriedBackdrop(player) }
     }
 }
+
+/* Half of it is cut off with the corners. The sheet's bottom is below the window. */
+private fun DrawScope.hairline(color: Color, edge: Float) = drawRoundRect(
+    color = color,
+    size = size.copy(height = size.height + corner.toPx()),
+    cornerRadius = CornerRadius(corner.toPx() * edge),
+    alpha = edge,
+    style = Stroke(CasaSpace.hairline.toPx() * 2),
+)
 
 /* Where a finger pulls the sheet down, to leave now playing as Back does. */
 @Composable

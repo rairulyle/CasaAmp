@@ -307,6 +307,18 @@ private fun LibraryTabs(
     modifier: Modifier,
 ) {
     val selectedFocus = remember { FocusRequester() }
+    val hasLetters = tab.letters.isNotEmpty()
+    val controlsBelow = LocalWindowLayout.current.chipsBelowTabs
+    /* Set by hand: the row of tabs goes on under the controls, so a search to the left does not find it. */
+    val focusOf = { stop: TabRowStop ->
+        when (stop) {
+            TabRowStop.ChosenTab -> tabsFocus
+            TabRowStop.Jump -> jumpFocus
+            TabRowStop.Liked -> likedOnlyFocus
+        }
+    }
+    val pastLastTab = rightOfLastTab(hasLetters, browse.offered, controlsBelow)?.let(focusOf)
+    val leadsToTabs = { control: TabRowStop -> Modifier.leadsBack(leftOf(control, hasLetters, controlsBelow)?.let(focusOf)) }
     TabsAndChips(modifier) { tabsModifier ->
         /* Where they do not fit, the tabs scroll and the chips beside them stay whole. */
         ScrollingChips(
@@ -326,7 +338,8 @@ private fun LibraryTabs(
                     modifier = Modifier
                         .onFocusChanged { if (it.isFocused) onSelect(kind) }
                         .then(if (selected) Modifier.focusRequester(selectedFocus) else Modifier)
-                        .then(if (tab.likesNothing && !browse.selected) Modifier.focusProperties { down = likedOnlyFocus } else Modifier),
+                        .then(if (tab.likesNothing && !browse.selected) Modifier.focusProperties { down = likedOnlyFocus } else Modifier)
+                        .leadsOn(if (kind == tab.kinds.last()) pastLastTab else null),
                 )
             }
             if (browse.offered) {
@@ -346,7 +359,7 @@ private fun LibraryTabs(
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (tab.letters.isNotEmpty()) JumpControl(letters = tab.letters, from = tab.from, onJump = onJump, modifier = Modifier.focusRequester(jumpFocus))
+            if (hasLetters) JumpControl(letters = tab.letters, from = tab.from, onJump = onJump, modifier = Modifier.focusRequester(jumpFocus).then(leadsToTabs(TabRowStop.Jump)))
             CasaIconButton(
                 icon = likeIcon(tab.likedOnly),
                 contentDescription = stringResource(R.string.library_liked_only),
@@ -354,7 +367,7 @@ private fun LibraryTabs(
                 size = iconChipSize,
                 iconSize = iconChipIconSize,
                 tint = if (tab.likedOnly) CasaTheme.colors.accent else null,
-                modifier = Modifier.focusRequester(likedOnlyFocus).semantics { selected = tab.likedOnly },
+                modifier = Modifier.focusRequester(likedOnlyFocus).then(leadsToTabs(TabRowStop.Liked)).semantics { selected = tab.likedOnly },
             )
             if (tab.source.options.isNotEmpty()) SourceButton(source = tab.source, onChoose = onSource, size = iconChipSize, iconSize = iconChipIconSize)
             SortControl(sort = SortChoice(tab.kind.sorts, tab.order, tab.orders), onChoose = onSort, modifier = Modifier.focusRequester(sortFocus).focusGroup())
@@ -531,6 +544,10 @@ private fun ReportTop(page: PagedList.State<MediaItem>, paging: Paging, whole: @
    and leads to the order, with the tabs at its left. Set by hand: while the content still scrolls the first row stands
    over the tabs, and a second quick Up would look past them. */
 internal fun Modifier.leadsUp(to: FocusRequester?): Modifier = if (to != null) focusProperties { up = to } else this
+
+private fun Modifier.leadsBack(to: FocusRequester?): Modifier = if (to != null) focusProperties { start = to } else this
+
+private fun Modifier.leadsOn(to: FocusRequester?): Modifier = if (to != null) focusProperties { end = to } else this
 
 /* `up` is not asked of a group, which a track's row with its actions is. */
 internal fun Modifier.groupLeadsUp(to: FocusRequester?): Modifier =

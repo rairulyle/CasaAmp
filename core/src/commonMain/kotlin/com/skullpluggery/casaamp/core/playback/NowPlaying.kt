@@ -15,6 +15,7 @@ import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.PlayerMedia
 import com.skullpluggery.casaamp.core.model.PlayerQueue
+import com.skullpluggery.casaamp.core.model.Progress
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.detailsLine
@@ -84,8 +85,8 @@ data class NowPlaying(
 /* How far a skip forward or back goes. */
 val NowPlaying?.skipSeconds: Int get() = if (this?.isSpoken == true) SPOKEN_SKIP_SECONDS else SKIP_SECONDS
 
-/* What plays and how it is streamed, both of the same track. No `stream` while the new track's is not known yet. */
-data class PlayingNow(val track: NowPlaying, val stream: PlayingStream?)
+/* What plays, how it is streamed and where it is, all of the same track. No `stream` while the new track's is not known yet. */
+data class PlayingNow(val track: NowPlaying, val stream: PlayingStream?, val progress: Progress? = null)
 
 data class PlayingStream(val details: StreamDetails, val speakerId: String, val leaderId: String, val queueId: String, val item: MediaItem? = null)
 

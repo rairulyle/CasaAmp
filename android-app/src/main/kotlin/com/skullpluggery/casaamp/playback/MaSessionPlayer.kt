@@ -89,11 +89,12 @@ class MaSessionPlayer(
     private var blankExpiry: Job? = null
 
     init {
-        mainScope.launch { combine(speaker.ownNowPlaying, localPlaying) { _, _ -> }.collect { invalidateState() } }
+        mainScope.launch { combine(speaker.ownPlayingNow, localPlaying) { _, _ -> }.collect { invalidateState() } }
     }
 
     override fun getState(): State {
-        val session = sessionState()
+        val now = speaker.ownPlayingNow.value
+        val session = sessionState(now?.track)
         val track = session.track
         val builder = State.Builder()
             .setAvailableCommands(Player.Commands.Builder().addAll(*session.commands.toIntArray()).build())
@@ -107,7 +108,7 @@ class MaSessionPlayer(
         return builder
             .setPlaylist(if (steps) listOf(placeholder(PREVIOUS_UID), current, placeholder(NEXT_UID)) else listOf(current))
             .setCurrentMediaItemIndex(if (steps) 1 else 0)
-            .setContentPositionMs { (speaker.ownPosition() * MS_PER_SECOND).toLong() }
+            .setContentPositionMs { (speaker.ownPosition(now) * MS_PER_SECOND).toLong() }
             .build()
     }
 
@@ -125,8 +126,7 @@ class MaSessionPlayer(
 
     private val skipSeconds: Int get() = speaker.ownNowPlaying.value.skipSeconds
 
-    private fun sessionState(): SessionPlayerState {
-        val nowPlaying = speaker.ownNowPlaying.value
+    private fun sessionState(nowPlaying: NowPlaying?): SessionPlayerState {
         val now = SystemClock.elapsedRealtime()
         if (sessionPlayerStateOf(nowPlaying).track == null) {
             if (blankSince == null) {

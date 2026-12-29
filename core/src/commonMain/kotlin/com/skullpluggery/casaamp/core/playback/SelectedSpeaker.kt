@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.PlayerQueue
+import com.skullpluggery.casaamp.core.model.Progress
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
@@ -216,10 +217,12 @@ class SelectedSpeaker(
             .flatMapLatest { it?.shown(clock) ?: flowOf(SleepTimer.Off) }
             .stateIn(scope, SharingStarted.Eagerly, SleepTimer.Off)
 
-    val ownNowPlaying: StateFlow<NowPlaying?> =
+    val ownPlayingNow: StateFlow<PlayingNow?> =
         combine(ownPlayerId, players.players, queues.queues, session.state) { ownId, all, queueMap, state ->
             Playing(all.firstOrNull { it.playerId == ownId }?.let { sourceOf(it, all, queueMap) }, state)
-        }.withChapters { lastOwnPosition }.map { it?.track }.stateIn(scope, SharingStarted.Eagerly, null)
+        }.withChapters { lastOwnPosition }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    val ownNowPlaying: StateFlow<NowPlaying?> = ownPlayingNow.map { it?.track }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /* False only once this device has played alone for `aloneAfter`. */
     val ownGrouped: StateFlow<Boolean> = combine(ownPlayerId, players.players, ::playsWithOthers)
@@ -240,8 +243,9 @@ class SelectedSpeaker(
     private fun Flow<Playing>.withChapters(last: () -> ShownPosition?): Flow<PlayingNow?> = transformLatest { playing ->
         val source = playing.source ?: return@transformLatest emit(null)
         do {
-            val position = positionOf(source, last())?.seconds ?: 0.0
-            emit(PlayingNow(nowPlayingOf(source, playing.state.baseUrl, position), playingStreamOf(source)))
+            val progress = source.transportQueue?.progress
+            val position = positionOf(source.player.playerId, progress, last()).seconds
+            emit(PlayingNow(nowPlayingOf(source, playing.state.baseUrl, position), playingStreamOf(source), progress))
             val wait = if (playing.state is SessionState.Ready && source.isPlaying) source.untilNextChapter(position) else null
             wait?.let { delay(it.coerceAtMost(chapterWait)) }
         } while (wait != null)
@@ -330,18 +334,20 @@ class SelectedSpeaker(
         return leaderId == ownId
     }
 
-    fun position(): Double = positionOf(selectedSource(), lastPosition).also { lastPosition = it }?.seconds ?: 0.0
+    /** Of the track in `of`, whatever plays by now: a title and its position are to come from the same one. */
+    fun position(of: PlayingNow? = playingNow.value): Double = positionOf(of, lastPosition).also { lastPosition = it }?.seconds ?: 0.0
 
-    fun ownPosition(): Double = positionOf(ownSource(), lastOwnPosition).also { lastOwnPosition = it }?.seconds ?: 0.0
+    fun ownPosition(of: PlayingNow? = ownPlayingNow.value): Double = positionOf(of, lastOwnPosition).also { lastOwnPosition = it }?.seconds ?: 0.0
 
-    private data class ShownPosition(val playerId: String, val seconds: Double)
+    private fun positionOf(now: PlayingNow?, last: ShownPosition?): ShownPosition? = now?.let { positionOf(it.track.speakerId, it.progress, last) }
+
+    private data class ShownPosition(val playerId: String, val progress: Progress?, val seconds: Double)
 
     /* Without a connection nothing reports a pause or a track change, so until the queues are read on the next one a
        speaker's position stops where it was last shown, or where it should be when it is first shown. */
-    private fun positionOf(source: PlaybackSource?, last: ShownPosition?): ShownPosition? {
-        val player = source?.player ?: return null
-        return last?.takeIf { !isLive(session.state.value, queues.readOn.value) && it.playerId == player.playerId } ?: ShownPosition(player.playerId, transport.position(source))
-    }
+    private fun positionOf(playerId: String, progress: Progress?, last: ShownPosition?): ShownPosition =
+        last?.takeIf { !isLive(session.state.value, queues.readOn.value) && it.playerId == playerId && it.progress == progress }
+            ?: ShownPosition(playerId, progress, progress?.at(clock.now()) ?: 0.0)
 
     fun watchQueue(watching: Boolean) = queueWatcher.watch(watching)
 

@@ -12,9 +12,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -61,15 +61,17 @@ private val trackHeightFocused = 8.dp
 private val thumbRadius = 8.dp
 private val ringOutset = CasaSpace.control
 
+/* `position` is another one for another track: it is read at once then, so no title stands over the last one's position. */
 @Composable
 fun rememberPosition(position: () -> Double): State<Double> {
-    val read by rememberUpdatedState(position)
-    return produceState(initialValue = position()) {
+    val state = remember(position) { mutableDoubleStateOf(position()) }
+    LaunchedEffect(state) {
         while (true) {
-            value = read()
             delay(TICK_MILLIS)
+            state.doubleValue = position()
         }
     }
+    return state
 }
 
 @Composable
@@ -96,9 +98,10 @@ fun ProgressBar(
         derivedStateOf { ((scrub.place ?: (position.value / duration)).coerceIn(0.0, 1.0) * width).roundToInt() }
     }
     /* Here and not with the gesture: the controls may hide, and the gesture with them, before the player has answered. */
+    val current by rememberUpdatedState(position)
     LaunchedEffect(scrub, scrub.asked, duration) {
         val asked = scrub.asked ?: return@LaunchedEffect
-        withTimeoutOrNull(SEEK_ANSWER_MILLIS) { snapshotFlow { position.value }.first { abs(it - asked * duration) < SEEK_NEAR_SECONDS } }
+        withTimeoutOrNull(SEEK_ANSWER_MILLIS) { snapshotFlow { current.value }.first { abs(it - asked * duration) < SEEK_NEAR_SECONDS } }
         scrub.answered()
     }
     val raised = focused || scrub.place != null
@@ -126,7 +129,7 @@ fun ProgressBar(
             }
             .focusable()
             .onSizeChanged { width = it.width }
-            .then(if (seekable) Modifier.scrubs(scrub, { position.value / duration }) { seek((it * duration).toInt().coerceAtMost(duration - 1)) } else Modifier)
+            .then(if (seekable) Modifier.scrubs(scrub, { current.value / duration }) { seek((it * duration).toInt().coerceAtMost(duration - 1)) } else Modifier)
             .drawBehind {
                 val played = filled.toFloat()
                 val track = (if (raised) trackHeightFocused else trackHeight).toPx()

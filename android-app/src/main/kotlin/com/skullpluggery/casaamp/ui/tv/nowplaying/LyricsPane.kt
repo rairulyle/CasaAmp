@@ -292,10 +292,9 @@ internal fun Modifier.linesByKeys(state: PaneState, count: Int, use: LyricsUse, 
    times a second, and a write that changes nothing invalidates nothing. */
 @Composable
 internal fun FollowPosition(state: PaneState, timed: List<LyricLine>?, shiftMs: Int, duration: Int?, position: () -> Double) {
-    val read by rememberUpdatedState(position)
-    LaunchedEffect(state, timed, shiftMs, duration) {
+    LaunchedEffect(state, timed, shiftMs, duration, position) {
         while (true) {
-            val now = read()
+            val now = position()
             if (timed != null) state.current = currentLineIndex(timed, (now * 1000).toLong(), shiftMs) else state.progress = trackFraction(now, duration)
             delay(TICK_MILLIS)
         }

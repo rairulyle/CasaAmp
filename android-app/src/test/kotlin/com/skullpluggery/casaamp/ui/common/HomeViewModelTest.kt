@@ -7,7 +7,9 @@ import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.RowItems
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.playback.HeroShelf
 import com.skullpluggery.casaamp.core.session.SessionState
+import kotlin.test.assertNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -336,5 +338,14 @@ class HomeViewModelTest {
         session.value = ready(2)
         runCurrent()
         assertEquals(Loadable.Ready(listOf(HomeShelf(played, Loadable.Ready(listOf(album("a1")))))), viewModel.rows.value)
+    }
+
+    @Test fun theHeroSeesWhichShelvesAreStillLoading() {
+        assertNull(heroShelves(Loadable.Loading))
+        assertEquals(emptyList(), heroShelves(Loadable.Failed))
+        assertEquals(
+            listOf(HeroShelf(played.name, null), HeroShelf(added.name, listOf(album("b1")))),
+            heroShelves(Loadable.Ready(listOf(HomeShelf(played, Loadable.Loading), HomeShelf(added, Loadable.Ready(listOf(album("b1"))))))),
+        )
     }
 }

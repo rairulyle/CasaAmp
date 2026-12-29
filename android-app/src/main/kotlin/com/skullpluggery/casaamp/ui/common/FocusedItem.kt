@@ -75,7 +75,14 @@ fun NowPlaying.hero(): Hero? {
     )
 }
 
-val heroScreens = setOf<NavKey>(Destination.Home, Destination.Library)
+private val heroScreens = setOf<NavKey>(Destination.Home, Destination.Library)
+
+/* Where the focused item's artwork and name stand at the top. Home has a hero of its own on a device used by touch. */
+fun showsFocusedHero(top: NavKey?, layout: WindowLayout): Boolean =
+    if (layout.television) top in heroScreens else top == Destination.Library && layout.heroBottom != null
+
+/* Where a hero's large image is drawn, whichever hero it is. */
+fun showsHero(top: NavKey?, layout: WindowLayout): Boolean = showsFocusedHero(top, layout) || top == Destination.Home
 
 private fun followsTheItemInView(top: NavKey?) = top in heroScreens || top == Destination.Search || top is Destination.Item
 

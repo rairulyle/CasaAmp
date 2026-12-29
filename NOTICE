@@ -36,8 +36,9 @@ Mochy Music
   Commit: 7d1e6b389e4b89066a95dec6e2b887aba79a8320, whose files named below for
     the turntable are the same in 7fdce1d79c68f3be92aa0673cb66480d93a27218
   Licence: GNU General Public License, version 3
-  Adapted, and changed for CasaAmp, for the turntable of vinyl mode. Each file
-  names what it took in its header. Nothing else from Mochy Music is used.
+  Adapted, and changed for CasaAmp, for the turntable of vinyl mode and the hero
+  of Home. Each file names what it took, and from which commit where it is not
+  the one above, in its header. Nothing else from Mochy Music is used.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Tonearm.kt
     the tonearm's proportions and parts (counterweight, pivot block, sleeve,
     tube, collar, headshell, finger lift), their metal finishes and shading, the
@@ -62,3 +63,12 @@ Mochy Music
     DiscCover.kt.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/RecordLettering.kt
     the lettering around the label, from DiscNamePlate in DiscCover.kt.
+  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/HomeHeroArt.kt
+    (commit 7fdce1d79c68f3be92aa0673cb66480d93a27218) the dim and the shade over
+    the hero's artwork, where it turns soft, and the time and easing of its
+    change, from HeroCarousel.kt, and the feathered wipe from one picture to the
+    next, from PageWipe.kt, both in
+    app/src/main/kotlin/com/mochyy/mochymusic/ui/component/.
+  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/frame/HomeHero.kt
+    (the same commit) the motion of the hero's words when they change, from
+    heroLabelSwap in HeroCarousel.kt.

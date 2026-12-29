@@ -131,6 +131,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
@@ -1026,6 +1028,23 @@ class DevServerTest {
             order.forEach { assertEquals(expected, qualities.predict(it)) }
             order.forEach { assertEquals(expected, qualities.now(it)) }
         }
+
+    /* On real threads, where flows of their own for the title and the quality arrive one after the other. */
+    @Test
+    fun theTitleAndTheQualityOfWhatPlaysChangeTogether() = devTest {
+        signIn()
+        val audio = PlayingAudio(speaker.playingNow, flowOf(false), flowOf(null), ProvidersRepository(client, session, scope).names, players.players, scope)
+        val seen = MutableStateFlow(emptySet<Pair<String, Int?>>())
+        speaker.playMedia(listOf("library://track/5", "library://track/6"), PlayOption.REPLACE)
+        audio.track.awaitFirst { it?.track?.title == "Distant Thimble" }
+        val watching = scope.launch(Dispatchers.Unconfined) { audio.track.collect { now -> now?.let { seen.value += it.track.title to it.quality?.format?.sampleRate } } }
+        repeat(20) { i ->
+            if (i % 2 == 0) speaker.next() else speaker.previous()
+            delay(30)
+        }
+        watching.cancel()
+        assertEquals(setOf<Pair<String, Int?>>("Distant Thimble" to 48_000, "Distant Garden (Reprise)" to 44_100), seen.value)
+    }
 
     @Test
     fun theMixedAlbumHasOneQualityHoweverItIsOpened() = devTest {

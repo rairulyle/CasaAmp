@@ -59,6 +59,7 @@ class LyricsUse {
     var focused by mutableStateOf(false)
     var touches by mutableIntStateOf(0)
     val touch: () -> Unit = { touches++ }
+    val active: Boolean get() = focused || touches > 0
 }
 
 /* The lyrics with the control for their timing, which shows only while they are used. Focus goes `left` from the lines, and
@@ -78,18 +79,11 @@ fun LyricsView(
     onSeek: ((seconds: Int) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    LaunchedEffect(use.touches) {
-        if (use.touches == 0) return@LaunchedEffect
-        delay(LYRICS_USE_MILLIS)
-        use.touches = 0
-    }
     /* Lyrics that go while they have focus do not tell that it is gone. */
     DisposableEffect(use) { onDispose { use.focused = false } }
-    val timing = shown.lyrics is Lyrics.Synced && timingShows(arrangement, controlsShown.value, use.focused, touched = use.touches > 0)
+    val timing = shown.lyrics is Lyrics.Synced && use.focused
     Box(
-        modifier = modifier
-            .onFocusChanged { use.focused = it.hasFocus }
-            .then(if (LocalWindowLayout.current.television) Modifier else Modifier.onLetGo(use.touch)),
+        modifier = modifier.onFocusChanged { use.focused = it.hasFocus },
     ) {
         LyricsPane(
             lyrics = shown.lyrics,
@@ -120,14 +114,14 @@ fun LyricsView(
 }
 
 /* Not when the finger comes down: the control would then hide the line under it before the tap is done. */
-private fun Modifier.onLetGo(action: () -> Unit): Modifier = pointerInput(action) {
+internal fun Modifier.onLetGo(action: () -> Unit): Modifier = pointerInput(action) {
     awaitPointerEventScope {
         while (true) if (awaitPointerEvent(PointerEventPass.Final).type == PointerEventType.Release) action()
     }
 }
 
 @Composable
-private fun LyricsTiming(shiftMs: Int, onStep: (later: Boolean) -> Unit, use: LyricsUse, right: FocusRequester, modifier: Modifier = Modifier) {
+internal fun LyricsTiming(shiftMs: Int, onStep: (later: Boolean) -> Unit, use: LyricsUse, right: FocusRequester, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.background(CasaTheme.colors.overArtCurrent, CasaTheme.shapes.pill),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),

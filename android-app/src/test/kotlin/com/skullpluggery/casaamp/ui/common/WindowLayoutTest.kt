@@ -141,12 +141,6 @@ class WindowLayoutTest {
         return layout.height - layout.edges.top - layout.edges.bottom - art - words - 96.dp
     }
 
-    @Test fun lyricsStandAboveTheButtonsWhereBothHaveRoom() {
-        assertEquals(listOf(true, false, false, false, false, false), phones.map { it.columnHoldsLyrics })
-        assertTrue(book.columnHoldsLyrics && touched(1280.dp, 800.dp).columnHoldsLyrics)
-        (phones + book).filter { it.columnHoldsLyrics }.forEach { assertTrue(middleOf(it) - 26.dp - it.columnButtons >= 120.dp, "$it") }
-    }
-
     @Test fun aPhoneHeldSidewaysShowsAllWithoutScrolling() {
         assertTrue(coverSideways.columnShort)
         assertFalse(coverSideways.columnScrolls)

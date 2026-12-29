@@ -175,21 +175,10 @@ class LyricsLayoutTest {
         LyricsArrangement.entries.forEach { assertEquals(1f, lyricsAlpha(it, controlsShown = true, focused = true)) }
 
     @Test
-    fun theTimingShowsOnlyWhileTheLyricsAreUsedAndSeen() {
-        LyricsArrangement.entries.forEach { place ->
-            assertFalse(timingShows(place, controlsShown = false, focused = false, touched = false))
-            assertTrue(timingShows(place, controlsShown = true, focused = true, touched = false))
-            assertTrue(timingShows(place, controlsShown = false, focused = false, touched = true))
-        }
-        assertFalse(timingShows(LyricsArrangement.UnderControls, controlsShown = true, focused = false, touched = true))
-    }
-
-    @Test
     fun sideButtonsMakeWayForFocusedLyricsOnlyInTheSamePlace() {
         assertFalse(sideButtonsShow(LyricsArrangement.UnderControls, controlsShown = true, lyricsFocused = true))
         assertTrue(sideButtonsShow(LyricsArrangement.UnderControls, controlsShown = true, lyricsFocused = false))
         assertTrue(sideButtonsShow(LyricsArrangement.BesideControls, controlsShown = true, lyricsFocused = true))
-        assertTrue(sideButtonsShow(LyricsArrangement.AboveControls, controlsShown = true, lyricsFocused = true))
         LyricsArrangement.entries.forEach { assertFalse(sideButtonsShow(it, controlsShown = false, lyricsFocused = false)) }
     }
 

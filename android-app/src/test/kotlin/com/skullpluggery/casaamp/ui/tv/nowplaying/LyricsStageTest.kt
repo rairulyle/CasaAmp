@@ -1,0 +1,105 @@
+package com.skullpluggery.casaamp.ui.tv.nowplaying
+
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.core.lyrics.Lyrics
+import com.skullpluggery.casaamp.core.lyrics.LyricsBrief
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.ui.common.Edges
+import com.skullpluggery.casaamp.ui.common.WindowLayout
+import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class LyricsStageTest {
+    private fun shown(on: Boolean = true, present: Boolean = true) =
+        LyricsShown(Lyrics.Plain("one"), present = present, on = on, toggle = {}, shiftMs = 0, stepShift = {})
+
+    @Test
+    fun aRemoteKeepsTheLyricsInThePlayerAndAFingerGetsTheCard() {
+        assertEquals(LyricsPlace.InPlayer, lyricsPlaceOf(previewNowPlaying, shown(), television = true))
+        assertEquals(LyricsPlace.InCard, lyricsPlaceOf(previewNowPlaying, shown(), television = false))
+    }
+
+    @Test
+    fun nothingStandsWhereThereAreNoLyrics() = listOf(true, false).forEach { television ->
+        assertEquals(LyricsPlace.Nowhere, lyricsPlaceOf(previewNowPlaying, shown(present = false), television))
+        assertEquals(LyricsPlace.Nowhere, lyricsPlaceOf(previewNowPlaying, shown(on = false), television))
+        assertEquals(LyricsPlace.Nowhere, lyricsPlaceOf(null, shown(), television))
+    }
+
+    @Test
+    fun aFingerThatLetsGoDecidesByPlaceUnlessItWasFast() {
+        assertTrue(opensWhenLetGo(progress = 0.4f, speed = 0f, wasOpen = false))
+        assertFalse(opensWhenLetGo(progress = 0.3f, speed = 0f, wasOpen = false))
+        assertTrue(opensWhenLetGo(progress = 0.3f, speed = 1f, wasOpen = false))
+        assertTrue(opensWhenLetGo(progress = 0.05f, speed = 2f, wasOpen = false))
+        assertTrue(opensWhenLetGo(progress = 0.7f, speed = 0f, wasOpen = true))
+        assertFalse(opensWhenLetGo(progress = 0.6f, speed = 0f, wasOpen = true))
+        assertFalse(opensWhenLetGo(progress = 0.95f, speed = -2f, wasOpen = true))
+    }
+
+    @Test
+    fun theCardGrowsIntoTheScreen() {
+        val card = Rect(20f, 900f, 480f, 1_000f)
+        val screen = Size(500f, 1_000f)
+        assertEquals(card, growingCard(card, screen, 0f))
+        assertEquals(Rect(10f, 450f, 490f, 1_000f), growingCard(card, screen, 0.5f))
+        assertEquals(Rect(0f, 0f, 500f, 1_000f), growingCard(card, screen, 1.02f))
+    }
+
+    @Test
+    fun theCardKeepsToTheMiddleOfAWideColumn() {
+        assertEquals(24f..376f, cardAcross(24f, 376f, maxWidth = 600f))
+        assertEquals(200f..800f, cardAcross(0f, 1_000f, maxWidth = 600f))
+    }
+
+    @Test
+    fun theCardsRoomComesOffTheBottom() {
+        val window = WindowLayout(411.dp, 914.dp, television = false, insets = Edges(top = 40.dp, bottom = 24.dp))
+        assertEquals(window.edges.bottom + 56.dp, window.withLyricsCard().edges.bottom)
+        assertEquals(window.edges.top, window.withLyricsCard().edges.top)
+    }
+
+    @Test
+    fun onlyTheCurrentLineIsBrightAndSharp() {
+        val current = pageLineLook(index = 4, current = 4, nearAlpha = 0.55f, reading = false)
+        assertEquals(1f, current.alpha)
+        assertEquals(0f, current.blur)
+        (0..9).filter { it != 4 }.map { pageLineLook(it, current = 4, nearAlpha = 0.55f, reading = false) }.forEach {
+            assertTrue(it.alpha < 0.6f && it.blur > 0f && it.scale < current.scale)
+        }
+    }
+
+    @Test
+    fun everyLineReadsWhileSomeoneLooksAround() = (0..9).filter { it != 4 }.map { pageLineLook(it, current = 4, nearAlpha = 0.55f, reading = true) }.forEach {
+        assertEquals(0.55f, it.alpha)
+        assertEquals(0f, it.blur)
+    }
+
+    @Test
+    fun aLongLineWaitsAndIsAllThereBeforeItEnds() {
+        assertEquals(0f, lineSlid(0.1f))
+        assertEquals(1f, lineSlid(0.85f))
+        assertTrue(lineSlid(0.5f) in 0.4f..0.6f)
+    }
+
+    @Test
+    fun aBreakFillsUntilItsEnd() {
+        assertEquals(0.5f, breakPassed(LyricsBrief.Break(2, fromMs = 10_000, toMs = 20_000), seconds = 15.0))
+        assertEquals(1f, breakPassed(LyricsBrief.Break(2, fromMs = 10_000, toMs = 20_000), seconds = 25.0))
+        assertEquals(0f, breakPassed(LyricsBrief.Break(2, fromMs = 10_000, toMs = null), seconds = 15.0))
+    }
+
+    @Test
+    fun theSmallCoverComesFromTheCoverOrTheRecordsLabel() {
+        val art = Rect(0f, 100f, 400f, 500f)
+        assertEquals(art, coverSource(NowPlayingLook.COVER, art, vinylCentred = false))
+        val label = coverSource(NowPlayingLook.VINYL, art, vinylCentred = true)
+        assertEquals(art.center.x, label.center.x, 0.5f)
+        assertTrue(label.top > art.top && label.bottom < art.bottom)
+    }
+}

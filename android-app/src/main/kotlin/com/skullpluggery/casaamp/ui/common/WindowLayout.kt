@@ -59,8 +59,6 @@ private val namesLine = 38.dp
 private val qualityLine = 44.dp
 private val buttonsLabel = 32.dp
 private val sourceLine = 26.dp
-/* A line in two rows between two of one. */
-private val lyricsRoom = 180.dp
 private val barAndTransport = 96.dp
 private val buttonsRoom = CasaSpace.small * 2
 
@@ -195,9 +193,6 @@ data class WindowLayout(
     val columnShort get() = columnRoom < columnInFull
     val columnHoldsSource get() = columnRoom >= columnInFull + sourceLine * fontScale
 
-    /* Room for lyrics between the text and the buttons, which then both stay. */
-    val columnHoldsLyrics get() = columnRoom >= columnInFull + sourceLine * fontScale + lyricsRoom
-    val columnButtons get() = columnMiddle + buttonsLabel * fontScale
     val columnScrolls get() = columnRoom < columnAtLeast
     val columnMiddle get() = buttonRows + buttonsRoom
 

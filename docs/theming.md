@@ -145,6 +145,8 @@ A theme does not set these. The theme module derives them from the roles, so eve
 
 Lyrics are drawn in `text`: the current line opaque, the lines next to it at 55% where that keeps 4.5:1 over the lightest point of the backdrop, its top, and more where it does not, the lines further away at 30%.
 
+By touch the lyrics are the same in both looks: a card at the bottom of now playing shows the current line, three dots during a break, or "Unsynced lyrics" for lyrics without times, and there is no card without lyrics. It opens them over the whole screen: the lines around the current one fall off to 38% (after it) and 24% (before it) and blur with their distance, and all of them are sharp at the opacity of the next line while someone scrolls. With "reduce effects" nothing blurs or moves on the way. In a window wider than it is tall the cover and the controls stand beside the lines.
+
 The top of the backdrop is the accent's hue at tone 16 (11 without a hue), its chroma capped at 24.
 
 ## The theme
@@ -202,5 +204,5 @@ A TV box has little GPU to spare, and a dropped frame is a failure. On the owner
 - **Home's hero by touch is one image too** (`HomeHeroArt`). Its crop, its soft top and bottom and its 36% dim are baked in once per track; the shades for the text and the status bar and the fade into the backdrop are three gradients over it. Only the wipe from one picture to the next draws through a layer, for its 1.15 s.
 - **The artwork in view is read once per change**, at 80 px, off the main thread. The title's shade and the palette share that one load, and the palette's scheme is built there too.
 - **A palette from the artwork changes once per change of the artwork in view**, at most once per settled focus. Every color reader then recomposes once; the colors are provided apart from the spec and shapes, so a reader of those alone does not. Animating colors instead would recompose the whole screen on every frame, so only what is drawn without recomposing (the backdrop) fades.
-- **Lyrics redraw only when the line changes:** a line's size changes at once and only its brightness and the list's position ease, over 300 ms (nothing eases with motion off). Nothing is drawn between lines, and no lyric line is blurred or drawn offscreen.
+- **Lyrics on a TV redraw only when the line changes:** a line's size changes at once and only its brightness and the list's position ease, over 300 ms (nothing eases with motion off). Nothing is drawn between lines, and no lyric line is blurred or drawn offscreen.
 - **What costs frames:** the record's turning, and track-change crossfades (600 ms each). A new theme adds no new cost.

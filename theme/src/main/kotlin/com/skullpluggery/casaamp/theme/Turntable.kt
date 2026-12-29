@@ -1,27 +1,31 @@
 /*
  * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 7d1e6b389e4b89066a95dec6e2b887aba79a8320, file
+ * 7d1e6b389e4b89066a95dec6e2b887aba79a8320 (the same in 7fdce1d79c68f3be92aa0673cb66480d93a27218), file
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArt.kt (drawArmBase: the soft shadow
  * of widening, fading copies, the diagonal body gradient and the edge that catches the light; and hash, the noise
- * function here named grain) and file app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt
- * (discGeometryFor: a record larger than its box, its centre left of the middle, running off the edges), licensed
- * under the GNU General Public License, version 3. Changed for CasaAmp: used for the plinth and its brushed grain,
- * drawn in the theme's colours, laid out for the left half of a landscape TV screen and baked into one image.
+ * function here named grain), file app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt
+ * (discGeometryFor: a record larger than its box, its centre left of the middle, running off the edges; and the
+ * shadow it casts on what it lies on), file
+ * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArm.kt (where the arm's pivot stands beside
+ * the record) and file app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCoverStack.kt
+ * (turntableStageWidth and turntableLeftOffset: how the turntable is sized and placed in a narrow and in a wide
+ * window), licensed under the GNU General Public License, version 3. Changed for CasaAmp: used for the plinth and its
+ * brushed grain, drawn in the theme's colours, laid out for the left half of a landscape TV screen, elsewhere sized by
+ * the room it is given so that only the record runs off, and to the left, and baked into one image.
  */
 package com.skullpluggery.casaamp.theme
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -29,7 +33,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -37,8 +40,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.round
-import androidx.compose.ui.unit.toOffset
-import androidx.compose.ui.unit.toSize
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.math.PI
 import kotlin.math.cos
@@ -58,7 +59,17 @@ private const val PLINTH_SHADOW_GROW = 0.004f
 private const val PLINTH_SHADOW_SHIFT = 0.004f
 internal const val PLINTH_SHADOW_RIGHT = PLINTH_RIGHT + PLINTH_SHADOW_SHIFT + PLINTH_SHADOW_STEPS * PLINTH_SHADOW_GROW
 
-internal val platterCentre = Offset(0.16f, 0.49f)
+/* Where the parts that differ between turntables stand, in fractions of the turntable's height; the record and the arm are
+   the same size in both. At `restDegrees` (0 = right, 90 = down) the arm hangs clear of the record. */
+@Immutable
+internal class DeckPlan(val centre: Offset, val pivot: Offset, val restDegrees: Float)
+
+internal val plinthDeck = DeckPlan(centre = Offset(0.16f, 0.49f), pivot = Offset(0.786f, 0.1f), restDegrees = 86f)
+
+/* Without a plinth or a platter, straight on the backdrop: the record's top is the turntable's, and from its centre to the
+   arm it is as in Mochy. */
+internal val bareDeck = DeckPlan(centre = Offset(0.138f, 0.6f), pivot = Offset(0.764f, 0.107f), restDegrees = 90f)
+
 internal const val PLATTER_RADIUS = 0.63f
 internal const val RECORD_RADIUS = 0.6f
 internal const val SPINDLE_RADIUS = 0.014f
@@ -85,48 +96,64 @@ internal class TurntableLook(colors: CasaColors) {
 
 @Composable
 internal fun Turntable(artUrl: String?, names: List<String>, playing: Boolean, progress: () -> Float, modifier: Modifier = Modifier) {
-    Deck(artUrl, names, playing, progress, ::plinthAlone, modifier.aspectRatio(TURNTABLE_ASPECT, matchHeightConstraintsFirst = true).clipToBounds())
+    Deck(artUrl, names, playing, progress, plinthDeck, ::plinthAlone, modifier.aspectRatio(TURNTABLE_ASPECT, matchHeightConstraintsFirst = true).clipToBounds())
 }
 
-/* The same turntable in an area of any shape, filled from edge to edge: as large as fits with the arm whole, at the area's
-   right, on a plinth that reaches on to the other edges. Only the plinth's shadow falls outside, to the right. */
+/* The bare turntable from its record's edge to the slab's, and down to the record's lower edge. */
+private val bareLeft = bareDeck.centre.x - RECORD_RADIUS
+private val bareRight = bareDeck.pivot.x + 0.1f * ARM_UNIT
+internal const val BARE_BOTTOM = 2 * RECORD_RADIUS
+
+/* How wide it is for its height with the record running off as far as it may. */
+val BARE_TURNTABLE_ASPECT = bareRight / BARE_BOTTOM
+private const val BARE_SHADOW = 1.09f
+private const val BARE_SHADOW_SHIFT = 0.035f
+
+/* The turntable straight on the backdrop, in an area of any shape, with nothing around it that ends in a line. It is as
+   large as the area is high, the arm and its slab always in sight. The record alone may run off, over the area's left
+   edge, where the area is narrow or where the text stands at the right; `centred` it is whole, its spindle in the middle. */
 @Composable
-internal fun FillingTurntable(artUrl: String?, names: List<String>, playing: Boolean, progress: () -> Float, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier = modifier.clipToHeight()) {
-        val area = IntSize(constraints.maxWidth, constraints.maxHeight)
-        val place = remember(area) { deckPlaceIn(area) }
-        val plinth = remember(place) { { _: Size -> Rect(Offset(-place.left, -place.top), area.toSize()) } }
-        Deck(artUrl, names, playing, progress, plinth, Modifier.at(place))
-    }
+internal fun BareTurntable(artUrl: String?, playing: Boolean, progress: () -> Float, centred: Boolean, modifier: Modifier = Modifier) {
+    Deck(artUrl, names = emptyList(), playing, progress, bareDeck, plinth = null, modifier.placedBare(centred))
 }
 
-/* The turntable's own box, in pixels of the area it stands in. */
-internal fun deckPlaceIn(area: IntSize): Rect {
-    val height = min(area.height.toFloat(), area.width / PLINTH_RIGHT)
-    return Rect(Offset(area.width - PLINTH_RIGHT * height, (area.height - height) / 2).round().toOffset(), Size(height * TURNTABLE_ASPECT, height))
+/* The box whose fractions the bare turntable is measured in, in pixels of the area. The record reaches out of it. */
+internal fun bareDeckPlaceIn(area: IntSize, centred: Boolean): Rect {
+    val widest = if (centred) area.width / 2 / max(RECORD_RADIUS, bareRight - bareDeck.centre.x) else area.width / bareRight
+    val height = min(area.height / BARE_BOTTOM, widest)
+    val besideRight = area.width - bareRight * height
+    val inMiddle = (area.width - (bareLeft + bareRight) * height) / 2
+    val left = if (centred) area.width / 2f - bareDeck.centre.x * height else min(besideRight, inMiddle)
+    return Rect(Offset(left, (area.height - BARE_BOTTOM * height) / 2), Size(height * TURNTABLE_ASPECT, height))
 }
 
-private fun Modifier.at(place: Rect) = layout { measurable, constraints ->
+private fun Modifier.placedBare(centred: Boolean) = layout { measurable, constraints ->
+    val place = bareDeckPlaceIn(IntSize(constraints.maxWidth, constraints.maxHeight), centred)
     val placeable = measurable.measure(Constraints.fixed(place.width.roundToInt(), place.height.roundToInt()))
     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(place.topLeft.round()) }
 }
 
-private fun Modifier.clipToHeight() = drawWithContent {
-    clipRect(right = size.width + size.height * (TURNTABLE_ASPECT - PLINTH_RIGHT)) { this@drawWithContent.drawContent() }
+/* What the bare turntable's still image covers, its shadows with it. */
+private fun bareRegion(deck: Size): Rect {
+    val reach = RECORD_RADIUS * BARE_SHADOW
+    val middle = bareDeck.centre.y + RECORD_RADIUS * BARE_SHADOW_SHIFT
+    return Rect(bareDeck.centre.x - reach, bareDeck.centre.y - reach, bareRight + 0.05f, middle + reach).let { Rect(it.topLeft * deck.height, it.size * deck.height) }
 }
+
+private fun wholeBox(deck: Size) = Rect(Offset.Zero, deck)
 
 private fun plinthAlone(deck: Size) = Rect(Offset.Zero, Size(PLINTH_RIGHT * deck.height, deck.height))
 
 @Composable
-private fun Deck(artUrl: String?, names: List<String>, playing: Boolean, progress: () -> Float, plinth: (Size) -> Rect, modifier: Modifier) {
+private fun Deck(artUrl: String?, names: List<String>, playing: Boolean, progress: () -> Float, plan: DeckPlan, plinth: ((Size) -> Rect)?, modifier: Modifier) {
     val colors = CasaTheme.colors
     val look = remember(colors) { TurntableLook(colors) }
-    val region = remember(plinth) { { deck: Size -> plinth(deck).copy(right = deck.width) } }
+    val region: (Size) -> Rect = if (plinth == null) ::bareRegion else ::wholeBox
     Box(modifier = modifier) {
-        Box(modifier = Modifier.fillMaxSize().baked(key = look, region = region) { drawTurntableBase(look, plinth(size)) })
-        VinylRecord(artUrl = artUrl, names = names, spinning = LocalEffects.current.turnsRecord(playing), modifier = Modifier.atCircle(platterCentre, RECORD_RADIUS))
-        Box(modifier = Modifier.atCircle(platterCentre, SPINDLE_RADIUS).drawBehind { drawSpindle() })
-        Tonearm(playing = playing, progress = progress, look = look)
+        Box(modifier = Modifier.fillMaxSize().baked(key = look, region = region) { if (plinth == null) drawBareBase(look) else drawTurntableBase(look, plinth(size)) })
+        VinylRecord(artUrl = artUrl, names = names, spinning = LocalEffects.current.turnsRecord(playing), modifier = Modifier.atCircle(plan.centre, RECORD_RADIUS))
+        Box(modifier = Modifier.atCircle(plan.centre, SPINDLE_RADIUS).drawBehind { drawSpindle() })
+        Tonearm(playing = playing, progress = progress, look = look, deck = plan)
     }
 }
 
@@ -144,7 +171,20 @@ private fun DrawScope.drawTurntableBase(look: TurntableLook, plinth: Rect) {
     drawPlinth(look, plinth)
     drawArmMount(look)
     drawPlatter(look)
-    drawVinyl(platterCentre * size.height, RECORD_RADIUS * size.height)
+    drawVinyl(plinthDeck.centre * size.height, RECORD_RADIUS * size.height)
+}
+
+private fun DrawScope.drawBareBase(look: TurntableLook) {
+    drawArmSlab(look, bareDeck)
+    val centre = bareDeck.centre * size.height
+    val radius = RECORD_RADIUS * size.height
+    val below = centre + Offset(0f, radius * BARE_SHADOW_SHIFT)
+    drawCircle(
+        brush = Brush.radialGradient(0.86f to look.shadow.copy(alpha = 0.55f), 1f to Color.Transparent, center = below, radius = radius * BARE_SHADOW),
+        radius = radius * BARE_SHADOW,
+        center = below,
+    )
+    drawVinyl(centre, radius)
 }
 
 private fun DrawScope.drawPlinth(look: TurntableLook, body: Rect) {
@@ -180,7 +220,7 @@ internal fun grain(i: Int): Float {
 
 private fun DrawScope.drawPlatter(look: TurntableLook) {
     val h = size.height
-    val c = platterCentre * h
+    val c = plinthDeck.centre * h
     val r = PLATTER_RADIUS * h
     drawCircle(
         brush = Brush.radialGradient(0.9f to look.shadow.copy(alpha = 0.6f), 1f to Color.Transparent, center = c + Offset(0f, r * 0.03f), radius = r * 1.07f),
@@ -219,4 +259,11 @@ private fun VinylTurntablePlayingPreview(@PreviewParameter(PreviewCovers::class)
 private fun VinylTurntablePausedPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.dynamic, cover) {
     ThemedBackdrop()
     Turntable(artUrl = cover.previewUrl, names = previewNames, playing = false, progress = { 0.3f }, modifier = Modifier.fillMaxHeight())
+}
+
+@Preview(device = "id:pixel_9")
+@Composable
+private fun VinylBareTurntablePreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) = CasaThemePreview(Themes.dynamic, cover) {
+    ThemedBackdrop()
+    BareTurntable(artUrl = cover.previewUrl, playing = true, progress = { 0.3f }, centred = false, modifier = Modifier.fillMaxWidth().aspectRatio(0.8f))
 }

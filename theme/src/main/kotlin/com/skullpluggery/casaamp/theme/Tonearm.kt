@@ -1,6 +1,6 @@
 /*
  * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 7d1e6b389e4b89066a95dec6e2b887aba79a8320, files
+ * 7d1e6b389e4b89066a95dec6e2b887aba79a8320 (the same in 7fdce1d79c68f3be92aa0673cb66480d93a27218), files
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArt.kt (the arm's proportions and parts,
  * drawTonearm, cylinder, box, drawArmBase and their metal finishes) and
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArm.kt (the stylus reach and
@@ -9,7 +9,7 @@
  * the arm's size against the record), licensed under the GNU General Public License, version 3. Changed for
  * CasaAmp: laid out for the left half of a landscape TV screen, with a rest beside the platter and a cartridge
  * under the headshell; no touch, drag or time arc; the arm follows the track only in visible steps; the arm and its
- * shadow are baked into images that only turn.
+ * shadow are baked into images that only turn. The slab under the arm off a television (drawArmBase) is Mochy's own.
  */
 package com.skullpluggery.casaamp.theme
 
@@ -49,13 +49,11 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
 
-/* The arm, in fractions of the turntable's height. Its parts are measured in arm units, as in Mochy's drawing. */
-internal val armPivot = Offset(0.786f, 0.1f)
-private const val ARM_UNIT = RECORD_RADIUS / 0.703f
+/* The arm's parts are measured in arm units, as in Mochy's drawing. */
+internal const val ARM_UNIT = RECORD_RADIUS / 0.703f
 private const val ARM_LENGTH = 0.876f
 private const val HEAD_BEND = 27f
 private const val STYLUS_ALONG = 0.145f
-internal const val ARM_REST_DEGREES = 86f
 
 /* Where the stylus runs, as fractions of the record's radius: the lead-in at the start of a track, the last groove, short of the label, at its end. */
 internal const val OUTER_GROOVE = 0.92f
@@ -70,12 +68,20 @@ internal val armShadowOffset = Offset(0.01f, 0.018f)
 
 /* The parts beside the arm stand clear of the platter's rim. The armrest is on the resting tube's line, so the arm parks in it. */
 internal const val ARM_BASE_RADIUS = 0.088f
-internal val armRestCentre = armPivot + unit(ARM_REST_DEGREES) * 0.17f
+internal val armRestCentre = plinthDeck.pivot + unit(plinthDeck.restDegrees) * 0.17f
 internal const val ARM_REST_RADIUS = 0.024f
 internal const val CRADLE_HALF_WIDTH = 0.0139f
 internal val cueLeverPivot = Offset(0.85f, 0.165f)
 internal val cueLeverTip = Offset(0.863f, 0.268f)
 internal const val CUE_LEVER_RADIUS = 0.013f
+
+/* The slab the arm stands on where there is no plinth, in arm units from the pivot; the record lies over its edge. */
+private const val SLAB_HALF_WIDTH = 0.1f
+private val slab = Rect(-0.01f - SLAB_HALF_WIDTH, -0.105f, -0.01f + SLAB_HALF_WIDTH, 0.275f)
+private const val SLAB_SHADOW_STEPS = 5
+private const val SLAB_SHADOW_GROW = 0.007f
+private val slabShadowShift = Offset(0.008f, 0.018f)
+private val slabFinish = listOf(Color(0xFF1A1B1E), Color(0xFF0F1012), Color(0xFF0A0B0C))
 
 private fun rad(degrees: Float) = Math.toRadians(degrees.toDouble()).toFloat()
 private fun deg(radians: Float) = Math.toDegrees(radians.toDouble()).toFloat()
@@ -85,17 +91,17 @@ private val stylusReach = hypot(ARM_LENGTH + STYLUS_ALONG * cos(rad(HEAD_BEND)),
 private val stylusDegrees = deg(atan2(STYLUS_ALONG * sin(rad(HEAD_BEND)), ARM_LENGTH + STYLUS_ALONG * cos(rad(HEAD_BEND))))
 
 /* The tube's angle (0 = right, 90 = down) that puts the stylus on the groove for `progress` through the track. */
-internal fun armDegreesFor(progress: Float): Float {
+internal fun armDegreesFor(progress: Float, deck: DeckPlan): Float {
     val p = progress.coerceIn(0f, 1f)
     val radius = (OUTER_GROOVE + (INNER_GROOVE - OUTER_GROOVE) * p) * RECORD_RADIUS
-    val toCentre = platterCentre - armPivot
+    val toCentre = deck.centre - deck.pivot
     val distance = toCentre.getDistance()
     val turn = acos(((stylusReach * stylusReach + distance * distance - radius * radius) / (2 * stylusReach * distance)).coerceIn(-1f, 1f))
     return deg(atan2(toCentre.y, toCentre.x)) - deg(turn) - stylusDegrees
 }
 
-internal fun stylusAt(degrees: Float): Offset =
-    armPivot + unit(degrees) * (ARM_LENGTH * ARM_UNIT) + unit(degrees + HEAD_BEND) * (STYLUS_ALONG * ARM_UNIT)
+internal fun stylusAt(degrees: Float, deck: DeckPlan): Offset =
+    deck.pivot + unit(degrees) * (ARM_LENGTH * ARM_UNIT) + unit(degrees + HEAD_BEND) * (STYLUS_ALONG * ARM_UNIT)
 
 internal fun armAngleShown(shown: Float, target: Float): Float = if (abs(target - shown) >= ARM_STEP_DEGREES) target else shown
 
@@ -112,17 +118,17 @@ private val cartridge = Part(0.04f, -0.026f, 0.168f, 0.026f, onHead = true)
 private val parts = listOf(counterweight, pivotBlock, sleeve, tube, collar, headshell, fingerLift, cartridge)
 
 /* Every part's corners at `degrees`, in fractions of the turntable's height. */
-internal fun armParts(degrees: Float): List<List<Offset>> = parts.map { part ->
+internal fun armParts(degrees: Float, deck: DeckPlan): List<List<Offset>> = parts.map { part ->
     listOf(Offset(part.left, part.top), Offset(part.right, part.top), Offset(part.right, part.bottom), Offset(part.left, part.bottom)).map { corner ->
         val onArm = if (part.onHead) Offset(ARM_LENGTH, 0f) + rotate(corner, HEAD_BEND) else corner
-        armPivot + rotate(onArm, degrees) * ARM_UNIT
+        deck.pivot + rotate(onArm, degrees) * ARM_UNIT
     }
 }
 
 private fun rotate(point: Offset, degrees: Float) = unit(degrees) * point.x + unit(degrees + 90f) * point.y
 
-private fun restingArmArea(size: Size): Rect {
-    val points = armParts(ARM_REST_DEGREES).flatten().map { it * size.height }
+private fun restingArmArea(size: Size, deck: DeckPlan): Rect {
+    val points = armParts(deck.restDegrees, deck).flatten().map { it * size.height }
     val margin = max(3f, size.height * 0.006f)
     return Rect(points.minOf { it.x } - margin, points.minOf { it.y } - margin, points.maxOf { it.x } + margin, points.maxOf { it.y } + margin)
 }
@@ -131,46 +137,47 @@ private fun restingArmArea(size: Size): Rect {
    visible steps. Its shadow and the arm are drawn once at rest and only turned about the pivot, so following the
    track never redraws them. The shadow is only the arm's shape, the same in every look. */
 @Composable
-internal fun Tonearm(playing: Boolean, progress: () -> Float, look: TurntableLook) {
-    val angle = rememberArmAngle(playing, progress)
+internal fun Tonearm(playing: Boolean, progress: () -> Float, look: TurntableLook, deck: DeckPlan) {
+    val angle = rememberArmAngle(playing, progress, deck)
+    val area = remember(deck) { { size: Size -> restingArmArea(size, deck) } }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                turnAboutPivot(angle.value)
+                turnAboutPivot(angle.value, deck)
                 translationX = armShadowOffset.x * size.height
                 translationY = armShadowOffset.y * size.height
             }
-            .baked(key = Unit, alpha = ARM_SHADOW_ALPHA, region = ::restingArmArea) { drawTonearm(look, silhouette = true) },
+            .baked(key = Unit, alpha = ARM_SHADOW_ALPHA, region = area) { drawTonearm(look, deck, silhouette = true) },
     )
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { turnAboutPivot(angle.value) }
-            .baked(key = look, region = ::restingArmArea) { drawTonearm(look, silhouette = false) },
+            .graphicsLayer { turnAboutPivot(angle.value, deck) }
+            .baked(key = look, region = area) { drawTonearm(look, deck, silhouette = false) },
     )
 }
 
-private fun GraphicsLayerScope.turnAboutPivot(degrees: Float) {
-    transformOrigin = TransformOrigin(armPivot.x * size.height / size.width, armPivot.y)
-    rotationZ = degrees - ARM_REST_DEGREES
+private fun GraphicsLayerScope.turnAboutPivot(degrees: Float, deck: DeckPlan) {
+    transformOrigin = TransformOrigin(deck.pivot.x * size.height / size.width, deck.pivot.y)
+    rotationZ = degrees - deck.restDegrees
 }
 
 @Composable
-private fun rememberArmAngle(playing: Boolean, progress: () -> Float): State<Float> {
+private fun rememberArmAngle(playing: Boolean, progress: () -> Float, deck: DeckPlan): State<Float> {
     val motion = LocalEffects.current.motion
     val read by rememberUpdatedState(progress)
-    val angle = remember { Animatable(if (playing) armDegreesFor(progress()) else ARM_REST_DEGREES) }
-    LaunchedEffect(playing, motion) {
+    val angle = remember(deck) { Animatable(if (playing) armDegreesFor(progress(), deck) else deck.restDegrees) }
+    LaunchedEffect(playing, motion, deck) {
         if (!playing) {
-            angle.moveTo(ARM_REST_DEGREES, motion)
+            angle.moveTo(deck.restDegrees, motion)
             return@LaunchedEffect
         }
-        var shown = armDegreesFor(read())
+        var shown = armDegreesFor(read(), deck)
         angle.moveTo(shown, motion)
         while (true) {
             delay(ARM_CHECK_MILLIS)
-            val next = armAngleShown(shown, armDegreesFor(read()))
+            val next = armAngleShown(shown, armDegreesFor(read(), deck))
             if (next != shown) {
                 shown = next
                 angle.moveTo(shown, motion)
@@ -213,7 +220,7 @@ internal fun DrawScope.drawArmMount(look: TurntableLook) {
 
 private fun DrawScope.drawArmBase(look: TurntableLook) {
     val h = size.height
-    val centre = armPivot * h
+    val centre = plinthDeck.pivot * h
     val r = ARM_BASE_RADIUS * h
     (1..5).forEach { step -> drawCircle(look.shadow.copy(alpha = 0.075f), r + h * 0.003f * step, centre + Offset(h * 0.004f, h * 0.008f)) }
     drawCircle(
@@ -230,6 +237,41 @@ private fun DrawScope.drawArmBase(look: TurntableLook) {
             style = Stroke(hair),
         )
     }
+}
+
+/* Dark, whatever the colours: its soft shadow falls down and to the right, and its edge catches the light at the top left. */
+internal fun DrawScope.drawArmSlab(look: TurntableLook, deck: DeckPlan) {
+    val u = ARM_UNIT * size.height
+    val topLeft = deck.pivot * size.height + slab.topLeft * u
+    val body = slab.size * u
+    val round = SLAB_HALF_WIDTH * u
+    (1..SLAB_SHADOW_STEPS).forEach { step ->
+        val grow = SLAB_SHADOW_GROW * u * step
+        drawRoundRect(
+            color = look.shadow.copy(alpha = 0.075f),
+            topLeft = topLeft - Offset(grow, grow) + slabShadowShift * u,
+            size = Size(body.width + grow * 2, body.height + grow * 2),
+            cornerRadius = CornerRadius(round + grow),
+        )
+    }
+    drawRoundRect(
+        brush = Brush.linearGradient(slabFinish, start = topLeft, end = topLeft + Offset(body.width, body.height)),
+        topLeft = topLeft,
+        size = body,
+        cornerRadius = CornerRadius(round),
+    )
+    val hair = max(1f, u * 0.0016f)
+    drawRoundRect(
+        brush = Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.11f), Color.White.copy(alpha = 0.025f), Color.Transparent),
+            start = topLeft,
+            end = topLeft + Offset(body.width, body.height * 0.6f),
+        ),
+        topLeft = topLeft + Offset(hair / 2, hair / 2),
+        size = Size(body.width - hair, body.height - hair),
+        cornerRadius = CornerRadius(round),
+        style = Stroke(hair),
+    )
 }
 
 private fun DrawScope.drawCueLever(look: TurntableLook) {
@@ -265,7 +307,7 @@ private fun DrawScope.drawArmRest(look: TurntableLook) {
     drawMatteDisc(centre, r)
     withTransform({
         translate(centre.x, centre.y)
-        rotate(ARM_REST_DEGREES, Offset.Zero)
+        rotate(plinthDeck.restDegrees, Offset.Zero)
     }) {
         drawRect(Brush.verticalGradient(listOf(metalShade, matte.faceLit), startY = -inside, endY = inside), Offset(-long / 2, -inside), Size(long, inside * 2))
         listOf(-inside - wall, inside).forEach { across ->
@@ -281,13 +323,13 @@ private fun DrawScope.drawArmRest(look: TurntableLook) {
 }
 
 /* The arm at rest, from its counterweight to its cartridge; `silhouette` draws only its shape, for its shadow. */
-private fun DrawScope.drawTonearm(look: TurntableLook, silhouette: Boolean) {
+private fun DrawScope.drawTonearm(look: TurntableLook, deck: DeckPlan, silhouette: Boolean) {
     val u = ARM_UNIT * size.height
-    val pivot = armPivot * size.height
+    val pivot = deck.pivot * size.height
     val hair = max(1f, u * 0.0024f)
     withTransform({
         translate(pivot.x, pivot.y)
-        rotate(ARM_REST_DEGREES, Offset.Zero)
+        rotate(deck.restDegrees, Offset.Zero)
     }) {
         cylinder(tube, u, aluminium, silhouette)
         if (!silhouette) {

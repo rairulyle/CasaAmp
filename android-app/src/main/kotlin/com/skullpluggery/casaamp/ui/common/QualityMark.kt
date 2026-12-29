@@ -63,7 +63,7 @@ fun QualityMark(
     modifier: Modifier = Modifier,
     style: TextStyle = CasaType.caption,
     color: Color = CasaTheme.colors.textSecondary,
-    form: FormatLevel = FormatLevel.FULL,
+    form: MarkForm = MarkForm(FormatLevel.FULL),
 ) {
     val strings = rememberStrings()
     Row(
@@ -71,8 +71,11 @@ fun QualityMark(
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        line.tier?.let { QualityBadge(tier = it, label = stringResource(tierLabel(it))) }
-        val text = qualityFormText(line, form, strings)
+        line.tier?.let {
+            val label = stringResource(tierLabel(it))
+            if (form.badgeWord) QualityBadge(tier = it, label = label) else QualityIcon(tier = it, label = label)
+        }
+        val text = qualityFormText(line, form.format, strings)
         if (text.isNotEmpty()) Text(text = text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         line.source?.let { SourceIcon(it, sourceIconSize(style), color) }
     }
@@ -84,17 +87,8 @@ fun rowQualityShown(line: QualityLine?, focused: Boolean): Boolean = line != nul
 /* The fullest form of the mark that fits the width it is given, down to the tier's glyph; where not even that fits, nothing. */
 @Composable
 fun FittedQualityMark(line: QualityLine, style: TextStyle, from: FormatLevel = FormatLevel.FULL) {
-    val forms = qualityForms(line, from)
-    val content: @Composable () -> Unit = {
-        forms.forEach { QualityMark(line, style = style, form = it) }
-        line.tier?.let { tier ->
-            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
-                QualityIcon(tier = tier, label = stringResource(tierLabel(tier)))
-                line.source?.let { SourceIcon(it, sourceIconSize(style), CasaTheme.colors.textSecondary) }
-            }
-        }
-    }
-    Layout(content) { measurables, constraints ->
+    val forms = markForms(line, from)
+    Layout({ forms.forEach { QualityMark(line, style = style, form = it) } }) { measurables, constraints ->
         val natural = measurables.map { it.measure(Constraints(maxHeight = constraints.maxHeight)) }
         val room = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
         val chosen = chooseForm(natural.map { it.width }, free = room, room = room)?.let(natural::get)
@@ -143,7 +137,7 @@ fun RowText(
                 if (compact) {
                     shown.tier?.let { QualityIcon(tier = it, label = stringResource(tierLabel(it))) }
                 } else {
-                    qualityForms(shown, FormatLevel.SHORT).forEach { QualityMark(shown, form = it) }
+                    qualityForms(shown, FormatLevel.SHORT).forEach { QualityMark(shown, form = MarkForm(it)) }
                 }
             }
         },

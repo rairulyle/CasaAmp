@@ -33,6 +33,15 @@ class QualityFitTest {
         assertEquals(listOf("320\u00A0kbps"), texts(lossy, FormatLevel.SHORT))
     }
 
+    @Test fun aMarkAloneGivesUpTheBadgesWordBeforeTheRateAndTheDepth() {
+        val short = MarkForm(FormatLevel.SHORT)
+        val none = MarkForm(FormatLevel.NONE)
+        val worded = listOf(short, short.copy(badgeWord = false), none, none.copy(badgeWord = false))
+        assertEquals(listOf(MarkForm(FormatLevel.FULL)) + worded, markForms(hiRes, FormatLevel.FULL))
+        assertEquals(worded, markForms(hiRes, FormatLevel.SHORT))
+        assertEquals(listOf(MarkForm(FormatLevel.FULL), short), markForms(lossy, FormatLevel.FULL), "without a tier there is no badge to shorten")
+    }
+
     @Test fun theFullestFormBesideTheTextIsChosenElseTheShortest() {
         val widths = listOf(markWidth(330), markWidth(210), markWidth(0))
         assertEquals(listOf(607, 487, 261), widths)

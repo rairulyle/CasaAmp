@@ -1019,6 +1019,34 @@ class DevServerTest {
         return ItemQualities(library, session, names, playing.now, speaker.queueList.mapNotNull { it?.items }, scope)
     }
 
+    private suspend fun assertOneQuality(names: ProviderNames, expected: QualityLine, forms: List<MediaItem>) =
+        listOf(forms, forms.reversed()).forEach { order ->
+            val qualities = qualitiesWith(MutableStateFlow(names))
+            order.forEach { assertEquals(expected, qualities.predict(it)) }
+            order.forEach { assertEquals(expected, qualities.now(it)) }
+        }
+
+    @Test
+    fun theMixedAlbumHasOneQualityHoweverItIsOpened() = devTest {
+        signIn()
+        val names = ProvidersRepository(client, session, scope).names.awaitFirst { it.nameOf(FILES) != null }
+        val album = library.library(LibraryKind.ALBUMS, 0, 100).items.single { it.name == "Hollow Gardens" }
+        val ofTracks = library.albumTracks(album.itemId, album.provider).mapNotNull { listedQualityOf(it, names) }
+        assertTrue(ofTracks.any { it.tier == QualityTier.HI_RES } && ofTracks.any { !it.format.lossless && it.source?.name == "SoundCloud" })
+        val hiRes = QualityLine(QualityTier.HI_RES, FormatParts("FLAC", true, 24, 96_000), names.sourceOf(FILES))
+        assertOneQuality(names, hiRes, listOf(album.copy(providerMappings = emptyList()), album))
+    }
+
+    @Test
+    fun spotifysCopyOfALibraryAlbumHasTheQualityOfTheLibrarysOwn() = devTest {
+        signIn()
+        val names = ProvidersRepository(client, session, scope).names.awaitFirst { it.nameOf(FILES) != null }
+        val (copy, album) = library.artistAlbums("sp-artist-2", SPOTIFY).firstNotNullOf { copy ->
+            library.libraryItemOf(copy)?.takeIf { listedQualityOf(it, names) != listedQualityOf(copy, names) }?.let { copy to it }
+        }
+        assertOneQuality(names, listedQualityOf(album, names)!!, listOf(copy.copy(providerMappings = emptyList()), copy, album))
+    }
+
     @Test
     fun aTrackListedFromFilesThatStreamsFromSpotifyShowsSpotifyOnceItPlays() = devTest {
         signIn()

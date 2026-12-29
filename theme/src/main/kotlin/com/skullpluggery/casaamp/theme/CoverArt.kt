@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -137,7 +138,7 @@ fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Un
         if (image != null && images.above?.url != shownUrl) images.begin(HeroImage(shownUrl, image), crossfade = motion, fromNothing = true)
         loaded.keys.retainAll(setOfNotNull(targetUrl, shownUrl, images.below?.url))
     }
-    LaunchedEffect(images.above) { images.above?.let { images.run(it) } }
+    RunCrossfade(images)
     LaunchedEffect(shownUrl == null, motion) {
         val wanted = if (shownUrl == null) 0f else 1f
         if (motion) presence.animateTo(wanted, tween(CROSSFADE_MILLIS)) else presence.snapTo(wanted)
@@ -242,7 +243,8 @@ internal fun fadeHero(image: Pixels, placed: HeroPlacement, boxHeight: Float): P
 internal fun heroScale(imageWidth: Float, boxWidth: Float): Float = min(boxWidth / imageWidth, HERO_MAX_SCALE)
 
 /* Keeps showing the previous track's image until the new one has loaded, then fades between them for as long as the
-   backdrop does; an image that was still at hand when there was none shows at once. Images are held per fade, so a
+   backdrop does; an image that was still at hand when there was none shows at once. The same track's image for another
+   size takes the place of the one shown, wherever its fade is. Images are held per fade, so a
    change between the centred and the side cover never shows the other one's fade, and a track with no artwork takes this
    out of composition, which forgets them. `placeholder` stands in for an image that failed, until it loads after all.
    Not AsyncImage's own crossfade: it keeps the old image whole under the new one, where a faded cover lets it through,
@@ -258,22 +260,28 @@ internal fun HeldArtwork(
     val context = LocalContext.current
     if (LocalInspectionMode.current) return AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, alpha = alpha, modifier = modifier)
     val motion by rememberUpdatedState(LocalEffects.current.motion)
-    val images = remember(fade) { Crossfade<ImageBitmap>(fadeOut = fade != null) }
+    val images = remember(fade) { Crossfade<HeldImage>(fadeOut = fade != null) }
     var box by remember { mutableStateOf(IntSize.Zero) }
     val retry = rememberImageRetry(url)
     var missing by remember(url) { mutableStateOf(false) }
     LaunchedEffect(url, images, box, retry.askedOn) {
         if (box == IntSize.Zero) return@LaunchedEffect
         val result = load(context, url, box, fade)
-        missing = result == null
+        val held = images.above?.takeIf { it.url == url }
+        missing = result == null && held == null
         retry.failed = result == null
-        if (result == null) return@LaunchedEffect images.clear()
-        images.begin(result.image.toBitmap().asImageBitmap(), crossfade = motion, fromNothing = result.dataSource != DataSource.MEMORY_CACHE)
+        val image = result?.image?.toBitmap()?.asImageBitmap()
+        when {
+            image == null -> if (held == null) images.clear()
+            held != null -> held.image = image
+            else -> images.begin(HeldImage(url, image), crossfade = motion, fromNothing = result.dataSource != DataSource.MEMORY_CACHE)
+        }
     }
-    LaunchedEffect(images, images.above) { images.above?.let { images.run(it) } }
+    RunCrossfade(images)
     Box(
         modifier = modifier.onSizeChanged { box = it }.drawBehind {
-            images.forEachShown { image, strength ->
+            images.forEachShown { held, strength ->
+                val image = held.image
                 val (width, height) = coverCrop(image.width, image.height, size.width / size.height)
                 drawImage(
                     image,
@@ -287,6 +295,11 @@ internal fun HeldArtwork(
     ) {
         if (missing) placeholder()
     }
+}
+
+@Stable
+private class HeldImage(val url: String, image: ImageBitmap) {
+    var image by mutableStateOf(image)
 }
 
 /* The cover's fade, baked into the image: cropped to the shape it is shown in, as ContentScale.Crop would,

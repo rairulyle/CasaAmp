@@ -12,8 +12,6 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -116,19 +114,10 @@ private fun shown(hero: HomeHero, actions: HomeHeroActions): Shown? = when (hero
 }
 
 /* Home's own hero on a device used by touch, as the first item of its list: the artwork is behind the list (see
-   HomeHeroBackground), this is the text and the one button on it. Touching it anywhere else opens what it shows. With no
-   artwork to show it is only as tall as its text. */
+   HomeHeroBackground), this is the text and the one button on it. Touching it anywhere else opens what it shows. */
 @Composable
-fun HomeHeroItem(hero: HomeHero, place: HomeHeroPlace, focused: FocusedItem, actions: HomeHeroActions) {
-    val layout = LocalWindowLayout.current
-    val motion = LocalEffects.current.motion
-    val target by focused.target.collectAsStateWithLifecycle()
-    val pictured = hero == HomeHero.Awaited || target?.largeArt != null
-    val height by animateDpAsState(
-        targetValue = if (pictured) (layout.homeHeroHeight - LocalFrame.current.barHeight - ScrollRoom).coerceAtLeast(0.dp) else 0.dp,
-        animationSpec = if (motion) spring() else snap(),
-        label = "homeHeroHeight",
-    )
+fun HomeHeroItem(hero: HomeHero, place: HomeHeroPlace, actions: HomeHeroActions) {
+    val height = LocalWindowLayout.current.homeHeroItemHeight(above = LocalFrame.current.barHeight + ScrollRoom)
     val text = shown(hero, actions)
     Box(
         modifier = Modifier

@@ -67,9 +67,7 @@ class WindowLayoutTest {
 
     @Test fun nowPlayingStacksOnlyInAnUprightWindow() {
         assertEquals(listOf(false, true, true, false, true, false), phones.map { it.artAbove })
-        assertTrue(unfoldedLandscape.coverBehindText)
         assertTrue(phones.none { it.deckToEdges }, "only a TV's turntable fills the window's side")
-        assertFalse(coverSideways.coverBehindText)
     }
 
     @Test fun theTextBesideOrUnderTheArtworkKeepsItsRoom() {

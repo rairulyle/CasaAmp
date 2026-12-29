@@ -78,8 +78,9 @@ internal const val CUE_LEVER_RADIUS = 0.013f
 /* The slab the arm stands on where there is no plinth, in arm units from the pivot; the record lies over its edge. */
 private const val SLAB_HALF_WIDTH = 0.1f
 private val slab = Rect(-0.01f - SLAB_HALF_WIDTH, -0.105f, -0.01f + SLAB_HALF_WIDTH, 0.275f)
-private const val SLAB_SHADOW_STEPS = 5
-private const val SLAB_SHADOW_GROW = 0.007f
+private const val SLAB_SHADOW_STEPS = 14
+private const val SLAB_SHADOW_GROW = 0.003f
+private const val SLAB_SHADOW_ALPHA = 0.028f
 private val slabShadowShift = Offset(0.008f, 0.018f)
 private val slabFinish = listOf(Color(0xFF1A1B1E), Color(0xFF0F1012), Color(0xFF0A0B0C))
 
@@ -248,7 +249,7 @@ internal fun DrawScope.drawArmSlab(look: TurntableLook, deck: DeckPlan) {
     (1..SLAB_SHADOW_STEPS).forEach { step ->
         val grow = SLAB_SHADOW_GROW * u * step
         drawRoundRect(
-            color = look.shadow.copy(alpha = 0.075f),
+            color = look.shadow.copy(alpha = SLAB_SHADOW_ALPHA),
             topLeft = topLeft - Offset(grow, grow) + slabShadowShift * u,
             size = Size(body.width + grow * 2, body.height + grow * 2),
             cornerRadius = CornerRadius(round + grow),

@@ -3,7 +3,6 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaSpace
-import com.skullpluggery.casaamp.theme.TURNTABLE_ASPECT
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -69,8 +68,7 @@ class WindowLayoutTest {
     @Test fun nowPlayingStacksOnlyInAnUprightWindow() {
         assertEquals(listOf(false, true, true, false, true, false), phones.map { it.artAbove })
         assertTrue(unfoldedLandscape.coverBehindText)
-        assertFalse(unfoldedLandscape.deckToEdges, "a turntable as high as this window would leave its text no room")
-        assertTrue(coverSideways.deckToEdges)
+        assertTrue(phones.none { it.deckToEdges }, "only a TV's turntable fills the window's side")
         assertFalse(coverSideways.coverBehindText)
     }
 
@@ -78,7 +76,6 @@ class WindowLayoutTest {
         phones.forEach { layout ->
             val left = when {
                 layout.artAbove -> layout.height - layout.artMaxHeight - layout.edges.top - layout.edges.bottom
-                layout.deckToEdges -> layout.width - layout.height * TURNTABLE_ASPECT - layout.textEdges.end
                 else -> layout.width - layout.artMaxWidth - layout.textEdges.start - layout.textEdges.end
             }
             assertTrue(left >= 290.dp, "$left left in $layout")

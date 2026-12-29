@@ -35,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,7 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -65,14 +66,19 @@ import com.skullpluggery.casaamp.ui.common.FocusedItem
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.TouchTarget
+import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.heroDetails
 import com.skullpluggery.casaamp.ui.common.tappable
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
 /* The hero's own spaces; its height is WindowLayout's. */
 private val underButton = CasaSpace.medium
-private val textMaxWidth = 560.dp
 private const val LOW_TEXT_WIDTH = 0.45f
+private const val WIDE_TEXT_WIDTH = 0.5f
+
+/* The part of the width, from the content's start, that the text keeps to where the window is wider than a column. The
+   artwork stays bright beside what the text takes of it. */
+private val WindowLayout.heroTextWidth: Float? get() = if (homeHeroLow) LOW_TEXT_WIDTH else WIDE_TEXT_WIDTH.takeUnless { compact }
 
 /* The scroll over which the text is gone, as a part of the hero's height: before it runs under the bar at the top. */
 private const val TEXT_GONE_BY = 0.4f
@@ -83,7 +89,7 @@ class HomeHeroActions(val openPlaying: () -> Unit, val playPause: () -> Unit, va
 @Stable
 class HomeHeroPlace(private val list: LazyListState) {
     internal var height by mutableIntStateOf(0)
-    internal var textHeight by mutableIntStateOf(0)
+    internal var textSize by mutableStateOf(IntSize.Zero)
     internal val gone: Boolean get() = list.firstVisibleItemIndex > 0
     internal val scrolled: Int get() = list.firstVisibleItemScrollOffset
 }
@@ -128,7 +134,7 @@ fun HomeHeroItem(hero: HomeHero, place: HomeHeroPlace, actions: HomeHeroActions)
             .graphicsLayer { alpha = if (place.gone) 0f else (1f - place.scrolled / (place.height * TEXT_GONE_BY).coerceAtLeast(1f)).coerceIn(0f, 1f) },
         contentAlignment = Alignment.BottomStart,
     ) {
-        if (text != null) HeroWords(text, Modifier.onSizeChanged { place.textHeight = it.height })
+        if (text != null) HeroWords(text, Modifier.onSizeChanged { place.textSize = it })
     }
 }
 
@@ -137,7 +143,7 @@ private fun HeroWords(text: Shown, modifier: Modifier) {
     val layout = LocalWindowLayout.current
     val motion = LocalEffects.current.motion
     val colors = CasaTheme.colors
-    Column(modifier = modifier.padding(start = CasaSpace.control, end = CasaSpace.control, bottom = underButton).widthIn(max = if (layout.homeHeroLow) (layout.width - layout.edges.start) * LOW_TEXT_WIDTH else textMaxWidth)) {
+    Column(modifier = modifier.padding(start = CasaSpace.control, end = CasaSpace.control, bottom = underButton).then(layout.heroTextWidth?.let { Modifier.widthIn(max = (layout.width - layout.edges.start) * it) } ?: Modifier)) {
         Column(
             modifier = Modifier.semantics(mergeDescendants = true) {
                 onClick(label = text.opens) {
@@ -203,16 +209,19 @@ fun HomeHeroBackground(place: HomeHeroPlace, focused: FocusedItem) {
     val shown by focused.shown.collectAsStateWithLifecycle()
     val above = with(density) { (barHeight + ScrollRoom).toPx() }
     val underText = with(density) { ScrollRoom.toPx() }
+    val start = with(density) { layout.edges.start.toPx() }
+    val width = with(density) { layout.width.toPx() }
     HomeHeroArt(
         targetUrl = target?.largeArt,
         shownUrl = shown?.largeArt,
         onLoaded = focused::ready,
         onFailed = focused::failed,
         height = { above + place.height },
-        textTop = { above + place.height - place.textHeight - underText },
+        textTop = { above + place.height - place.textSize.height - underText },
         scrolled = { if (place.gone) above + place.height else place.scrolled.toFloat() },
         modifier = Modifier.fromTheWindowsCorner(layout.width, layout.homeHeroHeight, start = layout.edges.start, top = barHeight),
-        textEnd = if (layout.homeHeroLow) layout.edges.start / layout.width + LOW_TEXT_WIDTH else null,
+        barHasBacking = !layout.sectionsBelow,
+        textEnd = if (layout.compact) null else ({ (start + place.textSize.width) / width }),
     )
 }
 

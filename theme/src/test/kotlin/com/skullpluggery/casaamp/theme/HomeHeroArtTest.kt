@@ -20,18 +20,18 @@ class HomeHeroArtTest {
     }
 
     /* What lies behind the text at `y` over white artwork, on a page that has not been scrolled. */
-    private fun behind(y: Float, textTop: Float, backdrop: Color, low: Boolean = false): Color {
+    private fun behind(y: Float, textTop: Float, backdrop: Color, barHasBacking: Boolean = false): Color {
         val picture = mix(Color.White, Color.Black, HOME_HERO_DIM)
-        val shaded = Color.Black.copy(alpha = textShadeAt(y, textTop)).compositeOver(Color.Black.copy(alpha = topShadeAt(y, low)).compositeOver(picture))
+        val shaded = Color.Black.copy(alpha = textShadeAt(y, textTop)).compositeOver(Color.Black.copy(alpha = topShadeAt(y, barHasBacking)).compositeOver(picture))
         return backdrop.copy(alpha = backdropAt(y, textTop)).compositeOver(shaded)
     }
 
     @Test fun theTextReadsOverWhiteArtworkInEveryPalette() {
         palettes.forEach { (name, colors) ->
-            listOf(0.4f, 0.55f, 0.7f).forEach { textTop ->
+            for (textTop in listOf(0.4f, 0.55f, 0.7f)) for (backed in listOf(false, true)) {
                 heights.filter { it >= textTop }.forEach { y ->
                     listOf(colors.tonalTop, colors.background).forEach { backdrop ->
-                        assertTrue(contrast(colors.textSecondary, behind(y, textTop, backdrop)) >= 4.5f, "$name: text at $y of a block from $textTop")
+                        assertTrue(contrast(colors.textSecondary, behind(y, textTop, backdrop, backed)) >= 4.5f, "$name: text at $y of a block from $textTop")
                     }
                 }
             }
@@ -43,7 +43,7 @@ class HomeHeroArtTest {
             assertTrue(contrast(Color.White, behind(y, textTop = 0.6f, backdrop = Color.Black)) >= 4.5f, "at $y")
         }
         heights.filter { it <= 0.12f }.forEach { y ->
-            assertTrue(contrast(Color.White, behind(y, textTop = 0.45f, backdrop = Color.Black, low = true)) >= 4.5f, "low, at $y")
+            assertTrue(contrast(Color.White, behind(y, textTop = 0.45f, backdrop = Color.Black, barHasBacking = true)) >= 4.5f, "with a backed bar, at $y")
         }
     }
 

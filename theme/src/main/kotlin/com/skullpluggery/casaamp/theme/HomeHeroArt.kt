@@ -70,11 +70,10 @@ private const val BACKDROP_ALONE_FROM = 0.98f
 
 private val topShade = listOf(0f to 0.86f, 0.22f to 0.59f, 0.463f to 0f)
 
-/* A low hero is mostly bar and text, and with both shades across it nothing would be left of the artwork. There the
-   bar's items stand on their own backing, so only the system's bar is shaded, and the text's shade ends beside it. */
-private val topShadeLow = listOf(0f to 0.7f, 0.12f to 0.6f, 0.34f to 0f)
+/* Where the bar's items stand on their own backing only the system's bar is shaded. */
+private val topShadeBacked = listOf(0f to 0.7f, 0.12f to 0.6f, 0.34f to 0f)
 private const val TEXT_SHADE_BESIDE = 0.3f
-private const val BACKDROP_FROM_LOW = 0.55f
+private const val BACKDROP_FROM_BACKED = 0.55f
 private val softness = listOf(0f to 1f, 0.16f to 0.85f, 0.46f to 0f, 0.5f to 0f, 0.775f to 0.85f, 1f to 1f)
 
 /* The soft copy has this many rows, whatever the picture's size. */
@@ -92,7 +91,7 @@ private const val WIPE_DRIFT = 0.18f
 private const val WIPE_STOPS = 8
 private val wipeEasing = CubicBezierEasing(0.32f, 0f, 0.15f, 1f)
 
-internal fun topShadeAt(y: Float, low: Boolean = false): Float = between(if (low) topShadeLow else topShade, y)
+internal fun topShadeAt(y: Float, barHasBacking: Boolean = false): Float = between(if (barHasBacking) topShadeBacked else topShade, y)
 
 internal fun textShadeAt(y: Float, textTop: Float): Float =
     TEXT_SHADE * eased(((y - textTop + TEXT_SHADE_RISE) / TEXT_SHADE_RISE).coerceIn(0f, 1f))
@@ -121,8 +120,8 @@ internal fun wipeEdge(progress: Float): ClosedFloatingPointRange<Float> {
 /* The dimmed artwork behind the top of Home, from edge to edge and under the system's bar, melting into the backdrop at
    its bottom. `targetUrl` is loaded ahead and reported through `onLoaded` or `onFailed`; `shownUrl` is drawn, and wipes
    in over the one before. The hero is `height` tall, its text begins at `textTop`, and the page is scrolled by
-   `scrolled`, all in pixels and read only when drawing. `textEnd` is given for a low hero: the part of the width its
-   text keeps to. This element's own size is what the picture is baked for. */
+   `scrolled`, all in pixels and read only when drawing. `textEnd` is where the text ends, as a part of the width, in a
+   window wide enough to leave some of it: its shade ends beside it, so the rest of the artwork stays bright. This element's own size is what the picture is baked for. */
 @Composable
 fun HomeHeroArt(
     targetUrl: String?,
@@ -133,7 +132,8 @@ fun HomeHeroArt(
     textTop: () -> Float,
     scrolled: () -> Float,
     modifier: Modifier = Modifier,
-    textEnd: Float? = null,
+    barHasBacking: Boolean = false,
+    textEnd: (() -> Float)? = null,
 ) {
     val context = LocalContext.current
     val motion by rememberUpdatedState(LocalEffects.current.motion)
@@ -168,11 +168,11 @@ fun HomeHeroArt(
                 val text = (textTop() / area.height).coerceIn(TEXT_SHADE_RISE, BACKDROP_ALONE_FROM - TEXT_SHADE_RISE)
                 clipRect(top = area.top, bottom = area.bottom) {
                     drawWipe(wipe, area)
-                    shade(if (textEnd == null) topShade else topShadeLow, Rect(Offset.Zero, area.size), presence)
+                    shade(if (barHasBacking) topShadeBacked else topShade, Rect(Offset.Zero, area.size), presence)
                     val rising = easedStops(solid = text, gone = text - TEXT_SHADE_RISE).reversed().map { (at, alpha) -> at to alpha * TEXT_SHADE }
-                    if (textEnd == null) shade(rising, area, presence) else shadeBeside(rising, area, presence, textEnd)
+                    if (textEnd == null) shade(rising, area, presence) else shadeBeside(rising, area, presence, textEnd())
                 }
-                val cover = easedStops(solid = BACKDROP_ALONE_FROM, gone = if (textEnd == null) text else BACKDROP_FROM_LOW).reversed()
+                val cover = easedStops(solid = BACKDROP_ALONE_FROM, gone = if (barHasBacking) maxOf(text, BACKDROP_FROM_BACKED) else text).reversed()
                 val mask = LinearGradientShader(area.topLeft, area.bottomLeft, cover.map { Color.Black.copy(alpha = it.second) }, cover.map { it.first })
                 paintBackdrop(backdrop, origin - backdrop.origin, area, mask)
             },

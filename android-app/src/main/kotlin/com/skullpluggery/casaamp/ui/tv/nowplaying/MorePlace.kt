@@ -59,7 +59,10 @@ internal class MoreMenu {
 
 /* The open menu's list, in columns of `rows` with cells `cell` wide, and what closes it. `atLeft`: the circles stand at the left
    of their names. A list lower than its rows scrolls. */
-internal data class MorePlace(val list: DpRect, val columns: Int, val rows: Int, val cell: Dp, val atLeft: Boolean, val close: DpRect)
+internal data class MorePlace(val list: DpRect, val columns: Int, val rows: Int, val cell: Dp, val atLeft: Boolean, val close: DpRect) {
+    /* By more than what adding up its edges loses: a list that scrolls by nothing would still keep every pull to itself. */
+    val scrolls: Boolean get() = list.height < TouchTarget * rows - 0.5.dp
+}
 
 /* Above what opened it, or under it, whichever holds it in one column; else beside it, in as many columns as the height asks
    for. Never over what closes it, nor over a fold. `bar` is the system's at the bottom: the layout's own counts the lyrics'

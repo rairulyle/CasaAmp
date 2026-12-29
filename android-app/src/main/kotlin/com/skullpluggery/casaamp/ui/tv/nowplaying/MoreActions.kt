@@ -121,18 +121,19 @@ internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreS
         if (opened && !menu.open) menu.focus.tryRequestFocus()
         opened = menu.open
     }
-    AnimatedVisibility(visible = menu.open, enter = EnterTransition.None, exit = ExitTransition.None, modifier = Modifier.fillMaxSize().pulledClosed(PlayerLayer.More, LocalPlayerLayers.current)) {
+    AnimatedVisibility(
+        visible = menu.open,
+        enter = EnterTransition.None,
+        exit = ExitTransition.None,
+        /* Around the list as well, whose empty part beside the names would keep a touch from what lies behind it. */
+        modifier = Modifier.fillMaxSize().pulledClosed(PlayerLayer.More, LocalPlayerLayers.current).pointerInput(menu) { detectTapGestures { menu.close() } },
+    ) {
         /* One whose last press made it useless stays until the menu is opened again: nothing moves under the finger. */
         val listed = remember(state.playingItem?.uri) { actions }
         val motion = LocalEffects.current.motion
         val dim by transition.animateFloat(transitionSpec = { if (motion) tween(RISE_MILLIS) else snap() }, label = "moreDim") { if (it == EnterExitState.Visible) DIM else 0f }
         val background = CasaTheme.colors.background
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind { drawRect(background, alpha = dim) }
-                .pointerInput(menu) { detectTapGestures { menu.close() } },
-        )
+        Box(modifier = Modifier.fillMaxSize().drawBehind { drawRect(background, alpha = dim) })
         Placed(menu, listed) { index, action, atStart ->
             val risen = Modifier.risen(transition, listed.size - 1 - index, motion)
             if (index == 0) InitialFocusEffect { menu.firstFocus.tryRequestFocus() }
@@ -200,7 +201,7 @@ private fun Placed(menu: MoreMenu, actions: List<MoreAction>, row: @Composable (
                 .size(place.list.width, place.list.height)
                 .focusProperties { onExit = { if (menu.open) cancelFocusChange() } }
                 .focusGroup()
-                .then(if (place.list.height < TouchTarget * place.rows) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                .then(if (place.scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier),
         ) {
             actions.withIndex().chunked(place.rows).forEach { column ->
                 Column(modifier = Modifier.width(place.cell), horizontalAlignment = if (atStart) Alignment.Start else Alignment.End) {

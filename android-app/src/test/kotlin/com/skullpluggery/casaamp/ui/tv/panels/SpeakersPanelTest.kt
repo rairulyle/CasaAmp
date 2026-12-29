@@ -31,18 +31,16 @@ class SpeakersPanelTest {
         assertNull(settingsShownFor(rows, offered = false, OpenSpeakerSettings("kitchen")))
     }
 
-    @Test fun aNarrowPanelGivesTheLevelsRoomToTheButtonAsACompactWindowDoes() {
+    @Test fun inANarrowPanelNoClosedRowShowsItsLevel() {
         val unfolded = WindowLayout(841.dp, 701.dp, television = false)
         val halfOpen = unfolded.copy(hinge = Hinge(upright = true, start = 410.dp, end = 431.dp))
-        listOf(unfolded, halfOpen, WindowLayout(914.dp, 411.dp, television = false)).forEach { assertFalse(showsLevelInRow(it, button = true)) }
+        listOf(phone, unfolded, halfOpen, WindowLayout(914.dp, 411.dp, television = false)).forEach { assertFalse(rowsShowLevel(it, buttons = true), "$it") }
     }
 
-    @Test fun aRemotesRowKeepsItsLevel() = assertTrue(showsLevelInRow(WindowLayout(960.dp, 540.dp, television = true), button = false))
+    @Test fun inAWidePanelEveryClosedRowDoes() = assertTrue(rowsShowLevel(tablet, buttons = true))
 
-    @Test fun onlyACompactRowGivesTheLevelsRoomToTheButton() {
-        assertFalse(showsLevelInRow(phone, button = true))
-        assertTrue(showsLevelInRow(phone, button = false))
-        assertTrue(showsLevelInRow(tablet, button = true))
+    @Test fun withoutButtonsInTheRowsEveryLevelShows() {
+        listOf(phone, tablet, WindowLayout(960.dp, 540.dp, television = true)).forEach { assertTrue(rowsShowLevel(it, buttons = false), "$it") }
     }
 
     @Test fun everyChannelChoiceHasItsOwnWords() =

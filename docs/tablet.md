@@ -24,14 +24,16 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 | Window | What changes |
 |---|---|
 | 960 × 540 dp (a TV) | every value is the one the screens were designed with |
-| under 760 dp wide | Home, Search, Library and Stats go to a bar at the bottom, under a full-width compact player; the speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left. Home and Library have no hero: it would only repeat the compact player |
+| under 760 dp wide | Home, Search, Library and Stats go to a bar at the bottom, under a full-width compact player; the speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left. Library has no hero: it would only repeat the compact player |
 | under 840 dp, unless low | Library's heart, letters, source and order go under the tabs |
 | under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
 | under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Stats' figures stand two in a row; Search's microphone gives its place to the clear button once something is typed |
 | compact, or under 480 dp high | an item page keeps Play, Shuffle and the heart, with its other actions in a menu |
-| under 480 dp high | Home and Library have no hero |
+| under 480 dp high | Library has no hero; Home's keeps its title to one line at the left, with the shade only behind it |
 | half open, as a book | the destinations at the bottom, as under 760 dp, two on each side of the fold; the compact player, the panels and Settings' two panes each keep to one side |
 | Library | as many columns as fit cards of a TV's size, at least two |
+
+Home has a hero of its own wherever the device is not a TV: the artwork from edge to edge behind the top of the page, under the status bar, melting into the backdrop at 60% of the window's height, with the playing or paused track's title, its artist and one button. While nothing plays it shows the first item of the first shelf, under that shelf's name. Without artwork it is only as tall as its text, and with nothing to show at all it is not there. What it shows is decided by `homeHeroOf` in `core`. It scrolls with the page.
 
 Now playing, by the window's shape:
 
@@ -62,6 +64,7 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | a speaker's row | chooses it; the arrow at its end: its volume |
 | the volume bar | drags the level up or down from where it is; touching the bar changes nothing. It goes up by at most 5 at a time, about 7 times a second, and by 15 in one drag; down it follows the finger. A quick swipe to the right closes the panel and leaves the level alone. The group's bar only shows: its level has the two buttons |
 | the progress bar | drags the place, or goes to the place touched |
+| Home's hero | opens now playing, or the item it shows while nothing plays; its button plays and pauses |
 | the compact player | opens now playing; its play button plays and pauses |
 | a line of synced lyrics | goes to that line in the song; touching the lyrics also shows the control for their timing for 5 seconds |
 | now playing | shows or hides the side buttons. They make way only for lyrics while music plays, after 5 seconds; the progress bar and the transport always stay. Pulled down, it closes |
@@ -75,7 +78,7 @@ Back goes back a page, from Search, Library or Stats to Home, and from Home out 
 - Moving a queue item is a menu entry per step; there is no dragging.
 - Half open, shelves, grids and track rows still run across the fold: a card or a row can lie on it. The bars, panels, Settings and now playing do not.
 - Text sizes are a TV's.
-- On Home and Library in a wide window the hero shows what plays, or the first item while nothing does: it cannot follow a finger as it follows focus.
+- On Library in a wide window the hero shows what plays, or the first item while nothing does: it cannot follow a finger as it follows focus.
 - A row's quality badge, which a TV shows under focus, is not shown; the item's page and now playing have it.
 - "Show now playing after a minute" still says "no button is pressed".
 - The code's package is still `ui/tv`, and logs say "this TV".

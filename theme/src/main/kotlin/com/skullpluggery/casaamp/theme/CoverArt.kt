@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -133,11 +134,7 @@ fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Un
         if (targetUrl !in loaded) loaded[targetUrl] = loadHero(context, targetUrl, HeroFade(box.width, box.height)) ?: return@LaunchedEffect reportFailed(targetUrl)
         reportLoaded(targetUrl)
     }
-    SideEffect {
-        val image = shownUrl?.let(loaded::get)
-        if (image != null && images.above?.url != shownUrl) images.begin(HeroImage(shownUrl, image), crossfade = motion, fromNothing = true)
-        loaded.keys.retainAll(setOfNotNull(targetUrl, shownUrl, images.below?.url))
-    }
+    HeroLoaded(images, loaded, targetUrl, shownUrl, motion)
     RunCrossfade(images)
     LaunchedEffect(shownUrl == null, motion) {
         val wanted = if (shownUrl == null) 0f else 1f
@@ -162,6 +159,16 @@ fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Un
 }
 
 internal class HeroImage(val url: String, val image: ImageBitmap)
+
+/* Begins the shown picture in the frame that has both its url and the loaded image, whichever of them came last. */
+@Composable
+internal fun HeroLoaded(images: Crossfade<HeroImage>, loaded: SnapshotStateMap<String, ImageBitmap>, targetUrl: String?, shownUrl: String?, motion: Boolean) {
+    val image = shownUrl?.let(loaded::get)
+    SideEffect {
+        if (image != null && images.above?.url != shownUrl) images.begin(HeroImage(shownUrl, image), crossfade = motion, fromNothing = true)
+        loaded.keys.retainAll(setOfNotNull(targetUrl, shownUrl, images.below?.url))
+    }
+}
 
 private suspend fun loadHero(context: Context, url: String, fade: HeroFade): ImageBitmap? =
     load(context, url, IntSize(fade.boxWidth, fade.boxHeight), fade)?.image?.toBitmap()?.asImageBitmap()

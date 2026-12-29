@@ -23,7 +23,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private class Picture : ImageBitmap {
     override val width = 1
@@ -74,10 +74,67 @@ class HeroLoadedTest {
         target = "a"
         shown = "a"
         compose { HeroLoaded(images, loaded, target, shown, motion = true) }
-        assertNull(images.above)
+        assertEquals(0f, strengthOf("a"))
         loaded["a"] = Picture()
         frame()
         assertEquals("a", images.above?.url)
+    }
+
+    private fun strengthOf(url: String): Float {
+        var strength = 0f
+        images.forEachShown { hero, alpha -> if (hero.url == url) strength += alpha }
+        return strength
+    }
+
+    private fun TestScope.showing(first: String) {
+        target = first
+        shown = first
+        loaded[first] = Picture()
+        compose {
+            HeroLoaded(images, loaded, target, shown, motion = true)
+            RunCrossfade(images)
+        }
+        advanceTimeBy(1_000)
+        assertEquals(1f, strengthOf(first))
+    }
+
+    /* Down past an item with artwork to one without, and up again to the shelf's title before the first has faded out. */
+    @Test
+    fun aPassedPictureNeverComesBackUnderTheNextItem() = runTest {
+        showing("passed")
+        target = null
+        shown = null
+        frame()
+        advanceTimeBy(250)
+        var strength = strengthOf("passed")
+        assertTrue(strength in 0.05f..0.95f, "$strength")
+        target = "playing"
+        loaded["playing"] = Picture()
+        shown = "playing"
+        repeat(60) {
+            frame()
+            assertTrue(strengthOf("passed") <= strength + 1e-4f, "${strengthOf("passed")} after $strength")
+            strength = strengthOf("passed")
+        }
+        assertEquals(0f to 1f, strength to strengthOf("playing"))
+    }
+
+    @Test
+    fun aLatePictureOfAnItemNoLongerShownIsNeverDrawn() = runTest {
+        showing("first")
+        listOf(null, "third").forEach { next ->
+            target = "passed"
+            frame()
+            target = next
+            shown = next
+            frame()
+            loaded["passed"] = Picture()
+            repeat(30) {
+                frame()
+                assertEquals(0f, strengthOf("passed"))
+            }
+            assertEquals(0f, strengthOf("first"))
+        }
     }
 
     /* A television loads the focused item ahead, and changes the picture with the name. */

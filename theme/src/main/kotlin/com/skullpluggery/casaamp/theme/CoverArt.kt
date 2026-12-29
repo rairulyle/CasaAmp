@@ -204,7 +204,6 @@ fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Un
     val images = remember { Crossfade<HeroImage>(fadeOut = true) }
     val loaded = remember { mutableStateMapOf<String, ImageBitmap>() }
     var box by remember { mutableStateOf(IntSize.Zero) }
-    val presence = remember { Animatable(1f) }
     val reportLoaded by rememberUpdatedState(onLoaded)
     val reportFailed by rememberUpdatedState(onFailed)
     LaunchedEffect(targetUrl, box) {
@@ -214,36 +213,35 @@ fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Un
     }
     HeroLoaded(images, loaded, targetUrl, shownUrl, motion)
     RunCrossfade(images)
-    LaunchedEffect(shownUrl == null, motion) {
-        val wanted = if (shownUrl == null) 0f else 1f
-        if (motion) presence.animateTo(wanted, tween(CROSSFADE_MILLIS)) else presence.snapTo(wanted)
-        if (shownUrl == null) images.clear()
-    }
     Box(
         modifier = modifier
             .onSizeChanged { box = it }
             .drawBehind {
                 images.forEachShown { hero, alpha ->
-                    val placed = heroPlacement(hero.image.width.toFloat(), hero.image.height.toFloat(), size.width)
+                    val image = hero.image ?: return@forEachShown
+                    val placed = heroPlacement(image.width.toFloat(), image.height.toFloat(), size.width)
                     drawImage(
-                        hero.image,
+                        image,
                         dstOffset = IntOffset(placed.left.roundToInt(), 0),
                         dstSize = IntSize(placed.width.roundToInt(), placed.height.roundToInt()),
-                        alpha = alpha * presence.value,
+                        alpha = alpha,
                     )
                 }
             },
     )
 }
 
-internal class HeroImage(val url: String, val image: ImageBitmap)
+/* Without an `image` nothing: what an item without artwork shows. */
+internal class HeroImage(val url: String?, val image: ImageBitmap?)
 
-/* Begins the shown picture in the frame that has both its url and the loaded image, whichever of them came last. */
+/* Begins the shown item's picture in the frame that has both its url and the loaded image, whichever of them came last.
+   Any other picture is on its way out from the moment its item is not the shown one, and never comes back up. */
 @Composable
 internal fun HeroLoaded(images: Crossfade<HeroImage>, loaded: SnapshotStateMap<String, ImageBitmap>, targetUrl: String?, shownUrl: String?, motion: Boolean) {
     val image = shownUrl?.let(loaded::get)
     SideEffect {
-        if (image != null && images.above?.url != shownUrl) images.begin(HeroImage(shownUrl, image), crossfade = motion, fromNothing = true)
+        val url = shownUrl.takeIf { image != null }
+        if (images.above?.url != url) images.begin(HeroImage(url, image), crossfade = motion, fromNothing = true)
         loaded.keys.retainAll(setOfNotNull(targetUrl, shownUrl, images.below?.url))
     }
 }

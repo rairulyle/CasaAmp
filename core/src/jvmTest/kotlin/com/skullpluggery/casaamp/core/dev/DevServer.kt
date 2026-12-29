@@ -52,6 +52,7 @@ import kotlin.time.Duration.Companion.seconds
 /* Tokens carry a fixed prefix instead of living in a table, so a token issued before a restart
    still authenticates afterwards, the way a real server's stored tokens do. A start with another
    token epoch rejects them, as a server whose stored tokens were lost would. */
+private const val NAMING_SECONDS = 0.5
 private const val TOKEN_PREFIX = "casaamp-dev-token-"
 
 private val imageSizes = setOf(0, 80, 160, 256, 512, 1024)
@@ -347,7 +348,7 @@ class DevServer(
         boundPort = runBlocking { started.engine.resolvedConnectors().first().port }
         background.launch {
             while (isActive) {
-                world.tick()
+                world.tick(naming = NAMING_SECONDS)
                 delay(250.milliseconds)
             }
         }

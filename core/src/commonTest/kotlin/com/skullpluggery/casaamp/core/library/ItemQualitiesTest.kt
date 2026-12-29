@@ -204,6 +204,41 @@ class ItemQualitiesTest {
         assertEquals(hiResFromFiles, qualities.predict(shortForm).told())
     }
 
+    private val atSpotify = MediaItem(
+        itemId = "s3",
+        provider = "spotify--s",
+        uri = "spotify--s://album/s3",
+        mediaType = MediaType.ALBUM,
+        providerMappings = listOf(ProviderMapping("s3", "spotify", "spotify--s", true, true, AudioFormat("flac", 44100, 16))),
+    )
+
+    private fun albumInLibraryIs(found: Reply) = server.on("music/get_library_item") { args ->
+        assertEquals("album" to "s3", args!!.getValue("media_type").jsonPrimitive.content to args.getValue("item_id").jsonPrimitive.content)
+        asked += "library item"
+        found
+    }
+
+    @Test fun aServicesAlbumTellsWhatItsLibraryItemTellsInAnyFormAndOrder() = runTest {
+        itemsAre("albums", fullItem(hiResListing))
+        albumInLibraryIs(fullItem(hiResListing))
+        val short = atSpotify.copy(providerMappings = emptyList())
+        listOf(listOf(short, atSpotify), listOf(atSpotify, short)).forEach { order ->
+            val qualities = qualities()
+            order.forEach { assertEquals(hiResFromFiles, qualities.predict(it).told()) }
+            order.forEach { assertEquals(hiResFromFiles, qualities.now(it).told()) }
+        }
+    }
+
+    @Test fun aServicesAlbumKeepsItsListedQualityWhenTheLibraryDoesNotHaveIt() = runTest {
+        listOf(Reply.Ok(null), Reply.Fail(999, "boom")).forEach { found ->
+            asked.clear()
+            val qualities = qualities()
+            albumInLibraryIs(found)
+            repeat(2) { assertEquals(QualityTier.LOSSLESS to "Spotify", qualities.predict(atSpotify).told()) }
+            assertEquals(listOf("library item"), asked.toList())
+        }
+    }
+
     private val onSpotify = ProviderMapping("s1", "spotify", "spotify--s", true, false, AudioFormat("flac", 44100, 16))
 
     private fun spotifyTrack(id: String) = MediaItem(

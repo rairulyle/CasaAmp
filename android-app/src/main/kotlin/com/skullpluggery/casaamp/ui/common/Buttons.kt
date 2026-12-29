@@ -85,7 +85,7 @@ fun CasaPill(
         scale = CasaFocus.scale,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
+            modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
             verticalAlignment = Alignment.CenterVertically,
         ) {

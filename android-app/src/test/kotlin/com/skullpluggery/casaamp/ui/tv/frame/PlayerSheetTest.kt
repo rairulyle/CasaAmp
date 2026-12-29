@@ -1,5 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -54,6 +56,29 @@ class PlayerSheetTest {
     @Test fun thePageUnderItIsAsItWasOnceTheSheetIsGone() {
         assertEquals(0f, pageDim(1f))
         assertTrue(pageDim(0.1f) > pageDim(0.5f))
+    }
+
+    @Test fun backClosesItFromTheMomentItIsAskedFor() {
+        val pressed = mutableListOf<String>()
+        val dispatcher = OnBackPressedDispatcher { pressed += "left the app" }
+        fun handler(name: String) = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { pressed += name }
+        }
+        dispatcher.addCallback(handler("page"))
+        val opening = OpeningBack(dispatcher) { pressed += "closed" }
+        opening.take()
+        dispatcher.onBackPressed()
+        dispatcher.onBackPressed()
+        assertEquals(listOf("closed", "page"), pressed)
+        pressed.clear()
+
+        opening.take()
+        val player = handler("player").also(dispatcher::addCallback)
+        dispatcher.onBackPressed()
+        player.remove()
+        opening.leave()
+        dispatcher.onBackPressed()
+        assertEquals(listOf("player", "page"), pressed)
     }
 
     @Test fun aShortPullSpringsBack() = runTest {

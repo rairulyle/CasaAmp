@@ -7,6 +7,8 @@
  */
 package com.skullpluggery.casaamp.ui.tv.frame
 
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.focusGroup
@@ -105,6 +107,27 @@ internal fun sheetEdge(offset: Float): Float = (offset / EDGE_BY).coerceIn(0f, 1
 
 /* The page under it, often on the same backdrop, is darker the more the sheet covers. */
 internal fun pageDim(offset: Float): Float = PAGE_DIM * (1f - offset)
+
+/* Takes Back from the moment the sheet is asked for. The player's own handler comes only with the sheet, some frames later,
+   and until then Back would be the page's. */
+internal class OpeningBack(private val dispatcher: OnBackPressedDispatcher, private val onBack: () -> Unit) {
+    private val callback = object : OnBackPressedCallback(enabled = true) {
+        override fun handleOnBackPressed() {
+            leave()
+            onBack()
+        }
+    }
+
+    /* Added last it comes before the page's handlers, and the player's, added later, come before it. */
+    fun take() {
+        leave()
+        dispatcher.addCallback(callback)
+    }
+
+    fun leave() {
+        callback.remove()
+    }
+}
 
 /* Both speeds are in heights a second. */
 internal fun pulledAway(offset: Float, speed: Float, fast: Float): Boolean = offset > DISMISS_FRACTION || offset > 0f && speed > fast

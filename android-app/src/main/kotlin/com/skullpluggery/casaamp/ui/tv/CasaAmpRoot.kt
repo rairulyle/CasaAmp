@@ -141,6 +141,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroActions
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
+import com.skullpluggery.casaamp.ui.tv.frame.OpeningBack
 import com.skullpluggery.casaamp.ui.tv.frame.PlayerSheetHost
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectPill
 import com.skullpluggery.casaamp.ui.tv.frame.TopBar
@@ -366,15 +367,22 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     /* Back from now playing comes back to the screen, and to the bar item that had focus if one had, also after a page was
        opened from now playing in between. */
     var nowPlayingOpenedFrom by remember { mutableStateOf<BarItem?>(null) }
-    val openNowPlaying = {
-        val from = frame.focusedBarItem
-        if (backStack.navigate(Destination.NowPlaying)) nowPlayingOpenedFrom = from
-    }
     val closeNowPlaying: () -> Unit = {
         /* It is still there while it leaves: a second press then must not close the page under it. */
         if (backStack.lastOrNull() == Destination.NowPlaying) {
             frame.pendingBarFocus = nowPlayingOpenedFrom
             backStack.removeLastOrNull()
+        }
+    }
+    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val openingBack = remember(dispatcher) { dispatcher?.let { OpeningBack(it, closeNowPlaying) } }
+    DisposableEffect(openingBack) { onDispose { openingBack?.leave() } }
+    LaunchedEffect(openingBack, top) { if (top != Destination.NowPlaying) openingBack?.leave() }
+    val openNowPlaying = {
+        val from = frame.focusedBarItem
+        if (backStack.navigate(Destination.NowPlaying)) {
+            nowPlayingOpenedFrom = from
+            if (!layout.television) openingBack?.take()
         }
     }
     LaunchedEffect(playback) {

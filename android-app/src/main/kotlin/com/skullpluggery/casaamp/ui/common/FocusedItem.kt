@@ -145,7 +145,8 @@ class FocusedItem(
         if (page == null) settle()
     }
 
-    fun setHeroOnTop(onTop: Boolean) {
+    /* `settled` where no focus will come and choose another hero: a screen used by touch. */
+    fun setHeroOnTop(onTop: Boolean, settled: Boolean = false) {
         if (_heroOnTop.value == onTop) return
         _heroOnTop.value = onTop
         if (!onTop) {
@@ -157,7 +158,7 @@ class FocusedItem(
         /* What another screen targeted is not this one's hero: the focus decides it, and the colours stay until then. */
         val current = _shown.value
         if (current == null) _target.value = null else _colours.value = current.smallArt
-        settle()
+        settle(after = if (settled) Duration.ZERO else HERO_SETTLE)
     }
 
     /* An item's page is on top, and counts before any focus until it closes. Nothing is moving, so it does not wait

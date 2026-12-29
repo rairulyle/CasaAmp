@@ -37,12 +37,14 @@ val COLOURS_WAIT: Duration = 600.milliseconds
 /* `kind` leads the line as a word; `parts` follow it, each only when the item carries it. */
 data class HeroDetails(@get:StringRes val kind: Int?, val parts: List<String>)
 
+/* `uri` is the item it stands for, null for the playing track: a quality found late joins only its own item's hero. */
 data class Hero(
     val name: String,
     val details: HeroDetails,
     val largeArt: String?,
     val smallArt: String?,
     val quality: QualityLine? = null,
+    val uri: String? = null,
 )
 
 /* The picture is drawn from the large image and the colours come from the small one, so a hero has both or neither. */
@@ -257,13 +259,14 @@ class FocusedItem(
         lookingUpQuality = scope.launch {
             betterQuality(item).filterNotNull().collect { found ->
                 settled.join()
-                addQuality(found)
+                addQuality(item, found)
             }
         }
     }
 
-    private fun addQuality(quality: QualityLine) {
-        val hero = _target.value ?: return
+    /* Cancelling `settling` can let a lookup that waits for it go on, while the hero is still the one before. */
+    private fun addQuality(item: MediaItem, quality: QualityLine) {
+        val hero = _target.value?.takeIf { it.uri == item.uri } ?: return
         val complete = hero.copy(quality = quality)
         _target.value = complete
         if (_shown.value == hero) _shown.value = complete
@@ -294,6 +297,7 @@ class FocusedItem(
             largeArt = art?.let { artUrl(it, ArtSize.S1024) },
             smallArt = art?.let { artUrl(it, ArtSize.S80) },
             quality = if (withQuality) quality(item) else null,
+            uri = item.uri,
         )
     }
 

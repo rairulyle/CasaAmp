@@ -25,6 +25,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.playback.PlayingNow
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SleepTimer
@@ -179,6 +180,7 @@ class PlaybackViewModel(
 ) : ViewModel() {
     val knownLikes: StateFlow<KnownLikes> = likes.known
     val playingLike: StateFlow<PlayingLike?> = playingLikes.current
+    val playingNow: StateFlow<PlayingNow?> = speaker.playingNow
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
     val backgroundArt: StateFlow<String?> = speaker.nowPlaying
         .map { it?.takeIf { playing -> playing.hasTrack }?.artUrl(ArtSize.S80) }
@@ -236,7 +238,7 @@ class PlaybackViewModel(
         if (outcome?.result == TapResult.PLAYING) _played.tryEmit(PlayOption.REPLACE)
     }
 
-    fun position(): Double = speaker.position()
+    fun position(of: PlayingNow?): Double = speaker.position(of)
 
     fun watchQueue(watching: Boolean) = speaker.watchQueue(watching)
 

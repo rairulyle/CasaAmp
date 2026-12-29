@@ -34,8 +34,6 @@ internal class Transport(
     private val repeats = InFlight<RepeatMode>()
     private val autoplays = InFlight<Boolean>()
 
-    fun position(source: PlaybackSource): Double = source.transportQueue?.positionAt(clock.now()) ?: 0.0
-
     suspend fun playPause(source: PlaybackSource) {
         val queue = source.transportQueue
         if (queue != null) queues.playPause(queue.queueId) else players.playPause(source.player.playerId)

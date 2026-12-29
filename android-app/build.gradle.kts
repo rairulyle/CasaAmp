@@ -62,6 +62,9 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // Compositions in unit tests trace and log.
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 kotlin {

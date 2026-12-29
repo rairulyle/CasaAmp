@@ -43,8 +43,10 @@ import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.releaseSections
+import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
+import com.skullpluggery.casaamp.core.lyrics.currentLineIndex
 import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -135,6 +137,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -1089,6 +1092,43 @@ class DevServerTest {
         }
         watching.cancel()
         assertEquals(setOf<Pair<String, Int?>>("Distant Thimble" to 48_000, "Distant Garden (Reprise)" to 44_100), seen.value)
+    }
+
+    /* From the middle of a long track to a short one and back, read as a screen reads them: at any time, not only as they change. */
+    @Test
+    fun noTrackIsShownAtThePositionOrTheLyricLineOfAnother() = devTest {
+        signIn()
+        val long = "Harbour Song"
+        val audio = PlayingAudio(speaker.playingNow, flowOf(false), flowOf(null), ProvidersRepository(client, session, scope).names, players.players, scope)
+        selectSpeaker(DevWorld.LIVING_ROOM)
+        speaker.playMedia(listOf("library://track/24", "library://track/8"), PlayOption.REPLACE)
+        audio.track.awaitFirst { it?.track?.title == long }
+        val lines = List(218) { LyricLine(it * 1_000L, "$it") }
+        val wrong = MutableStateFlow(emptyList<String>())
+        var read = 0
+        val reading = scope.launch(Dispatchers.Default) {
+            while (true) {
+                val shown = audio.track.value ?: continue
+                val at = speaker.position(shown.now)
+                val line = currentLineIndex(lines, (at * 1_000).toLong())
+                val from = if (shown.track.title == long && shown.now.progress?.elapsed == 101.0) 101 else 0
+                if (at.toInt() !in from..from + 5 || line !in from..from + 5) wrong.value += "${shown.track.title} at $at"
+                read++
+                yield()
+            }
+        }
+        repeat(8) {
+            speaker.seek(101)
+            audio.track.awaitFirst { it?.now?.progress?.elapsed == 101.0 }
+            speaker.next()
+            audio.track.awaitFirst { it?.track?.title != long }
+            delay(20)
+            speaker.previous()
+            audio.track.awaitFirst { it?.track?.title == long }
+        }
+        reading.cancel()
+        assertTrue(read > 100)
+        assertEquals(emptyList(), wrong.value)
     }
 
     @Test

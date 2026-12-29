@@ -840,7 +840,8 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val trackRows by viewModel.trackRows.collectAsStateWithLifecycle()
     val genre by viewModel.genre.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel, onTop) { if (onTop) viewModel.shown() }
-    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val playingNow by playback.playingNow.collectAsStateWithLifecycle()
+    val nowPlaying = playingNow?.track
     LaunchedEffect(viewModel, nowPlaying?.playingItem?.uri, nowPlaying?.isPlaying, tracks is Loadable.Ready) { viewModel.playingChanged(nowPlaying) }
     RefreshLike(header, playback::refreshLike)
     val trackActions = rememberTrackActions(playback, onNavigate, page = header)
@@ -882,7 +883,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
         albumRows = albumRows,
         trackRows = trackRows,
         genre = genre,
-        playing = remember(playback, nowPlaying) { Playing(nowPlaying, playback::position) },
+        playing = remember(playback, playingNow) { playingNow.let { now -> Playing(now?.track) { playback.position(now) } } },
     )
 }
 
@@ -1053,7 +1054,7 @@ private fun NowPlayingRoute(
     }
     val like by playback.playingLike.collectAsStateWithLifecycle()
     like?.item?.let { RefreshLike(it, playback::refreshLike) }
-    val position = remember(playback) { playback::position }
+    val position = remember(playback, playing?.now) { playing?.now.let { now -> { playback.position(now) } } }
     val partyOffered by koinViewModel<PartyViewModel>().offered.collectAsStateWithLifecycle()
     val look by preferences.nowPlayingLook.collectAsStateWithLifecycle()
     val toggleLyrics = remember(preferences) { { preferences.setShowLyrics(!preferences.showLyrics.value) } }

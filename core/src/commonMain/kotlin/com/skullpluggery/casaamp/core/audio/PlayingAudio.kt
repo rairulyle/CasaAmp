@@ -14,7 +14,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /* A track and the quality it plays in, null while that is not known: never of two different tracks. */
-data class PlayingTrack(val track: NowPlaying, val path: PlayingPath?) {
+data class PlayingTrack(val now: PlayingNow, val path: PlayingPath?) {
+    val track: NowPlaying get() = now.track
     val quality: QualityLine? get() = path?.path?.line
 }
 
@@ -31,7 +32,7 @@ class PlayingAudio(
     scope: CoroutineScope,
 ) {
     val track: StateFlow<PlayingTrack?> = combine(playing, ownSelected, stage, providers, players) { now, own, local, names, all ->
-        now?.let { PlayingTrack(it.track, it.stream?.let { stream -> pathOf(stream, own, local, names, all) }) }
+        now?.let { PlayingTrack(it, it.stream?.let { stream -> pathOf(stream, own, local, names, all) }) }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     val now: StateFlow<PlayingPath?> = track.map { it?.path }.stateIn(scope, SharingStarted.Eagerly, null)

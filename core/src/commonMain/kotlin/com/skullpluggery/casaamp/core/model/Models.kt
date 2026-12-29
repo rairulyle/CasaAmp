@@ -212,11 +212,17 @@ data class PlayerQueue(
     @SerialName("autoplay_enabled") val autoplayEnabled: Boolean? = null,
     @Serializable(with = LenientList::class) val sources: List<MediaItem> = emptyList(),
 ) {
-    fun positionAt(serverNow: Double): Double {
-        val sinceUpdate = if (state == PlaybackState.PLAYING) (serverNow - elapsedTimeLastUpdated).coerceAtLeast(0.0) else 0.0
-        val position = (elapsedTime + sinceUpdate * playbackSpeed).coerceAtLeast(0.0)
-        val duration = currentItem?.duration?.takeIf { it > 0 } ?: return position
-        return position.coerceAtMost(duration.toDouble())
+    val progress: Progress
+        get() = Progress(elapsedTime, elapsedTimeLastUpdated, playbackSpeed.takeIf { state == PlaybackState.PLAYING } ?: 0.0, currentItem?.duration?.takeIf { it > 0 })
+
+    fun positionAt(serverNow: Double): Double = progress.at(serverNow)
+}
+
+/* Where a track was at `stamp` on the server's clock, and how fast it goes on from there. */
+data class Progress(val elapsed: Double, val stamp: Double, val speed: Double, val duration: Int?) {
+    fun at(serverNow: Double): Double {
+        val position = (elapsed + (serverNow - stamp).coerceAtLeast(0.0) * speed).coerceAtLeast(0.0)
+        return if (duration == null) position else position.coerceAtMost(duration.toDouble())
     }
 }
 

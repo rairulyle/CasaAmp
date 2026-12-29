@@ -30,7 +30,7 @@ This module is a copy of the `sendspin-kmp` module of Music Assistant's official
 - Publishing: the `maven-publish` plugin and the `publishing {}` block.
 - `CHANGELOG.md`.
 
-The build file keeps `explicitApi()`, the Kotlin 2.3 language and API pin, and the consumer keep rules. The version, which upstream reads from the mandatory Gradle property `sendspinVersion`, is set in the build file. Because the tests are left out, the root `gradle.properties` suppresses the Kotlin plugin's warning that `commonTest` is unused.
+The build file keeps `explicitApi()`, the Kotlin 2.3 language and API pin, and the consumer keep rules. The version, which upstream reads from the mandatory Gradle property `sendspinVersion`, is set in the build file. `compileSdk` is a block that reads both parts of the catalog's `android-compileSdk` (API level and minor level, such as `37.2`), where upstream reads a whole number. Because the tests are left out, the root `gradle.properties` suppresses the Kotlin plugin's warning that `commonTest` is unused.
 
 ## Re-sync
 

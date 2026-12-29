@@ -10,7 +10,10 @@ plugins {
 kotlin {
     android {
         namespace = "com.skullpluggery.casaamp.core"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        compileSdk {
+            val (api, minor) = libs.versions.android.compileSdk.get().split(".").map(String::toInt)
+            version = release(api) { minorApiLevel = minor }
+        }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }

@@ -88,6 +88,12 @@ class WindowLayoutTest {
         }
     }
 
+    @Test fun theDestinationsKeepTheirNamesWhereTheCompactPlayerHasRoomBesideThem() {
+        assertTrue(WindowLayout(960.dp, 540.dp, television = true).destinationsNamed)
+        assertTrue(WindowLayout(1280.dp, 800.dp, television = false).destinationsNamed)
+        assertFalse(WindowLayout(841.dp, 701.dp, television = false).destinationsNamed)
+    }
+
     @Test fun panelsFillACompactWindowAndLeaveSomethingBesideThemElsewhere() {
         phones.forEach { if (it.compact) assertEquals(it.width, it.panelWidth) else assertTrue(it.panelWidth < it.width * 0.6f, "$it") }
     }

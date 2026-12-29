@@ -155,7 +155,8 @@ fun TopBar(
 ) {
     val items = barItems(section, hasPlayer = track != null, offersStats = offersStats)
     val entry = barEntry(section)
-    val edges = LocalWindowLayout.current.edges
+    val window = LocalWindowLayout.current
+    val edges = window.edges
     val handOver = focusWhenItemGoes(frame.focusedBarItem, items, section)
     DisposableEffect(handOver) {
         handOver?.let { if (!frame.focusBar(it)) frame.focusedBarItem = null }
@@ -172,7 +173,8 @@ fun TopBar(
     /* The compact player's place is kept while it is away, and says so, so the destinations do not move when it comes or
        goes. They stand in the middle when there is room; a speaker label too long for the room beside them
        pushes them left, and is cut only when they can go no further. Only the current destination shows its
-       icon: with all four there is no room for the speaker label. */
+       icon: with all four there is no room for the speaker label. By touch the compact player takes the room that is left
+       over, and where that is too little to say what plays, the other destinations are icons alone. */
     Layout(
         modifier = modifier
             .fillMaxWidth()
@@ -184,23 +186,27 @@ fun TopBar(
             }
             .focusGroup(),
         content = {
-            Box(modifier = Modifier.width(MiniPlayerWidth)) {
+            Box {
                 if (track != null) {
-                    MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = wiring(BarItem.Player).width(MiniPlayerWidth))
+                    MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = wiring(BarItem.Player).fillMaxWidth())
                 } else {
-                    NothingPlayingChip()
+                    NothingPlayingChip(Modifier.fillMaxWidth())
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
                 places.filter { it.item in items }.forEach { place ->
-                    CasaPill(
-                        text = stringResource(place.label),
-                        icon = place.icon.takeIf { place.destination == section },
-                        selected = place.destination == section,
-                        colors = CasaFocus.overArt(current = place.destination == section),
-                        onClick = { onPress(place.item) },
-                        modifier = wiring(place.item),
-                    )
+                    if (window.destinationsNamed || place.destination == section) {
+                        CasaPill(
+                            text = stringResource(place.label),
+                            icon = place.icon.takeIf { place.destination == section },
+                            selected = place.destination == section,
+                            colors = CasaFocus.overArt(current = place.destination == section),
+                            onClick = { onPress(place.item) },
+                            modifier = wiring(place.item),
+                        )
+                    } else {
+                        PlaceIcon(place, onClick = { onPress(place.item) }, modifier = wiring(place.item))
+                    }
                 }
             }
             SpeakerAndProfile(speaker, playing = track?.isPlaying == true, noSpeaker, account, section, onPress, wiring)
@@ -210,15 +216,32 @@ fun TopBar(
         val width = constraints.maxWidth
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val gap = barGap.roundToPx()
-        val left = leftGroup.measure(loose)
+        val least = MiniPlayerWidth.roundToPx()
         val centre = centreGroup.measure(loose)
-        val right = rightGroup.measure(loose.copy(maxWidth = rightRoom(width, left.width, centre.width, gap)))
+        val right = rightGroup.measure(loose.copy(maxWidth = rightRoom(width, least, centre.width, gap)))
+        val most = if (window.television) least else MiniPlayerMostWidth.roundToPx()
+        val player = playerRoom(width, centre.width, right.width, gap, least, most)
+        val left = leftGroup.measure(loose.copy(minWidth = player, maxWidth = player))
         val height = maxOf(left.height, centre.height, right.height)
         layout(width, height) {
             left.place(0, (height - left.height) / 2)
             centre.place(centreStart(width, left.width, centre.width, right.width, gap), (height - centre.height) / 2)
             right.place(width - right.width, (height - right.height) / 2)
         }
+    }
+}
+
+@Composable
+private fun PlaceIcon(place: Place, onClick: () -> Unit, modifier: Modifier) {
+    CasaSurface(
+        onClick = onClick,
+        modifier = modifier.size(TouchTarget).semantics { selected = false },
+        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        colors = CasaFocus.overArt(),
+        border = CasaFocus.border(CircleShape),
+        scale = CasaFocus.scale,
+    ) {
+        Icon(imageVector = place.icon, contentDescription = stringResource(place.label), modifier = Modifier.size(sectionIconSize).align(Alignment.Center))
     }
 }
 
@@ -330,6 +353,9 @@ fun BottomBar(section: Destination, track: NowPlaying?, tier: QualityTier?, sile
 }
 
 internal fun rightRoom(width: Int, left: Int, centre: Int, gap: Int): Int = (width - left - centre - 2 * gap).coerceAtLeast(0)
+
+/* The compact player's width: what the others leave, within its own bounds. */
+internal fun playerRoom(width: Int, centre: Int, right: Int, gap: Int, least: Int, most: Int): Int = (width - centre - right - 2 * gap).coerceIn(least, most)
 
 internal fun centreStart(width: Int, left: Int, centre: Int, right: Int, gap: Int): Int =
     ((width - centre) / 2).coerceAtMost(width - right - gap - centre).coerceAtLeast(left + gap)

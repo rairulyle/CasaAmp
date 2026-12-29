@@ -37,6 +37,7 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.ProgressBarHeight
 private val compactBelow = 600.dp
 private val roomyFrom = 840.dp
 private val barFitsFrom = 760.dp
+private val allNamesFrom = 1000.dp
 private val shortBelow = 480.dp
 private val heroMaxBottom = 270.dp
 private val shelfCard = 126.dp
@@ -138,6 +139,9 @@ data class WindowLayout(
     /* The hero's item in Home's list starts `above` below the window's top edge and ends where the shelves begin. That is
        the same place whatever it shows and before anything of it is known, so nothing moves under a finger. */
     fun homeHeroItemHeight(above: Dp) = (homeHeroHeight - above).coerceAtLeast(0.dp)
+
+    /* The bar at the top names every destination, or, to leave its compact player room to say what plays, only the current one. */
+    val destinationsNamed = television || width >= allNamesFrom
 
     /* Library's heart, letters, source and order stand under its tabs where the row does not hold both. */
     val chipsBelowTabs = width < roomyFrom && !short

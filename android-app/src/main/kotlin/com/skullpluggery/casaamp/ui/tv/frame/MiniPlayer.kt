@@ -66,6 +66,7 @@ import com.skullpluggery.casaamp.ui.common.tierLabel
 const val MINI_PLAYER_TAG = "mini-player"
 val BarItemHeight = 56.dp
 internal val MiniPlayerWidth = 228.dp
+internal val MiniPlayerMostWidth = 360.dp
 private val artSize = 40.dp
 private val stateIconSize = 24.dp
 private val speakerIconSize = 22.dp
@@ -136,7 +137,7 @@ fun NothingPlayingChip(modifier: Modifier = Modifier) {
     val shape = CasaTheme.shapes.card
     Row(
         modifier = modifier
-            .size(MiniPlayerWidth, BarItemHeight)
+            .height(BarItemHeight)
             .background(CasaTheme.colors.overArt, shape)
             .padding(horizontal = (BarItemHeight - artSize) / 2),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),

@@ -243,7 +243,8 @@ private fun SlidingLine(text: String, sung: () -> Float) {
     var room by remember { mutableIntStateOf(0) }
     var length by remember { mutableIntStateOf(0) }
     val hidden = (length - room).coerceAtLeast(0)
-    val target = remember(hidden, sung) { derivedStateOf { if (hidden == 0) 0f else hidden * lineSlid(sung()) } }
+    val still = LocalStillPlayer.current
+    val target = remember(hidden, sung, still) { derivedStateOf { if (hidden == 0 || still) 0f else hidden * lineSlid(sung()) } }
     val slid = animateFloatAsState(target.value, slideSpring, label = "lineSlides")
     Box(
         modifier = Modifier

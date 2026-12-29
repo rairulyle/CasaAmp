@@ -155,9 +155,11 @@ import com.skullpluggery.casaamp.ui.tv.library.RowScreen
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nav.opening
 import com.skullpluggery.casaamp.ui.tv.nav.openingOver
+import com.skullpluggery.casaamp.ui.tv.nowplaying.LookPicker
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
+import com.skullpluggery.casaamp.ui.tv.nowplaying.rememberControlsVisibility
 import com.skullpluggery.casaamp.ui.tv.panels.AudioPathPanel
 import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
 import com.skullpluggery.casaamp.ui.tv.panels.QueuePanel
@@ -1032,23 +1034,36 @@ private fun NowPlayingRoute(
     val lyricsShown = remember(lyrics, hasLyrics, showLyrics, lyricsShift) {
         LyricsShown(lyrics, present = hasLyrics, on = showLyrics, toggle = toggleLyrics, shiftMs = lyricsShift, stepShift = lyricsModel::stepShift)
     }
-    NowPlayingScreen(
+    val hintDue by preferences.lookHintDue.collectAsStateWithLifecycle()
+    LookPicker(
         look = look,
-        state = nowPlaying,
-        quality = quality,
-        noSpeaker = noSpeaker,
-        message = shownMessage(message ?: silence, reconnecting, panelOpen),
-        position = position,
-        lyrics = lyricsShown,
-        sleepTimer = sleepTimer,
-        like = like,
-        actions = actions,
+        hasTrack = nowPlaying?.hasTrack == true,
         panelOpen = panelOpen,
-        onOpenQueue = onOpenQueue,
-        onOpenSpeakers = onOpenSpeakers,
-        onOpenAudioPath = onOpenAudioPath,
-        onBack = onBack,
-    )
+        hintDue = hintDue,
+        onHinted = preferences::lookHintGiven,
+        onChoose = preferences::setNowPlayingLook,
+    ) { shown ->
+        val stillAt = remember(shown.still, nowPlaying?.trackRef) { position() }
+        NowPlayingScreen(
+            look = shown.look,
+            state = if (shown.still) nowPlaying?.copy(isPlaying = false) else nowPlaying,
+            quality = quality,
+            noSpeaker = noSpeaker,
+            message = shownMessage(message ?: silence, reconnecting, panelOpen).takeUnless { shown.still },
+            position = if (shown.still) { { stillAt } } else position,
+            lyrics = lyricsShown,
+            sleepTimer = sleepTimer,
+            like = like,
+            actions = actions,
+            panelOpen = panelOpen || shown.picking,
+            onOpenQueue = onOpenQueue,
+            onOpenSpeakers = onOpenSpeakers,
+            onOpenAudioPath = onOpenAudioPath,
+            onBack = onBack,
+            controls = rememberControlsVisibility(initiallyVisible = shown.still),
+            onHold = shown.onHold,
+        )
+    }
 }
 
 @Composable

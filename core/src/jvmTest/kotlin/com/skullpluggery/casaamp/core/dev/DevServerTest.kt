@@ -910,7 +910,7 @@ class DevServerTest {
 
     private suspend fun fixAll(vararg settings: ServerSetting) {
         val fixes = PathFixes(client, session, players, queues, scope)
-        val playing = speaker.playingStream.value!!
+        val playing = speaker.playingNow.value?.stream!!
         val scopes = fixes.scopes.awaitFirst { it != null }
         val offered = pathFixesOf(reasonsAt(playing)!!, playing, players.players.value, scopes, matchingHelps = false)
         assertEquals(settings.toSet(), offered.values.map { (it as PathFix.Server).setting }.toSet())
@@ -922,26 +922,26 @@ class DevServerTest {
         signIn()
         speaker.speakers.awaitFirst { it.isNotEmpty() }
         speaker.select(DevWorld.BEDROOM)
-        speaker.playingStream.awaitFirst { it?.speakerId == DevWorld.BEDROOM }
+        speaker.playingNow.map { it?.stream }.awaitFirst { it?.speakerId == DevWorld.BEDROOM }
         assertEquals(
             listOf(NotBitPerfectReason.Dsp, NotBitPerfectReason.PlaybackSpeed(1.25), NotBitPerfectReason.Overlay, NotBitPerfectReason.Normalisation),
-            reasonsAt(speaker.playingStream.value),
+            reasonsAt(speaker.playingNow.value?.stream),
         )
         fixAll(ServerSetting.DSP, ServerSetting.SPEED, ServerSetting.AMBIENT_SOUND, ServerSetting.NORMALISATION)
-        speaker.playingStream.awaitFirst { reasonsAt(it) == emptyList<NotBitPerfectReason>() }
+        speaker.playingNow.map { it?.stream }.awaitFirst { reasonsAt(it) == emptyList<NotBitPerfectReason>() }
     }
 
     @Test
     fun crossfadeGoesWithTheNextTrack() = devTest {
         signIn()
         val crossfade = listOf(NotBitPerfectReason.Crossfade)
-        speaker.playingStream.awaitFirst { it != null }
+        speaker.playingNow.map { it?.stream }.awaitFirst { it != null }
         speaker.play(queueItems(DevWorld.LIVING_ROOM)[6].queueItemId)
-        speaker.playingStream.awaitFirst { reasonsAt(it) == crossfade }
+        speaker.playingNow.map { it?.stream }.awaitFirst { reasonsAt(it) == crossfade }
         fixAll(ServerSetting.CROSSFADE)
-        assertEquals(crossfade, reasonsAt(speaker.playingStream.value))
+        assertEquals(crossfade, reasonsAt(speaker.playingNow.value?.stream))
         speaker.play(queueItems(DevWorld.LIVING_ROOM)[6].queueItemId)
-        speaker.playingStream.awaitFirst { reasonsAt(it) == emptyList<NotBitPerfectReason>() }
+        speaker.playingNow.map { it?.stream }.awaitFirst { reasonsAt(it) == emptyList<NotBitPerfectReason>() }
     }
 
     @Test
@@ -1016,7 +1016,7 @@ class DevServerTest {
     }
 
     private fun qualitiesWith(names: StateFlow<ProviderNames>): ItemQualities {
-        val playing = PlayingAudio(speaker.playingStream, flowOf(false), flowOf(null), names, players.players, scope)
+        val playing = PlayingAudio(speaker.playingNow, flowOf(false), flowOf(null), names, players.players, scope)
         return ItemQualities(library, session, names, playing.now, speaker.queueList.mapNotNull { it?.items }, scope)
     }
 
@@ -1088,7 +1088,7 @@ class DevServerTest {
         selectSpeaker(DevWorld.LIVING_ROOM)
         speaker.playMedia(listOf(playlist.uri), PlayOption.REPLACE, startItem = listed.uri)
         speaker.nowPlaying.awaitFirst { it?.title == listed.name }
-        speaker.playingStream.awaitFirst { stream -> stream?.details?.let { it.provider == FILES && it.audioFormat?.sampleRate == 96_000 } == true }
+        speaker.playingNow.map { it?.stream }.awaitFirst { stream -> stream?.details?.let { it.provider == FILES && it.audioFormat?.sampleRate == 96_000 } == true }
     }
 
     @Test

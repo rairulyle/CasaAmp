@@ -562,17 +562,16 @@ private fun BarArea(
     panelOpen: Boolean,
     onPress: (BarItem) -> Unit,
 ) {
-    val line by audio.line.collectAsStateWithLifecycle()
+    val playing by audio.playing.collectAsStateWithLifecycle()
     val session = koinInject<MaSession>()
     val accounts by session.accounts.collectAsStateWithLifecycle()
-    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val speaker by playback.selected.collectAsStateWithLifecycle()
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val layout = LocalWindowLayout.current
-    val track = nowPlaying?.takeIf { it.hasTrack }
+    val track = playing?.track?.takeIf { it.hasTrack }
     val account = accounts.firstOrNull { it.active }
     val playPause = remember(playback) { { playback.act { playPause() }; Unit } }
     Box(modifier = Modifier.fillMaxSize()) {
@@ -584,7 +583,7 @@ private fun BarArea(
                 TopBar(
                     section = section,
                     track = track,
-                    tier = line?.tier,
+                    tier = playing?.quality?.tier,
                     silentHere = silentHere,
                     speaker = speaker,
                     noSpeaker = noSpeaker,
@@ -599,7 +598,7 @@ private fun BarArea(
         if (layout.sectionsBelow) {
             Box(modifier = Modifier.align(Alignment.BottomStart).onSizeChanged { frame.bottomBarHeight = with(density) { it.height.toDp() } + BarGap }) {
                 DisposableEffect(frame) { onDispose { frame.bottomBarHeight = 0.dp } }
-                BottomBar(section, track, tier = line?.tier, silentHere = silentHere, offersStats = offersStats, frame = frame, onPress = onPress, onPlayPause = playPause)
+                BottomBar(section, track, tier = playing?.quality?.tier, silentHere = silentHere, offersStats = offersStats, frame = frame, onPress = onPress, onPlayPause = playPause)
             }
         }
         val chipBottom = if (layout.sectionsBelow) frame.bottomBarHeight else layout.edges.bottom
@@ -1024,12 +1023,12 @@ private fun NowPlayingRoute(
     onNavigate: (Destination) -> Unit,
     onBack: () -> Unit,
 ) {
-    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val playing by audio.playing.collectAsStateWithLifecycle()
+    val nowPlaying = playing?.track
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
     val silence = if (silentHere) PlaybackMessage(R.string.speaker_silent_here, MessageTone.Info) else null
-    val quality by audio.line.collectAsStateWithLifecycle()
     val sleepTimer by playback.sleepTimer.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
     val lyrics by lyricsModel.lyrics.collectAsStateWithLifecycle()
@@ -1075,7 +1074,7 @@ private fun NowPlayingRoute(
             NowPlayingScreen(
                 look = shown.look,
                 state = facts.state,
-                quality = quality,
+                quality = playing?.quality,
                 noSpeaker = noSpeaker,
                 message = facts.message,
                 position = facts.position,

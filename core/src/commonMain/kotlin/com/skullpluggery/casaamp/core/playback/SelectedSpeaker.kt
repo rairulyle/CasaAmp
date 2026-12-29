@@ -200,10 +200,12 @@ class SelectedSpeaker(
         player != null && player.playerId == ownId
     }.stateIn(scope, SharingStarted.Eagerly, false)
 
-    val nowPlaying: StateFlow<NowPlaying?> =
+    val playingNow: StateFlow<PlayingNow?> =
         combine(selected, players.players, queues.queues, session.state) { player, all, queueMap, state ->
             Playing(player?.let { sourceOf(it, all, queueMap) }, state)
         }.withChapters { lastPosition }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    val nowPlaying: StateFlow<NowPlaying?> = playingNow.map { it?.track }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /* False while what shows here is still from before the connection of now, or there is none. */
     val live: StateFlow<Boolean> = combine(session.state, queues.readOn, ::isLive).stateIn(scope, SharingStarted.Eagerly, false)
@@ -214,15 +216,10 @@ class SelectedSpeaker(
             .flatMapLatest { it?.shown(clock) ?: flowOf(SleepTimer.Off) }
             .stateIn(scope, SharingStarted.Eagerly, SleepTimer.Off)
 
-    val playingStream: StateFlow<PlayingStream?> =
-        combine(selected, players.players, queues.queues) { player, all, queueMap ->
-            player?.let { playingStreamOf(sourceOf(it, all, queueMap)) }
-        }.stateIn(scope, SharingStarted.Eagerly, null)
-
     val ownNowPlaying: StateFlow<NowPlaying?> =
         combine(ownPlayerId, players.players, queues.queues, session.state) { ownId, all, queueMap, state ->
             Playing(all.firstOrNull { it.playerId == ownId }?.let { sourceOf(it, all, queueMap) }, state)
-        }.withChapters { lastOwnPosition }.stateIn(scope, SharingStarted.Eagerly, null)
+        }.withChapters { lastOwnPosition }.map { it?.track }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /* False only once this device has played alone for `aloneAfter`. */
     val ownGrouped: StateFlow<Boolean> = combine(ownPlayerId, players.players, ::playsWithOthers)
@@ -240,11 +237,11 @@ class SelectedSpeaker(
     private class Playing(val source: PlaybackSource?, val state: SessionState)
 
     /* The server does not tell when a chapter begins. */
-    private fun Flow<Playing>.withChapters(last: () -> ShownPosition?): Flow<NowPlaying?> = transformLatest { playing ->
+    private fun Flow<Playing>.withChapters(last: () -> ShownPosition?): Flow<PlayingNow?> = transformLatest { playing ->
         val source = playing.source ?: return@transformLatest emit(null)
         do {
             val position = positionOf(source, last())?.seconds ?: 0.0
-            emit(nowPlayingOf(source, playing.state.baseUrl, position))
+            emit(PlayingNow(nowPlayingOf(source, playing.state.baseUrl, position), playingStreamOf(source)))
             val wait = if (playing.state is SessionState.Ready && source.isPlaying) source.untilNextChapter(position) else null
             wait?.let { delay(it.coerceAtMost(chapterWait)) }
         } while (wait != null)

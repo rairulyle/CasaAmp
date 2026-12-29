@@ -384,6 +384,21 @@ class SelectedSpeakerTest {
         assertEquals(AudioProcessing(), seen.last()!!.details.audioProcessing)
     }
 
+    private fun playing(index: Int, sampleRate: Int?): String {
+        val item = Fixtures.CURRENT_ITEM.replace("qi-2", "qi-$index").replace("Neon Rain", "Song $index")
+        val streamed = if (sampleRate == null) item.replace("\"streamdetails\":{", "\"streamdetails\":null,\"former\":{") else item.replace("96000", "$sampleRate")
+        return Fixtures.PLAYING_QUEUE.replace(Fixtures.CURRENT_ITEM, streamed)
+    }
+
+    @Test fun aTrackWithoutArtworkNeverShowsTheOneBeforeItsArtwork() = runTest {
+        val speaker = speaker()
+        val bare = playing(3, 44_100).replace(Regex("\"images\":\\[[^]]*]"), "\"images\":[]").replace(Fixtures.ALBUM_MAPPING, "null")
+        event("queue_updated", "living", bare)
+        assertEquals("Song 3" to null, speaker.nowPlaying.value?.let { it.title to it.artUrl(ArtSize.S1024) })
+        event("player_updated", "living", Fixtures.LIVING_ROOM.replace("qi-2", "qi-3"))
+        assertTrue(speaker.nowPlaying.value?.artUrl(ArtSize.S1024) != null)
+    }
+
     @Test fun trackRefOnlyForTracks() = runTest {
         val speaker = speaker()
         val seen = mutableListOf<NowPlaying?>()

@@ -93,8 +93,14 @@ internal class PlaybackSource(val player: Player, val leader: Player, queue: Pla
     val activeQueue: PlayerQueue? =
         queue?.takeIf { leader.activeSource == null || leader.activeSource == it.queueId }
     val transportQueue: PlayerQueue? = activeQueue?.takeIf { it.currentItem != null }
-    val duration: Int? = transportQueue?.currentItem?.duration ?: leader.currentMedia?.duration
-    val title: String = transportQueue?.currentItem?.title ?: leader.currentMedia?.title.orEmpty()
+
+    /* A player tells of the next track after its queue does, and would lend it the last one's artwork until then. */
+    val media: PlayerMedia? = leader.currentMedia?.takeUnless { media ->
+        val itemId = transportQueue?.currentItem?.queueItemId
+        itemId != null && media.queueItemId != null && media.queueItemId != itemId
+    }
+    val duration: Int? = transportQueue?.currentItem?.duration ?: media?.duration
+    val title: String = transportQueue?.currentItem?.title ?: media?.title.orEmpty()
     val state: PlaybackState = transportQueue?.state ?: leader.playbackState
     val isPlaying: Boolean = player.available && state == PlaybackState.PLAYING
     val isSpoken: Boolean = transportQueue?.currentItem?.mediaItem?.mediaType?.isSpoken == true
@@ -110,7 +116,7 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String, position: Dou
     val player = source.player
     val queue = source.activeQueue
     val item = source.transportQueue?.currentItem
-    val media = source.leader.currentMedia
+    val media = source.media
     return NowPlaying(
         speakerId = player.playerId,
         speakerName = player.name,

@@ -28,11 +28,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -44,11 +46,11 @@ import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -56,19 +58,18 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
@@ -88,7 +89,6 @@ import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
-import kotlin.math.roundToInt
 
 private const val DIM = 0.92f
 private const val RISE_MILLIS = 260
@@ -99,15 +99,6 @@ private val riseBy = 24.dp
 private val circleSize = 40.dp
 private val circleIconSize = 22.dp
 private val circleRoom = (TouchTarget - circleSize) / 2
-private val menuGap = CasaSpace.small
-
-@Stable
-internal class MoreMenu {
-    var open by mutableStateOf(false)
-    var anchor by mutableStateOf(Rect.Zero)
-    val focus = FocusRequester()
-    val firstFocus = FocusRequester()
-}
 
 /* These show their new state in place, so the menu stays for the next press. */
 internal val MoreAction.keepsMenu: Boolean
@@ -115,13 +106,6 @@ internal val MoreAction.keepsMenu: Boolean
         MoreAction.SHUFFLE, MoreAction.REPEAT, MoreAction.SLEEP_TIMER, MoreAction.LYRICS -> true
         MoreAction.SPEAKER, MoreAction.QUEUE, MoreAction.ADD_TO_PLAYLIST, MoreAction.AUDIO_PATH, MoreAction.PARTY -> false
     }
-
-/* Above what opened it, or under it, whichever holds it; else as near as the window allows, over what opened it. */
-internal fun moreMenuTop(anchorTop: Int, anchorBottom: Int, height: Int, top: Int, bottom: Int, gap: Int): Int = when {
-    anchorTop - gap - height >= top -> anchorTop - gap - height
-    anchorBottom + gap + height <= bottom -> anchorBottom + gap
-    else -> (anchorTop - gap - height).coerceIn(top, maxOf(top, bottom - height))
-}
 
 internal class MoreState(
     val speakerName: String,
@@ -134,7 +118,7 @@ internal class MoreState(
 
 @Composable
 internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreState, onAction: (MoreAction) -> Unit) {
-    if (menu.open) BackHandler { menu.open = false }
+    if (menu.open) BackHandler { menu.close() }
     var opened by remember { mutableStateOf(false) }
     LaunchedEffect(menu.open) {
         if (opened && !menu.open) menu.focus.tryRequestFocus()
@@ -149,27 +133,25 @@ internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreS
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind { drawRect(background, alpha = dim) }
-                .pointerInput(menu) { detectTapGestures { menu.open = false } }
-                .draggable(rememberDraggableState { }, Orientation.Vertical, onDragStopped = { menu.open = false }),
+                .pointerInput(menu) { detectTapGestures { menu.close() } }
+                .draggable(rememberDraggableState { }, Orientation.Vertical, onDragStopped = { menu.close() }),
         )
-        Placed(menu) { atStart ->
-            listed.forEachIndexed { index, action ->
-                val risen = Modifier.risen(transition, listed.size - 1 - index)
-                if (index == 0) InitialFocusEffect { menu.firstFocus.tryRequestFocus() }
-                val modifier = risen.then(if (index == 0) Modifier.focusRequester(menu.firstFocus) else Modifier)
-                if (action == MoreAction.ADD_TO_PLAYLIST && state.playingItem != null) {
-                    MenuAnchor(addToPlaylist(state.playingItem, state.playlists) { menu.open = false }, staysVisible = true) { open -> MoreRow(faceOf(action, state), atStart, open, modifier) }
-                } else {
-                    MoreRow(
-                        face = faceOf(action, state),
-                        atStart = atStart,
-                        onClick = {
-                            if (!action.keepsMenu) menu.open = false
-                            onAction(action)
-                        },
-                        modifier = modifier,
-                    )
-                }
+        Placed(menu, listed) { index, action, atStart ->
+            val risen = Modifier.risen(transition, listed.size - 1 - index)
+            if (index == 0) InitialFocusEffect { menu.firstFocus.tryRequestFocus() }
+            val modifier = risen.then(if (index == 0) Modifier.focusRequester(menu.firstFocus) else Modifier)
+            if (action == MoreAction.ADD_TO_PLAYLIST && state.playingItem != null) {
+                MenuAnchor(addToPlaylist(state.playingItem, state.playlists) { menu.close() }, staysVisible = true) { open -> MoreRow(faceOf(action, state), atStart, open, modifier) }
+            } else {
+                MoreRow(
+                    face = faceOf(action, state),
+                    atStart = atStart,
+                    onClick = {
+                        if (!action.keepsMenu) menu.close()
+                        onAction(action)
+                    },
+                    modifier = modifier,
+                )
             }
         }
     }
@@ -203,49 +185,37 @@ private fun Modifier.risen(transition: Transition<EnterExitState>, order: Int): 
 }
 
 @Composable
-private fun Placed(menu: MoreMenu, rows: @Composable (atStart: Boolean) -> Unit) {
-    val layout = LocalWindowLayout.current
-    val edges = layout.edges
-    /* Not the layout's own, which counts the lyrics' card as the system's. */
-    val bars = WindowInsets.systemBars
-    val leftToRight = LocalLayoutDirection.current == LayoutDirection.Ltr
-    Layout(
-        content = {
-            val density = LocalDensity.current
-            val atLeft = menu.anchor.center.x < with(density) { layout.width.toPx() } / 2
-            val atStart = atLeft == leftToRight
-            Column(
-                modifier = Modifier
-                    .focusProperties { onExit = { if (menu.open) cancelFocusChange() } }
-                    .focusGroup()
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = if (atStart) Alignment.Start else Alignment.End,
-            ) { rows(atStart) }
+private fun Placed(menu: MoreMenu, actions: List<MoreAction>, row: @Composable (index: Int, action: MoreAction, atStart: Boolean) -> Unit) {
+    val bar = with(LocalDensity.current) { WindowInsets.systemBars.getBottom(this).toDp() }
+    val place = morePlace(LocalWindowLayout.current, bar, menu.anchor, actions.size)
+    val atStart = place.atLeft == (LocalLayoutDirection.current == LayoutDirection.Ltr)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .align(AbsoluteAlignment.TopLeft)
+                .absoluteOffset(place.list.left, place.list.top)
+                .size(place.list.width, place.list.height)
+                .focusProperties { onExit = { if (menu.open) cancelFocusChange() } }
+                .focusGroup()
+                .then(if (place.list.height < TouchTarget * place.rows) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+        ) {
+            actions.withIndex().chunked(place.rows).forEach { column ->
+                Column(modifier = Modifier.width(place.cell), horizontalAlignment = if (atStart) Alignment.Start else Alignment.End) {
+                    column.forEach { (index, action) -> row(index, action, atStart) }
+                }
+            }
+        }
+        /* Leaving, it gives way at once to the player's own where that has moved. */
+        if (menu.open || menu.closesInPlace) {
             TouchButton(
                 icon = Icons.Rounded.ExpandLess,
                 label = stringResource(R.string.panel_close),
-                onClick = { menu.open = false },
-                size = with(density) { DpSize(menu.anchor.width.toDp(), menu.anchor.height.toDp()) },
+                onClick = menu::close,
+                size = DpSize(place.close.width, place.close.height),
                 iconSize = circleIconSize,
-                modifier = Modifier.focusProperties { canFocus = false },
+                modifier = Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(place.close.left, place.close.top).focusProperties { canFocus = false },
                 iconModifier = Modifier.rotate(180f),
             )
-        },
-        modifier = Modifier.fillMaxSize(),
-    ) { (column, close), constraints ->
-        val top = layout.insets.top.roundToPx()
-        val bottom = constraints.maxHeight - bars.getBottom(this)
-        val side = maxOf(edges.start, edges.end).roundToPx()
-        val placed = column.measure(Constraints(maxWidth = constraints.maxWidth - side * 2, maxHeight = bottom - top))
-        val chevron = close.measure(Constraints())
-        val anchor = menu.anchor
-        val y = moreMenuTop(anchor.top.roundToInt(), anchor.bottom.roundToInt(), placed.height, top, bottom, menuGap.roundToPx())
-        val covers = y < anchor.bottom && y + placed.height > anchor.top
-        val toCircle = (circleRoom + circleSize / 2).roundToPx()
-        val x = if (anchor.center.x < constraints.maxWidth / 2f) anchor.center.x.roundToInt() - toCircle else anchor.center.x.roundToInt() + toCircle - placed.width
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            placed.place(x.coerceIn(0, constraints.maxWidth - placed.width), y)
-            if (!covers) chevron.place(anchor.left.roundToInt(), anchor.top.roundToInt())
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
@@ -42,6 +43,17 @@ class PlayerSheetTest {
         sheet.letGo(2f, fast, motion = false) { left++ }
         assertTrue(sheet.gone)
         assertTrue(left == 1)
+    }
+
+    @Test fun itsEdgeComesWithTheFirstPullAndIsNotThereWhenItFillsTheWindow() {
+        assertEquals(0f, sheetEdge(0f))
+        assertTrue(sheetEdge(0.02f) > 0f)
+        listOf(0.08f, 0.5f, 1f).forEach { assertEquals(1f, sheetEdge(it)) }
+    }
+
+    @Test fun thePageUnderItIsAsItWasOnceTheSheetIsGone() {
+        assertEquals(0f, pageDim(1f))
+        assertTrue(pageDim(0.1f) > pageDim(0.5f))
     }
 
     @Test fun aShortPullSpringsBack() = runTest {

@@ -71,7 +71,7 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | the compact player | opens now playing; its play button plays and pauses |
 | the lyrics' card | opens the lyrics; pulled up, it follows the finger |
 | the open lyrics | a line of synced lyrics goes to that line in the song; touching the lines also shows the control for their timing under them for 5 seconds. Pulled down, or with a press on the handle, they close |
-| now playing | its few controls always stay. Held where there is no control, it offers its looks. It is a sheet over the page it was opened from: pulled down, it shows that page and closes |
+| now playing | its few controls always stay. Held where there is no control, it offers its looks. It is a sheet over the page it was opened from: pulled down, it shows that page, darker, behind its rounded edge, and closes |
 | a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
 | Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds |
 

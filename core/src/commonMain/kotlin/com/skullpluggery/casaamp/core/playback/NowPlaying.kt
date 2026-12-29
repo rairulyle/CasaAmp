@@ -66,6 +66,10 @@ data class NowPlaying(
     /* A live station never ends and has no order: skipping needs something else in the queue. */
     val canSkip: Boolean get() = hasQueue && !(isRadio && queueItemCount <= 1)
     val canReorder: Boolean get() = hasQueue && !ordersItself && !isRadio && !isSpoken
+    val canHaveLyrics: Boolean get() = !isRadio && !isSpoken
+
+    /* An audiobook or a podcast episode moves by `skipSeconds` as well. */
+    val skipsSeconds: Boolean get() = isSpoken && canSeek
 
     /* Where the chapter's name leads: the page that lists it with the others. */
     val chapterPage: MediaItem? get() = playingItem?.takeIf { it.mediaType == MediaType.AUDIOBOOK }?.ownPage

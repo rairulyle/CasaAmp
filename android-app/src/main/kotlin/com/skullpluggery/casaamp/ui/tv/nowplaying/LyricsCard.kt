@@ -38,6 +38,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -193,36 +194,39 @@ private fun CardLine(stage: LyricsStage, lyrics: Lyrics, shiftMs: Int, position:
     val now = rememberPosition(position)
     val brief by remember(lyrics, shiftMs, now) { derivedStateOf { lyricsBriefAt(lyrics, (now.value * 1_000).toLong(), shiftMs) } }
     val motion = LocalEffects.current.motion
-    AnimatedContent(
-        targetState = lyrics to brief,
-        transitionSpec = {
-            val roll = if (motion) {
-                (slideInVertically(rollSpring) { it } + fadeIn(rollFade)) togetherWith (slideOutVertically(rollSpring) { -it } + fadeOut(rollFade))
-            } else {
-                EnterTransition.None togetherWith ExitTransition.None
-            }
-            roll using SizeTransform(clip = false)
-        },
-        contentAlignment = Alignment.CenterStart,
-        label = "cardLine",
-        modifier = modifier
-            .lyricsPart(stage) { stage.cardLine = it.centerLeft }
-            .graphicsLayer { flyToPage(stage, pivot = Offset(0f, size.height / 2), cardToPage = CARD_TO_PAGE) }
-            .clipToBounds(),
-    ) { (from, shown) ->
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-            when (shown) {
-                LyricsBrief.Loading -> BreakDots(dot = cardDot) { 0f }
-                LyricsBrief.Unsynced -> Text(
-                    text = stringResource(R.string.lyrics_unsynced),
-                    style = cardLineStyle,
-                    color = CasaTheme.colors.text.copy(alpha = QUIET_ALPHA),
-                    maxLines = 1,
-                )
-                is LyricsBrief.Break -> BreakDots(dot = cardDot) { breakPassed(shown, now.value) }
-                is LyricsBrief.Line -> (from as? Lyrics.Synced)?.lines?.getOrNull(shown.index)?.let { line ->
-                    val ends = from.lines.getOrNull(shown.index + 1)?.timeMs ?: (line.timeMs + LAST_LINE_MS)
-                    SlidingLine(line.text) { ((now.value * 1_000 - shiftMs - line.timeMs) / (ends - line.timeMs).coerceAtLeast(1)).toFloat() }
+    /* Lines roll within a song. One of the last song would still roll out under the next one's title. */
+    key(lyrics) {
+        AnimatedContent(
+            targetState = lyrics to brief,
+            transitionSpec = {
+                val roll = if (motion) {
+                    (slideInVertically(rollSpring) { it } + fadeIn(rollFade)) togetherWith (slideOutVertically(rollSpring) { -it } + fadeOut(rollFade))
+                } else {
+                    EnterTransition.None togetherWith ExitTransition.None
+                }
+                roll using SizeTransform(clip = false)
+            },
+            contentAlignment = Alignment.CenterStart,
+            label = "cardLine",
+            modifier = modifier
+                .lyricsPart(stage) { stage.cardLine = it.centerLeft }
+                .graphicsLayer { flyToPage(stage, pivot = Offset(0f, size.height / 2), cardToPage = CARD_TO_PAGE) }
+                .clipToBounds(),
+        ) { (from, shown) ->
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                when (shown) {
+                    LyricsBrief.Loading -> BreakDots(dot = cardDot) { 0f }
+                    LyricsBrief.Unsynced -> Text(
+                        text = stringResource(R.string.lyrics_unsynced),
+                        style = cardLineStyle,
+                        color = CasaTheme.colors.text.copy(alpha = QUIET_ALPHA),
+                        maxLines = 1,
+                    )
+                    is LyricsBrief.Break -> BreakDots(dot = cardDot) { breakPassed(shown, now.value) }
+                    is LyricsBrief.Line -> (from as? Lyrics.Synced)?.lines?.getOrNull(shown.index)?.let { line ->
+                        val ends = from.lines.getOrNull(shown.index + 1)?.timeMs ?: (line.timeMs + LAST_LINE_MS)
+                        SlidingLine(line.text) { ((now.value * 1_000 - shiftMs - line.timeMs) / (ends - line.timeMs).coerceAtLeast(1)).toFloat() }
+                    }
                 }
             }
         }

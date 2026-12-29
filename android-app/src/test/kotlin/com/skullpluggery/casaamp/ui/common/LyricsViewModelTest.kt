@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -71,14 +72,14 @@ class LyricsViewModelTest {
         runCurrent()
     }
 
-    private fun LyricsViewModel.shown() = lyrics.value.of(nowPlaying.value)
+    private fun LyricsViewModel.shown() = lyrics.value.of(nowPlaying.value).lyrics
 
     @Test
     fun loadsLyricsForTheCurrentTrack() = runTest(dispatcher) {
         val viewModel = viewModel()
         play("a")
         assertEquals(syncedFor("a"), viewModel.shown())
-        assertTrue(viewModel.hasLyrics.value)
+        assertTrue(viewModel.lyrics.value.present)
     }
 
     @Test
@@ -101,6 +102,32 @@ class LyricsViewModelTest {
         assertEquals(syncedFor("b"), viewModel.shown())
     }
 
+    /* The screen can come to the next track a little later than the lyrics do. */
+    @Test
+    fun theLyricsOfTheTrackStillOnScreenStayUntilItGoes() = runTest(dispatcher) {
+        val viewModel = viewModel(answerAtOnce = false)
+        play("a")
+        pending.getValue("a").complete(syncedFor("a"))
+        runCurrent()
+        play("b")
+        assertEquals(syncedFor("a") to true, viewModel.lyrics.value.of(track("a")).run { lyrics to present })
+        pending.getValue("b").complete(Lyrics.None)
+        runCurrent()
+        assertEquals(syncedFor("a") to true, viewModel.lyrics.value.of(track("a")).run { lyrics to present })
+        assertEquals(Lyrics.None to false, viewModel.lyrics.value.of(track("b")).run { lyrics to present })
+        showLyrics.value = false
+        runCurrent()
+        assertEquals(Lyrics.None, viewModel.lyrics.value.of(track("a")).lyrics)
+    }
+
+    /* On a device the flows run while the model is still being made. */
+    @Test
+    fun aTrackThatAlreadyPlaysIsAskedForWhileTheModelIsMade() = runTest(dispatcher) {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        nowPlaying.value = track("a")
+        assertEquals(syncedFor("a"), viewModel().shown())
+    }
+
     @Test
     fun slowLyricsOfPreviousTrackNeverShow() = runTest(dispatcher) {
         val viewModel = viewModel(answerAtOnce = false)
@@ -119,7 +146,7 @@ class LyricsViewModelTest {
         play("a")
         play(null)
         assertEquals(Lyrics.None, viewModel.shown())
-        assertFalse(viewModel.hasLyrics.value)
+        assertFalse(viewModel.lyrics.value.present)
         nowPlaying.value = previewNowPlaying.copy(trackRef = null)
         runCurrent()
         assertEquals(Lyrics.None, viewModel.shown())
@@ -139,14 +166,14 @@ class LyricsViewModelTest {
     fun keepsThePreviousAnswerForTheArrangementWhileLoading() = runTest(dispatcher) {
         val viewModel = viewModel(answerAtOnce = false)
         play("a")
-        assertFalse(viewModel.hasLyrics.value)
+        assertFalse(viewModel.lyrics.value.present)
         pending.getValue("a").complete(syncedFor("a"))
         runCurrent()
         play("b")
-        assertTrue(viewModel.hasLyrics.value)
+        assertTrue(viewModel.lyrics.value.present)
         pending.getValue("b").complete(Lyrics.None)
         runCurrent()
-        assertFalse(viewModel.hasLyrics.value)
+        assertFalse(viewModel.lyrics.value.present)
     }
 
     @Test
@@ -156,7 +183,7 @@ class LyricsViewModelTest {
         play("a")
         assertEquals(emptyList(), calls)
         assertEquals(Lyrics.None, viewModel.shown())
-        assertFalse(viewModel.hasLyrics.value)
+        assertFalse(viewModel.lyrics.value.present)
     }
 
     @Test
@@ -178,7 +205,7 @@ class LyricsViewModelTest {
         runCurrent()
         assertEquals(listOf("a"), cancelled)
         assertEquals(Lyrics.None, viewModel.shown())
-        assertFalse(viewModel.hasLyrics.value)
+        assertFalse(viewModel.lyrics.value.present)
     }
 
     @Test
@@ -194,7 +221,7 @@ class LyricsViewModelTest {
         pending.getValue("a").complete(syncedFor("a"))
         runCurrent()
         assertEquals(syncedFor("a"), viewModel.shown())
-        assertTrue(viewModel.hasLyrics.value)
+        assertTrue(viewModel.lyrics.value.present)
     }
 
     @Test

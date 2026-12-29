@@ -34,7 +34,7 @@ A change of look keeps the screen, the back stack, open panels and the loaded ar
 
 1. Add an entry to its enum in `Looks.kt`.
 2. The compiler then points at each `when` to complete: its words in `LookSetting.kt` (`words`, with a line saying how it differs, for the picker) and, for now playing, what `NowPlayingArt` draws. The arrangement around it is in `NowPlayingScreen`. Home's or Library's second look is where their screens start to take the look as a parameter, and a color source is mapped to its colors in `themeColors` (`CasaTheme.kt`).
-3. The row in Settings needs nothing: with one choice it only shows its name, and with two or more it opens a list.
+3. The row in Settings needs nothing: with one choice it only shows its name, and with two or more it opens a list. By touch, holding now playing offers its looks as cards (`LookPicker`); it lists the enum, draws each card with the real screen and writes the same preference, so it needs nothing either.
 
 ## What a theme is
 

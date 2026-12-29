@@ -1031,7 +1031,8 @@ private fun NowPlayingRoute(
     val silence = if (silentHere) PlaybackMessage(R.string.speaker_silent_here, MessageTone.Info) else null
     val sleepTimer by playback.sleepTimer.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
-    val lyrics by lyricsModel.lyrics.collectAsStateWithLifecycle()
+    val trackLyrics by lyricsModel.lyrics.collectAsStateWithLifecycle()
+    val lyrics = trackLyrics.of(nowPlaying)
     val hasLyrics by lyricsModel.hasLyrics.collectAsStateWithLifecycle()
     val showLyrics by preferences.showLyrics.collectAsStateWithLifecycle()
     val actions = remember(playback) {

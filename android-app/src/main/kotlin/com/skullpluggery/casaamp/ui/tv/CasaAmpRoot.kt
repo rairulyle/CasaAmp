@@ -356,7 +356,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val touch = byTouch()
     LaunchedEffect(top, layout) {
         onTop(top)
-        heroes.focused.setHeroOnTop(showsHero(page, layout))
+        heroes.focused.setHeroOnTop(showsHero(page, layout), settled = touch)
     }
     LaunchedEffect(top, touch) { frame.dropBarFocus(touch) }
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()

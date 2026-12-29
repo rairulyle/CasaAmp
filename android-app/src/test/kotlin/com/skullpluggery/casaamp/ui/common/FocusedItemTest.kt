@@ -510,6 +510,15 @@ class FocusedItemTest {
         assertEquals("now@80", hero.colours.value)
     }
 
+    @Test fun byTouchThePlayingTrackIsTheHeroAtOnceOnComingBack() = runTest {
+        val hero = holder()
+        hero.setHeroOnTop(false)
+        hero.playing(playingHero)
+        hero.setHeroOnTop(true, settled = true)
+        runCurrent()
+        assertEquals(playingHero, hero.target.value)
+    }
+
     @Test fun aTrackChangeWhileAwayDropsTheOldTracksHeroEvenIfTheNewImageFails() = runTest {
         val hero = holder()
         hero.playing(playingHero)

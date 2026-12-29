@@ -1,0 +1,27 @@
+package com.skullpluggery.casaamp.core.playback
+
+import com.skullpluggery.casaamp.core.model.MediaItem
+
+/* What stands at the top of Home on a device used by touch. */
+sealed interface HomeHero {
+    data class Track(val title: String, val byline: String, val isPlaying: Boolean) : HomeHero
+
+    /* `shelf` is the name of the shelf the item is the first of, which says why it stands there. */
+    data class Suggestion(val shelf: String, val item: MediaItem) : HomeHero
+
+    /* Something will stand there once the first shelf has its items. */
+    data object Awaited : HomeHero
+}
+
+/* `items` is null while they load. */
+data class HeroShelf(val name: String, val items: List<MediaItem>?)
+
+/* `shelves` is null while it is not known which there are. No hero where there is nothing to show. */
+fun homeHeroOf(nowPlaying: NowPlaying?, shelves: List<HeroShelf>?): HomeHero? {
+    if (nowPlaying != null && nowPlaying.hasTrack) {
+        return HomeHero.Track(nowPlaying.title, nowPlaying.artist.ifEmpty { nowPlaying.subtitle }, nowPlaying.isPlaying)
+    }
+    if (shelves == null) return HomeHero.Awaited
+    val first = shelves.firstOrNull { it.items?.isEmpty() != true } ?: return null
+    return first.items?.let { HomeHero.Suggestion(first.name, it.first()) } ?: HomeHero.Awaited
+}

@@ -20,9 +20,9 @@ class HomeHeroArtTest {
     }
 
     /* What lies behind the text at `y` over white artwork, on a page that has not been scrolled. */
-    private fun behind(y: Float, textTop: Float, backdrop: Color, barHasBacking: Boolean = false): Color {
+    private fun behind(y: Float, textTop: Float, backdrop: Color, barHasBacking: Boolean = false, x: Float = 0f, textEnd: Float? = null): Color {
         val picture = mix(Color.White, Color.Black, HOME_HERO_DIM)
-        val shaded = Color.Black.copy(alpha = textShadeAt(y, textTop)).compositeOver(Color.Black.copy(alpha = topShadeAt(y, barHasBacking)).compositeOver(picture))
+        val shaded = Color.Black.copy(alpha = if (textEnd == null) textShadeAt(y, textTop) else besideShadeDown(y, textTop) * besideShadeAcross(x, textEnd)).compositeOver(Color.Black.copy(alpha = topShadeAt(y, barHasBacking)).compositeOver(picture))
         return backdrop.copy(alpha = backdropAt(y, textTop)).compositeOver(shaded)
     }
 
@@ -35,6 +35,30 @@ class HomeHeroArtTest {
                     }
                 }
             }
+        }
+    }
+
+    private val textsBeside = listOf(0.4f, 0.55f, 0.7f).flatMap { top -> listOf(0.2f, 0.35f, 0.56f).map { top to it } }
+
+    @Test fun theTextReadsOverWhiteArtworkUpToItsEndWhereArtworkIsLeftBesideIt() {
+        palettes.forEach { (name, colors) ->
+            textsBeside.forEach { (textTop, textEnd) ->
+                heights.filter { it >= textTop }.forEach { y ->
+                    listOf(colors.tonalTop, colors.background).forEach { backdrop ->
+                        val ground = behind(y, textTop, backdrop, barHasBacking = true, x = textEnd, textEnd = textEnd)
+                        assertTrue(contrast(colors.textSecondary, ground) >= 4.5f, "$name: text at $y of a block from $textTop to $textEnd")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun theShadeBesideTheTextHasNoEdgeAndLeavesTheArtworkBright() {
+        textsBeside.forEach { (textTop, textEnd) ->
+            val across = heights.map { TEXT_SHADE * besideShadeAcross(it, textEnd) }
+            val down = heights.map { besideShadeDown(it, textTop) }
+            listOf(across, down).forEach { shade -> assertTrue(shade.zipWithNext { a, b -> abs(b - a) }.max() < 0.021f, "beside $textEnd, over $textTop") }
+            assertTrue(across.last() < 0.01f, "the picture is itself at the far edge beside $textEnd: ${across.last()}")
         }
     }
 

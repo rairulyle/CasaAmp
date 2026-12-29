@@ -72,7 +72,13 @@ private val topShade = listOf(0f to 0.86f, 0.22f to 0.59f, 0.463f to 0f)
 
 /* Where the bar's items stand on their own backing only the system's bar is shaded. */
 private val topShadeBacked = listOf(0f to 0.7f, 0.12f to 0.6f, 0.34f to 0f)
-private const val TEXT_SHADE_BESIDE = 0.3f
+
+/* Beside the text the shade has to end, and over plain artwork whatever ends soon reads as a shape. So it is no more than
+   light that falls in from the right: it goes over all the width that the text leaves, and above the text it only weakens,
+   to this part of itself at the hero's top. */
+private const val TEXT_SHADE_AT_TOP = 0.25f
+private const val TEXT_SHADE_BESIDE_LEAST = 0.4f
+private const val SHADE_STOPS = 24
 private const val BACKDROP_FROM_BACKED = 0.55f
 private val softness = listOf(0f to 1f, 0.16f to 0.85f, 0.46f to 0f, 0.5f to 0f, 0.775f to 0.85f, 1f to 1f)
 
@@ -95,6 +101,13 @@ internal fun topShadeAt(y: Float, barHasBacking: Boolean = false): Float = betwe
 
 internal fun textShadeAt(y: Float, textTop: Float): Float =
     TEXT_SHADE * eased(((y - textTop + TEXT_SHADE_RISE) / TEXT_SHADE_RISE).coerceIn(0f, 1f))
+
+/* The shade of a text with artwork beside it is the product of these two; `x` and `textEnd` are parts of the width. */
+internal fun besideShadeDown(y: Float, textTop: Float): Float =
+    TEXT_SHADE * (TEXT_SHADE_AT_TOP + (1 - TEXT_SHADE_AT_TOP) * smooth((y / textTop).coerceIn(0f, 1f)))
+
+internal fun besideShadeAcross(x: Float, textEnd: Float): Float =
+    1 - smooth(((x - textEnd) / maxOf(1 - textEnd, TEXT_SHADE_BESIDE_LEAST)).coerceIn(0f, 1f))
 
 internal fun backdropAt(y: Float, textTop: Float): Float =
     eased(((y - textTop) / (BACKDROP_ALONE_FROM - textTop)).coerceIn(0f, 1f))
@@ -121,7 +134,8 @@ internal fun wipeEdge(progress: Float): ClosedFloatingPointRange<Float> {
    its bottom. `targetUrl` is loaded ahead and reported through `onLoaded` or `onFailed`; `shownUrl` is drawn, and wipes
    in over the one before. The hero is `height` tall, its text begins at `textTop`, and the page is scrolled by
    `scrolled`, all in pixels and read only when drawing. `textEnd` is where the text ends, as a part of the width, in a
-   window wide enough to leave some of it: its shade ends beside it, so the rest of the artwork stays bright. This element's own size is what the picture is baked for. */
+   window wide enough to leave some of it: its shade ends beside it, so the rest of the artwork stays bright. This element's
+   own size is what the picture is baked for. */
 @Composable
 fun HomeHeroArt(
     targetUrl: String?,
@@ -169,8 +183,11 @@ fun HomeHeroArt(
                 clipRect(top = area.top, bottom = area.bottom) {
                     drawWipe(wipe, area)
                     shade(if (barHasBacking) topShadeBacked else topShade, Rect(Offset.Zero, area.size), presence)
-                    val rising = easedStops(solid = text, gone = text - TEXT_SHADE_RISE).reversed().map { (at, alpha) -> at to alpha * TEXT_SHADE }
-                    if (textEnd == null) shade(rising, area, presence) else shadeBeside(rising, area, presence, textEnd())
+                    if (textEnd == null) {
+                        shade(easedStops(solid = text, gone = text - TEXT_SHADE_RISE).reversed().map { (at, alpha) -> at to alpha * TEXT_SHADE }, area, presence)
+                    } else {
+                        shadeBeside(area, presence, text, textEnd())
+                    }
                 }
                 val cover = easedStops(solid = BACKDROP_ALONE_FROM, gone = if (barHasBacking) maxOf(text, BACKDROP_FROM_BACKED) else text).reversed()
                 val mask = LinearGradientShader(area.topLeft, area.bottomLeft, cover.map { Color.Black.copy(alpha = it.second) }, cover.map { it.first })
@@ -185,11 +202,10 @@ private fun DrawScope.shade(stops: List<Pair<Float, Float>>, area: Rect, strengt
     size = area.size,
 )
 
-private fun DrawScope.shadeBeside(rising: List<Pair<Float, Float>>, area: Rect, strength: Float, textEnd: Float) {
-    val down = LinearGradientShader(area.topLeft, area.bottomLeft, rising.map { Color.Black.copy(alpha = it.second) }, rising.map { it.first })
-    val falling = easedStops(solid = textEnd, gone = textEnd + TEXT_SHADE_BESIDE)
-    val end = Offset(size.width * (textEnd + TEXT_SHADE_BESIDE), 0f)
-    val across = LinearGradientShader(Offset.Zero, end, falling.map { Color.Black.copy(alpha = it.second) }, falling.map { it.first / (textEnd + TEXT_SHADE_BESIDE) })
+private fun DrawScope.shadeBeside(area: Rect, strength: Float, textTop: Float, textEnd: Float) {
+    val at = List(SHADE_STOPS + 1) { it / SHADE_STOPS.toFloat() }
+    val down = LinearGradientShader(area.topLeft, area.bottomLeft, at.map { Color.Black.copy(alpha = besideShadeDown(it, textTop)) }, at)
+    val across = LinearGradientShader(area.topLeft, area.topRight, at.map { Color.Black.copy(alpha = besideShadeAcross(it, textEnd)) }, at)
     drawRect(ShaderBrush(ComposeShader(down, across, PorterDuff.Mode.DST_IN)), topLeft = area.topLeft, size = area.size, alpha = strength)
 }
 

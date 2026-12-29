@@ -96,6 +96,9 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
     /* After next or previous: when the item announced at once is really started. */
     var startsAt: Double? = null
 
+    /* While the speaker fills its buffer: when it is to be heard. */
+    var soundsAt: Double? = null
+
     /* When the next item began to sound, while the queue still names the last one. */
     var overAt: Double? = null
 
@@ -118,7 +121,7 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
 
     private val speed: Double get() = current?.speed ?: 1.0
 
-    fun position(at: Double) = if (state == State.PLAYING) elapsed + (at - lastUpdated) * speed else elapsed
+    fun position(at: Double) = if (state == State.PLAYING && soundsAt == null) elapsed + (at - lastUpdated) * speed else elapsed
 
     fun endsAt(duration: Int) = lastUpdated + (duration - elapsed) / speed
 
@@ -132,6 +135,7 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
     fun begin(index: Int, position: Double = items.getOrNull(index)?.begins ?: 0.0) {
         ended = false
         startsAt = null
+        soundsAt = null
         overAt = null
         currentIndex = index
         elapsed = position
@@ -143,6 +147,7 @@ class DevWorld(
     bigQueue: Boolean = false,
     bigLibrary: Boolean = false,
     private val is210: Boolean = true,
+    private val bufferSeconds: Double = 0.0,
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
     private val emit: (JsonObject) -> Unit = {},
 ) {
@@ -328,9 +333,25 @@ class DevWorld(
     private fun loadAndStart(queue: Queue, index: Int) {
         release(queue)
         queue.begin(index)
+        starting(queue) { queueItemsUpdated(queue) }
+    }
+
+    /* As the real server while it holds a play action: it tells of the item where it will start, with
+       `play_action_in_progress`, and once the speaker plays of the position the speaker reports. */
+    private fun starting(queue: Queue, tell: () -> Unit = { queueUpdated(queue) }) {
         queue.lastUpdated = now()
         queue.state = State.PLAYING
-        queueItemsUpdated(queue)
+        queue.soundsAt = queue.lastUpdated + bufferSeconds
+        tell()
+        if (bufferSeconds == 0.0) sounds(queue, queue.lastUpdated) else playersOf(queue).forEach(::playerUpdated)
+    }
+
+    private fun sounds(queue: Queue, at: Double) {
+        queue.lastUpdated = queue.soundsAt!!
+        queue.soundsAt = null
+        queue.elapsed = queue.position(at)
+        queue.lastUpdated = at
+        queueUpdated(queue)
         queueTimeUpdated(queue)
         playersOf(queue).forEach(::playerUpdated)
     }
@@ -371,6 +392,7 @@ class DevWorld(
     fun tick(naming: Double = 0.0) = synchronized(lock) {
         val at = now()
         queues.values.filter { queue -> queue.startsAt?.let { it <= at } == true }.forEach { startAt(it, it.currentIndex!!) }
+        queues.values.filter { queue -> queue.soundsAt?.let { it <= at } == true }.forEach { sounds(it, at) }
         speakers.values.filter { it.sleeps }.forEach { player ->
             val queue = queues.getValue(player.playerId)
             val ended = queue.state == State.PLAYING && queue.position(at) >= (queue.current?.media?.duration ?: Int.MAX_VALUE)
@@ -418,6 +440,8 @@ class DevWorld(
             changed = true
         }
         if (changed) {
+            queue.elapsed = queue.position(at)
+            queue.lastUpdated = at
             fillAutoplay(queue)
             queueUpdated(queue)
             queueTimeUpdated(queue)
@@ -458,6 +482,7 @@ class DevWorld(
         if (queue.state == State.IDLE) return
         settled(queue)
         queue.startsAt = null
+        queue.soundsAt = null
         queue.state = State.IDLE
         queueUpdated(queue)
         playersOf(queue).forEach(::playerUpdated)
@@ -881,11 +906,7 @@ class DevWorld(
             queue.currentIndex == null || queue.ended -> startAt(queue, 0)
             else -> {
                 release(queue)
-                queue.state = State.PLAYING
-                queue.lastUpdated = now()
-                queueUpdated(queue)
-                queueTimeUpdated(queue)
-                playersOf(queue).forEach(::playerUpdated)
+                starting(queue)
             }
         }
     }
@@ -893,6 +914,7 @@ class DevWorld(
     private fun pause(queue: Queue) {
         settled(queue)
         queue.startsAt = null
+        queue.soundsAt = null
         queue.state = State.PAUSED
         queue.pausedAt = queue.lastUpdated
         queueUpdated(queue)
@@ -915,12 +937,8 @@ class DevWorld(
         release(queue)
         left(queue)
         if (position == null) queue.begin(index) else queue.begin(index, position)
-        queue.lastUpdated = now()
-        queue.state = State.PLAYING
         fillAutoplay(queue)
-        queueUpdated(queue)
-        queueTimeUpdated(queue)
-        playersOf(queue).forEach(::playerUpdated)
+        starting(queue)
     }
 
     /* Like the real server, a queue seek restarts the current item at the position, so it resumes a paused queue. */
@@ -929,11 +947,7 @@ class DevWorld(
         if (position > duration) throw DevError(12, "Position $position exceeds the item duration $duration")
         queue.startsAt = null
         queue.elapsed = position.coerceAtLeast(0).toDouble()
-        queue.lastUpdated = now()
-        queue.state = State.PLAYING
-        queueUpdated(queue)
-        queueTimeUpdated(queue)
-        playersOf(queue).forEach(::playerUpdated)
+        starting(queue)
     }
 
     private fun clear(queue: Queue) {
@@ -941,6 +955,7 @@ class DevWorld(
         queue.items.clear()
         queue.sources.clear()
         queue.startsAt = null
+        queue.soundsAt = null
         queue.currentIndex = null
         queue.ended = false
         queue.state = State.IDLE

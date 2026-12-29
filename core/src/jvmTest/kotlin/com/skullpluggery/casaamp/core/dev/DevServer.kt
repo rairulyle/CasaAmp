@@ -84,6 +84,7 @@ class DevServer(
     tokenEpoch: String = "",
     private val serverId: String = DEV_SERVER_ID,
     private val serverVersion: String = DEV_SERVER_VERSION,
+    bufferSeconds: Double = 0.0,
     private val beforePlayback: (suspend (String) -> Unit)? = null,
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
     private val wait: suspend (Long) -> Unit = { delay(it) },
@@ -103,7 +104,7 @@ class DevServer(
        the reply to the command that changed it. */
     private val changedPlayers = ThreadLocal<MutableSet<String>?>()
 
-    val world = DevWorld(bigQueue, bigLibrary, is210 = is210, now = now) { event ->
+    val world = DevWorld(bigQueue, bigLibrary, is210 = is210, bufferSeconds = bufferSeconds, now = now) { event ->
         val changed = changedPlayers.get()?.takeIf { event.optionalText("event") == "player_updated" }
         changed?.add(event.text("object_id"))
             ?: heldEvents.get()?.add(event) ?: broadcast(event)
@@ -700,6 +701,7 @@ fun main() {
         tokenEpoch = System.getenv("CASAAMP_DEV_TOKEN_EPOCH").orEmpty(),
         serverId = System.getenv("CASAAMP_DEV_SERVER_ID") ?: DEV_SERVER_ID,
         serverVersion = System.getenv("CASAAMP_DEV_SERVER_VERSION") ?: DEV_SERVER_VERSION,
+        bufferSeconds = (System.getenv("CASAAMP_DEV_BUFFER_MS")?.toLongOrNull() ?: 0) / 1_000.0,
     )
     server.start()
     Runtime.getRuntime().addShutdownHook(Thread(server::stop))

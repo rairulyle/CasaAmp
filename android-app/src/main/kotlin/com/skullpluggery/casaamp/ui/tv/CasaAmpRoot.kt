@@ -1069,6 +1069,7 @@ private fun NowPlayingRoute(
         hintDue = hintDue,
         onHinted = preferences::lookHintGiven,
         onChoose = preferences::setNowPlayingLook,
+        onLeave = onBack,
     ) { shown ->
         val facts = PlayerFacts(nowPlaying, position, shownMessage(message ?: silence, reconnecting, panelOpen)).on(shown)
         WithLyrics(shown.look, facts.state, lyricsShown, facts.position, actions) { lyricsOpen ->

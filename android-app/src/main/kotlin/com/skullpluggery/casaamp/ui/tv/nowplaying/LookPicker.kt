@@ -119,6 +119,7 @@ fun LookPicker(
     hintDue: Boolean,
     onHinted: () -> Unit,
     onChoose: (NowPlayingLook) -> Unit,
+    onLeave: () -> Unit,
     player: @Composable (PlayerShown) -> Unit,
 ) {
     val layout = LocalWindowLayout.current
@@ -131,6 +132,10 @@ fun LookPicker(
     val live = lookCards.indexOfFirst { it.look == look }
     val liveNow by rememberUpdatedState(live)
     val hinted by rememberUpdatedState(onHinted)
+    val leave by rememberUpdatedState(onLeave)
+    val layers = remember(picker) { PlayerLayers { leave() } }
+    layers.Holds(PlayerLayer.Picker, isOpen = { picker.isOpen }, close = { picker.close(liveNow) })
+    BackHandler { layers.close() }
     val offered = picksByHold(layout.television, hasTrack, panelOpen)
     LaunchedEffect(offered) { if (!offered) picker.close(liveNow) }
     val onHold = remember(picker) {
@@ -146,7 +151,9 @@ fun LookPicker(
             Box(modifier = Modifier.fillMaxSize().drawBehind { drawRect(colors.scrim.copy(alpha = 1f), alpha = DIMMED_AROUND_CARDS * picker.shrink.value.coerceIn(0f, 1f)) })
         }
         Box(modifier = if (picker.engaged) Modifier.fillMaxSize().clearAndSetSemantics { }.card(picker, live, layout) { 1f } else Modifier.fillMaxSize()) {
-            player(PlayerShown(look, still = false, picking = picker.isOpen, onHold = onHold.takeIf { offered }))
+            CompositionLocalProvider(LocalPlayerLayers provides layers) {
+                player(PlayerShown(look, still = false, picking = picker.isOpen, onHold = onHold.takeIf { offered }))
+            }
         }
         if (picker.engaged) {
             CompositionLocalProvider(LocalEffects provides Effects(motion = false), LocalStillPlayer provides true) {
@@ -165,9 +172,7 @@ fun LookPicker(
                     }
                 }
             }
-            /* After the players, whose own handlers would else answer Back first. */
-            BackHandler(enabled = picker.isOpen) { picker.close(live) }
-            Choices(picker, live, layout, onChoose)
+            Choices(picker, layers, live, layout, onChoose)
         }
         if (offered && !picker.engaged) HoldHint(hintDue, layout, onHinted)
     }
@@ -175,7 +180,7 @@ fun LookPicker(
 
 /* What takes every touch while the picker is up, and the name of the look in the middle, which also chooses it. */
 @Composable
-private fun BoxScope.Choices(picker: LookPickerState, live: Int, layout: WindowLayout, onChoose: (NowPlayingLook) -> Unit) {
+private fun BoxScope.Choices(picker: LookPickerState, layers: PlayerLayers, live: Int, layout: WindowLayout, onChoose: (NowPlayingLook) -> Unit) {
     val density = LocalDensity.current
     val window = with(density) { Size(layout.width.toPx(), layout.height.toPx()) }
     val resting = remember(window, density) { density.places(shrink = 1f, window, layout) }
@@ -198,6 +203,7 @@ private fun BoxScope.Choices(picker: LookPickerState, live: Int, layout: WindowL
                 startDragImmediately = picker.gliding,
                 onDragStopped = { speed -> picker.letGo(-speed / resting.stride, last) },
             )
+            .pulledClosed(PlayerLayer.Picker, layers)
             .pointerInput(resting) { detectTapGestures { at -> onTap(resting.tapped(at, picker.page, lookCards.size)) } },
     )
     CasaPill(

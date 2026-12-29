@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.theme
 
+import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.hct.Hct
 import com.materialkolor.quantize.QuantizerCelebi
 import com.materialkolor.scheme.SchemeTonalSpot
@@ -156,7 +157,7 @@ class ArtworkPaletteTest {
     @Test
     fun rolesFollowTheDarkTonalScheme() {
         val seed = Hct.from(250.0, 48.0, 50.0).toInt()
-        val scheme = SchemeTonalSpot(Hct.fromInt(seed), isDark = true, contrastLevel = 0.0)
+        val scheme = SchemeTonalSpot(Hct.fromInt(seed), isDark = true, contrastLevel = 0.0, specVersion = ColorSpec.SpecVersion.SPEC_2021)
         val palette = artworkPalette(seed)
         assertEquals(
             ThemeColors(
@@ -200,14 +201,14 @@ class ArtworkPaletteTest {
     fun coversKeepTheirExactSeeds() {
         assertEquals(
             """
-            redAndBlack: 0xff7b0e12
+            redAndBlack: 0xff8b1a1a
             orangeNavyChequer: 0xffea6f1d
             mostlyBlueWithRedLogo: 0xff295bc7
             pastelPink: 0xfff4bbd3
             shadesOfRedAndGreen: 0xff6d0b0b
             greyWithOrangeAccent: 0xffff6d00
             blackWithABlueCast: 0xff060606
-            veryPalePastel: 0xffdcd2e4
+            veryPalePastel: 0xffdad0e3
             offWhite: 0xffe8e8e8
             """.trimIndent(),
             SeedFixtures.all().joinToString("\n") { (name, pixels) -> "$name: ${hex(seedOf(pixels))}" },

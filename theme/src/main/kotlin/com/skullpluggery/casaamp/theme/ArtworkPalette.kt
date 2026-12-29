@@ -1,8 +1,9 @@
 package com.skullpluggery.casaamp.theme
 
+import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.dynamiccolor.DynamicScheme
 import com.materialkolor.hct.Hct
 import com.materialkolor.quantize.QuantizerCelebi
-import com.materialkolor.scheme.DynamicScheme
 import com.materialkolor.scheme.SchemeMonochrome
 import com.materialkolor.scheme.SchemeTonalSpot
 import com.skullpluggery.casaamp.core.theme.ThemeColors
@@ -83,9 +84,9 @@ internal fun artworkPalette(seed: Int): ThemeColors {
     val source = Hct.fromInt(seed)
     val grey = source.chroma < NEUTRAL_CHROMA
     val scheme: DynamicScheme = if (grey) {
-        SchemeMonochrome(source, isDark = true, contrastLevel = 0.0)
+        SchemeMonochrome(source, isDark = true, contrastLevel = 0.0, specVersion = ColorSpec.SpecVersion.SPEC_2021)
     } else {
-        SchemeTonalSpot(source, isDark = true, contrastLevel = 0.0)
+        SchemeTonalSpot(source, isDark = true, contrastLevel = 0.0, specVersion = ColorSpec.SpecVersion.SPEC_2021)
     }
     val loudest = source.chroma * ACCENT_TO_SEED
     val inHue = { chroma: Double, tone: Double -> Hct.from(source.hue, chroma.coerceAtMost(loudest), tone).toInt() }

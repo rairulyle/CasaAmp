@@ -162,7 +162,7 @@ private fun CirclePick(
             shape = ClickableSurfaceDefaults.shape(CircleShape),
             colors = CasaFocus.colors(),
             border = CasaFocus.border(CircleShape, aroundPicture = true),
-            scale = CasaFocus.avatarScale,
+            scale = CasaFocus.pictureScale(CasaFocus.FOCUSED_SCALE_AVATAR),
             content = content,
         )
         Line(

@@ -129,7 +129,7 @@ fun MediaCard(
             shape = ClickableSurfaceDefaults.shape(shape),
             colors = CasaFocus.colors(container = Color.Transparent),
             border = CasaFocus.border(shape, aroundPicture = true),
-            scale = CasaFocus.scale,
+            scale = CasaFocus.pictureScale(),
         ) {
             Artwork(url = artUrl, modifier = Modifier.fillMaxSize(), shape = shape)
             if (item.playsOnClick) PlayGlyph(playing, modifier = Modifier.align(Alignment.BottomEnd).padding(CasaSpace.small))

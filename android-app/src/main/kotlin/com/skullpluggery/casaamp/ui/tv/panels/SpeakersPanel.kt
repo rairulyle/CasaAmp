@@ -166,8 +166,9 @@ class SpeakerActions(
 internal fun settingsShownFor(speakers: List<SpeakerRow>, offered: Boolean, open: OpenSpeakerSettings?): SpeakerRow? =
     speakers.firstOrNull { offered && it.player.playerId == open?.playerId }
 
-/* In a compact window, or a panel as narrow as one, the name needs the room that the level takes beside a button. */
-internal fun showsLevelInRow(layout: WindowLayout, button: Boolean): Boolean = !(button && (layout.compact || layout.panelWidth < levelBesideButtonFrom))
+/* Whether closed rows show their level: all of them or none. `buttons`: rows have a button to play and pause, whose room in
+   a narrow panel is the level's; one with nothing to play has no button and still goes without, as its neighbors do. */
+internal fun rowsShowLevel(layout: WindowLayout, buttons: Boolean): Boolean = !buttons || layout.panelWidth >= levelBesideButtonFrom
 
 @Composable
 fun SpeakersPanel(
@@ -644,7 +645,7 @@ private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, focused: Boo
                     Icon(imageVector = playPauseIcon(entry), contentDescription = stringResource(playPauseLabel(entry)), modifier = Modifier.size(touchIconSize))
                 }
             }
-            if (player.available && !expanded && showsLevelInRow(LocalWindowLayout.current, button = onPlayPause != null)) {
+            if (player.available && !expanded && rowsShowLevel(LocalWindowLayout.current, buttons = showsPointerControls())) {
                 CompactVolume(level = player.volumeLevel, muted = player.volumeMuted == true)
             }
             if (player.available) RowChevron(visible = focused)

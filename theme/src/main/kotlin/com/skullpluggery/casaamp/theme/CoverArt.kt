@@ -62,7 +62,6 @@ import coil3.transform.Transformation
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -413,11 +412,14 @@ internal fun fadeCover(image: Pixels, shape: FadeShape): Pixels {
    a whole column, which shows as stripes on a large screen. A whole number stays as it is: a noise just under 1 would
    round 255 up to 256, an alpha of nothing. */
 internal fun dithered(value: Float, x: Int, y: Int): Int {
+    val whole = value.toInt()
+    if (value == whole.toFloat()) return whole
     val noise = 52.9829189f * fraction(0.06711056f * x + 0.00583715f * y)
-    return min((value + fraction(noise)).toInt(), ceil(value).toInt())
+    return min((value + fraction(noise)).toInt(), whole + 1)
 }
 
-private fun fraction(value: Float) = value - floor(value)
+/* Of a positive value. Rounding down is far slower on every pixel of a cover. */
+private fun fraction(value: Float) = value - value.toInt()
 
 internal fun calmed(image: Pixels): Pixels {
     val mean = image.argb.sumOf { ((it shr 16 and 0xFF) + (it shr 8 and 0xFF) + (it and 0xFF)).toLong() } / (3f * 255 * image.argb.size)

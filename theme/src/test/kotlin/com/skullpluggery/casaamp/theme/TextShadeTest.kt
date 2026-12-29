@@ -47,11 +47,11 @@ class TextShadeTest {
     }
 
     @Test
-    fun noArtworkHasNoShade() = assertEquals(0f, textShadeOf(ArtworkStatus.None, colors.textSecondary, colors.shade))
+    fun noArtworkHasNoShade() = assertEquals(0f, textShadeFor(brightestUnderText(ArtworkStatus.None, centred = false)))
 
     @Test
     fun aTrackWhoseArtworkIsNotReadYetIsShadedAsIfItWereWhite() {
-        assertEquals(textShadeFor(1f), textShadeOf(ArtworkStatus.Loading(previous = null), colors.textSecondary, colors.shade))
+        assertEquals(textShadeFor(1f), textShadeFor(brightestUnderText(ArtworkStatus.Loading(previous = null), centred = false)))
     }
 
     /* The shade has the backdrop's own colour at each height, so no band shows where it fades out. */
@@ -77,7 +77,7 @@ class TextShadeTest {
     fun theLeftAndTheCentredTitleReadTheirOwnPartOfTheCover() {
         val look = ArtworkLook(textLuminance = 0f, centredTextLuminance = 1f, palette = artworkPalette(0xFF336699.toInt()))
         val loaded = ArtworkStatus.Loaded(look)
-        assertEquals(0f, textShadeOf(loaded, colors.textSecondary, colors.shade))
-        assertEquals(textShadeFor(1f), textShadeOf(loaded, colors.textSecondary, colors.shade, centred = true))
+        assertEquals(0f, textShadeFor(brightestUnderText(loaded, centred = false)))
+        assertEquals(textShadeFor(1f), textShadeFor(brightestUnderText(loaded, centred = true)))
     }
 }

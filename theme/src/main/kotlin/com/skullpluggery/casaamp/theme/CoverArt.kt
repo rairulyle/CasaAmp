@@ -7,6 +7,7 @@ import android.graphics.PorterDuff
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +27,6 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.VectorPath
@@ -44,7 +45,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toRect
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.decode.DataSource
@@ -102,15 +105,90 @@ const val HERO_CONTENT_TOP = 0.5f
    beside it. */
 internal enum class FadeShape { SIDE, CENTRED, BELOW, BESIDE }
 
-/* The artwork with no edges: it fades out toward the right (both sides when `centred`) and the bottom into
-   the background. The fade is baked into the image once per track, off the main thread, so a frame draws
-   the cover as one image, with no layer. */
+/* Beside the lyrics the cover takes this much of the screen's width; centred it is a square as high as the screen. */
+private const val COVER_WIDTH = 0.52f
+
+/* The artwork with no edges over the whole screen: it fades out toward the right (both sides when `centred`) and the
+   bottom into the background. The fade is baked into the image once per track, off the main thread, so a frame draws
+   the cover as one image, with no layer. Every change goes from the picture shown to the one wanted: to another track's,
+   to the other place, and to and from the placeholder of a track without artwork. The shade under the text, which starts
+   at `textTop` of the height, belongs to the pictures and fades with them. */
 @Composable
-internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: Boolean = false) {
+internal fun CoverArt(artUrl: String?, modifier: Modifier = Modifier, centred: Boolean = false, textTop: () -> Float = { TEXT_TOP }) {
+    val context = LocalContext.current
     val shape = if (centred) FadeShape.CENTRED else FadeShape.SIDE
-    Box(modifier = modifier) {
-        if (artUrl == null) FadedPlaceholder(shape) else HeldArtwork(url = artUrl, fade = CoverFade(shape), modifier = Modifier.fillMaxSize()) { FadedPlaceholder(shape) }
+    val covers = remember { Crossfade<CoverPicture>(fadeOut = true) }
+    val motion by rememberUpdatedState(LocalEffects.current.motion)
+    var screen by remember { mutableStateOf(IntSize.Zero) }
+    val retry = rememberImageRetry(artUrl)
+    val light by rememberUpdatedState(brightestUnderText(LocalArtwork.current, centred))
+    LaunchedEffect(artUrl, shape, screen, retry.askedOn) {
+        if (screen == IntSize.Zero) return@LaunchedEffect
+        val result = artUrl?.let { load(context, it, coverBounds(shape, screen).size, CoverFade(shape)) }
+        retry.failed = artUrl != null && result == null
+        val image = result?.image?.toBitmap()?.asImageBitmap()
+        val held = covers.above?.takeIf { it.url == artUrl && it.shape == shape }
+        when {
+            held == null || held.image == null && image != null ->
+                covers.begin(CoverPicture(artUrl, shape, image, light), crossfade = motion, fromNothing = image != null && result.dataSource != DataSource.MEMORY_CACHE)
+            image != null -> held.image = image
+        }
     }
+    RunCrossfade(covers)
+    val current = covers.above?.takeIf { it.url == artUrl && it.shape == shape }
+    LaunchedEffect(current, light) { current?.lightTo(light, motion) }
+    val colors = CasaTheme.colors
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier.fillMaxSize().onSizeChanged { screen = it }.drawBehind {
+                covers.forEachShown { cover, strength ->
+                    val bounds = coverBounds(cover.shape, IntSize(size.width.roundToInt(), size.height.roundToInt()))
+                    val image = cover.image
+                    if (image == null) drawPlaceholder(cover.shape, bounds, colors, strength) else drawCropped(image, bounds, strength)
+                }
+            },
+        )
+        if (LocalInspectionMode.current && artUrl != null) {
+            AsyncImage(
+                model = artUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = if (centred) Modifier.align(Alignment.TopCenter).fillMaxHeight().aspectRatio(1f) else Modifier.fillMaxHeight().fillMaxWidth(COVER_WIDTH),
+            )
+        }
+        TextShade(centred = centred, textTop = textTop, brightness = covers::brightness)
+    }
+}
+
+/* A cover at the place and with the fade it was baked for, or with no `image` the placeholder. `luminance` is that of its
+   brightest part under the text: one that fades out keeps its own. */
+@Stable
+internal class CoverPicture(val url: String?, val shape: FadeShape, image: ImageBitmap?, luminance: Float) {
+    var image by mutableStateOf(image)
+    private val light = Animatable(luminance)
+    val luminance: Float get() = light.value
+
+    suspend fun lightTo(luminance: Float, motion: Boolean) {
+        if (motion) light.animateTo(luminance, tween(CROSSFADE_MILLIS)) else light.snapTo(luminance)
+    }
+}
+
+internal fun coverBounds(shape: FadeShape, screen: IntSize): IntRect = when (shape) {
+    FadeShape.CENTRED -> IntRect(IntOffset((screen.width - screen.height) / 2, 0), IntSize(screen.height, screen.height))
+    else -> IntRect(IntOffset.Zero, IntSize((screen.width * COVER_WIDTH).roundToInt(), screen.height))
+}
+
+/* Baked for the size of `bounds`, and cropped again only while that is changing. */
+private fun DrawScope.drawCropped(image: ImageBitmap, bounds: IntRect, alpha: Float) {
+    val (width, height) = coverCrop(image.width, image.height, bounds.width.toFloat() / bounds.height)
+    drawImage(
+        image,
+        srcOffset = IntOffset((image.width - width) / 2, (image.height - height) / 2),
+        srcSize = IntSize(width, height),
+        dstOffset = bounds.topLeft,
+        dstSize = bounds.size,
+        alpha = alpha,
+    )
 }
 
 /* The focused item's artwork behind a browse screen, fading to nothing toward the left and the bottom, baked
@@ -249,63 +327,45 @@ internal fun fadeHero(image: Pixels, placed: HeroPlacement, boxHeight: Float): P
 /* The box's width, but never past HERO_MAX_SCALE. */
 internal fun heroScale(imageWidth: Float, boxWidth: Float): Float = min(boxWidth / imageWidth, HERO_MAX_SCALE)
 
-/* Keeps showing the previous track's image until the new one has loaded, then fades between them for as long as the
-   backdrop does; an image that was still at hand when there was none shows at once. The same track's image for another
-   size takes the place of the one shown, wherever its fade is. Images are held per fade, so a
-   change between the centred and the side cover never shows the other one's fade, and a track with no artwork takes this
-   out of composition, which forgets them. `placeholder` stands in for an image that failed, until it loads after all.
-   Not AsyncImage's own crossfade: it keeps the old image whole under the new one, where a faded cover lets it through,
-   and its last frame still shows it. */
+/* The record's label: it keeps showing the previous track's image until the new one has loaded, then fades between them
+   for as long as the backdrop does; an image that was still at hand when there was none shows at once. The same track's
+   image for another size takes the place of the one shown, wherever its fade is. Without artwork, or while that cannot be
+   loaded, `plain` is drawn, which takes part in the fades. Not AsyncImage's own crossfade: its last frame still shows the
+   old image. */
 @Composable
-internal fun HeldArtwork(
-    url: String,
-    modifier: Modifier = Modifier,
-    fade: CoverFade? = null,
-    alpha: Float = 1f,
-    placeholder: @Composable () -> Unit = {},
-) {
+internal fun HeldArtwork(url: String?, modifier: Modifier = Modifier, alpha: Float = 1f, plain: DrawScope.() -> Unit) {
     val context = LocalContext.current
-    if (LocalInspectionMode.current) return AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, alpha = alpha, modifier = modifier)
+    if (url != null && LocalInspectionMode.current) return AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, alpha = alpha, modifier = modifier)
     val motion by rememberUpdatedState(LocalEffects.current.motion)
-    val images = remember(fade) { Crossfade<HeldImage>(fadeOut = fade != null) }
+    val images = remember { Crossfade<HeldImage>() }
     var box by remember { mutableStateOf(IntSize.Zero) }
     val retry = rememberImageRetry(url)
-    var missing by remember(url) { mutableStateOf(false) }
-    LaunchedEffect(url, images, box, retry.askedOn) {
+    LaunchedEffect(url, box, retry.askedOn) {
         if (box == IntSize.Zero) return@LaunchedEffect
-        val result = load(context, url, box, fade)
-        val held = images.above?.takeIf { it.url == url }
-        missing = result == null && held == null
-        retry.failed = result == null
+        val result = url?.let { load(context, it, box, baking = null) }
+        retry.failed = url != null && result == null
         val image = result?.image?.toBitmap()?.asImageBitmap()
+        val held = images.above?.takeIf { it.url == url }
         when {
-            image == null -> if (held == null) images.clear()
-            held != null -> held.image = image
-            else -> images.begin(HeldImage(url, image), crossfade = motion, fromNothing = result.dataSource != DataSource.MEMORY_CACHE)
+            held == null || held.image == null && image != null ->
+                images.begin(HeldImage(url, image), crossfade = motion, fromNothing = image != null && result.dataSource != DataSource.MEMORY_CACHE)
+            image != null -> held.image = image
         }
     }
     RunCrossfade(images)
     Box(
         modifier = modifier.onSizeChanged { box = it }.drawBehind {
+            plain()
             images.forEachShown { held, strength ->
                 val image = held.image
-                val (width, height) = coverCrop(image.width, image.height, size.width / size.height)
-                drawImage(
-                    image,
-                    srcOffset = IntOffset((image.width - width) / 2, (image.height - height) / 2),
-                    srcSize = IntSize(width, height),
-                    dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                    alpha = alpha * strength,
-                )
+                if (image == null) asOne(strength, plain) else drawCropped(image, IntRect(IntOffset.Zero, IntSize(size.width.roundToInt(), size.height.roundToInt())), alpha * strength)
             }
         },
-    ) {
-        if (missing) placeholder()
-    }
+    )
 }
 
 @Stable
-private class HeldImage(val url: String, image: ImageBitmap) {
+private class HeldImage(val url: String?, image: ImageBitmap?) {
     var image by mutableStateOf(image)
 }
 
@@ -418,29 +478,19 @@ private fun alphaAt(stops: List<Pair<Float, Float>>, at: Float): Float {
 private fun fadeShader(stops: List<Pair<Float, Float>>, color: Color, from: Offset, to: Offset) =
     LinearGradientShader(from, to, stops.map { color.copy(alpha = color.alpha * it.second) }, stops.map { it.first })
 
-/* With no artwork: the fill and a note, drawn through the same fade as a cover in one shader each. */
-@Composable
-internal fun FadedPlaceholder(shape: FadeShape) {
-    val colors = CasaTheme.colors
-    Box(
-        modifier = Modifier.fillMaxSize().drawWithCache {
-            val down = fadeShader(downStops(shape), Color.Black, Offset.Zero, Offset(0f, size.height))
-            val brush = { color: Color ->
-                ShaderBrush(ComposeShader(fadeShader(acrossStops(shape), color, Offset.Zero, Offset(size.width, 0f)), down, PorterDuff.Mode.DST_IN))
-            }
-            val fill = brush(colors.fill)
-            val note = brush(colors.textTertiary)
-            val side = min(size.width, size.height) * PLACEHOLDER_ICON_FRACTION
-            onDrawBehind {
-                drawRect(fill)
-                translate((size.width - side) / 2, (size.height - side) / 2) {
-                    scale(side / noteViewport, pivot = Offset.Zero) {
-                        drawPath(notePath, note)
-                    }
-                }
-            }
-        },
-    )
+/* With no artwork: the fill, drawn through the same fade as a cover, and a note, except where the title stands in its
+   place. */
+internal fun DrawScope.drawPlaceholder(shape: FadeShape, bounds: IntRect, colors: CasaColors, alpha: Float = 1f) {
+    val area = bounds.toRect()
+    val down = fadeShader(downStops(shape), Color.Black, area.topLeft, area.bottomLeft)
+    val across = fadeShader(acrossStops(shape), colors.fill, area.topLeft, area.topRight)
+    drawRect(ShaderBrush(ComposeShader(across, down, PorterDuff.Mode.DST_IN)), topLeft = area.topLeft, size = area.size, alpha = alpha)
+    if (shape == FadeShape.CENTRED) return
+    val side = area.minDimension * PLACEHOLDER_ICON_FRACTION
+    val corner = area.center - Offset(side / 2, side / 2)
+    translate(corner.x, corner.y) {
+        scale(side / noteViewport, pivot = Offset.Zero) { drawPath(notePath, colors.textTertiary, alpha = alpha) }
+    }
 }
 
 private val noteViewport by lazy { Icons.Rounded.MusicNote.viewportWidth }
@@ -453,7 +503,7 @@ private val notePath by lazy {
 private fun CoverArtPreview(artUrl: String?) = CasaThemePreview(Themes.dynamic) {
     Box(modifier = Modifier.fillMaxSize()) {
         ThemedBackdrop()
-        CoverArt(artUrl = artUrl, modifier = Modifier.fillMaxHeight().fillMaxWidth(0.52f))
+        CoverArt(artUrl = artUrl)
     }
 }
 

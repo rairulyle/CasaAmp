@@ -2,9 +2,7 @@ package com.skullpluggery.casaamp.theme
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,8 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -28,6 +26,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import coil3.decode.DataSource
 import coil3.toBitmap
@@ -76,67 +75,66 @@ data class CoverPlace(val width: Float, val height: Float) {
    changes. */
 @Composable
 fun CoverStage(artUrl: String?, place: CoverPlace?, statusBar: Dp, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize()) {
-        if (artUrl == null) StagePlaceholder(place) else StagePicture(artUrl, place) { StagePlaceholder(place) }
-        if (artUrl != null && place != null && statusBar.value > 0f) StatusShade(statusBar)
-    }
-}
-
-@Composable
-private fun StagePlaceholder(place: CoverPlace?) {
-    if (place != null) Box(modifier = Modifier.fillMaxWidth(place.width).fillMaxHeight(place.height)) { FadedPlaceholder(place.melt) }
-}
-
-/* Each picture keeps the place it was baked for. */
-private class StageImages(val url: String, val window: IntSize, val place: CoverPlace?, val surface: ImageBitmap?, val cover: ImageBitmap?)
-
-@Composable
-private fun StagePicture(url: String, place: CoverPlace?, placeholder: @Composable () -> Unit) {
     val context = LocalContext.current
     val colors = CasaTheme.colors
+    val backdrop = LocalBackdrop.current
     val motion by rememberUpdatedState(LocalEffects.current.motion)
     val images = remember(colors.pureBlack) { Crossfade<StageImages>() }
     var window by remember { mutableStateOf(IntSize.Zero) }
-    val retry = rememberImageRetry(url)
-    var missing by remember(url) { mutableStateOf(false) }
-    LaunchedEffect(url, place, images, window, retry.askedOn) {
+    val retry = rememberImageRetry(artUrl)
+    LaunchedEffect(artUrl, place, images, window, retry.askedOn) {
         if (window == IntSize.Zero) return@LaunchedEffect
-        val (surface, cover) = coroutineScope {
+        val (surface, cover) = if (artUrl == null) null to null else coroutineScope {
             val surface = surfaceFor(colors, place ?: CoverPlace(1f, 1f), window.width.toFloat() / window.height)
-                ?.let { async { load(context, url, IntSize(SURFACE_PX, SURFACE_PX), it) } }
-            val cover = place?.let { async { load(context, url, it.within(window), CoverFade(it.melt)) } }
+                ?.let { async { load(context, artUrl, IntSize(SURFACE_PX, SURFACE_PX), it) } }
+            val cover = place?.let { async { load(context, artUrl, it.within(window), CoverFade(it.melt)) } }
             surface?.await() to cover?.await()
         }
-        val failed = if (place == null) surface == null && !colors.pureBlack else cover == null
-        retry.failed = failed
-        missing = failed && images.above?.url != url
-        if (failed) return@LaunchedEffect if (missing) images.clear() else Unit
+        val bare = artUrl == null || if (place == null) surface == null && !colors.pureBlack else cover == null
+        retry.failed = bare && artUrl != null
+        if (bare && images.above?.keeps(artUrl, place) == true) return@LaunchedEffect
         images.begin(
-            StageImages(url, window, place, surface?.image?.toBitmap()?.asImageBitmap(), cover?.image?.toBitmap()?.asImageBitmap()),
+            StageImages(artUrl, window, place, surface?.image?.toBitmap()?.asImageBitmap(), cover?.image?.toBitmap()?.asImageBitmap(), bare),
             crossfade = motion,
-            fromNothing = (cover ?: surface)?.dataSource != DataSource.MEMORY_CACHE,
+            fromNothing = !bare && (cover ?: surface)?.dataSource != DataSource.MEMORY_CACHE,
         )
     }
     RunCrossfade(images)
     Box(
-        modifier = Modifier.fillMaxSize().onSizeChanged { window = it }.graphicsLayer().drawBehind {
+        modifier = modifier.fillMaxSize().onSizeChanged { window = it }.graphicsLayer().drawWithCache {
             val whole = IntSize(size.width.roundToInt(), size.height.roundToInt())
-            images.forEachShown { shown, strength ->
-                asOne(strength) {
-                    if (shown.surface != null) drawImage(shown.surface, dstSize = whole) else drawRect(colors.background)
-                    /* In a window of another shape the cover would be stretched; the surface does not show it. */
-                    if (shown.cover != null && shown.place != null && shown.window == whole) drawImage(shown.cover, dstOffset = IntOffset.Zero, dstSize = shown.place.within(whole))
+            val statusShade = statusBar.toPx().takeIf { it > 0f }?.let(::statusShade)
+            onDrawBehind {
+                images.forEachShown { shown, strength ->
+                    asOne(strength) {
+                        when {
+                            shown.surface != null -> drawImage(shown.surface, dstSize = whole)
+                            shown.bare && paintBackdrop(backdrop, Offset.Zero) -> Unit
+                            else -> drawRect(colors.background)
+                        }
+                        /* In a window of another shape the cover would be stretched; the surface does not show it. */
+                        if (shown.place == null || shown.window != whole) return@asOne
+                        if (shown.bare) drawPlaceholder(shown.place.melt, IntRect(IntOffset.Zero, shown.place.within(whole)), colors)
+                        if (shown.cover == null) return@asOne
+                        drawImage(shown.cover, dstOffset = IntOffset.Zero, dstSize = shown.place.within(whole))
+                        statusShade?.let { drawRect(it, size = size.copy(height = statusBar.toPx() * STATUS_SHADE_REACH)) }
+                    }
                 }
             }
         },
-    ) {
-        if (missing) placeholder()
-    }
+    )
+}
+
+/* One track's picture over the whole window, opaque, at the place it was baked for. A `bare` one is of a track without
+   artwork, or whose artwork cannot be loaded: the placeholder on the backdrop. */
+private class StageImages(val url: String?, val window: IntSize, val place: CoverPlace?, val surface: ImageBitmap?, val cover: ImageBitmap?, val bare: Boolean) {
+    /* Artwork that shows is not given up for a placeholder when it cannot be loaded again. */
+    fun keeps(url: String?, place: CoverPlace?) = this.url == url && (!bare || this.place == place)
 }
 
 /* Two images faded one after the other would let what is behind both through twice, and a change between two bright covers
    would go dark halfway. */
-private inline fun DrawScope.asOne(strength: Float, draw: DrawScope.() -> Unit) {
+internal inline fun DrawScope.asOne(strength: Float, draw: DrawScope.() -> Unit) {
     if (strength <= 0f) return
     if (strength < 1f) drawContext.canvas.saveLayer(size.toRect(), Paint().apply { alpha = strength })
     draw()
@@ -145,16 +143,9 @@ private inline fun DrawScope.asOne(strength: Float, draw: DrawScope.() -> Unit) 
 
 private fun CoverPlace.within(window: IntSize) = IntSize((window.width * width).roundToInt(), (window.height * height).roundToInt())
 
-@Composable
-private fun StatusShade(bar: Dp) {
-    Box(
-        modifier = Modifier.fillMaxSize().drawWithCache {
-            val reach = bar.toPx() * STATUS_SHADE_REACH
-            val stops = easedStops(solid = 0f, gone = 1f).map { (at, alpha) -> at to Color.Black.copy(alpha = STATUS_SHADE * alpha) }
-            val brush = Brush.verticalGradient(*stops.toTypedArray(), startY = 0f, endY = reach)
-            onDrawBehind { drawRect(brush, size = size.copy(height = reach)) }
-        },
-    )
+private fun statusShade(bar: Float): Brush {
+    val stops = easedStops(solid = 0f, gone = 1f).map { (at, alpha) -> at to Color.Black.copy(alpha = STATUS_SHADE * alpha) }
+    return Brush.verticalGradient(*stops.toTypedArray(), startY = 0f, endY = bar * STATUS_SHADE_REACH)
 }
 
 /* Pure black keeps its promise under the text: its pixels stay off. */

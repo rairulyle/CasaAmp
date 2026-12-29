@@ -259,6 +259,39 @@ class ItemQualitiesTest {
         assertEquals(0, asked.size)
     }
 
+    @Test fun aTracksShortFormTellsWhatItsFullListingTellsWhicheverComesFirst() = runTest {
+        itemsAre("tracks", fullItem(inLibrary))
+        libraryItemIs(fullItem(inLibrary))
+        listOf(inLibrary, spotifyTrack("s1")).forEach { full ->
+            val short = full.copy(providerMappings = emptyList())
+            listOf(listOf(short, full), listOf(full, short)).forEach { order ->
+                val qualities = qualities()
+                order.forEach { assertEquals(hiResFromFiles, qualities.predict(it).told()) }
+                order.forEach { assertEquals(hiResFromFiles, qualities.now(it).told()) }
+            }
+        }
+    }
+
+    @Test fun aServicesTrackThatIsNotInTheLibraryTellsItsOwnQualityFromItsShortForm() = runTest {
+        val qualities = qualities()
+        val track = spotifyTrack("s1")
+        itemsAre("tracks", fullItem(track))
+        libraryItemIs(Reply.Ok(null))
+        assertEquals(QualityTier.LOSSLESS to "Spotify", qualities.predict(track.copy(providerMappings = emptyList())).told())
+        assertEquals(QualityTier.LOSSLESS to "Spotify", qualities.predict(track).told())
+    }
+
+    @Test fun aTrackNoServiceHasIsAskedAboutOnce() = runTest {
+        val qualities = qualities()
+        server.on("music/get_library_item") { args ->
+            asked += args!!.getValue("item_id").jsonPrimitive.content
+            Reply.Ok(null)
+        }
+        val external = spotifyTrack("m1").copy(provider = EXTERNAL, uri = "external://track/m1", providerMappings = emptyList())
+        repeat(3) { assertNull(qualities.predict(external)) }
+        assertEquals(listOf("m1"), asked.toList())
+    }
+
     @Test fun holdingADirectionThroughALongListAsksOnlyWhereFocusRests() = runTest {
         val qualities = qualities()
         libraryItemIs(Reply.Ok(null))

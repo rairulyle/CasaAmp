@@ -60,10 +60,10 @@ private class Recent<K, V>(private val all: Map<K, V> = emptyMap()) {
 }
 
 /* The server plays a track from the best source of its library item, which a service's own listing does not know. */
-private val MediaItem.listsWhatPlays: Boolean get() = if (mediaType == MediaType.TRACK) provider == LIBRARY else listsEveryFormat
+private val MediaItem.listsWhatPlays: Boolean get() = if (mediaType == MediaType.TRACK) provider == LIBRARY && !isShortForm else listsEveryFormat
 
 /* What a page is opened with and what other items name: it says nothing of its sources. */
-private val MediaItem.isShortForm: Boolean get() = mediaType == MediaType.ALBUM && providerMappings.isEmpty()
+private val MediaItem.isShortForm: Boolean get() = providerMappings.isEmpty() && provider != EXTERNAL
 
 /* The places in view, then the next ones the way the list moves, nearest first. Before any came into view, as under
    a tall header, the first ones. */
@@ -190,8 +190,8 @@ class ItemQualities(
     }
 
     private suspend fun qualityOf(item: MediaItem, names: ProviderNames): QualityLine? = when {
+        item.listsWhatPlays -> listedQualityOf(item, names)
         item.mediaType == MediaType.TRACK -> trackQualityOf(item, unlessRefused { library.libraryItemOf(item) }, names)
-        item.listsEveryFormat -> listedQualityOf(item, names)
         else -> albumQualityOf(item, unlessRefused { library.albumTracks(item.itemId, item.provider) }.orEmpty(), names)
     }
 

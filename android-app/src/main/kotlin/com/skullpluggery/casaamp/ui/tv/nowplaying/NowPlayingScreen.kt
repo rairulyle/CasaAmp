@@ -100,6 +100,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.CoverStage
 import com.skullpluggery.casaamp.theme.NowPlayingArt
 import com.skullpluggery.casaamp.theme.TextShade
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
@@ -477,8 +478,8 @@ private fun TrackView.Lyrics(shown: LyricsShown, modifier: Modifier) {
     )
 }
 
-/* The artwork's place in the column arrangement: at the left, or above in an upright window. A cover reaches the window's
-   edges and melts away toward the text. */
+/* The artwork's place in the column arrangement: at the left, or above in an upright window. A cover is drawn behind the
+   whole arrangement and leaves its place empty. */
 @Composable
 private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (VinylPlace?, Modifier) -> Unit, margins: Boolean = true, column: @Composable (Modifier) -> Unit) {
     val layout = LocalWindowLayout.current
@@ -490,7 +491,7 @@ private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (VinylPlace?, Mo
     when {
         layout.laptop != null -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(modifier = Modifier.height(layout.laptop.start), contentAlignment = Alignment.Center) {
-                art(vinyl, vinyl?.modifier ?: Modifier.fillMaxHeight().aspectRatio(1f))
+                art(vinyl, vinyl?.modifier ?: Modifier.fillMaxSize())
             }
             column(Modifier.weight(1f).fillMaxWidth().padding(start = start, end = end, top = layout.laptop.end - layout.laptop.start + CasaSpace.medium, bottom = bottom))
         }
@@ -502,7 +503,7 @@ private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (VinylPlace?, Mo
         }
         !layout.artShown -> column(Modifier.fillMaxSize().padding(start = start, end = end, top = top, bottom = bottom))
         layout.artAbove -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            art(vinyl, vinyl?.modifier ?: Modifier.heightIn(max = layout.artMaxHeight + top).aspectRatio(1f))
+            art(vinyl, vinyl?.modifier ?: Modifier.heightIn(max = layout.artMaxHeight + top).fillMaxSize())
             column(Modifier.weight(1f).fillMaxWidth().padding(start = start, end = end, top = CasaSpace.medium, bottom = bottom))
         }
         else -> Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -517,19 +518,24 @@ private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (VinylPlace?, Mo
    middle's top, clear of the side buttons; the lyrics step aside for it. */
 @Composable
 private fun TrackView.ColumnLayout(look: NowPlayingLook) {
+    val artUrl = track.artUrl(ArtSize.S1024)
+    if (look == NowPlayingLook.COVER) LocalWindowLayout.current.let { CoverStage(artUrl = artUrl, place = coverPlace(it), statusBar = it.insets.top) }
     ArtAndColumn(
         look = look,
         art = { vinyl, modifier ->
-            NowPlayingArt(
-                look = look,
-                artUrl = track.artUrl(ArtSize.S1024),
-                playing = track.isPlaying,
-                centred = vinyl?.centred ?: LocalWindowLayout.current.artAbove,
-                bare = vinyl?.bare == true,
-                progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
-                names = listOf(track.title, track.artist).filter { it.isNotEmpty() },
-                modifier = modifier,
-            )
+            when (look) {
+                NowPlayingLook.COVER -> Spacer(modifier = modifier.fillMaxSize())
+                NowPlayingLook.VINYL -> NowPlayingArt(
+                    look = look,
+                    artUrl = artUrl,
+                    playing = track.isPlaying,
+                    centred = vinyl?.centred == true,
+                    bare = vinyl?.bare == true,
+                    progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
+                    names = listOf(track.title, track.artist).filter { it.isNotEmpty() },
+                    modifier = modifier,
+                )
+            }
         },
     ) { modifier ->
         val layout = LocalWindowLayout.current

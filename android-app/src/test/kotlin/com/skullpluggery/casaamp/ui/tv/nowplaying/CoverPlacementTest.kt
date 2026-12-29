@@ -1,0 +1,52 @@
+package com.skullpluggery.casaamp.ui.tv.nowplaying
+
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.ui.common.Edges
+import com.skullpluggery.casaamp.ui.common.Hinge
+import com.skullpluggery.casaamp.ui.common.WindowLayout
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class CoverPlacementTest {
+    private val phone = touched(411.dp, 914.dp)
+    private val phoneSideways = touched(914.dp, 411.dp)
+    private val unfolded = touched(707.dp, 841.dp)
+    private val unfoldedSideways = touched(841.dp, 701.dp)
+    private val tablet = touched(1280.dp, 800.dp)
+
+    private fun touched(width: Dp, height: Dp) = WindowLayout(width, height, television = false, insets = Edges(top = 24.dp, bottom = 24.dp))
+
+    @Test fun inAnUprightWindowTheCoverSpansTheWholeWidthDownToTheText() {
+        listOf(phone, unfolded).forEach { layout ->
+            val place = assertNotNull(coverPlace(layout))
+            assertEquals(1f, place.width)
+            assertTrue(place.height in 0.4f..0.5f, "$place in $layout")
+            assertTrue(layout.height * place.height <= layout.artMaxHeight + layout.edges.top + 0.5.dp, "over the text in $layout")
+        }
+    }
+
+    @Test fun inAWideWindowTheCoverSpansTheWholeHeightUpToTheText() {
+        listOf(phoneSideways, unfoldedSideways, tablet).forEach { layout ->
+            val place = assertNotNull(coverPlace(layout))
+            assertEquals(1f, place.height)
+            assertEquals(0.44f, place.width, 1e-3f)
+        }
+    }
+
+    @Test fun atAFoldTheCoverKeepsToTheFirstHalf() {
+        assertEquals(400f / 841, coverPlace(unfoldedSideways.copy(hinge = Hinge(upright = true, start = 400.dp, end = 410.dp)))?.width)
+        assertEquals(410f / 841, coverPlace(unfolded.copy(hinge = Hinge(upright = false, start = 410.dp, end = 420.dp)))?.height)
+    }
+
+    @Test fun aWindowTooSmallForACoverShowsOnlyItsSurface() = assertNull(coverPlace(touched(369.dp, 500.dp)))
+
+    @Test fun onlyOnATelevisionDoesTheTextStandOverTheCover() {
+        assertTrue(WindowLayout(960.dp, 540.dp, television = true).coverBehindText)
+        listOf(phone, phoneSideways, unfolded, unfoldedSideways, tablet).forEach { assertFalse(it.coverBehindText, "$it") }
+    }
+}

@@ -231,20 +231,15 @@ fun NowPlayingScreen(
     BackHandler { if (controls.visible && track != null && !touch) controls.hide() else onBack() }
     InitialFocusEffect { (if (track == null) browseFocus else screenFocus).requestFocus() }
     var menuOpen by remember { mutableStateOf(false) }
-    val lyricsShow = track != null && lyrics.on && lyrics.present
-    /* By touch the side buttons make way only for lyrics that move on; the bar and the transport always stay at hand. */
-    val lyricsApart = pointer && column && layout.columnHoldsLyrics
-    val arrangement = when {
-        !column -> LyricsArrangement.BesideControls
-        lyricsApart -> LyricsArrangement.AboveControls
-        else -> LyricsArrangement.UnderControls
-    }
+    val lyricsPlace = lyricsPlaceOf(track, lyrics, layout.television)
+    val lyricsShow = lyricsPlace == LyricsPlace.InPlayer
+    val lyricsStage = LocalLyricsStage.current
+    val arrangement = if (column) LyricsArrangement.UnderControls else LyricsArrangement.BesideControls
     val lyricsUse = remember { LyricsUse() }
     val pane = lyrics.takeIf { lyricsShow }
     val lyricsFocus = lyricsUse.lines.takeIf { pane?.lyrics is Lyrics.Synced }
-    val stays = pointer && (lyricsApart || !(lyricsShow && track?.isPlaying == true))
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
-    LaunchedEffect(panelOpen, menuOpen, stays, scrub.held) { controls.hold(panelOpen || menuOpen || stays || scrub.held) }
+    LaunchedEffect(panelOpen, menuOpen, pointer, scrub.held) { controls.hold(panelOpen || menuOpen || pointer || scrub.held) }
     /* A change of look while the controls show replaces the focused control with the other arrangement's, and the queue
        ending removes the transport, so both place focus again. */
     LaunchedEffect(controlsVisible, column, track != null) {
@@ -267,8 +262,9 @@ fun NowPlayingScreen(
         modifier = Modifier
             .fillMaxSize()
             .pulledDown(onBack)
+            .then(if (lyricsStage == null) Modifier else Modifier.behindLyrics(lyricsStage))
             .onTouched { if (controls.visible) controls.poke() }
-            .pointerInput(controls, lyricsShow, lyricsApart) { detectTapGestures { if (controls.visible && lyricsShow && !lyricsApart) controls.hide() else controls.poke() } }
+            .pointerInput(controls, lyricsShow) { detectTapGestures { if (controls.visible && lyricsShow) controls.hide() else controls.poke() } }
             .then(if (onHold == null) Modifier else Modifier.heldStill(onHold))
             .onPreviewKeyEvent { event ->
                 when {
@@ -350,6 +346,7 @@ fun NowPlayingScreen(
                     .padding(end = layout.textEdges.end, bottom = layout.edges.bottom),
             )
         }
+        if (lyricsStage != null && lyricsPlace == LyricsPlace.InCard) LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position)
     }
 }
 
@@ -409,7 +406,7 @@ private fun TrackView.CoverLayout() {
                 Modifier.align(Alignment.TopCenter).fillMaxHeight().aspectRatio(1f)
             } else {
                 Modifier.fillMaxHeight().fillMaxWidth(COVER_WIDTH_FRACTION)
-            },
+            }.lyricsArt(),
         )
         TextShade(modifier = Modifier.fillMaxSize(), centred = centred, textTop = { detailsTop })
         Column(
@@ -526,7 +523,7 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook) {
         look = look,
         art = { vinyl, modifier ->
             when (look) {
-                NowPlayingLook.COVER -> Spacer(modifier = modifier.fillMaxSize())
+                NowPlayingLook.COVER -> Spacer(modifier = modifier.fillMaxSize().lyricsArt())
                 NowPlayingLook.VINYL -> NowPlayingArt(
                     look = look,
                     artUrl = artUrl,
@@ -535,20 +532,19 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook) {
                     bare = vinyl?.bare == true,
                     progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
                     names = listOf(track.title, track.artist).filter { it.isNotEmpty() },
-                    modifier = modifier,
+                    modifier = modifier.lyricsArt(),
                 )
             }
         },
     ) { modifier ->
         val layout = LocalWindowLayout.current
         val scrolls = layout.columnScrolls
-        Column(modifier = if (scrolls) modifier.verticalScroll(rememberScrollState()) else modifier) {
+        Column(modifier = modifier.lyricsColumn().then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
             if (layout.columnHoldsSource) Source()
             Title(short = layout.columnShort)
             Quality(below = speakerFocus)
             Box(modifier = (if (scrolls) Modifier.height(layout.columnMiddle) else Modifier.weight(1f)).fillMaxWidth()) {
-                val below = if (arrangement == LyricsArrangement.AboveControls) layout.columnButtons else 0.dp
-                if (pane != null) Lyrics(pane, Modifier.fillMaxSize().padding(top = CasaSpace.medium, bottom = below).graphicsLayer { alpha = if (message == null) 1f else 0f })
+                if (pane != null) Lyrics(pane, Modifier.fillMaxSize().padding(top = CasaSpace.medium).graphicsLayer { alpha = if (message == null) 1f else 0f })
                 Message(modifier = Modifier.align(Alignment.TopStart).padding(vertical = CasaSpace.medium))
                 sideButtons(
                     Modifier
@@ -761,7 +757,7 @@ private fun TimeRow(
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             Transport(
-                modifier = fadeWithoutLayer(),
+                modifier = fadeWithoutLayer().aboveLyricsCard(),
                 isPlaying = track.isPlaying,
                 canSkip = track.canSkip,
                 skipSeconds = track.skipSeconds.takeIf { track.isSpoken && track.canSeek },

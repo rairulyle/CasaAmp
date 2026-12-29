@@ -90,9 +90,6 @@ internal fun plainTarget(slots: Slots, progress: Float, viewTop: Int, viewBottom
 internal fun lyricsAlpha(arrangement: LyricsArrangement, controlsShown: Boolean, focused: Boolean = false): Float =
     if (controlsShown && !focused) arrangement.alphaWithControls else 1f
 
-internal fun timingShows(arrangement: LyricsArrangement, controlsShown: Boolean, focused: Boolean, touched: Boolean): Boolean =
-    (focused || touched) && lyricsAlpha(arrangement, controlsShown, focused) > 0f
-
 internal fun sideButtonsShow(arrangement: LyricsArrangement, controlsShown: Boolean, lyricsFocused: Boolean): Boolean =
     controlsShown && !(lyricsFocused && arrangement == LyricsArrangement.UnderControls)
 

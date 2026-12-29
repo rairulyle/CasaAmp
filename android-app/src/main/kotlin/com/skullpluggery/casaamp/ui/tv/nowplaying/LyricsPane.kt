@@ -85,9 +85,8 @@ private const val FAR_ALPHA = 0.3f
 private const val MAX_LINES = 4
 private const val INSTRUMENTAL = "• • •"
 
-/* Where the lyrics stand relative to the controls: beside the side buttons (cover), where they show (vinyl), or above them
-   where a finger has room for both. */
-enum class LyricsArrangement(val alphaWithControls: Float) { BesideControls(0.5f), UnderControls(0f), AboveControls(1f) }
+/* Where the lyrics stand relative to the controls: beside the side buttons (cover), or where they show (vinyl). */
+enum class LyricsArrangement(val alphaWithControls: Float) { BesideControls(0.5f), UnderControls(0f) }
 
 /* One text style per arrangement, and the scale of every line but the current one. */
 @Immutable
@@ -211,8 +210,6 @@ private fun PaneLines(
             }
         }
     }
-    val seen by remember(arrangement) { derivedStateOf { lyricsAlpha(arrangement, controlsShown.value, use.focused) > 0f } }
-    val tap = seekTo.takeIf { timed != null && onSeek != null && !LocalWindowLayout.current.television && seen }
     LaunchedEffect(state, motion) {
         var placed: Slots? = null
         snapshotFlow { state.target(timed != null, sizes.nearScale) }.filterNotNull().collectLatest { (slots, target) ->
@@ -254,7 +251,7 @@ private fun PaneLines(
                         derivedStateOf { if (timed != null) lineLook(index, state.centre, state.window) else plainLook(index, state.window) }
                     }
                     val origin = remember(index) { derivedStateOf { lineOrigin(index, state.centre) } }
-                    PaneLine(line, look, origin, sizes, nearAlpha, motion, onTap = tap?.let { { it(index) } })
+                    PaneLine(line, look, origin, sizes, nearAlpha, motion)
                 }
             },
             modifier = Modifier
@@ -270,7 +267,7 @@ private fun PaneLines(
 }
 
 @Composable
-private fun Modifier.linesByKeys(state: PaneState, count: Int, use: LyricsUse, focusable: Boolean, canSeek: Boolean, seekTo: (Int) -> Unit): Modifier {
+internal fun Modifier.linesByKeys(state: PaneState, count: Int, use: LyricsUse, focusable: Boolean, canSeek: Boolean, seekTo: (Int) -> Unit): Modifier {
     val throttle = rememberKeyThrottle(LINE_REPEAT_MILLIS)
     val takesFocus = focusable && !byTouch()
     return this
@@ -294,7 +291,7 @@ private fun Modifier.linesByKeys(state: PaneState, count: Int, use: LyricsUse, f
 /* The only reader of the position: it writes the current line (or, for plain lyrics, the progress) four
    times a second, and a write that changes nothing invalidates nothing. */
 @Composable
-private fun FollowPosition(state: PaneState, timed: List<LyricLine>?, shiftMs: Int, duration: Int?, position: () -> Double) {
+internal fun FollowPosition(state: PaneState, timed: List<LyricLine>?, shiftMs: Int, duration: Int?, position: () -> Double) {
     val read by rememberUpdatedState(position)
     LaunchedEffect(state, timed, shiftMs, duration) {
         while (true) {
@@ -308,7 +305,7 @@ private fun FollowPosition(state: PaneState, timed: List<LyricLine>?, shiftMs: I
 /* Recomposes only when its look changes. The size changes at once: easing it would rasterise the glyphs
    again at every step. Only the alpha eases. */
 @Composable
-private fun PaneLine(text: String, look: State<LineLook>, origin: State<Float>, sizes: LyricSizes, nearAlpha: Float, motion: Boolean, onTap: (() -> Unit)?) {
+private fun PaneLine(text: String, look: State<LineLook>, origin: State<Float>, sizes: LyricSizes, nearAlpha: Float, motion: Boolean) {
     val target = look.value
     val scale = if (target == LineLook.Current) 1f else sizes.nearScale
     val originY = origin.value
@@ -323,27 +320,14 @@ private fun PaneLine(text: String, look: State<LineLook>, origin: State<Float>, 
         color = CasaTheme.colors.text,
         maxLines = MAX_LINES,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .graphicsLayer {
-                this.alpha = alpha.value
-                scaleX = scale
-                scaleY = scale
-                transformOrigin = TransformOrigin(0f, originY)
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            }
-            .then(if (onTap == null || target == LineLook.Hidden) Modifier else Modifier.tapped(onTap)),
+        modifier = Modifier.graphicsLayer {
+            this.alpha = alpha.value
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = TransformOrigin(0f, originY)
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        },
     )
-}
-
-@Composable
-private fun Modifier.tapped(onTap: () -> Unit): Modifier {
-    val tap by rememberUpdatedState(onTap)
-    return pointerInput(Unit) { detectTapGestures { tap() } }.semantics {
-        onClick {
-            tap()
-            true
-        }
-    }
 }
 
 private fun alphaOf(look: LineLook, nearAlpha: Float) = when (look) {

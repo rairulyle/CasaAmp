@@ -127,6 +127,12 @@ internal fun bareDeckPlaceIn(area: IntSize, centred: Boolean): Rect {
     return Rect(Offset(left, (area.height - BARE_BOTTOM * height) / 2), Size(height * TURNTABLE_ASPECT, height))
 }
 
+/* Where the bare turntable's label is in its area: what moves to or from it starts there. */
+fun bareLabelIn(area: IntSize, centred: Boolean): Rect {
+    val deck = bareDeckPlaceIn(area, centred)
+    return Rect(deck.topLeft + bareDeck.centre * deck.height, LABEL_RADIUS * RECORD_RADIUS * deck.height)
+}
+
 private fun Modifier.placedBare(centred: Boolean) = layout { measurable, constraints ->
     val place = bareDeckPlaceIn(IntSize(constraints.maxWidth, constraints.maxHeight), centred)
     val placeable = measurable.measure(Constraints.fixed(place.width.roundToInt(), place.height.roundToInt()))

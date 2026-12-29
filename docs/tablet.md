@@ -39,8 +39,8 @@ Now playing, by the window's shape:
 
 | Window | Cover | Vinyl |
 |---|---|---|
-| wide, and at least 700 × 520 dp | the cover at the left from edge to edge, the text and the lyrics beside it on the blurred artwork | the turntable at the left, as high as the window or at most 44% of its width |
-| wide and lower | the same, with less room for the lyrics | the turntable at the left |
+| wide, and at least 700 × 520 dp | the cover at the left from edge to edge, the text beside it on the blurred artwork | the turntable at the left, as high as the window or at most 44% of its width |
+| wide and lower | the same | the turntable at the left |
 | upright | the cover above the text, over the whole width | the turntable above the text; from 600 dp wide its record is whole and in the middle |
 | half open | the cover in one half, the text and controls in the other: beside each other as a book, above and below as a laptop | the same, with the turntable in its half |
 
@@ -48,7 +48,7 @@ Off a TV the turntable has no plinth and no platter: the record, the arm and the
 
 The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it. Where the text and the controls still lack height, the title and the names keep one line each and the line above the buttons goes; lower still they scroll. No control is squeezed below 48 dp of room.
 
-Where the column has 180 dp to spare (a tablet or an open foldable held wide, with the turntable, and a book), the lyrics stand between the text and the buttons and everything stays. Elsewhere the lyrics and the buttons share one place.
+The lyrics are never among these: a card of one line stands at the bottom, under the column with the text and at most 600 dp wide, and opens them over the whole window. There the cover and the controls stand beside the lines in a window wider than it is tall (on their own half in a book), and else above and below them.
 
 The system's bars and a camera cutout are kept clear everywhere, and the keyboard takes its room from the screen instead of covering the field. Turning, folding and resizing keep the page, an open panel and the list's place.
 
@@ -66,8 +66,9 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | the progress bar | drags the place, or goes to the place touched |
 | Home's hero | opens now playing, or the item it shows while nothing plays; its button plays and pauses |
 | the compact player | opens now playing; its play button plays and pauses |
-| a line of synced lyrics | goes to that line in the song; touching the lyrics also shows the control for their timing for 5 seconds |
-| now playing | shows or hides the side buttons. They make way only for lyrics while music plays, after 5 seconds; the progress bar and the transport always stay. Pulled down, it closes |
+| the lyrics' card | opens the lyrics; pulled up, it follows the finger |
+| the open lyrics | a line of synced lyrics goes to that line in the song; touching the lines also shows the control for their timing under them for 5 seconds. Pulled down, or with a press on the handle, they close |
+| now playing | the side buttons, the progress bar and the transport always stay. Pulled down, it closes |
 | a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
 | Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds |
 

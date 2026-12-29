@@ -25,7 +25,7 @@ class CoverPlacementTest {
         listOf(phone, unfolded).forEach { layout ->
             val place = assertNotNull(coverPlace(layout))
             assertEquals(1f, place.width)
-            assertTrue(place.height in 0.4f..0.5f, "$place in $layout")
+            assertTrue(place.height in 0.5f..0.63f, "$place in $layout")
             assertTrue(layout.height * place.height <= layout.artMaxHeight + layout.edges.top + 0.5.dp, "over the text in $layout")
         }
     }

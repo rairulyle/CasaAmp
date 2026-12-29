@@ -41,5 +41,5 @@ internal val WindowLayout.vinylPlace: VinylPlace
 
 private fun bare(centred: Boolean, modifier: Modifier) = VinylPlace(bare = true, centred, modifier)
 
-/* The column under it was given what is left below the margin that text keeps. */
-private fun WindowLayout.vinylHeight(top: Dp): Dp = artMaxHeight + (edges.top - top).coerceAtLeast(0.dp)
+/* The column under it was given what is left below the margin that text keeps. A stack of pills takes some of its room. */
+private fun WindowLayout.vinylHeight(top: Dp): Dp = (artOverPills ?: artMaxHeight) + (edges.top - top).coerceAtLeast(0.dp)

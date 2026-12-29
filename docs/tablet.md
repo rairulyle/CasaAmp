@@ -46,9 +46,11 @@ Now playing, by the window's shape:
 
 Off a TV the turntable has no plinth and no platter: the record, the arm and the slab under it stand straight on the backdrop, so there is no edge between them and the text. The arm and its slab are always whole and clear of the status bar. Only the record may run off, over the left edge, where the window is narrow or the text stands beside it (`bareDeckPlaceIn` in the `theme` module; the place it is given is `VinylPlace` in `ui/tv/nowplaying`).
 
-The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it. Where the text and the controls still lack height, the title and the names keep one line each and the line above the buttons goes; lower still they scroll. No control is squeezed below 48 dp of room.
+The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it. Where the text and the controls still lack height, the title and the names keep one line each; lower still they scroll. No control is squeezed below 48 dp of room.
 
 The lyrics are never among these: a card of one line stands at the bottom, under the column with the text and at most 600 dp wide, and opens them over the whole window. There the cover and the controls stand beside the lines in a window wider than it is tall (on their own half in a book), and else above and below them.
+
+On the surface stand only the like, previous, play and next (with the 30 s skips for an audiobook or a podcast episode), one arrow for everything else, and between the times the speaker's name, which opens the speakers. In Cover, and for spoken items, the buttons stand large in a row under the bar; in Vinyl as a stack of pills above the title, or beside it from 500 dp wide, where the window holds them. The arrow opens a list over the player: speaker, queue, shuffle, repeat, sleep timer, add to playlist, lyrics, audio path and party, each only where it does something, with its current state. The artwork above gets all the height these leave, up to 60% of the window.
 
 The system's bars and a camera cutout are kept clear everywhere, and the keyboard takes its room from the screen instead of covering the field. Turning, folding and resizing keep the page, an open panel and the list's place.
 
@@ -68,7 +70,7 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | the compact player | opens now playing; its play button plays and pauses |
 | the lyrics' card | opens the lyrics; pulled up, it follows the finger |
 | the open lyrics | a line of synced lyrics goes to that line in the song; touching the lines also shows the control for their timing under them for 5 seconds. Pulled down, or with a press on the handle, they close |
-| now playing | the side buttons, the progress bar and the transport always stay. Pulled down, it closes |
+| now playing | its few controls always stay. Held where there is no control, it offers its looks. Pulled down, it closes |
 | a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
 | Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds |
 

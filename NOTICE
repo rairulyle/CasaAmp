@@ -37,9 +37,10 @@ Mochy Music
     the turntable are the same in 7fdce1d79c68f3be92aa0673cb66480d93a27218
   Licence: GNU General Public License, version 3
   Adapted, and changed for CasaAmp, for the turntable of vinyl mode, the hero
-  of Home, choosing now playing's look by holding it and the lyrics of now
-  playing by touch. Each file names what it took, and from which commit where it
-  is not the one above, in its header. Nothing else from Mochy Music is used.
+  of Home, choosing now playing's look by holding it, and the buttons and the
+  lyrics of now playing by touch. Each file names what it took, and from which
+  commit where it is not the one above, in its header. Nothing else from Mochy
+  Music is used.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Tonearm.kt
     the tonearm's proportions and parts (counterweight, pivot block, sleeve,
     tube, collar, headshell, finger lift), their metal finishes and shading, the
@@ -64,6 +65,14 @@ Mochy Music
     DiscCover.kt.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/RecordLettering.kt
     the lettering around the label, from DiscNamePlate in DiscCover.kt.
+  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/PlayerButtons.kt
+    the sizes of the pills and the chevron, from TurntableControls.kt, and of
+    the transport row, from PlayerControls.kt (PlayerTransportRow), both in
+    app/src/main/kotlin/com/mochyy/mochymusic/ui/player/, at commit
+    7fdce1d79c68f3be92aa0673cb66480d93a27218.
+  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/MoreActions.kt
+    the arrangement of the actions that rise from the chevron, from
+    PlayerExpandMenuOverlay.kt in the same directory and at the same commit.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/HomeHeroArt.kt
     (commit 7fdce1d79c68f3be92aa0673cb66480d93a27218) the dim and the shade over
     the hero's artwork, where it turns soft, and the time and easing of its

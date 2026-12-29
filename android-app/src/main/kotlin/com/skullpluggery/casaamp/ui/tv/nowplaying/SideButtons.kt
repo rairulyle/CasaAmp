@@ -1,12 +1,9 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
@@ -50,7 +47,6 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.LocalLikes
-import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MenuAnchor
 import com.skullpluggery.casaamp.ui.common.MenuContent
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
@@ -97,11 +93,11 @@ fun SideButtons(
 ) {
     val focusedLabel = remember { mutableStateOf<String?>(null) }
     val shown = remember(labels) { LabelPlace(labels, focusedLabel) }
-    val timerLabel = sleepTimer?.let { labelOf(it) }
-    val timerRuns = sleepTimer != null && sleepTimer != SleepTimer.Off
+    val timer = sleepTimer?.let { faceOf(it) }
+    val timerRuns = timer?.active == true
     val towardLyrics = lyricsFocus?.let { Modifier.focusProperties { left = it } } ?: Modifier
     val inRow = labels == SideLabels.AboveRow
-    Arranged(labels, line = focusedLabel.value ?: detailsLine(speakerName, timerLabel.takeIf { timerRuns }), named = focusedLabel.value != null, modifier = if (inRow) modifier else modifier.then(towardLyrics)) {
+    Arranged(labels, line = focusedLabel.value ?: detailsLine(speakerName, timer?.label.takeIf { timerRuns }), named = focusedLabel.value != null, modifier = if (inRow) modifier else modifier.then(towardLyrics)) {
         SideButton(
             icon = Icons.Rounded.Speaker,
             label = speakerName,
@@ -111,11 +107,9 @@ fun SideButtons(
             onClick = onOpenSpeakers,
             modifier = Modifier.focusRequester(speakerFocus).then(if (inRow) towardLyrics else Modifier),
         )
-        if (timerLabel != null) {
+        if (timer != null) {
             SideButton(
-                icon = Icons.Rounded.Bedtime,
-                label = timerLabel,
-                active = timerRuns,
+                face = timer,
                 labels = shown,
                 alwaysLabelled = timerRuns,
                 labelledOverLyrics = timerRuns,
@@ -123,57 +117,17 @@ fun SideButtons(
             )
         }
         if (lyrics != null) {
-            SideButton(
-                icon = Icons.Rounded.Lyrics,
-                label = stringResource(
-                    when {
-                        lyrics.on && !lyrics.present -> R.string.lyrics_none
-                        lyrics.on -> R.string.lyrics_on
-                        else -> R.string.lyrics_off
-                    },
-                ),
-                active = lyrics.on && lyrics.present,
-                labels = shown,
-                onClick = lyrics.toggle,
-            )
+            SideButton(faceOf(lyrics), labels = shown, onClick = lyrics.toggle)
         }
         if (modes != null) {
-            SideButton(
-                icon = Icons.Rounded.Shuffle,
-                label = stringResource(if (modes.shuffle) R.string.shuffle_on else R.string.shuffle_off),
-                active = modes.shuffle,
-                labels = shown,
-                onClick = onToggleShuffle,
-            )
-            SideButton(
-                icon = if (modes.repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                label = stringResource(modes.repeat.label()),
-                active = modes.repeat == RepeatMode.ALL || modes.repeat == RepeatMode.ONE,
-                labels = shown,
-                onClick = onCycleRepeat,
-            )
+            SideButton(shuffleFace(modes.shuffle), labels = shown, onClick = onToggleShuffle)
+            SideButton(faceOf(modes.repeat), labels = shown, onClick = onCycleRepeat)
         }
         if (like != null) {
-            val mark = LocalLikes.current.markOf(like.item)
-            val label = stringResource(mark.label)
-            SideButton(
-                icon = mark.icon,
-                label = like.song?.let { stringResource(R.string.like_of_song, label, it.title) } ?: label,
-                active = mark.liked,
-                labels = shown,
-                onClick = { onToggleLike(like) },
-            )
+            SideButton(faceOf(like), labels = shown, onClick = { onToggleLike(like) })
         }
         if (playingItem?.mediaType == MediaType.TRACK) {
-            /* The track it was opened for, also when the next one starts meanwhile. */
-            val menu: MenuContent = { close ->
-                val track = remember { playingItem }
-                PlaylistMenu(playlists) {
-                    close()
-                    playlists.add(track, it)
-                }
-            }
-            MenuAnchor(menu, onOpen = onMenu) { open ->
+            MenuAnchor(addToPlaylist(playingItem, playlists), onOpen = onMenu) { open ->
                 SideButton(
                     icon = Icons.Rounded.LibraryAdd,
                     label = stringResource(R.string.action_add_to_playlist),
@@ -195,6 +149,60 @@ fun SideButtons(
     }
 }
 
+/* How an action shows, wherever it stands. `active` is null for one that has no state. */
+internal class ActionFace(val icon: ImageVector, val label: String, val active: Boolean? = null)
+
+@Composable
+internal fun faceOf(sleepTimer: SleepTimer) = ActionFace(
+    icon = Icons.Rounded.Bedtime,
+    label = when (sleepTimer) {
+        SleepTimer.Off -> stringResource(R.string.sleep_timer_off)
+        is SleepTimer.Minutes -> stringResource(R.string.sleep_timer_minutes, sleepTimer.count)
+        SleepTimer.EndOfTrack -> stringResource(R.string.sleep_timer_end_of_track)
+    },
+    active = sleepTimer != SleepTimer.Off,
+)
+
+@Composable
+internal fun faceOf(lyrics: LyricsShown) = ActionFace(
+    icon = Icons.Rounded.Lyrics,
+    label = stringResource(
+        when {
+            lyrics.on && !lyrics.present -> R.string.lyrics_none
+            lyrics.on -> R.string.lyrics_on
+            else -> R.string.lyrics_off
+        },
+    ),
+    active = lyrics.on && lyrics.present,
+)
+
+@Composable
+internal fun shuffleFace(on: Boolean) = ActionFace(Icons.Rounded.Shuffle, stringResource(if (on) R.string.shuffle_on else R.string.shuffle_off), on)
+
+@Composable
+internal fun faceOf(repeat: RepeatMode?): ActionFace = when (repeat) {
+    RepeatMode.ALL -> ActionFace(Icons.Rounded.Repeat, stringResource(R.string.repeat_all), true)
+    RepeatMode.ONE -> ActionFace(Icons.Rounded.RepeatOne, stringResource(R.string.repeat_one), true)
+    RepeatMode.OFF, RepeatMode.UNKNOWN, null -> ActionFace(Icons.Rounded.Repeat, stringResource(R.string.repeat_off), false)
+}
+
+@Composable
+internal fun faceOf(like: PlayingLike): ActionFace {
+    val mark = LocalLikes.current.markOf(like.item)
+    val label = stringResource(mark.label)
+    return ActionFace(mark.icon, like.song?.let { stringResource(R.string.like_of_song, label, it.title) } ?: label, mark.liked)
+}
+
+/* For the track it was opened for, also when the next one starts meanwhile. */
+internal fun addToPlaylist(playing: MediaItem, playlists: PlaylistChoice, onAdded: () -> Unit = {}): MenuContent = { close ->
+    val track = remember { playing }
+    PlaylistMenu(playlists) {
+        close()
+        onAdded()
+        playlists.add(track, it)
+    }
+}
+
 @Stable
 private class LabelPlace(val place: SideLabels, val focused: MutableState<String?>)
 
@@ -202,20 +210,14 @@ private class LabelPlace(val place: SideLabels, val focused: MutableState<String
 private fun Arranged(labels: SideLabels, line: String, named: Boolean, modifier: Modifier, buttons: @Composable () -> Unit) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small), horizontalAlignment = if (labels == SideLabels.AboveRow) Alignment.Start else Alignment.End) {
         if (labels == SideLabels.AboveRow) {
-            if (!LocalWindowLayout.current.columnShort) Text(
+            Text(
                 text = line,
                 style = CasaType.body,
                 color = if (named) CasaTheme.colors.text else CasaTheme.colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val perRow = LocalWindowLayout.current.sideButtonsPerRow
-            FlowRow(
-                modifier = if (perRow == Int.MAX_VALUE) Modifier else Modifier.fillMaxWidth(),
-                horizontalArrangement = if (perRow == Int.MAX_VALUE) Arrangement.spacedBy(CasaSpace.small / 2) else Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-                maxItemsInEachRow = perRow,
-            ) { buttons() }
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small / 2)) { buttons() }
         } else {
             buttons()
         }
@@ -229,18 +231,13 @@ internal fun Modifier.labelBacking(): Modifier = this
     .padding(horizontal = CasaSpace.control, vertical = CasaSpace.small / 2)
 
 @Composable
-private fun labelOf(sleepTimer: SleepTimer): String = when (sleepTimer) {
-    SleepTimer.Off -> stringResource(R.string.sleep_timer_off)
-    is SleepTimer.Minutes -> stringResource(R.string.sleep_timer_minutes, sleepTimer.count)
-    SleepTimer.EndOfTrack -> stringResource(R.string.sleep_timer_end_of_track)
-}
-
-@StringRes
-private fun RepeatMode.label() = when (this) {
-    RepeatMode.ALL -> R.string.repeat_all
-    RepeatMode.ONE -> R.string.repeat_one
-    RepeatMode.OFF, RepeatMode.UNKNOWN -> R.string.repeat_off
-}
+private fun SideButton(
+    face: ActionFace,
+    labels: LabelPlace,
+    onClick: () -> Unit,
+    alwaysLabelled: Boolean = false,
+    labelledOverLyrics: Boolean = false,
+) = SideButton(face.icon, face.label, labels, onClick, active = face.active, alwaysLabelled = alwaysLabelled, labelledOverLyrics = labelledOverLyrics)
 
 @Composable
 private fun SideButton(

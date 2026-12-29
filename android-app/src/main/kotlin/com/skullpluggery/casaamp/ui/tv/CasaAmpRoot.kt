@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -289,7 +290,7 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination, target: List
     return true
 }
 
-private enum class Panel { Queue, Speakers, AudioPath, Tag }
+private enum class Panel { Queue, Speakers, AudioPath, Tag, Party }
 
 /* An entry leaving with the pop transition is no longer on the back stack, so the section is remembered from when it opened. */
 private fun NavBackStack<NavKey>.sectionOf(destination: Destination): Destination {
@@ -493,7 +494,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 onNavigate = openFromNowPlaying,
                 onClose = closePanel,
             )
-            SpeakersPanelRoute(visible = panel == Panel.Speakers, playback = playback, message = message, openTag = openTag, onClose = closePanel)
+            SpeakersPanelRoute(visible = panel == Panel.Speakers || panel == Panel.Party, atParty = panel == Panel.Party, playback = playback, message = message, openTag = openTag, onClose = closePanel)
             TagPanelRoute(visible = panel == Panel.Tag, subject = tagSubject, playback = playback, message = message, onClose = closePanel)
             AudioPathPanelRoute(
                 visible = panel == Panel.AudioPath,
@@ -654,6 +655,7 @@ private fun SignedInNavigation(
                     onOpenQueue = { openPanel(Panel.Queue, it) },
                     onOpenSpeakers = { openPanel(Panel.Speakers, it) },
                     onOpenAudioPath = { openPanel(Panel.AudioPath, it) },
+                    onOpenParty = { openPanel(Panel.Party, it) },
                     onNavigate = openFromNowPlaying,
                     onBack = closeNowPlaying,
                 )
@@ -996,6 +998,7 @@ private fun NowPlayingRoute(
     onOpenQueue: (List<FocusRequester>) -> Unit,
     onOpenSpeakers: (List<FocusRequester>) -> Unit,
     onOpenAudioPath: (List<FocusRequester>) -> Unit,
+    onOpenParty: (List<FocusRequester>) -> Unit,
     onNavigate: (Destination) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -1029,6 +1032,7 @@ private fun NowPlayingRoute(
     val like by playback.playingLike.collectAsStateWithLifecycle()
     like?.item?.let { RefreshLike(it, playback::refreshLike) }
     val position = remember(playback) { playback::position }
+    val partyOffered by koinViewModel<PartyViewModel>().offered.collectAsStateWithLifecycle()
     val look by preferences.nowPlayingLook.collectAsStateWithLifecycle()
     val toggleLyrics = remember(preferences) { { preferences.setShowLyrics(!preferences.showLyrics.value) } }
     val lyricsShift by lyricsModel.shiftMs.collectAsStateWithLifecycle()
@@ -1063,6 +1067,8 @@ private fun NowPlayingRoute(
                 onOpenQueue = onOpenQueue,
                 onOpenSpeakers = onOpenSpeakers,
                 onOpenAudioPath = onOpenAudioPath,
+                partyOffered = partyOffered,
+                onOpenParty = onOpenParty,
                 onBack = onBack,
                 controls = rememberControlsVisibility(initiallyVisible = shown.still),
                 onHold = shown.onHold,
@@ -1137,7 +1143,7 @@ private fun QueuePanelRoute(
 }
 
 @Composable
-private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, message: PlaybackMessage?, openTag: ((TagSubject) -> Unit)?, onClose: () -> Unit) {
+private fun SpeakersPanelRoute(visible: Boolean, atParty: Boolean, playback: PlaybackViewModel, message: PlaybackMessage?, openTag: ((TagSubject) -> Unit)?, onClose: () -> Unit) {
     val speakers by playback.speakers.collectAsStateWithLifecycle()
     val loaded by playback.speakersLoaded.collectAsStateWithLifecycle()
     val group by playback.speakerGroup.collectAsStateWithLifecycle()
@@ -1146,6 +1152,10 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, me
     val party = koinViewModel<PartyViewModel>()
     val partyOffered by party.offered.collectAsStateWithLifecycle()
     var partyOpen by remember { mutableStateOf(false) }
+    /* Opened at the party, Back leaves the panel: the speakers were never shown. */
+    val openedAtParty by rememberUpdatedState(atParty)
+    val close by rememberUpdatedState(onClose)
+    LaunchedEffect(visible, atParty) { if (visible) partyOpen = atParty }
     val actions = remember(playback, openTag != null) {
         SpeakerActions(
             select = playback::select,
@@ -1160,7 +1170,7 @@ private fun SpeakersPanelRoute(visible: Boolean, playback: PlaybackViewModel, me
             closeSettings = playback::closeSpeakerSettings,
             rename = playback::renameSpeaker,
             setChannels = playback::setOutputChannels,
-            showParty = { partyOpen = it },
+            showParty = { if (!it && openedAtParty) close() else partyOpen = it },
             writeTag = openTag?.let { open -> { open(TagSubject(it.name, speakerId = it.playerId)) } },
         )
     }

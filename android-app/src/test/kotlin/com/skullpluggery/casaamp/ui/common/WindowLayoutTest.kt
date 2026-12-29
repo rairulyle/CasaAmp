@@ -32,7 +32,6 @@ class WindowLayoutTest {
         assertEquals(256.dp, tv.itemArtSize)
         assertEquals(MenuRowHeight, tv.menuRowHeight)
         assertEquals(36.dp, tv.letterSize)
-        assertEquals(Int.MAX_VALUE, tv.sideButtonsPerRow)
         assertFalse(tv.compact || tv.sectionsBelow || tv.artAbove)
         assertTrue(tv.settingsPanes && tv.connectBeside && tv.coverBehindText && tv.deckToEdges && tv.artShown)
     }
@@ -105,40 +104,35 @@ class WindowLayoutTest {
     @Test fun theArtworkAboveLeavesTheControlsTheirRoomOrGoes() {
         phones.filter { it.artAbove }.forEach { layout ->
             assertTrue(layout.artShown, "$layout")
-            assertTrue(layout.height - layout.artMaxHeight - layout.edges.top - layout.edges.bottom >= 400.dp, "$layout")
+            assertTrue(layout.artMaxHeight >= layout.height * 0.35f, "$layout")
+            assertFalse(layout.columnShort, "$layout")
         }
         assertFalse(touched(369.dp, 500.dp).artShown)
     }
 
-    @Test fun theSideButtonsStandInOneRowOnlyWhereAllEightFit() {
-        assertEquals(listOf(Int.MAX_VALUE, Int.MAX_VALUE, 4, Int.MAX_VALUE, 4, Int.MAX_VALUE), phones.map { it.sideButtonsPerRow })
-    }
-
     @Test fun nowPlayingsControlsKeepTheirHeightInEveryWindow() {
-        val sizes = phones + listOf(touched(369.dp, 440.dp), touched(640.dp, 360.dp), touched(480.dp, 300.dp), touched(823.dp, 233.dp), touched(1200.dp, 800.dp))
-        listOf(1f, 1.3f).forEach { scale ->
-            sizes.map { it.copy(fontScale = scale) }.forEach { layout ->
-                val rows = if (layout.sideButtonsPerRow == Int.MAX_VALUE) 1 else 2
-                assertTrue(layout.columnMiddle >= TouchTarget * rows, "$layout")
-                assertTrue(layout.columnScrolls || middleOf(layout) >= layout.columnMiddle, "${middleOf(layout)} left for the buttons in $layout")
-            }
+        val sizes = phones + book + laptop + listOf(touched(369.dp, 440.dp), touched(640.dp, 360.dp), touched(480.dp, 300.dp), touched(823.dp, 233.dp), touched(1200.dp, 800.dp))
+        listOf(1f, 1.3f).flatMap { scale -> sizes.map { it.copy(fontScale = scale) } }.filterNot { it.columnScrolls }.forEach { layout ->
+            assertTrue(middleOf(layout) >= (-0.5).dp, "${middleOf(layout)} left between the title and the controls in $layout")
         }
     }
 
     @Test fun whatTheMusicPlaysFromNeverTakesTheControlsRoom() {
-        val sizes = phones + tv + touched(369.dp, 440.dp) + touched(640.dp, 360.dp)
+        val sizes = phones + touched(369.dp, 440.dp) + touched(640.dp, 360.dp)
         listOf(1f, 1.3f).flatMap { scale -> sizes.map { it.copy(fontScale = scale) } }.filter { it.columnHoldsSource }.forEach {
-            assertTrue(middleOf(it) - 26.dp * it.fontScale >= it.columnMiddle, "$it")
+            assertTrue(middleOf(it) - 26.dp * it.fontScale >= (-0.5).dp, "$it")
         }
-        assertTrue(tv.columnHoldsSource && cover.columnHoldsSource)
+        assertTrue(tv.columnHoldsSource && unfoldedLandscape.columnHoldsSource)
         assertFalse(coverSideways.columnHoldsSource)
     }
 
-    /* What the title, names, quality and the transport leave between them, at their tallest for that window. */
+    /* What the title, names, quality, bar, times and transport leave between them, at their tallest for that window. */
     private fun middleOf(layout: WindowLayout): Dp {
         val art = if (layout.artAbove && layout.artShown) layout.artMaxHeight + CasaSpace.medium else 0.dp
-        val words = (if (layout.columnShort) 38 + 38 + 44 else 38 + 76 + 44 + 32).dp * layout.fontScale
-        return layout.height - layout.edges.top - layout.edges.bottom - art - words - 96.dp
+        val words = (if (layout.columnShort) 38 + 38 + 44 else 38 + 76 + 44).dp * layout.fontScale
+        val transport = CasaSpace.small + if (layout.columnShort) 64.dp else layout.transportButton
+        val top = layout.laptop?.end ?: layout.edges.top
+        return layout.height - top - layout.edges.bottom - (if (layout.laptop != null) CasaSpace.medium else art) - words - 80.dp - transport
     }
 
     @Test fun aPhoneHeldSidewaysShowsAllWithoutScrolling() {
@@ -158,7 +152,6 @@ class WindowLayoutTest {
         assertTrue(book.settingsPanes)
         val categoriesEnd = book.edges.start + CasaSpace.control + book.settingsCategoriesWidth
         assertTrue(categoriesEnd <= 408.dp && categoriesEnd + book.settingsPanesGap >= 415.dp)
-        assertEquals(4, book.sideButtonsPerRow)
         assertFalse(book.artAbove || book.coverBehindText || book.deckToEdges)
     }
 

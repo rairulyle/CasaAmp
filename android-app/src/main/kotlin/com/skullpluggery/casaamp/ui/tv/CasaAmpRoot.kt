@@ -160,7 +160,9 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.LookPicker
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
+import com.skullpluggery.casaamp.ui.tv.nowplaying.PlayerFacts
 import com.skullpluggery.casaamp.ui.tv.nowplaying.WithLyrics
+import com.skullpluggery.casaamp.ui.tv.nowplaying.on
 import com.skullpluggery.casaamp.ui.tv.nowplaying.rememberControlsVisibility
 import com.skullpluggery.casaamp.ui.tv.panels.AudioPathPanel
 import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
@@ -1048,17 +1050,15 @@ private fun NowPlayingRoute(
         onHinted = preferences::lookHintGiven,
         onChoose = preferences::setNowPlayingLook,
     ) { shown ->
-        val stillAt = remember(shown.still, nowPlaying?.trackRef) { position() }
-        val state = if (shown.still) nowPlaying?.copy(isPlaying = false) else nowPlaying
-        val place = if (shown.still) { { stillAt } } else position
-        WithLyrics(shown.look, state, lyricsShown, place, actions) { lyricsOpen ->
+        val facts = PlayerFacts(nowPlaying, position, shownMessage(message ?: silence, reconnecting, panelOpen)).on(shown)
+        WithLyrics(shown.look, facts.state, lyricsShown, facts.position, actions) { lyricsOpen ->
             NowPlayingScreen(
                 look = shown.look,
-                state = state,
+                state = facts.state,
                 quality = quality,
                 noSpeaker = noSpeaker,
-                message = shownMessage(message ?: silence, reconnecting, panelOpen).takeUnless { shown.still },
-                position = place,
+                message = facts.message,
+                position = facts.position,
                 lyrics = lyricsShown,
                 sleepTimer = sleepTimer,
                 like = like,

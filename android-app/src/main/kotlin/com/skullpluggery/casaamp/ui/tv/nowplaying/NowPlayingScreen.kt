@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -89,10 +90,13 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.formatTime
+import com.skullpluggery.casaamp.core.playback.MoreAction
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.SleepTimer
+import com.skullpluggery.casaamp.core.playback.moreActions
 import com.skullpluggery.casaamp.core.playback.skipSeconds
+import com.skullpluggery.casaamp.core.playback.transportActions
 import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
@@ -116,6 +120,7 @@ import com.skullpluggery.casaamp.ui.common.PlayingFromLine
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
+import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.TrackTitleFits
 import com.skullpluggery.casaamp.ui.common.TrackTitleFitsOneLine
 import com.skullpluggery.casaamp.ui.common.byTouch
@@ -146,6 +151,7 @@ private val placeholderArtSize = 200.dp
 private val qualityLineHeight = 36.dp
 private val pausedIconSize = 28.dp
 private val timesHeight = 24.dp
+private val timesWidth = 72.dp
 
 /* A focused name's ring and growth stay clear of the title's descenders. */
 private val titleGap = CasaSpace.small / 2
@@ -203,6 +209,8 @@ fun NowPlayingScreen(
     onOpenQueue: (returnFocus: List<FocusRequester>) -> Unit,
     onOpenSpeakers: (returnFocus: List<FocusRequester>) -> Unit,
     onOpenAudioPath: (returnFocus: List<FocusRequester>) -> Unit,
+    partyOffered: Boolean,
+    onOpenParty: (returnFocus: List<FocusRequester>) -> Unit,
     onBack: () -> Unit,
     controls: ControlsVisibility = rememberControlsVisibility(),
     onHold: (() -> Unit)? = null,
@@ -217,18 +225,18 @@ fun NowPlayingScreen(
     val barFocus = remember { FocusRequester() }
     val swallowed = remember { mutableSetOf<Key>() }
     val layout = LocalWindowLayout.current
-    val touch = byTouch()
     val pointer = showsPointerControls()
     val vinyl = look == NowPlayingLook.VINYL
     /* The artwork stands apart from a column with the text and the controls: always so for a turntable. */
     val column = vinyl || !layout.coverBehindText
+    val more = remember { MoreMenu() }
     val controlsShown = remember(controls) { derivedStateOf { controls.visible } }
     val controlsVisible = controls.visible || track == null
     /* With nothing playing the timer's button shows only for a timer that runs. It stays once it is off: it has focus then. */
     var timerSeen by remember { mutableStateOf(false) }
     LaunchedEffect(sleepTimer) { if (sleepTimer != SleepTimer.Off) timerSeen = true }
 
-    BackHandler { if (controls.visible && track != null && !touch) controls.hide() else onBack() }
+    BackHandler { if (controls.visible && track != null && layout.television) controls.hide() else onBack() }
     InitialFocusEffect { (if (track == null) browseFocus else screenFocus).requestFocus() }
     var menuOpen by remember { mutableStateOf(false) }
     val lyricsPlace = lyricsPlaceOf(track, lyrics, layout.television)
@@ -238,8 +246,10 @@ fun NowPlayingScreen(
     val lyricsUse = remember { LyricsUse() }
     val pane = lyrics.takeIf { lyricsShow }
     val lyricsFocus = lyricsUse.lines.takeIf { pane?.lyrics is Lyrics.Synced }
+    /* A touch layout keeps so few controls on its surface that they never need to make way. */
+    val stays = !layout.television
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
-    LaunchedEffect(panelOpen, menuOpen, pointer, scrub.held) { controls.hold(panelOpen || menuOpen || pointer || scrub.held) }
+    LaunchedEffect(panelOpen, menuOpen, stays, scrub.held) { controls.hold(panelOpen || menuOpen || stays || scrub.held) }
     /* A change of look while the controls show replaces the focused control with the other arrangement's, and the queue
        ending removes the transport, so both place focus again. */
     LaunchedEffect(controlsVisible, column, track != null) {
@@ -258,14 +268,22 @@ fun NowPlayingScreen(
         if (controls.visible && !panelOpen && !controlFocused.get()) firstControlFocus.tryRequestFocus()
     }
 
+    /* A touch layout's controls never hide, so no key reveals them: the first one after a finger brings the focus itself. */
+    val touch = byTouch()
+    LaunchedEffect(touch) {
+        withFrameNanos { }
+        if (touch || layout.television || panelOpen || controlFocused.get()) return@LaunchedEffect
+        (if (more.open) more.firstFocus else if (track == null) browseFocus else firstControlFocus).tryRequestFocus()
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .pulledDown(onBack)
             .then(if (lyricsStage == null) Modifier else Modifier.behindLyrics(lyricsStage))
             .onTouched { if (controls.visible) controls.poke() }
-            .pointerInput(controls, lyricsShow) { detectTapGestures { if (controls.visible && lyricsShow) controls.hide() else controls.poke() } }
-            .then(if (onHold == null) Modifier else Modifier.heldStill(onHold))
+            .pointerInput(controls) { detectTapGestures { controls.poke() } }
+            .then(if (onHold == null || more.open) Modifier else Modifier.heldStill(onHold))
             .onPreviewKeyEvent { event ->
                 when {
                     event.key == Key.Back -> false
@@ -297,6 +315,10 @@ fun NowPlayingScreen(
                 },
             )
         }
+        val speakerName = state?.let { speakerLabel(it) } ?: stringResource(R.string.action_speakers)
+        val speakerAvailable = state?.speakerAvailable != false
+        val modes = track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) }
+        val openSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) }
         val sideButtons: @Composable (Modifier) -> Unit = { placement ->
             AnimatedVisibility(
                 visible = sideButtonsShow(arrangement, controlsVisible, lyricsUse.focused),
@@ -306,15 +328,15 @@ fun NowPlayingScreen(
             ) {
                 SideButtons(
                     modifier = fadeWithoutLayer(),
-                    speakerName = state?.let { speakerLabel(it) } ?: stringResource(R.string.action_speakers),
-                    speakerAvailable = state?.speakerAvailable != false,
+                    speakerName = speakerName,
+                    speakerAvailable = speakerAvailable,
                     labels = when {
                         column && track != null -> SideLabels.AboveRow
                         pane != null -> SideLabels.OverLyrics
                         else -> SideLabels.Beside
                     },
-                    modes = track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) },
-                    lyrics = track?.takeUnless { it.isRadio || it.isSpoken }?.let { lyrics },
+                    modes = modes,
+                    lyrics = track?.takeIf { it.canHaveLyrics }?.let { lyrics },
                     sleepTimer = sleepTimer.takeIf { track != null || timerSeen },
                     showQueue = track == null || track.hasQueue,
                     playingItem = track?.playingItem?.takeIf { it.canBeLiked },
@@ -322,7 +344,7 @@ fun NowPlayingScreen(
                     speakerFocus = speakerFocus,
                     queueFocus = queueFocus,
                     lyricsFocus = lyricsFocus,
-                    onOpenSpeakers = { onOpenSpeakers(listOf(speakerFocus, screenFocus)) },
+                    onOpenSpeakers = openSpeakers,
                     onToggleLike = actions.toggleLike,
                     playlists = actions.playlists,
                     onMenu = { menuOpen = it },
@@ -333,20 +355,51 @@ fun NowPlayingScreen(
                 )
             }
         }
+        val speakerLine: @Composable (Modifier) -> Unit = { SpeakerLine(speakerName, speakerAvailable, openSpeakers, it.focusRequester(speakerFocus)) }
         if (track != null) {
             val sideFocus = if (track.hasQueue) queueFocus else speakerFocus
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus, firstControlFocus, screenFocus)) }
-            val view = TrackView(track, qualityLine, position, actions, controls.visible || pointer, firstControlFocus, speakerFocus, sideFocus, message, sideButtons, pane, arrangement, lyricsUse, controlsShown, barFocus, scrub)
+            val view = TrackView(track, qualityLine, position, actions, controls.visible || pointer, firstControlFocus, speakerFocus, sideFocus, message, sideButtons, pane, arrangement, lyricsUse, controlsShown, barFocus, scrub, PlayerButtonState(track, like, actions, firstControlFocus), more, speakerLine)
             if (column) view.ColumnLayout(look) else view.CoverLayout()
         }
-        if (track == null || !column) {
+        if (track == null && !layout.television) {
+            speakerLine(Modifier.align(Alignment.BottomCenter).padding(bottom = layout.edges.bottom))
+            MoreButton(more, MoreSize, Modifier.align(Alignment.BottomEnd).padding(end = layout.textEdges.end, bottom = layout.edges.bottom))
+        }
+        if (lyricsStage != null && lyricsPlace == LyricsPlace.InCard) LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position)
+        if (!layout.television) {
+            val back = listOf(more.focus, screenFocus)
+            MoreActions(
+                menu = more,
+                actions = moreActions(
+                    playing = state,
+                    lyricsUseful = !lyrics.on || lyrics.present,
+                    timerOffered = track != null || timerSeen,
+                    streamKnown = quality != null,
+                    partyOffered = partyOffered,
+                ),
+                state = MoreState(speakerName, modes, lyrics, sleepTimer, track?.playingItem, actions.playlists),
+            ) { action ->
+                when (action) {
+                    MoreAction.SPEAKER -> onOpenSpeakers(back)
+                    MoreAction.QUEUE -> onOpenQueue(back)
+                    MoreAction.SHUFFLE -> actions.toggleShuffle()
+                    MoreAction.REPEAT -> actions.cycleRepeat()
+                    MoreAction.SLEEP_TIMER -> actions.cycleSleepTimer()
+                    MoreAction.LYRICS -> lyrics.toggle()
+                    MoreAction.AUDIO_PATH -> onOpenAudioPath(back)
+                    MoreAction.PARTY -> onOpenParty(back)
+                    MoreAction.ADD_TO_PLAYLIST -> Unit
+                }
+            }
+        }
+        if (layout.television && (track == null || !column)) {
             sideButtons(
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = layout.textEdges.end, bottom = layout.edges.bottom),
             )
         }
-        if (lyricsStage != null && lyricsPlace == LyricsPlace.InCard) LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position)
     }
 }
 
@@ -382,6 +435,9 @@ private class TrackView(
     val controlsShown: State<Boolean>,
     val barFocus: FocusRequester,
     val scrub: Scrub,
+    val buttons: PlayerButtonState,
+    val more: MoreMenu,
+    val speakerLine: @Composable (Modifier) -> Unit,
 ) {
     val seekable: Boolean = controlsVisible && track.canSeek && (track.duration ?: 0) > 0
 }
@@ -538,12 +594,11 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook) {
         },
     ) { modifier ->
         val layout = LocalWindowLayout.current
-        val scrolls = layout.columnScrolls
-        Column(modifier = modifier.lyricsColumn().then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+        if (!layout.television) TouchColumn(look, modifier.lyricsColumn()) else Column(modifier = modifier) {
             if (layout.columnHoldsSource) Source()
             Title(short = layout.columnShort)
             Quality(below = speakerFocus)
-            Box(modifier = (if (scrolls) Modifier.height(layout.columnMiddle) else Modifier.weight(1f)).fillMaxWidth()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 if (pane != null) Lyrics(pane, Modifier.fillMaxSize().padding(top = CasaSpace.medium).graphicsLayer { alpha = if (message == null) 1f else 0f })
                 Message(modifier = Modifier.align(Alignment.TopStart).padding(vertical = CasaSpace.medium))
                 sideButtons(
@@ -559,6 +614,102 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook) {
             Playback(aboveBar = speakerFocus)
         }
     }
+}
+
+/* A touch layout's column: all of it stands at the bottom, right over the lyrics' card, and what is left above is free
+   for a message, which may reach over the artwork. */
+@Composable
+private fun TrackView.TouchColumn(look: NowPlayingLook, modifier: Modifier) {
+    val layout = LocalWindowLayout.current
+    val place = primaryPlace(look, track.transportActions, layout)
+    val short = layout.columnShort
+    val withSource = layout.columnHoldsSource
+    Column(modifier = if (layout.columnScrolls) modifier.verticalScroll(rememberScrollState()) else modifier) {
+        val free = (if (layout.columnScrolls) Modifier.heightIn(min = TouchTarget) else Modifier.weight(1f)).fillMaxWidth()
+        when (place) {
+            PrimaryPlace.Row -> {
+                Box(modifier = free) { TouchMessage() }
+                if (withSource) Source()
+                TitleAndButtons(short)
+            }
+            PrimaryPlace.Stack -> {
+                Box(modifier = free) {
+                    TouchMessage(Modifier.padding(end = PillsWidth + BesideGap))
+                    buttons.Pills(Modifier.align(Alignment.BottomEnd).wrapContentHeight(Alignment.Bottom, unbounded = true))
+                }
+                Spacer(modifier = Modifier.height(stackGap))
+                MoreAndTitle(withSource, short)
+            }
+            PrimaryPlace.StackBeside -> Row(modifier = free, horizontalArrangement = Arrangement.spacedBy(BesideGap), verticalAlignment = Alignment.Bottom) {
+                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) { TouchMessage() }
+                    MoreAndTitle(withSource, short)
+                }
+                buttons.Pills()
+            }
+        }
+        TouchPlayback(place)
+    }
+}
+
+@Composable
+private fun TrackView.TouchMessage(modifier: Modifier = Modifier) =
+    Message(modifier.fillMaxSize().wrapContentHeight(Alignment.Bottom, unbounded = true).padding(vertical = CasaSpace.small), overLyrics = true)
+
+@Composable
+private fun TrackView.TitleAndButtons(short: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(BesideGap)) {
+        Box(modifier = Modifier.weight(1f)) { Title(short = short) }
+        buttons.LikeAndMore(more)
+    }
+    Quality(below = barFocus.takeIf { seekable } ?: speakerFocus)
+}
+
+@Composable
+private fun TrackView.MoreAndTitle(withSource: Boolean, short: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(BesideGap), verticalAlignment = Alignment.CenterVertically) {
+        MoreButton(more, MoreSize, Modifier.focusProperties { up = playPauseFocus })
+        Column(modifier = Modifier.weight(1f)) {
+            if (withSource) Source()
+            Title(short = short)
+            Quality(below = barFocus.takeIf { seekable } ?: speakerFocus)
+        }
+    }
+}
+
+@Composable
+private fun TrackView.TouchPlayback(place: PrimaryPlace) {
+    val duration = track.duration?.takeIf { it > 0 }
+    val elapsed = rememberPosition(position)
+    if (duration != null) {
+        ProgressBar(
+            position = elapsed,
+            duration = duration,
+            seekable = seekable,
+            skipSeconds = track.skipSeconds,
+            onSkip = actions.skip,
+            onSeek = actions.seek,
+            scrub = scrub,
+            down = speakerFocus,
+            modifier = Modifier.padding(top = CasaSpace.small).neverHeld().focusRequester(barFocus).focusProperties { if (track.hasQueue) up = quality.focus },
+        )
+    }
+    Box(modifier = Modifier.fillMaxWidth().graphicsLayer(), contentAlignment = Alignment.Center) {
+        if (duration != null) {
+            ElapsedTime(position = elapsed, duration = duration, scrub = scrub, modifier = Modifier.align(Alignment.CenterStart))
+            Text(text = formatTime(duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textSecondary, modifier = Modifier.align(Alignment.CenterEnd))
+        }
+        if (track.isRadio) {
+            Text(text = stringResource(R.string.now_playing_live_radio), style = CasaType.caption, color = CasaTheme.colors.textSecondary, modifier = Modifier.align(Alignment.CenterStart))
+        }
+        speakerLine(
+            (if (place == PrimaryPlace.Row) Modifier else Modifier.aboveLyricsCard()).padding(horizontal = timesWidth * LocalWindowLayout.current.fontScale).focusProperties {
+                if (seekable) up = barFocus
+                if (place == PrimaryPlace.Row) down = playPauseFocus
+            },
+        )
+    }
+    if (place == PrimaryPlace.Row) buttons.TransportRow(Modifier.padding(top = CasaSpace.small).aboveLyricsCard().focusProperties { up = speakerFocus })
 }
 
 /* Down goes past the names where neither opens anything: a side button can be nearer than the quality. */
@@ -760,7 +911,7 @@ private fun TimeRow(
                 modifier = fadeWithoutLayer().aboveLyricsCard(),
                 isPlaying = track.isPlaying,
                 canSkip = track.canSkip,
-                skipSeconds = track.skipSeconds.takeIf { track.isSpoken && track.canSeek },
+                skipSeconds = track.skipSeconds.takeIf { track.skipsSeconds },
                 playPauseFocus = playPauseFocus,
                 up = up,
                 right = right,
@@ -865,6 +1016,8 @@ private fun NowPlayingPreview(
                     onOpenQueue = {},
                     onOpenSpeakers = {},
                     onOpenAudioPath = {},
+                    partyOffered = false,
+                    onOpenParty = {},
                     onBack = {},
                     controls = rememberControlsVisibility(initiallyVisible = controlsVisible),
                 )

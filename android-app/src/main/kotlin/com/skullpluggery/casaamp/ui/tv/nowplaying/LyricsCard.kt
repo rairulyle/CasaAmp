@@ -111,7 +111,7 @@ internal fun lyricsPlace(offered: Boolean, television: Boolean): LyricsPlace = w
 }
 
 internal fun lyricsPlaceOf(track: NowPlaying?, lyrics: LyricsShown, television: Boolean): LyricsPlace =
-    lyricsPlace(lyricsOffered(music = track != null && !track.isRadio && !track.isSpoken, wanted = lyrics.on, present = lyrics.present), television)
+    lyricsPlace(lyricsOffered(music = track?.canHaveLyrics == true, wanted = lyrics.on, present = lyrics.present), television)
 
 /* As wide as the player's column, and in the middle of it. */
 internal fun cardAcross(columnStart: Float, columnEnd: Float, maxWidth: Float): ClosedFloatingPointRange<Float> {

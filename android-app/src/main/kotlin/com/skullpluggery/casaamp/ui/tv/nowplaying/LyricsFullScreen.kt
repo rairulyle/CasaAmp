@@ -425,17 +425,8 @@ private fun PageControls(track: NowPlaying, position: () -> Double, scrub: Scrub
                 Text(text = formatTime(duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textSecondary)
             }
         }
-        Transport(
-            isPlaying = track.isPlaying,
-            canSkip = track.canSkip,
-            skipSeconds = null,
-            playPauseFocus = playFocus,
-            up = if (duration != null && track.canSeek) barFocus else FocusRequester.Default,
-            right = FocusRequester.Default,
-            onPrevious = actions.previous,
-            onPlayPause = actions.playPause,
-            onNext = actions.next,
-            onSkip = actions.skip,
+        PlayerButtonState(track, like = null, actions, playFocus).TransportRow(
+            Modifier.focusProperties { if (duration != null && track.canSeek) up = barFocus },
         )
     }
 }

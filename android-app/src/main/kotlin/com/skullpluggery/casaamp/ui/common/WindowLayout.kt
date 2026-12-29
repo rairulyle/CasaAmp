@@ -41,26 +41,26 @@ private val touchedPanelMinWidth = 400.dp
 private val settingsPanesFrom = 680.dp
 private val connectBesideFrom = 900.dp
 private val coverFrom = 700.dp
-/* Eight buttons in a column. */
+/* A TV's eight side buttons in a column. */
 private val sideColumnHeight = 472.dp
 private val deckTextWidth = 340.dp
-private val oneButtonRowFrom = 382.dp
 private const val HOME_HERO_HEIGHT = 0.6f
 private const val PANEL_WIDTH = 0.4f
-private const val ART_HEIGHT_ABOVE = 0.45f
+private const val ART_HEIGHT_ABOVE = 0.6f
 private val artLeastHeight = 120.dp
-private val columnHeight = 400.dp
-private val columnHeightTwoRows = 450.dp
 
-/* Now playing's column, from its own pieces: a line of the title, one of the names, the quality, the line that names the
-   buttons, and the bar with the transport under it. */
+/* Now playing's column, from its own pieces: a line of the title, one of the names, the quality, and the controls under
+   them. On a TV those are the line that names the side buttons, the buttons, and the bar with the transport; elsewhere the bar,
+   the line with the times and the speaker, and the transport. */
 private val titleLine = 38.dp
 private val namesLine = 38.dp
 private val qualityLine = 44.dp
-private val buttonsLabel = 32.dp
 private val sourceLine = 26.dp
-private val barAndTransport = 96.dp
-private val buttonsRoom = CasaSpace.small * 2
+private val televisionControls = 192.dp
+private val barAndTimes = 80.dp
+private const val TRANSPORT_WIDTH = 0.21f
+private val transportLeast = 64.dp
+private val transportMost = 96.dp
 
 /* The least a finger should have to press. */
 val TouchTarget = 48.dp
@@ -156,25 +156,11 @@ data class WindowLayout(
        controls the other. */
     val artAbove = if (hinge != null) laptop != null else width < height
     val coverBehindText = television && hinge == null && !artAbove && width >= coverFrom && height - edges.top - edges.bottom >= sideColumnHeight
-    private val columnBesideWide = hinge == null && !artAbove && width - height * TURNTABLE_ASPECT >= deckTextWidth
-    val deckToEdges = television && columnBesideWide
+    val deckToEdges = television && hinge == null && !artAbove && width - height * TURNTABLE_ASPECT >= deckTextWidth
     val artMaxHeight: Dp
-        get() {
-            val below = if (sideButtonsPerRow == Int.MAX_VALUE) columnHeight else columnHeightTwoRows
-            return (height * ART_HEIGHT_ABOVE).coerceAtMost(height - edges.top - edges.bottom - below)
-        }
+        get() = (height * ART_HEIGHT_ABOVE).coerceAtMost(roomAboveTitle - CasaSpace.medium - CasaSpace.small - transportButton)
     val artShown = hinge != null || if (artAbove) artMaxHeight >= artLeastHeight else !(compact && short)
     val artMaxWidth get() = width * ART_WIDTH_BESIDE
-    val sideButtonsPerRow: Int
-        get() {
-            val taken = when {
-                book != null -> book.end + CasaSpace.large + textEdges.end
-                artAbove || compact -> textEdges.start + textEdges.end
-                else -> artMaxWidth + textEdges.start * 2 + textEdges.end
-            }
-            return if (columnBesideWide || width - taken >= oneButtonRowFrom) Int.MAX_VALUE else 4
-        }
-
     private val columnRoom: Dp
         get() = when {
             laptop != null -> height - laptop.end - CasaSpace.medium - edges.bottom
@@ -182,19 +168,21 @@ data class WindowLayout(
             else -> height - edges.top - edges.bottom
         }
 
-    /* The column in full: a title and names of three lines, and a line above the buttons that names them. What the music
-       plays from stands above the title only where there is room besides. */
-    private val columnInFull get() = (titleLine + namesLine * 2 + qualityLine + buttonsLabel) * fontScale + buttonRows + buttonsRoom + barAndTransport
-    private val columnAtLeast get() = (titleLine + namesLine + qualityLine) * fontScale + buttonRows + buttonsRoom + barAndTransport
-    private val buttonRows get() = if (sideButtonsPerRow == Int.MAX_VALUE) TouchTarget else TouchTarget * 2 + CasaSpace.small
+    /* A touch layout's transport, high as well as wide. Above it the column has the title and names, of three lines at
+       most, and the bar with the times. The artwork above gets all the room these leave. */
+    val transportButton: Dp
+        get() = if (compact || artAbove) ((width - textEdges.start - textEdges.end) * TRANSPORT_WIDTH).coerceIn(transportLeast, transportMost) else transportLeast
+    private val wordsInFull get() = (titleLine + namesLine * 2 + qualityLine) * fontScale
+    val roomAboveTitle get() = height - edges.top - edges.bottom - wordsInFull - barAndTimes
+    val roomAboveBar get() = columnRoom - barAndTimes
+    private val columnInFull get() = wordsInFull + if (television) televisionControls else barAndTimes + CasaSpace.small + transportButton
+    private val columnAtLeast get() = (titleLine + namesLine + qualityLine) * fontScale + barAndTimes + CasaSpace.small + transportLeast
 
-    /* Too low for all of it, the column keeps one line for the title and one for the names, and drops the one above the
-       buttons. Lower still it scrolls, with the buttons' room kept, so no control is ever squeezed. */
-    val columnShort get() = columnRoom < columnInFull
+    /* Too low for all of it, the column keeps one line for the title and one for the names. Lower still it scrolls, so no
+       control is ever squeezed. What the music plays from stands above the title only where there is room besides. */
+    val columnShort get() = columnRoom < columnInFull - 1.dp
     val columnHoldsSource get() = columnRoom >= columnInFull + sourceLine * fontScale
-
     val columnScrolls get() = columnRoom < columnAtLeast
-    val columnMiddle get() = buttonRows + buttonsRoom
 
     private fun marginsOf(across: Dp, down: Dp) = Edges(
         start = clear(across, insets.start),

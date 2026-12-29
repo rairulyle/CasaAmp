@@ -12,34 +12,31 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 
-/* Lyrics with the track they belong to. */
-data class TrackLyrics(val trackRef: Pair<String, String>?, val lyrics: Lyrics) {
-    fun of(track: NowPlaying?): Lyrics = lyrics.takeIf { track?.trackRef == trackRef } ?: Lyrics.None
+/* Lyrics with the track they belong to. `present` is whether it has any: until that is known, the answer for the track
+   before, so now playing changes its arrangement at most once per track. `before` are that track's, for a screen that has
+   not come to this one yet. */
+data class TrackLyrics(val trackRef: Pair<String, String>?, val lyrics: Lyrics, val present: Boolean, private val before: TrackLyrics? = null) {
+    fun of(track: NowPlaying?): TrackLyrics = listOfNotNull(this, before).firstOrNull { it.trackRef == track?.trackRef } ?: copy(lyrics = Lyrics.None)
 }
-
-private class Answer(val lyrics: TrackLyrics, val known: Boolean)
 
 /* Item ids are a server's own database ids, so the same pair on another server is another track. */
-private data class LyricsKey(val server: String, val itemId: String, val provider: String) {
-    fun answer(lyrics: Lyrics, known: Boolean) = Answer(TrackLyrics(itemId to provider, lyrics), known)
-}
+private data class LyricsKey(val server: String, val itemId: String, val provider: String)
 
-private val noAnswer = Answer(TrackLyrics(null, Lyrics.None), known = true)
+private val noLyrics = TrackLyrics(null, Lyrics.None, present = false)
 
 private data class ShiftKey(val accountId: String, val itemId: String, val provider: String)
 
 /* `lyrics` is None while a track's lyrics load, while lyrics are switched off and while signed out (`server`
-   is then empty); a change cancels the fetch it replaces. `hasLyrics` keeps the previous track's answer until
-   the new one arrives, so now playing changes its arrangement at most once per track. Only lyrics that could not
-   be asked for, which counts as none, are asked for again on the next connection. */
+   is then empty); a change cancels the fetch it replaces. Only lyrics that
+   could not be asked for, which counts as none, are asked for again on the next connection. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsViewModel(
     nowPlaying: Flow<NowPlaying?>,
@@ -50,26 +47,15 @@ class LyricsViewModel(
     accountId: Flow<String>,
     private val preferences: AccountPreferences,
 ) : ViewModel() {
-    private val answers: StateFlow<Answer> = combine(nowPlaying.map { it?.trackRef }, server, showLyrics) { ref, base, on ->
+    private var last = noLyrics
+
+    val lyrics: StateFlow<TrackLyrics> = combine(nowPlaying.map { it?.trackRef }, server, showLyrics) { ref, base, on ->
         ref?.takeIf { on && base.isNotEmpty() }?.let { LyricsKey(base, it.first, it.second) }
     }
         .distinctUntilChanged()
-        .transformLatest { key ->
-            if (key == null) {
-                emit(noAnswer)
-            } else {
-                emit(key.answer(Lyrics.None, known = false))
-                emitLyrics(key)
-            }
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, noAnswer)
-
-    val lyrics: StateFlow<TrackLyrics> = answers.map { it.lyrics }.stateIn(viewModelScope, SharingStarted.Eagerly, noAnswer.lyrics)
-
-    val hasLyrics: StateFlow<Boolean> = answers
-        .filter { it.known }
-        .map { it.lyrics.lyrics != Lyrics.None }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        .transformLatest { key -> if (key == null) emit(noLyrics) else emitLyrics(key) }
+        .onEach { last = it }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, noLyrics)
 
     private val shifted: StateFlow<ShiftKey?> = combine(nowPlaying.map { it?.trackRef }, accountId) { ref, account ->
         ref?.takeIf { account.isNotEmpty() }?.let { ShiftKey(account, it.first, it.second) }
@@ -83,13 +69,20 @@ class LyricsViewModel(
         shifted.value?.let { key -> preferences.update(key.accountId) { it.withLyricsStep(key.itemId, key.provider, later) } }
     }
 
-    private tailrec suspend fun FlowCollector<Answer>.emitLyrics(key: LyricsKey) {
+    private suspend fun FlowCollector<TrackLyrics>.emitLyrics(key: LyricsKey) {
+        val before = last.copy(before = null)
+        val loading = TrackLyrics(key.itemId to key.provider, Lyrics.None, before.present, before)
+        emit(loading)
+        emitAnswer(key, loading)
+    }
+
+    private tailrec suspend fun FlowCollector<TrackLyrics>.emitAnswer(key: LyricsKey, loading: TrackLyrics) {
         // Taken before the fetch: the next connection can be there before the fetch has failed.
         val next = newConnections()
         val found = fetch(key.itemId, key.provider)
-        emit(key.answer(found ?: Lyrics.None, known = true))
+        emit(loading.copy(lyrics = found ?: Lyrics.None, present = found != null && found != Lyrics.None))
         if (found != null) return
         next.first()
-        emitLyrics(key)
+        emitAnswer(key, loading)
     }
 }

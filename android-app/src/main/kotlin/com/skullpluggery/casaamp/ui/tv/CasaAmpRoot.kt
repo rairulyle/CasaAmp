@@ -1032,9 +1032,8 @@ private fun NowPlayingRoute(
     val silence = if (silentHere) PlaybackMessage(R.string.speaker_silent_here, MessageTone.Info) else null
     val sleepTimer by playback.sleepTimer.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
-    val trackLyrics by lyricsModel.lyrics.collectAsStateWithLifecycle()
-    val lyrics = trackLyrics.of(nowPlaying)
-    val hasLyrics by lyricsModel.hasLyrics.collectAsStateWithLifecycle()
+    val latestLyrics by lyricsModel.lyrics.collectAsStateWithLifecycle()
+    val lyrics = latestLyrics.of(nowPlaying)
     val showLyrics by preferences.showLyrics.collectAsStateWithLifecycle()
     val actions = remember(playback) {
         NowPlayingActions(
@@ -1059,8 +1058,8 @@ private fun NowPlayingRoute(
     val look by preferences.nowPlayingLook.collectAsStateWithLifecycle()
     val toggleLyrics = remember(preferences) { { preferences.setShowLyrics(!preferences.showLyrics.value) } }
     val lyricsShift by lyricsModel.shiftMs.collectAsStateWithLifecycle()
-    val lyricsShown = remember(lyrics, hasLyrics, showLyrics, lyricsShift) {
-        LyricsShown(lyrics, present = hasLyrics, on = showLyrics, toggle = toggleLyrics, shiftMs = lyricsShift, stepShift = lyricsModel::stepShift)
+    val lyricsShown = remember(lyrics.lyrics, lyrics.present, showLyrics, lyricsShift) {
+        LyricsShown(lyrics.lyrics, present = lyrics.present, on = showLyrics, toggle = toggleLyrics, shiftMs = lyricsShift, stepShift = lyricsModel::stepShift)
     }
     val hintDue by preferences.lookHintDue.collectAsStateWithLifecycle()
     LookPicker(

@@ -18,10 +18,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skullpluggery.casaamp.core.audio.QualityTier
@@ -36,11 +39,16 @@ internal object QualityBadgeColors {
 }
 
 val QualityBadgeHeight = 24.dp
+private val badgeTextMargin = 2.dp
 private val badgeShape = RoundedCornerShape(6.dp)
 private val glyphSize = 12.dp
 private val edgeWidth = 1.5.dp
 private val badgeText = CasaType.badge.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
 private val barHeights = listOf(0.45f, 1f, 0.7f, 0.3f)
+
+/* Grows with a large font, so the word on the badge is never cut. */
+@Composable
+fun qualityBadgeHeight(): Dp = with(LocalDensity.current) { badgeText.lineHeight.toDp() + badgeTextMargin * 2 }.coerceAtLeast(QualityBadgeHeight)
 
 /* CasaAmp's own mark for a stream's tier, drawn in code: gold for hi-res, silver for lossless. `label` is the
    word on it, from the app's strings. */
@@ -50,7 +58,7 @@ fun QualityBadge(tier: QualityTier, label: String, modifier: Modifier = Modifier
     val ink = if (gold) QualityBadgeColors.goldText else QualityBadgeColors.silverText
     Row(
         modifier = modifier
-            .height(QualityBadgeHeight)
+            .height(qualityBadgeHeight())
             .then(if (gold) Modifier.background(QualityBadgeColors.goldFill, badgeShape) else Modifier)
             .border(edgeWidth, if (gold) QualityBadgeColors.goldEdge else QualityBadgeColors.silverEdge, badgeShape)
             .padding(horizontal = CasaSpace.small),
@@ -68,7 +76,7 @@ fun QualityIcon(tier: QualityTier, label: String, modifier: Modifier = Modifier)
     val gold = tier == QualityTier.HI_RES
     Box(
         modifier = modifier
-            .size(QualityBadgeHeight)
+            .size(qualityBadgeHeight())
             .then(if (gold) Modifier.background(QualityBadgeColors.goldFill, badgeShape) else Modifier)
             .border(edgeWidth, if (gold) QualityBadgeColors.goldEdge else QualityBadgeColors.silverEdge, badgeShape)
             .semantics { contentDescription = label },

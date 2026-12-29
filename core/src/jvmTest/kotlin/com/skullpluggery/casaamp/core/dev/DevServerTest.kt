@@ -570,7 +570,7 @@ class DevServerTest {
             request("4", "time")
             receiveUntil("4").map { it["event"]?.jsonPrimitive?.content ?: "reply" }
         }
-        assertEquals(listOf("queue_items_updated", "queue_updated", "queue_time_updated", "reply", "player_updated", "reply"), names)
+        assertEquals(listOf("queue_items_updated", "queue_updated", "queue_updated", "queue_time_updated", "reply", "player_updated", "reply"), names)
     }
 
     @Test
@@ -847,7 +847,7 @@ class DevServerTest {
 
     private fun told(events: List<JsonObject>) = events.filter { it.getValue("event").jsonPrimitive.content.startsWith("queue_") }.map { event ->
         when (val data = event.getValue("data")) {
-            is JsonObject -> maJson.decodeFromJsonElement(PlayerQueue.serializer(), data).run { "${currentItem!!.title} ${elapsedTime.toInt()}" }
+            is JsonObject -> maJson.decodeFromJsonElement(PlayerQueue.serializer(), data).run { "${currentItem!!.title} ${elapsedTime.toInt()}" + if (extras.starting) " starting" else "" }
             else -> "at ${data.jsonPrimitive.double.toInt()}"
         }
     }
@@ -869,7 +869,23 @@ class DevServerTest {
         events.clear()
         now += 0.5
         world.tick()
-        assertEquals(listOf("Distant Garden (Reprise) 0", "at 0"), told(events))
+        assertEquals(listOf("Distant Garden (Reprise) 0 starting", "Distant Garden (Reprise) 0", "at 0"), told(events))
+    }
+
+    /* `handle_play_action` holds `play_action_in_progress` until the speaker plays; the position is the speaker's from then on. */
+    @Test
+    fun aSpeakerThatFillsItsBufferIsToldOfAsStarting() {
+        var now = 1_000.0
+        val events = mutableListOf<JsonObject>()
+        val world = DevWorld(bufferSeconds = 4.0, now = { now }, emit = { synchronized(events) { events += it } })
+        world.queueSeek(DevWorld.LIVING_ROOM, 20)
+        now += 3.9
+        world.tick()
+        assertEquals(listOf("Slow Ferry 20 starting"), told(events))
+        events.clear()
+        now += 1.2
+        world.tick()
+        assertEquals(listOf("Slow Ferry 21", "at 21"), told(events))
     }
 
     /* `on_player_position_jumped` tells the time at once, `on_player_update` the item half a second later. */
@@ -886,6 +902,7 @@ class DevServerTest {
         now += 0.5
         world.tick(naming = 0.5)
         assertEquals("Distant Thimble 0", told(events)[1])
+        assertTrue(queueOf(world, DevWorld.LIVING_ROOM).elapsedTime > 0, "a speaker never reports exactly the start")
         assertEquals(0.6, queueOf(world, DevWorld.LIVING_ROOM).positionAt(now), 0.001)
     }
 
@@ -900,7 +917,7 @@ class DevServerTest {
         val advanced = queueOf(world, DevWorld.LIVING_ROOM)
         assertEquals(start.currentIndex!! + 1, advanced.currentIndex)
         assertEquals(PlaybackState.PLAYING, advanced.state)
-        assertEquals(start.elapsedTimeLastUpdated + remaining, advanced.elapsedTimeLastUpdated, 0.001)
+        assertEquals(now, advanced.elapsedTimeLastUpdated, 0.001)
         assertEquals(1.0, advanced.positionAt(now), 0.001)
         val bedroom = queueOf(world, DevWorld.BEDROOM)
         now += 120

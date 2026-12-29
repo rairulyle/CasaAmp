@@ -227,7 +227,7 @@ internal fun queueJson(queue: Queue, owner: Speaker, processing: Processing, is2
         put("flow_mode", false)
         put("resume_pos", 0)
         put("is_dynamic", queue.dynamic)
-        putJsonObject("extra_attributes") {}
+        putJsonObject("extra_attributes") { put("play_action_in_progress", queue.soundsAt != null) }
         putJsonArray("radio_source") {}
     }
 }

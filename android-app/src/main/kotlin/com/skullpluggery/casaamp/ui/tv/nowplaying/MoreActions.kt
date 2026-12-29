@@ -16,6 +16,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -81,6 +82,7 @@ import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MenuAnchor
@@ -127,7 +129,8 @@ internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreS
     AnimatedVisibility(visible = menu.open, enter = EnterTransition.None, exit = ExitTransition.None, modifier = Modifier.fillMaxSize()) {
         /* One whose last press made it useless stays until the menu is opened again: nothing moves under the finger. */
         val listed = remember(state.playingItem?.uri) { actions }
-        val dim by transition.animateFloat(transitionSpec = { tween(RISE_MILLIS) }, label = "moreDim") { if (it == EnterExitState.Visible) DIM else 0f }
+        val motion = LocalEffects.current.motion
+        val dim by transition.animateFloat(transitionSpec = { if (motion) tween(RISE_MILLIS) else snap() }, label = "moreDim") { if (it == EnterExitState.Visible) DIM else 0f }
         val background = CasaTheme.colors.background
         Box(
             modifier = Modifier
@@ -137,7 +140,7 @@ internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreS
                 .draggable(rememberDraggableState { }, Orientation.Vertical, onDragStopped = { menu.close() }),
         )
         Placed(menu, listed) { index, action, atStart ->
-            val risen = Modifier.risen(transition, listed.size - 1 - index)
+            val risen = Modifier.risen(transition, listed.size - 1 - index, motion)
             if (index == 0) InitialFocusEffect { menu.firstFocus.tryRequestFocus() }
             val modifier = risen.then(if (index == 0) Modifier.focusRequester(menu.firstFocus) else Modifier)
             if (action == MoreAction.ADD_TO_PLAYLIST && state.playingItem != null) {
@@ -171,9 +174,15 @@ private fun faceOf(action: MoreAction, state: MoreState): ActionFace = when (act
 }
 
 @Composable
-private fun Modifier.risen(transition: Transition<EnterExitState>, order: Int): Modifier {
+private fun Modifier.risen(transition: Transition<EnterExitState>, order: Int, motion: Boolean): Modifier {
     val shown by transition.animateFloat(
-        transitionSpec = { if (targetState == EnterExitState.Visible) tween(RISE_MILLIS, order * STEP_MILLIS, FastOutSlowInEasing) else tween(LEAVE_MILLIS) },
+        transitionSpec = {
+            when {
+                !motion -> snap()
+                targetState == EnterExitState.Visible -> tween(RISE_MILLIS, order * STEP_MILLIS, FastOutSlowInEasing)
+                else -> tween(LEAVE_MILLIS)
+            }
+        },
         label = "moreRow",
     ) { if (it == EnterExitState.Visible) 1f else 0f }
     return graphicsLayer {

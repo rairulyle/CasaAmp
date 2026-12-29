@@ -58,6 +58,11 @@ class MorePlaceTest {
         assertTrue(place.cell >= 150.dp, case)
     }
 
+    @Test fun aListThatHoldsAllItsRowsDoesNotScrollWhereverItStands() {
+        (0..40).map { chevron(740.dp, 200.dp + it.dp * 0.381f) }.forEach { assertFalse(morePlace(unfoldedSideways, bar, it, all - 1).scrolls, "$it") }
+        assertTrue(morePlace(touched(320.dp, 240.dp), bar, chevron(260.dp, 60.dp), all).scrolls)
+    }
+
     @Test fun theListKeepsToTheChevronsSideOfAFold() {
         opened.filter { (layout, _) -> layout.book != null }.forEach { (layout, chevron) -> assertTrue(morePlace(layout, bar, chevron, all).list.left >= layout.book!!.end) }
         opened.filter { (layout, _) -> layout.laptop != null }.forEach { (layout, chevron) -> assertTrue(morePlace(layout, bar, chevron, all).list.top >= layout.laptop!!.end) }

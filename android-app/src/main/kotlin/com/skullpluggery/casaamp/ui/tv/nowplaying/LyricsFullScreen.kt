@@ -5,7 +5,7 @@
  * to the next line and waits while someone reads elsewhere, and the fades at its ends),
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/LyricsGlowLine.kt (the lines' size and, by their distance from the
  * current one, their scale, opacity and blur), app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt (the
- * header cover's size and place), app/src/main/kotlin/com/mochyy/mochymusic/ui/player/PlayerHandle.kt (the handle) and
+ * header cover's size and place) and
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/flagship/FlagshipLandscape.kt (the cover and controls beside the
  * lyrics in a wide window), licensed under the GNU General Public License, version 3. Changed for CasaAmp: lines are not
  * lit word by word, every line reads in full while someone looks around, the next line keeps CasaAmp's contrast, the
@@ -23,9 +23,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -94,10 +92,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -184,12 +179,6 @@ private val headerCoverCorner = 18.dp
 private val headerTop = 28.dp
 private const val BESIDE_COVER_HEIGHT = 0.47f
 private const val BESIDE_WIDTH = 0.42f
-
-private val handleLength = 100.dp
-private val handleThickness = 5.dp
-private val handleDown = 10.dp
-private const val HANDLE_ALPHA = 0.6f
-private val handleRoom = TouchTarget - handleDown * 2
 
 /* How a line of the page is drawn, by where it stands from the current one. */
 internal data class PageLineLook(val alpha: Float, val scale: Float, val blur: Float)
@@ -315,7 +304,7 @@ private fun LyricsFullScreen(
                 controls(Modifier.widthIn(max = pageMaxWidth).then(margin).padding(bottom = CasaSpace.large))
             }
         }
-        Handle(stage, Modifier.align(Alignment.TopCenter).padding(top = layout.insets.top))
+        SheetHandle(R.string.lyrics_close, stage::hide, Modifier.align(Alignment.TopCenter).padding(top = layout.insets.top).graphicsLayer { alpha = smoothStep(stage.progress) })
         FlyingCover(stage, look, track.artUrl(ArtSize.S1024))
     }
 }
@@ -361,22 +350,6 @@ private fun Modifier.pulledIntoCard(stage: LyricsStage, pull: PagePull): Modifie
         onDragStarted = { stage.take() },
         onDragStopped = { speed -> stage.letGo(-speed / distance()) },
     )
-}
-
-@Composable
-private fun Handle(stage: LyricsStage, modifier: Modifier) {
-    val label = stringResource(R.string.lyrics_close)
-    val color = CasaTheme.colors.text.copy(alpha = HANDLE_ALPHA)
-    Box(
-        modifier = modifier
-            .graphicsLayer { alpha = smoothStep(stage.progress) }
-            .size(width = handleLength + TouchTarget, height = handleRoom)
-            .semantics { contentDescription = label }
-            .pressed(stage::hide),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Box(modifier = Modifier.padding(top = handleDown - handleThickness / 2).size(handleLength, handleThickness).background(color, RoundedCornerShape(percent = 50)))
-    }
 }
 
 /* What the small cover grows out of: the player's cover, or a turntable's label. */
@@ -666,15 +639,4 @@ private fun PageLine(line: LyricLine, look: State<PageLineLook>, motion: Boolean
 private fun Modifier.fadedEnds(top: Float, bottomFrom: Float): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
     drawContent()
     drawRect(Brush.verticalGradient(0f to Color.Transparent, top to Color.Black, bottomFrom to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-}
-
-@Composable
-private fun Modifier.pressed(onPress: () -> Unit): Modifier {
-    val press by rememberUpdatedState(onPress)
-    return pointerInput(Unit) { detectTapGestures { press() } }.semantics {
-        onClick {
-            press()
-            true
-        }
-    }
 }

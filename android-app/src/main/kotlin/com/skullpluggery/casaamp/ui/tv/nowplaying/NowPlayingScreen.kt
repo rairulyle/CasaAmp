@@ -396,6 +396,7 @@ fun NowPlayingScreen(
                 }
             }
         }
+        if (!layout.television) SheetHandle(R.string.now_playing_close, onBack, Modifier.align(Alignment.TopCenter).padding(top = layout.insets.top))
         if (layout.television && (track == null || !column)) {
             sideButtons(
                 Modifier

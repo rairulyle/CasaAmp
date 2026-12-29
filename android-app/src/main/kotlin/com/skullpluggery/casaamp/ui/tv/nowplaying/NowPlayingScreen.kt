@@ -624,7 +624,7 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
 @Composable
 private fun TrackView.TouchColumn(look: NowPlayingLook, modifier: Modifier) {
     val layout = LocalWindowLayout.current
-    val plan = columnPlan(look, track.transportActions, layout)
+    val plan = columnPlan(look, track.transportActions, layout, timed = (track.duration ?: 0) > 0)
     Column(modifier = modifier) {
         val free = Modifier.weight(1f).fillMaxWidth()
         when (plan.place) {
@@ -713,6 +713,8 @@ private fun TrackView.TouchPlayback(plan: ColumnPlan) {
     }
     TimesAndSpeaker(
         below = LocalWindowLayout.current.speakerBelowTimes,
+        centred = plan.times.centred,
+        modifier = Modifier.padding(top = plan.times.gap),
         start = {
             when {
                 duration != null -> ElapsedTime(position = elapsed, duration = duration, scrub = scrub)
@@ -734,9 +736,9 @@ private fun TrackView.TouchPlayback(plan: ColumnPlan) {
 
 /* The speaker in the middle of the line with the times, with all that the wider of the two leaves it, or under them. */
 @Composable
-private fun TimesAndSpeaker(below: Boolean, start: @Composable () -> Unit, end: @Composable () -> Unit, speaker: @Composable () -> Unit) = Layout(
+private fun TimesAndSpeaker(below: Boolean, centred: Boolean, modifier: Modifier, start: @Composable () -> Unit, end: @Composable () -> Unit, speaker: @Composable () -> Unit) = Layout(
     contents = listOf(start, end, speaker),
-    modifier = Modifier.fillMaxWidth().graphicsLayer(),
+    modifier = modifier.fillMaxWidth().graphicsLayer(),
 ) { (starts, ends, speakers), constraints ->
     val loose = constraints.copy(minWidth = 0, minHeight = 0)
     val left = starts.map { it.measure(loose) }
@@ -746,7 +748,7 @@ private fun TimesAndSpeaker(below: Boolean, start: @Composable () -> Unit, end: 
     val middle = speakers.map { it.measure(loose.copy(maxWidth = room)) }
     val timesHeight = if (below) times.maxHeight() else maxOf(times.maxHeight(), middle.maxHeight())
     layout(constraints.maxWidth, if (below) timesHeight + middle.maxHeight() else timesHeight) {
-        left.forEach { it.place(0, (timesHeight - it.height) / 2) }
+        left.forEach { it.place(if (centred) (constraints.maxWidth - it.width) / 2 else 0, (timesHeight - it.height) / 2) }
         right.forEach { it.place(constraints.maxWidth - it.width, (timesHeight - it.height) / 2) }
         middle.forEach { it.place((constraints.maxWidth - it.width) / 2, if (below) timesHeight else (timesHeight - it.height) / 2) }
     }

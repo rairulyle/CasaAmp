@@ -43,6 +43,13 @@ class CoverPlacementTest {
         listOf(phone, phoneSideways, unfolded, unfoldedSideways, tablet).forEach { assertEquals(coverPlace(it), coverPlace(it.withLyricsCard()), "$it") }
     }
 
+    @Test fun aSquareCoverLosesLittleOfItsWidth() {
+        listOf(phone, touched(360.dp, 800.dp), touched(412.dp, 1000.dp), unfolded).forEach { layout ->
+            val place = assertNotNull(coverPlace(layout))
+            assertTrue(layout.width / (layout.height * place.height) >= 0.849f, "$place in $layout")
+        }
+    }
+
     @Test fun textThatTheCardLiftsStandsWhereTheCoverIsAsGoodAsGone() {
         listOf(phone, unfolded).flatMap { window -> listOf(1f, 1.3f, 1.5f).map { window.copy(fontScale = it).withLyricsCard() } }.forEach { layout ->
             val cover = layout.height * assertNotNull(coverPlace(layout)).height

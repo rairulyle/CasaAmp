@@ -26,14 +26,15 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 | 960 × 540 dp (a TV) | every value is the one the screens were designed with |
 | under 760 dp wide | Home, Search, Library and Stats go to a bar at the bottom, under a full-width compact player; the speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left. Library has no hero: it would only repeat the compact player |
 | under 840 dp, unless low | Library's heart, letters, source and order go under the tabs |
+| 760 to 1000 dp, by touch | the bar at the top names only the current destination and shows the others as icons, which leaves the compact player up to 360 dp; a wider bar names them all |
 | under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
 | under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Stats' figures stand two in a row; Search's microphone gives its place to the clear button once something is typed |
 | compact, or under 480 dp high | an item page keeps Play, Shuffle and the heart, with its other actions in a menu |
-| under 480 dp high | Library has no hero; Home's keeps its title to one line at the left, with the shade only behind it |
+| under 480 dp high | Library has no hero; Home's keeps its title to one line at the left |
 | half open, as a book | the destinations at the bottom, as under 760 dp, two on each side of the fold; the compact player, the panels and Settings' two panes each keep to one side |
 | Library | as many columns as fit cards of a TV's size, at least two |
 
-Home has a hero of its own wherever the device is not a TV: the artwork from edge to edge behind the top of the page, under the status bar, melting into the backdrop at 60% of the window's height, with the playing or paused track's title, its artist and one button. While nothing plays it shows the first item of the first shelf, under that shelf's name. Without artwork it is only as tall as its text, and with nothing to show at all it is not there. What it shows is decided by `homeHeroOf` in `core`. It scrolls with the page.
+Home has a hero of its own wherever the device is not a TV: the artwork from edge to edge behind the top of the page, under the status bar, melting into the backdrop at 60% of the window's height, with the playing or paused track's title, its artist and one button. While nothing plays it shows the first item of the first shelf, under that shelf's name. It is as tall before its picture is there, and without one, so the shelves under it never move; only with nothing to show at all it is not there. In a window wider than a phone's the shade behind the text ends beside it, and the rest of the artwork stays bright. What it shows is decided by `homeHeroOf` in `core`. It scrolls with the page.
 
 Now playing, by the window's shape:
 
@@ -70,7 +71,7 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | the compact player | opens now playing; its play button plays and pauses |
 | the lyrics' card | opens the lyrics; pulled up, it follows the finger |
 | the open lyrics | a line of synced lyrics goes to that line in the song; touching the lines also shows the control for their timing under them for 5 seconds. Pulled down, or with a press on the handle, they close |
-| now playing | its few controls always stay. Held where there is no control, it offers its looks. Pulled down, it closes |
+| now playing | its few controls always stay. Held where there is no control, it offers its looks. It is a sheet over the page it was opened from: pulled down, it shows that page and closes |
 | a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
 | Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds |
 

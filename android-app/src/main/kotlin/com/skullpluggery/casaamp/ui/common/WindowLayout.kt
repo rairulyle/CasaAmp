@@ -135,6 +135,10 @@ data class WindowLayout(
     val homeHeroHeight = height * HOME_HERO_HEIGHT
     val homeHeroLow = short && !sectionsBelow
 
+    /* The hero's item in Home's list starts `above` below the window's top edge and ends where the shelves begin. That is
+       the same place whatever it shows and before anything of it is known, so nothing moves under a finger. */
+    fun homeHeroItemHeight(above: Dp) = (homeHeroHeight - above).coerceAtLeast(0.dp)
+
     /* Library's heart, letters, source and order stand under its tabs where the row does not hold both. */
     val chipsBelowTabs = width < roomyFrom && !short
 

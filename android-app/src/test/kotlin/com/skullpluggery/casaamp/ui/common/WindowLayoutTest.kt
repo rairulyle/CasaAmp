@@ -82,6 +82,12 @@ class WindowLayoutTest {
         assertEquals(listOf(false, false, false, true, false, true), phones.map { it.homeHeroLow })
     }
 
+    @Test fun homesShelvesStartInOnePlaceBeforeAnythingOfTheHeroIsKnown() {
+        phones.forEach { layout ->
+            listOf(64.dp, 80.dp, 112.dp).forEach { above -> assertEquals(layout.homeHeroHeight, above + layout.homeHeroItemHeight(above), "$layout") }
+        }
+    }
+
     @Test fun panelsFillACompactWindowAndLeaveSomethingBesideThemElsewhere() {
         phones.forEach { if (it.compact) assertEquals(it.width, it.panelWidth) else assertTrue(it.panelWidth < it.width * 0.6f, "$it") }
     }

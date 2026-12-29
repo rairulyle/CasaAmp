@@ -155,7 +155,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                     verticalArrangement = Arrangement.spacedBy(shelfSpacing),
                 ) {
                     own?.shows?.let { shows ->
-                        item(key = HERO_KEY, contentType = HERO_KEY) { HomeHeroItem(shows, place, own.focused, own.actions) }
+                        item(key = HERO_KEY, contentType = HERO_KEY) { HomeHeroItem(shows, place, own.actions) }
                     }
                     if (shelves.isEmpty()) {
                         item(key = EMPTY_KEY) { Text(text = stringResource(R.string.home_empty), style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(CasaSpace.control)) }

@@ -20,10 +20,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 
-private class Answer(val lyrics: Lyrics, val known: Boolean)
+/* Lyrics with the track they belong to. */
+data class TrackLyrics(val trackRef: Pair<String, String>?, val lyrics: Lyrics) {
+    fun of(track: NowPlaying?): Lyrics = lyrics.takeIf { track?.trackRef == trackRef } ?: Lyrics.None
+}
+
+private class Answer(val lyrics: TrackLyrics, val known: Boolean)
 
 /* Item ids are a server's own database ids, so the same pair on another server is another track. */
-private data class LyricsKey(val server: String, val itemId: String, val provider: String)
+private data class LyricsKey(val server: String, val itemId: String, val provider: String) {
+    fun answer(lyrics: Lyrics, known: Boolean) = Answer(TrackLyrics(itemId to provider, lyrics), known)
+}
+
+private val noAnswer = Answer(TrackLyrics(null, Lyrics.None), known = true)
 
 private data class ShiftKey(val accountId: String, val itemId: String, val provider: String)
 
@@ -47,19 +56,19 @@ class LyricsViewModel(
         .distinctUntilChanged()
         .transformLatest { key ->
             if (key == null) {
-                emit(Answer(Lyrics.None, known = true))
+                emit(noAnswer)
             } else {
-                emit(Answer(Lyrics.None, known = false))
+                emit(key.answer(Lyrics.None, known = false))
                 emitLyrics(key)
             }
         }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, Answer(Lyrics.None, known = true))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, noAnswer)
 
-    val lyrics: StateFlow<Lyrics> = answers.map { it.lyrics }.stateIn(viewModelScope, SharingStarted.Eagerly, Lyrics.None)
+    val lyrics: StateFlow<TrackLyrics> = answers.map { it.lyrics }.stateIn(viewModelScope, SharingStarted.Eagerly, noAnswer.lyrics)
 
     val hasLyrics: StateFlow<Boolean> = answers
         .filter { it.known }
-        .map { it.lyrics != Lyrics.None }
+        .map { it.lyrics.lyrics != Lyrics.None }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val shifted: StateFlow<ShiftKey?> = combine(nowPlaying.map { it?.trackRef }, accountId) { ref, account ->
@@ -78,7 +87,7 @@ class LyricsViewModel(
         // Taken before the fetch: the next connection can be there before the fetch has failed.
         val next = newConnections()
         val found = fetch(key.itemId, key.provider)
-        emit(Answer(found ?: Lyrics.None, known = true))
+        emit(key.answer(found ?: Lyrics.None, known = true))
         if (found != null) return
         next.first()
         emitLyrics(key)

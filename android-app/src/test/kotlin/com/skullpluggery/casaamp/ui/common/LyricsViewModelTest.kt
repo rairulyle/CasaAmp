@@ -71,11 +71,13 @@ class LyricsViewModelTest {
         runCurrent()
     }
 
+    private fun LyricsViewModel.shown() = lyrics.value.of(nowPlaying.value)
+
     @Test
     fun loadsLyricsForTheCurrentTrack() = runTest(dispatcher) {
         val viewModel = viewModel()
         play("a")
-        assertEquals(syncedFor("a"), viewModel.lyrics.value)
+        assertEquals(syncedFor("a"), viewModel.shown())
         assertTrue(viewModel.hasLyrics.value)
     }
 
@@ -86,7 +88,17 @@ class LyricsViewModelTest {
         pending.getValue("a").complete(syncedFor("a"))
         runCurrent()
         play("b")
-        assertEquals(Lyrics.None, viewModel.lyrics.value)
+        assertEquals(Lyrics.None, viewModel.shown())
+    }
+
+    @Test
+    fun theLyricsOfTheTrackBeforeNeverStandBesideTheNextOne() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        play("a")
+        nowPlaying.value = track("b")
+        assertEquals(Lyrics.None, viewModel.shown())
+        runCurrent()
+        assertEquals(syncedFor("b"), viewModel.shown())
     }
 
     @Test
@@ -98,7 +110,7 @@ class LyricsViewModelTest {
         runCurrent()
         pending.getValue("a").complete(syncedFor("a"))
         runCurrent()
-        assertEquals(syncedFor("b"), viewModel.lyrics.value)
+        assertEquals(syncedFor("b"), viewModel.shown())
     }
 
     @Test
@@ -106,11 +118,11 @@ class LyricsViewModelTest {
         val viewModel = viewModel()
         play("a")
         play(null)
-        assertEquals(Lyrics.None, viewModel.lyrics.value)
+        assertEquals(Lyrics.None, viewModel.shown())
         assertFalse(viewModel.hasLyrics.value)
         nowPlaying.value = previewNowPlaying.copy(trackRef = null)
         runCurrent()
-        assertEquals(Lyrics.None, viewModel.lyrics.value)
+        assertEquals(Lyrics.None, viewModel.shown())
         assertEquals(listOf("a"), calls)
     }
 
@@ -143,7 +155,7 @@ class LyricsViewModelTest {
         val viewModel = viewModel()
         play("a")
         assertEquals(emptyList(), calls)
-        assertEquals(Lyrics.None, viewModel.lyrics.value)
+        assertEquals(Lyrics.None, viewModel.shown())
         assertFalse(viewModel.hasLyrics.value)
     }
 
@@ -155,7 +167,7 @@ class LyricsViewModelTest {
         showLyrics.value = true
         runCurrent()
         assertEquals(listOf("a"), calls)
-        assertEquals(syncedFor("a"), viewModel.lyrics.value)
+        assertEquals(syncedFor("a"), viewModel.shown())
     }
 
     @Test
@@ -165,7 +177,7 @@ class LyricsViewModelTest {
         server.value = ""
         runCurrent()
         assertEquals(listOf("a"), cancelled)
-        assertEquals(Lyrics.None, viewModel.lyrics.value)
+        assertEquals(Lyrics.None, viewModel.shown())
         assertFalse(viewModel.hasLyrics.value)
     }
 
@@ -175,13 +187,13 @@ class LyricsViewModelTest {
         play("a")
         pending.remove("a")!!.complete(null)
         runCurrent()
-        assertEquals(Lyrics.None, viewModel.lyrics.value)
+        assertEquals(Lyrics.None, viewModel.shown())
         assertEquals(listOf("a"), calls)
         connection.value = 2
         runCurrent()
         pending.getValue("a").complete(syncedFor("a"))
         runCurrent()
-        assertEquals(syncedFor("a"), viewModel.lyrics.value)
+        assertEquals(syncedFor("a"), viewModel.shown())
         assertTrue(viewModel.hasLyrics.value)
     }
 

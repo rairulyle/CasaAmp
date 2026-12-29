@@ -134,6 +134,7 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -2103,6 +2104,28 @@ class DevServerTest {
             assertEquals(false, LibraryRepository(other).item(MediaType.TRACK, track.itemId, "library").favorite)
         }
     }
+
+    /* The real server's queue keeps the items with the favorites of the user who queued them, for whoever hears of it. */
+    @Test
+    fun aQueueCarriesTheLikesOfWhoFilledIt() = devTest {
+        withServer(DevServer(0, serverVersion = "2.11.1")) { other ->
+            val tracks = LibraryRepository(other).library(LibraryKind.TRACKS, 0, 100).items
+            suspend fun toldAfterPlaying(uri: String): JsonElement? = coroutineScope {
+                val event = async(start = CoroutineStart.UNDISPATCHED) {
+                    other.events.first { it.event == "queue_updated" && it.objectId == DevWorld.KITCHEN && playedIn(it.data)?.get("uri") == JsonPrimitive(uri) }
+                }
+                other.call("player_queues/play_media", buildJsonObject { put("queue_id", DevWorld.KITCHEN); put("media", uri) })
+                playedIn(event.await().data)?.get("favorite")
+            }
+            assertEquals(JsonNull, toldAfterPlaying(tracks.first { it.favorite == null }.uri))
+            assertEquals(JsonPrimitive(true), toldAfterPlaying(tracks.first { it.favorite == true }.uri))
+            val disliked = tracks.last { it.favorite == null }.uri
+            other.call("music/favorites/set_item", buildJsonObject { put("item", disliked); put("favorite", false) })
+            assertEquals(JsonPrimitive(false), toldAfterPlaying(disliked))
+        }
+    }
+
+    private fun playedIn(queue: JsonElement?): JsonObject? = ((queue as? JsonObject)?.get("current_item") as? JsonObject)?.get("media_item") as? JsonObject
 
     @Test
     fun tracksGoToPlaylistsThatCanBeEditedAndAQueueBecomesOne() = devTest {

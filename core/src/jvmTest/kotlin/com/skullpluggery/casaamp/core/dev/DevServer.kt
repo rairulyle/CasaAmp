@@ -551,7 +551,17 @@ class DevServer(
     /* Every other event of this server is about one player or its queue. */
     private fun broadcast(event: JsonObject) {
         val playerId = event.optionalText("object_id")
-        tell(event) { it.sees(playerId) }
+        val told = event["data"]?.let { JsonObject(event + ("data" to asQueued(it))) } ?: event
+        tell(told) { it.sees(playerId) }
+    }
+
+    /* The real server fills a queue with the favorites of the user who queues, and sends them so to everyone. */
+    private val queuedBy = ConcurrentHashMap<String, DevUser>()
+
+    private fun asQueued(json: JsonElement): JsonElement = when (json) {
+        is JsonArray -> JsonArray(json.map(::asQueued))
+        is JsonObject -> json.optionalText("queue_id")?.let { likes.shown(json, queuedBy[it] ?: devUsers.first { user -> user.username == DEV_USERNAME }) } ?: json
+        else -> json
     }
 
     private fun tell(event: JsonObject, whom: (DevUser) -> Boolean) =
@@ -582,10 +592,11 @@ class DevServer(
                     if (!user.mayReach(command, args.optionalText("queue_id") ?: args.optionalText("player_id"))) {
                         throw DevError(22, "${user.username} does not have access to this player")
                     }
+                    if (command == "player_queues/play_media") queuedBy[args.text("queue_id")] = user
                     val answer = statisticsCommands[command]?.invoke(user, args)
                         ?: userCommands[command]?.let { return likes.shown(it(user, args), user) }
                         ?: user.visible(command, commands.getValue(command)(args))
-                    likes.shown(answer, user)
+                    if (command.startsWith("player_queues/")) answer?.let(::asQueued) else likes.shown(answer, user)
                 }
             }
         }

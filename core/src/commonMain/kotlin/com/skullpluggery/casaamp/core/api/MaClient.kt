@@ -41,6 +41,7 @@ import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 sealed interface ConnectionState {
@@ -83,6 +84,8 @@ class MaClient(
     private val sockets: MaSocketFactory,
     private val scope: CoroutineScope,
     private val callTimeout: Duration = 30.seconds,
+    private val watcher: ClientEvents? = null,
+    private val errand: Boolean = false,
 ) {
     private class PendingCall(val firstChunkOnly: Boolean) {
         val reply = CompletableDeferred<JsonElement?>()
@@ -147,7 +150,7 @@ class MaClient(
     suspend fun <T> withSecondClient(errand: suspend (MaClient) -> T): T = coroutineScope {
         val job = Job(coroutineContext.job)
         try {
-            errand(MaClient(sockets, this + job, callTimeout))
+            errand(MaClient(sockets, this + job, callTimeout, watcher, errand = true))
         } finally {
             job.cancel()
         }
@@ -189,7 +192,6 @@ class MaClient(
 
     private class Answer(val result: JsonElement?)
 
-    // withTimeoutOrNull, not withTimeout: a caller's own timeout must reach the caller, not become NotConnectedException.
     private suspend fun exchange(
         command: String,
         args: JsonObject?,
@@ -197,6 +199,34 @@ class MaClient(
         baseUrl: String?,
         firstChunkOnly: Boolean = false,
         on: ConnectionState.Connected? = null,
+        onSilence: suspend (MaSocket) -> Unit,
+    ): Answer? {
+        watcher ?: return send(command, args, timeout, baseUrl, firstChunkOnly, on, onSilence)
+        val start = TimeSource.Monotonic.markNow()
+        var outcome: CallOutcome = CallOutcome.GivenUp
+        watcher.calling(command)
+        try {
+            return send(command, args, timeout, baseUrl, firstChunkOnly, on, onSilence)
+                .also { outcome = if (it == null) CallOutcome.NoReply else CallOutcome.Answered }
+        } catch (e: MaException) {
+            outcome = CallOutcome.Refused(e.errorCode)
+            throw e
+        } catch (e: NotConnectedException) {
+            outcome = CallOutcome.NoConnection
+            throw e
+        } finally {
+            watcher.called(command, outcome, start.elapsedNow())
+        }
+    }
+
+    // withTimeoutOrNull, not withTimeout: a caller's own timeout must reach the caller, not become NotConnectedException.
+    private suspend fun send(
+        command: String,
+        args: JsonObject?,
+        timeout: Duration,
+        baseUrl: String?,
+        firstChunkOnly: Boolean,
+        on: ConnectionState.Connected?,
         onSilence: suspend (MaSocket) -> Unit,
     ): Answer? {
         val messageId = Uuid.random().toString()
@@ -249,11 +279,14 @@ class MaClient(
         val socket = try {
             sockets.open(address.wsUrl)
         } catch (_: ClientCertificateRequiredException) {
+            failed(ConnectionFailure(ConnectionTrouble.CERTIFICATE_WANTED))
             return Ending.CERTIFICATE_WANTED
         } catch (_: LocalNetworkDeniedException) {
+            failed(ConnectionFailure(ConnectionTrouble.LOCAL_NETWORK_DENIED))
             return Ending.LOCAL_NETWORK_WANTED
         } catch (e: Exception) {
             rethrowIfOwnCancellation(e)
+            failed(connectionFailureOf(e))
             return Ending.NEVER_CONNECTED
         }
         var connected = false
@@ -265,6 +298,7 @@ class MaClient(
                 }
                 if (hello == null) {
                     frames.cancel()
+                    failed(ConnectionFailure(ConnectionTrouble.NO_GREETING))
                     return@coroutineScope
                 }
                 val opened = lock.withLock {
@@ -275,9 +309,11 @@ class MaClient(
                 connected = true
                 _state.value = ConnectionState.Connected(hello.server, opened, address.baseUrl)
                 frames.receiveAsFlow().collect { dispatch(it.frame, it.size) }
+                failed(ConnectionFailure(ConnectionTrouble.CLOSED))
             }
         } catch (e: Exception) {
             rethrowIfOwnCancellation(e)
+            failed(connectionFailureOf(e, otherwise = ConnectionTrouble.DROPPED))
         } finally {
             withContext(NonCancellable) {
                 lock.withLock {
@@ -291,6 +327,10 @@ class MaClient(
             }
         }
         return if (connected) Ending.DROPPED else Ending.NEVER_CONNECTED
+    }
+
+    private fun failed(failure: ConnectionFailure) {
+        watcher?.failed(failure, errand)
     }
 
     private class Received(val frame: Incoming, val size: Int)

@@ -1,0 +1,50 @@
+package com.skullpluggery.casaamp.core.api
+
+import kotlin.time.Duration
+
+sealed interface CallOutcome {
+    data object Answered : CallOutcome
+    data class Refused(val errorCode: Int) : CallOutcome
+    data object NoReply : CallOutcome
+    data object NoConnection : CallOutcome
+    data object GivenUp : CallOutcome
+}
+
+enum class ConnectionTrouble { REFUSED, TIMED_OUT, NAME_NOT_FOUND, NO_ROUTE, TLS, NOT_A_WEBSOCKET, CERTIFICATE_WANTED, LOCAL_NETWORK_DENIED, NO_GREETING, DROPPED, CLOSED, OTHER }
+
+/** `httpStatus` is what answered instead of a WebSocket, as a proxy does; `error` the name of the exception's class. */
+data class ConnectionFailure(val trouble: ConnectionTrouble, val httpStatus: Int? = null, val error: String? = null)
+
+/** Hears what a client does, by names, kinds and times alone: never an argument, an address or an error's own text. `errand` is
+ *  for a second client, whose connection is not the session's. */
+interface ClientEvents {
+    fun calling(command: String)
+    fun called(command: String, outcome: CallOutcome, took: Duration)
+    fun failed(failure: ConnectionFailure, errand: Boolean)
+}
+
+private const val MOST_CAUSES = 5
+
+/* Only what stands here: any other number in an error's text can be a port. */
+private val status = Regex("""but was '?([1-5]\d\d)\b""")
+
+/* By the names of the platform's exceptions, which the code shared with other platforms does not know. */
+private val troubles = listOf(
+    "UnknownHost" to ConnectionTrouble.NAME_NOT_FOUND,
+    "UnresolvedAddress" to ConnectionTrouble.NAME_NOT_FOUND,
+    "Timeout" to ConnectionTrouble.TIMED_OUT,
+    "NoRouteToHost" to ConnectionTrouble.NO_ROUTE,
+    "SSL" to ConnectionTrouble.TLS,
+    "Cert" to ConnectionTrouble.TLS,
+    "WebSocket" to ConnectionTrouble.NOT_A_WEBSOCKET,
+    "Protocol" to ConnectionTrouble.NOT_A_WEBSOCKET,
+    "ConnectException" to ConnectionTrouble.REFUSED,
+)
+
+internal fun connectionFailureOf(error: Throwable, otherwise: ConnectionTrouble = ConnectionTrouble.OTHER): ConnectionFailure {
+    val causes = generateSequence(error) { it.cause }.take(MOST_CAUSES).toList()
+    val names = causes.map { it::class.simpleName.orEmpty() }
+    val trouble = troubles.firstOrNull { (name, _) -> names.any { name in it } }?.second ?: otherwise
+    val answered = causes.takeIf { trouble == ConnectionTrouble.NOT_A_WEBSOCKET }.orEmpty().firstNotNullOfOrNull { status.find(it.message.orEmpty()) }
+    return ConnectionFailure(trouble, httpStatus = answered?.groupValues?.get(1)?.toInt(), error = names.last().ifEmpty { null })
+}

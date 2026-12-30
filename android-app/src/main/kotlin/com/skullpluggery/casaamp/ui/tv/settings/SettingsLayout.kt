@@ -19,12 +19,14 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreTime
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.SwitchAccount
@@ -60,6 +62,8 @@ enum class Setting(@StringRes val label: Int, val icon: ImageVector) {
     RemoveAccount(R.string.settings_remove_account, Icons.Rounded.PersonRemove),
     SignOut(R.string.settings_sign_out, Icons.AutoMirrored.Rounded.Logout),
     Version(R.string.settings_version, Icons.Rounded.Numbers),
+    CheckForReleases(R.string.settings_check_releases, Icons.Rounded.NewReleases),
+    CheckNow(R.string.settings_check_now, Icons.Rounded.Refresh),
     Licences(R.string.settings_licences, Icons.Rounded.Description),
     Diagnostics(R.string.settings_diagnostics, Icons.Rounded.Troubleshoot),
 }
@@ -114,7 +118,7 @@ enum class SettingsCategory(
         SettingsSection.App,
         R.string.settings_category_about,
         Icons.Rounded.Info,
-        SettingGroup(null, Setting.Version, Setting.Licences, Setting.Diagnostics),
+        SettingGroup(null, Setting.Version, Setting.CheckForReleases, Setting.CheckNow, Setting.Licences, Setting.Diagnostics),
     ),
     ;
 
@@ -127,5 +131,6 @@ fun Setting.isShown(values: SettingsValues): Boolean = when (this) {
     Setting.MatchOutput -> values.useAsSpeaker && values.streamFormat != StreamFormat.SMALLER
     Setting.ClientCertificate -> values.clientCertificate != null || values.certificateWanted
     Setting.RemoveAccount -> values.accounts.removable.isNotEmpty()
+    Setting.CheckForReleases, Setting.CheckNow -> values.releases != null
     else -> true
 }

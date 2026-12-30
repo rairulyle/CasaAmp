@@ -142,6 +142,10 @@ class SettingsViewModel(
 
     fun setAutoSignIn(on: Boolean) = preferences.setAutoSignIn(on)
 
+    val checkForReleases: StateFlow<Boolean> = preferences.checkForReleases
+
+    fun setCheckForReleases(on: Boolean) = preferences.setCheckForReleases(on)
+
     val speakerName: StateFlow<String> = combine(ownNowPlaying, storedSpeakerName) { now, stored -> ownSpeakerName(now?.speakerName, stored) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ownSpeakerName(ownNowPlaying.value?.speakerName, storedSpeakerName.value))
 

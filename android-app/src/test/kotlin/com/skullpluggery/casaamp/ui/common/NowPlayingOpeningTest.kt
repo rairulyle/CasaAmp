@@ -134,4 +134,11 @@ class NowPlayingOpeningTest {
         advance(1)
         assertEquals(1, idle.opened)
     }
+
+    @Test fun whatWasAskedForCountsOnlyIfNothingWasTouchedMeanwhile() = runTest {
+        val idle = IdleWatch()
+        idle.keyPressed()
+        assertEquals("found", idle.ifUntouched { "found" })
+        assertEquals(null, idle.ifUntouched { "found".also { idle.keyPressed() } })
+    }
 }

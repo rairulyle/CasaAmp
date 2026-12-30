@@ -142,7 +142,12 @@ data class SettingsValues(
     @StringRes val renameFailure: Int? = null,
     val clientCertificate: String? = null,
     val certificateWanted: Boolean = false,
+    val releases: ReleaseChecks? = null,
 )
+
+/* Null where this build does not look for releases. `note` is what the last check on request came to. */
+@Immutable
+data class ReleaseChecks(val daily: Boolean, @StringRes val note: Int? = null)
 
 class SettingsActions(
     val signOut: () -> Unit,
@@ -170,6 +175,9 @@ class SettingsActions(
     val openDiagnostics: () -> Unit,
     val removeCertificate: () -> Unit,
     val chooseCertificate: (() -> Unit)?,
+    val openReleaseNotes: (() -> Unit)?,
+    val setCheckForReleases: (Boolean) -> Unit,
+    val checkNow: () -> Unit,
 )
 
 internal val SessionState.server: ServerInfo?
@@ -438,7 +446,19 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.ClientCertificate -> ClientCertificateRow(values, actions, modifier)
         Setting.RemoveAccount -> RemoveAccountRow(values.accounts, onRemove = actions.removeAccount, modifier = modifier)
         Setting.SignOut -> SignOutRow(signingOut = values.signingOut, onSignOut = actions.signOut, modifier = modifier)
-        Setting.Version -> shown(values.appVersion)
+        Setting.Version -> actions.openReleaseNotes?.let { open ->
+            SettingRow(
+                icon = icon,
+                label = stringResource(R.string.release_whats_new),
+                detail = stringResource(R.string.settings_summary_version, values.appVersion),
+                onClick = open,
+                modifier = modifier,
+                end = { OpensScreen() },
+            )
+        } ?: shown(values.appVersion)
+        Setting.CheckForReleases -> toggle(R.string.settings_check_releases_help, values.releases?.daily == true, actions.setCheckForReleases)
+        Setting.CheckNow ->
+            SettingRow(icon = icon, label = label, note = values.releases?.note?.let { RowNote(stringResource(it)) }, onClick = actions.checkNow, modifier = modifier)
         Setting.Licences -> opens(actions.openLicences)
         Setting.Diagnostics -> opens(actions.openDiagnostics)
     }
@@ -683,6 +703,7 @@ private val previewValues = SettingsValues(
     speakerDelayMs = 120,
     autoSignIn = true,
     appVersion = "0.1.0",
+    releases = ReleaseChecks(daily = true, note = R.string.settings_check_up_to_date),
 )
 
 private val previewActions = SettingsActions(
@@ -711,6 +732,9 @@ private val previewActions = SettingsActions(
     openDiagnostics = {},
     removeCertificate = {},
     chooseCertificate = {},
+    openReleaseNotes = {},
+    setCheckForReleases = {},
+    checkNow = {},
 )
 
 @Composable

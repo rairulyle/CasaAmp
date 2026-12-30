@@ -107,4 +107,11 @@ class SettingsSummaryTest {
         assertEquals(R.string.audio_fix_not_allowed to false, speakerNameNote(values.copy(speakerNameFixed = true)))
         assertEquals(R.string.playback_failed to true, speakerNameNote(values.copy(speakerNameFixed = true, renameFailure = R.string.playback_failed)))
     }
+
+    @Test
+    fun theRowsForNewReleasesShowOnlyInABuildThatOffersThem() {
+        val rows = listOf(Setting.CheckForReleases, Setting.CheckNow)
+        assertEquals(emptyList(), rows.filter { it.isShown(values) })
+        assertEquals(rows, rows.filter { it.isShown(values.copy(releases = ReleaseChecks(daily = false))) })
+    }
 }

@@ -47,19 +47,23 @@ internal fun ColumnScope.PartyContent(code: PartyCode, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     PanelMessage(text = stringResource(partyLine(code)), focus = focus)
     if (code is PartyCode.Ready) {
-        val description = stringResource(R.string.party_code)
-        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = PanelIndent)) {
-            QrCode(
-                text = code.url,
-                dark = CasaTheme.colors.background,
-                light = CasaTheme.colors.text,
-                modifier = Modifier
-                    .sizeIn(maxWidth = largestCode, maxHeight = largestCode)
-                    .aspectRatio(1f)
-                    .clip(CasaTheme.shapes.card)
-                    .semantics { contentDescription = description },
-            )
-        }
+        PanelQrCode(url = code.url, description = stringResource(R.string.party_code), modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+internal fun PanelQrCode(url: String, description: String, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxWidth().padding(horizontal = PanelIndent)) {
+        QrCode(
+            text = url,
+            dark = CasaTheme.colors.background,
+            light = CasaTheme.colors.text,
+            modifier = Modifier
+                .sizeIn(maxWidth = largestCode, maxHeight = largestCode)
+                .aspectRatio(1f)
+                .clip(CasaTheme.shapes.card)
+                .semantics { contentDescription = description },
+        )
     }
 }
 

@@ -583,4 +583,18 @@
     <string name="car_lyrics">Lyrics</string>
     <string name="car_lyrics_on_player">Lyrics on the player</string>
     <string name="home_hero_page">Page %1$d of %2$d</string>
+    <string name="release_title">New release</string>
+    <string name="release_versions">%1$s · you have %2$s</string>
+    <string name="release_open_page">Open the release page</string>
+    <string name="release_not_now">Not now</string>
+    <string name="release_whats_new">What\'s new</string>
+    <string name="release_updated">Updated to %1$s</string>
+    <string name="release_scan">Scan this code to open the page on another device.</string>
+    <string name="release_code">Code to open the release page</string>
+    <string name="settings_check_releases">Check for new releases</string>
+    <string name="settings_check_releases_help">Asks GitHub once a day</string>
+    <string name="settings_check_now">Check now</string>
+    <string name="settings_check_running">Checking</string>
+    <string name="settings_check_up_to_date">You\'re up to date</string>
+    <string name="settings_check_failed">Couldn\'t check. Try again later.</string>
 </resources>

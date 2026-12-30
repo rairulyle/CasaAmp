@@ -34,6 +34,12 @@ class IdleWatch(private val timeout: Duration = 60.seconds) {
 
     fun keyPressed() = presses.update { it + 1 }
 
+    /** Runs `ask`; what it finds counts only if nothing was pressed or touched meanwhile. */
+    suspend fun <T : Any> ifUntouched(ask: suspend () -> T?): T? {
+        val before = presses.value
+        return ask().takeIf { presses.value == before }
+    }
+
     suspend fun watch(conditions: Flow<IdleConditions>, onIdle: () -> Unit) {
         combine(conditions, presses) { now, _ -> now.counts }.collectLatest { counts ->
             if (counts) {

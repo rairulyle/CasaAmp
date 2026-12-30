@@ -8,6 +8,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.SavedStateHandle
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
+import com.skullpluggery.casaamp.BuildConfig
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.KtorSocketFactory
 import com.skullpluggery.casaamp.car.CarConnected
@@ -51,6 +52,9 @@ import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.core.statistics.StatisticsRepository
 import com.skullpluggery.casaamp.core.tags.TagTaps
 import com.skullpluggery.casaamp.core.tls.ServerTls
+import com.skullpluggery.casaamp.core.update.AppReleases
+import com.skullpluggery.casaamp.core.update.ReleaseSite
+import com.skullpluggery.casaamp.core.update.releases
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
 import com.skullpluggery.casaamp.playback.DefaultNetworkCost
 import com.skullpluggery.casaamp.playback.GainVolumeControl
@@ -80,6 +84,7 @@ import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
+import com.skullpluggery.casaamp.ui.common.NewReleaseViewModel
 import com.skullpluggery.casaamp.ui.common.PartyViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.RowViewModel
@@ -89,6 +94,7 @@ import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingRequests
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
+import com.skullpluggery.casaamp.update.isOnline
 import com.skullpluggery.casaamp.widget.PlaybackWidgets
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -116,6 +122,7 @@ import org.koin.dsl.module
 
 private val sendspinHttp = named("sendspin")
 private val discoveryHttp = named("discovery")
+private val releasesHttp = named("releases")
 val speakerSettings = named("speaker")
 val serviceInForeground = named("serviceInForeground")
 
@@ -375,6 +382,20 @@ val appModule = module {
             preferences.of(get<MaSession>().accountId).lyricsShift(itemId, provider)
         }
     }
+    /* A client of its own: GitHub is no music server, and gets neither its certificates nor its settings. */
+    single(releasesHttp) { HttpClient(OkHttp) }
+    single {
+        AppReleases(
+            installed = BuildConfig.VERSION_NAME,
+            site = ReleaseSite.github.takeIf { BuildConfig.BUILD_TYPE == "release" && !BuildConfig.PLAY_STORE },
+            settings = SharedPreferencesSettings(androidContext().getSharedPreferences("releases", Context.MODE_PRIVATE)),
+            enabled = { get<Preferences>().checkForReleases.value },
+            online = androidContext()::isOnline,
+            fetch = { get<HttpClient>(releasesHttp).releases(it) },
+            now = System::currentTimeMillis,
+        )
+    }
+    viewModelOf(::NewReleaseViewModel)
     /* The session is looked up only when a connection is made: it needs the clients that need this. */
     single { ServerTls(AndroidClientKeys(androidContext())) { endpoint -> get<MaSession>().certificateFor(endpoint) } }
 }

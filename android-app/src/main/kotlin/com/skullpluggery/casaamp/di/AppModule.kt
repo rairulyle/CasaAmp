@@ -25,6 +25,7 @@ import com.skullpluggery.casaamp.core.car.CarPlayback
 import com.skullpluggery.casaamp.core.diagnostics.LogRing
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.ItemQualities
+import com.skullpluggery.casaamp.core.library.LibraryMembers
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.ListenedLog
@@ -187,6 +188,7 @@ val appModule = module {
     single { LibraryRepository(get()) }
     single { Likes(get(), get(), get()) }
     single { ListenedLog(get(), get(), get()) }
+    single { LibraryMembers(get(), get(), get()) }
     single { PlayingLikes(get(), get(), get<SelectedSpeaker>().nowPlaying, get()) }
     single { SearchRequests() }
     single { StatisticsRepository(get(), get(), timeZone = ::zoneName) }
@@ -369,7 +371,7 @@ val appModule = module {
     viewModel { (destination: Destination.Row) ->
         RowViewModel(HomeRow(destination.itemId, destination.provider, destination.name, subtitle = null), get<LibraryRepository>(), get<MaSession>())
     }
-    viewModel { LibraryViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }
+    viewModel { LibraryViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>(), changes = get<LibraryMembers>().changes) }
     viewModel { BrowseViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }
     viewModel { StatsViewModel.of(get<StatisticsRepository>(), get<Preferences>(), get<MaSession>()) }
     viewModel { SearchViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>(), saved = get<SavedStateHandle>()) }

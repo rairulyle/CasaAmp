@@ -55,6 +55,8 @@ class RowAction(
     val enabled: Boolean = true,
     val menu: MenuContent? = null,
     val staysOpen: Boolean = false,
+    /* What the first press asks; only a second one then does it. */
+    @StringRes val confirm: Int? = null,
 )
 
 internal fun opensRowMenu(key: Key, type: KeyEventType, hasActions: Boolean): Boolean = hasActions && key == Key.DirectionRight && type == KeyEventType.KeyDown

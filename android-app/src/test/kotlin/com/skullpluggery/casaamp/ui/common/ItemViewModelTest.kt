@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.library.ArtistReleases
 import com.skullpluggery.casaamp.core.library.ArtistTracks
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.GenreShelf
+import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
@@ -22,6 +23,7 @@ import com.skullpluggery.casaamp.core.prefs.AccountChoices
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -594,5 +596,13 @@ class ItemViewModelTest {
         advanceUntilIdle()
         assertEquals(2, library.calls.count { it.startsWith("albumTracks") })
         assertEquals(2, library.calls.count { it.startsWith("item") })
+    }
+
+    @Test fun onlyTheLibrarysOwnPageEndsWhenItsItemLeaves() {
+        val gone = LibraryChange(MediaItem("7", "library", mediaType = MediaType.ALBUM), added = false)
+        fun page(provider: String, id: String = "7", type: MediaType = MediaType.ALBUM) = Destination.Item(type, id, provider, "Seven", "$provider://album/$id", artProxyId = null)
+        assertTrue(gone.endsPageOf(page("library")))
+        assertFalse(gone.copy(added = true).endsPageOf(page("library")))
+        listOf(page("spotify--x"), page("library", id = "8"), page("library", type = MediaType.TRACK)).forEach { assertFalse(gone.endsPageOf(it)) }
     }
 }

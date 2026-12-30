@@ -21,6 +21,9 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.KnownLikes
 import com.skullpluggery.casaamp.core.library.KnownListened
+import com.skullpluggery.casaamp.core.library.KnownMembers
+import com.skullpluggery.casaamp.core.library.LibraryChange
+import com.skullpluggery.casaamp.core.library.LibraryMembers
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.LikeOutcome
 import com.skullpluggery.casaamp.core.library.Likes
@@ -240,6 +243,7 @@ class PlaybackViewModel(
     private val asked: CarPlayback,
     private val car: CarConnected,
     private val listenedLog: ListenedLog,
+    private val members: LibraryMembers,
 ) : ViewModel() {
     val knownLikes: StateFlow<KnownLikes> = likes.known
     val playingLike: StateFlow<PlayingLike?> = playingLikes.current
@@ -357,16 +361,19 @@ class PlaybackViewModel(
     private fun showChannels(playerId: String, channels: ChannelSetting?) =
         _openSpeakerSettings.update { if (it?.playerId == playerId) it.copy(channels = channels) else it }
 
-    fun toggleLike(item: MediaItem) = rate { likes.toggle(item) }
+    fun toggleLike(item: MediaItem) = rate(item) { likes.toggle(item) }
 
     fun togglePlayingLike(shown: PlayingLike) = rate { playingLikes.toggle(shown) }
 
     fun toggleDislike(item: MediaItem) = rate { likes.toggleDislike(item) }
 
-    private fun rate(change: suspend () -> LikeOutcome) = attempt(::libraryFailureMessage) {
+    private fun rate(item: MediaItem? = null, change: suspend () -> LikeOutcome) = attempt(::libraryFailureMessage) {
         when (val outcome = change()) {
             LikeOutcome.Done -> Unit
-            LikeOutcome.AddedToLibrary -> show(PlaybackMessage(R.string.playback_liked_and_added, MessageTone.Info))
+            LikeOutcome.AddedToLibrary -> {
+                item?.let { members.changed(it, stored = null, added = true) }
+                show(PlaybackMessage(R.string.playback_liked_and_added, MessageTone.Info))
+            }
             LikeOutcome.LikedStation -> show(PlaybackMessage(R.string.playback_liked_station, MessageTone.Info))
             is LikeOutcome.WouldDislike -> show(PlaybackMessage(R.string.playback_would_dislike, MessageTone.Info, outcome.service))
         }
@@ -380,7 +387,25 @@ class PlaybackViewModel(
 
     suspend fun checkEmpty(item: MediaItem) = library.checkEmpty(item)
 
-    suspend fun refreshLike(item: MediaItem) = likes.refresh(item)
+    /* What the server knows of an item now: who likes it, and whether the library has it. */
+    suspend fun refreshLike(item: MediaItem) {
+        likes.refresh(item)
+        members.refresh(item)
+    }
+
+    val libraryMembers: StateFlow<KnownMembers> = members.known
+    val libraryChanges: SharedFlow<LibraryChange> = members.changes
+
+    fun addToLibrary(item: MediaItem) = attempt(::libraryFailureMessage) {
+        members.add(item)
+        show(PlaybackMessage(R.string.playback_added_to_library, MessageTone.Info))
+    }
+
+    fun removeFromLibrary(item: MediaItem) = attempt(::libraryFailureMessage) {
+        members.remove(item)
+        likes.refresh(item)
+        show(PlaybackMessage(R.string.playback_removed_from_library, MessageTone.Info))
+    }
 
     private var saving: Job? = null
 

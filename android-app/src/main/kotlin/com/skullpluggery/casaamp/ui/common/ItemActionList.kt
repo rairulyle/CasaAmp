@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.common
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -7,6 +8,8 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.BookmarkRemove
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.MusicNote
@@ -25,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
@@ -33,14 +38,17 @@ import com.skullpluggery.casaamp.core.library.Contents
 import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.KnownLikes
 import com.skullpluggery.casaamp.core.library.KnownListened
+import com.skullpluggery.casaamp.core.library.KnownMembers
 import com.skullpluggery.casaamp.core.library.Offer
 import com.skullpluggery.casaamp.core.library.PlayedMark
+import com.skullpluggery.casaamp.core.library.Removal
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.canBeLiked
 import com.skullpluggery.casaamp.core.library.isSameItemAs
 import com.skullpluggery.casaamp.core.library.playedMarksFor
 import com.skullpluggery.casaamp.core.library.podcastPage
+import com.skullpluggery.casaamp.core.library.removal
 import com.skullpluggery.casaamp.core.library.trackPage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -48,6 +56,7 @@ import com.skullpluggery.casaamp.core.model.isSpoken
 import com.skullpluggery.casaamp.core.playback.hasEndlessMix
 import com.skullpluggery.casaamp.core.tags.PlayTag
 import com.skullpluggery.casaamp.core.tags.encodePlayTag
+import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
@@ -68,12 +77,16 @@ class MediaActions(
     val writeTag: ((MediaItem) -> Unit)? = null,
     val checkEmpty: suspend (MediaItem) -> Unit = {},
     val mark: (MediaItem, PlayedMark) -> Unit = { _, _ -> },
+    val addToLibrary: (MediaItem) -> Unit = {},
+    val removeFromLibrary: (MediaItem) -> Unit = {},
 )
 
 /* For the menu of any card on the screen; null where cards have none. */
 val LocalCardActions = compositionLocalOf<MediaActions?> { null }
 
 val LocalListened = compositionLocalOf { KnownListened() }
+
+val LocalLibraryMembers = compositionLocalOf { KnownMembers() }
 
 val LocalEmptyItems = compositionLocalOf { EmptyItems() }
 
@@ -106,17 +119,35 @@ private fun markAction(mark: PlayedMark, onClick: () -> Unit) = when (mark) {
     PlayedMark.UNPLAYED -> RowAction(Icons.Rounded.RadioButtonUnchecked, R.string.action_mark_unplayed, onClick)
 }
 
-/* What is known of an item besides its likes, for what its menu offers to change. */
-internal data class ItemStanding(val marks: List<PlayedMark> = emptyList())
+@get:StringRes
+private val Removal.question: Int
+    get() = when (this) {
+        Removal.ITEM -> R.string.library_remove_confirm
+        Removal.WITH_TRACKS -> R.string.library_remove_confirm_tracks
+        Removal.WITH_ALBUMS_AND_TRACKS -> R.string.library_remove_confirm_albums
+        Removal.DELETED -> R.string.library_remove_confirm_playlist
+    }
+
+private fun libraryAction(item: MediaItem, inLibrary: Boolean, actions: MediaActions) = if (inLibrary) {
+    RowAction(Icons.Rounded.BookmarkRemove, R.string.action_remove_from_library, { actions.removeFromLibrary(item) }, confirm = item.removal.question)
+} else {
+    RowAction(Icons.Rounded.BookmarkAdd, R.string.action_add_to_library, { actions.addToLibrary(item) })
+}
+
+/* What is known of an item besides its likes, for what its menu offers to change. `inLibrary` is null for what the library
+   cannot hold. */
+internal data class ItemStanding(val marks: List<PlayedMark> = emptyList(), val inLibrary: Boolean? = null)
 
 @Composable
 internal fun standingOf(item: MediaItem) = ItemStanding(
     marks = playedMarksFor(item, LocalListened.current.of(item), isOn = isPlayingItem(item)),
+    inLibrary = LocalLibraryMembers.current.isInLibrary(item),
 )
 
 /* What an item's menu offers to change about it, in a row or card and on its own page alike. */
 internal fun standingActions(item: MediaItem, standing: ItemStanding, actions: MediaActions): List<RowAction> =
-    standing.marks.map { mark -> markAction(mark) { actions.mark(item, mark) } }
+    standing.marks.map { mark -> markAction(mark) { actions.mark(item, mark) } } +
+        listOfNotNull(standing.inLibrary?.let { libraryAction(item, it, actions) })
 
 private fun writeTagAction(item: MediaItem, write: (MediaItem) -> Unit): RowAction? =
     encodePlayTag(PlayTag(item = item.uri))?.let { RowAction(Icons.Rounded.Nfc, R.string.action_write_tag, onClick = { write(item) }) }
@@ -197,18 +228,22 @@ internal fun ColumnScope.ActionMenu(actions: List<RowAction>, close: () -> Unit)
     InitialFocusEffect { firstFocus.tryRequestFocus() }
     actions.forEachIndexed { index, action ->
         val menu = action.menu
+        val confirming = rememberConfirming(action.label)
+        val asks = action.confirm?.takeIf { confirming.asking }
         MenuRow(
-            text = stringResource(action.label),
+            text = stringResource(asks ?: action.label),
+            textColor = if (asks == null) Color.Unspecified else CasaTheme.colors.error,
             onClick = {
                 when {
                     menu != null -> nested = { menu(close) }
+                    action.confirm != null && !confirming.press() -> Unit
                     else -> {
                         if (!action.staysOpen) close()
                         action.onClick()
                     }
                 }
             },
-            modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+            modifier = (if (index == 0) Modifier.focusRequester(firstFocus) else Modifier).onFocusChanged { if (!it.isFocused) confirming.drop() },
             icon = { Icon(imageVector = action.icon, contentDescription = null, modifier = Modifier.size(menuIconSize)) },
         )
     }

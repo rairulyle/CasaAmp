@@ -100,6 +100,19 @@ class ItemActionListTest {
         assertEquals(PlayedMark.entries, marks.toList())
     }
 
+    @Test fun theLibraryTakesAnItemInAtOnceAndAsksBeforeItLetsGo() {
+        val changed = mutableListOf<String>()
+        val keeping = MediaActions({}, {}, {}, {}, {}, {}, {}, {}, actions.playlists, addToLibrary = { changed += "in" }, removeFromLibrary = { changed += "out" })
+        fun offered(type: MediaType, inLibrary: Boolean?) = standingActions(item(type), ItemStanding(inLibrary = inLibrary), keeping).singleOrNull()
+        assertEquals(null, offered(MediaType.PODCAST_EPISODE, null))
+        assertEquals(R.string.action_add_to_library to null, offered(MediaType.ALBUM, false)?.let { it.label to it.confirm })
+        assertEquals(R.string.action_remove_from_library to R.string.library_remove_confirm_tracks, offered(MediaType.ALBUM, true)?.let { it.label to it.confirm })
+        assertEquals(R.string.library_remove_confirm_albums, offered(MediaType.ARTIST, true)?.confirm)
+        assertEquals(R.string.library_remove_confirm, offered(MediaType.RADIO, true)?.confirm)
+        listOf(false, true).forEach { offered(MediaType.TRACK, it)?.onClick?.invoke() }
+        assertEquals(listOf("in", "out"), changed.toList())
+    }
+
     @Test fun aStationCanOnlyBeLiked() = assertEquals(listOf(R.string.action_like), labels(item(MediaType.RADIO)))
 
     @Test fun aCardOffersADislikeWhereTheServerKeepsThem() {

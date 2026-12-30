@@ -31,6 +31,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -305,6 +306,21 @@ class ItemQualitiesTest {
                 order.forEach { assertEquals(hiResFromFiles, qualities.now(it).told()) }
             }
         }
+    }
+
+    @Test fun aPlayedTracksArtistComesWithItsQualityAndWithNoCallMore() = runTest {
+        val full = inLibrary.copy(artists = listOf(MediaItem(itemId = "7", name = "The Example Band")))
+        itemsAre("tracks", fullItem(full))
+        libraryItemIs(fullItem(full))
+        val qualities = qualities()
+        val played = MediaItem(itemId = full.itemId, provider = full.provider, name = full.name, uri = full.uri, mediaType = MediaType.TRACK)
+        assertEquals("", qualities.credited(played).byline)
+        qualities.predict(played)
+        val calls = asked.size
+        assertEquals("The Example Band", qualities.credited(played).byline)
+        assertEquals("The Example Band", qualities.credits(played).first().byline)
+        assertEquals(calls, asked.size)
+        assertEquals("Another", qualities.credited(played.copy(artists = listOf(MediaItem(itemId = "8", name = "Another")))).byline)
     }
 
     @Test fun aServicesTrackThatIsNotInTheLibraryTellsItsOwnQualityFromItsShortForm() = runTest {

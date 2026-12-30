@@ -13,11 +13,13 @@ sealed interface Listened {
     data object Played : Listened
 }
 
-/* A finished item can still carry the position it ended at. */
+/* As the item was read; `KnownListened.of` also knows what changed since. */
 val MediaItem.listened: Listened?
-    get() = when {
-        !mediaType.isSpoken -> null
-        fullyPlayed == true -> Listened.Played
-        (resumePositionMs ?: 0) >= MILLIS_PER_SECOND -> Listened.Partly(resumePositionMs!! / MILLIS_PER_SECOND)
-        else -> Listened.New
-    }
+    get() = if (mediaType.isSpoken) listenedOf(fullyPlayed == true, (resumePositionMs ?: 0) / MILLIS_PER_SECOND) else null
+
+/* A finished item can still carry the position it ended at. */
+internal fun listenedOf(fullyPlayed: Boolean, seconds: Int): Listened = when {
+    fullyPlayed -> Listened.Played
+    seconds >= 1 -> Listened.Partly(seconds)
+    else -> Listened.New
+}

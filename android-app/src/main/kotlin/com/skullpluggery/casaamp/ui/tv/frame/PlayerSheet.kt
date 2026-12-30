@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
@@ -41,7 +42,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CarriedBackdrop
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -57,6 +57,7 @@ private val corner = 20.dp
 /* How far down the sheet has its whole edge, as a part of its height. */
 private const val EDGE_BY = 0.08f
 private const val PAGE_DIM = 0.4f
+private const val FRAMES_TO_GET_READY = 3
 
 /* Now playing: a sheet over the page it was opened from. That page stays as it is under it, so
    it is there from the first moment the sheet is pulled down. */
@@ -68,23 +69,29 @@ class PlayerSheet(open: Boolean, private val scope: CoroutineScope) {
     /* How far down it is, as a part of its height. */
     private val down = Animatable(if (open) 0f else 1f).apply { updateBounds(0f, 1f) }
     private var letGoAt = 0f
-    private var held = false
+    private var held by mutableStateOf(false)
 
     /* The compact player, while the page in front shows it, and the place it had when the sheet began to move out of it or
        back into it. Without one the sheet comes up whole and goes down whole. */
-    internal var compact by mutableStateOf<CompactPlace?>(null)
+    internal var compact by mutableStateOf<Rect?>(null)
     internal var from by mutableStateOf<Rect?>(null)
         private set
 
     val covers by derivedStateOf { down.value <= 0f }
-    val gone by derivedStateOf { !this.open && down.value >= 1f }
+    val gone by derivedStateOf { !this.open && !held && down.value >= 1f }
     internal val offset: Float get() = down.value
+
+    /* Asked for or away, or taken by a finger, and still where it was. */
+    internal val setsOut: Boolean get() = held || down.value == if (this.open) 1f else 0f
 
     suspend fun settle(open: Boolean, motion: Boolean) {
         this.open = open
-        if (atRest) from = compact?.place
+        if (atRest) from = compact.takeIf { motion }
         val speed = letGoAt
         letGoAt = 0f
+        /* What it becomes is composed and laid out first: as part of the first frames of the motion it would make them late, and
+           what is on its way would jump. */
+        if (motion && setsOut) repeat(FRAMES_TO_GET_READY) { withFrameNanos { } }
         glide(speed, motion)
     }
 
@@ -106,12 +113,12 @@ class PlayerSheet(open: Boolean, private val scope: CoroutineScope) {
     /* The way a finger moves it, in pixels: to the compact player where that is at the bottom, else down the window. */
     internal fun way(height: Float): Float = compactBelow(height)?.top ?: height
 
-    private fun compactBelow(height: Float) = compact?.place?.takeIf { it.top > height / 2 }
+    private fun compactBelow(height: Float) = compact?.takeIf { it.top > height / 2 }
 
     /* `height` is the window's. Down into a compact player at the top a finger could not pull it. */
-    internal fun taken(height: Float) {
+    internal fun taken(height: Float, motion: Boolean = true) {
         held = true
-        if (atRest) from = compactBelow(height)
+        if (atRest) from = compactBelow(height).takeIf { motion }
     }
 
     internal suspend fun pull(by: Float) {
@@ -207,21 +214,18 @@ fun Modifier.underPlayer(sheet: PlayerSheet): Modifier = this
 
 /* Focus stays in it while it is open, and leaves only for a panel over it. */
 @Composable
-fun PlayerSheetHost(sheet: PlayerSheet, panelOpen: () -> Boolean, look: NowPlayingLook, player: @Composable () -> Unit) {
+fun PlayerSheetHost(sheet: PlayerSheet, panelOpen: () -> Boolean, player: @Composable () -> Unit) {
     if (sheet.gone) return
-    val cover = playersCover(look)
+    val growth = LocalPlayerGrowth.current ?: return
     val outline = CasaTheme.colors.outline
-    val bar = CasaTheme.shapes.bar
     CompositionLocalProvider(LocalPlayerSheet provides sheet) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    sheet.from?.let { from ->
-                        if (sheet.offset > 0f) {
-                            shape = grownShape(from, size, 1f - sheet.offset, bar.topStart.toPx(from.size, this))
-                            clip = true
-                        }
+                    if (sheet.from != null) {
+                        /* Asked for, and not yet on its way out of the bar. */
+                        if (!growth.moving && growth.open == 0f) alpha = 0f
                         return@graphicsLayer
                     }
                     translationY = sheet.offset * size.height
@@ -238,7 +242,11 @@ fun PlayerSheetHost(sheet: PlayerSheet, panelOpen: () -> Boolean, look: NowPlayi
                 }
                 .focusProperties { onExit = { if (sheet.open && !panelOpen()) cancelFocusChange() } }
                 .focusGroup(),
-        ) { GrownPlayer(sheet, cover) { CarriedBackdrop(player) } }
+        ) {
+            Box(modifier = with(growth) { Modifier.fillMaxSize().container(player = true) }.barColored(growth)) {
+                Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (growth.moving) playerCome(growth.open) else 1f }) { CarriedBackdrop(player) }
+            }
+        }
     }
 }
 
@@ -263,7 +271,7 @@ fun Modifier.pulledDown(leave: () -> Boolean): Modifier {
     return draggable(
         orientation = Orientation.Vertical,
         state = rememberDraggableState { by -> sheet.inTurn { pull(by / way(height)) } },
-        onDragStarted = { sheet.taken(height) },
+        onDragStarted = { sheet.taken(height, motion) },
         onDragStopped = { speed -> sheet.way(height).let { way -> sheet.inTurn { letGo(speed / way, fast / way, far / way, motion, leave) } } },
     )
 }
@@ -280,7 +288,7 @@ internal fun Modifier.pulledOut(sheet: PlayerSheet?, enter: () -> Unit): Modifie
     return draggable(
         orientation = Orientation.Vertical,
         state = rememberDraggableState { by -> sheet.inTurn { pullOut(by / way(height)) } },
-        onDragStarted = { sheet.taken(height) },
+        onDragStarted = { sheet.taken(height, motion) },
         onDragStopped = { speed -> sheet.way(height).let { way -> sheet.inTurn { letGoOut(speed / way, fast / way, far / way, motion, enter) } } },
     )
 }

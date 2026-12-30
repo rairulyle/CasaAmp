@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -123,7 +125,8 @@ fun TurntableFit.placeIn(area: Size, density: Density): TurntablePlace = with(de
 fun TurntableFit.heightFor(width: Dp): Dp = top + bottom + (width - end) / PLINTH_RIGHT
 
 /* While the area's height changes, `drawnHeight` is the height it is drawn for on the way, in pixels. With a `drag` the arm
-   can be taken and laid on another place in the track. */
+   can be taken and laid on another place in the track. The record's label is empty, without the spindle through it, while
+   `labelShows` says so, for a cover on its way there, and `turned` tells how far the record has turned. */
 @Composable
 fun Turntable(
     artUrl: String?,
@@ -135,6 +138,8 @@ fun Turntable(
     modifier: Modifier = Modifier,
     drawnHeight: (() -> Float)? = null,
     drag: ArmDrag? = null,
+    turned: MutableFloatState = remember { mutableFloatStateOf(0f) },
+    labelShows: () -> Boolean = { true },
 ) = BoxWithConstraints(modifier) {
     val density = LocalDensity.current
     val area = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
@@ -155,8 +160,8 @@ fun Turntable(
     }
     Box(modifier = Modifier.at(place).then(moved)) {
         Box(modifier = Modifier.fillMaxSize().baked(key = look, region = region) { drawTurntable(look, surface, fit.textBelow) })
-        VinylRecord(artUrl = artUrl, names = names, spinning = LocalEffects.current.turnsRecord(playing), modifier = Modifier.atCircle(spindle, RECORD_RADIUS))
-        Box(modifier = Modifier.atCircle(spindle, SPINDLE_RADIUS).drawBehind { drawSpindle() })
+        VinylRecord(artUrl = artUrl, names = names, spinning = LocalEffects.current.turnsRecord(playing), angle = turned, labelShows = labelShows, modifier = Modifier.atCircle(spindle, RECORD_RADIUS))
+        Box(modifier = Modifier.atCircle(spindle, SPINDLE_RADIUS).drawBehind { if (labelShows()) drawSpindle() })
         Tonearm(arm = arm, progress = progress, look = look, drag = drag)
     }
 }
@@ -249,7 +254,7 @@ private fun DrawScope.drawPlatter(look: TurntableLook) {
     drawCircle(look.shadow.copy(alpha = 0.7f), r, c, style = Stroke(hair))
 }
 
-private fun DrawScope.drawSpindle() {
+internal fun DrawScope.drawSpindle() {
     val r = size.minDimension / 2
     drawCircle(Color.Black.copy(alpha = 0.45f), r * 1.25f, center + Offset(r * 0.15f, r * 0.3f))
     drawCircle(Brush.radialGradient(listOf(metalLit, metalMid, metalShade), center = center - Offset(r * 0.35f, r * 0.35f), radius = r * 1.3f), r, center)

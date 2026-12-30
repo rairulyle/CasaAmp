@@ -5,7 +5,6 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import com.skullpluggery.casaamp.theme.CasaMotion
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +19,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerSheetTest {
@@ -66,9 +66,9 @@ class PlayerSheetTest {
     private val bar = Rect(20f, 800f, 380f, 856f)
     private val window = Size(400f, 900f)
 
-    private suspend fun CoroutineScope.sheetOver(place: Rect?, open: Boolean) = PlayerSheet(open, this).apply {
-        compact = place?.let { CompactPlace(it, it, Color.Black, emptyList(), picture = null) }
-        settle(!open, motion = false)
+    private suspend fun TestScope.sheetOver(place: Rect?, open: Boolean) = PlayerSheet(open, this).apply {
+        compact = place
+        withContext(frames) { settle(!open, motion = true) }
     }
 
     @Test fun itMovesOutOfTheCompactPlayerWhereThereIsOne() = runTest {
@@ -90,31 +90,37 @@ class PlayerSheetTest {
         assertNull(under.from)
     }
 
-    @Test fun itGrowsOutOfTheCompactPlayerAndFillsTheWindow() {
-        assertEquals(bar, grownFrom(bar, window, open = 0f))
-        assertEquals(Rect(0f, 0f, 400f, 900f), grownFrom(bar, window, open = 1f))
-        val tops = List(11) { grownFrom(bar, window, open = it / 10f).top }
-        assertEquals(tops.sortedDescending(), tops)
+    /* Nothing of the one is over the other, wherever a finger holds it. */
+    @Test fun theCompactPlayerIsGoneBeforeNowPlayingComes() {
+        assertEquals(listOf(1f, 0f), listOf(compactLeft(0f), compactLeft(CasaMotion.COMPACT_GONE_BY)))
+        assertEquals(listOf(0f, 1f), listOf(playerCome(CasaMotion.PLAYER_COMES_FROM), playerCome(1f)))
+        List(101) { it / 100f }.forEach { assertTrue(compactLeft(it) == 0f || playerCome(it) == 0f, "at $it") }
     }
 
-    @Test fun theCompactPlayersWordsAreGoneBeforeThePlayerIsThere() {
-        assertEquals(1f, comeBy(CasaMotion.COMPACT_GONE_BY, CasaMotion.COMPACT_GONE_BY))
-        assertTrue(comeBy(CasaMotion.COMPACT_GONE_BY, CasaMotion.PLAYER_THERE_BY) < 1f)
-        listOf(true, false).forEach { lands ->
-            assertEquals(1f, flyingCoverAlpha(0f, lands))
-            assertEquals(0f, flyingCoverAlpha(1f, lands))
+    /* On a phone the cover grows over where the words were. */
+    @Test fun theWordsKeepBesideTheGrowingCover() {
+        val cover = Rect(32f, 808f, 80f, 856f)
+        val landing = Rect(0f, 0f, 400f, 540f)
+        assertEquals(0f, pushedBy(cover, bar, landing, window.width, open = 0f))
+        List(31) { it / 100f }.forEach { open ->
+            val grown = (bar.width + (window.width - bar.width) * open) / bar.width
+            val words = (cover.right - bar.left + pushedBy(cover, bar, landing, window.width, open)) * grown + bar.left * (1 - open)
+            assertTrue(words >= cover.right + (landing.right - cover.right) * open - 0.01f, "at $open")
         }
     }
 
-    @Test fun theFlyingCoverLandsOnThePlayersOwnBeforeItIsGone() {
-        val cover = Rect(26f, 806f, 70f, 850f)
-        val target = Rect(0f, 0f, 400f, 540f)
-        assertEquals(cover, flyingCover(cover, bar, target, window, open = 0f))
-        listOf(CasaMotion.PLAYER_THERE_BY, 0.6f, 1f).forEach { open ->
-            assertEquals(target.translate(0f, grownFrom(bar, window, open).top), flyingCover(cover, bar, target, window, open))
-        }
-        assertEquals(1f, flyingCoverAlpha(CasaMotion.PLAYER_THERE_BY, landsOnCover = true))
-        assertEquals(0f, flyingCoverAlpha(CasaMotion.PLAYER_THERE_BY, landsOnCover = false))
+    @Test fun theCoverKeepsInTheContainerUntilItIsNearALabelOutsideOfTheWindow() {
+        val cover = Rect(32f, 808f, 80f, 856f)
+        val label = Rect(-120f, 60f, 200f, 380f)
+        assertEquals(listOf(cover, label), listOf(coverAt(cover, label, bar, 0f), coverAt(cover, label, bar, 1f)))
+        List(61) { it / 100f }.forEach { open -> assertTrue(coverAt(cover, label, bar, open).left >= bar.left * (1 - open), "at $open") }
+    }
+
+    @Test fun withoutMotionItComesAndGoesWhole() = runTest {
+        val sheet = PlayerSheet(open = false, this)
+        sheet.compact = bar
+        sheet.taken(900f, motion = false)
+        assertNull(sheet.from)
     }
 
     @Test fun aSheetLetGoIsAsQuickAsTheFingerWithinItsBounds() {
@@ -186,12 +192,14 @@ class PlayerSheetTest {
         assertTrue(sheet.covers)
     }
 
-    private fun TestScope.moving() = PlayerSheet(open = true, CoroutineScope(coroutineContext + object : MonotonicFrameClock {
+    private val TestScope.frames get() = object : MonotonicFrameClock {
         override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
             delay(16)
             return onFrame(currentTime * 1_000_000)
         }
-    }))
+    }
+
+    private fun TestScope.moving() = PlayerSheet(open = true, CoroutineScope(coroutineContext + frames))
 
     @Test fun theLastPullsOfAQuickGestureNeverStopItOnItsWayBack() = runTest {
         val sheet = moving()

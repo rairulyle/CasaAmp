@@ -86,6 +86,7 @@ import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.clickOrHold
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
+import com.skullpluggery.casaamp.ui.tv.frame.LocalPlayerGrowth
 import com.skullpluggery.casaamp.ui.tv.settings.words
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -265,7 +266,8 @@ private fun BoxScope.HoldHint(due: Boolean, layout: WindowLayout, onHinted: () -
     var shows by remember { mutableStateOf(false) }
     val touch = byTouch()
     val frame = LocalFrame.current
-    LaunchedEffect(touch, frame) { showHintOnce(snapshotFlow { frame.pills == 0 }, due = { dueNow }, show = { shows = it }, onHinted = { hinted() }) }
+    val growth = LocalPlayerGrowth.current
+    LaunchedEffect(touch, frame, growth) { showHintOnce(snapshotFlow { frame.pills == 0 && growth?.moving != true }, due = { dueNow }, show = { shows = it }, onHinted = { hinted() }) }
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier = Modifier

@@ -1,187 +1,228 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SharedTransitionScope.ResizeMode
+import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.Constraints
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.util.lerp
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.playback.NowPlaying
-import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaTheme
-import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
-import com.skullpluggery.casaamp.ui.tv.nowplaying.coverPlace
+import com.skullpluggery.casaamp.theme.CoverLook
+import com.skullpluggery.casaamp.theme.CoverPictures
+import com.skullpluggery.casaamp.theme.TravelingCover
+import com.skullpluggery.casaamp.theme.barSurface
+import com.skullpluggery.casaamp.theme.rememberCoverPictures
+import com.skullpluggery.casaamp.ui.common.SCRUBBED_MILLIS
+import com.skullpluggery.casaamp.ui.common.Scrubbed
+import com.skullpluggery.casaamp.ui.common.linear
+import com.skullpluggery.casaamp.ui.common.rememberScrubbed
+import com.skullpluggery.casaamp.ui.common.scrubbedBounds
 import kotlin.math.roundToInt
 
-/* What now playing grows out of: where the compact player and its cover are in the window, how it looks, and the pictures of
-   its cover, the one it shows already first. */
+/* Where the compact player's cover lands in now playing, in the window, and how it looks there. */
 @Immutable
-internal class CompactPlace(val place: Rect, val cover: Rect, val color: Color, val covers: List<String>, val picture: GraphicsLayer?)
+internal class CoverLanding(val place: Rect, val look: CoverLook)
 
-/* The outline now playing has when it is `open` that far, from 0 to 1. */
-internal fun grownFrom(place: Rect, window: Size, open: Float): Rect = lerp(place, Rect(Offset.Zero, window), open)
+private enum class Grown { Player, Cover }
 
-internal fun grownShape(place: Rect, window: Size, open: Float, corner: Float): Shape = GenericShape { _, _ ->
-    addRoundRect(RoundRect(grownFrom(place, window, open), CornerRadius(corner * (1f - open))))
+/* The compact player becoming now playing: one container, which is the bar at first and the window in the end, and one cover
+   in it. The sheet says how far that is, under a finger as on its own. */
+@Stable
+internal class PlayerGrowth(val shared: SharedTransitionScope, private val sheet: PlayerSheet, private val change: Scrubbed, val pictures: CoverPictures) {
+    val open: Float get() = change.far
+    val moving: Boolean get() = change.moving && sheet.from != null
+
+    /* The bar's color, from the music and not from the page under now playing. */
+    var surface by mutableStateOf(Color.Transparent)
+
+    /* Now playing is there to hold the surface that both stand on. */
+    val holdsSurface: Boolean get() = moving && !sheet.gone
+    var landing by mutableStateOf<CoverLanding?>(null)
+
+    /* The compact player's cover and the bar it stands on, in the window. */
+    var cover by mutableStateOf(Rect.Zero)
+    val compact: Rect? get() = sheet.compact
+    var window by mutableFloatStateOf(0f)
+
+    private val config = object : SharedTransitionScope.SharedContentConfig {
+        override val SharedTransitionScope.SharedContentState.isEnabled: Boolean get() = sheet.from != null
+    }
+
+    /* The platform's transition knows only straight ways: this one has a bend. */
+    private val path = BoundsTransform { from, to ->
+        val bar = compact ?: return@BoundsTransform linear()
+        val opens = change.toThere
+        keyframes {
+            durationMillis = SCRUBBED_MILLIS
+            val bend = coverAt(if (opens) from else to, if (opens) to else from, bar, COVER_KEEPS_IN)
+            bend at (SCRUBBED_MILLIS * if (opens) COVER_KEEPS_IN else 1f - COVER_KEEPS_IN).roundToInt()
+        }
+    }
+
+    fun involves(player: Boolean): Boolean = change.involves(there = player)
+
+    @Composable
+    fun Modifier.container(player: Boolean): Modifier = if (!involves(player)) this else with(shared) {
+        sharedBounds(
+            rememberSharedContentState(Grown.Player, config),
+            change.side(there = player),
+            enter = EnterTransition.None,
+            exit = ExitTransition.None,
+            boundsTransform = scrubbedBounds,
+            resizeMode = ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopCenter),
+            zIndexInOverlay = if (player) 0f else 1f,
+            clipInOverlayDuringTransition = CasaTheme.shapes.bar.let { remember(it) { GrowingClip(it) { open } } },
+        )
+    }
+
+    @Composable
+    fun Modifier.cover(player: Boolean): Modifier = with(shared) {
+        sharedElement(rememberSharedContentState(Grown.Cover, config), change.side(there = player), boundsTransform = path, zIndexInOverlay = 2f)
+    }
 }
 
-/* How strong what comes, or goes, by `by` of the way is at `open`. */
-internal fun comeBy(open: Float, by: Float): Float = (open / by).coerceIn(0f, 1f)
+private class GrowingClip(private val corner: RoundedCornerShape, private val open: () -> Float) : SharedTransitionScope.OverlayClip {
+    private val path = Path()
 
-/* Where the cover is that flies from the compact player's to the player's own, which rides on the outline's upper edge. It
-   is there when the player has come in, or the two would be seen beside each other. */
-internal fun flyingCover(compact: Rect, place: Rect, target: Rect, window: Size, open: Float): Rect {
-    val outline = grownFrom(place, window, open)
-    return lerp(compact.translate(outline.topLeft - place.topLeft), target.translate(0f, outline.top), comeBy(open, CasaMotion.PLAYER_THERE_BY))
+    override fun getClipPath(sharedContentState: SharedTransitionScope.SharedContentState, bounds: Rect, layoutDirection: LayoutDirection, density: Density): Path = path.apply {
+        rewind()
+        addRoundRect(RoundRect(bounds, CornerRadius(corner.topStart.toPx(bounds.size, density) * (1f - open()))))
+    }
 }
 
-/* It hands over to the player's own once it is there. On the turntable that is not a cover but a record, so it goes on its
-   way. */
-internal fun flyingCoverAlpha(open: Float, landsOnCover: Boolean): Float {
-    val there = CasaMotion.PLAYER_THERE_BY
-    val (from, to) = if (landsOnCover) there to there + HAND_OVER else there / 2 to there
-    return 1f - ((open - from) / (to - from)).coerceIn(0f, 1f)
-}
+internal val LocalPlayerGrowth = staticCompositionLocalOf<PlayerGrowth?> { null }
 
-private const val HAND_OVER = 0.15f
-
-/* Tells the sheet of a compact player that it can grow out of. The cover inside it tells its own place through `onCover`. */
+/* Around the pages with their bars and the sheet over them. */
 @Composable
-internal fun Modifier.growsIntoPlayer(sheet: PlayerSheet?, track: NowPlaying, color: Color, cover: Rect): Modifier {
-    if (sheet == null) return this
-    val picture = rememberGraphicsLayer()
+fun PlayerGrows(sheet: PlayerSheet, track: NowPlaying?, content: @Composable () -> Unit) {
+    val change = rememberScrubbed(sheet::setsOut) { 1f - sheet.offset }
+    val pictures = rememberCoverPictures(track?.artUrl(ArtSize.S160), track?.artUrl(ArtSize.S512), track?.artUrl(ArtSize.S1024))
+    SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+        val growth = remember(this, sheet, change, pictures) { PlayerGrowth(this, sheet, change, pictures) }
+        CompositionLocalProvider(LocalPlayerGrowth provides growth) { Box(modifier = Modifier.fillMaxSize().onSizeChanged { growth.window = it.width.toFloat() }) { content() } }
+    }
+}
+
+/* How much of the compact player's words, buttons and destinations is left, and how much of now playing has come: the first
+   are gone before the second begins, so that no two of them are ever seen over each other. */
+internal fun compactLeft(open: Float): Float = 1f - (open / CasaMotion.COMPACT_GONE_BY).coerceIn(0f, 1f)
+
+internal fun playerCome(open: Float): Float = ((open - CasaMotion.PLAYER_COMES_FROM) / (1f - CasaMotion.PLAYER_COMES_FROM)).coerceIn(0f, 1f)
+
+/* On the bar with the compact player: what now playing grows out of. */
+@Composable
+internal fun Modifier.barWithPlayer(sheet: PlayerSheet?, hasPlayer: Boolean): Modifier {
+    val growth = LocalPlayerGrowth.current
+    if (growth == null || sheet == null) return barSurface()
     var place by remember { mutableStateOf(Rect.Zero) }
-    val covers = listOfNotNull(track.artUrl(ArtSize.S160), track.artUrl(ArtSize.S512))
-    DisposableEffect(sheet, place, cover, color, covers) {
-        val compact = CompactPlace(place, cover, color, covers, picture).takeUnless { place.isEmpty }
+    val color = CasaTheme.colors.barSurface
+    SideEffect { growth.surface = color }
+    DisposableEffect(sheet, place, hasPlayer) {
+        val compact = place.takeUnless { it.isEmpty || !hasPlayer }
         sheet.compact = compact
         onDispose { if (sheet.compact === compact) sheet.compact = null }
     }
-    return onGloballyPositioned { place = it.boundsInRoot() }.drawWithContent {
-        picture.record { this@drawWithContent.drawContent() }
-        drawLayer(picture)
-    }
+    val container = with(growth) { onGloballyPositioned { place = it.boundsInRoot() }.container(player = false) }
+    /* On its way the container under it has the surface. */
+    return container.graphicsLayer { alpha = if (growth.moving) compactLeft(growth.open) else 1f }.then(if (growth.holdsSurface) Modifier else Modifier.barSurface())
 }
 
-/* Where now playing has its cover, as far as one can fly there: on the turntable to the middle of the record's side. */
-internal class PlayersCover(val place: (window: Size) -> Rect, val isCover: Boolean)
+/* The page shows through a bar a little, and not through what grows over it. */
+private const val SOLID_BY = 0.04f
 
+/* The container's own color, the bar's: as strong as there at first, and soon opaque. */
+internal fun Modifier.barColored(growth: PlayerGrowth): Modifier = drawBehind {
+    if (growth.moving) growth.surface.let { drawRect(it.copy(alpha = lerp(it.alpha, 1f, (growth.open / SOLID_BY).coerceAtMost(1f)))) }
+}
+
+/* In the place of the compact player's cover. The one at rest stays ready while the other travels. */
 @Composable
-internal fun playersCover(look: NowPlayingLook): PlayersCover {
-    val part = coverPlace(LocalWindowLayout.current)
-    return remember(part, look) {
-        val isCover = look == NowPlayingLook.COVER && part != null
-        PlayersCover(isCover = isCover, place = { window ->
-            val side = Rect(0f, 0f, window.width * (part?.width ?: 1f), window.height * (part?.height ?: 0.5f))
-            if (isCover) side else Rect(side.center, side.minDimension / 4)
-        })
-    }
+internal fun BoxScope.CompactCover(atRest: @Composable () -> Unit) {
+    val growth = LocalPlayerGrowth.current ?: return atRest()
+    Box(modifier = Modifier.matchParentSize().onGloballyPositioned { if (!growth.moving) growth.cover = it.boundsInRoot() }.graphicsLayer { alpha = if (growth.moving) 0f else 1f }, propagateMinConstraints = true) { atRest() }
+    if (growth.involves(player = false)) Box(modifier = with(growth) { Modifier.matchParentSize().cover(player = false) }) { if (growth.moving) TravelingPlayerCover(growth) }
 }
 
-/* Now playing inside its outline as that grows out of the compact player: the player rides on the outline's upper edge and
-   comes in, the compact player's words go, and its cover flies to the player's. All of it follows the sheet, so also a
-   finger, both ways. */
+/* The one cover, drawn alike by either end of its way. */
 @Composable
-internal fun GrownPlayer(sheet: PlayerSheet, target: PlayersCover, player: @Composable () -> Unit) {
-    val grows = { sheet.from.takeIf { sheet.offset > 0f } }
-    Box(
-        modifier = Modifier.fillMaxSize().drawWithContent {
-            if (grows() != null) sheet.compact?.let { drawRect(it.color) }
-            drawContent()
-        },
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                val from = grows() ?: return@graphicsLayer
-                val open = 1f - sheet.offset
-                translationY = grownFrom(from, size, open).top
-                alpha = if (sheet.compact == null) 1f else comeBy(open, CasaMotion.PLAYER_THERE_BY)
-            },
-        ) { player() }
-        Box(
-            modifier = Modifier.fillMaxSize().drawWithContent {
-                val from = grows() ?: return@drawWithContent
-                val compact = sheet.compact ?: return@drawWithContent
-                val open = 1f - sheet.offset
-                val at = grownFrom(from, size, open)
-                compact.picture?.let { picture ->
-                    val gone = comeBy(open, CasaMotion.COMPACT_GONE_BY)
-                    if (gone < 1f) translate(at.left, at.top) { fading(1f - gone) { drawLayer(picture) } }
-                }
-                drawContent()
-            },
-        ) { FlyingCover(sheet, target) }
-    }
-}
-
-/* The layer is the page's as well, which draws it whole. */
-private fun DrawScope.fading(strength: Float, draw: DrawScope.() -> Unit) {
-    drawContext.canvas.saveLayer(size.toRect(), Paint().apply { alpha = strength })
-    draw()
-    drawContext.canvas.restore()
-}
-
-@Composable
-private fun FlyingCover(sheet: PlayerSheet, target: PlayersCover) {
-    if (sheet.from == null || sheet.covers) return
-    val compact = sheet.compact ?: return
-    val context = LocalContext.current
+internal fun TravelingPlayerCover(growth: PlayerGrowth) {
     val corner = CasaTheme.shapes.inBar
-    Box(
-        modifier = Modifier
-            .layout { measurable, constraints ->
-                val window = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-                val at = flyingCover(compact.cover, sheet.from ?: compact.place, target.place(window), window, 1f - sheet.offset)
-                val cover = measurable.measure(Constraints.fixed(at.width.roundToInt(), at.height.roundToInt()))
-                layout(constraints.maxWidth, constraints.maxHeight) { cover.place(at.left.roundToInt(), at.top.roundToInt()) }
-            }
-            .graphicsLayer {
-                val open = 1f - sheet.offset
-                alpha = flyingCoverAlpha(open, target.isCover)
-                shape = GenericShape { size, _ -> addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(corner.topStart.toPx(size, this@graphicsLayer) * (1f - comeBy(open, CasaMotion.PLAYER_THERE_BY))))) }
-                clip = true
-            },
-    ) {
-        /* The small one is at hand; the larger one comes over it. Asked for at its own size, not at the one it has now. */
-        compact.covers.forEach { url ->
-            AsyncImage(
-                model = remember(url) { ImageRequest.Builder(context).data(url).size(ArtSize.S512.px).build() },
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+    val from = remember(corner) { CoverLook(corner = { corner.topStart.toPx(it, this) }) }
+    TravelingCover(growth.pictures, from, growth.landing?.look ?: from, far = growth::open)
+}
+
+/* The compact player's words make way for the cover that grows beside them, instead of going under it. */
+internal fun GraphicsLayerScope.makesWay(growth: PlayerGrowth) {
+    if (!growth.moving) return
+    val landing = growth.landing?.place ?: return
+    translationX = pushedBy(growth.cover, growth.compact ?: return, landing, growth.window, growth.open)
+}
+
+/* Where the cover is on its way. A record can stand partly outside of the window: its label goes there only at the end, and
+   the cover keeps inside the container until then, as far from its edge as in the bar. */
+internal fun coverAt(cover: Rect, landing: Rect, bar: Rect, open: Float): Rect {
+    val straight = lerp(cover, landing, COVER_KEEPS_IN)
+    val inside = lerp(bar.left, 0f, COVER_KEEPS_IN) + (cover.left - bar.left)
+    val bend = straight.translate((inside - straight.left).coerceAtLeast(0f), 0f)
+    return if (open <= COVER_KEEPS_IN) lerp(cover, bend, open / COVER_KEEPS_IN) else lerp(bend, landing, (open - COVER_KEEPS_IN) / (1f - COVER_KEEPS_IN))
+}
+
+private const val COVER_KEEPS_IN = 0.6f
+
+/* In the bar's own pixels, which grow with it to the width of the `window`. */
+internal fun pushedBy(cover: Rect, bar: Rect, landing: Rect, window: Float, open: Float): Float {
+    val grown = lerp(bar.width, window, open) / bar.width
+    val right = coverAt(cover, landing, bar, open).right - lerp(bar.left, 0f, open)
+    return (right / grown - (cover.right - bar.left)).coerceAtLeast(0f)
+}
+
+/* On the destinations under the compact player: the container's lower edge goes down to the window's as it grows, and they go
+   ahead of it, so that it never lies over them. `below` is what is between them and the window's edge. */
+@Composable
+internal fun Modifier.makesWayForPlayer(below: Dp): Modifier {
+    val growth = LocalPlayerGrowth.current ?: return this
+    return graphicsLayer {
+        if (!growth.moving) return@graphicsLayer
+        translationY = (size.height + below.toPx()) * growth.open
+        alpha = 1f - (growth.open / CasaMotion.BAR_GONE_BY).coerceIn(0f, 1f)
     }
 }

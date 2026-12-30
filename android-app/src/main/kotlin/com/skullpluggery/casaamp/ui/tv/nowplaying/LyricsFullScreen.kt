@@ -21,7 +21,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -47,14 +46,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,13 +67,11 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -87,26 +82,16 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.lerp
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImagePainter
-import coil3.compose.rememberAsyncImagePainter
-import coil3.request.ImageRequest
-import coil3.size.Size
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
@@ -124,10 +109,7 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.CoverStage
 import com.skullpluggery.casaamp.theme.LocalEffects
-import com.skullpluggery.casaamp.theme.TurntableFit
-import com.skullpluggery.casaamp.theme.placeIn
 import com.skullpluggery.casaamp.theme.lyricNearAlpha
-import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -176,7 +158,7 @@ private const val STAGING = 4
 private val pageMargin = 36.dp
 private val pageMaxWidth = 600.dp
 private val headerCover = 60.dp
-private val headerCoverCorner = 18.dp
+internal val headerCoverCorner = 18.dp
 private val headerTop = 28.dp
 private const val BESIDE_COVER_HEIGHT = 0.47f
 private const val BESIDE_WIDTH = 0.42f
@@ -231,11 +213,12 @@ fun WithLyrics(
         if (!offered) stage.hide() else if (choice.open && !stage.open) stage.show()
         snapshotFlow { stage.open }.drop(1).collect { choice.moved(it, offered) }
     }
-    Box(modifier = Modifier.fillMaxSize()) {
+    val playersLayout = layout.keepingCardRoom(canHaveLyrics = track?.canHaveLyrics == true, lyricsOn = lyrics.on)
+    WithTravelingCover(stage, look, playersLayout, track?.artUrl(ArtSize.S1024)) {
         if (carded) PageSurface(stage, look, track?.artUrl(ArtSize.S1024))
         CompositionLocalProvider(
             LocalLyricsStage provides stage,
-            LocalWindowLayout provides layout.keepingCardRoom(canHaveLyrics = track?.canHaveLyrics == true, lyricsOn = lyrics.on),
+            LocalWindowLayout provides playersLayout,
         ) { player(stage.open) }
         if (track != null) LyricsFullScreen(stage, look, track, lyrics, position, scrub, actions, panelOpen)
     }
@@ -284,7 +267,7 @@ private fun LyricsFullScreen(
     val cover: @Composable (Modifier) -> Unit = { modifier -> Spacer(modifier = modifier.lyricsPart(stage) { stage.cover = it }) }
     val handleFocus = remember { FocusRequester() }
     val names: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier = modifier.risesWithLyrics(stage) { 0 }) {
+        Column(modifier = modifier.comesWithCover(stage)) {
             Text(text = track.title, style = CasaType.rowTitle, fontWeight = FontWeight.Bold, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (track.artist.isNotEmpty()) Text(text = track.artist, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -325,7 +308,6 @@ private fun LyricsFullScreen(
             }
         }
         SheetHandle(R.string.lyrics_close, { layers?.close(PlayerLayer.Lyrics) }, Modifier.align(Alignment.TopCenter).padding(top = layout.handleTop).graphicsLayer { alpha = smoothStep(stage.progress) }.focusRequester(handleFocus).focusProperties { down = playFocus })
-        FlyingCover(stage, look, track.artUrl(ArtSize.S1024))
     }
 }
 
@@ -370,54 +352,6 @@ private fun Modifier.pulledIntoCard(stage: LyricsStage, pull: PagePull): Modifie
         onDragStarted = { stage.take() },
         onDragStopped = { speed -> stage.letGo(-speed / distance()) },
     )
-}
-
-/* What the small cover grows out of: the player's cover, or a turntable's label. */
-internal fun coverSource(look: NowPlayingLook, art: Rect, fit: TurntableFit, density: Density): Rect = when (look) {
-    NowPlayingLook.COVER -> Rect(art.center, art.minDimension / 2)
-    NowPlayingLook.VINYL -> fit.placeIn(art.size, density).label.translate(art.topLeft)
-}
-
-/* It flies over the page and not in it, which shows only inside the growing card. Its image keeps its own size, since it is
-   drawn larger than its place on the way. */
-@Composable
-private fun FlyingCover(stage: LyricsStage, look: NowPlayingLook, url: String?) {
-    val place = stage.cover ?: return
-    val context = LocalContext.current
-    val fit = LocalWindowLayout.current.vinylPlace.fit
-    val image = rememberAsyncImagePainter(remember(url) { ImageRequest.Builder(context).data(url).size(Size.ORIGINAL).build() }, contentScale = ContentScale.Crop)
-    val loaded by remember(image) { image.state.map { it is AsyncImagePainter.State.Success } }.collectAsState(false)
-    Box(
-        modifier = Modifier
-            .layout { measurable, _ ->
-                val cover = measurable.measure(Constraints.fixed(place.width.roundToInt(), place.height.roundToInt()))
-                layout(cover.width, cover.height) { cover.place(place.left.roundToInt(), place.top.roundToInt()) }
-            }
-            .graphicsLayer {
-                val e = stage.progress
-                val corner = headerCoverCorner.toPx()
-                clip = true
-                shape = RoundedCornerShape(corner)
-                if (e == 1f) return@graphicsLayer
-                val from = stage.art?.let { coverSource(look, it, fit, this) } ?: return@graphicsLayer rise(e, 0)
-                val round = when (look) {
-                    NowPlayingLook.COVER -> 0f
-                    NowPlayingLook.VINYL -> place.width / 2
-                }
-                shape = RoundedCornerShape(lerp(round, corner, e.coerceIn(0f, 1f)))
-                alpha = smoothStep(e / 0.3f)
-                /* An image drawn into a layer of this small size first would be coarse where it is still large. */
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-                transformOrigin = TransformOrigin(0f, 0f)
-                scaleX = lerp(from.width / place.width, 1f, e)
-                scaleY = scaleX
-                translationX = (from.left - place.left) * (1f - e)
-                translationY = (from.top - place.top) * (1f - e)
-            },
-    ) {
-        if (!loaded) Artwork(url = null, modifier = Modifier.fillMaxSize(), shape = RectangleShape)
-        Image(painter = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-    }
 }
 
 @Composable

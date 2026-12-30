@@ -18,6 +18,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,6 +29,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.CornerRadius
@@ -35,14 +37,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
@@ -50,7 +55,9 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.LocalEffects
 import kotlin.math.PI
 import kotlin.math.abs
@@ -63,7 +70,11 @@ private const val FLING_DECIDES = 1.4f
 private const val PROJECTED_SECONDS = 0.14f
 private const val OPENS_FROM = 0.38f
 private const val MAX_CARRIED_SPEED = 4.5f
-private const val PLAYER_GONE_BY = 0.6f
+/* The player is gone before the page comes, but for the line that flies: their words would be seen over each other, under a
+   finger that holds them there. */
+private const val PLAYER_GONE_BY = 0.3f
+private const val PAGE_COMES_FROM = 0.3f
+private const val PAGE_COMES_OVER = 0.45f
 private const val DIM_PEAK = 0.22f
 private const val CARD_FILL = 0.025f
 private const val CARD_OUTLINE = 0.08f
@@ -105,17 +116,22 @@ class LyricsStage internal constructor(private val scope: CoroutineScope, open: 
     val progress: Float get() = held ?: settled.value
     val shown: Boolean by derivedStateOf { this.open || readying || held != null || settled.value > 0f }
 
+    internal val setsOut: Boolean get() = readying || held != null
+
     /* Closed, they hand the focus to the card they went into, once. */
     internal var focusToCard by mutableStateOf(false)
 
-    /* While a finger holds the card, the player under it must stay for the card to follow the finger. */
-    internal val playerGone: Boolean by derivedStateOf { held == null && settled.value >= PLAYER_GONE_BY }
+    /* While a finger holds the card, the player under it must stay for the card to follow the finger; and before the page goes back
+       it must be laid out for the cover to know its place in it, which it may never have been. */
+    internal val playerGone: Boolean by derivedStateOf { held == null && !readying && settled.value >= PLAYER_GONE_BY }
 
     internal var screen: LayoutCoordinates? = null
     internal var column by mutableStateOf<Rect?>(null)
-    internal var art by mutableStateOf<Rect?>(null)
+    internal var art by mutableStateOf<Pair<NowPlayingLook, Rect>?>(null)
     internal var cover by mutableStateOf<Rect?>(null)
     internal var card by mutableStateOf<Rect?>(null)
+    /* How far the turntable's record has turned, for the cover that lands on it or leaves it. */
+    internal val turned = mutableFloatStateOf(0f)
     internal var cardLine by mutableStateOf(Offset.Unspecified)
     internal var pageLine by mutableStateOf(Offset.Unspecified)
     internal var cardStands by mutableStateOf(false)
@@ -155,16 +171,20 @@ class LyricsStage internal constructor(private val scope: CoroutineScope, open: 
                     if (settled.value == 0f) ready()
                     settled.animateTo(1f, openSpring, speed)
                 }
-                else -> settled.animateTo(0f, closeSpring, speed)
+                else -> {
+                    if (settled.value == 1f) ready()
+                    settled.animateTo(0f, closeSpring, speed)
+                }
             }
         }
     }
 
-    /* The page is composed and drawn unseen first: as part of the first frames of the motion it would make them late. */
+    /* The other end is composed and drawn unseen first: as part of the first frames of the motion it would make them late. */
     private suspend fun ready() {
         readying = true
         try {
-            repeat(2) { withFrameNanos { } }
+            /* The cover's place in the player is known only once that has been laid out. */
+            repeat(if (art == null) 4 else 2) { withFrameNanos { } }
         } finally {
             readying = false
         }
@@ -208,12 +228,12 @@ internal fun Modifier.behindLyrics(stage: LyricsStage): Modifier = onPlaced { st
     }
 }
 
-/* On the player's artwork: the lyrics' small cover comes from it. */
+/* On the player's artwork: a cover travels to it and from it. */
 @Composable
-internal fun Modifier.lyricsArt(): Modifier {
+internal fun Modifier.lyricsArt(look: NowPlayingLook): Modifier {
     val stage = LocalLyricsStage.current ?: return this
-    DisposableEffect(stage) { onDispose { stage.art = null } }
-    return onPlaced { stage.art = stage.placeOf(it) }
+    DisposableEffect(stage, look) { onDispose { if (stage.art?.first == look) stage.art = null } }
+    return onPlaced { part -> stage.art = stage.placeOf(part)?.let { look to it } }
 }
 
 /* On the column with the player's text and controls: the card stands under it. Without one it stands in the middle. */
@@ -261,6 +281,23 @@ private class CardShape(var at: Rect, var corner: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rounded(RoundRect(at, CornerRadius(corner)))
 }
 
+/* On the player's column, which the card grows over: the card is of glass, and the words on it would be seen among the controls behind. */
+@Composable
+internal fun Modifier.outsideGrowingCard(): Modifier {
+    val stage = LocalLyricsStage.current ?: return this
+    val outline = remember { Path() }
+    return drawWithContent {
+        val card = stage.card
+        val t = stage.progress.coerceIn(0f, 1f)
+        val column = stage.column
+        val screen = stage.screen?.size?.toSize()
+        if (card == null || column == null || screen == null || t == 0f) return@drawWithContent drawContent()
+        outline.rewind()
+        outline.addRoundRect(RoundRect(growingCard(pastTheEdge(card), screen, t).translate(-column.topLeft), CornerRadius(lerp(lyricsCardCorner.toPx(), 0f, t))))
+        clipPath(outline, ClipOp.Difference) { this@drawWithContent.drawContent() }
+    }
+}
+
 /* On the lyrics' page: it shows only inside the growing card. */
 @Composable
 internal fun Modifier.insideGrowingCard(stage: LyricsStage): Modifier {
@@ -280,10 +317,15 @@ internal fun Modifier.insideGrowingCard(stage: LyricsStage): Modifier {
 /* On a part of the page: it rises into its place, later the further down it stands. */
 internal fun Modifier.risesWithLyrics(stage: LyricsStage, step: () -> Int): Modifier = graphicsLayer { rise(stage.progress, step()) }
 
+/* On the names beside the small cover: that lies over their place until it is nearly as small as it gets. */
+internal fun Modifier.comesWithCover(stage: LyricsStage): Modifier = graphicsLayer { alpha = smoothStep((stage.progress - NAMES_COME_FROM) / (1f - NAMES_COME_FROM)) }
+
+private const val NAMES_COME_FROM = 0.8f
+
 internal fun GraphicsLayerScope.rise(progress: Float, step: Int, from: Float = rowRise.toPx()) {
     if (progress == 1f) return
     translationY = (from + rowRiseStep.toPx() * step.coerceIn(0, MAX_RISE_STEPS)) * (1f - progress)
-    alpha = smoothStep((progress - 0.14f) / 0.55f)
+    alpha = smoothStep((progress - PAGE_COMES_FROM) / PAGE_COMES_OVER)
 }
 
 /* The card's line and the page's own copy of it travel the same way at the same time, and the first hands over to the

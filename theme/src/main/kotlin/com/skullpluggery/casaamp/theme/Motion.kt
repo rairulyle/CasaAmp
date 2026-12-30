@@ -53,9 +53,11 @@ object CasaMotion {
     val sheetFling = 300.dp
     fun sheetSettles(pace: Float): AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = pace * pace, visibilityThreshold = 0.0005f)
 
-    /* How far open now playing is when the compact player's words are gone, and when now playing has come in whole. */
-    const val COMPACT_GONE_BY = 0.15f
-    const val PLAYER_THERE_BY = 0.35f
+    /* How far open now playing is when the compact player's words are gone, from when its own come, and when the bar under it is
+       gone. */
+    const val COMPACT_GONE_BY = 0.3f
+    const val PLAYER_COMES_FROM = 0.4f
+    const val BAR_GONE_BY = 0.6f
 
     const val PRESSED_SCALE = 0.86f
     fun <T> press(): AnimationSpec<T> = spring(dampingRatio = 0.54f, stiffness = 720f)

@@ -204,6 +204,16 @@ class PagedListTest {
         assertEquals(listOf(0 to 3, 3 to 3, 6 to 3), requests)
     }
 
+    @Test fun theNextPageFollowsWhatIsLeftAfterAnItemWent() = runTest {
+        val server = (1..6).toMutableList()
+        val list = PagedList<Int>(2) { offset, limit -> server.drop(offset).take(limit).let { Page(it, it.size) } }
+        list.loadMore()
+        server -= 1
+        list.remove { it == 1 }
+        list.loadMore()
+        assertEquals(listOf(2, 3, 4), list.state.value.items)
+    }
+
     @Test fun anItemRepeatedOnALaterPageIsKeptOnce() = runTest {
         val paged = PagedList(3, keyOf = { it }) { offset, _ ->
             if (offset == 0) pageOf(listOf(0, 1, 2)) else pageOf(listOf(2, 3))

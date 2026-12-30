@@ -1,0 +1,115 @@
+package com.skullpluggery.casaamp.core.library
+
+import com.skullpluggery.casaamp.core.api.FakeMaServer
+import com.skullpluggery.casaamp.core.api.Reply
+import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.ProviderMapping
+import com.skullpluggery.casaamp.core.signedIn
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LibraryMembersTest {
+    private val server = FakeMaServer()
+    private val sent = mutableListOf<Pair<String, JsonObject?>>()
+    private var stored: String? = null
+
+    private fun mapping(member: Boolean?) = ProviderMapping("a1", "spotify", "spotify--x", inLibrary = member)
+    private val kept = MediaItem("7", "library", uri = "library://album/7", mediaType = MediaType.ALBUM, providerMappings = listOf(mapping(true)))
+    private val ofService = MediaItem("a1", "spotify--x", uri = "spotify--x://album/a1", mediaType = MediaType.ALBUM, providerMappings = listOf(mapping(false)))
+
+    private fun row(member: Boolean) =
+        """{"item_id":"7","provider":"library","uri":"library://album/7","media_type":"album","provider_mappings":[{"item_id":"a1","provider_instance":"spotify--x","in_library":$member}]}"""
+
+    private suspend fun TestScope.members(): LibraryMembers {
+        server.on("music/get_library_item") { Reply.Ok(stored?.let(maJson::parseToJsonElement)) }
+        server.on("music/library/add_item") { args ->
+            sent += "add" to args
+            stored = row(true)
+            Reply.Ok(maJson.parseToJsonElement(row(true)))
+        }
+        server.on("music/library/remove_item") { args ->
+            sent += "remove" to args
+            stored = null
+            Reply.Ok(null)
+        }
+        val signedIn = signedIn(server)
+        return LibraryMembers(signedIn.client, signedIn.session, backgroundScope).also { runCurrent() }
+    }
+
+    @Test fun anItemSaysItselfWhetherItIsInTheLibrary() {
+        val known = KnownMembers()
+        assertEquals(true, known.isInLibrary(kept))
+        assertEquals(false, known.isInLibrary(ofService))
+        assertEquals(false, known.isInLibrary(kept.copy(providerMappings = listOf(mapping(false)))), "a row that only goes with something saved")
+        assertEquals(true, known.isInLibrary(kept.copy(providerMappings = emptyList(), favorite = true)))
+    }
+
+    @Test fun whatTheLibraryCannotHoldHasNoAnswer() {
+        val known = KnownMembers()
+        listOf(MediaType.PODCAST_EPISODE, MediaType.GENRE, MediaType.FOLDER).forEach { assertNull(known.isInLibrary(kept.copy(mediaType = it))) }
+        assertNull(known.isInLibrary(kept.copy(provider = "external")))
+    }
+
+    @Test fun whatTheServerSaysStandsOverAnOldList() = runTest {
+        val members = members()
+        stored = row(true)
+        members.refresh(ofService)
+        assertEquals(true, members.known.value.isInLibrary(ofService))
+        stored = row(false)
+        members.refresh(ofService)
+        assertEquals(false, members.known.value.isInLibrary(ofService))
+        stored = null
+        members.refresh(kept)
+        assertEquals(false, members.known.value.isInLibrary(kept))
+    }
+
+    @Test fun anItemGoesInByItsUriAndOutByTheLibrarysId() = runTest {
+        val members = members()
+        val changes = mutableListOf<LibraryChange>()
+        backgroundScope.launch { members.changes.collect { changes += it } }
+        runCurrent()
+        members.add(ofService)
+        assertEquals(true, members.known.value.isInLibrary(ofService))
+        members.remove(ofService)
+        runCurrent()
+        assertEquals(listOf(false, false), listOf(ofService, kept).map(members.known.value::isInLibrary))
+        assertEquals("add" to JsonObject(mapOf("item" to JsonPrimitive("spotify--x://album/a1"))), sent.first())
+        assertEquals("remove" to JsonObject(mapOf("media_type" to JsonPrimitive("album"), "library_item_id" to JsonPrimitive("7"))), sent.last())
+        assertEquals(listOf("7" to true, "7" to false), changes.map { it.item.itemId to it.added })
+    }
+
+    @Test fun whatLeftTheLibraryGoesBackInByItsServicesId() = runTest {
+        members().add(kept)
+        assertEquals(JsonPrimitive("spotify--x://album/a1"), sent.single().second?.get("item"))
+    }
+
+    @Test fun aRemovalSaysWhatGoesWithIt() {
+        fun of(type: MediaType, domain: String = "spotify", editable: Boolean = true) =
+            MediaItem("1", "library", mediaType = type, isEditable = editable, providerMappings = listOf(ProviderMapping(providerDomain = domain))).removal
+        assertEquals(Removal.WITH_ALBUMS_AND_TRACKS, of(MediaType.ARTIST))
+        assertEquals(Removal.WITH_TRACKS, of(MediaType.ALBUM))
+        assertEquals(Removal.ITEM, of(MediaType.TRACK))
+        assertEquals(Removal.ITEM, of(MediaType.PLAYLIST))
+        assertEquals(Removal.DELETED, of(MediaType.PLAYLIST, "builtin"))
+        assertEquals(Removal.ITEM, of(MediaType.PLAYLIST, "builtin", editable = false))
+    }
+
+    @Test fun aChangeOutdatesTheListsThatHoldWhatWentAlong() {
+        assertEquals(setOf(LibraryKind.ALBUMS, LibraryKind.TRACKS), LibraryChange(kept.copy(mediaType = MediaType.ARTIST), added = false).outdated)
+        assertEquals(setOf(LibraryKind.TRACKS), LibraryChange(kept, added = false).outdated)
+        assertEquals(setOf(LibraryKind.ALBUMS, LibraryKind.ARTISTS, LibraryKind.TRACKS), LibraryChange(kept, added = true).outdated)
+        assertEquals(setOf(LibraryKind.RADIO), LibraryChange(kept.copy(mediaType = MediaType.RADIO), added = true).outdated)
+        assertEquals(emptySet(), LibraryChange(kept.copy(mediaType = MediaType.RADIO), added = false).outdated)
+    }
+}

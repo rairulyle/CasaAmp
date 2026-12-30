@@ -24,9 +24,11 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,6 +111,7 @@ class QueueActions(
     val play: (String) -> Unit,
     val playNext: (String) -> Unit,
     val move: (String, Int) -> Unit,
+    val moveToEnd: (String) -> Unit,
     val remove: (String) -> Unit,
     val save: (name: String) -> Unit,
     val clear: () -> Unit,
@@ -120,10 +123,16 @@ private enum class QueuePhase { Loading, Failed, Empty, Items }
 
 private enum class Placement { Played, Current, Upcoming }
 
-internal data class QueueMoves(val playNext: Boolean, val up: Boolean, val down: Boolean)
+internal data class QueueMoves(val playNext: Boolean, val up: Boolean, val down: Boolean, val toEnd: Boolean)
 
-internal fun queueMovesOf(index: Int, current: Int, total: Int) =
-    QueueMoves(playNext = index > current + 1, up = index > current + 1, down = index < total - 1)
+/* `end` is where the tracks end that were queued here: those Autoplay added come after it. From the place before the last
+   one, moving down is moving to the end. */
+internal fun queueMovesOf(index: Int, current: Int, total: Int, end: Int = total) =
+    QueueMoves(playNext = index > current + 1, up = index > current + 1, down = index < total - 1, toEnd = index < end - 2)
+
+/* What takes the focus when the row at `index` goes elsewhere or away: the one that moves into its place, so that several can
+   be sent off one after another. */
+internal fun <T> List<T>.neighborOf(index: Int): T? = getOrNull(index + 1) ?: getOrNull(index - 1)
 
 @Composable
 fun QueuePanel(
@@ -248,7 +257,14 @@ private fun ColumnScope.QueueContent(queue: QueueList?, partyOn: Boolean, baseUr
         QueuePhase.Items -> {
             val items = queue!!.items
             val current = items.indexOfFirst { it.queueItemId == queue.currentItemId }
-            val neighbourOf = { index: Int -> (items.getOrNull(index + 1) ?: items.getOrNull(index - 1))?.queueItemId }
+            /* A list keeps the row it showed first in view, wherever that one goes. */
+            var sentOff by remember { mutableStateOf<String?>(null) }
+            SideEffect {
+                val id = sentOff ?: return@SideEffect
+                if (items.indexOfFirst { it.queueItemId == id } == listState.firstVisibleItemIndex) return@SideEffect
+                sentOff = null
+                listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+            }
             val playBlock = remember { PlayBlock() }
             val autoplay = queue.autoplay
             /* A row can leave while it has focus: another app took it out, or repeat ended Autoplay's part. The one that
@@ -274,20 +290,25 @@ private fun ColumnScope.QueueContent(queue: QueueList?, partyOn: Boolean, baseUr
                             index == current -> Placement.Current
                             else -> Placement.Upcoming
                         },
-                        moves = queueMovesOf(index, current, queue.total),
+                        moves = queueMovesOf(index, current, queue.total, end = queue.autoplayedFrom ?: queue.total),
                         focusRequested = focusTarget == id,
                         onFocusRequestHandled = { focusTarget = null },
                         onPlay = { playBlock.unlessBlocked { actions.play(id) } },
                         onPlayNext = {
-                            focusTarget = neighbourOf(index)
+                            focusTarget = items.neighborOf(index)?.queueItemId
                             actions.playNext(id)
                         },
                         onMove = { shift -> actions.move(id, shift) },
+                        onMoveToEnd = {
+                            sentOff = id.takeIf { listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key == id }
+                            focusTarget = items.neighborOf(index)?.queueItemId
+                            actions.moveToEnd(id)
+                        },
                         onMenuDone = playBlock::start,
                         onOpenPage = actions.openPage,
                         onRemove = {
                             playBlock.start()
-                            focusTarget = neighbourOf(index)
+                            focusTarget = items.neighborOf(index)?.queueItemId
                             actions.remove(id)
                         },
                         modifier = Modifier.animateItem().onFocusChanged { focusedRow.changed(id, index, it.hasFocus) },
@@ -396,6 +417,7 @@ private fun QueueRow(
     onPlay: () -> Unit,
     onPlayNext: () -> Unit,
     onMove: (Int) -> Unit,
+    onMoveToEnd: () -> Unit,
     onRemove: () -> Unit,
     onMenuDone: () -> Unit,
     onOpenPage: (MediaItem) -> Unit,
@@ -415,6 +437,7 @@ private fun QueueRow(
         RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.queue_play_next, onPlayNext, enabled = moves.playNext),
         RowAction(Icons.Rounded.ArrowUpward, R.string.queue_move_up, { onMove(-1) }, enabled = moves.up),
         RowAction(Icons.Rounded.ArrowDownward, R.string.queue_move_down, { onMove(1) }, enabled = moves.down),
+        RowAction(Icons.Rounded.VerticalAlignBottom, R.string.queue_move_to_end, onMoveToEnd, enabled = moves.toEnd),
         RowAction(Icons.Rounded.Close, R.string.queue_remove, onRemove),
     ) + pages
 
@@ -483,7 +506,7 @@ private val previewItems = (1..14).map { n ->
     )
 }
 
-private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
+private val previewActions = QueueActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {})
 
 @Composable
 private fun QueuePanelPreview(queue: QueueList?) {

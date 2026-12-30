@@ -1247,6 +1247,7 @@ private fun QueuePanelRoute(
             play = { id -> playback.act { play(id) } },
             playNext = { id -> playback.act { playNext(id) } },
             move = { id, shift -> playback.act { move(id, shift) } },
+            moveToEnd = { id -> playback.act { moveToEnd(id) } },
             remove = { id -> playback.act { remove(id) } },
             save = playback::saveQueue,
             clear = { playback.act { clearQueue() } },

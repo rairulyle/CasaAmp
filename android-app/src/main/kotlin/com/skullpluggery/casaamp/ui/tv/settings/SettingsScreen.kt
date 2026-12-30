@@ -361,7 +361,7 @@ private fun CategoryRows(category: SettingsCategory, values: SettingsValues, act
                 .focusRequester(focus)
                 .focusRestorer(lastRowFocus)
                 .focusGroup()
-                .scrollEdges(CasaSpace.medium) { listState.bottomCut().coerceAtMost(longestFade) },
+                .scrollEdges(CasaSpace.medium, bottomCut = { listState.bottomCut().coerceAtMost(longestFade) }),
             contentPadding = PaddingValues(start = focusRoom, top = ScrollRoom, end = focusRoom, bottom = endRoom(ExpandableRowHeight)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         ) {

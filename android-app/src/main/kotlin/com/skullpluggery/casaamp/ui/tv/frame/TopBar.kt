@@ -2,6 +2,10 @@ package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -26,18 +30,22 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
@@ -65,6 +73,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.Avatar
@@ -104,6 +113,13 @@ class FrameState {
     /* The room the bottom bar takes, where the window has one. */
     var bottomBarHeight by mutableStateOf(0.dp)
         internal set
+    /* Whether Home's hero can be seen, as Home last said: its list keeps its place while another page is in front. */
+    var heroInView by mutableStateOf(true)
+        internal set
+    internal var risingPlayer by mutableStateOf<State<Float>?>(null)
+
+    /* How far the compact player at the bottom is in its place, from 0 to 1. */
+    val playerRisen: Float get() = risingPlayer?.value ?: 0f
     var typing by mutableStateOf(false)
 
     /* The scrolling of the screen in front. */
@@ -140,6 +156,13 @@ private val sectionIconMargin = CasaSpace.small / 4
 /* A destination at the bottom, high enough for its icon and its name at every size of the font. */
 internal fun destinationHeight(layout: WindowLayout): Dp =
     maxOf(BarItemHeight, sectionIconSize + sectionIconMargin * 2 + layout.lineOf(CasaType.caption) + CasaSpace.small)
+
+/* What the bar at the bottom takes with the destinations alone, and what the compact player adds to that. */
+internal fun destinationsRoom(layout: WindowLayout): Dp = destinationHeight(layout) + layout.edges.bottom + BarGap
+internal fun playerRoom(layout: WindowLayout): Dp = miniPlayerFit(layout).height + CasaSpace.small
+
+/* How much of the page is under the compact player's place, with a bar at the bottom as high as `bottomBar`. */
+internal fun roomUnderPlayer(layout: WindowLayout, bottomBar: Dp): Dp = (bottomBar - destinationsRoom(layout)).coerceAtLeast(0.dp)
 
 /* Across the top of every browse screen, inside the overscan margins. It draws no surface of its own across
    the screen: only its items have fills. Up from a screen lands on the screen's own destination; Left and
@@ -319,9 +342,10 @@ fun TopCorner(
     }
 }
 
-/* The compact player, while there is one, over the destinations with their names. */
+/* The compact player, while there is one, over the destinations with their names. Its place is kept while it is not
+   `playerShown`, so that nothing moves with it. */
 @Composable
-fun BottomBar(section: Destination, track: NowPlaying?, tier: QualityTier?, silentHere: Boolean, offersStats: Boolean, frame: FrameState, onPress: (BarItem) -> Unit, onPlayPause: () -> Unit) {
+fun BottomBar(section: Destination, track: NowPlaying?, playerShown: Boolean, tier: QualityTier?, silentHere: Boolean, offersStats: Boolean, frame: FrameState, onPress: (BarItem) -> Unit, onPlayPause: () -> Unit) {
     val items = barItems(section, hasPlayer = track != null, offersStats = offersStats)
     val edges = LocalWindowLayout.current.edges
     Column(
@@ -329,7 +353,9 @@ fun BottomBar(section: Destination, track: NowPlaying?, tier: QualityTier?, sile
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
         if (track != null) {
-            MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = frame.follows(BarItem.Player).padding(end = LocalWindowLayout.current.playerEnd).fillMaxWidth())
+            RisingPlayer(playerShown, frame) {
+                MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = frame.follows(BarItem.Player).padding(end = LocalWindowLayout.current.playerEnd).fillMaxWidth())
+            }
         }
         Row(modifier = Modifier.fillMaxWidth()) {
             places.filter { it.item in items }.forEach { place ->
@@ -355,6 +381,26 @@ fun BottomBar(section: Destination, track: NowPlaying?, tier: QualityTier?, sile
                 }
             }
         }
+    }
+}
+
+private const val RISE_MILLIS = 250
+
+/* It comes up from behind the destinations and goes back there. */
+@Composable
+private fun RisingPlayer(shown: Boolean, frame: FrameState, player: @Composable () -> Unit) {
+    val rising = animateFloatAsState(if (shown) 1f else 0f, if (LocalEffects.current.motion) tween(RISE_MILLIS, easing = FastOutSlowInEasing) else snap(), label = "compactPlayer")
+    val risen by rising
+    DisposableEffect(frame, rising) {
+        frame.risingPlayer = rising
+        onDispose { frame.risingPlayer = null }
+    }
+    Box(
+        modifier = Modifier.fillMaxWidth().height(miniPlayerFit(LocalWindowLayout.current).height).drawWithContent {
+            if (risen == 1f) drawContent() else clipRect { this@drawWithContent.drawContent() }
+        },
+    ) {
+        if (shown || risen > 0f) Box(modifier = Modifier.graphicsLayer { translationY = (1f - risen) * size.height }) { player() }
     }
 }
 

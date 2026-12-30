@@ -62,6 +62,7 @@ import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
+import com.skullpluggery.casaamp.core.playback.compactPlayerShown
 import com.skullpluggery.casaamp.core.playback.defaultPlayOption
 import com.skullpluggery.casaamp.core.playback.homeHeroOf
 import com.skullpluggery.casaamp.core.prefs.Preferences
@@ -601,7 +602,13 @@ private fun BarArea(
         if (layout.sectionsBelow) {
             Box(modifier = Modifier.align(Alignment.BottomStart).onSizeChanged { frame.bottomBarHeight = with(density) { it.height.toDp() } + BarGap }) {
                 DisposableEffect(frame) { onDispose { frame.bottomBarHeight = 0.dp } }
-                BottomBar(section, track, tier = playing?.quality?.tier, silentHere = silentHere, offersStats = offersStats, frame = frame, onPress = onPress, onPlayPause = playPause)
+                val playerShown = compactPlayerShown(
+                    atBottom = layout.sectionsBelow,
+                    onHome = section == Destination.Home && !subpage,
+                    hero = homeHeroOf(track, shelves = null),
+                    heroInView = frame.heroInView,
+                )
+                BottomBar(section, track, playerShown, tier = playing?.quality?.tier, silentHere = silentHere, offersStats = offersStats, frame = frame, onPress = onPress, onPlayPause = playPause)
             }
         }
         val chipBottom = if (layout.sectionsBelow) frame.bottomBarHeight else layout.edges.bottom
@@ -709,6 +716,7 @@ private fun HomeRoute(playback: PlaybackViewModel, heroes: HeroViewModel, onNavi
 private fun rememberTouchedHero(rows: Loadable<List<HomeShelf>>, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit): TouchedHero {
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
     val shows = remember(nowPlaying, rows) { homeHeroOf(nowPlaying, heroShelves(rows)) }
+    val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
     val actions = remember(playback, onNavigate) {
         HomeHeroActions(
             openPlaying = { onNavigate(Destination.NowPlaying) },
@@ -717,7 +725,7 @@ private fun rememberTouchedHero(rows: Loadable<List<HomeShelf>>, playback: Playb
             play = { playback.playMedia(listOf(it.uri), defaultPlayOption(it.mediaType)) },
         )
     }
-    return TouchedHero(shows, heroes.focused, actions)
+    return TouchedHero(shows, silentHere && LocalWindowLayout.current.sectionsBelow, heroes.focused, actions)
 }
 
 @Composable

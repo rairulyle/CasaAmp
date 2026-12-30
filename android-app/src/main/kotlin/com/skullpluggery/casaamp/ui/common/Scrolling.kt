@@ -183,10 +183,10 @@ fun AlignedScrolling(state: LazyListState, pinned: Boolean = false, content: @Co
 fun AlignedScrolling(state: LazyGridState, pinned: Boolean = false, content: @Composable (endRoom: (lastItem: Dp) -> Dp) -> Unit) =
     AlignedScrolling(state::rowSpans, state, pinned, content)
 
-/* How much of the last, partly shown item shows above the bottom edge. */
-fun LazyListState.bottomCut(): Float {
+/* How much of the last, partly shown item shows above the bottom edge, or above what covers the list's end there. */
+fun LazyListState.bottomCut(covered: Float = 0f): Float {
     val info = layoutInfo
-    val end = info.viewportSize.height
+    val end = info.viewportSize.height - covered.roundToInt()
     val visible = info.visibleItemsInfo
     for (i in visible.lastIndex downTo 0) {
         val top = visible[i].offset - info.viewportStartOffset
@@ -218,15 +218,16 @@ suspend fun LazyListState.showWhole(key: Any, animated: Boolean) {
 /* Fades out exactly the part of an item cut by the bottom edge, so a cut reads as "more below". Above the
    top item's room the previous item's last few pixels would show when items are spaced closer than that
    room, so that strip is hidden. Nothing outside the list is drawn. A list moved by a finger rests anywhere, so there
-   only its last strip fades. */
+   only its last strip fades. Where something lies over the list's end, the bottom edge is above that. */
 @Composable
-fun Modifier.scrollEdges(spacing: Dp, bottomCut: () -> Float): Modifier {
+fun Modifier.scrollEdges(spacing: Dp, bottomCut: () -> Float, covered: () -> Float = { 0f }): Modifier {
     val longestFade = if (LocalWindowLayout.current.television) Dp.Infinity else touchedFade
     return fadingIntoBackground {
         val hidden = (ScrollRoom - spacing).toPx().coerceAtLeast(0f)
-        clipRect(top = hidden) { this@fadingIntoBackground.drawContent() }
-        val height = bottomCut().coerceIn(0f, minOf(size.height, longestFade.toPx()))
-        fadeBand(size.height - height, size.height, topAlpha = 0f, bottomAlpha = 1f)
+        val end = size.height - covered()
+        clipRect(top = hidden, bottom = end) { this@fadingIntoBackground.drawContent() }
+        val height = bottomCut().coerceIn(0f, minOf(end, longestFade.toPx()))
+        fadeBand(end - height, end, topAlpha = 0f, bottomAlpha = 1f)
     }
 }
 

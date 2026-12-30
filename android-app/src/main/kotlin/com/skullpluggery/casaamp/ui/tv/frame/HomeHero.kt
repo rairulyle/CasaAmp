@@ -32,12 +32,14 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -70,6 +72,7 @@ import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.heroDetails
 import com.skullpluggery.casaamp.ui.common.tappable
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import kotlinx.coroutines.flow.filterNotNull
 
 /* The hero's own spaces; its height is WindowLayout's. */
 private val underButton = CasaSpace.medium
@@ -92,17 +95,42 @@ class HomeHeroPlace(private val list: LazyListState) {
     internal var textSize by mutableStateOf(IntSize.Zero)
     internal val gone: Boolean get() = list.firstVisibleItemIndex > 0
     internal val scrolled: Int get() = list.firstVisibleItemScrollOffset
+    internal val textAlpha: Float get() = if (gone) 0f else heroTextAlpha(height, scrolled)
+
+    /* Null until the hero has been laid out. */
+    internal val inView: Boolean? get() = when {
+        gone -> false
+        height == 0 -> null
+        else -> heroInView(height, scrolled, viewport = list.layoutInfo.viewportSize.height)
+    }
+}
+
+internal fun heroTextAlpha(height: Int, scrolled: Int): Float = (1f - scrolled / (height * TEXT_GONE_BY).coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+/* Whether its button, at its lower end, can be seen: not faded out, nor still under the lower edge in a very low window. */
+internal fun heroInView(height: Int, scrolled: Int, viewport: Int): Boolean = heroTextAlpha(height, scrolled) > 0f && height - scrolled <= viewport
+
+@Composable
+fun HeroInViewEffect(place: HomeHeroPlace) {
+    val frame = LocalFrame.current
+    LaunchedEffect(frame, place) { snapshotFlow { place.inView }.filterNotNull().collect { frame.heroInView = it } }
+}
+
+@Composable
+fun NoHeroEffect() {
+    val frame = LocalFrame.current
+    LaunchedEffect(frame) { frame.heroInView = false }
 }
 
 private class Shown(val label: String, val title: String, val byline: String, val playing: Boolean, val opens: String?, val onOpen: () -> Unit, val onButton: () -> Unit)
 
 @Composable
-private fun shown(hero: HomeHero, actions: HomeHeroActions): Shown? = when (hero) {
+private fun shown(hero: HomeHero, silentHere: Boolean, actions: HomeHeroActions): Shown? = when (hero) {
     HomeHero.Awaited -> null
     is HomeHero.Track -> Shown(
         label = stringResource(if (hero.isPlaying) R.string.queue_now_playing else R.string.speaker_paused),
         title = hero.title,
-        byline = hero.byline,
+        byline = if (silentHere) stringResource(R.string.speaker_silent_here) else hero.byline,
         playing = hero.isPlaying,
         opens = stringResource(R.string.queue_now_playing),
         onOpen = actions.openPlaying,
@@ -122,16 +150,16 @@ private fun shown(hero: HomeHero, actions: HomeHeroActions): Shown? = when (hero
 /* Home's own hero on a device used by touch, as the first item of its list: the artwork is behind the list (see
    HomeHeroBackground), this is the text and the one button on it. Touching it anywhere else opens what it shows. */
 @Composable
-fun HomeHeroItem(hero: HomeHero, place: HomeHeroPlace, actions: HomeHeroActions) {
+fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, place: HomeHeroPlace, actions: HomeHeroActions) {
     val height = LocalWindowLayout.current.homeHeroItemHeight(above = LocalFrame.current.barHeight + ScrollRoom)
-    val text = shown(hero, actions)
+    val text = shown(hero, silentHere, actions)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .onSizeChanged { place.height = it.height }
             .heightIn(min = height)
             .then(if (text == null) Modifier else Modifier.tappable(remember { MutableInteractionSource() }, enabled = true, onTap = text.onOpen))
-            .graphicsLayer { alpha = if (place.gone) 0f else (1f - place.scrolled / (place.height * TEXT_GONE_BY).coerceAtLeast(1f)).coerceIn(0f, 1f) },
+            .graphicsLayer { alpha = place.textAlpha },
         contentAlignment = Alignment.BottomStart,
     ) {
         if (text != null) HeroWords(text, Modifier.onSizeChanged { place.textSize = it })

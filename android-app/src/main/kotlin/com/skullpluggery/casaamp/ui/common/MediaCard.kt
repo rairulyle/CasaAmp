@@ -351,6 +351,12 @@ fun Modifier.bleedToEnd(bleed: Dp) = layout { measurable, constraints ->
     layout(constraints.maxWidth, placeable.height) { placeable.place(0, 0) }
 }
 
+/* A list that goes on under what lies over the end of its place. */
+fun Modifier.bleedToBottom(bleed: Dp) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(maxHeight = constraints.maxHeight + bleed.roundToPx()))
+    layout(placeable.width, constraints.maxHeight) { placeable.place(0, 0) }
+}
+
 @Composable
 private fun ShelfTitle(title: String) {
     Text(

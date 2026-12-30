@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.skullpluggery.casaamp.core.playback.ArmPlace
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.core.image.Placeholder
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -135,7 +136,8 @@ fun TurntableFit.heightFor(width: Dp): Dp = top + bottom + (width - end) / PLINT
 
 /* While the room for it changes, `drawnHeight` is the turntable's own height on the way, in pixels. With a `drag` the arm
    can be taken and laid on another place in the track. The record's label is empty, without the spindle through it, while
-   `labelShows` says so, for a cover on its way there, and `turned` tells how far the record has turned. */
+   `labelShows` says so, for a cover on its way there, and `turned` tells how far the record has turned. `missing` stands on
+   the label of a track without artwork; without a track it is null. */
 @Composable
 fun Turntable(
     artUrl: String?,
@@ -149,6 +151,7 @@ fun Turntable(
     drag: ArmDrag? = null,
     turned: MutableFloatState = remember { mutableFloatStateOf(0f) },
     labelShows: () -> Boolean = { true },
+    missing: Placeholder? = null,
 ) = BoxWithConstraints(modifier) {
     val density = LocalDensity.current
     val area = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
@@ -170,7 +173,7 @@ fun Turntable(
     }
     Box(modifier = Modifier.at(place).then(moved)) {
         Box(modifier = Modifier.fillMaxSize().baked(key = look to fade, region = region) { drawTurntable(look, surface, fade, fit.textBelow) })
-        VinylRecord(artUrl = artUrl, names = names, spinning = LocalEffects.current.turnsRecord(playing), angle = turned, labelShows = labelShows, modifier = Modifier.atCircle(spindle, RECORD_RADIUS))
+        VinylRecord(artUrl = artUrl, missing = missing, names = names, spinning = LocalEffects.current.turnsRecord(playing), angle = turned, labelShows = labelShows, modifier = Modifier.atCircle(spindle, RECORD_RADIUS))
         Box(modifier = Modifier.atCircle(spindle, SPINDLE_RADIUS).drawBehind { if (labelShows()) drawSpindle() })
         Tonearm(arm = arm, progress = progress, look = look, drag = drag)
     }

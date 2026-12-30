@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.core.image.Placeholder
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -54,13 +56,16 @@ internal fun advanceRecordAngle(angle: Float, elapsedNanos: Long, speed: Float):
 /* What turns with the record, square: the artwork as its label and the lettering around it. The vinyl looks the same
    at every angle and its light stays still, so it is drawn with the turntable and a frame only turns this layer. */
 @Composable
-internal fun VinylRecord(artUrl: String?, names: List<String>, spinning: Boolean, angle: MutableFloatState, labelShows: () -> Boolean, modifier: Modifier = Modifier) {
+internal fun VinylRecord(artUrl: String?, missing: Placeholder?, names: List<String>, spinning: Boolean, angle: MutableFloatState, labelShows: () -> Boolean, modifier: Modifier = Modifier) {
     TurnRecord(angle, spinning)
-    val plainLabel = CasaTheme.colors.fill
+    val colors = CasaTheme.colors
     Box(modifier = modifier.graphicsLayer { rotationZ = angle.floatValue }, contentAlignment = Alignment.Center) {
         RecordLettering(names, Modifier.fillMaxSize())
         val label = Modifier.fillMaxSize(LABEL_RADIUS).graphicsLayer { alpha = if (labelShows()) 1f else 0f }.clip(CircleShape)
-        HeldArtwork(artUrl, label, alpha = LABEL_ALPHA) { drawPlainLabel(plainLabel) }
+        HeldArtwork(artUrl, label, alpha = LABEL_ALPHA, plain = { drawPlainLabel(colors.fill) }) {
+            drawPlainLabel(colors.fill)
+            missing?.let { drawPlaceholderIcon(it, size.toRect(), PLACEHOLDER_ICON, colors.textTertiary) }
+        }
     }
 }
 

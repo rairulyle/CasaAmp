@@ -54,6 +54,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.image.placeholder
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.model.detailsLine
@@ -459,7 +460,7 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, mark: PartyMark?, 
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(url = artUrl, modifier = Modifier.size(artSize), shape = CasaTheme.shapes.thumb)
+        Artwork(url = artUrl, missing = item.mediaItem.placeholder, modifier = Modifier.size(artSize), shape = CasaTheme.shapes.thumb)
         RowText(
             tier = tier,
             focused = focused,

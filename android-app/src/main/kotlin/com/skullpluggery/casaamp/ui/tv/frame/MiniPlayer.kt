@@ -182,7 +182,7 @@ internal fun MiniPlayer(facts: BarFacts, track: NowPlaying, frame: FrameState, w
                 horizontalArrangement = Arrangement.spacedBy(wordsAfterCover),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(modifier = Modifier.size(artSize)) { CompactCover { Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.matchParentSize(), shape = CasaTheme.shapes.inBar) } }
+                Box(modifier = Modifier.size(artSize)) { CompactCover { Artwork(url = track.artUrl(ArtSize.S160), missing = track.placeholder, modifier = Modifier.matchParentSize(), shape = CasaTheme.shapes.inBar) } }
                 Column(modifier = Modifier.weight(1f).graphicsLayer { growth?.let { makesWay(it) } }) {
                     MarqueeText(text = track.title, style = titleStyle, group = marquee)
                     if (fit.details) {

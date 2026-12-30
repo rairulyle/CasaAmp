@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.IntSize
 import coil3.decode.DataSource
 import coil3.toBitmap
 import coil3.transform.Transformation
+import com.skullpluggery.casaamp.core.image.Placeholder
 import kotlin.math.abs
 import kotlin.math.cbrt
 import kotlin.math.exp
@@ -72,9 +73,10 @@ data class CoverPlace(val width: Float, val height: Float) {
    surface made of itself, blurred and dark enough for text; on pure black it melts into the black. A null `place` leaves
    only the surface. Both are baked once per track off the main thread, on every Android version alike, so a frame draws
    two images and no blur. They change together, and the previous ones stay until then, also when it is the place that
-   changes. `pictures` gets the melting cover, for one that travels here, and the place is empty while `coverShows` says so. */
+   changes. `missing` stands at the
+   place without artwork, `pictures` gets the melting cover, for one that travels here, and the place is empty while `coverShows` says so. */
 @Composable
-fun CoverStage(artUrl: String?, place: CoverPlace?, statusBar: Dp, modifier: Modifier = Modifier, pictures: CoverPictures? = null, coverShows: () -> Boolean = { true }) {
+fun CoverStage(artUrl: String?, place: CoverPlace?, statusBar: Dp, modifier: Modifier = Modifier, missing: Placeholder? = null, pictures: CoverPictures? = null, coverShows: () -> Boolean = { true }) {
     val context = LocalContext.current
     val colors = CasaTheme.colors
     val backdrop = LocalBackdrop.current
@@ -116,7 +118,7 @@ fun CoverStage(artUrl: String?, place: CoverPlace?, statusBar: Dp, modifier: Mod
                         }
                         /* In a window of another shape the cover would be stretched; the surface does not show it. */
                         if (shown.place == null || shown.window != whole) return@asOne
-                        if (shown.bare && coverShows()) drawPlaceholder(shown.place.melt, IntRect(IntOffset.Zero, shown.place.within(whole)), colors)
+                        if (shown.bare && missing != null && coverShows()) drawPlaceholder(missing, shown.place.melt, IntRect(IntOffset.Zero, shown.place.within(whole)), colors)
                         if (shown.cover == null) return@asOne
                         if (coverShows()) drawImage(shown.cover, dstOffset = IntOffset.Zero, dstSize = shown.place.within(whole))
                         statusShade?.let { drawRect(it, size = size.copy(height = statusBar.toPx() * STATUS_SHADE_REACH)) }

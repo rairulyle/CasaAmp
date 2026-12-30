@@ -68,6 +68,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.image.placeholder
 import com.skullpluggery.casaamp.core.library.cardLineOf
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -132,7 +133,7 @@ fun MediaCard(
             border = CasaFocus.border(shape, aroundPicture = true),
             scale = CasaFocus.pictureScale(),
         ) {
-            Artwork(url = artUrl, modifier = cover.modifier.fillMaxSize(), shape = shape)
+            Artwork(url = artUrl, missing = item.placeholder, modifier = cover.modifier.fillMaxSize(), shape = shape)
             if (item.playsOnClick) PlayGlyph(playing, modifier = Modifier.align(Alignment.BottomEnd).padding(CasaSpace.small))
         }
     }

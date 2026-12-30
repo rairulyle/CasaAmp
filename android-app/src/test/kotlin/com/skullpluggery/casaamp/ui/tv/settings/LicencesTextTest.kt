@@ -65,7 +65,7 @@ class LicencesTextTest {
     @Test
     fun theIconsNameTheirSets() {
         val icons = File("../theme/src/main/kotlin/com/skullpluggery/casaamp/theme/AppIcons.kt")
-        val drawables = File("src/main/res/drawable").listFiles().orEmpty().filter { it.name.startsWith("ic_widget_") }
+        val drawables = File("src/main/res/drawable").listFiles().orEmpty().filter { it.name.startsWith("ic_widget_") || it.name.startsWith("ic_missing_") }
         assertTrue(drawables.isNotEmpty())
         (drawables + icons).map { it.readText() }.forEach { text ->
             listOf("Solar Icon Set by 480 Design and R4IN80W (CC BY 4.0)", "Hakim Saoudi (MIT)", "Changed for CasaAmp, 2026.").forEach { assertContains(text, it) }

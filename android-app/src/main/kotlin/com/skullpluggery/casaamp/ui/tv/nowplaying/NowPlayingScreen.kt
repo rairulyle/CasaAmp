@@ -56,6 +56,7 @@ import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.library.PlayingLike
+import com.skullpluggery.casaamp.core.image.placeholderOf
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.model.Chapter
@@ -351,7 +352,7 @@ private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (TurntableFit, M
 private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
     val artUrl = track.artUrl(ArtSize.S1024)
     val travel = LocalCoverTravel.current
-    if (look == NowPlayingLook.COVER) LocalWindowLayout.current.let { CoverStage(artUrl = artUrl, place = coverPlace(it), statusBar = it.insets.top, pictures = travel.pictures, coverShows = { !travel.travels }) }
+    if (look == NowPlayingLook.COVER) LocalWindowLayout.current.let { CoverStage(artUrl = artUrl, missing = track.placeholder, place = coverPlace(it), statusBar = it.insets.top, pictures = travel.pictures, coverShows = { !travel.travels }) }
     ArtAndColumn(
         look = look,
         art = { fit, modifier ->
@@ -359,6 +360,7 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
                 NowPlayingLook.COVER -> Spacer(modifier = modifier.fillMaxSize().lyricsArt(look))
                 NowPlayingLook.VINYL -> Turntable(
                     artUrl = artUrl,
+                    missing = track.placeholder,
                     playing = track.isHeard && !travel.travels,
                     fit = fit,
                     arm = track.armPlace,
@@ -681,7 +683,7 @@ private fun NothingPlaying(title: String, look: NowPlayingLook, onBrowse: () -> 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(CasaSpace.large, Alignment.CenterVertically),
         ) {
-            Artwork(url = null, modifier = Modifier.size(placeholderArtSize), shape = CasaTheme.shapes.art)
+            Artwork(url = null, missing = placeholderOf(null), modifier = Modifier.size(placeholderArtSize), shape = CasaTheme.shapes.art)
             words()
         }
     }

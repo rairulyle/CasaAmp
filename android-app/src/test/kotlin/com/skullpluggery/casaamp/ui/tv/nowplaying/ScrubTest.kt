@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class ScrubTest {
     @Test fun standsUnderTheFingerThenWaitsForThePlayer() {
         val scrub = Scrub()
-        scrub.take(0.25)
+        scrub.hold(0.25)
         scrub.move(0.5)
         assertTrue(scrub.held)
         assertEquals(0.75, scrub.place)
@@ -22,7 +22,7 @@ class ScrubTest {
 
     @Test fun aDragCutShortFollowsTheMusicAgainAndAsksForNothing() {
         val scrub = Scrub()
-        scrub.take(0.25)
+        scrub.hold(0.25)
         scrub.drop()
         assertNull(scrub.place)
         assertNull(scrub.letGo())
@@ -38,7 +38,7 @@ class ScrubTest {
 
     @Test fun staysWithinTheTrack() {
         val scrub = Scrub()
-        scrub.take(0.9)
+        scrub.hold(0.9)
         scrub.move(3.0)
         assertEquals(1.0, scrub.letGo())
         assertEquals(0.0, scrub.goTo(-0.2))

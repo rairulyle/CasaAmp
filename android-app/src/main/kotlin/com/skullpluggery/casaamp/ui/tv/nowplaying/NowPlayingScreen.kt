@@ -350,7 +350,8 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
                     fit = fit,
                     arm = track.armPlace,
                     drawnHeight = easedTurntableHeight(cardEase, LocalWindowLayout.current),
-                    progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
+                    progress = { track.duration?.takeIf { it > 0 }?.let { (scrub.place ?: (position() / it)).toFloat() } ?: 0f },
+                    drag = rememberArmSeek(track, scrub, actions.seek),
                     names = listOf(track.title, track.artist).filter { it.isNotEmpty() },
                     modifier = modifier.lyricsArt(),
                 )

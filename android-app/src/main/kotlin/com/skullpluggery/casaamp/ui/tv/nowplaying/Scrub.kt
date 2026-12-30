@@ -16,8 +16,8 @@ class Scrub {
     val held: Boolean get() = dragged != null
     val place: Double? get() = dragged ?: asked
 
-    fun take(from: Double) {
-        dragged = from.coerceIn(0.0, 1.0)
+    fun hold(place: Double) {
+        dragged = place.coerceIn(0.0, 1.0)
     }
 
     fun move(by: Double) {
@@ -40,3 +40,6 @@ class Scrub {
         asked = null
     }
 }
+
+/* The last second is the least that is left of a track. */
+internal fun secondsAt(place: Double, duration: Int): Int = (place * duration).toInt().coerceAtMost(duration - 1)

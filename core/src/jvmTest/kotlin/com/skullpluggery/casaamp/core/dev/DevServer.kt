@@ -225,7 +225,6 @@ class DevServer(
             world.queueDeleteItem(args.text("queue_id"), args.primitive("item_id_or_index"))
         },
         "player_queues/save_as_playlist" to action { args -> world.queueSave(args.text("queue_id"), args.text("name")) },
-        "music/playlists/add_playlist_tracks" to action { args -> library.addToPlaylist(args.text("db_playlist_id"), args.texts("uris")) },
         "music/playlists/create_playlist" to { args -> createPlaylist(args) },
         "player_queues/clear" to action { args -> world.queueClear(args.text("queue_id")) },
         "player_queues/transfer" to action { args ->
@@ -301,7 +300,14 @@ class DevServer(
         return item
     }
 
+    /* From 2.11 some playlists are one user's own. */
+    private fun checkMayManage(user: DevUser, playlistId: String) {
+        val playlist = library.playlists.firstOrNull { it.itemId == playlistId } ?: return
+        if (playlist.owner != null && playlist.owner != user.userId && !user.isAdmin) throw DevError(22, "Only the owner of ${playlist.name} may change it")
+    }
+
     private fun removeFromLibrary(user: DevUser, mediaType: String, itemId: String): JsonElement? {
+        if (mediaType == "playlist") checkMayManage(user, itemId)
         val item = likes.libraryItem(mediaType, itemId, LIBRARY) ?: throw DevError(2, "$mediaType $itemId not found in library")
         val uri = item.text("uri")
         if (uri in likes.of(user)) likes.set(user, uri, null)
@@ -344,6 +350,11 @@ class DevServer(
         },
         "music/favorites/remove_item" to { user, args ->
             likes.set(user, "$LIBRARY://${args.text("media_type")}/${args.text("library_item_id")}", null)
+            null
+        },
+        "music/playlists/add_playlist_tracks" to { user, args ->
+            checkMayManage(user, args.text("db_playlist_id"))
+            library.addToPlaylist(args.text("db_playlist_id"), args.texts("uris"))
             null
         },
         "music/library/add_item" to { _, args -> addToLibrary(args.text("item")) },

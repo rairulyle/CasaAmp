@@ -101,7 +101,7 @@ internal class Radio(itemId: String, name: String, art: Art?, val song: RadioSon
     override val format: Format = radioFormat
 }
 
-internal class Playlist(itemId: String, name: String, art: Art?, tracks: List<Track>, val editable: Boolean = true, provider: String = LIBRARY, val madeAt: String = PLAYLISTS) :
+internal class Playlist(itemId: String, name: String, art: Art?, tracks: List<Track>, val editable: Boolean = true, provider: String = LIBRARY, val madeAt: String = PLAYLISTS, val owner: String? = null) :
     LibraryItem(itemId, name, "playlist", art, provider) {
     val tracks: MutableList<Track> = CopyOnWriteArrayList(tracks)
 }
@@ -133,6 +133,7 @@ private const val SPOTIFY_PLAYLIST = "Songs Spotify Also Has"
 private const val SLEEVELESS_SIZE = 12
 private const val BIG_PLAYLIST = "6"
 private const val READ_ONLY_PLAYLIST = "3"
+private const val OWNED_PLAYLIST = "5"
 private const val GUEST_TRACK_NUMBER = 3
 
 private class FixedAlbum(val title: String, val artistIndex: Int)
@@ -252,7 +253,7 @@ private const val ENDLESS_MIX_SIMILAR = 20
 private val sourceTypes = setOf("artist", "album", "playlist", "podcast", "audiobook")
 private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
 
-class DevLibrary(big: Boolean = false) {
+class DevLibrary(big: Boolean = false, is210: Boolean = true) {
     private val random = Random(SEED)
 
     /* The uris of what was taken out of the library since the start, and what services have that was put in, by its id there. */
@@ -308,7 +309,7 @@ class DevLibrary(big: Boolean = false) {
         val id = "${i + 1}"
         val order = Random(SEED + i)
         val picked = generateSequence { generatedTracks.shuffled(order) }.flatten().take(size).toList()
-        Playlist(id, name, Art("playlists/$id.png"), picked, editable = id != READ_ONLY_PLAYLIST)
+        Playlist(id, name, Art("playlists/$id.png"), picked, editable = id != READ_ONLY_PLAYLIST, owner = "casaamp-dev-$DEV_USERNAME".takeIf { id == OWNED_PLAYLIST && !is210 })
     } + listOf(
         Playlist("7", SLEEVELESS_PLAYLIST, null, generatedTracks.filter { it.art != null }.shuffled(Random(SEED + 7)).take(SLEEVELESS_SIZE)),
         Playlist("8", BARE_PLAYLIST, null, generatedTracks.filter { it.art == null }),

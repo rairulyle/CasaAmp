@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.PlaylistAccess
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -100,6 +101,38 @@ class LibraryMembersTest {
         members.remove(kept)
         members.add(kept.copy(providerMappings = emptyList()))
         assertEquals(JsonPrimitive("spotify--x://album/a1"), sent.last().second?.get("item"))
+    }
+
+    private fun user(json: String, scopes: String = """{"user":["library.write"],"keeper":["library.manage"]}""") {
+        server.on("auth/me") { Reply.Ok(maJson.parseToJsonElement(json)) }
+        server.on("auth/scopes") { Reply.Ok(maJson.parseToJsonElement(scopes)) }
+    }
+
+    @Test fun anotherUsersPlaylistIsNotOfferedForRemoval() = runTest {
+        fun playlist(access: PlaylistAccess?, uri: String = "library://playlist/1", editable: Boolean = true) =
+            MediaItem("1", "library", uri = uri, mediaType = MediaType.PLAYLIST, isEditable = editable, access = access, providerMappings = listOf(mapping(true)))
+        user("""{"user_id":"me","role":"user"}""")
+        val members = members()
+        val known = { members.known.value }
+        assertEquals(listOf(true, true, null, null), listOf(null, PlaylistAccess("me"), PlaylistAccess("you"), PlaylistAccess("you", collaborative = true)).map { known().changeable(playlist(it)) })
+        assertEquals(true, known().changeable(playlist(null, editable = false)), "a playlist followed on a service")
+        assertEquals(true, known().changeable(kept))
+        assertEquals(true, known().isInLibrary(playlist(PlaylistAccess("you"))))
+
+        stored = """{"item_id":"9","provider":"library","uri":"library://playlist/9","media_type":"playlist","favorite":true,"access":{"owner":"you"}}"""
+        val summary = playlist(null, uri = "library://playlist/9")
+        assertEquals(true, known().changeable(summary))
+        members.refresh(summary)
+        assertNull(known().changeable(summary))
+    }
+
+    @Test fun whoManagesTheLibraryMayRemoveEveryPlaylist() = runTest {
+        val theirs = MediaItem("1", "library", uri = "library://playlist/1", mediaType = MediaType.PLAYLIST, access = PlaylistAccess("you"), providerMappings = listOf(mapping(true)))
+        assertEquals(true, KnownMembers().changeable(theirs), "the server decides while nothing is known")
+        listOf("admin", "keeper").forEach { role ->
+            user("""{"user_id":"me","role":"$role"}""")
+            assertEquals(true, members().known.value.changeable(theirs), role)
+        }
     }
 
     @Test fun aRemovalSaysWhatGoesWithIt() {

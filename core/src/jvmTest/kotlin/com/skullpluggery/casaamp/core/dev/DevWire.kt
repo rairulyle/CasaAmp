@@ -416,6 +416,14 @@ private fun JsonObjectBuilder.putDetails(item: LibraryItem, related: (LibraryIte
         is Playlist -> {
             put("owner", "Demo Listener")
             put("is_editable", item.editable)
+            item.owner?.let { owner ->
+                putJsonObject("access") {
+                    put("owner", owner)
+                    put("sharing", "members")
+                    putJsonArray("shared_users") {}
+                    put("collaborative", false)
+                }
+            }
             put("is_dynamic", false)
             putJsonArray("supported_mediatypes") { add("track") }
         }

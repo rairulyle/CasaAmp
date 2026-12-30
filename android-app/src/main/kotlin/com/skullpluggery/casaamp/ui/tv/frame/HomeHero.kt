@@ -140,7 +140,7 @@ private fun shown(hero: HomeHero, silentHere: Boolean, actions: HomeHeroActions)
         title = hero.item.name,
         byline = detailsLine(heroDetails(hero.item)),
         playing = false,
-        starting = false,
+        starting = hero.showsStarting,
         opens = null,
         onOpen = { actions.open(hero.item) },
         onButton = { actions.play(hero.item) },

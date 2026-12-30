@@ -640,6 +640,22 @@ class DevServerTest {
     }
 
     @Test
+    fun aPausedSpeakerThatGoesOnShowsNoWait() = devTest {
+        signIn()
+        speaker.nowPlaying.awaitFirst { it?.isHeard == true && it.hasQueue }
+        speaker.playPause()
+        speaker.nowPlaying.awaitFirst { it?.isPlaying == false }
+        val seen = MutableStateFlow(emptyList<Boolean>())
+        val watching = scope.launch(Dispatchers.Unconfined) { speaker.nowPlaying.collect { now -> now?.let { seen.update { all -> all + it.showsStarting } } } }
+        val pressed = TimeSource.Monotonic.markNow()
+        speaker.playPause()
+        speaker.nowPlaying.awaitFirst { it?.isHeard == true }
+        println("a resume was heard after ${pressed.elapsedNow()}")
+        watching.cancel()
+        assertFalse(seen.value.any { it })
+    }
+
+    @Test
     fun groupingKitchenWithLivingRoom() = devTest {
         signIn()
         speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.LIVING_ROOM }

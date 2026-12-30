@@ -388,9 +388,11 @@ class SelectedSpeaker(
     /* The server goes on with a paused speaker, starts the queue of a stopped one again and leaves one that plays alone,
        where resuming the queue would start its stream afresh each time. */
     suspend fun playSpeaker(playerId: String) {
-        if (sourceOf(playerId)?.isStarting == true) return
+        val source = sourceOf(playerId)
+        if (source?.isStarting == true) return
         asked(player(playerId))
-        players.play(playerId)
+        val queueId = source?.activeQueue?.queueId ?: return players.play(playerId)
+        queues.whilePlayAsked(queueId) { players.play(playerId) }
     }
 
     /** Null while the speaker is not here to play. */

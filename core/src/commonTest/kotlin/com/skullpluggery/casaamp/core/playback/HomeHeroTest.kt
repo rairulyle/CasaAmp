@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.playback
 
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -94,5 +95,13 @@ class HomeHeroTest {
     @Test fun theCompactPlayerStaysOnEveryOtherPageAndInTheBarAtTheTop() = heroes.forEach {
         assertTrue(compactPlayerShown(atBottom = true, onHome = false, it, heroInView = true), "$it")
         assertTrue(compactPlayerShown(atBottom = false, onHome = true, it, heroInView = true), "$it")
+    }
+
+    @Test
+    fun theSuggestionThatWasPressedSaysThatItIsStarting() {
+        val shelves = listOf(HeroShelf("Recently played", listOf(album)))
+        val asked = AskedMusic.Media(listOf(album.uri), PlayOption.REPLACE)
+        assertEquals(HomeHero.Suggestion("Recently played", album, showsStarting = true), homeHeroOf(null, shelves, asked))
+        assertEquals(HomeHero.Suggestion("Recently played", album), homeHeroOf(null, shelves, asked.copy(uris = listOf("library://album/999"))))
     }
 }

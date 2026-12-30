@@ -1395,15 +1395,12 @@ class SelectedSpeakerTest {
         val press = async { runCatching { speaker.playPlaylist() } }
         runCurrent()
         val now = speaker.nowPlaying.value!!
-        assertTrue(now.isStarting && !now.isPlaying && !now.showsStarting)
-        assertEquals(playlist, speaker.askedMusic.value)
+        assertTrue(now.showsStarting && !now.isPlaying)
+        assertEquals(SpeakerStatus.Starting, speaker.speakerRows.value.first { it.player.playerId == "living" }.status)
         speaker.playPause()
         speaker.playPauseSpeaker("living")
         speaker.playSelected()
         assertEquals(listOf("player_queues/play_media"), commands())
-        advanceTimeBy(2_100)
-        assertTrue(speaker.nowPlaying.value!!.showsStarting)
-        assertEquals(SpeakerStatus.Starting, speaker.speakerRows.value.first { it.player.playerId == "living" }.status)
         advanceTimeBy(76_000)
         assertIs<NoReplyException>(press.await().exceptionOrNull())
         runCurrent()
@@ -1426,6 +1423,51 @@ class SelectedSpeakerTest {
         assertTrue(speaker.nowPlaying.value!!.isHeard)
         speaker.playPause()
         assertEquals(listOf("player_queues/play_pause"), commands())
+    }
+
+    @Test fun everyPressOnPlayShowsTheWaitOnEveryControlAtOnce() = runTest {
+        queuesJson = "[${Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"idle\"")}]"
+        listOf("player_queues/play_media", "player_queues/play_pause", "player_queues/resume", "players/cmd/play").forEach(::silent)
+        val presses = listOf<suspend SelectedSpeaker.() -> Unit>(
+            { playPause() },
+            { playSelected() },
+            { playPauseSpeaker("living") },
+            { playMedia(playlist.uris, playlist.option) },
+        )
+        presses.forEach { press ->
+            val speaker = stack(MapSettings()).speaker
+            val job = backgroundScope.launch { runCatching { speaker.press() } }
+            runCurrent()
+            val now = speaker.nowPlaying.value
+            assertTrue(now!!.showsStarting)
+            assertTrue(assertIs<Glance.Track>(glanceOf(now)).showsStarting)
+            assertTrue(assertIs<HomeHero.Track>(homeHeroOf(now, null)).showsStarting)
+            assertTrue(speaker.speakerRows.value.first { it.player.playerId == "living" }.showsStarting)
+            job.cancel()
+            runCurrent()
+            assertFalse(speaker.nowPlaying.value!!.showsStarting)
+        }
+    }
+
+    @Test fun aSkipOnAStoppedSpeakerKeepsTheGrace() = runTest {
+        queuesJson = "[${Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"idle\"")}]"
+        silent("player_queues/next")
+        val speaker = speaker()
+        backgroundScope.launch { runCatching { speaker.next() } }
+        runCurrent()
+        assertFalse(speaker.nowPlaying.value!!.showsStarting)
+        advanceTimeBy(2_100)
+        assertTrue(speaker.nowPlaying.value!!.showsStarting)
+    }
+
+    @Test fun aPlayThatIsRefusedGoesBackToStopped() = runTest {
+        queuesJson = "[${Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"idle\"")}]"
+        server.on("player_queues/play_media") { Reply.Fail(2, "No playable items found") }
+        val speaker = speaker()
+        assertFailsWith<MaException> { speaker.playPlaylist() }
+        runCurrent()
+        val now = speaker.nowPlaying.value!!
+        assertFalse(now.isStarting || now.showsStarting || now.isPlaying)
     }
 
     @Test fun aPauseRightAfterASkipIsStillSent() = runTest {

@@ -10,8 +10,8 @@
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -58,12 +58,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.ui.common.held
+import com.skullpluggery.casaamp.ui.common.settleAt
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private const val FLING_DECIDES = 1.4f
@@ -85,9 +87,6 @@ private val rowRiseStep = 26.dp
 private const val MAX_RISE_STEPS = 12
 internal val lyricsCardCorner = 24.dp
 
-private val openSpring = spring(dampingRatio = 0.92f, stiffness = 230f, visibilityThreshold = 0.0005f)
-private val closeSpring = spring(dampingRatio = 0.98f, stiffness = 260f, visibilityThreshold = 0.0005f)
-
 /* Whether the lyrics end up open when a finger lets go of them at `progress`, moving at `speed` a second. Either way it
    has to bring them the same part of the way. */
 internal fun opensWhenLetGo(progress: Float, speed: Float, wasOpen: Boolean): Boolean =
@@ -107,23 +106,22 @@ internal fun growingCard(card: Rect, screen: Size, progress: Float): Rect {
 class LyricsStage internal constructor(private val scope: CoroutineScope, open: Boolean = false) {
     var open by mutableStateOf(open)
         private set
-    private val settled = Animatable(if (open) 1f else 0f)
-    private var held by mutableStateOf<Float?>(null)
+    private val place = AnchoredDraggableState(open, DraggableAnchors { false at 0f; true at 1f })
+    private var held by mutableStateOf(false)
     private var readying by mutableStateOf(false)
-    private var job: Job? = null
     internal var motion = true
 
-    val progress: Float get() = held ?: settled.value
-    val shown: Boolean by derivedStateOf { this.open || readying || held != null || settled.value > 0f }
+    val progress: Float get() = place.requireOffset()
+    val shown: Boolean by derivedStateOf { this.open || readying || held || progress > 0f }
 
-    internal val setsOut: Boolean get() = readying || held != null
+    internal val setsOut: Boolean get() = readying || held
 
     /* Closed, they hand the focus to the card they went into, once. */
     internal var focusToCard by mutableStateOf(false)
 
     /* While a finger holds the card, the player under it must stay for the card to follow the finger; and before the page goes back
        it must be laid out for the cover to know its place in it, which it may never have been. */
-    internal val playerGone: Boolean by derivedStateOf { held == null && !readying && settled.value >= PLAYER_GONE_BY }
+    internal val playerGone: Boolean by derivedStateOf { !held && !readying && progress >= PLAYER_GONE_BY }
 
     internal var screen: LayoutCoordinates? = null
     internal var column by mutableStateOf<Rect?>(null)
@@ -146,35 +144,24 @@ class LyricsStage internal constructor(private val scope: CoroutineScope, open: 
     }
 
     fun take() {
-        job?.cancel()
-        held = progress.coerceIn(0f, 1f)
+        held = true
+        place.held(scope)
     }
 
     fun move(by: Float) {
-        held = held?.let { (it + by).coerceIn(0f, 1f) }
+        if (held) place.dispatchRawDelta(by)
     }
 
     fun letGo(speed: Float) {
-        val at = held ?: return
-        goTo(opensWhenLetGo(at, speed, wasOpen = open), speed.coerceIn(-MAX_CARRIED_SPEED, MAX_CARRIED_SPEED))
+        if (held) goTo(opensWhenLetGo(progress, speed, wasOpen = open), speed.coerceIn(-MAX_CARRIED_SPEED, MAX_CARRIED_SPEED))
     }
 
     private fun goTo(open: Boolean, speed: Float = 0f) {
         this.open = open
-        job?.cancel()
-        job = scope.launch {
-            held?.let { settled.snapTo(it) }
-            held = null
-            when {
-                !motion -> settled.snapTo(if (open) 1f else 0f)
-                open -> {
-                    if (settled.value == 0f) ready()
-                    settled.animateTo(1f, openSpring, speed)
-                }
-                else -> {
-                    if (settled.value == 1f) ready()
-                    settled.animateTo(0f, closeSpring, speed)
-                }
+        held = false
+        scope.launch {
+            place.settleAt(open, spec = (if (open) CasaMotion.lyricsOpen else CasaMotion.lyricsClose).takeIf { motion }, speed) {
+                if (motion && progress == if (open) 0f else 1f) ready()
             }
         }
     }

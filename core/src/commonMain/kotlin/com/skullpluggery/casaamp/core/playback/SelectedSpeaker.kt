@@ -143,7 +143,6 @@ class SelectedSpeaker(
     private val transport = Transport(players, queues, clock)
     private val grouping = Grouping(players, session)
     private val mutes = InFlight<Boolean>()
-    private val sleepTimers = InFlight<SleepTimer>()
     private val asks = Asks()
     private val moves = MutableStateFlow(0)
     @Volatile private var lastPosition: ShownPosition? = null
@@ -227,6 +226,13 @@ class SelectedSpeaker(
             .distinctUntilChanged()
             .flatMapLatest { it?.shown(clock) ?: flowOf(SleepTimer.Off) }
             .stateIn(scope, SharingStarted.Eagerly, SleepTimer.Off)
+
+    /* The server refuses the end of a track that is not playing or paused, and one of unknown length. */
+    val canStopAtEnd: StateFlow<Boolean> = combine(selected, players.players, queues.queues, session.state) { player, all, queueMap, state ->
+        val source = player?.let { sourceOf(it, all, queueMap) }
+        source?.transportQueue?.state in setOf(PlaybackState.PLAYING, PlaybackState.PAUSED) && (source?.duration ?: 0) > 0 &&
+            (state as? SessionState.Ready)?.server?.isAtLeast(END_OF_TRACK_VERSION) == true
+    }.stateIn(scope, SharingStarted.Eagerly, false)
 
     val ownPlayingNow: StateFlow<PlayingNow?> =
         combine(ownPlayerId, players.players, queues.queues, session.state) { ownId, all, queueMap, state ->
@@ -498,17 +504,13 @@ class SelectedSpeaker(
         selectedSource()?.transportQueue?.let { queues.setSpeed(it.queueId, speed) }
     }
 
-    suspend fun cycleSleepTimer() {
-        val source = selectedSource() ?: return
-        val leader = source.leader
+    /* A follower's own timer would still stop the whole group, so it goes first. */
+    suspend fun setSleepTimer(timer: SleepTimer) {
+        val leader = selectedSource()?.leader ?: return
         val holder = sleepTimerHolder(leader, players.players.value)
-        if (holder.playerId != leader.playerId) return grouping.clearFollowersSleepTimer(leader.playerId, holder.playerId)
-        /* The server refuses the end of a track that is not playing or paused, and one of unknown length. */
-        val endOfTrack = source.transportQueue?.state in setOf(PlaybackState.PLAYING, PlaybackState.PAUSED) && (source.duration ?: 0) > 0 &&
-            (session.state.value as? SessionState.Ready)?.server?.isAtLeast(END_OF_TRACK_VERSION) == true
-        sleepTimers.send(leader.playerId, leader.reportedSleepTimer().at(clock.now()), { nextSleepTimer(it, endOfTrack) }) {
-            players.setSleepTimer(leader.playerId, it)
-        }
+        val heldByFollower = holder.playerId != leader.playerId
+        if (heldByFollower) grouping.clearFollowersSleepTimer(leader.playerId, holder.playerId)
+        if (!heldByFollower || timer != SleepTimer.Off) players.setSleepTimer(leader.playerId, timer)
     }
 
     /** On the selected speaker, or on the one with the id `on`. */

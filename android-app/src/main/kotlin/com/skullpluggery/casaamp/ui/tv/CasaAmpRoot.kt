@@ -1165,6 +1165,7 @@ private fun NowPlayingRoute(
     val frame = LocalFrame.current
     val silence = if (silentHere) PlaybackMessage(R.string.speaker_silent_here, MessageTone.Info) else null
     val sleepTimer by playback.sleepTimer.collectAsStateWithLifecycle()
+    val canStopAtEnd by playback.canStopAtEnd.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
     val latestLyrics by lyricsModel.lyrics.collectAsStateWithLifecycle()
     val lyrics = latestLyrics.of(nowPlaying)
@@ -1179,7 +1180,7 @@ private fun NowPlayingRoute(
             toggleShuffle = { playback.act { toggleShuffle() } },
             cycleRepeat = { playback.act { cycleRepeat() } },
             setSpeed = { speed -> playback.act { setSpeed(speed) } },
-            cycleSleepTimer = { playback.act { cycleSleepTimer() } },
+            setSleepTimer = { timer -> playback.act { setSleepTimer(timer) } },
             openPage = { openOrPlay(it, playback, onNavigate) },
             toggleLike = playback::togglePlayingLike,
             playlists = playback.playlists,
@@ -1239,6 +1240,7 @@ private fun NowPlayingRoute(
                 position = facts.position,
                 lyrics = lyricsShown,
                 sleepTimer = sleepTimer,
+                canStopAtEnd = canStopAtEnd,
                 like = like,
                 volume = volumeTarget.takeIf { showVolume },
                 actions = actions,

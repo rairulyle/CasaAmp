@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Remove
@@ -53,7 +51,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -81,16 +78,14 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
-import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
-import com.skullpluggery.casaamp.ui.common.FieldButtonIconSize
-import com.skullpluggery.casaamp.ui.common.FieldButtonSize
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.ServerPicker
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
+import com.skullpluggery.casaamp.ui.common.Stepper
 import com.skullpluggery.casaamp.ui.common.VoiceButton
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.rememberConfirming
@@ -111,8 +106,6 @@ import com.skullpluggery.casaamp.ui.tv.nav.transform
 
 private val categoryHeight = 56.dp
 private val headingGap = 4.dp
-private val delayWidth = 64.dp
-private const val DELAY_REPEAT_MILLIS = 150L
 
 /* A focused row grows by about 6 dp on each side (CasaFocus.FOCUSED_SCALE_WIDE) and draws its 3 dp ring
    outside that; the list clips at its edges, so it keeps this much room on both sides. */
@@ -527,30 +520,14 @@ private fun SpeakerDelayRow(delayMs: Int, onStep: (up: Boolean) -> Unit, modifie
             Text(text = stringResource(Setting.SpeakerDelay.label), style = CasaType.body, color = CasaTheme.colors.text)
             Text(text = stringResource(R.string.settings_speaker_delay_help), style = CasaType.caption, color = CasaTheme.colors.textSecondary)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
-            DelayButton(Icons.Rounded.Remove, R.string.settings_speaker_delay_less, onClick = { onStep(false) })
-            Text(
-                text = stringResource(R.string.settings_speaker_delay_value, delayMs),
-                style = CasaType.timecode,
-                color = CasaTheme.colors.text,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier.widthIn(min = delayWidth),
-            )
-            DelayButton(Icons.Rounded.Add, R.string.settings_speaker_delay_more, onClick = { onStep(true) })
-        }
+        Stepper(
+            value = stringResource(R.string.settings_speaker_delay_value, delayMs),
+            less = stringResource(R.string.settings_speaker_delay_less),
+            more = stringResource(R.string.settings_speaker_delay_more),
+            onStep = onStep,
+        )
     }
 }
-
-@Composable
-private fun DelayButton(icon: ImageVector, @StringRes label: Int, onClick: () -> Unit) = CasaIconButton(
-    icon = icon,
-    contentDescription = stringResource(label),
-    onClick = onClick,
-    size = FieldButtonSize,
-    iconSize = FieldButtonIconSize,
-    repeatIntervalMillis = DELAY_REPEAT_MILLIS,
-)
 
 @Composable
 private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, modifier: Modifier) {

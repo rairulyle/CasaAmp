@@ -106,6 +106,8 @@ internal class MoreState(
     val chooseSpeed: (Double) -> Unit,
     val lyrics: LyricsShown,
     val sleepTimer: SleepTimer,
+    val canStopAtEnd: Boolean,
+    val setSleepTimer: (SleepTimer) -> Unit,
     val playingItem: MediaItem?,
     val playlists: PlaylistChoice,
 )
@@ -156,6 +158,7 @@ internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreS
 private fun choicesOf(action: MoreAction, state: MoreState, menu: MoreMenu): MenuContent? = when (action) {
     MoreAction.SPEED -> speedMenu(state.speed, state.chooseSpeed)
     MoreAction.ADD_TO_PLAYLIST -> state.playingItem?.let { addToPlaylist(it, state.playlists, returnTo = menu.focus) { menu.close() } }
+    MoreAction.SLEEP_TIMER -> sleepTimerMenu(state.sleepTimer, state.canStopAtEnd, state.setSleepTimer)
     else -> null
 }
 

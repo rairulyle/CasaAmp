@@ -1674,35 +1674,26 @@ class SelectedSpeakerTest {
         val speaker = speaker()
         speaker.select("kitchen"); runCurrent()
         assertEquals(SleepTimer.Minutes(30), speaker.sleepTimer.value)
-        speaker.cycleSleepTimer()
+        speaker.setSleepTimer(SleepTimer.Minutes(50))
         assertEquals("living", sentArgs("players/sleep_timer/set").single().string("player_id"))
-        assertEquals("2700", sentArgs("players/sleep_timer/set").single().string("seconds"))
+        assertEquals("3000", sentArgs("players/sleep_timer/set").single().string("seconds"))
     }
 
-    @Test fun onlyAServerThatKnowsItIsAskedToStopAtTheEndOfTheTrack() = runTest {
-        playersJson = players(sleeping(SERVER_TIME + 3_600))
-        speaker().cycleSleepTimer()
-        assertEquals(listOf("players/sleep_timer/clear"), commands())
+    @Test fun onlyAServerThatKnowsItStopsAtTheEndOfTheTrack() = runTest {
+        assertFalse(speaker().canStopAtEnd.value)
     }
 
-    @Test fun aTimerCanBeTurnedOffWhileNothingPlaysOnAServerThatRefusesTheEndOfTheTrackThen() = runTest {
+    @Test fun theEndOfTheTrackIsNotOfferedWhileNothingPlays() = runTest {
         server.helloJson = FakeMaServer.HELLO_2_11_1
-        server.on("players/sleep_timer/set") { args ->
-            sent += "players/sleep_timer/set" to args
-            if (args?.containsKey("mode") == true) Reply.Fail(3, "needs an item playing from the player's queue") else Reply.Ok(null)
-        }
-        playersJson = players(sleeping(SERVER_TIME + 3_600, "duration"))
-        val idle = Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"idle\"")
-        queuesJson = "[$idle]"
-        speaker().cycleSleepTimer()
-        assertEquals(listOf("players/sleep_timer/clear"), commands())
+        queuesJson = "[${Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"idle\"")}]"
+        assertFalse(speaker().canStopAtEnd.value)
     }
 
     @Test fun aServerFrom211StopsAtTheEndOfTheTrack() = runTest {
         server.helloJson = FakeMaServer.HELLO_2_11_1
-        playersJson = players(sleeping(SERVER_TIME + 3_600, "duration"))
         val speaker = speaker()
-        speaker.cycleSleepTimer()
+        assertTrue(speaker.canStopAtEnd.value)
+        speaker.setSleepTimer(SleepTimer.EndOfTrack)
         val expected = buildJsonObject {
             put("player_id", "living")
             put("mode", "end_of_item")
@@ -1710,7 +1701,7 @@ class SelectedSpeakerTest {
         assertEquals(listOf("players/sleep_timer/set" to expected), sent.toList())
         event("player_updated", "living", sleeping(null, "end_of_item"))
         assertEquals(SleepTimer.EndOfTrack, speaker.sleepTimer.value)
-        speaker.cycleSleepTimer()
+        speaker.setSleepTimer(SleepTimer.Off)
         assertEquals("players/sleep_timer/clear", commands().last())
     }
 

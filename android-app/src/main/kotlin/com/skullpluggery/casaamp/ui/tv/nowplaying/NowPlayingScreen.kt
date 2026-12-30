@@ -400,13 +400,13 @@ private fun TrackView.PlayerColumn(look: NowPlayingLook, modifier: Modifier) {
                     buttons.Pills(more, Modifier.restsWhenUnused().align(Alignment.BottomEnd).wrapContentHeight(Alignment.Bottom, unbounded = true))
                 }
                 Spacer(modifier = Modifier.height(stackGap))
-                TitleAndQuality(plan)
+                WordsInTheirRoom(plan)
             }
             PrimaryPlace.PillRow -> {
                 Box(modifier = free) { ColumnMessage() }
                 buttons.PillRow(more, Modifier.restsWhenUnused())
                 Spacer(modifier = Modifier.height(pillRowGap))
-                TitleAndQuality(plan)
+                WordsInTheirRoom(plan)
             }
             PrimaryPlace.StackBeside -> {
                 Row(modifier = free, horizontalArrangement = Arrangement.spacedBy(BesideGap), verticalAlignment = Alignment.Bottom) {
@@ -438,6 +438,11 @@ private fun TrackView.TitleAndQuality(plan: ColumnPlan) {
     ColumnTitle(plan)
     if (plan.words.quality && !plan.qualityBelow) ColumnQuality(plan)
 }
+
+/* As high for a short title as for a long one: the pills above must not move from under a finger that presses Next again. */
+@Composable
+private fun TrackView.WordsInTheirRoom(plan: ColumnPlan) =
+    Column(modifier = Modifier.height(LocalWindowLayout.current.heightOf(plan.words)).reachingUp()) { TitleAndQuality(plan) }
 
 @Composable
 private fun TrackView.ColumnTitle(plan: ColumnPlan) = Title(fits = plan.words.title, blockLines = minOf(plan.words.lines, TITLE_MAX_LINES + LocalWindowLayout.current.nameRows), withNames = plan.words.names, nameStyle = plan.words.nameStyle, titleGap = plan.words.titleGap, below = belowWords(plan), badge = if (plan.words.badge) ({ Quality(below = belowQuality(plan), alone = false, gap = 0.dp, badge = true) }) else null)

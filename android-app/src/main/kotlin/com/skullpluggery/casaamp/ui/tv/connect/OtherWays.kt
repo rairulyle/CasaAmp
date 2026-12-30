@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -27,6 +30,7 @@ import com.skullpluggery.casaamp.core.session.ApprovalSignIn
 import com.skullpluggery.casaamp.core.session.BrowserMethod
 import com.skullpluggery.casaamp.core.session.BrowserSignIn
 import com.skullpluggery.casaamp.core.session.SignInStop
+import com.skullpluggery.casaamp.theme.BrandIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -54,6 +58,9 @@ internal val ConnectViewModel.WaysUi.hasButton: Boolean
 
 internal val ConnectViewModel.WaysUi.isEmpty: Boolean
     get() = !hasButton && stopped == null && !noWay
+
+/* The server names an icon only from schema 142, and one of its web app's own set. */
+private val BrowserMethod.mark: ImageVector get() = if (isHomeAssistant) BrandIcons.HomeAssistant else Icons.Rounded.Key
 
 @StringRes
 internal fun SignInStop.message(): Int = when (this) {
@@ -83,9 +90,9 @@ fun OtherWays(ways: ConnectViewModel.WaysUi, signingIn: Boolean, actions: OtherW
     Column(modifier = Modifier.bringIntoViewRequester(intoView), verticalArrangement = Arrangement.spacedBy(CasaSpace.control)) {
         when (shown) {
             WaysShown.CHOICE -> {
-                val buttons = ways.offer.inBrowser.map { stringResource(R.string.sign_in_with, it.name) to { actions.signInWith(it) } } +
-                    listOfNotNull((stringResource(R.string.approve_elsewhere) to actions.askForApproval).takeIf { ways.offer.approval })
-                buttons.forEachIndexed { index, (label, act) ->
+                val buttons = ways.offer.inBrowser.map { Triple(stringResource(R.string.sign_in_with, it.name), it.mark, { actions.signInWith(it) }) } +
+                    listOfNotNull(Triple(stringResource(R.string.approve_elsewhere), null, actions.askForApproval).takeIf { ways.offer.approval })
+                buttons.forEachIndexed { index, (label, mark, act) ->
                     FormButton(
                         text = label,
                         onClick = {
@@ -93,6 +100,7 @@ fun OtherWays(ways: ConnectViewModel.WaysUi, signingIn: Boolean, actions: OtherW
                             if (!signingIn) act()
                         },
                         modifier = if (index == 0) first else Modifier,
+                        mark = mark,
                     )
                 }
                 val problem = ways.stopped?.message() ?: R.string.sign_in_no_way.takeIf { ways.noWay }

@@ -19,6 +19,11 @@ class SignInOfferTest {
         offer(133, "[$passwordForm,$homeAssistant]"),
     )
 
+    @Test fun homeAssistantIsKnownByItsIdNotByAName() {
+        assertTrue(offer(133, "[$homeAssistant]").inBrowser.single().isHomeAssistant)
+        assertFalse(offer(147, """{"methods":[{"provider_id":"oidc--1","provider_type":"oidc","name":"Home Assistant","requires_redirect":true}]}""").inBrowser.single().isHomeAssistant)
+    }
+
     @Test fun aServerWithPasswordsSwitchedOffOffersNone() = assertEquals(
         SignInOffer(password = false, inBrowser = listOf(BrowserMethod("oidc--1", "Family")), approval = true),
         offer(147, """{"methods":[{"provider_id":"oidc--1","provider_type":"oidc","name":" Family ","requires_redirect":true}],"password_enabled":false}"""),

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.signin
 
 import com.skullpluggery.casaamp.core.session.SignInOffer
+import com.skullpluggery.casaamp.theme.BrandIcons
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -47,6 +48,7 @@ private val style = """
     button { margin-top: 24px; width: 100%; padding: 14px; font-size: 1rem; font-weight: 600; border: 0; border-radius: 999px; background: #3a6df0; color: #fff; }
     button:disabled { opacity: 0.6; }
     a { display: block; box-sizing: border-box; margin-top: 16px; width: 100%; padding: 14px; font-weight: 600; text-align: center; text-decoration: none; border-radius: 999px; border: 1px solid #3a6df0; color: inherit; }
+    svg { width: 1.5em; height: 1.5em; margin-right: 0.5em; vertical-align: middle; fill: currentColor; }
     #m { min-height: 1.4em; font-weight: 600; }
 """.trimIndent()
 
@@ -100,6 +102,8 @@ private val script = """
 
 /* The address may hold a token, and stays in the tab for as long as that is open. */
 private val forgetAddress = "history.replaceState(null, '', '/');"
+
+private const val homeAssistantMark = "<svg viewBox=\"0 0 ${BrandIcons.VIEWPORT} ${BrandIcons.VIEWPORT}\" aria-hidden=\"true\"><path d=\"${BrandIcons.HOME_ASSISTANT_PATH}\"/></svg>"
 
 private val goBack = "$forgetAddress\nlocation.replace(document.getElementById('a').href);"
 
@@ -205,7 +209,7 @@ fun deviceSignInPage(
         texts.intro.takeIf { offer.password }?.let { "<p>${it.escapeHtml()}</p>" },
         "<p class=\"server\">${serverName.escapeHtml()}<span>${serverBaseUrl.escapeHtml()}</span></p>",
     ) + form.takeIf { offer.password }.orEmpty() +
-        offer.inBrowser.mapIndexed { number, method -> "<a href=\"/$code/with/$number\">${texts.with(method.name).escapeHtml()}</a>" } +
+        offer.inBrowser.mapIndexed { number, method -> "<a href=\"/$code/with/$number\">${homeAssistantMark.takeIf { method.isHomeAssistant }.orEmpty()}${texts.with(method.name).escapeHtml()}</a>" } +
         listOfNotNull("<p>${texts.privateTab.escapeHtml()}</p>".takeIf { offer.inBrowser.isNotEmpty() }, "</main>", "<script type=\"application/json\" id=\"casaamp\">$config</script>".takeIf { offer.password })
     return page(texts, body, script.takeIf { offer.password }, connectTo = "'self' $serverBaseUrl")
 }

@@ -30,7 +30,7 @@ import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.QrCode
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
-val otherDeviceWidth = 280.dp
+val otherDeviceWidth = 300.dp
 internal val qrSize = 200.dp
 
 internal fun focusedNewCodeLeaves(focused: Boolean, next: DeviceSignIn.State) = focused && next != DeviceSignIn.State.Expired

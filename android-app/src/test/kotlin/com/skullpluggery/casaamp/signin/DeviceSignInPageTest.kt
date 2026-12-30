@@ -53,7 +53,7 @@ class DeviceSignInPageTest {
 
     @Test fun linksToTheOtherWaysThroughTheApp() {
         val html = pageFor(homeAssistant).html
-        assertTrue("<a href=\"/ABCDEFGH/with/0\">Sign in with Home Assistant</a>" in html)
+        assertTrue(Regex("<a href=\"/ABCDEFGH/with/0\"><svg [^>]*aria-hidden=\"true\"><path d=\"[^\"]+\"/></svg>Sign in with Home Assistant</a>").containsMatchIn(html))
         assertTrue("<a href=\"/ABCDEFGH/with/1\">Sign in with &lt;b&gt;Us&lt;/b&gt;</a>" in html)
         assertTrue("<form" in html)
     }

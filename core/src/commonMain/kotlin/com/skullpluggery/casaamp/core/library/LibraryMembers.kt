@@ -80,13 +80,21 @@ class LibraryMembers(private val client: MaClient, session: MaSession, scope: Co
     private val _known = MutableStateFlow(KnownMembers())
     val known: StateFlow<KnownMembers> = _known.asStateFlow()
 
+    /* Of what was removed here, by its library uri: a list may hold it without the services that have it. */
+    private val waysBack = MutableStateFlow(emptyMap<String, String>())
+
     private val _changes = MutableSharedFlow<LibraryChange>(extraBufferCapacity = 16)
 
     /** What this app added and removed. */
     val changes: SharedFlow<LibraryChange> = _changes.asSharedFlow()
 
     init {
-        scope.launch { accountEnds(session.state, session.accounts).collect { _known.value = KnownMembers() } }
+        scope.launch {
+            accountEnds(session.state, session.accounts).collect {
+                _known.value = KnownMembers()
+                waysBack.value = emptyMap()
+            }
+        }
     }
 
     /* For an item that may be older than a change, or that does not say. */
@@ -97,13 +105,14 @@ class LibraryMembers(private val client: MaClient, session: MaSession, scope: Co
     }
 
     suspend fun add(item: MediaItem) {
-        val stored = client.itemOrNull("music/library/add_item", buildJsonObject { put("item", item.uriToAdd) })
+        val stored = client.itemOrNull("music/library/add_item", buildJsonObject { put("item", waysBack.value[item.uri] ?: item.uriToAdd) })
         changed(item, stored, added = true)
     }
 
     suspend fun remove(item: MediaItem) {
         val stored = client.libraryItemOf(item)
         if (stored != null) {
+            waysBack.update { it + (stored.uri to stored.uriToAdd) }
             client.call(
                 "music/library/remove_item",
                 buildJsonObject {

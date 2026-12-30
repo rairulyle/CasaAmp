@@ -77,7 +77,7 @@ class DiagnosticsTextTest {
         val connecting = SessionState.Connecting("http://192.0.2.7:8095", "listener")
         val shown = sections(Facts(connecting, roundTrip = null, useAsSpeaker = false, output = null), isRelease = false, wide = false)
         assertEquals(
-            listOf("Dev", "Unknown", "Unknown", "No", "Connecting…", "Unknown", "Narrow", "No", "Unknown"),
+            listOf("Dev", "Unknown", "Unknown", "No", "Not connected", "Unknown", "Narrow", "No", "Unknown"),
             listOf("Build type", "Music Assistant", "Schema", "Encrypted", "Connection", "Round trip", "Layout", "Acts as a speaker", "Audio output").map { shown.value(it) },
         )
     }

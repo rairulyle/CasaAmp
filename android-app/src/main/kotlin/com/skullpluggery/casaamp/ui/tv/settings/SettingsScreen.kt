@@ -430,7 +430,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.SwitchAccount -> opens(actions.switchAccount)
         Setting.AutoSignIn -> toggle(R.string.settings_auto_sign_in_help, values.autoSignIn, actions.setAutoSignIn)
         Setting.Server ->
-            shown(values.session.server?.let { detailsLine(it.name, it.serverVersion) } ?: stringResource(R.string.speakers_connecting))
+            shown(values.session.server?.let { detailsLine(it.name, it.serverVersion) } ?: "–")
         Setting.ServerAddress -> ServerAddressRow(values, actions, modifier)
         Setting.ClientCertificate -> ClientCertificateRow(values, actions, modifier)
         Setting.RemoveAccount -> RemoveAccountRow(values.accounts, onRemove = actions.removeAccount, modifier = modifier)

@@ -9,9 +9,14 @@ data class ServerAddress private constructor(val baseUrl: String) {
     val wsUrl: String get() = socketUrl("/ws")
     val sendspinUrl: String get() = socketUrl("/sendspin")
 
+    internal val authority: String get() = baseUrl.substringAfter("://")
+
+    /** Its name or IP address alone. */
+    val host: String get() = authority.substringBefore(':')
+
     /** Where an encrypted connection to this address goes; null without encryption. */
     val tlsEndpoint: String?
-        get() = if (isSecure) baseUrl.removePrefix("https://").let { if (':' in it) it else "$it:443" } else null
+        get() = if (isSecure) authority.let { if (':' in it) it else "$it:443" } else null
 
     /* A server's id is public: without encryption any host on the network can repeat it and be handed the token. */
     fun needsConsentToMoveTo(other: ServerAddress): Boolean = isSecure && !other.isSecure

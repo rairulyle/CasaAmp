@@ -94,6 +94,12 @@ data class ProviderNames(
         .mapNotNull { (key, accounts) -> sourceOf(accounts.min())?.let { SourceOption(key, it, accounts) } }
         .sortedBy { it.provider?.name?.lowercase() }
 
+    /** What kind of provider an instance is, whatever its owner calls it: `sonos` for `sonos--x7Kq2`. */
+    internal fun kindOf(instance: String): String = domains[instance] ?: instance.substringBefore(INSTANCE_MARK)
+
+    /** The kinds of the music providers, and how many there are of each. */
+    internal val musicKinds: Map<String, Int> get() = music.groupingBy(::kindOf).eachCount()
+
     fun musicSources(): List<SourceOption> = sourcesOf(music)
 
     fun searchSources(): List<SourceOption> = listOf(librarySource) + sourcesOf(searchable)
@@ -120,6 +126,7 @@ data class ProviderNames(
 }
 
 private const val MUSIC = "music"
+private const val INSTANCE_MARK = "--"
 private const val ARTIST_ALBUMS = "artist_albums"
 private const val SEARCH = "search"
 private const val BROWSE = "browse"

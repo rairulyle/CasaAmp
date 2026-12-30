@@ -298,10 +298,10 @@ data class Player(
     @SerialName("active_output_protocol") val activeOutputProtocol: String? = null,
 ) {
     /* The server names one only while the player plays; a player that a native group carries along has none. */
-    val reachedVia: String?
-        get() = outputProtocols
-            .firstOrNull { it.id == activeOutputProtocol || (it.isNative && activeOutputProtocol == NATIVE_PROTOCOL) }
-            ?.name?.takeIf { it.isNotBlank() }
+    val reachedVia: String? get() = activeProtocol?.name?.takeIf { it.isNotBlank() }
+
+    internal val activeProtocol: OutputProtocol?
+        get() = outputProtocols.firstOrNull { it.id == activeOutputProtocol || (it.isNative && activeOutputProtocol == NATIVE_PROTOCOL) }
 }
 
 private const val NATIVE_PROTOCOL = "native"
@@ -311,4 +311,5 @@ data class OutputProtocol(
     @SerialName("output_protocol_id") val id: String = "",
     val name: String = "",
     @SerialName("is_native") val isNative: Boolean = false,
+    @SerialName("protocol_domain") val domain: String = "",
 )

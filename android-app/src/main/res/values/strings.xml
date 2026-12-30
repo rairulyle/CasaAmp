@@ -422,7 +422,7 @@
     <string name="settings_speaker_delay_less">Less speaker delay</string>
     <string name="settings_speaker_delay_more">More speaker delay</string>
     <string name="settings_volume_in_player">Volume in the player</string>
-    <string name="settings_volume_in_player_help">A slider beside the speaker\'s name on now playing</string>
+    <string name="settings_volume_in_player_help">A slider for other speakers and groups, on now playing</string>
     <string name="settings_show_lyrics">Show lyrics</string>
     <string name="settings_show_lyrics_help">On now playing, for tracks that have them</string>
     <string name="settings_reduce_effects">Reduce effects</string>

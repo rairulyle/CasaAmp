@@ -25,7 +25,7 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 |---|---|
 | 960 × 540 dp (a TV) | every value is the one the screens were designed with |
 | under 760 dp wide | Home, Search, Library and Stats go to a bar at the bottom, under a full-width compact player; the speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left. |
-| under 840 dp, unless low | Library's heart, letters, source and order go under the tabs |
+| under 840 dp, unless low | Library's heart, source and order go under the tabs |
 | 760 to 1000 dp, by touch | the bar at the top names only the current destination and shows the others as icons, which leaves the compact player up to 360 dp; a wider bar names them all |
 | under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
 | under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Stats' figures stand two in a row; Search's microphone gives its place to the clear button once something is typed |
@@ -34,6 +34,8 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 | Library | as many columns as fit cards of a TV's size, at least two |
 
 The same in every window and on a TV: Library has no hero; every row and card whose original is hi-res or lossless has its small badge, and lossy ones have nothing; an item's page has Play, Shuffle and the heart, with everything else in a menu; a track, folder or queue row has its actions in a menu with names; a speaker's row has Play and an arrow in it, and its level where the panel is at least 480 dp wide.
+
+A list of Library sorted by name that is longer than a page of 96 items has a bar of letters at its trailing edge (from 2.11, for artists, albums and tracks). It is always there, faint, and bright while used. A finger on it, or dragged along it, moves the list to that letter and shows the letter large beside the finger; with a remote or a keyboard it is one stop, right of the last card and of the order, where Up and Down go from letter to letter and OK or Left goes into the list. It stands in the margin and takes from the list only what does not fit there (`WindowLayout.indexBarInList`). Where the letters do not all fit, dots stand for some. Which letters there are, where each leads and which one is under the finger is decided by `LetterIndex` and `IndexStrip` in `core`.
 
 Home has a hero of its own wherever the device is not a TV: the artwork from edge to edge behind the top of the page, under the status bar, melting into the backdrop at 60% of the window's height, with the playing or paused track's title, its artist and one button. While nothing plays it shows the first item of the first shelf, under that shelf's name. It is as tall before its picture is there, and without one, so the shelves under it never move; only with nothing to show at all it is not there. In a window wider than a phone's the shade behind the text thins out over all the width the text leaves, so it has no edge and the artwork is bright at the other side. What it shows is decided by `homeHeroOf` in `core`. It scrolls with the page.
 

@@ -49,6 +49,7 @@ private val itemButtonsWidth = 320.dp
 private val touchedPanelMinWidth = 400.dp
 private val settingsPanesFrom = 680.dp
 private val connectBesideFrom = 900.dp
+private val connectGapLeast = 48.dp
 private val deckTextWidth = 340.dp
 
 /* What a turntable that fills the left half leaves before the text's own margin, for its shadow. */
@@ -167,7 +168,10 @@ data class WindowLayout(
     /* Library's heart, letters, source and order stand under its tabs where the row does not hold both. */
     val chipsBelowTabs = width < roomyFrom && !short
 
-    val libraryColumns = ((width - edges.start - edges.end - CasaSpace.control * 2 + gridGap) / (shelfCard + gridGap)).toInt().coerceAtLeast(2)
+    /* In a book as many on each side of the fold. */
+    val libraryColumns = ((width - edges.start - edges.end - CasaSpace.control * 2 + gridGap) / (shelfCard + gridGap)).toInt()
+        .let { if (book != null) it - it % 2 else it }
+        .coerceAtLeast(2)
 
     /* The bar of letters stands in the margin beside Library's list; this much of it does not fit there. */
     val indexBarInList = (IndexBarWidth - (edges.end - insets.end)).coerceAtLeast(0.dp)
@@ -186,7 +190,10 @@ data class WindowLayout(
     val settingsCategoriesWidth = book?.let { it.start - edges.start - CasaSpace.control - CasaSpace.small } ?: 264.dp
     val settingsPanesGap = CasaSpace.medium + (book?.let { it.end - it.start } ?: 0.dp)
 
-    val connectBeside = width >= connectBesideFrom
+    /* In a book the form has the first half, and the other ways to sign in the second. */
+    val connectBeside = width >= connectBesideFrom || book != null
+    val connectFormWidth = book?.let { it.start - textEdges.start - CasaSpace.medium }
+    val connectGap = book?.let { it.end - it.start + CasaSpace.medium * 2 } ?: connectGapLeast
 
     /* A short phone's page has its play button in view without scrolling, and clear of the fade over the bars under a high
        status bar. Beside the artwork the buttons have the room for one row. */

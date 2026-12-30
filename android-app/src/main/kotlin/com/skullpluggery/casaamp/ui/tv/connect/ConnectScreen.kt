@@ -65,7 +65,6 @@ import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val formMaxWidth = 560.dp
-private val otherDeviceGap = 48.dp
 private val markSize = 20.dp
 
 @StringRes
@@ -238,7 +237,7 @@ private fun FormArea(content: @Composable () -> Unit) {
         return
     }
     val margins = with(layout.textEdges) { Modifier.padding(start = start, end = end, top = top, bottom = bottom) }
-    Box(modifier = area.imePadding(), contentAlignment = Alignment.Center) {
+    Box(modifier = area.imePadding(), contentAlignment = if (layout.book != null) Alignment.CenterStart else Alignment.Center) {
         Box(modifier = Modifier.verticalScroll(rememberScrollState()).then(margins)) { content() }
     }
 }
@@ -246,13 +245,14 @@ private fun FormArea(content: @Composable () -> Unit) {
 /* The other ways keep their width, and the form takes what is left. */
 @Composable
 private fun FormAndWays(ways: (@Composable () -> Unit)?, form: @Composable () -> Unit) {
-    if (LocalWindowLayout.current.connectBeside) {
-        Row(horizontalArrangement = Arrangement.spacedBy(otherDeviceGap), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.weight(1f, fill = false)) { form() }
+    val layout = LocalWindowLayout.current
+    if (layout.connectBeside) {
+        Row(horizontalArrangement = Arrangement.spacedBy(layout.connectGap), verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = layout.connectFormWidth?.let { Modifier.width(it) } ?: Modifier.weight(1f, fill = false)) { form() }
             ways?.invoke()
         }
     } else {
-        Column(verticalArrangement = Arrangement.spacedBy(otherDeviceGap)) {
+        Column(verticalArrangement = Arrangement.spacedBy(layout.connectGap)) {
             form()
             ways?.invoke()
         }

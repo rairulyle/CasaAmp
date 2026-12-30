@@ -28,7 +28,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.BuildConfig
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.core.update.AppRelease
@@ -49,6 +48,7 @@ import com.skullpluggery.casaamp.ui.common.theme.focusRing
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.settings.SettingIcon
 import com.skullpluggery.casaamp.ui.tv.settings.SettingRowGroup
+import com.skullpluggery.casaamp.update.thisBuild
 
 /* Lower than this the notes would keep only a few lines, so the actions scroll away above them. */
 private val notesApartFrom = 340.dp
@@ -58,7 +58,7 @@ internal fun NewReleasePanel(visible: Boolean, release: AppRelease, onOpenPage: 
     SidePanel(
         visible = visible,
         title = stringResource(R.string.release_title),
-        subtitle = stringResource(R.string.release_versions, release.version, BuildConfig.VERSION_NAME),
+        subtitle = stringResource(R.string.release_versions, release.version, thisBuild.identity),
         onClose = onDecline,
     ) {
         val openFocus = remember { FocusRequester() }

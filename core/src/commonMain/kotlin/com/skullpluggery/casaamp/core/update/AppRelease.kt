@@ -4,9 +4,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/* What the release workflow names the builds it makes without a tag. */
-private const val TEST_BUILD_PREFIX = "0.0."
-
 /** Where CasaAmp's releases are listed for the app (`api`) and for people (`web`). */
 data class ReleaseSite(val api: String, private val web: String) {
     val list: String get() = "$api?per_page=30"
@@ -14,8 +11,7 @@ data class ReleaseSite(val api: String, private val web: String) {
     fun page(tag: String): String = "$web/tag/$tag"
 
     /** The page of the installed version. A build that no version tag stands for gets the list of releases. */
-    fun pageOfInstalled(version: String, isRelease: Boolean): String =
-        if (isRelease && !version.startsWith(TEST_BUILD_PREFIX)) page("v$version") else web
+    fun pageOfInstalled(build: AppBuild): String = if (build.isTagged) page("v${build.version}") else web
 
     companion object {
         val github = ReleaseSite("https://api.github.com/repos/rairulyle/CasaAmp/releases", "https://github.com/rairulyle/CasaAmp/releases")

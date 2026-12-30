@@ -43,6 +43,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.rememberKeyThrottle
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.common.theme.LocalFocusShows
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
@@ -88,7 +89,8 @@ fun ProgressBar(
     scrub: Scrub = remember { Scrub() },
 ) {
     val colors = CasaTheme.colors
-    var focused by remember { mutableStateOf(false) }
+    var hasFocus by remember { mutableStateOf(false) }
+    val focused = hasFocus && LocalFocusShows.current
     val scale by animateFloatAsState(if (focused) CasaFocus.FOCUSED_SCALE_WIDE else 1f, label = "barScale")
     val throttle = rememberKeyThrottle(SKIP_REPEAT_MILLIS)
     var width by remember { mutableIntStateOf(0) }
@@ -114,7 +116,7 @@ fun ProgressBar(
                 scaleX = scale
                 scaleY = scale
             }
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged { hasFocus = it.isFocused }
             .focusProperties {
                 canFocus = seekable && !touch
                 this.down = down

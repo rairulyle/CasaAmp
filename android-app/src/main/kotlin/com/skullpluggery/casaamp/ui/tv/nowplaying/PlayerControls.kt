@@ -48,6 +48,7 @@ import com.skullpluggery.casaamp.core.playback.keyWhile
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.byTouch
+import com.skullpluggery.casaamp.ui.common.theme.LocalFocusShows
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -158,7 +159,7 @@ fun RestingControls(rest: ControlsRest, playing: Boolean, panelOpen: Boolean, on
     val explored by rememberExploredByTouch()
     LaunchedEffect(rest) { rest.watch(snapshotFlow { controlsMayRest(plays, inUse = panel || controls.inUse, exploredByTouch = explored) }) }
     controls.Rests()
-    CompositionLocalProvider(LocalPlayerControls provides controls) {
+    CompositionLocalProvider(LocalPlayerControls provides controls, LocalFocusShows provides controls.shown) {
         Box(
             modifier = Modifier
                 .fillMaxSize()

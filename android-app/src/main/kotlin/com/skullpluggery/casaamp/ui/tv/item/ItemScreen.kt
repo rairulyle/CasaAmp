@@ -630,7 +630,6 @@ private fun Header(
                 }
             }
             Spacer(modifier = Modifier.height(CasaSpace.large))
-            /* The mix does not fit beside the other four next to the artwork, and goes under them. */
             FlowRow(
                 modifier = buttonsModifier.onFocusChanged { buttonsFocused.set(it.hasFocus) },
                 horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
@@ -657,26 +656,27 @@ private fun Header(
                 }
                 if (waiting) return@FlowRow
                 val likeFocus = if (hasLead) Modifier else Modifier.focusRequester(playFocus)
-                val pills = playActions(header, playable, actions.playNext, actions.addToQueue, actions.shuffle).sortedBy { it.label != R.string.action_shuffle } +
-                    listOfNotNull(mixAction(actions.startMix).takeIf { playable && hasEndlessMix(header.mediaType) })
-                if (LocalWindowLayout.current.itemActionsInMenu) {
-                    val (inRow, inMenu) = pills.partition { it.label == R.string.action_shuffle }
-                    inRow.forEach { ActionPill(it) }
-                    LikeButton(header, toggleLike, likeFocus)
-                    if (inMenu.isNotEmpty()) MenuAnchor(menu = { close -> ActionMenu(inMenu, close) }) { open ->
+                val offered = headerActions(header, playable, actions)
+                offered.inRow.forEach { CasaPill(text = stringResource(it.label), onClick = it.onClick, icon = it.icon) }
+                LikeButton(header, toggleLike, likeFocus)
+                if (offered.inMenu.isNotEmpty()) {
+                    MenuAnchor(menu = { close -> ActionMenu(offered.inMenu, close) }) { open ->
                         CasaIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), open, iconButtonSize, iconButtonIconSize)
-                    }
-                } else {
-                    pills.dropLast(1).forEach { ActionPill(it) }
-                    /* Together, so the like never stands alone on a line. */
-                    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
-                        pills.lastOrNull()?.let { ActionPill(it) }
-                        LikeButton(header, toggleLike, likeFocus)
                     }
                 }
             }
         }
     }
+}
+
+internal class HeaderActions(val inRow: List<RowAction>, val inMenu: List<RowAction>)
+
+/* Beside Play and the like a page has room for Shuffle; everything else is in its menu. */
+internal fun headerActions(item: MediaItem, playable: Boolean, actions: ItemActions): HeaderActions {
+    val offered = playActions(item, playable, actions.playNext, actions.addToQueue, actions.shuffle) +
+        listOfNotNull(mixAction(actions.startMix).takeIf { playable && hasEndlessMix(item.mediaType) })
+    val (inRow, inMenu) = offered.partition { it.label == R.string.action_shuffle }
+    return HeaderActions(inRow, inMenu)
 }
 
 /* The contents the page itself has read are an answer too. */
@@ -704,9 +704,6 @@ private fun LikeButton(item: MediaItem, onClick: () -> Unit, modifier: Modifier 
         tint = if (mark.liked) CasaTheme.colors.accent else null,
     )
 }
-
-@Composable
-private fun ActionPill(action: RowAction) = CasaPill(text = stringResource(action.label), onClick = action.onClick, icon = action.icon)
 
 @Composable
 private fun ArtAndDetails(modifier: Modifier, content: @Composable (detailsModifier: Modifier) -> Unit) {

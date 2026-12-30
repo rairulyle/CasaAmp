@@ -165,9 +165,6 @@ data class WindowLayout(
 
     val itemArtSize = if (compact || short) 160.dp else 256.dp
 
-    /* An item page's actions besides Play, Shuffle and the like go in a menu where they would push its tracks out of sight. */
-    val itemActionsInMenu = compact || short
-
     /* A finger needs more than a focus ring does. */
     val menuRowHeight = if (television) MenuRowHeight else TouchTarget
     val letterSize = if (television) 36.dp else 44.dp

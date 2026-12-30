@@ -1,6 +1,8 @@
 package com.skullpluggery.casaamp.ui.tv.item
 
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.MediaActions
@@ -45,4 +47,19 @@ class ItemActionsTest {
         pressAll()
         assertEquals(listOf("open", "play", "shuffle", "next", "queue", "mix"), done)
     }
+
+    private fun labels(type: MediaType, playable: Boolean = true) =
+        headerActions(MediaItem(itemId = "1", provider = "library", mediaType = type), playable, actions).run { inRow.map { it.label } to inMenu.map { it.label } }
+
+    @Test fun besidePlayAndTheLikeAPageHasShuffleAndKeepsTheRestInItsMenu() {
+        val queueing = listOf(R.string.action_play_next, R.string.action_add_to_queue)
+        assertEquals(listOf(R.string.action_shuffle) to queueing, labels(MediaType.PLAYLIST))
+        listOf(MediaType.ALBUM, MediaType.ARTIST).forEach {
+            assertEquals(listOf(R.string.action_shuffle) to queueing + R.string.action_endless_mix, labels(it), "$it")
+        }
+        assertEquals(emptyList<Int>() to queueing + R.string.action_endless_mix, labels(MediaType.TRACK))
+        listOf(MediaType.AUDIOBOOK, MediaType.PODCAST).forEach { assertEquals(emptyList<Int>() to queueing, labels(it), "$it") }
+    }
+
+    @Test fun aPageWithNothingToPlayOffersNeither() = assertEquals(emptyList<Int>() to emptyList(), labels(MediaType.ALBUM, playable = false))
 }

@@ -241,6 +241,7 @@
     <string name="repeat_one">Repeat one</string>
     <string name="playback_failed">That didn\'t work. Try again.</string>
     <string name="playback_not_allowed">This account can\'t control this speaker.</string>
+    <string name="playback_starting">Starting…</string>
     <string name="playback_no_reply">No answer from Music Assistant yet. It may still go through.</string>
     <string name="playback_not_connected">Not connected. Reconnecting…</string>
     <plurals name="queue_count">

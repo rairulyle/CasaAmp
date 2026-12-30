@@ -22,21 +22,30 @@ private const val SAME_PLACE_SECONDS = 2.0
    goes on waiting until there is another one. `before` is what was known of the queue. */
 internal fun PlayerQueue.heldUntilStarted(before: PlayerQueue?): PlayerQueue {
     if (before == null || state != PlaybackState.PLAYING) return this
-    val goesOn = before.state == PlaybackState.PLAYING && before.startsBy == null && elapsedTime > 0.0 &&
+    val goesOn = before.state == PlaybackState.PLAYING && !before.isStarting && elapsedTime > 0.0 &&
         before.currentItem?.queueItemId == currentItem?.queueItemId &&
         abs(before.positionAt(elapsedTimeLastUpdated) - elapsedTime) < SAME_PLACE_SECONDS
     val samePosition = before.currentItem?.queueItemId == currentItem?.queueItemId &&
         before.elapsedTime == elapsedTime && before.elapsedTimeLastUpdated == elapsedTimeLastUpdated
-    return copy(
-        startsBy = when {
-            goesOn || samePosition && before.startsBy == null && before.state == PlaybackState.PLAYING -> null
-            extras.starting -> elapsedTimeLastUpdated + STARTING_SECONDS
-            samePosition -> before.startsBy
-            elapsedTime == 0.0 -> elapsedTimeLastUpdated + NAMED_SECONDS
-            else -> null
-        },
-    )
+    val waitsUntil = when {
+        goesOn || samePosition && before.startsBy == null && before.state == PlaybackState.PLAYING -> null
+        extras.starting -> elapsedTimeLastUpdated + STARTING_SECONDS
+        samePosition -> before.startsBy
+        elapsedTime == 0.0 -> elapsedTimeLastUpdated + NAMED_SECONDS
+        else -> null
+    }
+    return copy(startsBy = waitsUntil, gaveUpWaiting = before.gaveUpWaiting && waitsUntil == before.startsBy)
 }
+
+/* Whether nothing is heard yet of music that is on its way. While another track still plays, that one is heard and this
+   is false. The server flags a stop as it does a start, and stops what has been paused for a while by itself: in a pause
+   only a start that was asked for here counts. */
+internal val PlayerQueue.isStarting: Boolean
+    get() = when (state) {
+        PlaybackState.PLAYING -> startsBy != null && !gaveUpWaiting
+        PlaybackState.PAUSED -> asked > 0
+        else -> asked > 0 || extras.starting
+    }
 
 /* Whether a bare time tells that the track which waits has started. While the server still works on that it does not: the
    speaker may be emptying what it held, and the server speaks up once it plays. */

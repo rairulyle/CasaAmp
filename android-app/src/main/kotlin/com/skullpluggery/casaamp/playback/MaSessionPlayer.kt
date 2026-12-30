@@ -92,13 +92,7 @@ class MaSessionPlayer(
 
     init {
         mainScope.launch {
-            combine(speaker.ownPlayingNow, localPlaying) { now, _ -> now }.collectLatest { now ->
-                invalidateState()
-                val wait = speaker.ownStartsIn(now)
-                if (wait == Duration.ZERO) return@collectLatest
-                delay(wait)
-                invalidateState()
-            }
+            combine(speaker.ownPlayingNow, localPlaying) { now, _ -> now }.collect { invalidateState() }
         }
     }
 
@@ -109,7 +103,7 @@ class MaSessionPlayer(
         val builder = State.Builder()
             .setAvailableCommands(Player.Commands.Builder().addAll(*session.commands.toIntArray()).build())
             .setPlayWhenReady(session.playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)
-            .setPlaybackState(if (speaker.ownStartsIn(now) > Duration.ZERO && session.playbackState == Player.STATE_READY) Player.STATE_BUFFERING else session.playbackState)
+            .setPlaybackState(if (now?.track?.isStarting == true && session.playbackState == Player.STATE_READY) Player.STATE_BUFFERING else session.playbackState)
             .setSeekForwardIncrementMs(skipSeconds * MS_PER_SECOND)
             .setSeekBackIncrementMs(skipSeconds * MS_PER_SECOND)
         if (track == null) return builder.build()

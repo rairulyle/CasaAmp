@@ -20,6 +20,7 @@ import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.model.isSpoken
+import com.skullpluggery.casaamp.core.queues.isStarting
 
 private const val SKIP_SECONDS = 10
 private const val SPOKEN_SKIP_SECONDS = 30
@@ -56,7 +57,12 @@ data class NowPlaying(
     val stationSong: StationSong? = null,
     /* Of an audiobook or a podcast episode: the one it is in now. */
     val chapter: Chapter? = null,
+    /* Nothing is heard yet: the server may already say that it plays. */
+    val isStarting: Boolean = false,
 ) {
+    /* For what moves with the music. */
+    val isHeard: Boolean get() = isPlaying && !isStarting
+
     val hasTrack: Boolean get() = title.isNotBlank()
     val isRadio: Boolean get() = playingItem?.mediaType == MediaType.RADIO
 
@@ -107,6 +113,7 @@ internal class PlaybackSource(val player: Player, val leader: Player, queue: Pla
     val title: String = transportQueue?.currentItem?.title ?: media?.title.orEmpty()
     val state: PlaybackState = transportQueue?.state ?: leader.playbackState
     val isPlaying: Boolean = player.available && state == PlaybackState.PLAYING
+    val isStarting: Boolean = player.available && activeQueue?.isStarting == true
     val isSpoken: Boolean = transportQueue?.currentItem?.mediaItem?.mediaType?.isSpoken == true
     val chapters: List<Chapter> = transportQueue?.currentItem?.mediaItem?.takeIf { isSpoken }?.chapters.orEmpty()
 }
@@ -147,6 +154,7 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String, position: Dou
         playingFrom = source.transportQueue?.let(::playingFromOf),
         stationSong = media?.takeIf { item?.mediaItem?.mediaType == MediaType.RADIO }?.let(::stationSongOf),
         chapter = source.chapters.at(position),
+        isStarting = source.isStarting,
     )
 }
 

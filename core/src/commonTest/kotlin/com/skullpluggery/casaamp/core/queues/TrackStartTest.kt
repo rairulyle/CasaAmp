@@ -97,7 +97,54 @@ class TrackStartTest {
     @Test
     fun theTrackThatPlaysGoesOnWhenTheServerTellsItsPlaceAnewWhileSomethingElseIsLookedUp() {
         val asked = after(playing, told("a", elapsed = 70.4, at = 120.0, starting = true))
+        assertFalse(asked.isStarting)
         assertEquals(75.4, asked.positionAt(125.0), 1e-9)
         assertTrue(asked.startedBy(75.4))
     }
+
+    @Test
+    fun whatIsNamedButNotHeardIsStarting() {
+        assertTrue(after(playing, named).isStarting)
+        assertTrue(after(playing, named, *beingStarted).isStarting)
+        assertFalse(after(playing, named, *beingStarted, told("b", elapsed = 0.2, at = 152.0)).isStarting)
+    }
+
+    @Test
+    fun givingUpTheWaitIsKeptUntilSomethingElseIsStarted() {
+        val gaveUp = after(playing, named).copy(gaveUpWaiting = true)
+        assertFalse(gaveUp.isStarting)
+        assertFalse(named.heldUntilStarted(gaveUp).isStarting)
+        assertTrue(told("c", elapsed = 0.0, at = 170.0).heldUntilStarted(gaveUp).isStarting)
+    }
+
+    @Test
+    fun aTrackThatRunsIntoTheNextOrRepeatsIsNeverStarting() {
+        listOf("b", "a").forEach { assertFalse(after(told("a", elapsed = 199.9, at = 149.0), told(it, elapsed = 0.52, at = 150.0)).isStarting) }
+    }
+
+    @Test
+    fun aSeekAndAResumeAreStartingUntilTheyAreHeard() {
+        listOf(playing, playing.copy(state = PlaybackState.IDLE)).forEach { before ->
+            val sought = after(before, told("a", elapsed = 120.0, at = 150.0, starting = true))
+            assertTrue(sought.isStarting)
+            assertFalse(told("a", elapsed = 120.1, at = 153.0).heldUntilStarted(sought).isStarting)
+        }
+    }
+
+    @Test
+    fun aQueueThatDoesNotPlayIsStartingOnceItIsAskedTo() {
+        val idle = playing.copy(state = PlaybackState.IDLE)
+        assertFalse(idle.isStarting)
+        assertTrue(idle.copy(asked = 1).isStarting)
+        assertTrue(idle.copy(extras = QueueExtras(starting = true)).isStarting)
+        assertTrue(idle.copy(state = PlaybackState.PAUSED, asked = 1).isStarting)
+    }
+
+    /* `_handle_stop` runs as a play action too, and ends a pause of half a minute. */
+    @Test
+    fun aPauseThatTheServerEndsIsNotStarting() =
+        assertFalse(playing.copy(state = PlaybackState.PAUSED, extras = QueueExtras(starting = true)).isStarting)
+
+    @Test
+    fun whileAnotherTrackIsStillHeardNothingIsStarting() = assertFalse(playing.copy(asked = 1, extras = QueueExtras(starting = true)).isStarting)
 }

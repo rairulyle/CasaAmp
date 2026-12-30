@@ -324,6 +324,7 @@ private fun RisingPlayer(shown: Boolean, frame: FrameState, fromBelow: Boolean, 
         modifier = Modifier.fillMaxWidth().height(miniPlayerFit(LocalWindowLayout.current).height).drawWithContent {
             if (risen >= 1f) drawContent() else clipRect { this@drawWithContent.drawContent() }
         },
+        contentAlignment = Alignment.TopCenter,
     ) {
         if (shown || risen > 0f) Box(modifier = Modifier.graphicsLayer { translationY = (1f - risen.coerceAtMost(1f)) * size.height * if (fromBelow) 1 else -1 }) { player() }
     }

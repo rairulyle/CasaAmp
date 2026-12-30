@@ -179,6 +179,17 @@ class PlayerSheetTest {
         assertEquals(listOf("player", "page"), pressed)
     }
 
+    @Test fun aPlayerPulledOutByAFingerHandlesBackItself() {
+        val pressed = mutableListOf<String>()
+        val dispatcher = OnBackPressedDispatcher { pressed += "left the app" }
+        dispatcher.addCallback(object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { pressed += "its lyrics" }
+        })
+        OpeningBack(dispatcher) { pressed += "closed" }.take(playerThere = true)
+        dispatcher.onBackPressed()
+        assertEquals(listOf("its lyrics"), pressed)
+    }
+
     @Test fun aLongPullSpringsBackWhereItMayNotLeave() = runTest {
         val sheet = PlayerSheet(open = true, this)
         sheet.pull(0.6f)

@@ -180,10 +180,12 @@ internal class OpeningBack(private val dispatcher: OnBackPressedDispatcher, priv
         }
     }
 
-    /* Added last it comes before the page's handlers, and the player's, added later, come before it. */
-    fun take() {
+    /* Added last it comes before the page's handlers, and the player's, added later, come before it. A player that a finger
+       pulled out, or that was still leaving, has added its own already: this one would close it with the lyrics or the looks
+       open over it. */
+    fun take(playerThere: Boolean = false) {
         leave()
-        dispatcher.addCallback(callback)
+        if (!playerThere) dispatcher.addCallback(callback)
     }
 
     fun leave() {

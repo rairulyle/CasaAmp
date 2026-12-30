@@ -439,7 +439,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         val from = frame.focusedBarItem
         if (backStack.navigate(Destination.NowPlaying)) {
             nowPlayingOpenedFrom = from
-            openingBack?.take()
+            openingBack?.take(playerThere = !sheet.gone)
         }
     }
     LaunchedEffect(playback) {

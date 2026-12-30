@@ -37,8 +37,8 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.car.CarLyrics
 import com.skullpluggery.casaamp.core.car.CarPlayback
-import com.skullpluggery.casaamp.core.car.carButtonsOf
 import com.skullpluggery.casaamp.core.car.carTabs
+import com.skullpluggery.casaamp.core.car.sessionButtonsOf
 import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
@@ -144,8 +144,7 @@ class PlaybackService : MediaLibraryService() {
                 }
             },
         )
-        val ownInCar = combine(carConnected.connected, speaker.ownNowPlaying) { inCar, now -> now.takeIf { inCar } }
-        val like = PlayingLikes(client, likes, ownInCar, mainScope)
+        val like = PlayingLikes(client, likes, speaker.ownNowPlaying, mainScope)
         val line = combine(carConnected.connected, preferences.lyricsInCar, Boolean::and)
             .flatMapLatest { wanted -> if (wanted) carLyrics.line else flowOf(null) }
             .stateIn(mainScope, SharingStarted.Eagerly, null)
@@ -164,9 +163,8 @@ class PlaybackService : MediaLibraryService() {
         platformToken.value = built.platformToken
         mainScope.launch { localSpeaker.isStreaming.collect(::keepAwake) }
         mainScope.launch { car.troubles.collect { callback.tell(built, it) } }
-        /* The notification shows these too, so it has them only while a car is there to need them. */
         mainScope.launch {
-            combine(ownInCar, like.current, likes.known, ::carButtonsOf).distinctUntilChanged().collect { buttons ->
+            combine(carConnected.connected, speaker.ownNowPlaying, like.current, likes.known, ::sessionButtonsOf).distinctUntilChanged().collect { buttons ->
                 built.setMediaButtonPreferences(buttons.map { buttonOf(this@PlaybackService, it) })
             }
         }

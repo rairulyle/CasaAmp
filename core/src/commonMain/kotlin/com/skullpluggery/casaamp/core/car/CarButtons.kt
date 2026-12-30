@@ -14,6 +14,10 @@ sealed interface CarButton {
     data class Repeat(val mode: RepeatMode) : CarButton
 }
 
+/* The notification and the lock screen show these too: outside a car they get the like alone. */
+fun sessionButtonsOf(inCar: Boolean, now: NowPlaying?, like: PlayingLike?, known: KnownLikes): List<CarButton> =
+    carButtonsOf(now, like, known).filter { inCar || it is CarButton.Like }
+
 /* Without the like of a radio song whose track is not known yet: the button would not say what it likes. */
 fun carButtonsOf(now: NowPlaying?, like: PlayingLike?, known: KnownLikes): List<CarButton> {
     if (now == null || !now.hasTrack) return emptyList()

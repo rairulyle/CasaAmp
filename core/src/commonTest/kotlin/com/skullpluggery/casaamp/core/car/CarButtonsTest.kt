@@ -37,5 +37,12 @@ class CarButtonsTest {
         assertEquals(emptyList(), buttons(now, PlayingLike("living", now.playingItem!!)))
     }
 
+    @Test fun outsideACarOnlyTheLikeIsLeft() {
+        val book = playing(MediaType.AUDIOBOOK)
+        val like = PlayingLike("own", book.playingItem!!)
+        assertEquals(listOf(CarButton.Like(false)), sessionButtonsOf(inCar = false, book, like, KnownLikes()))
+        assertEquals(buttons(book), sessionButtonsOf(inCar = true, book, like, KnownLikes()))
+    }
+
     @Test fun nothingPlayingHasNone() = assertEquals(emptyList(), carButtonsOf(null, null, KnownLikes()))
 }

@@ -7,11 +7,13 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,11 +32,14 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.Contents
 import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.KnownLikes
+import com.skullpluggery.casaamp.core.library.KnownListened
 import com.skullpluggery.casaamp.core.library.Offer
+import com.skullpluggery.casaamp.core.library.PlayedMark
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.canBeLiked
 import com.skullpluggery.casaamp.core.library.isSameItemAs
+import com.skullpluggery.casaamp.core.library.playedMarksFor
 import com.skullpluggery.casaamp.core.library.podcastPage
 import com.skullpluggery.casaamp.core.library.trackPage
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -62,10 +67,13 @@ class MediaActions(
     /* Null where no tag can be written. */
     val writeTag: ((MediaItem) -> Unit)? = null,
     val checkEmpty: suspend (MediaItem) -> Unit = {},
+    val mark: (MediaItem, PlayedMark) -> Unit = { _, _ -> },
 )
 
 /* For the menu of any card on the screen; null where cards have none. */
 val LocalCardActions = compositionLocalOf<MediaActions?> { null }
+
+val LocalListened = compositionLocalOf { KnownListened() }
 
 val LocalEmptyItems = compositionLocalOf { EmptyItems() }
 
@@ -92,6 +100,23 @@ private fun addToPlaylistAction(track: MediaItem, playlists: PlaylistChoice) = R
         }
     },
 )
+
+private fun markAction(mark: PlayedMark, onClick: () -> Unit) = when (mark) {
+    PlayedMark.PLAYED -> RowAction(Icons.Rounded.CheckCircleOutline, R.string.action_mark_played, onClick)
+    PlayedMark.UNPLAYED -> RowAction(Icons.Rounded.RadioButtonUnchecked, R.string.action_mark_unplayed, onClick)
+}
+
+/* What is known of an item besides its likes, for what its menu offers to change. */
+internal data class ItemStanding(val marks: List<PlayedMark> = emptyList())
+
+@Composable
+internal fun standingOf(item: MediaItem) = ItemStanding(
+    marks = playedMarksFor(item, LocalListened.current.of(item), isOn = isPlayingItem(item)),
+)
+
+/* What an item's menu offers to change about it, in a row or card and on its own page alike. */
+internal fun standingActions(item: MediaItem, standing: ItemStanding, actions: MediaActions): List<RowAction> =
+    standing.marks.map { mark -> markAction(mark) { actions.mark(item, mark) } }
 
 private fun writeTagAction(item: MediaItem, write: (MediaItem) -> Unit): RowAction? =
     encodePlayTag(PlayTag(item = item.uri))?.let { RowAction(Icons.Rounded.Nfc, R.string.action_write_tag, onClick = { write(item) }) }
@@ -141,6 +166,7 @@ internal fun actionsFor(
     offer: Offer,
     actions: MediaActions,
     offersDislike: Boolean = false,
+    standing: ItemStanding = ItemStanding(),
 ): List<RowAction> {
     val isTrack = item.mediaType == MediaType.TRACK
     val playable = offer.plays
@@ -151,7 +177,7 @@ internal fun actionsFor(
         likeAction(likes.isLiked(item)) { actions.toggleLike(item) }.takeIf { item.canBeLiked },
         dislikeAction(likes.isDisliked(item)) { actions.toggleDislike(item) }.takeIf { offersDislike && item.canBeLiked && likes.canDislike },
         addToPlaylistAction(item, actions.playlists).takeIf { isTrack && item.canBeLiked },
-    ) + plays.takeIf { offer.late }.orEmpty() + listOfNotNull(actions.writeTag?.takeIf { playable }?.let { writeTagAction(item, it) })
+    ) + standingActions(item, standing, actions) + plays.takeIf { offer.late }.orEmpty() + listOfNotNull(actions.writeTag?.takeIf { playable }?.let { writeTagAction(item, it) })
 }
 
 private val menuIconSize = 18.dp
@@ -160,7 +186,7 @@ private val menuIconSize = 18.dp
 @Composable
 internal fun ColumnScope.ItemMenu(item: MediaItem, actions: MediaActions, offersDislike: Boolean = false, close: () -> Unit) {
     RefreshLike(item, actions.refreshLike)
-    ActionMenu(actionsFor(item, LocalLikes.current, checkedOffer(item, actions), actions, offersDislike = offersDislike), close)
+    ActionMenu(actionsFor(item, LocalLikes.current, checkedOffer(item, actions), actions, offersDislike = offersDislike, standing = standingOf(item)), close)
 }
 
 @Composable

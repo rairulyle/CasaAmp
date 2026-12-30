@@ -32,7 +32,6 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.Listened
-import com.skullpluggery.casaamp.core.library.listened
 import com.skullpluggery.casaamp.core.model.Chapter
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.formatTime
@@ -44,6 +43,7 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.LocalListened
 import com.skullpluggery.casaamp.ui.common.PlayingMark
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.listenedLine
@@ -68,9 +68,10 @@ class Playing(val now: NowPlaying? = null, val position: () -> Double = { 0.0 })
 /* A state, so that a position that moves on recomposes only what shows it. */
 @Composable
 internal fun listenedOf(item: MediaItem, playing: Playing): State<Listened?> {
-    if (!playing.now.isOn(item)) return remember(item) { mutableStateOf(item.listened) }
+    val known = LocalListened.current
+    if (!playing.now.isOn(item)) return remember(item, known) { mutableStateOf(known.of(item)) }
     val position = rememberPosition(playing.position)
-    return remember(item, playing, position) { derivedStateOf { playing.now.listenedTo(item) { position.value } } }
+    return remember(item, known, playing, position) { derivedStateOf { playing.now.listenedTo(item, known) { position.value } } }
 }
 
 @Composable

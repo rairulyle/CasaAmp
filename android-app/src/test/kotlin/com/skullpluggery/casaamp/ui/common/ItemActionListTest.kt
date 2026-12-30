@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.Contents
 import com.skullpluggery.casaamp.core.library.KnownLikes
 import com.skullpluggery.casaamp.core.library.Offer
+import com.skullpluggery.casaamp.core.library.PlayedMark
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import kotlin.test.Test
@@ -87,6 +88,16 @@ class ItemActionListTest {
         val shown = labels(podcast, KnownLikes(canDislike = true), offersDislike = true, offer = before)
         val after = labels(podcast, KnownLikes(canDislike = true), offersDislike = true, offer = before.then(Contents.SOME))
         assertEquals(shown + R.string.action_play_next + R.string.action_add_to_queue, after)
+    }
+
+    @Test fun anEpisodeIsMarkedInItsMenuAndOnItsPageAlike() {
+        val episode = item(MediaType.PODCAST_EPISODE)
+        val marks = mutableListOf<PlayedMark>()
+        val marking = MediaActions({}, {}, {}, {}, {}, {}, {}, {}, actions.playlists, mark = { _, mark -> marks += mark })
+        val offered = actionsFor(episode, KnownLikes(), Offer(Contents.SOME), marking, standing = ItemStanding(marks = PlayedMark.entries))
+        assertEquals(listOf(R.string.action_mark_played, R.string.action_mark_unplayed), offered.map { it.label }.takeLast(2))
+        offered.takeLast(2).forEach { it.onClick() }
+        assertEquals(PlayedMark.entries, marks.toList())
     }
 
     @Test fun aStationCanOnlyBeLiked() = assertEquals(listOf(R.string.action_like), labels(item(MediaType.RADIO)))

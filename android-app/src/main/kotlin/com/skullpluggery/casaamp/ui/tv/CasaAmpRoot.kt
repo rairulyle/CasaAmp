@@ -102,6 +102,7 @@ import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
 import com.skullpluggery.casaamp.ui.common.LocalInputUsed
 import com.skullpluggery.casaamp.ui.common.LocalItemQualities
 import com.skullpluggery.casaamp.ui.common.LocalLikes
+import com.skullpluggery.casaamp.ui.common.LocalListened
 import com.skullpluggery.casaamp.ui.common.LocalMessageShown
 import com.skullpluggery.casaamp.ui.common.LocalPlayingItem
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
@@ -501,6 +502,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val accountId = remember { session.accountId }
     val likes by playback.knownLikes.collectAsStateWithLifecycle()
     val emptyItems by playback.emptyItems.collectAsStateWithLifecycle()
+    val listened by playback.knownListened.collectAsStateWithLifecycle()
     val notice by session.connectionNotice.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         LocalFrame provides frame,
@@ -511,6 +513,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalTrackStarts provides (nowPlaying?.run { isPlaying && showsStarting } == true),
         LocalLikes provides likes,
         LocalEmptyItems provides emptyItems,
+        LocalListened provides listened,
         LocalMessageShown provides playback.messageShown,
         LocalInputUsed provides idle::keyPressed,
     ) {
@@ -820,6 +823,7 @@ private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Desti
         page = page,
         writeTag = openTag?.let { open -> { open(TagSubject(it.name, item = it.uri)) } },
         checkEmpty = playback::checkEmpty,
+        mark = playback::mark,
     )
 }
 

@@ -27,6 +27,7 @@ import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Likes
+import com.skullpluggery.casaamp.core.library.ListenedLog
 import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.party.PartyRepository
@@ -185,6 +186,7 @@ val appModule = module {
     single { SpeakerSettings(get(), get<PathFixes>().scopes, get(), get()) }
     single { LibraryRepository(get()) }
     single { Likes(get(), get(), get()) }
+    single { ListenedLog(get(), get(), get()) }
     single { PlayingLikes(get(), get(), get<SelectedSpeaker>().nowPlaying, get()) }
     single { SearchRequests() }
     single { StatisticsRepository(get(), get(), timeZone = ::zoneName) }

@@ -387,7 +387,7 @@ Use the debug or perf build.
 
 Needs Music Assistant 2.11 or newer and a few finished tracks: the server counts a track once about 90% of it has played, and only since its upgrade to 2.11.
 
-1. Look at the top bar with something queued, then with no speaker chosen. Expected: one bar with Home, Search, Library and Stats, each an icon over its name that you can read from your seat, and a fill behind the current one that slides to the next when you choose it; nothing overlaps and "No speaker" is not cut.
+1. Look at the top bar with something queued, then with no speaker chosen. Expected: one bar with Home, Search, Library and Stats, each an icon alone that you can tell apart from your seat, and a light pill behind the current one that slides to the next when you choose it; the compact player and the destinations are one dark bar in the colors of the music, without a line or another color between them; nothing overlaps and "No speaker" is not cut.
 2. Press OK on Stats, then Down. Expected: focus on the selected period ("Last 30 days" the first time). Under it: plays, busiest day and "Counting since", the bars with a date at each end, and the start of "Top tracks". The colors are the playing track's and there is no large artwork.
 3. Move along the periods. Expected: nothing changes until OK; then the page loads that period with focus still on it. "Last 12 months" and "All time" show months and no busiest day.
 4. Press Down through "Top tracks", "Top artists by listening time" and "Top albums". Expected: each shelf shows whole, and with the last one "Your library" shows under it. Artist names appear on the tracks within a moment. Press Up back to the periods: the numbers and the bars are in view again.
@@ -463,7 +463,7 @@ None of this has been seen on a screen yet: it was built with tests and previews
 
 ## 38. Home's hero and the compact player
 
-1. Open the app with something paused on the chosen speaker. Expected: Home, with the track's artwork behind the top of the screen, focus on the button under its title, dots beside it, and a bar at the top with the four destinations alone. The first shelf stands whole under the hero.
+1. Open the app with something paused on the chosen speaker. Expected: Home, with the track's artwork behind the top of the screen, focus on the button under its title, dots at the other end of its line, and a bar at the top with the four destinations alone. The first shelf stands whole under the hero.
 2. Press OK. Expected: the button answers at once, and the music plays.
 3. Press Right five times, slowly, then hold Left. Expected: one page after the other, each an item of a shelf under that shelf's name; the artwork moves less than the words, and nothing stutters. On every page but the first the bar opens for the compact player, smoothly, and closes again on the first. The colors follow within a second.
 4. On an album's page of the hero press Up, then OK. Expected: a ring around the words, then the album's page. Back: focus is on the hero's button, on the same page of the hero. On the first page the same opens now playing.

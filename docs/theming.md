@@ -87,7 +87,7 @@ Its colors are `oledBlackColors` in the theme module; screens draw with the same
 
 - `background`, `surface` and the whole backdrop are exactly `#000000`, so the hero and the cover fade to black. Panels and menus are told from what is behind them by their `outline` edge.
 - `focus` and `text` are exactly white; the other text roles, `outline` and `track` are Material's neutral grays.
-- `fill` is `#1A1A1A`, and the focused fill and the top bar's current destination step up from it in gray instead of in the accent's hue. The top bar's other items are `fill` at 85%, as a black backing would vanish on black.
+- `fill` is `#1A1A1A`, and the focused fill and the top bar's current destination step up from it in gray instead of in the accent's hue. The bars are black.
 - `accent` alone comes from the artwork: what is playing, what is on or chosen, and the bars of the plays chart. The quality badges keep their own colors.
 - The turntable is an object, not a background: its plinth is mixed from `surface` as in Dynamic, so it is black to `#1C1C1C`.
 
@@ -98,7 +98,7 @@ Its colors are `oledBlackColors` in the theme module; screens draw with the same
 These are the same for every theme:
 
 - **Panels** (queue, speakers, audio path) are a solid `surface` fill with a hairline `outline` edge.
-- **Buttons, chips, the text field, skeleton placeholders** and the top bar's current destination are filled with `fill` and `fillFocused` (see "Colors the app derives").
+- **Buttons, chips, the text field, skeleton placeholders** are filled with `fill` and `fillFocused` (see "Colors the app derives").
 - **The backdrop** (black in OLED black) is a vertical gradient from a dark tone in the accent's hue at the top (tone 16, chroma at most 24; tone 11 when the palette has no hue, so a black cover does not look like a hole in a gray screen) to `background` at the bottom, so the music's color reaches the whole screen. It never moves. It fades to the new gradient over 600 ms when the palette changes, or switches at once with "reduce effects".
 
 ### Shapes
@@ -138,13 +138,14 @@ A theme does not set these. The theme module derives them from the roles, so eve
 
 | Color | How it is made |
 |---|---|
-| `fill`: resting fill of buttons, chips, the text field, placeholders, the top bar's current destination, the current queue row | `surfaceFocused` |
+| `fill`: resting fill of buttons, chips, the text field, placeholders, the current queue row | `surfaceFocused` |
 | `fillFocused`: the same when focused | the accent's hue, its chroma capped at 24, seven tones lighter than `surfaceFocused` |
-| `overArt`, `overArtCurrent`, `overArtFocused`: the backing of the bars, which can sit over the hero, the mark of the current destination and the compact player's fill, and an item with focus | the shade (`scrim` made opaque) at 70%; `surfaceFocused` mixed 14% toward `accent`, opaque; `fillFocused` |
+| `barSurface`, `barMark`: what the bars and the round buttons beside them stand on, and the mark behind the current destination | the hue of `accent` at tone 18 and chroma 14 at most, 86% opaque, or black with pure black; `text` at 10% |
+| `overArt`, `overArtCurrent`, `overArtFocused`: the backing of what lies over artwork, of a pill or a menu there, and of an item with focus | the shade (`scrim` made opaque) at 70%; `surfaceFocused` mixed 14% toward `accent`, opaque; `fillFocused` |
 
 `BarOverHeroTest` checks, for a range of artwork palettes, that `text` (and `textSecondary` on a resting item) keeps 4.5:1 on these backings over the brightest hero, and that the current item stands apart from the others.
 
-The compact player is the one part that does not take the screen's palette: `ArtworkColors` gives it that of the music, whatever page is in front, with `overArtCurrent` as its fill.
+The bars are the one part that does not take the screen's palette: `BarColors` gives them that of the music, whatever page is in front, and the app's own without music.
 
 The lyrics are the same in every look and on every device: a card at the bottom of now playing shows the current line, three dots during a break, or "Unsynced lyrics" for lyrics without times, and there is no card without lyrics. It opens them over the whole screen, in `text`: the current line opaque, the next one at 55% where that keeps 4.5:1 over the lightest point of what lies behind and more where it does not, the lines around them at 38% (after) and 24% (before), blurred with their distance except on a TV, and all of them sharp at the opacity of the next line while someone scrolls. With "reduce effects" nothing blurs or moves on the way. In a window wider than it is tall the cover and the controls stand beside the lines.
 

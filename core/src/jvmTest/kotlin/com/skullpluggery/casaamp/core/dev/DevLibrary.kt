@@ -245,6 +245,7 @@ private const val ALBUM_AT_TWO_SOURCES_ON_SPOTIFY = "sp-album-$ALBUM_AT_TWO_SOUR
 private const val ALBUM_WITH_FORMATS_ON_TRACKS = "59"
 private const val ALBUM_WITHOUT_FORMATS = "60"
 private const val ARTIST_WITHOUT_ART = "18"
+private const val STATION_WITHOUT_ART = "5"
 private val trackCovers = mapOf("5" to Cover.WHITE, "6" to Cover.BLACK, "7" to Cover.RINGS, "8" to Cover.GRID, SHOWCASE_TRACK_ID to Cover.HARBOUR)
 private const val TWO_DISC_ALBUM = "33"
 internal const val ENDLESS_MIX = "radio_playlist://playlist/"
@@ -381,7 +382,7 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true) {
 
     internal val radios: List<Radio> = radioNames.mapIndexed { i, name ->
         val id = "${i + 1}"
-        Radio(id, name, Art("radios/$id.png"), radioSongs.getOrNull(i))
+        Radio(id, name, if (id == STATION_WITHOUT_ART) null else Art("radios/$id.png"), radioSongs.getOrNull(i))
     }
 
     internal val audiobooks: List<Audiobook> = devAudiobooks()

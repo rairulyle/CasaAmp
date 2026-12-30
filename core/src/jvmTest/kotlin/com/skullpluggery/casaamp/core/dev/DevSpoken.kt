@@ -2,6 +2,9 @@ package com.skullpluggery.casaamp.core.dev
 
 private val spokenFormat = Format("mp3", 44_100, 16, bitRate = 64)
 
+private const val BOOK_WITHOUT_ART = "4"
+private const val PODCAST_WITHOUT_ART = "2"
+
 internal class DevChapter(val name: String, val start: Double)
 
 /* The real server resumes half a second early, in whole seconds, and counts an item as played when less than a minute of
@@ -61,10 +64,10 @@ internal class Audiobook(
     description: String? = null,
     fullyPlayed: Boolean? = null,
     playedSeconds: Int? = null,
-) : Spoken(itemId, name, "audiobook", Art("audiobooks/$itemId.png"), LIBRARY, duration, chapters, description, fullyPlayed, playedSeconds)
+) : Spoken(itemId, name, "audiobook", if (itemId == BOOK_WITHOUT_ART) null else Art("audiobooks/$itemId.png"), LIBRARY, duration, chapters, description, fullyPlayed, playedSeconds)
 
 internal class Podcast(itemId: String, name: String, val publisher: String, val description: String, episodes: List<EpisodeSpec>) :
-    LibraryItem(itemId, name, "podcast", Art("podcasts/$itemId.png")) {
+    LibraryItem(itemId, name, "podcast", if (itemId == PODCAST_WITHOUT_ART) null else Art("podcasts/$itemId.png")) {
     /* Oldest first. */
     val episodes: List<Episode> = episodes.mapIndexed { i, spec -> Episode("$itemId-${i + 1}", this, i + 1, spec) }
 }

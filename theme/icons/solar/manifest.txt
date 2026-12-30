@@ -14,6 +14,7 @@ Play | solar | Bold/Video, Audio, Sound/Play | 76%
 Pause | solar | Bold/Video, Audio, Sound/Pause | 72%
 Previous | solar | Bold/Video, Audio, Sound/Rewind Back | 85%
 Next | solar | Bold/Video, Audio, Sound/Rewind Forward | 85%
+Stop | solar | Linear/Video, Audio, Sound/Stop Circle
 Starting | solar | Bold/Time/Hourglass | 85%
 SkipBack | extension | video/Linear/rewind-30-seconds-back
 SkipForward | extension | video/Linear/rewind-30-seconds-forward

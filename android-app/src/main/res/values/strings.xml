@@ -243,7 +243,7 @@
     <string name="playback_not_allowed">This account can\'t control this speaker.</string>
     <string name="playback_starting">Starting…</string>
     <string name="playback_no_reply">No answer from Music Assistant yet. It may still go through.</string>
-    <string name="playback_not_connected">Not connected. Reconnecting…</string>
+    <string name="playback_not_connected">Not connected. Try again in a moment.</string>
     <plurals name="queue_count">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
@@ -516,6 +516,7 @@
     <string name="diagnostics_schema">Schema</string>
     <string name="diagnostics_encrypted">Encrypted</string>
     <string name="diagnostics_connected">Connected</string>
+    <string name="diagnostics_not_connected">Not connected</string>
     <string name="diagnostics_signed_out">Signed out</string>
     <string name="diagnostics_round_trip">Round trip</string>
     <string name="diagnostics_round_trip_value">%1$d ms (min %2$d, median %3$d, max %4$d)</string>

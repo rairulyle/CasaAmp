@@ -64,7 +64,7 @@ internal fun diagnosticsOf(app: AppBuild, device: DeviceFacts, facts: Facts, s: 
 
 private fun connectionText(session: SessionState): Int = when (session) {
     is SessionState.Ready -> R.string.diagnostics_connected
-    is SessionState.Connecting -> R.string.speakers_connecting
+    is SessionState.Connecting -> R.string.diagnostics_not_connected
     is SessionState.SignedOut -> R.string.diagnostics_signed_out
 }
 

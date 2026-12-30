@@ -63,6 +63,7 @@ private const val TRANSPORT_WIDTH = 0.21f
 /* Over and under a name, which is a link, and between the title and the names. */
 val LinkRoom = CasaSpace.focusRingWidth * 2
 val TitleGap = CasaSpace.small / 2
+private val playInViewBelow = 720.dp
 private val namesApartBelow = 480.dp
 private val qualityLineLeast = 36.dp
 
@@ -182,7 +183,12 @@ data class WindowLayout(
 
     val connectBeside = width >= connectBesideFrom
 
-    val itemArtSize = if (compact || short) 160.dp else 256.dp
+    /* A short phone's page has its play button in view without scrolling. */
+    val itemArtSize = when {
+        compact && height < playInViewBelow -> 112.dp
+        compact || short -> 160.dp
+        else -> 256.dp
+    }
 
     /* What a shelf is sorted by stands under the shelf's title where one row does not hold both and a chip for the source. */
     val shelfActionsBelow = compact && width - edges.start - edges.end < emsOf(CasaType.rowTitle, SHELF_TITLE_EMS) + emsOf(CasaType.body, SORT_EMS) + aroundShelfActions

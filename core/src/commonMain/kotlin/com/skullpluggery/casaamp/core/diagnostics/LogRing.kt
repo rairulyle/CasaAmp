@@ -19,4 +19,7 @@ class LogRing(private val capacity: Int = CAPACITY, private val now: () -> Long)
         val safe = redacted(message)
         _lines.update { kept -> (kept + LogLine((kept.lastOrNull()?.id ?: 0) + 1, time, tag, safe)).takeLast(capacity) }
     }
+
+    /** The lines as text, each with how long before `now` it was logged. */
+    fun linesBefore(now: Long): List<String> = lines.value.map { "${before(it.timeMillis, now)} ${it.tag}: ${it.message}" }
 }

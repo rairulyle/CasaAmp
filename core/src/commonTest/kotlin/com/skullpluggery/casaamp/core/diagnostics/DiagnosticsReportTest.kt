@@ -114,7 +114,7 @@ class DiagnosticsReportTest {
             queues = mapOf("ma-den" to queue),
             playing = PlayingPath(PlayingStream(details, "ma-den", "ma-den", "ma-den"), null, checkNotNull(audioPathOf(details, "ma-den", "ma-den", null, providers, den))),
             lastStart = MusicStart("player_queues/play_media", NOW - 90_000, CallOutcome.Answered, 812.milliseconds, 2_310.milliseconds),
-            own = OwnSpeakerFacts(true, "Ready", "FLAC 24 bit", "Starved, 3 min ago", "Garden Party", matchOutput = true, output, LocalStage(null, output, 80, muted = false)),
+            own = OwnSpeakerFacts(true, "Ready", "FLAC 24 bit", "Starved", NOW - 180_000, "Garden Party", matchOutput = true, output, LocalStage(null, output, 80, muted = false)),
             providers = providers,
             aliases = aliases,
             crash = CrashRecord(NOW - 2 * DAY, "0.1.0", listOf("java.lang.IllegalStateException", "  at com.skullpluggery.casaamp.core.X.y:12"), listOf("-0:01.0 Playing: Zoë's Den plays $TITLE")),

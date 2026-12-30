@@ -42,7 +42,7 @@ data class BuildFacts(val build: AppBuild, val installedBy: String, val features
 /** What the device tells of itself, in words of the app's own: `more` holds what only one platform knows. */
 data class DeviceFacts(val model: String, val system: String, val form: String, val localNetwork: LocalNetworkAccess, val more: List<ReportRow> = emptyList())
 
-data class OwnSpeakerFacts(val used: Boolean, val status: String, val asksFor: String?, val lastStop: String?, val name: String, val matchOutput: Boolean, val output: OutputFormat?, val stage: LocalStage?)
+data class OwnSpeakerFacts(val used: Boolean, val status: String, val asksFor: String?, val lastStop: String?, val lastStopAt: Long?, val name: String, val matchOutput: Boolean, val output: OutputFormat?, val stage: LocalStage?)
 
 /** The crash that ended the app before, kept on the device until it is reported. */
 @Serializable
@@ -337,7 +337,7 @@ class DiagnosticsReport(
             ReportRow("Output", own.output?.run { "${device?.route?.name ?: "route not known"}, $sampleRate Hz, ${bitDepth?.let { "$it bit" } ?: "depth not reported"}" } ?: "not detected"),
             ReportRow("Match output", yesOrNo(own.matchOutput)),
             ReportRow("Volume in the app", own.stage?.run { "$volumeLevel${if (muted) ", muted" else ""}" } ?: "not known"),
-            ReportRow("Last stop", own.lastStop ?: "none since the app started"),
+            ReportRow("Last stop", own.lastStop?.let { "$it, ${ago(own.lastStopAt)}" } ?: "none since the app started"),
         ),
     )
 

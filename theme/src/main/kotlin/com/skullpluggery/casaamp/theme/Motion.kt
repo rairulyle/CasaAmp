@@ -92,6 +92,9 @@ object CasaMotion {
     val coverGrows: FiniteAnimationSpec<Rect> = spring(dampingRatio = 0.88f, stiffness = 150f, visibilityThreshold = Rect.VisibilityThreshold)
     val coverReturns: FiniteAnimationSpec<Rect> = tween(600, easing = CubicBezierEasing(0.26f, 0.04f, 0f, 1f))
 
+    /* A side panel under a finger goes on to its side or back to its place like this, as fast as the finger was. */
+    val panelSettles: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 1500f)
+
     /* A small menu grows out of its control from this part of its size and goes back there faster, never past its place. Its rows
        come one after the other, each this part of the way behind the one before; how far they rise, and by when the page no longer
        shows through, is CasaAmp's own. */

@@ -79,6 +79,7 @@ import com.skullpluggery.casaamp.ui.common.ActionMenu
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
+import com.skullpluggery.casaamp.ui.common.BesideOrUnder
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FittedQualityMark
@@ -722,14 +723,12 @@ private fun ArtAndDetails(modifier: Modifier, content: @Composable (detailsModif
 
 @Composable
 private fun SectionTitle(text: String, action: (@Composable () -> Unit)? = null) {
-    Row(
+    BesideOrUnder(
+        gap = CasaSpace.large,
+        title = { Text(text = text, style = CasaType.rowTitle, color = CasaTheme.colors.text) },
+        action = { action?.invoke() },
         modifier = inFrame.padding(start = CasaSpace.control, end = CasaSpace.control, top = CasaSpace.medium),
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.large),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text = text, style = CasaType.rowTitle, color = CasaTheme.colors.text)
-        action?.invoke()
-    }
+    )
 }
 
 @Composable

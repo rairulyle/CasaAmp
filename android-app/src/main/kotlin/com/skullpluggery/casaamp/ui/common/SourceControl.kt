@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
 import com.skullpluggery.casaamp.R
@@ -29,9 +30,14 @@ private fun labelOf(source: SourceOption?): String = when (source) {
     else -> source.provider?.name ?: stringResource(R.string.source_library)
 }
 
-/* Where a list's items come from: a chip naming the current source, which drops the choices under it. */
+private val roundChipSize = 40.dp
+private val roundChipIconSize = 20.dp
+
+/* Where a list's items come from: a chip naming the current source, which drops the choices under it. In a narrow window it
+   has no room for the name and is the icon alone. */
 @Composable
 fun SourceControl(source: SourceChoice, onChoose: (key: String?) -> Unit, modifier: Modifier = Modifier) {
+    if (LocalWindowLayout.current.compact) return SourceButton(source, onChoose, size = roundChipSize, iconSize = roundChipIconSize)
     val current = labelOf(source.current)
     MenuChip(text = current, description = stringResource(R.string.source_from, current), modifier = modifier) { close ->
         SourceMenu(source) {

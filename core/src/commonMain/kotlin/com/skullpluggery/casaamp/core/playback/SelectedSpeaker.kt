@@ -547,6 +547,18 @@ class SelectedSpeaker(
     suspend fun setMuted(target: VolumeTarget, muted: Boolean) =
         if (target.grouped) players.setGroupMuted(target.playerId, muted) else players.setMuted(target.playerId, muted)
 
+    /** By a slider or a remote's arrows on what the volume keys change, by their rules: louder unmutes first. */
+    suspend fun moveVolume(target: VolumeTarget, by: Int) = when {
+        by == 0 -> Unit
+        by > 0 && target.muted && target.canMute -> setMuted(target, false)
+        target.grouped -> repeat(stepsFor(target.level, by)) { stepVolume(target, up = by > 0) }
+        else -> changeVolume(target.playerId, by)
+    }
+
+    suspend fun toggleMuted(target: VolumeTarget) {
+        if (target.canMute) setMuted(target, !target.muted)
+    }
+
     suspend fun toggleMuted(playerId: String) {
         if (selected.value == null) return
         val player = player(playerId) ?: return

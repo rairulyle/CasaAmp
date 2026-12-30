@@ -103,4 +103,14 @@ class SpeakerVolumeTest {
         assertEquals(mapOf("living" to 0, "kitchen" to 0), levelsAfterStep(members.map { it.copy(volumeLevel = 0) }, up = false))
         assertEquals(mapOf("living" to 100, "kitchen" to 20), levelsAfterStep(listOf(members[0].copy(volumeLevel = 100), members[1]), up = true))
     }
+
+    @Test fun aGroupMovesByAsManyOfTheServersStepsAsComeClosest() {
+        assertEquals(1, stepsFor(level = 40, by = 5), "3, and a second would pass")
+        assertEquals(2, stepsFor(level = 40, by = 6))
+        assertEquals(2, stepsFor(level = 20, by = 5))
+        assertEquals(5, stepsFor(level = 5, by = -5))
+        assertEquals(1, stepsFor(level = 40, by = 1), "never none")
+        assertEquals(9, stepsFor(level = 10, by = -100), "to nothing and no further")
+        assertEquals(1, stepsFor(level = 100, by = 5))
+    }
 }

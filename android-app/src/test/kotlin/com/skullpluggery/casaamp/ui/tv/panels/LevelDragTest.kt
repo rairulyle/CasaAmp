@@ -13,6 +13,14 @@ class LevelDragTest {
         return from + changes.sum() + (drag.end() ?: 0)
     }
 
+    @Test fun aTapGoesToItsPlaceAndIsNeverMuchLouder() {
+        assertEquals(-30, levelTap(from = 50, place = 0.2f))
+        assertEquals(10, levelTap(from = 50, place = 0.6f))
+        assertEquals(MOST_PER_DRAG, levelTap(from = 10, place = 1f))
+        assertEquals(-50, levelTap(from = 50, place = -0.1f))
+        assertEquals(null, levelTap(from = 50, place = 0.5f))
+    }
+
     @Test fun aSwipeAcrossTheWholeBarDoesNotMakeASpeakerLoud() {
         listOf(60L, 100L, 200L, 300L).forEach { millis ->
             assertTrue(levelAfter(from = 15, part = 1f, millis) <= 30, "$millis ms")

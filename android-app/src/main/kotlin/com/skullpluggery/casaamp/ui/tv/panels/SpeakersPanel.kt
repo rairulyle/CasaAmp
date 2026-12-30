@@ -49,6 +49,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onPlaced
@@ -801,9 +802,9 @@ private fun VolumeControls(
     }
 }
 
-/* A finger drags the level up or down from where it is, wherever on the bar it starts: putting it down far along the bar
-   changes nothing. How much a drag can raise it is `LevelDrag`'s to say. A quick swipe to the right is not for the bar:
-   it closes the panel. */
+/* A finger drags the level up or down from where it is, wherever on the bar it starts, and a tap sends it toward where that
+   was. How much either can raise it is said beside `LevelDrag`. A quick swipe to the right is not for the bar: it closes the
+   panel. */
 @Composable
 internal fun Modifier.dragsLevel(level: Int?, wholeRange: Dp = Dp.Unspecified, onChange: ((by: Int) -> Unit)?): Modifier {
     if (level == null || onChange == null || LocalWindowLayout.current.television) return this
@@ -816,7 +817,13 @@ internal fun Modifier.dragsLevel(level: Int?, wholeRange: Dp = Dp.Unspecified, o
             val start = awaitHorizontalTouchSlopOrCancellation(down.id) { moved, _ ->
                 val speed = (moved.position.x - down.position.x) / (moved.uptimeMillis - down.uptimeMillis).coerceAtLeast(1)
                 if (speed < swipe) moved.consume()
-            } ?: return@awaitEachGesture
+            }
+            if (start == null) {
+                val up = currentEvent.changes.firstOrNull { it.id == down.id }
+                val tapped = up != null && up.changedToUp() && (up.position - down.position).getDistance() <= viewConfiguration.touchSlop
+                if (tapped) levelTap(latest, down.position.x / size.width)?.let(change)
+                return@awaitEachGesture
+            }
             val drag = LevelDrag(latest)
             val length = if (wholeRange == Dp.Unspecified) size.width.toFloat() else wholeRange.toPx()
             horizontalDrag(start.id) { moved ->

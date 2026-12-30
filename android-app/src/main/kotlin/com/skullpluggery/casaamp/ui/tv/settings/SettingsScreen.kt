@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +78,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
@@ -103,6 +105,9 @@ import com.skullpluggery.casaamp.ui.tv.connect.certificateMessage
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.barEntry
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import com.skullpluggery.casaamp.ui.tv.nav.PageWay
+import com.skullpluggery.casaamp.ui.tv.nav.pageChange
+import com.skullpluggery.casaamp.ui.tv.nav.transform
 
 private val categoryHeight = 56.dp
 private val headingGap = 4.dp
@@ -227,6 +232,36 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
         place.rowsShown = false
         categoriesFocus.tryRequestFocus()
     }
+    val motion = LocalEffects.current.motion
+    val categories: @Composable (Modifier) -> Unit = { modifier ->
+        Categories(
+            selected = place.category.takeIf { layout.settingsPanes },
+            values = values,
+            onSelect = { place.category = it },
+            onOpen = {
+                place.category = it
+                place.rowsShown = true
+                rowsFocus.tryRequestFocus()
+            },
+            modifier = modifier
+                .onFocusChanged { if (it.hasFocus) place.leftFromRows = false }
+                .leftOnlyUpOrAcross(focusBar)
+                .focusRequester(categoriesFocus),
+        )
+    }
+    val rows: @Composable (SettingsCategory, Modifier) -> Unit = { category, modifier ->
+        Box(
+            modifier = modifier
+                .padding(bottom = bottom)
+                .onFocusChanged {
+                    rowsFocused = it.hasFocus
+                    if (it.hasFocus) place.leftFromRows = true
+                }
+                .leftOnlyUpOrAcross(focusBar),
+        ) {
+            rowStates.SaveableStateProvider(category.name) { CategoryRows(category, values, actions, place, focus = rowsFocus) }
+        }
+    }
     Column(modifier = Modifier.fillMaxSize().padding(start = if (layout.settingsPanes) CasaSpace.control else 0.dp)) {
         if (!layout.sectionsBelow) Text(
             text = stringResource(R.string.settings_title),
@@ -241,32 +276,17 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
                 .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(layout.settingsPanesGap),
         ) {
-            if (layout.settingsPanes || !place.rowsShown) Categories(
-                selected = place.category.takeIf { layout.settingsPanes },
-                values = values,
-                onSelect = { place.category = it },
-                onOpen = {
-                    place.category = it
-                    place.rowsShown = true
-                    rowsFocus.tryRequestFocus()
-                },
-                modifier = Modifier
-                    .then(if (layout.settingsPanes) Modifier.width(layout.settingsCategoriesWidth) else Modifier.fillMaxWidth())
-                    .onFocusChanged { if (it.hasFocus) place.leftFromRows = false }
-                    .leftOnlyUpOrAcross(focusBar)
-                    .focusRequester(categoriesFocus),
-            )
-            if (layout.settingsPanes || place.rowsShown) Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(bottom = bottom)
-                    .onFocusChanged {
-                        rowsFocused = it.hasFocus
-                        if (it.hasFocus) place.leftFromRows = true
-                    }
-                    .leftOnlyUpOrAcross(focusBar),
-            ) {
-                rowStates.SaveableStateProvider(place.category.name) { CategoryRows(place.category, values, actions, place, focus = rowsFocus) }
+            if (layout.settingsPanes) {
+                categories(Modifier.width(layout.settingsCategoriesWidth))
+                rows(place.category, Modifier.weight(1f))
+            } else {
+                AnimatedContent(
+                    targetState = place.category.takeIf { place.rowsShown },
+                    transitionSpec = { pageChange(motion, byFinger = false).transform(if (targetState == null) PageWay.Back else PageWay.Forward) using null },
+                    label = "settingsPages",
+                ) { category ->
+                    if (category == null) categories(Modifier.fillMaxWidth()) else rows(category, Modifier.fillMaxSize())
+                }
             }
         }
     }

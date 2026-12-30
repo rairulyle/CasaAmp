@@ -40,6 +40,7 @@ class QualityFitTest {
         assertEquals(listOf(MarkForm(FormatLevel.FULL)) + worded, markForms(hiRes, FormatLevel.FULL))
         assertEquals(worded, markForms(hiRes, FormatLevel.SHORT))
         assertEquals(listOf(MarkForm(FormatLevel.FULL), short), markForms(lossy, FormatLevel.FULL), "without a tier there is no badge to shorten")
+        listOf(hiRes, lossy).forEach { assertEquals(listOf(MarkForm(FormatLevel.NONE, badgeWord = false)), markForms(it, FormatLevel.NONE), "the names keep their room") }
     }
 
     @Test fun theFullestFormBesideTheTextIsChosenElseTheShortest() {

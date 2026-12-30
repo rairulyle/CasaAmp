@@ -73,8 +73,9 @@ fun qualityFormText(line: QualityLine, form: FormatLevel, s: Strings): String = 
 data class MarkForm(val format: FormatLevel, val badgeWord: Boolean = true)
 
 /* The mark's forms where it stands alone, fullest first: the codec goes, then the badge's word, and only then the rate and
-   the depth, for which the word comes back where it fits. */
+   the depth, for which the word comes back where it fits. Without its format, after words, it is as small as it can be. */
 fun markForms(line: QualityLine, from: FormatLevel): List<MarkForm> {
+    if (from == FormatLevel.NONE) return listOf(MarkForm(FormatLevel.NONE, badgeWord = false))
     val worded = qualityForms(line, from).map { MarkForm(it) }
     if (line.tier == null) return worded
     return worded.dropLast(1) + MarkForm(FormatLevel.SHORT, badgeWord = false) + worded.last() + MarkForm(FormatLevel.NONE, badgeWord = false)

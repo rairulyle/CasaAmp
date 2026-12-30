@@ -138,9 +138,9 @@ internal val controlsHeight = CasaSpace.small / 2 + TouchTarget + CasaSpace.medi
    artwork stays bright beside what the text takes of it. */
 private val WindowLayout.heroTextWidth: Float? get() = WIDE_TEXT_WIDTH.takeUnless { compact }
 
-/* The strip under the bar at the top in which what scrolls there fades, line by line: words that were gone sooner would leave
+/* The strip under a title that stands on nothing, in which what scrolls there fades, line by line: words that were gone sooner would leave
    an empty place over the shelves wherever a finger lets the list rest. */
-private val fadeUnderBar = 32.dp
+private val fadeUnderTitle = 32.dp
 
 private const val FADE_MILLIS = 300
 
@@ -269,7 +269,7 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: H
             .fillMaxWidth()
             .onSizeChanged { place.height = it.height }
             .heightIn(min = height)
-            .fadingUnderBar(place)
+            .then(if (LocalWindowLayout.current.sectionsBelow) Modifier.fadingUnderTitle(place) else Modifier)
             .onKeyEvent { event ->
                 val pager = place.pager
                 val to = heroPageTo(pager.targetPage, pages.size, event.key) ?: return@onKeyEvent false
@@ -315,11 +315,11 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: H
 }
 
 /* Only the words fade, not the artwork behind them. */
-private fun Modifier.fadingUnderBar(place: HomeHeroPlace) = graphicsLayer { compositingStrategy = if (place.scrolled > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+private fun Modifier.fadingUnderTitle(place: HomeHeroPlace) = graphicsLayer { compositingStrategy = if (place.scrolled > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
     .drawWithContent {
         drawContent()
         val top = if (place.gone) size.height else place.scrolled.toFloat()
-        if (top > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = top, endY = top + minOf(top, fadeUnderBar.toPx())), blendMode = BlendMode.DstIn)
+        if (top > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = top, endY = top + minOf(top, fadeUnderTitle.toPx())), blendMode = BlendMode.DstIn)
     }
 
 /* The page's words go less far than the page, and further than its picture; the words of two pages are never over each

@@ -108,3 +108,5 @@ Speed | extension | video/Linear/playback-speed
 Normalize | solar | Linear/Settings, Fine Tuning/Tuning
 Crossfade | extension | tools/Linear/exclude
 CrossfadeLength | solar | Linear/Time/Stopwatch
+ReportProblem | solar | Linear/Network, IT, Programming/Bug Minimalistic
+Copy | solar | Linear/Essentional, UI/Copy

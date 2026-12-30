@@ -28,7 +28,7 @@
         android:name="android.software.app_widgets"
         android:required="false" />
 
-    <!-- Without these the app cannot see whether the device has a speech recogniser or a certificate chooser. -->
+    <!-- Without these the app cannot see whether the device has a speech recogniser, a certificate chooser or a browser. -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
@@ -37,6 +37,11 @@
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
         <package android:name="com.android.keychain" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <application
@@ -108,6 +113,20 @@
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="casaamp" android:host="tag" />
+            </intent-filter>
+        </activity>
+        <!-- The app's own id is the scheme, so no other app shares it by chance. -->
+        <activity
+            android:name=".signin.SignInReturnActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" android:host="sign-in" />
             </intent-filter>
         </activity>
         <receiver

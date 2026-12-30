@@ -1,6 +1,11 @@
 package com.skullpluggery.casaamp.signin
 
 import com.skullpluggery.casaamp.core.server.CheckedServer
+import com.skullpluggery.casaamp.core.session.BrowserAttempt
+import com.skullpluggery.casaamp.core.session.BrowserReturn
+import com.skullpluggery.casaamp.core.session.Handover
+import com.skullpluggery.casaamp.core.session.SignInCalls
+import com.skullpluggery.casaamp.core.session.SignInOffer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,11 +23,6 @@ import kotlin.time.Duration.Companion.seconds
 
 internal val ADDRESS_CHECK_INTERVAL = 5.seconds
 
-/** A token another device obtained by signing in to [server]. */
-class Handover(val server: CheckedServer, val token: String) {
-    override fun toString() = "Handover(${server.baseUrl}, …)"
-}
-
 /*
  * Runs the sign-in page for one checked server at a time. Every request is handled in order on one
  * coroutine, so a stop always wins over a start that is still binding, and an outcome from a run that
@@ -32,6 +32,7 @@ class DeviceSignIn(
     private val portal: SignInPortal,
     private val lanAddress: () -> String?,
     private val texts: (serverBaseUrl: String) -> DeviceSignInTexts,
+    private val calls: SignInCalls,
     scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -43,12 +44,13 @@ class DeviceSignIn(
         data object Expired : State
     }
 
-    private data class Request(val server: CheckedServer, val deviceName: String)
+    private data class Request(val server: CheckedServer, val deviceName: String, val offer: SignInOffer)
 
     private sealed interface Command {
         data class Start(val request: Request) : Command
         data object Stop : Command
         class Ended(val run: Int, val server: CheckedServer, val outcome: SignInPortal.Outcome) : Command
+        class Returned(val run: Int, val server: CheckedServer, val answer: BrowserReturn) : Command
         class TimedOut(val run: Int) : Command
         class AddressChanged(val run: Int) : Command
     }
@@ -76,8 +78,8 @@ class DeviceSignIn(
     }
 
     /** Shows the page for this server; the same arguments while a code is waiting change nothing. */
-    fun start(server: CheckedServer, deviceName: String) {
-        commands.trySend(Command.Start(Request(server, deviceName)))
+    fun start(server: CheckedServer, deviceName: String, offer: SignInOffer = SignInOffer()) {
+        commands.trySend(Command.Start(Request(server, deviceName, offer)))
     }
 
     fun stop() {
@@ -99,6 +101,11 @@ class DeviceSignIn(
                     SignInPortal.Outcome.Expired -> _state.value = State.Expired
                 }
             }
+            is Command.Returned -> if (command.run == generation) {
+                close(State.Received)
+                val token = calls.finish(command.server, command.answer) ?: return run { _state.value = State.Expired }
+                handovers.send(Handover(command.server, token))
+            }
             is Command.TimedOut -> if (command.run == generation) close(State.Expired)
             is Command.AddressChanged -> if (command.run == generation) request?.let { open(it, scope) }
         }
@@ -111,9 +118,10 @@ class DeviceSignIn(
         val host = lanAddress()
         addressWatch = scope.launch { watchAddress(host, current) }
         if (host == null) return run { _state.value = State.Unavailable }
-        val (server, deviceName) = next
+        val (server, deviceName, offer) = next
+        val words = texts(server.baseUrl)
         val opened = withContext(io) {
-            portal.open(host, { code -> deviceSignInPage(server.name, server.baseUrl, deviceName, code, texts(server.baseUrl)) }) { outcome ->
+            portal.open(host, { code -> deviceSignInPage(server.name, server.baseUrl, deviceName, code, words, offer) }, Links(current, next, words)) { outcome ->
                 commands.trySend(Command.Ended(current, server, outcome))
             }
         } ?: return run { _state.value = State.Unavailable }
@@ -121,6 +129,21 @@ class DeviceSignIn(
         expiry = scope.launch {
             delay(CODE_LIFETIME)
             commands.send(Command.TimedOut(current))
+        }
+    }
+
+    /* A sign-in that was refused elsewhere leaves the page as it was, for another try. */
+    private inner class Links(private val run: Int, private val request: Request, words: DeviceSignInTexts) : BrowserLinks {
+        @Volatile private var attempt: BrowserAttempt? = null
+        override val afterReturn = afterReturnPage(words)
+
+        override suspend fun start(method: Int, returnAddress: String): String? =
+            request.offer.inBrowser.getOrNull(method)?.let { calls.begin(request.server, it, returnAddress) }?.also { attempt = it }?.authorizationUrl
+
+        override fun returned(secret: String, query: String): (() -> Unit)? {
+            val answer = attempt?.read(secret, query) ?: return null
+            attempt = null
+            return { if (answer != BrowserReturn.Refused) commands.trySend(Command.Returned(run, request.server, answer)) }
         }
     }
 

@@ -17,11 +17,15 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -34,7 +38,10 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.ServerPickerState
+import com.skullpluggery.casaamp.core.session.ApprovalSignIn
+import com.skullpluggery.casaamp.core.session.BrowserMethod
 import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.core.session.SignInOffer
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -84,6 +91,8 @@ fun ConnectScreen(
     ui: ConnectViewModel.UiState,
     servers: ServerPickerState.Ui,
     otherDevice: ConnectViewModel.OtherDeviceUi,
+    ways: ConnectViewModel.WaysUi,
+    waysActions: OtherWaysActions,
     onFindServers: () -> Unit,
     onSignIn: () -> Unit,
     onNewCode: () -> Unit,
@@ -93,6 +102,14 @@ fun ConnectScreen(
     val usernameFocus = remember { FocusRequester() }
     val passwordFocus = remember { FocusRequester() }
     val button = remember { FocusRequester() }
+    val waysFocus = remember { FocusRequester() }
+    var formFocused by remember { mutableStateOf(false) }
+    var formShown by remember { mutableStateOf(ways.offer.password) }
+    /* As where the code expires: the focus leaves the fields before they do. */
+    LaunchedEffect(ways.offer.password) {
+        if (!ways.offer.password && formFocused) waysFocus.tryRequestFocus()
+        formShown = ways.offer.password
+    }
 
     InitialFocusEffect {
         listOf(address to addressFocus, username to usernameFocus, password to passwordFocus)
@@ -103,7 +120,7 @@ fun ConnectScreen(
     }
     LaunchedEffect(ui.error) {
         /* Known while the user is still typing, and its action stands beside Sign in: the focus stays where it is. */
-        ui.error?.takeUnless { it == SignInError.CLIENT_CERTIFICATE }?.let { (if (it.isAboutAddress()) addressFocus else passwordFocus).requestFocus() }
+        ui.error?.takeUnless { it == SignInError.CLIENT_CERTIFICATE }?.let { (if (it.isAboutAddress()) addressFocus else passwordFocus).tryRequestFocus() }
     }
 
     val compact = LocalWindowLayout.current.compact
@@ -130,27 +147,30 @@ fun ConnectScreen(
                     focusRequester = addressFocus,
                     ui = servers,
                     onRefresh = onFindServers,
-                    onPicked = { usernameFocus.tryRequestFocus() },
+                    onPicked = { (if (formShown) usernameFocus else waysFocus).tryRequestFocus() },
                     label = stringResource(R.string.connect_address),
                     placeholder = stringResource(R.string.connect_address_hint),
                 )
-                CasaTextField(state = username, focusRequester = usernameFocus, label = stringResource(R.string.connect_username))
-                CasaTextField(
-                    state = password,
-                    focusRequester = passwordFocus,
-                    label = stringResource(R.string.connect_password),
-                    keyboardType = KeyboardType.Password,
-                    onImeAction = onSignIn,
-                )
+                if (formShown) Column(modifier = Modifier.onFocusChanged { formFocused = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
+                    CasaTextField(state = username, focusRequester = usernameFocus, label = stringResource(R.string.connect_username))
+                    CasaTextField(
+                        state = password,
+                        focusRequester = passwordFocus,
+                        label = stringResource(R.string.connect_password),
+                        keyboardType = KeyboardType.Password,
+                        onImeAction = onSignIn,
+                    )
+                }
                 /* The error sits beside Sign in rather than under the password: with found servers listed the
                    form has no height to spare, and a two-line error there pushed it past the safe area. */
                 Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.large), verticalAlignment = Alignment.CenterVertically) {
-                    FormButton(
+                    if (formShown) FormButton(
                         text = stringResource(if (ui.signingIn) R.string.connect_signing_in else R.string.connect_sign_in),
                         onClick = onSignIn,
                         modifier = Modifier.focusRequester(button),
                     )
                     Box(modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
+                        if (ui.signingIn && !formShown) Text(text = stringResource(R.string.connect_signing_in), style = CasaType.caption, color = CasaTheme.colors.textSecondary)
                         ui.error?.message(canChooseCertificate = onChooseCertificate != null)?.let {
                             Text(text = stringResource(it), style = CasaType.caption, color = CasaTheme.colors.error)
                         }
@@ -159,13 +179,16 @@ fun ConnectScreen(
                 }
                 if (compact) chooseCertificate()
             }
-            if (otherDevice.visible) {
-                Box(modifier = Modifier.width(otherDeviceWidth)) {
-                    OtherDeviceSignIn(
+            /* While one of the other ways is under way, it alone is shown. */
+            val pageShown = otherDevice.visible && ways.shown == WaysShown.CHOICE
+            if (pageShown || !ways.isEmpty) {
+                Column(modifier = Modifier.width(otherDeviceWidth), verticalArrangement = Arrangement.spacedBy(CasaSpace.large)) {
+                    if (!ways.isEmpty) OtherWays(ways, ui.signingIn, waysActions, waysFocus)
+                    if (pageShown) OtherDeviceSignIn(
                         state = otherDevice.state,
                         signingIn = ui.signingIn,
                         onNewCode = onNewCode,
-                        takeFocus = { button.tryRequestFocus() },
+                        takeFocus = { (if (formShown) button else addressFocus).tryRequestFocus() },
                     )
                 }
             }
@@ -221,6 +244,7 @@ private fun ConnectPreview(
     username: String = "",
     password: String = "",
     otherDevice: DeviceSignIn.State = DeviceSignIn.State.Off,
+    ways: ConnectViewModel.WaysUi = ConnectViewModel.WaysUi(),
 ) {
     CasaThemePreview(Themes.dynamic) {
         CasaAmpTheme {
@@ -232,6 +256,8 @@ private fun ConnectPreview(
                 ui = ui,
                 servers = servers,
                 otherDevice = ConnectViewModel.OtherDeviceUi(visible = otherDevice != DeviceSignIn.State.Off && otherDevice != DeviceSignIn.State.Unavailable, state = otherDevice),
+                ways = ways,
+                waysActions = OtherWaysActions({}, {}, {}),
                 onFindServers = {},
                 onSignIn = {},
                 onNewCode = {},
@@ -275,6 +301,27 @@ private fun ConnectOtherDeviceUnavailablePreview() = ConnectPreview(
     ConnectViewModel.UiState(),
     address = "https://music.example.com",
     otherDevice = DeviceSignIn.State.Unavailable,
+)
+
+private val previewOffer = SignInOffer(inBrowser = listOf(BrowserMethod("homeassistant", "Home Assistant")), approval = true)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectEveryWayPreview() = ConnectPreview(
+    ConnectViewModel.UiState(),
+    address = "https://music.example.com",
+    ways = ConnectViewModel.WaysUi(previewOffer),
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun ConnectApprovalPreview() = ConnectPreview(
+    ConnectViewModel.UiState(),
+    address = "https://music.example.com",
+    ways = ConnectViewModel.WaysUi(
+        previewOffer.copy(password = false),
+        approval = ApprovalSignIn.State.Waiting("ABCD2345", "https://music.example.com/?user_code=ABCD2345", 581),
+    ),
 )
 
 @Preview(device = "id:tv_1080p")

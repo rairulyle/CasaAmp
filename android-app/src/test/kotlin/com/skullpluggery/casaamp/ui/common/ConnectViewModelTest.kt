@@ -9,11 +9,17 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocket
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.session.ApprovalSignIn
+import com.skullpluggery.casaamp.core.session.BrowserSignIn
 import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.ReturnDoor
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
+import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.core.session.SignInOffer
 import com.skullpluggery.casaamp.core.session.SignInResult
+import com.skullpluggery.casaamp.core.session.SignInStop
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.signin.FakePortal
 import com.skullpluggery.casaamp.signin.SignInPortal
@@ -25,6 +31,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -57,12 +64,15 @@ private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
     var reachable = true
     var wantsCertificate = false
     val commands = mutableListOf<String>()
+    var schema = 65
+    val replies = mutableMapOf<String, String>()
+    var returnUrl = ""
 
     override suspend fun open(url: String): MaSocket {
         if (!reachable) throw IOException("unreachable")
         if (wantsCertificate) throw ClientCertificateRequiredException()
         val frames = Channel<String>(Channel.UNLIMITED)
-        frames.trySend(HELLO)
+        frames.trySend(HELLO.replace("65", "$schema"))
         return object : MaSocket {
             override val incoming: Flow<String> = frames.receiveAsFlow()
 
@@ -79,6 +89,10 @@ private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
                         """{"message_id":"$id","error_code":23,"details":"Invalid token"}"""
                     }
                     "auth/login" -> loginGate to """{"message_id":"$id","result":${if (loginAccepted) """{"success":true,"access_token":"tok-typed"}""" else """{"success":false}"""}}"""
+                    in replies -> {
+                        returnUrl = args?.get("return_url")?.jsonPrimitive?.content ?: returnUrl
+                        CompletableDeferred(Unit) to """{"message_id":"$id","result":${replies[command]}}"""
+                    }
                     else -> CompletableDeferred(Unit) to """{"message_id":"$id","error_code":12,"details":"unknown"}"""
                 }
                 scope.launch {
@@ -105,7 +119,21 @@ class ConnectViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private class Setup(val viewModel: ConnectViewModel, val session: MaSession, val server: FakeServer)
+    private data class Setup(val viewModel: ConnectViewModel, val session: MaSession, val server: FakeServer)
+
+    private var hasBrowser = true
+    private val door = object : ReturnDoor {
+        var onReturn: ((String, String) -> (() -> Unit)?)? = null
+
+        override suspend fun open(onReturn: (secret: String, query: String) -> (() -> Unit)?): String {
+            this.onReturn = onReturn
+            return "http://127.0.0.1:40009/CODE0009/return"
+        }
+
+        override fun close() {
+            onReturn = null
+        }
+    }
 
     private fun TestScope.newSetup(
         savedState: SavedStateHandle = SavedStateHandle(),
@@ -114,12 +142,16 @@ class ConnectViewModelTest {
         val server = FakeServer(backgroundScope)
         val session = MaSession(MaClient(server, backgroundScope), store, "CasaAmp test", backgroundScope)
         session.start()
+        val calls = SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test")
         val viewModel = ConnectViewModel(
             session = session,
             serverSource = { emptyFlow() },
             confirmServer = { false },
             serverInfo = { if (server.wantsCertificate) throw ClientCertificateRequiredException() else ServerInfo("srv", "2.10.16", 65, "Home") },
-            newDeviceSignIn = { scope -> DeviceSignIn(portal, { "192.0.2.20" }, { testTexts }, scope, dispatcher) },
+            newDeviceSignIn = { scope -> DeviceSignIn(portal, { "192.0.2.20" }, { testTexts }, calls, scope, dispatcher) },
+            newBrowserSignIn = { scope -> BrowserSignIn(calls, door, scope) },
+            calls = calls,
+            hasBrowser = hasBrowser,
             deviceName = "CasaAmp on Test",
             savedState = savedState,
         )
@@ -135,6 +167,118 @@ class ConnectViewModelTest {
         advanceTimeBy(1_000); runCurrent()
         assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value.state)
         return setup
+    }
+
+    private fun TestScope.offering(schema: Int, methods: String, passwords: Boolean = true): Setup {
+        val setup = newSetup()
+        setup.server.schema = schema
+        if (schema >= 145) {
+            setup.server.replies["auth/signin_methods"] = """{"methods":[$methods],"password_enabled":$passwords}"""
+        } else {
+            setup.server.replies["auth/providers"] = """[$methods]"""
+        }
+        setup.server.replies["auth/authorization_url"] = """{"authorization_url":"https://ha.example.com/authorize","state":"w.s"}"""
+        setup.server.replies["auth/device/start"] = """{"device_code":"d","user_code":"ABCD2345","verification_url":"https://music.example.com/?user_code=ABCD2345","expires_in":600,"interval":2}"""
+        setup.server.replies["auth/device/poll"] = """{"success":false,"status":"pending"}"""
+        Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com") }
+        setup.viewModel.setShown(true)
+        settle()
+        return setup
+    }
+
+    private fun TestScope.settle() {
+        advanceTimeBy(1_000); runCurrent()
+    }
+
+    private val homeAssistant = """{"provider_id":"homeassistant","provider_type":"homeassistant","requires_redirect":true}"""
+
+    @Test fun aServerWithPasswordsAloneShowsNothingNew() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        assertEquals(ConnectViewModel.WaysUi(), setup.viewModel.ways.value)
+    }
+
+    @Test fun signingInWithHomeAssistantUsesTheBrowserAndGivesOneAccount() = runTest(dispatcher) {
+        val (viewModel, session, server) = offering(133, homeAssistant)
+        assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value.state)
+        val method = viewModel.ways.value.offer.inBrowser.single()
+        viewModel.signInWith(method)
+        settle()
+        assertEquals("https://ha.example.com/authorize", viewModel.pages.first().url)
+        viewModel.setShown(false)
+        settle()
+        door.onReturn!!(server.returnUrl.substringAfterLast('/'), "code=$GOOD_TOKEN")!!()
+        settle()
+        assertIs<SessionState.Ready>(session.state.value)
+        assertEquals(listOf("listener"), session.accounts.value.map { it.username })
+        assertEquals(null, door.onReturn)
+    }
+
+    @Test fun aSignInInTheBrowserThatIsCanceledTakesNoReturn() = runTest(dispatcher) {
+        val viewModel = offering(133, homeAssistant).viewModel
+        viewModel.signInWith(viewModel.ways.value.offer.inBrowser.single())
+        settle()
+        viewModel.cancelOtherWay()
+        settle()
+        assertEquals(null, door.onReturn)
+        assertEquals(BrowserSignIn.State.Off, viewModel.ways.value.browser)
+    }
+
+    @Test fun withoutABrowserHomeAssistantIsLeftToTheOtherDevicesPage() = runTest(dispatcher) {
+        hasBrowser = false
+        val viewModel = offering(145, homeAssistant, passwords = false).viewModel
+        assertEquals(SignInOffer(password = false), viewModel.ways.value.offer)
+        assertEquals(false, viewModel.ways.value.noWay)
+        assertEquals(true, "Sign in with Home Assistant" in portal.page!!.html)
+    }
+
+    @Test fun aServerWithNothingThatWorksHereSaysSo() = runTest(dispatcher) {
+        assertEquals(true, offering(145, "", passwords = false).viewModel.ways.value.noWay)
+    }
+
+    @Test fun whereAnotherDeviceMayApproveThePageStaysClosed() = runTest(dispatcher) {
+        val (viewModel, session, server) = offering(147, homeAssistant, passwords = false)
+        assertEquals(DeviceSignIn.State.Off, viewModel.otherDevice.value.state)
+        assertEquals(false, viewModel.ways.value.offer.password)
+        viewModel.askForApproval()
+        settle()
+        assertEquals("ABCD2345", assertIs<ApprovalSignIn.State.Waiting>(viewModel.ways.value.approval).userCode)
+        server.replies["auth/device/poll"] = """{"success":true,"status":"approved","access_token":"$GOOD_TOKEN"}"""
+        advanceTimeBy(3_000); runCurrent()
+        assertIs<SessionState.Ready>(session.state.value)
+    }
+
+    @Test fun aTypedSignInAnotherAddressAndBackEndAnApproval() = runTest(dispatcher) {
+        val endings = listOf<(ConnectViewModel) -> Unit>(
+            { it.signIn() },
+            { viewModel -> Snapshot.withMutableSnapshot { viewModel.address.setTextAndPlaceCursorAtEnd("https://other.example.com") } },
+            { it.discard() },
+            { it.cancelOtherWay() },
+        )
+        endings.forEach { ends ->
+            val (viewModel, _, server) = offering(147, "")
+            viewModel.askForApproval()
+            settle()
+            assertIs<ApprovalSignIn.State.Waiting>(viewModel.ways.value.approval)
+            ends(viewModel)
+            settle()
+            assertEquals(ApprovalSignIn.State.Off, viewModel.ways.value.approval)
+            val polls = server.commands.count { it == "auth/device/poll" }
+            advanceTimeBy(10_000); runCurrent()
+            assertEquals(polls, server.commands.count { it == "auth/device/poll" })
+        }
+    }
+
+    @Test fun aRefusedApprovalSaysSoAndCanBeAskedForAgain() = runTest(dispatcher) {
+        val (viewModel, _, server) = offering(147, "")
+        viewModel.askForApproval()
+        server.replies["auth/device/poll"] = """{"success":false,"status":"denied"}"""
+        advanceTimeBy(3_000); runCurrent()
+        assertEquals(SignInStop.REFUSED, viewModel.ways.value.stopped)
+        server.replies["auth/device/poll"] = """{"success":false,"status":"pending"}"""
+        viewModel.askForApproval()
+        settle()
+        assertEquals(null, viewModel.ways.value.stopped)
+        assertIs<ApprovalSignIn.State.Waiting>(viewModel.ways.value.approval)
     }
 
     private fun TestScope.handOver(token: String) {
@@ -276,7 +420,7 @@ class ConnectViewModelTest {
         setup.viewModel.discard()
         handOver(GOOD_TOKEN)
         assertBackedOut(setup)
-        assertEquals(listOf("auth", "auth/logout"), setup.server.commands)
+        assertEquals(listOf("auth/providers", "auth", "auth/logout"), setup.server.commands)
     }
 
     @Test fun theFieldsFollowTheAccountToSignInToAndDiscardDropsWhatWasTyped() = runTest(dispatcher) {
@@ -374,7 +518,7 @@ class ConnectViewModelTest {
         assertEquals(ConnectViewModel.UiState(), setup.viewModel.ui.value)
         assertEquals("home", setup.session.certificateFor("music.example.com:443"))
         assertEquals(true, setup.viewModel.otherDevice.value.visible)
-        assertEquals(emptyList(), setup.server.commands)
+        assertEquals(listOf("auth/providers"), setup.server.commands)
     }
 
     @Test fun aSignInRefusedForWantOfACertificateIsMadeAgainWithTheOneChosen() = runTest(dispatcher) {

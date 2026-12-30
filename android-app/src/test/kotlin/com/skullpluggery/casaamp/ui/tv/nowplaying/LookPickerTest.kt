@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.Key
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.prefs.Preferences
@@ -171,10 +172,33 @@ class LookPickerTest {
     }
 
     @Test
-    fun thePickerIsOnlyForATrackByTouchWithNothingOverIt() {
-        assertTrue(picksByHold(television = false, hasTrack = true, panelOpen = false))
-        assertFalse(picksByHold(television = true, hasTrack = true, panelOpen = false))
-        assertFalse(picksByHold(television = false, hasTrack = false, panelOpen = false))
-        assertFalse(picksByHold(television = false, hasTrack = true, panelOpen = true))
+    fun theLooksAreOfferedForATrackWithNoPanelOverIt() {
+        assertTrue(picksLooks(hasTrack = true, panelOpen = false))
+        assertFalse(picksLooks(hasTrack = false, panelOpen = false))
+        assertFalse(picksLooks(hasTrack = true, panelOpen = true))
+    }
+
+    @Test
+    fun aRemoteStepsFromCardToCardAndNeverPastTheEnds() = runTest {
+        val picker = picker()
+        picker.open(live = 0)
+        settle()
+        picker.step(by = -1, last = 1)
+        settle()
+        assertEquals(0f, picker.page)
+        picker.step(by = 1, last = 1)
+        settle()
+        assertEquals(1, picker.nearest(last = 1))
+        picker.step(by = 1, last = 1)
+        settle()
+        assertEquals(1f, picker.page)
+    }
+
+    @Test
+    fun aRemoteMovesWithLeftAndRightAndChoosesWithOk() {
+        assertEquals(PickerKey.Left, pickerKeyOf(Key.DirectionLeft))
+        assertEquals(PickerKey.Right, pickerKeyOf(Key.DirectionRight))
+        listOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter).forEach { assertEquals(PickerKey.Choose, pickerKeyOf(it)) }
+        listOf(Key.DirectionUp, Key.DirectionDown, Key.MediaPlayPause).forEach { assertNull(pickerKeyOf(it)) }
     }
 }

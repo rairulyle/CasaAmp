@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -61,7 +62,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -132,13 +132,14 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.byTouch
-import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
+import com.skullpluggery.casaamp.ui.common.scrolledByKeys
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 private const val PAGE_LINE_SIZE = 32f
 private const val CURRENT_SCALE = 1.06f
@@ -204,27 +205,44 @@ internal fun lyricsHeaderBottom(layout: WindowLayout): Dp =
     layout.insets.top + headerTop + maxOf(headerCover, layout.lineOf(CasaType.rowTitle) + layout.lineOf(CasaType.body)) + CasaSpace.small
 
 /* Beside the cover the words begin where the handle, over the middle of the window, ends. */
-internal fun wordsTop(layout: WindowLayout): Dp = maxOf(layout.textEdges.top, layout.insets.top + handleRoom)
+internal fun wordsTop(layout: WindowLayout): Dp = maxOf(layout.textEdges.top, layout.handleTop + handleRoom)
 
-/* Around now playing: by touch it makes room for the lyrics' card at the bottom of `player`, and opens the lyrics over it,
-   which then hold the focus as a panel does. */
+/* Around now playing: it makes room for the lyrics' card at the bottom of `player`, and opens the lyrics over it, which then
+   hold the focus as a panel does. `startsOpen`: they are open until someone closes them. */
 @Composable
-fun WithLyrics(look: NowPlayingLook, state: NowPlaying?, lyrics: LyricsShown, position: () -> Double, actions: NowPlayingActions, player: @Composable (lyricsOpen: Boolean) -> Unit) {
+fun WithLyrics(
+    look: NowPlayingLook,
+    state: NowPlaying?,
+    lyrics: LyricsShown,
+    position: () -> Double,
+    actions: NowPlayingActions,
+    panelOpen: Boolean,
+    startsOpen: Boolean,
+    player: @Composable (lyricsOpen: Boolean) -> Unit,
+) {
     val layout = LocalWindowLayout.current
-    if (layout.television) return player(false)
-    val stage = rememberLyricsStage()
     val track = state?.takeIf { it.hasTrack }
-    val offered = lyricsPlaceOf(track, lyrics, television = false) == LyricsPlace.InCard
+    val offered = lyrics.offeredFor(track)
+    val choice = rememberLyricsChoice(startsOpen)
+    val stage = rememberLyricsStage(open = offered && choice.open)
     val carded = offered && layout.holdsLyricsCard
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
-    LaunchedEffect(offered) { if (!offered) stage.hide() }
+    LaunchedEffect(offered) {
+        if (!offered) {
+            choice.lyricsEnded()
+            stage.hide()
+        } else if (choice.open && !stage.open) {
+            stage.show()
+        }
+        snapshotFlow { stage.open }.drop(1).collect { if (offered) choice.chosen(it) }
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         if (carded) PageSurface(stage, look, track?.artUrl(ArtSize.S1024))
         CompositionLocalProvider(
             LocalLyricsStage provides stage,
             LocalWindowLayout provides if (carded) layout.withLyricsCard() else layout,
         ) { player(stage.open) }
-        if (track != null) LyricsFullScreen(stage, look, track, lyrics, position, scrub, actions)
+        if (track != null) LyricsFullScreen(stage, look, track, lyrics, position, scrub, actions, panelOpen)
     }
 }
 
@@ -246,21 +264,19 @@ private fun LyricsFullScreen(
     position: () -> Double,
     scrub: Scrub,
     actions: NowPlayingActions,
+    panelOpen: Boolean,
 ) {
     val layers = LocalPlayerLayers.current
     layers.Holds(PlayerLayer.Lyrics, isOpen = { stage.open }, close = stage::hide)
     if (!stage.shown) return
     val layout = LocalWindowLayout.current
     val colors = CasaTheme.colors
-    val touch = byTouch()
     val playFocus = remember { FocusRequester() }
     val use = remember { LyricsUse() }
     val pull = remember { PagePull() }
-    LaunchedEffect(stage.open, touch) {
-        if (touch) return@LaunchedEffect
-        withFrameNanos { }
-        if (stage.open) playFocus.tryRequestFocus() else stage.cardFocus.tryRequestFocus()
-    }
+    var focused by remember { mutableStateOf(false) }
+    KeepsControls(scrub.held || use.timingFocused)
+    KeepsFocus(focused, elsewhere = !stage.open || panelOpen, target = playFocus)
     val duration = track.duration?.takeIf { it > 0 && track.canSeek }
     val seek: ((Int) -> Unit)? = remember(scrub, actions, duration) {
         duration?.let {
@@ -271,18 +287,19 @@ private fun LyricsFullScreen(
         }
     }
     val cover: @Composable (Modifier) -> Unit = { modifier -> Spacer(modifier = modifier.lyricsPart(stage) { stage.cover = it }) }
+    val handleFocus = remember { FocusRequester() }
     val names: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier = modifier.risesWithLyrics(stage) { 0 }) {
             Text(text = track.title, style = CasaType.rowTitle, fontWeight = FontWeight.Bold, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (track.artist.isNotEmpty()) Text(text = track.artist, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-    val controls: @Composable (Modifier) -> Unit = { modifier -> PageControls(track, position, scrub, actions, playFocus, modifier.risesWithLyrics(stage) { 4 }) }
+    val controls: @Composable (Modifier) -> Unit = { modifier -> PageControls(track, position, scrub, actions, playFocus, handleFocus, modifier.risesWithLyrics(stage) { 4 }.restsWhenUnused()) }
     val words: @Composable (Modifier) -> Unit = { modifier -> PageWords(stage, look, shown, track.duration, position, use, pull, playFocus, seek, modifier) }
 
     val (start, top, end, bottom) = layout.textEdges
     val inCard = Modifier.fillMaxSize().insideGrowingCard(stage)
-    Box(modifier = Modifier.fillMaxSize().growingGlass(stage, colors.text, colors.scrim).pulledIntoCard(stage, pull)) {
+    Box(modifier = Modifier.fillMaxSize().onFocusChanged { focused = it.hasFocus }.growingGlass(stage, colors.text, colors.scrim).pulledIntoCard(stage, pull)) {
         if (layout.lyricsBeside) {
             /* The card is at the side of the words, so only they come out of it. */
             val across = layout.lyricsControlsWidth
@@ -302,7 +319,7 @@ private fun LyricsFullScreen(
                 val beside = maxOf(pageMargin, start)
                 val margin = Modifier.padding(horizontal = beside)
                 Column(modifier = (if (layout.laptop != null) Modifier.height(layout.laptop.start) else Modifier.weight(1f)).widthIn(max = pageMaxWidth)) {
-                    Row(modifier = margin.padding(top = layout.insets.top + headerTop, bottom = CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = margin.padding(top = layout.handleTop + headerTop, bottom = CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
                         cover(Modifier.size(headerCover))
                         names(Modifier.padding(start = CasaSpace.medium).weight(1f))
                     }
@@ -312,7 +329,7 @@ private fun LyricsFullScreen(
                 controls(Modifier.widthIn(max = pageMaxWidth).then(margin).padding(bottom = CasaSpace.large))
             }
         }
-        SheetHandle(R.string.lyrics_close, { layers?.close(PlayerLayer.Lyrics) }, Modifier.align(Alignment.TopCenter).padding(top = layout.insets.top).graphicsLayer { alpha = smoothStep(stage.progress) })
+        SheetHandle(R.string.lyrics_close, { layers?.close(PlayerLayer.Lyrics) }, Modifier.align(Alignment.TopCenter).padding(top = layout.handleTop).graphicsLayer { alpha = smoothStep(stage.progress) }.focusRequester(handleFocus).focusProperties { down = playFocus })
         FlyingCover(stage, look, track.artUrl(ArtSize.S1024))
     }
 }
@@ -409,7 +426,7 @@ private fun FlyingCover(stage: LyricsStage, look: NowPlayingLook, url: String?) 
 }
 
 @Composable
-private fun PageControls(track: NowPlaying, position: () -> Double, scrub: Scrub, actions: NowPlayingActions, playFocus: FocusRequester, modifier: Modifier) {
+private fun PageControls(track: NowPlaying, position: () -> Double, scrub: Scrub, actions: NowPlayingActions, playFocus: FocusRequester, handleFocus: FocusRequester, modifier: Modifier) {
     val duration = track.duration?.takeIf { it > 0 }
     val elapsed = rememberPosition(position)
     val barFocus = remember { FocusRequester() }
@@ -424,7 +441,7 @@ private fun PageControls(track: NowPlaying, position: () -> Double, scrub: Scrub
                 onSeek = actions.seek,
                 scrub = scrub,
                 down = playFocus,
-                modifier = Modifier.focusRequester(barFocus),
+                modifier = Modifier.focusRequester(barFocus).focusProperties { up = handleFocus },
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 ElapsedTime(position = elapsed, duration = duration, scrub = scrub)
@@ -432,7 +449,7 @@ private fun PageControls(track: NowPlaying, position: () -> Double, scrub: Scrub
             }
         }
         PlayerButtonState(track, like = null, actions, playFocus).TransportRow(
-            Modifier.focusProperties { if (duration != null && track.canSeek) up = barFocus },
+            Modifier.focusProperties { up = if (duration != null && track.canSeek) barFocus else handleFocus },
         )
     }
 }
@@ -455,7 +472,7 @@ private fun PageWords(
         val room = Modifier.weight(1f).fillMaxWidth()
         when (val lyrics = shown.lyrics) {
             Lyrics.None -> Box(modifier = room.padding(start = blurRoom), contentAlignment = Alignment.CenterStart) { BreakDots(pageDot) { 0f } }
-            is Lyrics.Plain -> PlainWords(stage, lyrics.text, room.padding(start = blurRoom))
+            is Lyrics.Plain -> PlainWords(stage, lyrics.text, playFocus, room.padding(start = blurRoom))
             is Lyrics.Synced -> {
                 SyncedWords(stage, look, lyrics, shown.shiftMs, duration, position, use, pull, playFocus, onSeek, room.onLetGo(use.touch))
                 LaunchedEffect(use.touches) {
@@ -475,16 +492,38 @@ private fun TimingRoom(shown: LyricsShown, use: LyricsUse, playFocus: FocusReque
         use.touch()
         shown.stepShift(later)
     }
+    /* Lyrics that go while they have focus do not tell that it is gone. */
+    DisposableEffect(use) {
+        onDispose {
+            use.focused = false
+            use.timingFocused = false
+        }
+    }
+    /* With the controls at the left there is nothing further right to go to. */
+    val right = if (LocalWindowLayout.current.lyricsBeside) FocusRequester.Cancel else playFocus
     Box(modifier = Modifier.fillMaxWidth().height(TouchTarget), contentAlignment = Alignment.CenterEnd) {
-        AnimatedVisibility(visible = use.active, enter = fadeIn(), exit = fadeOut()) { LyricsTiming(shown.shiftMs, step, use, right = playFocus) }
+        AnimatedVisibility(visible = use.active, enter = fadeIn(), exit = fadeOut()) {
+            LyricsTiming(shown.shiftMs, step, use, right, Modifier.restsWhenUnused().focusProperties { up = use.lines })
+        }
     }
 }
 
 @Composable
-private fun PlainWords(stage: LyricsStage, text: String, modifier: Modifier) {
+private fun PlainWords(stage: LyricsStage, text: String, playFocus: FocusRequester, modifier: Modifier) {
+    val list = rememberLazyListState()
+    val touch = byTouch()
     val lines = remember(text) { text.lines().map { it.trim() } }
-    BoxWithConstraints(modifier = modifier.fadedEnds(PLAIN_FADE_TOP, PLAIN_FADE_BOTTOM_FROM)) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fadedEnds(PLAIN_FADE_TOP, PLAIN_FADE_BOTTOM_FROM)
+            .focusProperties {
+                left = playFocus
+                canFocus = !touch
+            }
+            .scrolledByKeys(list),
+    ) {
         LazyColumn(
+            state = list,
             contentPadding = PaddingValues(top = maxHeight * PLAIN_FADE_TOP, bottom = maxHeight * (1 - PLAIN_FADE_BOTTOM_FROM)),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -510,7 +549,7 @@ private fun SyncedWords(
     modifier: Modifier,
 ) {
     val lines = lyrics.lines
-    val state = remember(lines) { PaneState(1f).apply { current = currentLineIndex(lines, (position() * 1_000).toLong(), shiftMs) } }
+    val state = remember(lines) { LinesState().apply { current = currentLineIndex(lines, (position() * 1_000).toLong(), shiftMs) } }
     val list = remember(lines) { LazyListState(firstVisibleItemIndex = state.current.coerceAtLeast(0)) }
     val motion = LocalEffects.current.motion
     val now = rememberPosition(position)
@@ -518,7 +557,7 @@ private fun SyncedWords(
     val dragged by list.interactionSource.collectIsDraggedAsState()
     SideEffect { pull.linesFollow = !reading }
     DisposableEffect(pull) { onDispose { pull.linesFollow = false } }
-    FollowPosition(state, lines, shiftMs, duration, position)
+    FollowPosition(state, lines, shiftMs, position)
     LaunchedEffect(state) { state.followAgain() }
     ReadsAround(list, dragged && pull.scrolls, reading) { reading = it }
     /* A finger on the lines ends their own motion, also when the page takes the drag, so they follow anew after it. */
@@ -557,7 +596,7 @@ private fun SyncedWords(
         modifier = modifier
             .fadedEnds(FADE_TOP, FADE_BOTTOM_FROM)
             .focusProperties { left = playFocus }
-            .linesByKeys(state, lines.size, use, focusable = true, canSeek = onSeek != null, seekTo),
+            .linesByKeys(state, lines.size, use, canSeek = onSeek != null, seekTo),
     ) {
         LazyColumn(
             state = list,
@@ -618,10 +657,12 @@ private suspend fun LazyListState.moveOnTo(line: Int, motion: Boolean) {
 @Composable
 private fun PageLine(line: LyricLine, look: State<PageLineLook>, motion: Boolean, onTap: (() -> Unit)?, passed: () -> Float, modifier: Modifier) {
     val target = look.value
+    /* A television's graphics chip has no time left for blur, nor for drawing the letters anew at every size between two. */
+    val slow = LocalWindowLayout.current.television
     val spec = if (motion) tween<Float>(LINE_LOOK_MILLIS) else snap()
     val alpha = animateFloatAsState(target.alpha, spec, label = "lineAlpha")
-    val scale = animateFloatAsState(target.scale, spec, label = "lineScale")
-    val blur = animateFloatAsState(if (motion) target.blur else 0f, spec, label = "lineBlur")
+    val scale = animateFloatAsState(target.scale, if (slow) snap() else spec, label = "lineScale")
+    val blur = animateFloatAsState(if (motion && !slow) target.blur else 0f, spec, label = "lineBlur")
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -633,6 +674,8 @@ private fun PageLine(line: LyricLine, look: State<PageLineLook>, motion: Boolean
                 transformOrigin = TransformOrigin(blurRoom.toPx() / size.width, 0.5f)
                 val radius = blur.value.roundToInt().toFloat()
                 renderEffect = if (radius > 0f) BlurEffect(radius, radius, TileMode.Decal) else null
+                /* Letters do not overlap, so only a blurred line needs a picture of its own. */
+                compositingStrategy = if (radius > 0f) CompositingStrategy.Auto else CompositingStrategy.ModulateAlpha
             }
             .padding(start = blurRoom, top = lineSpace, bottom = lineSpace),
     ) {

@@ -77,8 +77,6 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsBrief
 import com.skullpluggery.casaamp.core.lyrics.lyricsBriefAt
-import com.skullpluggery.casaamp.core.lyrics.lyricsOffered
-import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -102,20 +100,6 @@ private val slideSpring = spring<Float>(stiffness = Spring.StiffnessVeryLow)
 private val lyricsCardRoom = TouchTarget
 internal val lyricsCardTakes = lyricsCardRoom + CasaSpace.small
 
-/* Where the lyrics stand in now playing: among the player's own parts where a remote drives it, else in a card at its bottom
-   that opens them over the whole screen. */
-internal enum class LyricsPlace { Nowhere, InPlayer, InCard }
-
-internal fun lyricsPlace(offered: Boolean, television: Boolean): LyricsPlace = when {
-    !offered -> LyricsPlace.Nowhere
-    television -> LyricsPlace.InPlayer
-    else -> LyricsPlace.InCard
-}
-
-internal fun lyricsPlaceOf(track: NowPlaying?, lyrics: LyricsShown, television: Boolean): LyricsPlace =
-    lyricsPlace(lyricsOffered(music = track?.canHaveLyrics == true, wanted = lyrics.on, present = lyrics.present), television)
-
-/* As wide as the player's column, and in the middle of it. */
 internal fun cardAcross(columnStart: Float, columnEnd: Float, maxWidth: Float): ClosedFloatingPointRange<Float> {
     val width = (columnEnd - columnStart).coerceAtMost(maxWidth)
     val start = (columnStart + columnEnd - width) / 2
@@ -155,7 +139,7 @@ internal fun LyricsCard(stage: LyricsStage, lyrics: Lyrics, shiftMs: Int, positi
             colors = CasaFocus.colors(container = Color.Transparent),
             border = CasaFocus.border(shape),
             scale = CasaFocus.still,
-            modifier = Modifier.fillMaxSize().focusRequester(stage.cardFocus).semantics { contentDescription = label },
+            modifier = Modifier.okOrLooks(stage::show).fillMaxSize().focusRequester(stage.cardFocus).semantics { contentDescription = label },
         ) {}
         /* Over the surface, which would cut the line as it flies out of it, and which rises when it has focus. */
         CardLine(stage, lyrics, shiftMs, position, Modifier.zIndex(1f).fillMaxWidth().height(lyricsCardRoom).padding(horizontal = lineStart))

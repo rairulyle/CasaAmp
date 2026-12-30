@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.Hinge
 import com.skullpluggery.casaamp.ui.common.SystemText
+import com.skullpluggery.casaamp.ui.common.TelevisionInsets
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.test.Test
@@ -26,7 +27,8 @@ class ColumnPlanTest {
     private val unfoldedSideways = touched(841.dp, 701.dp)
     private val book = unfoldedSideways.copy(hinge = Hinge(upright = true, start = 411.dp, end = 411.dp))
     private val laptop = unfolded.copy(hinge = Hinge(upright = false, start = 411.dp, end = 411.dp))
-    private val known = listOf(phone, touched(360.dp, 640.dp), touched(320.dp, 640.dp), sideways, touched(640.dp, 360.dp), unfolded, unfoldedSideways, book, laptop, touched(1280.dp, 800.dp), touched(800.dp, 1280.dp))
+    private val television = WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets)
+    private val known = listOf(phone, touched(360.dp, 640.dp), touched(320.dp, 640.dp), sideways, touched(640.dp, 360.dp), unfolded, unfoldedSideways, book, laptop, touched(1280.dp, 800.dp), touched(800.dp, 1280.dp), television)
     private val split = listOf(220.dp, 300.dp, 411.dp, 600.dp, 841.dp, 1280.dp).flatMap { width ->
         listOf(220.dp, 260.dp, 300.dp, 345.dp, 400.dp, 500.dp, 640.dp, 800.dp).map { WindowLayout(width, it, television = false, insets = Edges(top = 24.dp)) }
     }
@@ -135,5 +137,14 @@ class ColumnPlanTest {
         }
         assertFalse(columnPlan(NowPlayingLook.VINYL, music, unfolded).qualityBelow)
         assertFalse(columnPlan(NowPlayingLook.COVER, music, book).qualityBelow)
+    }
+
+    @Test fun aTelevisionShowsTheWholeColumnInBothLooks() {
+        listOf(0.85f, 1f, 1.15f, 1.3f).map { television.at(it).withCard() }.forEach { layout ->
+            assertTrue(layout.lyricsCard > 0.dp, "$layout")
+            assertEquals(PrimaryPlace.Row to ColumnWords.Full, columnPlan(NowPlayingLook.COVER, music, layout).run { place to words }, "$layout")
+            assertEquals(PrimaryPlace.StackBeside to ColumnWords.Full, columnPlan(NowPlayingLook.VINYL, music, layout).run { place to words }, "$layout")
+            assertEquals(PrimaryPlace.Row, columnPlan(NowPlayingLook.VINYL, spoken, layout).place, "$layout")
+        }
     }
 }

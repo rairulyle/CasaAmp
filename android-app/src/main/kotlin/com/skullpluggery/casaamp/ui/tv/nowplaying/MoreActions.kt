@@ -24,13 +24,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -40,6 +38,7 @@ import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,13 +51,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -102,7 +99,7 @@ private val circleRoom = (TouchTarget - circleSize) / 2
 internal val MoreAction.keepsMenu: Boolean
     get() = when (this) {
         MoreAction.SHUFFLE, MoreAction.REPEAT, MoreAction.SLEEP_TIMER, MoreAction.LYRICS -> true
-        MoreAction.SPEAKER, MoreAction.QUEUE, MoreAction.ADD_TO_PLAYLIST, MoreAction.AUDIO_PATH, MoreAction.PARTY -> false
+        MoreAction.SPEAKER, MoreAction.QUEUE, MoreAction.ADD_TO_PLAYLIST, MoreAction.AUDIO_PATH, MoreAction.PARTY, MoreAction.LOOK -> false
     }
 
 internal class MoreState(
@@ -166,6 +163,7 @@ private fun faceOf(action: MoreAction, state: MoreState): ActionFace = when (act
     MoreAction.LYRICS -> faceOf(state.lyrics)
     MoreAction.AUDIO_PATH -> ActionFace(Icons.Rounded.GraphicEq, stringResource(R.string.audio_path_title))
     MoreAction.PARTY -> ActionFace(Icons.Rounded.Celebration, stringResource(R.string.party_title))
+    MoreAction.LOOK -> ActionFace(Icons.Rounded.Palette, stringResource(R.string.action_change_look))
 }
 
 @Composable
@@ -190,8 +188,7 @@ private fun Modifier.risen(transition: Transition<EnterExitState>, order: Int, m
 
 @Composable
 private fun Placed(menu: MoreMenu, actions: List<MoreAction>, row: @Composable (index: Int, action: MoreAction, atStart: Boolean) -> Unit) {
-    val bar = with(LocalDensity.current) { WindowInsets.systemBars.getBottom(this).toDp() }
-    val place = morePlace(LocalWindowLayout.current, bar, menu.anchor, actions.size)
+    val place = morePlace(LocalWindowLayout.current, menu.anchor, actions.size)
     val atStart = place.atLeft == (LocalLayoutDirection.current == LayoutDirection.Ltr)
     Box(modifier = Modifier.fillMaxSize()) {
         Row(

@@ -143,6 +143,7 @@ internal class PlayerButtonState(
     val like: PlayingLike?,
     val actions: NowPlayingActions,
     val playPauseFocus: FocusRequester,
+    val likeFocus: FocusRequester = FocusRequester(),
 )
 
 @Composable
@@ -177,7 +178,7 @@ internal fun PlayerButtonState.LikeAndMore(menu: MoreMenu, modifier: Modifier = 
 private fun PlayerButtonState.LikeButton(size: DpSize) {
     if (like == null) return
     val face = faceOf(like)
-    TouchButton(face.icon, face.label, { actions.toggleLike(like) }, size, smallIconSize, tint = CasaTheme.colors.accent.takeIf { face.active == true })
+    TouchButton(face.icon, face.label, { actions.toggleLike(like) }, size, smallIconSize, Modifier.focusRequester(likeFocus), tint = CasaTheme.colors.accent.takeIf { face.active == true })
 }
 
 @Composable
@@ -227,7 +228,7 @@ internal fun MoreButton(menu: MoreMenu, size: Dp, modifier: Modifier = Modifier)
 @Composable
 internal fun SpeakerLine(name: String, available: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = CasaSurface(
     onClick = onClick,
-    modifier = modifier,
+    modifier = modifier.okOrLooks(onClick),
     shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
     colors = CasaFocus.colors(container = Color.Transparent, content = if (available) CasaTheme.colors.textSecondary else CasaTheme.colors.textTertiary),
     border = CasaFocus.border(CasaTheme.shapes.pill),
@@ -259,7 +260,7 @@ internal fun TouchButton(
     iconModifier: Modifier = Modifier,
 ) = CasaSurface(
     onClick = onClick,
-    modifier = modifier.size(size),
+    modifier = modifier.okOrLooks(onClick).size(size),
     shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
     colors = CasaFocus.colors(container = container),
     border = CasaFocus.border(CasaTheme.shapes.pill),

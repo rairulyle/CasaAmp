@@ -562,4 +562,6 @@
     <string name="tag_unreadable">CasaAmp can\'t read this tag.</string>
     <string name="widget_description">What is playing, with buttons to control it</string>
     <string name="now_playing_hold_hint">Touch and hold to change the look</string>
+    <string name="now_playing_hold_ok_hint">Hold OK to change the look</string>
+    <string name="action_change_look">Change the look</string>
 </resources>

@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.Key
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -157,6 +158,11 @@ internal class LookPickerState(private val scope: CoroutineScope) {
         if (isOpen) glideTo(card)
     }
 
+    /* The card in the middle, or the one on its way there. */
+    fun nearest(last: Int): Int = page.roundToInt().coerceIn(0, last)
+
+    fun step(by: Int, last: Int) = bringForward((nearest(last) + by).coerceIn(0, last))
+
     private fun glideTo(card: Int, speed: Float = 0f) {
         stopGliding()
         if (!motion) {
@@ -183,4 +189,14 @@ internal class LookPickerState(private val scope: CoroutineScope) {
 internal fun staysHeld(pressed: Boolean, taken: Boolean, fingers: Int, moved: Float, slop: Float): Boolean =
     pressed && !taken && fingers == 1 && moved <= slop
 
-internal fun picksByHold(television: Boolean, hasTrack: Boolean, panelOpen: Boolean): Boolean = !television && hasTrack && !panelOpen
+internal fun picksLooks(hasTrack: Boolean, panelOpen: Boolean): Boolean = hasTrack && !panelOpen
+
+internal enum class PickerKey { Left, Right, Choose }
+
+/* What a key does while the cards are up. Back closes them, and every other key does nothing. */
+internal fun pickerKeyOf(key: Key): PickerKey? = when (key) {
+    Key.DirectionLeft -> PickerKey.Left
+    Key.DirectionRight -> PickerKey.Right
+    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> PickerKey.Choose
+    else -> null
+}

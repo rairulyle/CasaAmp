@@ -160,7 +160,7 @@ leg home-back DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT
 leg home-down DPAD_DOWN
 expect_focus "Paper Thimbles"
 load open-album DPAD_CENTER
-expect_shown "Play next"
+expect_shown "Shuffle"
 leg album-down DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
 # Back on a scrolled page jumps to its top and puts focus on the bar's Home; the compact player is one Left away.
 expect_focus "Slow Postcard"
@@ -185,7 +185,7 @@ expect_gone "Clear"
 leg leave-np BACK
 # The album page again, with focus back on the compact player; Back from the bar of a page goes back.
 expect_focus_tag "mini-player"
-expect_shown "Play next"
+expect_shown "Shuffle"
 load album-back BACK
 expect_home
 # Past both shelves' titles, the hero's button and its words.

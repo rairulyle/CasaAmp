@@ -1252,7 +1252,6 @@ private fun NowPlayingRoute(
             position = facts.position,
             actions = actions,
             panelOpen = panelOpen,
-            startsOpen = LocalWindowLayout.current.television && !shown.still,
         ) { lyricsOpen ->
             DisposableEffect(frame, lyricsOpen) {
                 frame.lyricsOpen = lyricsOpen

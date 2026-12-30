@@ -180,7 +180,7 @@ fun rememberLyricsStage(open: Boolean): LyricsStage {
 /* Whether the listener wants the lyrics open or in their card. That holds from track to track: a track without lyrics closes
    them, which is no choice, and the next one with lyrics has them as they were. */
 @Stable
-internal class LyricsChoice(open: Boolean) {
+internal class LyricsChoice(open: Boolean = false) {
     var open by mutableStateOf(open)
         private set
 
@@ -190,8 +190,8 @@ internal class LyricsChoice(open: Boolean) {
 }
 
 @Composable
-internal fun rememberLyricsChoice(startsOpen: Boolean): LyricsChoice =
-    rememberSaveable(saver = Saver({ it.open }, { LyricsChoice(it) })) { LyricsChoice(startsOpen) }
+internal fun rememberLyricsChoice(): LyricsChoice =
+    rememberSaveable(saver = Saver({ it.open }, { LyricsChoice(it) })) { LyricsChoice() }
 
 val LocalLyricsStage = staticCompositionLocalOf<LyricsStage?> { null }
 

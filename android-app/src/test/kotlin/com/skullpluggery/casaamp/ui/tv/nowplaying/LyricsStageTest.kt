@@ -27,11 +27,13 @@ class LyricsStageTest {
     }
 
     @Test
-    fun theChoiceHoldsPastATrackWithoutLyrics() = listOf(true, false).forEach { startsOpen ->
-        val choice = LyricsChoice(startsOpen)
-        assertEquals(startsOpen, choice.open)
+    fun nowPlayingOpensOnThePlayer() = assertFalse(LyricsChoice().open)
+
+    @Test
+    fun theChoiceHoldsPastATrackWithoutLyrics() {
+        val choice = LyricsChoice()
         choice.moved(open = false, offered = false)
-        assertEquals(startsOpen, choice.open, "the track ended them, not the listener")
+        assertFalse(choice.open, "the track ended them, not the listener")
         listOf(false, true).forEach { chosen ->
             choice.moved(open = chosen, offered = true)
             choice.moved(open = false, offered = false)

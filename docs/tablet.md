@@ -60,7 +60,7 @@ The turntable is one object: its record, platter, plinth and arm always have one
 
 The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it. Where the text and the controls still lack height, the title and the names keep one line each; lower still they scroll. No control is squeezed below 48 dp of room.
 
-The lyrics are never among these: a card stands at the bottom, under the column with the text and at most 600 dp wide, and opens them over the whole window. It has one line, or as many as fit where the column beside the artwork has the room (`ColumnStand`). There the cover and the controls stand beside the lines in a window wider than it is tall (on their own half in a book), and else above and below them. On a TV they start open, elsewhere as the card. Which of the two someone chose holds from track to track, also past a track without lyrics.
+The lyrics are never among these: a card stands at the bottom, under the column with the text and at most 600 dp wide, and opens them over the whole window. It has one line, or as many as fit where the column beside the artwork has the room (`ColumnStand`). There the cover and the controls stand beside the lines in a window wider than it is tall (on their own half in a book), and else above and below them. Now playing opens on the player, on a TV too. Whether someone has the lyrics open or in the card holds from track to track, also past a track without lyrics.
 
 On the surface stand only the like, previous, play and next (with the 30 s skips for an audiobook or a podcast episode), one arrow for everything else, and between the times the speaker's name, which opens the speakers, with a slider for the volume beside it (what the volume keys change, so none for a speaker they do not change; Settings, Playback switches it off). Where the name would lose its room to the slider, the slider goes. In Cover the buttons stand large in a row under the bar. In Vinyl they are pills over the turntable, always clear of the arm wherever it is: a column above the title or beside it, or, where a whole arm leaves that no height and for spoken items, a row above the title. They stand right over the title, and another title moves them only once no finger is about to press them. Beside the turntable in a low window they stand large in the row, as in Cover. The arrow opens a list over the player: speaker, queue, shuffle, repeat, sleep timer, add to playlist, lyrics, audio path and party, each only where it does something, with its current state, and with a remote or a keyboard also the looks. The artwork above gets all the height these leave, up to 60% of the window.
 
@@ -111,14 +111,14 @@ The same parts, each with the focus ring. Something always has the focus: play w
 
 | On | Keys |
 |---|---|
-| the player, controls resting | OK pauses and resumes and brings the controls back, an arrow only brings them back. Media keys always do what they say, and bring them back too |
+| the player or the open lyrics, controls resting | nothing shows the focus. OK pauses and resumes and brings the controls back, an arrow only brings them back. Media keys always do what they say, and bring them back too |
 | the row or the pills | Left and Right, or Up and Down, along them; from the row Up goes to the speaker, then the bar, the quality, the names, the like and "more", and the handle |
 | the bar | Left and Right seek |
 | the volume beside the speaker's name | Right from the name goes to it; Left and Right change it by 5, OK mutes, Up and Down leave it |
 | any control, OK held | the looks as cards: Left and Right move, OK chooses, Back leaves |
 | "more" | its list keeps the focus; Back closes it and returns to the arrow |
 | the lyrics' card | OK opens the lyrics |
-| the open lyrics | play has the focus; Right from the buttons goes to the lines, where Up and Down move, OK goes to that line in the song and Right reaches their timing. Lyrics without times scroll. Back, or OK on the handle above the bar, returns to the card |
+| the open lyrics | play has the focus; Right from the buttons goes to the lines, one of which has the ring: Up and Down move it, OK goes to that line in the song and Right reaches their timing. Lyrics without times scroll. Back, or OK on the handle above the bar, returns to the card |
 | Back | the looks, the lyrics, the actions and the player, one at a time |
 
 ## Provisional

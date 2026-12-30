@@ -702,7 +702,7 @@ private fun NowPlayingPreview(state: NowPlaying?, look: NowPlayingLook = NowPlay
             Box(modifier = Modifier.fillMaxSize()) {
                 ThemedBackdrop()
                 val shown = LyricsShown(lyrics, present = lyrics != Lyrics.None, on = true, toggle = {}, shiftMs = 0, stepShift = {})
-                WithLyrics(look, state, shown, { 55.0 }, previewActions, panelOpen = false, startsOpen = false) {
+                WithLyrics(look, state, shown, { 55.0 }, previewActions, panelOpen = false) {
                     NowPlayingScreen(
                         look = look,
                         state = state,

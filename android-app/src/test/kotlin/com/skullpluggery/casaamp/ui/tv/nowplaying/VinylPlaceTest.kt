@@ -72,10 +72,10 @@ class VinylPlaceTest {
 
     @Test fun theRecordGrowsWhereTheButtonsLeaveItRoom() {
         fun growth(layout: WindowLayout) = layout.ways().let { it.last().record.width / it.first().record.width }
-        listOf(phones.first { it.width == 411.dp }, Folds.ultraCover, Folds.ultraWide, Folds.ultraUpright, Folds.wide, television, WindowLayout(1280.dp, 800.dp, television = false, insets = bars)).forEach {
+        listOf(phones.first { it.width == 411.dp }, Folds.ultraCover, Folds.ultraUpright, WindowLayout(800.dp, 1280.dp, television = false, insets = bars)).forEach {
             assertTrue(growth(it) > 1.04f, "${growth(it)} in $it")
         }
-        assertEquals(1f, growth(laptop), 1e-3f)
+        listOf(laptop, book, sideways, Folds.ultraWide, Folds.wide, television, WindowLayout(1280.dp, 800.dp, television = false, insets = bars)).forEach { assertEquals(1f, growth(it), 1e-3f, "$it") }
     }
 
     @Test fun theArmAndTheRecordHaveOneScaleEverywhere() {

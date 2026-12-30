@@ -12,7 +12,6 @@ import com.skullpluggery.casaamp.theme.TurntablePlace
 import com.skullpluggery.casaamp.theme.heightFor
 import com.skullpluggery.casaamp.theme.lerp
 import com.skullpluggery.casaamp.theme.placeIn
-import com.skullpluggery.casaamp.theme.widthFor
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 
 /* The section that the turntable fills, from the window's top corner to the text, and how. */
@@ -20,8 +19,8 @@ internal data class VinylPlace(val fit: TurntableFit, val section: DpSize) {
     fun turntable(density: Density): TurntablePlace = fit.placeIn(with(density) { section.toSize() }, density)
 }
 
-/* The turntable while the buttons show, and `grown` into the room they leave: beside the text up to the window's top, where
-   the sheet's handle goes with them, and as far to the side as a column of pills was wide; above the text down to the words. */
+/* The turntable while the buttons show, and above the text `grown` into the room they leave, down to the words. Beside the text
+   it keeps its section, and the room is the lyrics'. */
 internal class VinylDeck(val shown: VinylPlace, val grown: VinylPlace) {
     /* How far the text moves aside for it. */
     val aside: Dp get() = grown.section.width - shown.section.width
@@ -32,17 +31,12 @@ internal class VinylDeck(val shown: VinylPlace, val grown: VinylPlace) {
 internal fun WindowLayout.vinylDeck(place: PrimaryPlace): VinylDeck {
     val shown = vinylPlace
     val grown = when {
-        laptop != null -> shown
-        artAbove -> vinylColumn.let { column ->
+        artAbove && laptop == null -> vinylColumn.let { column ->
             val room = (height - belowBar - armGap * 2 - columnIn(column.place).heightOf(column.words) - edges.bottom) / ArmEnds
             val turntable = room.coerceIn(column.turntable, maxOf(column.turntable, vinylInFull * PAST_THE_EDGE))
             shown.copy(fit = shown.fit.copy(bottom = height - belowBar - turntable, larger = PAST_THE_EDGE))
         }
-        else -> {
-            val fit = shown.fit.copy(top = belowBar)
-            val aside = if (book == null && place == PrimaryPlace.StackBeside) (fit.widthFor(height) - shown.section.width).coerceIn(0.dp, PillsWidth + BesideGap) else 0.dp
-            VinylPlace(fit, shown.section.copy(width = shown.section.width + aside))
-        }
+        else -> shown
     }
     return VinylDeck(shown, grown)
 }

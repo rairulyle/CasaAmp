@@ -459,15 +459,15 @@ class SelectedSpeaker(
     suspend fun cycleRepeatOwn() = onOwn { transport.cycleRepeat(it) }
 
     /** Takes this device out of its group without silencing the others, and returns once it is alone. A group it leads goes on
-     *  without it, with its queue; only one that does not play is dissolved instead, where this device `keepsQueue`. False
-     *  when it cannot leave like that, and nothing was changed, or when that does not show in time. */
-    suspend fun leaveOthers(keepsQueue: Boolean = false): Boolean {
+     *  without it, with its queue, where the server can do that; else only one that is silent is let go. False when it cannot
+     *  leave like that, and nothing was changed, or when that does not show in time. */
+    suspend fun leaveOthers(): Boolean {
         val source = ownSource() ?: return false
         val own = source.player
         if (!isTogether(own.playerId, players.players.value)) return true
         val followed = followedBy(own)
-        if (followed == null && source.isPlaying && !(handsOver() && source.activeQueue?.queueId == own.playerId)) return false
-        val leaving = if (followed == null && keepsQueue && !source.isPlaying) followersOf(own) else listOf(own.playerId)
+        if (followed == null && (source.isPlaying || source.isStarting) && !canHandOver(source)) return false
+        val leaving = if (followed == null && !handsOver()) followersOf(own) else listOf(own.playerId)
         try {
             players.setMembers(followed ?: own.playerId, remove = leaving)
         } catch (_: MaException) {
@@ -475,6 +475,10 @@ class SelectedSpeaker(
         }
         return withTimeoutOrNull(aloneWait) { players.players.first { !isTogether(own.playerId, it) } } != null
     }
+
+    /* The server ends a group whose queue is idle, also while it works on starting it. */
+    private fun canHandOver(source: PlaybackSource): Boolean = handsOver() &&
+        source.activeQueue?.let { it.queueId == source.player.playerId && it.state in setOf(PlaybackState.PLAYING, PlaybackState.PAUSED) } == true
 
     private fun handsOver() = (session.state.value as? SessionState.Ready)?.server?.isAtLeast(HAND_OVER_VERSION) == true
 

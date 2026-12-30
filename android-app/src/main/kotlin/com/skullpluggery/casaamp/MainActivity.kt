@@ -6,6 +6,7 @@ import android.app.SearchManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -21,6 +22,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.VolumeKey
+import com.skullpluggery.casaamp.core.playback.VolumeKeys
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.di.speakerSettings
@@ -58,6 +61,12 @@ private val mediaSessionKeys = mediaActions.keys + setOf(
     KeyEvent.KEYCODE_MEDIA_RECORD,
 )
 
+private val volumeKeyOf = mapOf(
+    KeyEvent.KEYCODE_VOLUME_UP to VolumeKey.UP,
+    KeyEvent.KEYCODE_VOLUME_DOWN to VolumeKey.DOWN,
+    KeyEvent.KEYCODE_VOLUME_MUTE to VolumeKey.MUTE,
+)
+
 class MainActivity : ComponentActivity() {
     private val session: MaSession by inject()
     private val client: MaClient by inject()
@@ -65,6 +74,7 @@ class MainActivity : ComponentActivity() {
     private val settings: Settings by inject(speakerSettings)
     private val searches: SearchRequests by inject()
     private val nowPlayingRequests: NowPlayingRequests by inject()
+    private val volumeKeys: VolumeKeys by inject()
     private val playback: PlaybackViewModel by viewModel()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -111,10 +121,17 @@ class MainActivity : ComponentActivity() {
     /* A public method of Activity; only androidx's own override of it is marked as restricted. */
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (volumeKeyOf[event.keyCode]?.let { takes(it, event) } == true) return true
         if (event.keyCode !in mediaSessionKeys) return super.dispatchKeyEvent(event)
         val action = mediaActions[event.keyCode]
         if (action != null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) playback.act(action)
         return true
+    }
+
+    private fun takes(key: VolumeKey, event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN) return volumeKeys.up(key)
+        val inCall = getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
+        return volumeKeys.down(key, event.repeatCount, event.eventTime, inCall) { work -> playback.act { work() } }
     }
 
     override fun onStart() {

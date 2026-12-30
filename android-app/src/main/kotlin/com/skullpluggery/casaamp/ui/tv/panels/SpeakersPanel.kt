@@ -170,6 +170,10 @@ internal fun settingsShownFor(speakers: List<SpeakerRow>, offered: Boolean, open
    a narrow panel is the level's; one with nothing to play has no button and still goes without, as its neighbors do. */
 internal fun rowsShowLevel(layout: WindowLayout, buttons: Boolean): Boolean = !buttons || layout.panelWidth >= levelBesideButtonFrom
 
+/* Whether a change of the selected speaker's or its group's volume shows in the list itself. */
+internal fun showsSelectedLevel(rowsShowIt: Boolean, expandedId: String?, speakers: List<SpeakerRow>, group: SpeakerGroup?): Boolean =
+    rowsShowIt || group?.volume != null || speakers.any { it.selected && it.player.playerId == expandedId }
+
 @Composable
 fun SpeakersPanel(
     visible: Boolean,
@@ -184,6 +188,7 @@ fun SpeakersPanel(
     message: PlaybackMessage?,
     actions: SpeakerActions,
     onClose: () -> Unit,
+    onLevelShown: (Boolean) -> Unit = {},
 ) {
     val configured = settingsShownFor(speakers, settingsOffered, openSettings)
     val partyFocus = remember { FocusRequester() }
@@ -234,6 +239,7 @@ fun SpeakersPanel(
                 startAt = lastConfigured,
                 takeFocus = { fromParty && partyFocus.tryRequestFocus() },
                 actions = actions,
+                onLevelShown = onLevelShown,
             )
         } else {
             val id = configured.player.playerId
@@ -262,6 +268,7 @@ private fun ColumnScope.SpeakersContent(
     startAt: String?,
     takeFocus: () -> Boolean,
     actions: SpeakerActions,
+    onLevelShown: (Boolean) -> Unit,
 ) {
     val latest by rememberUpdatedState(speakers)
     val messageFocus = remember { FocusRequester() }
@@ -271,6 +278,11 @@ private fun ColumnScope.SpeakersContent(
     var expandedId by remember { mutableStateOf<String?>(null) }
     var focusedChoice by remember { mutableStateOf<String?>(null) }
     val empty = speakers.isEmpty() && thisTv == null
+    val levelShown = showsSelectedLevel(rowsShowLevel(LocalWindowLayout.current, buttons = showsPointerControls()), expandedId, speakers, group)
+    DisposableEffect(levelShown) {
+        onLevelShown(levelShown)
+        onDispose { onLevelShown(false) }
+    }
     val focusSelected = {
         val target = latest.firstOrNull { it.selected } ?: latest.firstOrNull()
         when {
@@ -588,16 +600,19 @@ private fun RowScope.SpeakerLabels(name: String, status: String, available: Bool
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (followerCount > 0) {
-                val description = pluralStringResource(R.plurals.speaker_followers, followerCount, followerCount)
-                SpeakerTag(
-                    text = stringResource(R.string.speaker_followers_short, followerCount),
-                    available = available,
-                    modifier = Modifier.semantics { contentDescription = description },
-                )
-            }
+            if (followerCount > 0) FollowersTag(followerCount, available)
         }
     }
+}
+
+@Composable
+internal fun FollowersTag(count: Int, available: Boolean) {
+    val description = pluralStringResource(R.plurals.speaker_followers, count, count)
+    SpeakerTag(
+        text = stringResource(R.string.speaker_followers_short, count),
+        available = available,
+        modifier = Modifier.semantics { contentDescription = description },
+    )
 }
 
 @Composable
@@ -654,7 +669,7 @@ private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, focused: Boo
 }
 
 @Composable
-private fun CompactVolume(level: Int?, muted: Boolean) {
+internal fun CompactVolume(level: Int?, muted: Boolean) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
         verticalAlignment = Alignment.CenterVertically,
@@ -750,8 +765,19 @@ private fun Modifier.dragsLevel(level: Int?, onChange: ((by: Int) -> Unit)?): Mo
 }
 
 @Composable
+internal fun LevelBar(level: Int?, muted: Boolean, modifier: Modifier = Modifier, height: Dp = levelTrackHeight) {
+    Box(modifier = modifier.height(height).background(CasaTheme.colors.track, CasaTheme.shapes.pill)) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(((level ?: 0) / MAX_VOLUME).coerceIn(0f, 1f))
+                .background(if (muted) CasaTheme.colors.textTertiary else CasaTheme.colors.text, CasaTheme.shapes.pill),
+        )
+    }
+}
+
+@Composable
 private fun VolumeLevel(level: Int?, muted: Boolean, onChange: ((by: Int) -> Unit)? = null, modifier: Modifier = Modifier) {
-    val fill = if (muted) CasaTheme.colors.textTertiary else CasaTheme.colors.text
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
@@ -759,14 +785,7 @@ private fun VolumeLevel(level: Int?, muted: Boolean, onChange: ((by: Int) -> Uni
     ) {
         val trackHeight = if (LocalWindowLayout.current.television || onChange == null) levelTrackHeight else levelTrackHeightDragged
         Box(modifier = Modifier.weight(1f).dragsLevel(level, onChange).heightIn(min = volumeButtonSize(LocalWindowLayout.current)), contentAlignment = Alignment.CenterStart) {
-            Box(modifier = Modifier.fillMaxWidth().height(trackHeight).background(CasaTheme.colors.track, CasaTheme.shapes.pill)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(((level ?: 0) / MAX_VOLUME).coerceIn(0f, 1f))
-                        .background(fill, CasaTheme.shapes.pill),
-                )
-            }
+            LevelBar(level, muted, Modifier.fillMaxWidth(), trackHeight)
         }
         Text(
             text = level?.toString() ?: "–",

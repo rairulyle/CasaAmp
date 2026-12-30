@@ -1,10 +1,5 @@
 package com.skullpluggery.casaamp.ui.common
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -108,7 +103,7 @@ fun ServerPicker(
                 onClick = onRefresh,
                 size = FieldButtonSize,
                 iconSize = FieldButtonIconSize,
-                iconModifier = if (ui.scanning && LocalEffects.current.motion) Modifier.spinning() else Modifier,
+                iconModifier = if (ui.scanning) Modifier.spinning() else Modifier,
             )
         }
         underField()
@@ -141,17 +136,6 @@ fun ServerPicker(
             }
         }
     }
-}
-
-@Composable
-private fun Modifier.spinning(): Modifier {
-    val angle by rememberInfiniteTransition(label = "scan").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 1_200, easing = LinearEasing)),
-        label = "scanAngle",
-    )
-    return rotate(angle)
 }
 
 @Composable

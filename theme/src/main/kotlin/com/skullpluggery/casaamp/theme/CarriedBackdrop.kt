@@ -31,3 +31,11 @@ fun CarriedBackdrop(content: @Composable () -> Unit) {
         ) { content() }
     }
 }
+
+/* The same for a page that fills the window and only sometimes moves over another: the backdrop is under it while `carried`. */
+@Composable
+fun Modifier.backdropWhile(carried: () -> Boolean): Modifier {
+    val shared = LocalBackdrop.current
+    val background = CasaTheme.colors.background
+    return drawBehind { if (carried() && !paintBackdrop(shared, Offset.Zero)) drawRect(background) }
+}

@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
+import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -11,8 +12,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PlayerSheetTest {
     private val fast = 1f
     private val far = 0.1f
@@ -26,7 +35,7 @@ class PlayerSheetTest {
     }
 
     @Test fun thePageShowsFromTheFirstPull() = runTest {
-        val sheet = PlayerSheet(open = true)
+        val sheet = PlayerSheet(open = true, this)
         assertTrue(sheet.covers)
         sheet.pull(0.01f)
         assertFalse(sheet.covers)
@@ -34,7 +43,7 @@ class PlayerSheetTest {
     }
 
     @Test fun itStaysWithinTheWindow() = runTest {
-        val sheet = PlayerSheet(open = true)
+        val sheet = PlayerSheet(open = true, this)
         sheet.pull(-0.5f)
         assertTrue(sheet.covers)
         sheet.pull(3f)
@@ -42,7 +51,7 @@ class PlayerSheetTest {
     }
 
     @Test fun aPullThatLeavesAsksOnceAndAClosedSheetNoMore() = runTest {
-        val sheet = PlayerSheet(open = true)
+        val sheet = PlayerSheet(open = true, this)
         var left = 0
         sheet.pull(0.5f)
         sheet.letGo(0f, fast, far, motion = false) { left++ >= 0 }
@@ -57,7 +66,7 @@ class PlayerSheetTest {
     private val bar = Rect(20f, 800f, 380f, 856f)
     private val window = Size(400f, 900f)
 
-    private suspend fun sheetOver(place: Rect?, open: Boolean) = PlayerSheet(open).apply {
+    private suspend fun CoroutineScope.sheetOver(place: Rect?, open: Boolean) = PlayerSheet(open, this).apply {
         compact = place?.let { CompactPlace(it, it, Color.Black, emptyList(), picture = null) }
         settle(!open, motion = false)
     }
@@ -116,7 +125,7 @@ class PlayerSheetTest {
     }
 
     @Test fun aLongPullOnTheCompactPlayerOpensItAndAShortOneDoesNot() = runTest {
-        val sheet = PlayerSheet(open = false)
+        val sheet = PlayerSheet(open = false, this)
         var opened = 0
         sheet.pullOut(-0.05f)
         assertFalse(sheet.gone)
@@ -164,16 +173,56 @@ class PlayerSheetTest {
     }
 
     @Test fun aLongPullSpringsBackWhereItMayNotLeave() = runTest {
-        val sheet = PlayerSheet(open = true)
+        val sheet = PlayerSheet(open = true, this)
         sheet.pull(0.6f)
         sheet.letGo(0f, fast, far, motion = false) { false }
         assertTrue(sheet.covers)
     }
 
     @Test fun aShortPullSpringsBack() = runTest {
-        val sheet = PlayerSheet(open = true)
+        val sheet = PlayerSheet(open = true, this)
         sheet.pull(0.09f)
         sheet.letGo(0f, fast, far, motion = false) { error("closed") }
+        assertTrue(sheet.covers)
+    }
+
+    private fun TestScope.moving() = PlayerSheet(open = true, CoroutineScope(coroutineContext + object : MonotonicFrameClock {
+        override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+            delay(16)
+            return onFrame(currentTime * 1_000_000)
+        }
+    }))
+
+    @Test fun theLastPullsOfAQuickGestureNeverStopItOnItsWayBack() = runTest {
+        val sheet = moving()
+        repeat(5) { gesture ->
+            sheet.taken(900f)
+            repeat(3) { sheet.inTurn { pull(0.01f) } }
+            assertEquals(0.03f, sheet.offset, 1e-4f, "gesture $gesture")
+            sheet.inTurn { letGo(0f, fast, far, motion = true) { error("closed") } }
+            advanceUntilIdle()
+            assertTrue(sheet.covers, "left at ${sheet.offset} after gesture $gesture")
+        }
+    }
+
+    @Test fun pullsThatCatchItOnItsWayStillEndWithItWholeInPlace() = runTest {
+        val sheet = moving()
+        repeat(8) { gesture ->
+            sheet.taken(900f)
+            repeat(3) { sheet.inTurn { pull(0.02f) } }
+            sheet.inTurn { letGo(0f, fast, far, motion = true) { false } }
+            advanceTimeBy(20L + gesture * 16)
+        }
+        advanceUntilIdle()
+        assertTrue(sheet.covers, "left at ${sheet.offset}")
+    }
+
+    @Test fun itGoesBackWhenWhatTheFingerHeldIsGone() = runTest {
+        val sheet = moving()
+        sheet.taken(900f)
+        sheet.inTurn { pull(0.03f) }
+        sheet.inTurn { dropped(motion = true) }
+        advanceUntilIdle()
         assertTrue(sheet.covers)
     }
 }

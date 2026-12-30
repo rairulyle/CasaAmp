@@ -40,6 +40,8 @@ class TurntableGeometryTest {
         assertTrue(SPINDLE_RADIUS < RECORD_RADIUS * 0.1f)
     }
 
+    /* What a TV of any wide shape gives it: its height, and a width that follows from that. */
+    private val televisions = listOf(720, 1080, 1440, 2160).map { IntSize((it * TURNTABLE_ASPECT).roundToInt(), it) }
     private val narrow = listOf(IntSize(1080, 1100), IntSize(1080, 1700), IntSize(945, 800), IntSize(400, 1900), IntSize(300, 300))
     private val wide = listOf(IntSize(2256, 1100), IntSize(1856, 900), IntSize(1900, 400), IntSize(2560, 1600))
     private val sweep = (0..20).map { bareDeck.restDegrees + (armDegreesFor(1f, bareDeck) - bareDeck.restDegrees) * it / 20 }
@@ -50,7 +52,7 @@ class TurntableGeometryTest {
         bareDeckPlaceIn(size, centred).let { circle(it.topLeft + bareDeck.centre * it.height, RECORD_RADIUS * it.height) }
 
     @Test
-    fun offATvTheWholeArmStandsInAnAreaOfAnyShape() = (narrow.map { it to false } + wide.map { it to true } + wide.map { it to false }).forEach { (size, centred) ->
+    fun theWholeArmStandsInAnAreaOfAnyShape() = ((narrow + televisions).map { it to false } + wide.map { it to true } + wide.map { it to false }).forEach { (size, centred) ->
         val deck = bareDeckPlaceIn(size, centred)
         val area = boundsOf(size)
         sweep.flatMap { armParts(it, bareDeck).flatten() }.forEach { corner ->
@@ -59,7 +61,7 @@ class TurntableGeometryTest {
     }
 
     @Test
-    fun offATvTheRecordIsCutByNothingButTheLeftEdge() = (narrow + wide).forEach { size ->
+    fun theRecordIsCutByNothingButTheLeftEdge() = (narrow + wide + televisions).forEach { size ->
         val record = recordIn(size, centred = false)
         assertTrue(record.top >= -1f && record.bottom <= size.height + 1f && record.right <= size.width + 1f, "$record in $size")
         assertTrue(record.center.x >= 0f, "the spindle and most of the label are in sight in $size")
@@ -82,7 +84,14 @@ class TurntableGeometryTest {
     }
 
     @Test
-    fun offATvTheArmsPivotStandsOutsideTheRecordAtTheTopRight() {
+    fun onATvTheRecordIsAsHighAsTheScreenItsLabelInSightAndItsLeftEdgeRunsOff() = televisions.forEach { size ->
+        val record = recordIn(size, centred = false)
+        assertEquals(size.height.toFloat(), record.height, 2f)
+        assertTrue(record.left < 0f && bareLabelIn(size, centred = false).left > 0f, "$record in $size")
+    }
+
+    @Test
+    fun theArmsPivotStandsOutsideTheRecordAtTheTopRight() {
         assertTrue((bareDeck.pivot - bareDeck.centre).getDistance() > RECORD_RADIUS * 1.25f)
         assertTrue(bareDeck.pivot.x > bareDeck.centre.x && bareDeck.pivot.y < bareDeck.centre.y)
     }

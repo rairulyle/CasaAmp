@@ -467,7 +467,7 @@ None of this has been seen on a screen yet: it was built with tests and previews
 2. Press OK. Expected: the button answers at once, and the music plays.
 3. Press Right five times, slowly, then hold Left. Expected: one page after the other, each an item of a shelf under that shelf's name; the artwork moves less than the words, and nothing stutters. On every page but the first the bar opens for the compact player, smoothly, and closes again on the first. The colors follow within a second.
 4. On an album's page of the hero press Up, then OK. Expected: a ring around the words, then the album's page. Back: focus is on the hero's button, on the same page of the hero. On the first page the same opens now playing.
-5. Press OK on the button of a suggestion. Expected: it says "Loading…" at once and the music starts; the hero goes to its first page, which shows it.
+5. Press OK on the button of a suggestion. Expected: it says "Starting…" at once and the music starts; the hero goes to its first page, which shows it.
 6. Press Down from the button. Expected: the first shelf at the top, the hero gone, the compact player there. Up again: the hero, with focus on its button. Up twice more: the words, then the bar's Home.
 7. From the bar's Home press Left with the compact player there (from Search, for instance). Expected: focus on the compact player, where the button for the next song now shows; OK opens now playing, which grows out of it, and Back lets it shrink back. Right from it goes to its play button, to Next, then to Home, and both buttons do what they say.
 8. Turn on "Reduce effects" and turn the pages. Expected: they fade in place.

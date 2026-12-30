@@ -643,7 +643,8 @@ private fun Header(
                         CasaPill(
                             text = stringResource(
                                 when {
-                                    waiting || starting -> R.string.library_loading
+                                    waiting -> R.string.library_loading
+                                    starting -> R.string.playback_starting
                                     header.mediaType == MediaType.AUDIOBOOK && resumes -> R.string.action_resume
                                     else -> R.string.action_play
                                 },

@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.api.INVALID_DATA
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NoReplyException
+import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -80,9 +80,6 @@ enum class LibraryKind(val path: String, val sorts: SortSection) {
 /* What a genre holds of one kind. */
 data class GenreShelf(val type: MediaType, val items: List<MediaItem>)
 
-@Serializable
-data class LetterStart(val letter: String, val offset: Int)
-
 /* 2.10 has a sort key of its own for the artist of an album and of a track. */
 internal fun LibraryKind.orderBy(order: SortOrder): String = when {
     order != SortOrder.ARTIST -> checkNotNull(order.orderBy) { "$path has no order $order" }
@@ -130,8 +127,6 @@ private val handledTypes = setOf(
 
 private val sourced = setOf(LibraryKind.ARTISTS, LibraryKind.ALBUMS, LibraryKind.PLAYLISTS, LibraryKind.TRACKS)
 
-private val lettered = setOf(LibraryKind.ARTISTS, LibraryKind.ALBUMS, LibraryKind.TRACKS)
-
 private val searchedTypes = listOf("artist", "album", "track", "playlist", "radio", "audiobook", "podcast")
 
 /* Screens key cards by uri, and a lazy list with two equal keys crashes. Track lists of albums and
@@ -161,7 +156,9 @@ private fun typePath(mediaType: MediaType): String? = when (mediaType) {
     MediaType.PODCAST_EPISODE, MediaType.FOLDER, MediaType.UNKNOWN -> null
 }
 
-internal fun MaClient.serverHas(version: String) = (state.value as? ConnectionState.Connected)?.server?.isAtLeast(version) == true
+private val MaClient.server: ServerInfo? get() = (state.value as? ConnectionState.Connected)?.server
+
+internal fun MaClient.serverHas(version: String) = server?.isAtLeast(version) == true
 
 /* Null when the library does not have it. */
 internal suspend fun MaClient.libraryItemOf(item: MediaItem): MediaItem? = itemOrNull(
@@ -330,20 +327,14 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         if (source != null) putJsonArray("provider") { source.instances.forEach(::add) }
     }
 
-    /* Where each letter begins in the list `library` gives for the same order. Empty for a list the server has no index
-       of: any but these three, any order but by name, and every list before 2.11. */
+    /* Where each letter begins in the list `library` gives for the same order. Empty for a list the server has no index of. */
     suspend fun letterIndex(kind: LibraryKind, order: SortOrder, likedOnly: Boolean = false, source: SourceOption? = null): List<LetterStart> {
-        val direction = when (order) {
-            SortOrder.NAME_A_TO_Z -> "asc"
-            SortOrder.NAME_Z_TO_A -> "desc"
-            else -> return emptyList()
-        }
-        if (kind !in lettered || !client.serverHas(VERSION_2_11)) return emptyList()
+        if (!hasLetterIndex(kind, order, client.server)) return emptyList()
         val reply = client.call(
             "music/${kind.path}/letter_index",
             buildJsonObject {
                 put("sort_field", "sort_name")
-                put("sort_direction", direction)
+                put("sort_direction", if (order == SortOrder.NAME_Z_TO_A) "desc" else "asc")
                 putFilter(kind, likedOnly, source)
             },
         )

@@ -24,7 +24,17 @@ The unsigned bundle is `android-app/build/outputs/bundle/release/android-app-rel
 | Android TV manifest | leanback launcher, banner, touchscreen not required | all three |
 | [Code size](https://support.google.com/googleplay/android-developer/answer/18852573) | over 10 MB of DEX code needs R8, from February 15, 2027 | about 6 MB, with R8 |
 
-**The next target API level.** An app that targets API level 37 is kept off the local network until the user allows it (`ACCESS_LOCAL_NETWORK`). Most Music Assistant servers are on the local network, so [that permission](https://developer.android.com/privacy-and-security/local-network-permission) has to be built before the target is raised. From [August 25, 2027](https://developer.android.com/distribute/play-policies) it also needs a declaration in Play Console.
+### Raising the target to API level 37
+
+An app that targets 37 is kept off the local network until the user allows it ([`ACCESS_LOCAL_NETWORK`](https://developer.android.com/privacy-and-security/local-network-permission), shown as "Nearby devices"). CasaAmp is ready for that: `android-targetSdk` in `gradle/libs.versions.toml` is the one line to change, and the permission is then in the manifest by itself. With a lower target it stays out, as Google asks, because Android 17 grants it to such an app unasked. Try the higher target without raising it with `-Pcasaamp.targetSdk=37` on an Android 17 emulator.
+
+People who update to that build lose the access they had, so the app explains and asks at their next start. A server reached through a VPN such as Tailscale, or over the internet, needs no permission, and nobody is asked for one there.
+
+To do on the day the target is raised:
+
+- [ ] **Declaration.** From [August 25, 2027](https://developer.android.com/distribute/play-policies) Play Console wants to know [why the permission is needed and why a device picker is not enough](https://support.google.com/googleplay/android-developer/answer/16909972#local_network). Answer: "CasaAmp plays from the Music Assistant server the user runs at home, which is its only function. Android's picker shows only servers that announce themselves at that moment. Many do not, for example in a container or on another subnet, and their address is typed. The app also has to reach the same server again later, in the background and from a car, where no picker can be shown." Say in the listing and in the privacy policy what it is for.
+- [ ] **The other changes that come with the target**, on [Google's list](https://developer.android.com/about/versions/17/behavior-changes-17). They have not been checked. Those that touch CasaAmp: [sound from the background](https://developer.android.com/about/versions/17/changes/bg-audio) needs a foreground service with "while in use" rights, the pictures in a widget have a size limit that now throws, and certificate transparency is on for encrypted servers.
+- [ ] The steps about the local network in [the real TV checklist](real-tv-checklist.md), on a television with Android 17 or newer.
 
 ## Signing
 
@@ -87,7 +97,7 @@ The [declaration](https://support.google.com/googleplay/android-developer/answer
 
 ### Permissions
 
-None of the others needs a form today: internet and network state; wake lock; notifications (asked for once); the microphone (asked for on the first press of the microphone button); NFC. Say in the listing or the privacy policy what the microphone is for.
+None of the others needs a form today (for the local network, later, see above): internet and network state; wake lock; notifications (asked for once); the microphone (asked for on the first press of the microphone button); NFC. Say in the listing or the privacy policy what the microphone is for.
 
 ### Listing
 

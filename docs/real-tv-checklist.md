@@ -28,7 +28,7 @@ Use a **debug** build: release builds keep every log line out of logcat. Debug a
 
 ## 2. Start the session log
 
-Run these once, in their own terminal, and leave the last one running until step 35.
+Run these once, in their own terminal, and leave the last one running until step 40.
 
 ```sh
 adb logcat -G 16M
@@ -477,7 +477,18 @@ None of this has been seen on a screen yet: it was built with tests and previews
 7. From the bar's Home press Left with the compact player there (from Search, for instance). Expected: focus on the compact player, where the button for the next song now shows; OK opens now playing, which grows out of it, and Back lets it shrink back. Right from it goes to its play button, to Next, then to Home, and both buttons do what they say.
 8. Turn on "Reduce effects" and turn the pages. Expected: they fade in place.
 
-## 39. Wrap up
+## 39. Local network access
+
+Only on a television with Android 17 (API 37) or newer, and only with a build that targets 37 (`-Pcasaamp.targetSdk=37`). No emulator image of a television has Android 17 yet: this was tried on Android 16 with its test switch, so the system's own question may look different.
+
+1. Install over a signed-in copy that targets 36 and open the app. Expected: after about two seconds "Local network access" at the side with focus on Continue, and the notice at the top.
+2. Press Continue and allow. Expected: Android asks about nearby devices, then Home loads by itself.
+3. In Android's settings take the permission away again and open the app. Press Continue and refuse. Expected: no second question. Up from the bar leads to the notice, and OK on it opens the app's page in Android's settings. Allow it under Permissions, Nearby devices, and press Back: Home loads.
+4. Sign out, refuse, and enter a local address. Expected: "CasaAmp needs local network access to reach this address." at once, not after ten seconds. "Allow access" is right under the address. Allow it: the code for signing in from another device appears beside the form, and a phone on the same network can open its page.
+5. With access refused, sign in over Tailscale by its 100.x address, by its `.ts.net` name, and by a name of your own that leads there. Expected: all three work, artwork and this device as a speaker too, and nothing asks.
+6. With access allowed, play on this device, press Home and wait ten minutes. Expected: the music goes on. In Settings, About, Diagnostics "Local network access" says "Granted".
+
+## 40. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp.dev > dump-2-services.txt`

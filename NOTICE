@@ -164,3 +164,55 @@ Mochy Music
     when the line shows and how long it stands.
   android-app/src/main/kotlin/com/skullpluggery/casaamp/playback/MaSessionPlayer.kt
     how the line, the title and the artist are arranged.
+
+This product includes icons of the Solar icon set, by 480 Design and R4IN80W:
+
+Solar Icon Set
+  Source: https://www.figma.com/community/file/1166831539721848736
+    and https://github.com/480-Design/Solar-Icon-Set
+  Commit: 44017167688b49109d88ae6a98979b23d8950db0
+  Licence: Creative Commons Attribution 4.0 International (CC BY 4.0),
+    https://creativecommons.org/licenses/by/4.0/
+  Only the icons CasaAmp uses are included, converted and modified: to Compose
+  vectors in theme/src/main/kotlin/com/skullpluggery/casaamp/theme/AppIcons.kt,
+  whose lines are thicker on a television and some of which are smaller on
+  their grid, and to android-app/src/main/res/drawable/ic_widget_*.xml. The
+  originals are in theme/icons/solar/solar/. The icons in
+  theme/icons/solar/drawn/ are CasaAmp's own, built from shapes of the set and
+  of its extension.
+
+Solar Icons, the set's extension, by Hakim Saoudi
+  Source: https://github.com/saoudi-h/solar-icons
+  Commit: 87014b8af605efda08ea202863fbd8b75e3b759f
+  Licence: for its new icons the MIT License, below; for its corrections of
+    the set's icons (heart, shuffle, repeat, refresh) CC BY 4.0, as above
+  The icons used are in theme/icons/solar/extension/, and are converted and
+  modified in the same way.
+
+    MIT License
+
+    Copyright (c) 2024 Hakim Saoudi
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be included
+    in all copies or substantial portions of the Software.
+
+    The Software may include icons that are licensed under the Creative
+    Commons Attribution 4.0 International License (CC BY 4.0). Commercial
+    use is allowed, but attribution is required for the use of these icons.
+    See LICENSE-THIRD-PARTY for more details.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+    OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+    IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+    CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+    TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+    SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

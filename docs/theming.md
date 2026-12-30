@@ -210,3 +210,19 @@ A TV box has little GPU to spare, and a dropped frame is a failure. On the owner
 - **Lyrics on a TV redraw only when the line changes:** a line's size changes at once, so its letters are drawn once, and only its brightness and the list's position ease. No line is blurred there or drawn offscreen by itself. The page's faded ends take one layer, about half the screen, which is drawn anew only while the lines move; with Cover's surface behind it that makes one and a half full-screen draws.
 - **The look picker shows two live players at once** while it is open. The previews stand still; not measured on a real TV.
 - **What costs frames:** the record's turning, and track-change crossfades (600 ms each). A new theme adds no new cost.
+
+## Icons
+
+Every icon is an entry of `AppIcons` (`theme` module), named by what it is for, and is drawn by `CasaIcon`. The drawings are from the [Solar](https://github.com/480-Design/Solar-Icon-Set) set, in two of its styles:
+
+- **Bold**: play, pause, previous, next, starting, the three dots, the star and the note of a missing cover, and whatever is selected or on: the destination in view, liked, disliked, a checked speaker, the active speaker.
+- **Linear**: everything else. Shuffle and repeat stay Linear when they are on, in the accent color.
+
+The lines of a Linear icon are 2 thick on a TV and 1.5 elsewhere, on the grid of 24 (`iconStroke`). `ProvideWindowLayout` sets it once for the window.
+
+Only the icons in use are in the repository. `theme/icons/solar/manifest.txt` lists them, and the SVGs lie beside it, outside what the app is packaged from. To add an icon:
+
+1. Add a line to the manifest: the name, `solar` (the set), `extension` ([solar-icons](https://github.com/saoudi-h/solar-icons), for what the set lacks) or `drawn` (our own SVG in `theme/icons/solar/drawn`), and the path of the drawing there.
+2. Run `python scripts/icons.py`. It fetches the SVG from the pinned commit where it is missing, and writes `AppIcons.kt` and the widget's drawables. Commit all of it. It names SVGs that no line uses: delete those.
+
+A drawing of our own is on the grid of 24, with lines of 1.5, round ends and Solar's smooth corners.

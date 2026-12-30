@@ -164,6 +164,7 @@ Set `JAVA_HOME` to Android Studio's `jbr` folder, then:
 
 - [Music Assistant](https://music-assistant.io), which CasaAmp is a client for, and whose Sendspin client plays the audio (Apache 2.0, in `vendor/sendspin-kmp`).
 - [Mochy Music](https://github.com/realidkroo/Mochy-Music), for its awesome UI work, which heavily inspired CasaAmp's player, lyrics, look picker and Home, and whose turntable the Vinyl look is adapted from (GPL-3.0).
+- [Solar](https://www.figma.com/community/file/1166831539721848736) by 480 Design and R4IN80W, whose icons CasaAmp uses (CC BY 4.0), with some from its [extension](https://github.com/saoudi-h/solar-icons) by Hakim Saoudi (MIT).
 
 `NOTICE` lists every part that comes from another project.
 

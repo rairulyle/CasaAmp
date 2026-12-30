@@ -1,0 +1,97 @@
+# What an icon is for | where its drawing comes from | the drawing there | "mirrored" where it turns around in a right-to-left language, or how large
+# it is drawn where it fills the grid more than the others
+# See docs/theming.md, "Icons". A name that starts with ic_ is one of the drawables of the widget.
+
+Home | solar | Linear/Essentional, UI/Home Angle
+HomeSelected | solar | Bold/Essentional, UI/Home Angle
+Search | solar | Linear/Search/Magnifer
+SearchSelected | solar | Bold/Search/Magnifer
+Library | solar | Linear/Video, Audio, Sound/Music Library 2
+LibrarySelected | solar | Bold/Video, Audio, Sound/Music Library 2
+Stats | solar | Linear/Business, Statistic/Chart
+StatsSelected | solar | Bold/Business, Statistic/Chart
+Play | solar | Bold/Video, Audio, Sound/Play | 76%
+Pause | solar | Bold/Video, Audio, Sound/Pause | 72%
+Previous | solar | Bold/Video, Audio, Sound/Rewind Back | 85%
+Next | solar | Bold/Video, Audio, Sound/Rewind Forward | 85%
+Starting | solar | Bold/Time/Hourglass | 85%
+SkipBack | extension | video/Linear/rewind-30-seconds-back
+SkipForward | extension | video/Linear/rewind-30-seconds-forward
+Shuffle | extension | video/Linear/shuffle
+Repeat | extension | video/Linear/repeat
+RepeatOne | solar | Linear/Video, Audio, Sound/Repeat One
+Like | extension | like/Linear/heart
+Liked | extension | like/Bold/heart
+Dislike | solar | Linear/Like/Heart Broken
+Disliked | solar | Bold/Like/Heart Broken
+More | extension | ui/Bold/menu-dots-vertical
+Queue | solar | Linear/List/Playlist 2 | mirrored
+PlayNext | solar | Linear/List/Playlist | mirrored
+AddToQueue | extension | list/Linear/list-plus | mirrored
+AddToPlaylist | extension | ui/Linear/copy-plus
+Lyrics | extension | messages/Linear/chat-square-quote
+EndlessMix | extension | astronomy/Linear/infinite
+Sound | solar | Linear/Video, Audio, Sound/Soundwave
+Party | solar | Linear/Essentional, UI/Confetti
+Colors | solar | Linear/Design, Tools/Pallete 2
+SleepTimer | solar | Linear/Weather/Moon Sleep
+Speaker | solar | Linear/Home, Furniture/Speaker
+SpeakerSelected | solar | Bold/Home, Furniture/Speaker
+SpeakerGroup | drawn | Linear/Speaker Group
+SpeakerGroupSelected | drawn | Bold/Speaker Group
+Volume | solar | Linear/Video, Audio, Sound/Volume Loud | mirrored
+Muted | solar | Linear/Video, Audio, Sound/Volume Cross | mirrored
+MoveHere | solar | Linear/Arrows Action/Login 2 | mirrored
+Tag | drawn | Linear/Tag
+Checked | solar | Bold/Essentional, UI/Check Square
+Unchecked | solar | Linear/Video, Audio, Sound/Stop
+Changing | solar | Linear/Essentional, UI/Minus Square
+Album | solar | Linear/Video, Audio, Sound/Vinyl
+Person | solar | Linear/Users/User Rounded
+Track | solar | Linear/Video, Audio, Sound/Music Note
+MissingCover | solar | Bold/Video, Audio, Sound/Music Note
+Podcast | solar | Linear/Video, Audio, Sound/Podcast
+Folder | solar | Linear/Folders/Folder
+Filter | solar | Linear/Essentional, UI/Filter
+Microphone | solar | Linear/Video, Audio, Sound/Microphone
+Recent | solar | Linear/Time/History
+Star | solar | Bold/Like/Star
+Add | extension | ui/Linear/add
+Remove | extension | ui/Linear/minus
+Check | extension | ui/Linear/check
+Close | extension | ui/Linear/close
+Refresh | extension | arrows/Linear/refresh
+Back | solar | Linear/Arrows/Arrow Left | mirrored
+MoveUp | solar | Linear/Arrows/Arrow Up
+MoveDown | solar | Linear/Arrows/Arrow Down
+OpensPage | solar | Linear/Arrows/Alt Arrow Right | mirrored
+Expand | solar | Linear/Arrows/Alt Arrow Down
+Collapse | solar | Linear/Arrows/Alt Arrow Up
+Settings | solar | Linear/Settings, Fine Tuning/Settings
+Playback | solar | Linear/Video, Audio, Sound/Play Circle
+OpenOnPlay | solar | Linear/Arrows Action/Maximize
+WhenIdle | solar | Linear/Time/Stopwatch
+Appearance | extension | tools/Linear/paint-brush
+Effects | solar | Linear/Essentional, UI/Special Effects
+Television | solar | Linear/Electronic, Devices/TV
+Devices | solar | Linear/Electronic, Devices/Devices
+Delay | solar | Linear/Time/Clock Circle
+StreamFormat | solar | Linear/Settings, Fine Tuning/Tuning 2
+Account | solar | Linear/Users/User Circle
+SwitchAccount | solar | Linear/Users/Users Group Rounded
+RemoveAccount | solar | Linear/Users/User Minus Rounded
+Key | solar | Linear/Security/Key
+Server | solar | Linear/Electronic, Devices/Server
+Link | solar | Linear/Text Formatting/Link
+Certificate | solar | Linear/Security/Shield Check
+SignOut | solar | Linear/Arrows Action/Logout 2 | mirrored
+About | solar | Linear/Essentional, UI/Info Circle
+Version | solar | Linear/Network, IT, Programming/Hashtag
+Licenses | solar | Linear/Notes/Document Text
+Diagnostics | solar | Linear/Medicine/Pulse
+Share | solar | Linear/Essentional, UI/Share
+ic_widget_previous | solar | Bold/Video, Audio, Sound/Rewind Back | 85%
+ic_widget_play | solar | Bold/Video, Audio, Sound/Play | 76%
+ic_widget_pause | solar | Bold/Video, Audio, Sound/Pause | 72%
+ic_widget_next | solar | Bold/Video, Audio, Sound/Rewind Forward | 85%
+ic_widget_starting | solar | Bold/Time/Hourglass | 85%

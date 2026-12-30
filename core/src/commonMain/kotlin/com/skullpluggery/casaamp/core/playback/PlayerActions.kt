@@ -6,7 +6,7 @@ import com.skullpluggery.casaamp.core.model.MediaType
 enum class PlayerAction { PREVIOUS, SKIP_BACK, PLAY_PAUSE, SKIP_FORWARD, NEXT }
 
 /* What it keeps one step away, the most used first. */
-enum class MoreAction { SPEAKER, QUEUE, SHUFFLE, REPEAT, SLEEP_TIMER, ADD_TO_PLAYLIST, LYRICS, AUDIO_PATH, PARTY, LOOK }
+enum class MoreAction { SPEAKER, QUEUE, SHUFFLE, REPEAT, SPEED, SLEEP_TIMER, ADD_TO_PLAYLIST, LYRICS, AUDIO_PATH, PARTY, LOOK }
 
 val NowPlaying.transportActions: List<PlayerAction>
     get() = PlayerAction.entries.filter {
@@ -27,6 +27,7 @@ fun moreActions(playing: NowPlaying?, lyricsUseful: Boolean, timerOffered: Boole
             MoreAction.SPEAKER -> true
             MoreAction.QUEUE -> track == null || track.hasQueue
             MoreAction.SHUFFLE, MoreAction.REPEAT -> track?.canReorder == true
+            MoreAction.SPEED -> track?.hasSpeed == true
             MoreAction.SLEEP_TIMER -> timerOffered
             MoreAction.ADD_TO_PLAYLIST -> track?.playingItem?.mediaType == MediaType.TRACK
             MoreAction.LYRICS -> track?.canHaveLyrics == true && lyricsUseful

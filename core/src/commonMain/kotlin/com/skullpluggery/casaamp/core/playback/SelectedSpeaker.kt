@@ -494,6 +494,10 @@ class SelectedSpeaker(
         selectedSource()?.let { transport.cycleRepeat(it) }
     }
 
+    suspend fun setSpeed(speed: Double) {
+        selectedSource()?.transportQueue?.let { queues.setSpeed(it.queueId, speed) }
+    }
+
     suspend fun cycleSleepTimer() {
         val source = selectedSource() ?: return
         val leader = source.leader

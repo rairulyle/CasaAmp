@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.audio
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.playback.NORMAL_SPEED
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -44,7 +45,7 @@ class PathFixes(
         ServerSetting.NORMALISATION -> queues.turnOffNormalisation(fix.playerId)
         ServerSetting.DSP -> players.turnOffDsp(fix.playerId)
         ServerSetting.CROSSFADE -> queues.turnOffCrossfade(fix.playerId)
-        ServerSetting.SPEED -> queues.resetSpeed(fix.playerId)
+        ServerSetting.SPEED -> queues.setSpeed(fix.playerId, NORMAL_SPEED)
         ServerSetting.AMBIENT_SOUND -> queues.turnOffAmbientSound(fix.playerId)
     }
 

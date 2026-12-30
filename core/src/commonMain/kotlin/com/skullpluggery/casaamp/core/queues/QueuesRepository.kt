@@ -186,7 +186,8 @@ class QueuesRepository(
     /* The item that plays keeps the crossfade it started with. */
     suspend fun turnOffCrossfade(queueId: String) = command("crossfade", queueId) { put("crossfade_enabled", false) }
 
-    suspend fun resetSpeed(queueId: String) = command("set_playback_speed", queueId) { put("speed", 1.0) }
+    /* Of the item that plays: the server remembers it, and the next spoken item takes it over. What plays starts again where it was. */
+    suspend fun setSpeed(queueId: String, speed: Double) = start("set_playback_speed", queueId, Ask.NOTHING) { put("speed", speed) }
 
     suspend fun turnOffAmbientSound(queueId: String) = command("overlay", queueId) { put("enabled", false) }
 

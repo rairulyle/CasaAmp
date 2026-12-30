@@ -49,11 +49,14 @@ Mochy Music
     TurntableArt.kt, TurntableArm.kt and DiscCover.kt (the arm's size against
     the record).
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Turntable.kt
-    the plinth's finish (a soft shadow of widening copies, a diagonal gradient
-    and an edge that catches the light), from drawArmBase in TurntableArt.kt,
+    the plinth's diagonal gradient, from drawArmBase in TurntableArt.kt,
     the noise function of its brushed grain, from hash in TurntableArt.kt, and
     the framing (a record that may run off the window's edge), from
     discGeometryFor in DiscCover.kt.
+  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/ArmDrag.kt
+    (commit 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75) seeking by dragging the
+    arm: where it can be taken, how it follows the finger, its ticks and the
+    times of its lift, and the arc with the two times, from TurntableArm.kt.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/VinylRecord.kt
     the record's surface (grooves, the light on them, track gaps, run-out and
     lip), from drawVinyl in TurntableArt.kt, and the size of its label, from

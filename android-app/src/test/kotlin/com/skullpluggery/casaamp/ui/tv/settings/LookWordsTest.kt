@@ -15,7 +15,7 @@ class LookWordsTest {
     @Test
     fun aLookSaysHowItDiffersWhereThereIsAChoice() {
         assertEquals(listOf("Cover" to "The artwork, large", "Vinyl" to "A spinning record"), NowPlayingLook.entries.map { it.words.english() })
-        assertEquals(listOf("Dynamic" to "From the artwork", "OLED black" to "Pure black, white focus"), ColorSource.entries.map { it.words.english() })
+        assertEquals(listOf("Dynamic" to "From the artwork", "OLED black" to "Pure black background"), ColorSource.entries.map { it.words.english() })
         assertEquals(listOf("Standard" to null), HomeLook.entries.map { it.words.english() })
         assertEquals(listOf("Standard" to null), LibraryLook.entries.map { it.words.english() })
     }
@@ -23,7 +23,7 @@ class LookWordsTest {
     @Test
     fun aStreamFormatSaysWhatItSends() {
         assertEquals(
-            listOf("Automatic" to "Lossless, or smaller on mobile data", "Lossless" to "FLAC or PCM", "Smaller" to "Opus, uses less data"),
+            listOf("Automatic" to "Lossless, or smaller where data is metered", "Lossless" to "FLAC or PCM", "Smaller" to "Opus, uses less data"),
             StreamFormat.entries.map { it.words.english() },
         )
     }

@@ -65,7 +65,7 @@ class SettingsSummaryTest {
     @Test
     fun thisDeviceNamesTheSpeaker() {
         assertEquals("Den", SettingsCategory.ThisDevice.says(values))
-        assertEquals("Speaker off", SettingsCategory.ThisDevice.says(values.copy(useAsSpeaker = false)))
+        assertEquals("Not used as a speaker", SettingsCategory.ThisDevice.says(values.copy(useAsSpeaker = false)))
     }
 
     @Test

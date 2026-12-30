@@ -73,6 +73,11 @@ private const val FONT_HEIGHT = 1.172f
 private const val ROOM_NAME_EMS = 6.2f
 private const val TIME_EMS = 3.9f
 private const val SHORT_TIME_EMS = 2.8f
+private const val SHELF_TITLE_EMS = 3.6f
+private const val SORT_EMS = 7.2f
+
+/* The source's round chip, the sort chip's own room beside its words, and the gaps. */
+private val aroundShelfActions = 148.dp
 private val volumeBarLeast = 56.dp
 private val volumeBarMost = 96.dp
 
@@ -178,6 +183,9 @@ data class WindowLayout(
     val connectBeside = width >= connectBesideFrom
 
     val itemArtSize = if (compact || short) 160.dp else 256.dp
+
+    /* What a shelf is sorted by stands under the shelf's title where one row does not hold both and a chip for the source. */
+    val shelfActionsBelow = compact && width - edges.start - edges.end < emsOf(CasaType.rowTitle, SHELF_TITLE_EMS) + emsOf(CasaType.body, SORT_EMS) + aroundShelfActions
 
     /* A finger needs more than a focus ring does. */
     val menuRowHeight = if (television) MenuRowHeight else TouchTarget

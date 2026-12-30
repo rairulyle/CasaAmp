@@ -23,6 +23,12 @@ class WindowLayoutTest {
 
     private fun touched(width: Dp, height: Dp) = WindowLayout(width, height, television = false, insets = Edges(top = 24.dp, bottom = 24.dp))
 
+    @Test fun aNarrowShelfHasItsChipsUnderItsTitleOnceTheyDoNotFitBesideIt() {
+        fun window(width: Int, scale: Float) = WindowLayout(width.dp, 840.dp, television = false, fontScale = scale, textScale = SystemText(scale))
+        assertEquals(listOf(false, false, true, true), listOf(411 to 1f, 360 to 1f, 360 to 1.5f, 411 to 1.5f).map { (width, scale) -> window(width, scale).shelfActionsBelow })
+        assertEquals(false, window(700, 1.5f).shelfActionsBelow)
+    }
+
     @Test fun aTvKeepsTheSizesItsScreensWereDesignedWith() {
         assertEquals(Edges(CasaSpace.edgeHorizontal, CasaSpace.edgeVertical, CasaSpace.edgeHorizontal, CasaSpace.edgeVertical), tv.edges)
         assertEquals(tv.edges, tv.textEdges)

@@ -268,10 +268,7 @@ fun MediaShelf(
         } else if (titleAction == null) {
             ShelfTitle(title)
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
-                ShelfTitle(title)
-                titleAction()
-            }
+            BesideOrUnder(gap = CasaSpace.medium, title = { ShelfTitle(title) }, action = titleAction)
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
             LazyRow(
@@ -307,6 +304,22 @@ fun MediaShelf(
                     )
                 }
             }
+        }
+    }
+}
+
+/* A title and what its list is sorted by. */
+@Composable
+internal fun BesideOrUnder(gap: Dp, title: @Composable () -> Unit, action: @Composable () -> Unit, modifier: Modifier = Modifier) {
+    if (LocalWindowLayout.current.shelfActionsBelow) {
+        Column(modifier = modifier) {
+            title()
+            action()
+        }
+    } else {
+        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+            title()
+            action()
         }
     }
 }

@@ -121,6 +121,7 @@ fun CasaTextField(
     val reportFocus = LocalTextFieldFocus.current
     DisposableEffect(reportFocus) { onDispose { reportFocus(false) } }
     val leaves = LocalLeaves.current
+    val opens = LocalOpens.current
     val fieldModifier = Modifier.fillMaxWidth().focusRequester(focusRequester).then(if (leaves) Modifier.focusProperties { canFocus = false } else Modifier).onFocusChanged {
         reportFocus(it.isFocused)
         if (!it.isFocused) typing = false
@@ -128,7 +129,7 @@ fun CasaTextField(
         val direction = focusMoves[event.key]
         when {
             event.type != KeyEventType.KeyDown -> false
-            direction != null -> !keyboardOpen && focusManager.moveFocus(direction)
+            direction != null -> !keyboardOpen && focusManager.moveFocus(if (opens && direction == FocusDirection.Down) FocusDirection.Next else direction)
             event.key in openKeyboardKeys -> true.also {
                 scope.launch {
                     typing = false

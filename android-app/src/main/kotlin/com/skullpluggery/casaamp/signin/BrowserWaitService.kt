@@ -37,11 +37,22 @@ class BrowserWaitService : Service() {
             .setOngoing(true)
             .build()
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else 0
-        ServiceCompat.startForeground(this, NOTIFICATION, notification, type)
+        /* Refused when the app has left the front before this runs. */
+        if (!startsForeground { ServiceCompat.startForeground(this, NOTIFICATION, notification, type) }) stopSelf()
         return START_NOT_STICKY
     }
 
     override fun onTimeout(startId: Int) = stopSelf()
+}
+
+/* ForegroundServiceStartNotAllowedException is an IllegalStateException, and has a name of its own only from Android 12. */
+internal fun startsForeground(start: () -> Unit): Boolean = try {
+    start()
+    true
+} catch (_: IllegalStateException) {
+    false
+} catch (_: SecurityException) {
+    false
 }
 
 /* Without the service the sign-in still works, as long as it does not take long. */

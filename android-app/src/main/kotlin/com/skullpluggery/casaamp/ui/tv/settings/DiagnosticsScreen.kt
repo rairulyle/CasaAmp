@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,10 +48,12 @@ import com.skullpluggery.casaamp.diagnostics.WindowFacts
 import com.skullpluggery.casaamp.diagnostics.isFoldable
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.DiagnosticsViewModel
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
@@ -65,8 +69,9 @@ fun DiagnosticsRoute(viewModel: DiagnosticsViewModel, onReport: () -> Unit) {
     val sections = rememberSections(viewModel)
     val context = LocalContext.current
     val television = LocalWindowLayout.current.television
+    val moves = LocalEffects.current.motion
     var copied by remember { mutableStateOf(false) }
-    ReadingPage(title = stringResource(R.string.settings_diagnostics), spacing = CasaSpace.small, action = { modifier ->
+    ReadingPage(title = stringResource(R.string.settings_diagnostics), spacing = CasaSpace.small, loaded = sections.isNotEmpty(), action = { modifier ->
         Actions(modifier) {
             /* Nothing on a television would take the text. */
             if (!television) {
@@ -82,7 +87,7 @@ fun DiagnosticsRoute(viewModel: DiagnosticsViewModel, onReport: () -> Unit) {
             }
             Action(AppIcons.ReportProblem, stringResource(R.string.settings_report_problem), onClick = onReport)
         }
-    }) { report(sections) }
+    }) { report(sections, moves) }
 }
 
 /** What will happen and what goes along, before anything leaves the app. `openPage` shows a code to scan where no browser is. */
@@ -108,8 +113,9 @@ fun ReportProblemRoute(viewModel: DiagnosticsViewModel, openPage: (url: String) 
 @Composable
 private fun ReportProblemScreen(sections: List<ReportSection>, titles: Boolean, onToggleTitles: () -> Unit, onContinue: () -> Unit) {
     val television = LocalWindowLayout.current.television
+    val moves = LocalEffects.current.motion
     val state = stringResource(if (titles) R.string.settings_on else R.string.settings_off)
-    ReadingPage(title = stringResource(R.string.settings_report_problem), spacing = CasaSpace.small, action = { modifier ->
+    ReadingPage(title = stringResource(R.string.settings_report_problem), spacing = CasaSpace.small, loaded = sections.isNotEmpty(), action = { modifier ->
         Actions(modifier) {
             Action(AppIcons.OpenLink, stringResource(R.string.report_continue), onClick = onContinue)
             Action(
@@ -139,7 +145,7 @@ private fun ReportProblemScreen(sections: List<ReportSection>, titles: Boolean, 
                 modifier = Modifier.widthIn(max = readingMaxWidth).padding(bottom = CasaSpace.medium),
             )
         }
-        report(sections)
+        report(sections, moves)
     }
 }
 
@@ -204,28 +210,31 @@ private fun Action(icon: AppIcon, text: String, modifier: Modifier = Modifier, o
     CasaPill(text = text, onClick = onClick, icon = icon, modifier = modifier.heightIn(min = TouchTarget))
 
 /* As it is copied, in English wherever the app speaks another language: it is for whoever reads the report. */
-private fun LazyListScope.report(sections: List<ReportSection>) = sections.forEachIndexed { index, section ->
-    item(key = section.heading) { SectionHeading(section.heading, first = index == 0) }
-    items(section.rows, key = { "${section.heading} ${it.label}" }) { FactRow(it) }
-    items(section.lines) { line ->
-        Text(text = line, style = CasaType.caption, color = CasaTheme.colors.textSecondary, modifier = Modifier.widthIn(max = readingMaxWidth))
+private fun LazyListScope.report(sections: List<ReportSection>, moves: Boolean) = sections.forEachIndexed { index, section ->
+    item(key = section.heading) { SectionHeading(section.heading, first = index == 0, modifier = comes(moves)) }
+    items(section.rows, key = { "${section.heading} ${it.label}" }) { FactRow(it, comes(moves)) }
+    itemsIndexed(section.lines, key = { line, _ -> "${section.heading} $line" }) { _, line ->
+        Text(text = line, style = CasaType.caption, color = CasaTheme.colors.textSecondary, modifier = comes(moves).widthIn(max = readingMaxWidth))
     }
 }
 
+private fun LazyItemScope.comes(moves: Boolean): Modifier =
+    if (moves) Modifier.animateItem(CasaMotion.pageFades, CasaMotion.pageSlides, CasaMotion.pageFades) else Modifier.animateItem(CasaMotion.pageOnlyComes, null, null)
+
 @Composable
-private fun SectionHeading(text: String, first: Boolean) {
+private fun SectionHeading(text: String, first: Boolean, modifier: Modifier) {
     Text(
         text = text,
         style = CasaType.body,
         color = CasaTheme.colors.text,
-        modifier = Modifier.padding(top = if (first) 0.dp else CasaSpace.medium).semantics { heading() },
+        modifier = modifier.padding(top = if (first) 0.dp else CasaSpace.medium).semantics { heading() },
     )
 }
 
 @Composable
-private fun FactRow(row: ReportRow) {
+private fun FactRow(row: ReportRow, modifier: Modifier) {
     Row(
-        modifier = Modifier.widthIn(max = readingMaxWidth).fillMaxWidth().semantics(mergeDescendants = true) {},
+        modifier = modifier.widthIn(max = readingMaxWidth).fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
     ) {
         Text(text = row.label, style = CasaType.caption, color = CasaTheme.colors.textSecondary, modifier = Modifier.weight(LABEL_SHARE))

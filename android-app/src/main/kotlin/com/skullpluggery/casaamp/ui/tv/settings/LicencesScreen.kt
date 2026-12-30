@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.settings
 
 import androidx.annotation.RawRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -28,10 +30,12 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.LocalUnderBars
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ReportScroll
@@ -104,7 +108,7 @@ private fun rememberParagraphs(@RawRes text: Int): List<String> {
 
 @Composable
 fun TextPage(title: String, paragraphs: List<String>, action: (@Composable (Modifier) -> Unit)? = null) {
-    ReadingPage(title, spacing = CasaSpace.medium, action = action) {
+    ReadingPage(title, spacing = CasaSpace.medium, loaded = paragraphs.isNotEmpty(), action = action) {
         items(paragraphs) { paragraph ->
             Text(
                 text = paragraph,
@@ -119,8 +123,10 @@ fun TextPage(title: String, paragraphs: List<String>, action: (@Composable (Modi
 /* Text has nothing to focus, so the list itself takes focus and Up and Down scroll it by most of a screen.
    Up at the top is left to the frame: to the action above the list, or to the top bar. */
 @Composable
-internal fun ReadingPage(title: String, spacing: Dp, action: (@Composable (Modifier) -> Unit)? = null, content: LazyListScope.() -> Unit) {
+internal fun ReadingPage(title: String, spacing: Dp, loaded: Boolean, action: (@Composable (Modifier) -> Unit)? = null, content: LazyListScope.() -> Unit) {
     val listState = rememberLazyListState()
+    val motion = LocalEffects.current.motion
+    val there by animateFloatAsState(if (loaded) 1f else 0f, if (motion) CasaMotion.pageFades else CasaMotion.pageOnlyComes, label = "reading")
     val under = LocalUnderBars.current.copy(top = 0.dp)
     ReportScroll(listState)
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.control)) {
@@ -138,6 +144,7 @@ internal fun ReadingPage(title: String, spacing: Dp, action: (@Composable (Modif
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .graphicsLayer { alpha = there }
                 .reaching(under)
                 .scrollEdges(CasaSpace.large, bottomCut = listState::bottomCut)
                 .scrolledByKeys(listState),

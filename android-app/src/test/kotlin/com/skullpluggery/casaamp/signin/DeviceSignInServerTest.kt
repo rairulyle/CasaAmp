@@ -89,7 +89,9 @@ class DeviceSignInServerTest {
     }
 
     @Test fun withoutAPageItOnlyTakesABrowserBack() {
-        val door = LoopbackDoor(server, { afterReturnPage(testTexts, "com.example.app://sign-in/word") })
+        val waits = mutableListOf<Boolean>()
+        val door = LoopbackDoor(server, { afterReturnPage(testTexts, "com.example.app://sign-in/word") }, waits::add)
+        assertEquals(emptyList(), waits)
         val seen = CopyOnWriteArrayList<Pair<String, String>>()
         val address = runBlocking { door.open { secret, query -> ({ seen += secret to query; Unit }).takeIf { secret == "secret" } } }!!
         val port = address.substringAfter("127.0.0.1:").substringBefore('/').toInt()
@@ -102,6 +104,7 @@ class DeviceSignInServerTest {
         await { seen.toList() == listOf("secret" to "code=tok") }
         door.close()
         assertClosed(port)
+        assertEquals(listOf(true, false), waits)
     }
 
     /* Raw requests, so any method and path shape can be sent as written. */

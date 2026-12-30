@@ -34,6 +34,8 @@
     <string name="sign_in_with">Sign in with %1$s</string>
     <string name="sign_in_in_browser">Finish signing in in your browser, then come back here.</string>
     <string name="sign_in_cancel">Cancel</string>
+    <string name="sign_in_channel">Signing in</string>
+    <string name="sign_in_waiting">Waiting for the sign-in in your browser</string>
     <string name="sign_in_refused">The sign-in was refused.</string>
     <string name="sign_in_expired">The sign-in took too long. Try again.</string>
     <string name="sign_in_no_way">This server has no way to sign in that works on this device. Ask its administrator.</string>

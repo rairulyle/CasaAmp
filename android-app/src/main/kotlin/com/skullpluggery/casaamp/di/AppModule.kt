@@ -80,6 +80,7 @@ import com.skullpluggery.casaamp.signin.LoopbackDoor
 import com.skullpluggery.casaamp.signin.afterReturnPage
 import com.skullpluggery.casaamp.signin.hasBrowser
 import com.skullpluggery.casaamp.signin.lanAddress
+import com.skullpluggery.casaamp.signin.waitForBrowser
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AudioPathViewModel
 import com.skullpluggery.casaamp.ui.common.BrowseViewModel
@@ -312,7 +313,12 @@ val appModule = module {
                 DeviceSignIn(DeviceSignInServer(), lanAddress = { lanAddress(context) }, texts = { deviceSignInTexts(context, it) }, calls = calls, scope = scope)
             },
             newBrowserSignIn = { scope ->
-                BrowserSignIn(calls, LoopbackDoor(DeviceSignInServer(), pageAfter = { afterReturnPage(deviceSignInTexts(context, ""), links.next()) }), scope)
+                val door = LoopbackDoor(
+                    DeviceSignInServer(),
+                    pageAfter = { afterReturnPage(deviceSignInTexts(context, ""), links.next()) },
+                    waitForBrowser = context::waitForBrowser,
+                )
+                BrowserSignIn(calls, door, scope)
             },
             calls = calls,
             hasBrowser = hasBrowser(context),

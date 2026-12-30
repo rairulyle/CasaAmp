@@ -14,6 +14,7 @@ private const val LOOPBACK = "127.0.0.1"
 class LoopbackDoor(
     private val portal: SignInPortal,
     private val pageAfter: () -> DeviceSignInPage,
+    private val waitForBrowser: (Boolean) -> Unit,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ReturnDoor {
     override suspend fun open(onReturn: (secret: String, query: String) -> (() -> Unit)?): String? {
@@ -24,8 +25,13 @@ class LoopbackDoor(
 
             override fun returned(secret: String, query: String) = onReturn(secret, query)
         }
-        return withContext(io) { portal.open(LOOPBACK, page = { null }, links) {} }?.let { "http://$LOOPBACK:${it.port}/${it.code}/return" }
+        val opened = withContext(io) { portal.open(LOOPBACK, page = { null }, links) {} } ?: return null
+        waitForBrowser(true)
+        return "http://$LOOPBACK:${opened.port}/${opened.code}/return"
     }
 
-    override fun close() = portal.close()
+    override fun close() {
+        portal.close()
+        waitForBrowser(false)
+    }
 }

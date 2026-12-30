@@ -19,7 +19,7 @@ APP=com.skullpluggery.casaamp.dev
 KEY_PAUSE=0.4
 SETTLE=2
 LOAD=5
-CONTROLS_REST=36
+CONTROLS_REST=8
 
 usage() {
     echo "usage: $0 watch <adb serial> <seconds> <label>" >&2
@@ -199,7 +199,7 @@ expect_gone "Close lyrics"
 expect_focus "Lyrics"
 leg to-play DPAD_UP
 expect_focus "Play"
-# The controls go after 30 s without a key; the first one after that only brings them back.
+# The controls go after 3 s without a key (Settings, "Hide buttons after"); an arrow after that only brings them back.
 leg np-play MEDIA_PLAY
 expect_shown "Pause"
 run np-rest "$CONTROLS_REST"

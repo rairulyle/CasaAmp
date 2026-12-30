@@ -423,6 +423,13 @@
     <string name="settings_speaker_delay_value">%1$d ms</string>
     <string name="settings_speaker_delay_less">Less speaker delay</string>
     <string name="settings_speaker_delay_more">More speaker delay</string>
+    <string name="settings_hide_buttons">Hide buttons after</string>
+    <string name="settings_hide_buttons_help">On now playing. Tap to show them.</string>
+    <string name="settings_hide_buttons_help_keys">On now playing. Any arrow shows them. OK also pauses.</string>
+    <string name="settings_hide_buttons_3">3 seconds</string>
+    <string name="settings_hide_buttons_10">10 seconds</string>
+    <string name="settings_hide_buttons_30">30 seconds</string>
+    <string name="settings_hide_buttons_never">Never</string>
     <string name="settings_volume_in_player">Volume in the player</string>
     <string name="settings_volume_in_player_help">For other speakers and groups, on now playing</string>
     <string name="settings_show_lyrics">Show lyrics</string>

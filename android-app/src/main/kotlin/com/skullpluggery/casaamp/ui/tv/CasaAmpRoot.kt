@@ -1084,6 +1084,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val openOnPlay by viewModel.openNowPlayingOnPlay.collectAsStateWithLifecycle()
     val whenIdle by viewModel.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
     val volumeInPlayer by viewModel.showVolumeInPlayer.collectAsStateWithLifecycle()
+    val controlsStay by viewModel.controlsStay.collectAsStateWithLifecycle()
     val showLyrics by viewModel.showLyrics.collectAsStateWithLifecycle()
     val reduceEffects by viewModel.reduceEffects.collectAsStateWithLifecycle()
     val useAsSpeaker by viewModel.useAsSpeaker.collectAsStateWithLifecycle()
@@ -1113,6 +1114,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             setOpenNowPlayingOnPlay = viewModel::setOpenNowPlayingOnPlay,
             setShowNowPlayingWhenIdle = viewModel::setShowNowPlayingWhenIdle,
             setShowVolumeInPlayer = viewModel::setShowVolumeInPlayer,
+            setControlsStay = viewModel::setControlsStay,
             setShowLyrics = viewModel::setShowLyrics,
             setReduceEffects = viewModel::setReduceEffects,
             setUseAsSpeaker = viewModel::setUseAsSpeaker,
@@ -1148,6 +1150,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             openNowPlayingOnPlay = openOnPlay,
             showNowPlayingWhenIdle = whenIdle,
             showVolumeInPlayer = volumeInPlayer,
+            controlsStay = controlsStay,
             showLyrics = showLyrics,
             reduceEffects = reduceEffects,
             useAsSpeaker = useAsSpeaker,
@@ -1229,8 +1232,7 @@ private fun NowPlayingRoute(
     val hintDue by preferences.lookHintDue.collectAsStateWithLifecycle()
     RestingControls(
         rest = koinInject(),
-        playing = nowPlaying?.showsPlaying == true,
-        canSeek = nowPlaying?.seekable == true,
+        playing = nowPlaying?.run { showsPlaying && !showsStarting } == true,
         panelOpen = panelOpen,
         onKey = { actions.act(it, nowPlaying) },
     ) { LookPicker(

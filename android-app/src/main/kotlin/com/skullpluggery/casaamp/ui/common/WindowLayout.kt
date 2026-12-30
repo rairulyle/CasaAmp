@@ -175,7 +175,7 @@ data class WindowLayout(
 
     /* Now playing. The cover fills the window's side or middle, with the text over it, only on a television; else
        the artwork stands beside the text or, in an upright window, above it. On a TV the turntable is as
-       high as the window; elsewhere it keeps clear of the system's bars. At a fold the artwork takes one half and the text and the
+       high as the window and fills its side; elsewhere it stands on the backdrop in the artwork's place. At a fold the artwork takes one half and the text and the
        controls the other. */
     val artAbove = if (hinge != null) laptop != null else width < height
     val coverBehindText = television && hinge == null && !artAbove && width >= coverFrom && height - edges.top - edges.bottom >= sideColumnHeight

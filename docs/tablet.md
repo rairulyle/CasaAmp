@@ -45,7 +45,7 @@ Now playing, by the window's shape:
 | upright | the cover above the text, over the whole width | the turntable above the text; from 600 dp wide its record is whole and in the middle |
 | half open | the cover in one half, the text and controls in the other: beside each other as a book, above and below as a laptop | the same, with the turntable in its half |
 
-The record, the arm and the slab under it stand straight on the backdrop, so there is no edge between them and the text. The arm and its slab are always whole and clear of the status bar. Only the record may run off, over the left edge, where the window is narrow or the text stands beside it (`turntablePlaceIn` in the `theme` module; the place it is given is `VinylPlace` in `ui/tv/nowplaying`).
+Off a TV the turntable has no plinth and no platter: the record, the arm and the slab under it stand straight on the backdrop, so there is no edge between them and the text. The arm and its slab are always whole and clear of the status bar. Only the record may run off, over the left edge, where the window is narrow or the text stands beside it (`bareDeckPlaceIn` in the `theme` module; the place it is given is `VinylPlace` in `ui/tv/nowplaying`).
 
 The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it. Where the text and the controls still lack height, the title and the names keep one line each; lower still they scroll. No control is squeezed below 48 dp of room.
 

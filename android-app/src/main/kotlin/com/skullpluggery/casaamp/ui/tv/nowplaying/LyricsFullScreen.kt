@@ -196,6 +196,13 @@ internal fun pageLineLook(index: Int, current: Int, nearAlpha: Float, reading: B
 /* Lyrics beside the cover and the controls, or between them. */
 internal val WindowLayout.lyricsBeside: Boolean get() = !artAbove
 
+/* What the cover and the controls beside the lyrics have of the window. */
+internal val WindowLayout.lyricsControlsWidth: Dp get() = book?.start ?: (width * BESIDE_WIDTH)
+
+/* Where the cover and the names above the words end. */
+internal fun lyricsHeaderBottom(layout: WindowLayout): Dp =
+    layout.insets.top + headerTop + maxOf(headerCover, layout.lineOf(CasaType.rowTitle) + layout.lineOf(CasaType.body)) + CasaSpace.small
+
 /* Beside the cover the words begin where the handle, over the middle of the window, ends. */
 internal fun wordsTop(layout: WindowLayout): Dp = maxOf(layout.textEdges.top, layout.insets.top + handleRoom)
 
@@ -278,7 +285,7 @@ private fun LyricsFullScreen(
     Box(modifier = Modifier.fillMaxSize().growingGlass(stage, colors.text, colors.scrim).pulledIntoCard(stage, pull)) {
         if (layout.lyricsBeside) {
             /* The card is at the side of the words, so only they come out of it. */
-            val across = layout.book?.start ?: (layout.width * BESIDE_WIDTH)
+            val across = layout.lyricsControlsWidth
             Column(
                 modifier = Modifier.width(across).fillMaxHeight().padding(start = start, top = top, end = CasaSpace.medium, bottom = bottom),
                 verticalArrangement = Arrangement.Center,

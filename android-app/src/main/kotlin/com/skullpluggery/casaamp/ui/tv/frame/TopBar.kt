@@ -111,6 +111,10 @@ class FrameState {
     /* Whether Home's hero can be seen, as Home last said: its list keeps its place while another page is in front. */
     var heroInView by mutableStateOf(true)
         internal set
+
+    /* Whether the lyrics cover now playing. */
+    var lyricsOpen by mutableStateOf(false)
+        internal set
     internal var risingPlayer by mutableStateOf<State<Float>?>(null)
 
     /* How far the compact player at the bottom is in its place, from 0 to 1. */
@@ -130,9 +134,6 @@ class FrameState {
 
     /* The bar item a screen that opens next should leave focus on, instead of taking it into its content. */
     var pendingBarFocus: BarItem? = null
-
-    /* Where the bar itself ends. */
-    val barBottom: Dp get() = barHeight - BarGap
 
     val barFocused: Boolean get() = focusedBarItem != null
 
@@ -458,7 +459,7 @@ private fun TopBarPreview(
                     onPress = {},
                     onPlayPause = {},
                 )
-                ConnectionPill(notice, barBottom = null, modifier = Modifier.align(Alignment.TopCenter))
+                ConnectionPill(notice, Modifier.align(Alignment.TopCenter))
             }
         }
     }

@@ -6,7 +6,7 @@ import com.skullpluggery.casaamp.core.model.MediaType
 enum class PlayerAction { PREVIOUS, SKIP_BACK, PLAY_PAUSE, SKIP_FORWARD, NEXT }
 
 /* What it keeps one step away, the most used first. */
-enum class MoreAction { SPEAKER, QUEUE, SHUFFLE, REPEAT, SLEEP_TIMER, ADD_TO_PLAYLIST, LYRICS, AUDIO_PATH, PARTY }
+enum class MoreAction { SPEAKER, QUEUE, SHUFFLE, REPEAT, SLEEP_TIMER, ADD_TO_PLAYLIST, LYRICS, AUDIO_PATH, PARTY, LOOK }
 
 val NowPlaying.transportActions: List<PlayerAction>
     get() = PlayerAction.entries.filter {
@@ -18,8 +18,9 @@ val NowPlaying.transportActions: List<PlayerAction>
     }
 
 /* `lyricsUseful` is whether turning the lyrics on or off would change anything, `streamKnown` whether what comes out is
-   known although no queue plays it. */
-fun moreActions(playing: NowPlaying?, lyricsUseful: Boolean, timerOffered: Boolean, streamKnown: Boolean, partyOffered: Boolean): List<MoreAction> {
+   known although no queue plays it, `lookOffered` whether the looks are not a touch away, as they are for a finger that can
+   hold the artwork. */
+fun moreActions(playing: NowPlaying?, lyricsUseful: Boolean, timerOffered: Boolean, streamKnown: Boolean, partyOffered: Boolean, lookOffered: Boolean): List<MoreAction> {
     val track = playing?.takeIf { it.hasTrack }
     return MoreAction.entries.filter {
         when (it) {
@@ -31,6 +32,7 @@ fun moreActions(playing: NowPlaying?, lyricsUseful: Boolean, timerOffered: Boole
             MoreAction.LYRICS -> track?.canHaveLyrics == true && lyricsUseful
             MoreAction.AUDIO_PATH -> track != null && (track.hasQueue || streamKnown)
             MoreAction.PARTY -> partyOffered
+            MoreAction.LOOK -> track != null && lookOffered
         }
     }
 }

@@ -52,12 +52,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.skullpluggery.casaamp.theme.LocalEffects
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 private const val FLING_DECIDES = 1.4f
 private const val PROJECTED_SECONDS = 0.14f
@@ -104,6 +104,9 @@ class LyricsStage internal constructor(private val scope: CoroutineScope, open: 
 
     val progress: Float get() = held ?: settled.value
     val shown: Boolean by derivedStateOf { this.open || readying || held != null || settled.value > 0f }
+
+    /* The lyrics are on their way back into the card, which had the focus or gets it. */
+    internal val intoCard: Boolean get() = !open && shown && cardStands
 
     /* While a finger holds the card, the player under it must stay for the card to follow the finger. */
     internal val playerGone: Boolean by derivedStateOf { held == null && settled.value >= PLAYER_GONE_BY }
@@ -167,25 +170,45 @@ class LyricsStage internal constructor(private val scope: CoroutineScope, open: 
 }
 
 @Composable
-fun rememberLyricsStage(): LyricsStage {
+fun rememberLyricsStage(open: Boolean): LyricsStage {
     val scope = rememberCoroutineScope()
-    val stage = rememberSaveable(saver = Saver({ it.open }, { LyricsStage(scope, it) })) { LyricsStage(scope) }
+    val stage = rememberSaveable(saver = Saver({ it.open }, { LyricsStage(scope, it) })) { LyricsStage(scope, open) }
     val motion = LocalEffects.current.motion
     SideEffect { stage.motion = motion }
     return stage
 }
+
+/* Whether the listener has the lyrics open. Where they start open the choice also holds past a track without lyrics;
+   elsewhere such a track closes them for good. */
+@Stable
+internal class LyricsChoice(private val startsOpen: Boolean, open: Boolean = startsOpen) {
+    var open by mutableStateOf(open)
+        private set
+
+    fun chosen(open: Boolean) {
+        this.open = open
+    }
+
+    fun lyricsEnded() {
+        open = open && startsOpen
+    }
+}
+
+@Composable
+internal fun rememberLyricsChoice(startsOpen: Boolean): LyricsChoice =
+    rememberSaveable(saver = Saver({ it.open }, { LyricsChoice(startsOpen, it) })) { LyricsChoice(startsOpen) }
 
 val LocalLyricsStage = staticCompositionLocalOf<LyricsStage?> { null }
 
 private fun LyricsStage.placeOf(part: LayoutCoordinates): Rect? = screen?.takeIf { it.isAttached }?.localBoundingBoxOf(part, clipBounds = false)
 
 /* On the player: it fades as the lyrics grow over it, and once they cover it nothing of it is drawn or can be pressed. */
-internal fun Modifier.behindLyrics(stage: LyricsStage): Modifier = layout { measurable, constraints ->
+internal fun Modifier.behindLyrics(stage: LyricsStage): Modifier = onPlaced { stage.screen = it }.layout { measurable, constraints ->
     val player = measurable.measure(constraints)
     layout(player.width, player.height) {
         if (!stage.playerGone) player.placeWithLayer(0, 0) { alpha = 1f - smoothStep(stage.progress / PLAYER_GONE_BY) }
     }
-}.onPlaced { stage.screen = it }
+}
 
 /* On the player's artwork: the lyrics' small cover comes from it. */
 @Composable

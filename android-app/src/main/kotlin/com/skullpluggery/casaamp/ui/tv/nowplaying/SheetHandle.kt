@@ -8,13 +8,16 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.ui.common.TouchTarget
+import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
+import com.skullpluggery.casaamp.ui.common.theme.focusRing
 
 private val handleLength = 100.dp
 private val handleThickness = 5.dp
@@ -41,15 +46,20 @@ internal val handleRoom = TouchTarget - handleDown * 2
 
 internal val handleBottom = handleDown + handleThickness / 2 + handleRim
 
-/* At the top of what a finger pulls down. A tap on it closes that; a drag is left to what is around it. */
+/* At the top of what a finger pulls down. A press on it closes that; a drag is left to what is around it. */
 @Composable
 internal fun SheetHandle(@StringRes label: Int, onClose: () -> Unit, modifier: Modifier) {
     val says = stringResource(label)
+    val interactions = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
+            .restsWhenUnused()
+            .focusRing(pill)
             .size(width = handleLength + TouchTarget, height = handleRoom)
             .semantics { contentDescription = says }
-            .pressed(onClose),
+            .focusedByKeysOnly()
+            .okOrLooks(onClose)
+            .clickable(interactions, indication = null, onClick = onClose),
         contentAlignment = Alignment.TopCenter,
     ) {
         Box(

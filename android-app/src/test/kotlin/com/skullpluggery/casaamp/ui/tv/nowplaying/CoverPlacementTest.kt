@@ -3,12 +3,13 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.COVER_AS_GOOD_AS_GONE
+import com.skullpluggery.casaamp.theme.CoverPlace
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.Hinge
+import com.skullpluggery.casaamp.ui.common.TelevisionInsets
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -64,8 +65,6 @@ class CoverPlacementTest {
 
     @Test fun aWindowTooSmallForACoverShowsOnlyItsSurface() = assertNull(coverPlace(touched(369.dp, 500.dp)))
 
-    @Test fun onlyOnATelevisionDoesTheTextStandOverTheCover() {
-        assertTrue(WindowLayout(960.dp, 540.dp, television = true).coverBehindText)
-        listOf(phone, phoneSideways, unfolded, unfoldedSideways, tablet).forEach { assertFalse(it.coverBehindText, "$it") }
-    }
+    @Test fun onATelevisionTheCoverStandsBesideTheTextFromEdgeToEdge() =
+        assertEquals(CoverPlace(width = 0.44f, height = 1f), coverPlace(WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets)))
 }

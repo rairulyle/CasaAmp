@@ -9,10 +9,9 @@ import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.theme.CasaType
 
 @Composable
-fun PlayingFromLine(from: PlayingFrom, onOpenPage: (MediaItem) -> Unit, modifier: Modifier = Modifier, focusable: Boolean = true) = TextLink(
+fun PlayingFromLine(from: PlayingFrom, onOpenPage: (MediaItem) -> Unit, modifier: Modifier = Modifier) = TextLink(
     text = stringResource(if (from.endless) R.string.playing_from_mix else R.string.playing_from, from.name),
     style = CasaType.caption,
     onClick = from.page?.let { { onOpenPage(it) } },
     modifier = modifier,
-    focusable = focusable,
 )

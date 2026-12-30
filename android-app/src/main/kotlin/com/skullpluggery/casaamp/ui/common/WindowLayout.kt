@@ -44,19 +44,16 @@ private val gridGap = CasaSpace.medium
 private val touchedPanelMinWidth = 400.dp
 private val settingsPanesFrom = 680.dp
 private val connectBesideFrom = 900.dp
-private val coverFrom = 700.dp
-/* A TV's eight side buttons in a column. */
-private val sideColumnHeight = 472.dp
 private val deckTextWidth = 340.dp
+
+/* What a turntable that fills the left half leaves before the text's own margin, for its shadow. */
+internal val besideDeck = 14.dp
 private const val HOME_HERO_HEIGHT = 0.6f
 private const val PANEL_WIDTH = 0.4f
 private const val ART_HEIGHT_ABOVE = 0.6f
 private val artLeastHeight = 120.dp
 
-/* Now playing's column, from its own pieces: a line of the title, one of the names, the quality, and the controls under
-   them. On a TV those are the line that names the side buttons, the buttons, and the bar with the transport; elsewhere the bar,
-   the line with the times and the speaker, and the transport. */
-private val televisionControls = 192.dp
+/* A transport button in an upright or narrow window, as a part of the width. */
 private const val TRANSPORT_WIDTH = 0.21f
 
 /* Over and under a name, which is a link, and between the title and the names. */
@@ -87,8 +84,12 @@ data class Edges(val start: Dp = 0.dp, val top: Dp = 0.dp, val end: Dp = 0.dp, v
 @Immutable
 data class Hinge(val upright: Boolean, val start: Dp, val end: Dp)
 
+/* A TV has no bars, but may cut the picture's edge off: the lyrics' card at the bottom stands clear of it. */
+internal val TelevisionInsets = Edges(bottom = CasaSpace.edgeVertical - CasaSpace.small)
+
 /* Every size and arrangement that follows from the window, in one place. On a TV's 960 by 540 dp each value is the one
-   the screens were designed with. `insets` are the system's bars and the display's cutout; on a TV there are none.
+   the screens were designed with. `insets` are the system's bars and the display's cutout; on a TV there are no bars, and
+   only what the lyrics' card has to clear counts.
    `lyricsCard` is the part of the insets' bottom that now playing's lyrics take: it comes and goes with the track.
    `textScale` is the system's own scale, which enlarges small text more than large; without it all text grows by `fontScale`. */
 @Immutable
@@ -173,12 +174,10 @@ data class WindowLayout(
     /* A finger needs more than a focus ring does. */
     val menuRowHeight = if (television) MenuRowHeight else TouchTarget
 
-    /* Now playing. The cover fills the window's side or middle, with the text over it, only on a television; else
-       the artwork stands beside the text or, in an upright window, above it. On a TV the turntable has the window's
+    /* Now playing: the artwork beside the text or, in an upright window, above it. On a TV the turntable has the window's
        left half; elsewhere it stands in the artwork's place. At a fold the artwork takes one half and the text and the
        controls the other. */
     val artAbove = if (hinge != null) laptop != null else width < height
-    val coverBehindText = television && hinge == null && !artAbove && width >= coverFrom && height - edges.top - edges.bottom >= sideColumnHeight
     val deckInHalf = television && hinge == null && !artAbove && width / 2 >= deckTextWidth
     val artMaxHeight: Dp
         get() = (height * ART_HEIGHT_ABOVE).coerceAtMost(roomAboveTitle - CasaSpace.medium - CasaSpace.small - transportButton)
@@ -191,8 +190,11 @@ data class WindowLayout(
         get() = when {
             book != null -> width - book.end - CasaSpace.large - textEdges.end
             laptop != null || artAbove || !artShown -> width - textEdges.start - textEdges.end
-            else -> width - artMaxWidth - CasaSpace.large - textEdges.end
+            else -> width - (if (deckInHalf) width / 2 + besideDeck else artMaxWidth) - CasaSpace.large - textEdges.end
         }
+
+    /* Under the system's bar, or in a TV's margin: where now playing's handle begins, and where a list over it may. */
+    val handleTop get() = if (television) edges.top - CasaSpace.small else insets.top
 
     /* What each part of the column takes, as high as its text at this size of the system's font. */
     val titleLine get() = lineOf(CasaType.trackTitle)
@@ -208,7 +210,7 @@ data class WindowLayout(
         get() {
             val between = columnWidth - emsOf(CasaType.timecode, TIME_EMS) * 2 - speakerEnds
             val room = halfRoom - titleLine - namesLine - CasaSpace.small - qualityHeight - ProgressBarHeight - TouchTarget - transportLeast
-            return !television && between < emsOf(CasaType.caption, ROOM_NAME_EMS) && room >= timesLine
+            return between < emsOf(CasaType.caption, ROOM_NAME_EMS) && room >= timesLine
         }
 
     fun emsOf(style: TextStyle, ems: Float): Dp = scaled(style.fontSize) * ems
@@ -218,7 +220,7 @@ data class WindowLayout(
 
     private fun scaled(size: TextUnit): Dp = textScale?.run { size.toDp() } ?: (size.value * fontScale).dp
 
-    /* A touch layout's transport, high as well as wide. Above it the column has the title and names, of four lines at
+    /* The transport, high as well as wide. Above it the column has the title and names, of four lines at
        most, and the bar with the times. The artwork above gets all the room these leave. */
     val transportButton: Dp
         get() = if (compact || artAbove) ((width - textEdges.start - textEdges.end) * TRANSPORT_WIDTH).coerceIn(transportLeast, transportMost) else transportLeast
@@ -232,11 +234,10 @@ data class WindowLayout(
         }
     val roomAboveTitle get() = height - edges.top - edges.bottom - wordsInFull - barAndTimes
     val roomAboveBar get() = columnRoom - barAndTimes
-    private val columnInFull get() = wordsInFull + if (television) televisionControls else barAndTimes + CasaSpace.small + transportButton
+    private val columnInFull get() = wordsInFull + barAndTimes + CasaSpace.small + transportButton
 
-    /* Too low for all of it, the column keeps one line for the title and one for the names. What the music plays from stands
-       above the title only where there is room besides. A touch layout's column has more to give: see ColumnPlan. */
-    val columnShort get() = columnRoom < columnInFull - 1.dp
+    /* What the music plays from stands above the title only where there is room besides all of the column. ColumnPlan says
+       what gives way where there is not even that. */
     val columnHoldsSource get() = columnRoom >= columnInFull + sourceLine
 
     private fun marginsOf(across: Dp, down: Dp) = Edges(
@@ -266,7 +267,7 @@ fun ProvideWindowLayout(content: @Composable () -> Unit) {
             width = size.width.toDp(),
             height = size.height.toDp(),
             television = television,
-            insets = if (television) Edges() else systemEdges(),
+            insets = if (television) TelevisionInsets else systemEdges(),
             fontScale = fontScale,
             textScale = this,
             hinge = fold?.let { hingeOf(it, IntSize(size.width, size.height), this) },

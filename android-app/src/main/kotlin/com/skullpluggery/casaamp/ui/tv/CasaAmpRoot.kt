@@ -1,7 +1,5 @@
 package com.skullpluggery.casaamp.ui.tv
 
-import com.skullpluggery.casaamp.core.playback.AskedMusic
-import com.skullpluggery.casaamp.ui.common.LocalTrackStarts
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.ContentTransform
@@ -64,6 +62,7 @@ import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
+import com.skullpluggery.casaamp.core.playback.AskedMusic
 import com.skullpluggery.casaamp.core.playback.compactPlayerShown
 import com.skullpluggery.casaamp.core.playback.defaultPlayOption
 import com.skullpluggery.casaamp.core.playback.homeHeroOf
@@ -106,6 +105,7 @@ import com.skullpluggery.casaamp.ui.common.LocalMessageShown
 import com.skullpluggery.casaamp.ui.common.LocalPlayingItem
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalTextFieldFocus
+import com.skullpluggery.casaamp.ui.common.LocalTrackStarts
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.MediaActions
@@ -123,12 +123,12 @@ import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.heroShelves
-import com.skullpluggery.casaamp.ui.common.showsFocusedHero
-import com.skullpluggery.casaamp.ui.common.showsHero
 import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
 import com.skullpluggery.casaamp.ui.common.rememberVoiceInput
 import com.skullpluggery.casaamp.ui.common.shownMessage
+import com.skullpluggery.casaamp.ui.common.showsFocusedHero
+import com.skullpluggery.casaamp.ui.common.showsHero
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -172,11 +172,12 @@ import com.skullpluggery.casaamp.ui.tv.nav.openingOver
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LookPicker
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
+import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingRequests
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
 import com.skullpluggery.casaamp.ui.tv.nowplaying.PlayerFacts
+import com.skullpluggery.casaamp.ui.tv.nowplaying.RestingControls
 import com.skullpluggery.casaamp.ui.tv.nowplaying.WithLyrics
 import com.skullpluggery.casaamp.ui.tv.nowplaying.on
-import com.skullpluggery.casaamp.ui.tv.nowplaying.rememberControlsVisibility
 import com.skullpluggery.casaamp.ui.tv.panels.AudioPathPanel
 import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
 import com.skullpluggery.casaamp.ui.tv.panels.QueuePanel
@@ -185,7 +186,6 @@ import com.skullpluggery.casaamp.ui.tv.panels.SpeakersPanel
 import com.skullpluggery.casaamp.ui.tv.panels.TagPanel
 import com.skullpluggery.casaamp.ui.tv.panels.TagSubject
 import com.skullpluggery.casaamp.ui.tv.search.SearchKeyUse
-import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingRequests
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequest
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
 import com.skullpluggery.casaamp.ui.tv.search.SearchScreen
@@ -1086,7 +1086,7 @@ private fun NowPlayingRoute(
         LyricsShown(lyrics.lyrics, present = lyrics.present, on = showLyrics, toggle = toggleLyrics, shiftMs = lyricsShift, stepShift = lyricsModel::stepShift)
     }
     val hintDue by preferences.lookHintDue.collectAsStateWithLifecycle()
-    LookPicker(
+    RestingControls(playing = nowPlaying?.showsPlaying == true, panelOpen = panelOpen) { LookPicker(
         look = look,
         hasTrack = nowPlaying?.hasTrack == true,
         panelOpen = panelOpen,
@@ -1096,7 +1096,15 @@ private fun NowPlayingRoute(
         onLeave = onBack,
     ) { shown ->
         val facts = PlayerFacts(nowPlaying, position, shownMessage(message ?: silence, noticeShown, panelOpen)).on(shown)
-        WithLyrics(shown.look, facts.state, lyricsShown, facts.position, actions) { lyricsOpen ->
+        WithLyrics(
+            look = shown.look,
+            state = facts.state,
+            lyrics = lyricsShown,
+            position = facts.position,
+            actions = actions,
+            panelOpen = panelOpen,
+            startsOpen = LocalWindowLayout.current.television && !shown.still,
+        ) { lyricsOpen ->
             DisposableEffect(frame, lyricsOpen) {
                 frame.lyricsOpen = lyricsOpen
                 onDispose { frame.lyricsOpen = false }
@@ -1112,18 +1120,16 @@ private fun NowPlayingRoute(
                 sleepTimer = sleepTimer,
                 like = like,
                 actions = actions,
-                panelOpen = panelOpen || shown.picking || lyricsOpen,
+                covered = panelOpen || shown.picking || lyricsOpen,
                 onOpenQueue = onOpenQueue,
                 onOpenSpeakers = onOpenSpeakers,
                 onOpenAudioPath = onOpenAudioPath,
                 partyOffered = partyOffered,
                 onOpenParty = onOpenParty,
-                onBack = onBack,
-                controls = rememberControlsVisibility(initiallyVisible = shown.still),
                 onHold = shown.onHold,
             )
         }
-    }
+    } }
 }
 
 @Composable

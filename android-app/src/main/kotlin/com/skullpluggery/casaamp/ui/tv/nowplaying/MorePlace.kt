@@ -65,10 +65,9 @@ internal data class MorePlace(val list: DpRect, val columns: Int, val rows: Int,
 }
 
 /* Above what opened it, or under it, whichever holds it in one column; else beside it, in as many columns as the height asks
-   for. Never over what closes it, nor over a fold. `bar` is the system's at the bottom: the layout's own counts the lyrics'
-   card too. Left and right are the window's, whatever the reading direction. */
-internal fun morePlace(layout: WindowLayout, bar: Dp, anchor: DpRect, count: Int): MorePlace {
-    val room = roomFor(layout, bar, anchor)
+   for. Never over what closes it, nor over a fold; the lyrics' card is no matter to it. Left and right are the window's, whatever the reading direction. */
+internal fun morePlace(layout: WindowLayout, anchor: DpRect, count: Int): MorePlace {
+    val room = roomFor(layout.withoutLyricsCard, anchor)
     val close = anchor.inside(room)
     val middle = (close.left + close.right) / 2
     val atLeft = middle < (room.left + room.right) / 2
@@ -93,8 +92,8 @@ internal fun morePlace(layout: WindowLayout, bar: Dp, anchor: DpRect, count: Int
     return MorePlace(DpRect(start, top, start + cell * columns, top + height), columns, rows, cell, atLeft, close)
 }
 
-private fun roomFor(layout: WindowLayout, bar: Dp, anchor: DpRect): DpRect {
-    val whole = DpRect(layout.edges.start, layout.insets.top, layout.width - layout.edges.end, layout.height - bar)
+private fun roomFor(layout: WindowLayout, anchor: DpRect): DpRect {
+    val whole = DpRect(layout.edges.start, layout.handleTop, layout.width - layout.edges.end, layout.height - layout.insets.bottom)
     val hinge = layout.hinge ?: return whole
     val fold = (hinge.start + hinge.end) / 2
     return if (hinge.upright) {

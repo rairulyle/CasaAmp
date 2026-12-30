@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -47,15 +48,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -76,10 +81,11 @@ import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.PressWatch
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.byTouch
+import com.skullpluggery.casaamp.ui.common.clickOrHold
 import com.skullpluggery.casaamp.ui.tv.settings.words
-import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -123,7 +129,6 @@ fun LookPicker(
     player: @Composable (PlayerShown) -> Unit,
 ) {
     val layout = LocalWindowLayout.current
-    if (layout.television) return player(PlayerShown(look, still = false, picking = false, onHold = null))
     val scope = rememberCoroutineScope()
     val picker = remember { LookPickerState(scope) }
     val motion = LocalEffects.current.motion
@@ -136,7 +141,7 @@ fun LookPicker(
     val layers = remember(picker) { PlayerLayers { leave() } }
     layers.Holds(PlayerLayer.Picker, isOpen = { picker.isOpen }, close = { picker.close(liveNow) })
     BackHandler { layers.close() }
-    val offered = picksByHold(layout.television, hasTrack, panelOpen)
+    val offered = picksLooks(hasTrack, panelOpen)
     LaunchedEffect(offered) { if (!offered) picker.close(liveNow) }
     val onHold = remember(picker) {
         {
@@ -145,8 +150,24 @@ fun LookPicker(
             picker.open(liveNow)
         }
     }
+    val choose = { card: Int -> if (card == live) picker.close(live) else picker.choose(card) { onChoose(lookCards[card].look) } }
+    KeepsControls(picker.engaged)
+    val presses = remember { PressWatch() }
     val colors = CasaTheme.colors
-    Box(modifier = Modifier.fillMaxSize().onPreviewKeyEvent { picker.engaged && it.key != Key.Back }) {
+    Box(
+        modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+            if (!picker.engaged || event.key == Key.Back) return@onPreviewKeyEvent false
+            val down = event.type == KeyEventType.KeyDown
+            when (pickerKeyOf(event.key)) {
+                PickerKey.Left -> if (down) picker.step(by = -1, lookCards.lastIndex)
+                PickerKey.Right -> if (down) picker.step(by = 1, lookCards.lastIndex)
+                /* The rest of the hold that opened the cards chooses none of them. */
+                PickerKey.Choose -> if (if (down) presses.down(event.nativeKeyEvent.repeatCount) != null else presses.up() != null) choose(picker.nearest(lookCards.lastIndex))
+                null -> Unit
+            }
+            true
+        },
+    ) {
         if (picker.engaged) {
             Box(modifier = Modifier.fillMaxSize().drawBehind { drawRect(colors.scrim.copy(alpha = 1f), alpha = DIMMED_AROUND_CARDS * picker.shrink.value.coerceIn(0f, 1f)) })
         }
@@ -172,21 +193,22 @@ fun LookPicker(
                     }
                 }
             }
-            Choices(picker, layers, live, layout, onChoose)
+            Choices(picker, layers, live, layout, choose)
         }
-        if (offered && !picker.engaged) HoldHint(hintDue, layout, onHinted)
+        if (offered && !picker.engaged && layers.top == PlayerLayer.Sheet) HoldHint(hintDue, layout, onHinted)
     }
 }
 
 /* What takes every touch while the picker is up, and the name of the look in the middle, which also chooses it. */
 @Composable
-private fun BoxScope.Choices(picker: LookPickerState, layers: PlayerLayers, live: Int, layout: WindowLayout, onChoose: (NowPlayingLook) -> Unit) {
+private fun BoxScope.Choices(picker: LookPickerState, layers: PlayerLayers, live: Int, layout: WindowLayout, choose: (Int) -> Unit) {
     val density = LocalDensity.current
     val window = with(density) { Size(layout.width.toPx(), layout.height.toPx()) }
     val resting = remember(window, density) { density.places(shrink = 1f, window, layout) }
     val last = lookCards.lastIndex
-    val middle by remember(picker) { derivedStateOf { picker.page.roundToInt().coerceIn(0, last) } }
-    val choose = { card: Int -> if (card == live) picker.close(live) else picker.choose(card) { onChoose(lookCards[card].look) } }
+    val middle by remember(picker) { derivedStateOf { picker.nearest(last) } }
+    val named = remember { FocusRequester() }
+    KeepsFocus(focused = false, elsewhere = !picker.isOpen, target = named)
     val onTap by rememberUpdatedState { tap: CardTap ->
         when (tap) {
             is CardTap.Choose -> choose(tap.card)
@@ -211,13 +233,14 @@ private fun BoxScope.Choices(picker: LookPickerState, layers: PlayerLayers, live
         onClick = { choose(middle) },
         icon = Icons.Rounded.Check.takeIf { middle == live },
         modifier = Modifier
+            .focusRequester(named)
             .align(Alignment.TopCenter)
             .padding(top = with(density) { resting.bottom.toDp() } + CasaSpace.medium)
             .graphicsLayer { alpha = picker.shrink.value.coerceIn(0f, 1f) },
     )
 }
 
-/* Tells of the hold over the artwork, once on this device: `due` ends as soon as it shows. */
+/* Tells of the hold over the artwork, once on this device, in words for what is used: `due` ends as soon as it shows. */
 @Composable
 private fun BoxScope.HoldHint(due: Boolean, layout: WindowLayout, onHinted: () -> Unit) {
     val dueNow by rememberUpdatedState(due)
@@ -226,7 +249,7 @@ private fun BoxScope.HoldHint(due: Boolean, layout: WindowLayout, onHinted: () -
     LaunchedEffect(touch) {
         shows = false
         delay(hintAfter)
-        if (!dueNow || !touch || !layout.artShown) return@LaunchedEffect
+        if (!dueNow || !layout.artShown) return@LaunchedEffect
         shows = true
         onHinted()
         delay(hintFor)
@@ -241,7 +264,7 @@ private fun BoxScope.HoldHint(due: Boolean, layout: WindowLayout, onHinted: () -
     ) {
         AnimatedVisibility(visible = shows, enter = fadeIn(), exit = fadeOut()) {
             Text(
-                text = stringResource(R.string.now_playing_hold_hint),
+                text = stringResource(if (touch) R.string.now_playing_hold_hint else R.string.now_playing_hold_ok_hint),
                 style = CasaType.body,
                 color = CasaTheme.colors.text,
                 textAlign = TextAlign.Center,
@@ -283,6 +306,16 @@ private fun Modifier.card(picker: LookPickerState, index: Int, layout: WindowLay
             style = Stroke(CasaSpace.hairline.toPx() * 2 / scale),
         )
     }
+}
+
+/* Null where a held OK does what it always does. */
+internal val LocalLookHold = compositionLocalOf<(() -> Unit)?> { null }
+
+/* On the player's own controls: with a remote the artwork cannot be held, so OK held on any of them offers the looks. */
+@Composable
+internal fun Modifier.okOrLooks(onClick: () -> Unit): Modifier {
+    val hold = LocalLookHold.current ?: return this
+    return clickOrHold(onClick, hold)
 }
 
 /* A finger held still where nothing else takes it. Placed inside the screen's own tap, so that what a control takes is

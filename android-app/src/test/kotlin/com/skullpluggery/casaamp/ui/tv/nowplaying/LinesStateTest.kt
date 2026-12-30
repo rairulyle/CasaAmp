@@ -11,12 +11,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class PaneStateTest {
-    private val state = PaneState(initialAlpha = 1f).apply { current = 2 }
+class LinesStateTest {
+    private val state = LinesState().apply { current = 2 }
 
     private fun TestScope.following() = backgroundScope.launch { state.followAgain() }.also { runCurrent() }
 
-    private fun TestScope.change(block: PaneState.() -> Unit) {
+    private fun TestScope.change(block: LinesState.() -> Unit) {
         state.block()
         Snapshot.sendApplyNotifications()
         runCurrent()

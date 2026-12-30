@@ -10,28 +10,55 @@ import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.RunsOff
 import com.skullpluggery.casaamp.theme.TurntableFit
 import com.skullpluggery.casaamp.ui.common.Edges
+import com.skullpluggery.casaamp.ui.common.TelevisionInsets
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
-import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.Test
 
 class LyricsStageTest {
     private fun shown(on: Boolean = true, present: Boolean = true) =
         LyricsShown(Lyrics.Plain("one"), present = present, on = on, toggle = {}, shiftMs = 0, stepShift = {})
 
     @Test
-    fun aRemoteKeepsTheLyricsInThePlayerAndAFingerGetsTheCard() {
-        assertEquals(LyricsPlace.InPlayer, lyricsPlaceOf(previewNowPlaying, shown(), television = true))
-        assertEquals(LyricsPlace.InCard, lyricsPlaceOf(previewNowPlaying, shown(), television = false))
+    fun lyricsAreOfferedWhereThereAreSomeAndTheyAreOn() {
+        assertTrue(shown().offeredFor(previewNowPlaying))
+        assertFalse(shown(present = false).offeredFor(previewNowPlaying))
+        assertFalse(shown(on = false).offeredFor(previewNowPlaying))
+        assertFalse(shown().offeredFor(null))
     }
 
     @Test
-    fun nothingStandsWhereThereAreNoLyrics() = listOf(true, false).forEach { television ->
-        assertEquals(LyricsPlace.Nowhere, lyricsPlaceOf(previewNowPlaying, shown(present = false), television))
-        assertEquals(LyricsPlace.Nowhere, lyricsPlaceOf(previewNowPlaying, shown(on = false), television))
-        assertEquals(LyricsPlace.Nowhere, lyricsPlaceOf(null, shown(), television))
+    fun aTelevisionStartsWithTheLyricsOpenAndTheChoiceStaysFromTrackToTrack() {
+        val choice = LyricsChoice(startsOpen = true)
+        assertTrue(choice.open)
+        choice.lyricsEnded()
+        assertTrue(choice.open, "a track without lyrics changes nothing")
+        choice.chosen(open = false)
+        choice.lyricsEnded()
+        assertFalse(choice.open, "closed stays closed")
+        choice.chosen(open = true)
+        assertTrue(choice.open)
+    }
+
+    @Test
+    fun elsewhereTheyStartAsTheCardAndATrackWithoutLyricsClosesThem() {
+        val choice = LyricsChoice(startsOpen = false)
+        assertFalse(choice.open)
+        choice.chosen(open = true)
+        assertTrue(choice.open)
+        choice.lyricsEnded()
+        assertFalse(choice.open)
+    }
+
+    @Test
+    fun onATelevisionTheCardStandsClearOfTheEdge() {
+        val tv = WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets)
+        assertEquals(tv.edges, WindowLayout(960.dp, 540.dp, television = true).edges, "the margins stay as they were")
+        assertTrue(tv.withLyricsCard().insets.bottom - 8.dp - 48.dp >= TelevisionInsets.bottom)
+        assertEquals(tv, tv.withLyricsCard().withoutLyricsCard)
     }
 
     @Test

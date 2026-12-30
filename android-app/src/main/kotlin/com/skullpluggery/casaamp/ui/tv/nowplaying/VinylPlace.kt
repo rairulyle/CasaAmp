@@ -14,12 +14,10 @@ import com.skullpluggery.casaamp.theme.RunsOff
 import com.skullpluggery.casaamp.theme.TurntableFit
 import com.skullpluggery.casaamp.theme.heightFor
 import com.skullpluggery.casaamp.ui.common.WindowLayout
+import com.skullpluggery.casaamp.ui.common.besideDeck
 
 /* Between the window's edges and those of the plinth that end inside it. */
 private val aroundPlinth = 12.dp
-
-/* What a turntable that fills the left half leaves before the text's own margin, for its shadow. */
-private val besideDeck = 14.dp
 
 /* The turntable's room and how it stands there. It runs off the window on one side only, away from the text: over the top
    where the text is under it, else over the start. */

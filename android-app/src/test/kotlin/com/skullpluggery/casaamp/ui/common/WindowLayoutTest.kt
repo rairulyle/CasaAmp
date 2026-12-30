@@ -33,7 +33,7 @@ class WindowLayoutTest {
         assertEquals(MenuRowHeight, tv.menuRowHeight)
         assertEquals(0.dp, tv.indexBarInList)
         assertFalse(tv.compact || tv.sectionsBelow || tv.artAbove)
-        assertTrue(tv.settingsPanes && tv.connectBeside && tv.coverBehindText && tv.deckInHalf && tv.artShown)
+        assertTrue(tv.settingsPanes && tv.connectBeside && tv.deckInHalf && tv.artShown)
     }
 
     @Test fun contentStaysClearOfTheSystemsBarsAndTheCutout() {
@@ -122,7 +122,6 @@ class WindowLayoutTest {
         phones.filter { it.artAbove }.forEach { layout ->
             assertTrue(layout.artShown, "$layout")
             assertTrue(layout.artMaxHeight >= layout.height * 0.35f, "$layout")
-            assertFalse(layout.columnShort, "$layout")
         }
         assertFalse(touched(369.dp, 500.dp).artShown)
     }
@@ -140,20 +139,14 @@ class WindowLayoutTest {
     private fun middleOf(layout: WindowLayout): Dp {
         val art = if (layout.artAbove && layout.artShown) layout.artMaxHeight + CasaSpace.medium else 0.dp
         val names = 28.dp * layout.fontScale + 10.dp
-        val words = 38.dp * layout.fontScale + (if (layout.columnShort) names else names * 2) + 44.dp
-        val transport = CasaSpace.small + if (layout.columnShort) 64.dp else layout.transportButton
+        val words = 38.dp * layout.fontScale + names * 2 + 44.dp
+        val transport = CasaSpace.small + layout.transportButton
         val top = layout.laptop?.end ?: layout.edges.top
         return layout.height - top - layout.edges.bottom - (if (layout.laptop != null) CasaSpace.medium else art) - words - 80.dp - transport
     }
 
-    @Test fun onlyALowWindowShortensTheWords() {
-        assertTrue(coverSideways.columnShort)
-        assertFalse(unfoldedLandscape.columnShort || unfoldedPortrait.columnShort || cover.columnShort)
-    }
-
     @Test fun aTvsColumnIsTheSameAtEverySizeOfItsFont() {
         listOf(1f, 1.15f, 1.3f).map { tv.copy(fontScale = it) }.forEach {
-            assertFalse(it.columnShort, "$it")
             assertTrue(it.columnHoldsSource, "$it")
             assertFalse(it.speakerBelowTimes, "$it")
             assertEquals(36.dp, it.qualityHeight, "$it")
@@ -176,12 +169,11 @@ class WindowLayoutTest {
         assertTrue(book.settingsPanes)
         val categoriesEnd = book.edges.start + CasaSpace.control + book.settingsCategoriesWidth
         assertTrue(categoriesEnd <= 408.dp && categoriesEnd + book.settingsPanesGap >= 415.dp)
-        assertFalse(book.artAbove || book.coverBehindText || book.deckInHalf)
+        assertFalse(book.artAbove || book.deckInHalf)
     }
 
     @Test fun aLaptopHasTheArtworkUprightAndTheControlsFlat() {
         assertTrue(laptop.artAbove && laptop.artShown)
-        assertFalse(laptop.coverBehindText)
         assertEquals(unfoldedPortrait.panelWidth, laptop.panelWidth)
     }
 }

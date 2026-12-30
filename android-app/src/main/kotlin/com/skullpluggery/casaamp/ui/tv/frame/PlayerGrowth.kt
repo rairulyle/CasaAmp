@@ -25,14 +25,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
@@ -45,10 +48,12 @@ import androidx.compose.ui.util.lerp
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.theme.CasaMotion
+import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CoverLook
 import com.skullpluggery.casaamp.theme.CoverPictures
 import com.skullpluggery.casaamp.theme.TravelingCover
+import com.skullpluggery.casaamp.theme.barOutline
 import com.skullpluggery.casaamp.theme.barSurface
 import com.skullpluggery.casaamp.theme.rememberCoverPictures
 import com.skullpluggery.casaamp.ui.common.SCRUBBED_MILLIS
@@ -73,6 +78,7 @@ internal class PlayerGrowth(val shared: SharedTransitionScope, private val sheet
 
     /* The bar's color, from the music and not from the page under now playing. */
     var surface by mutableStateOf(Color.Transparent)
+    var outline by mutableStateOf<Color?>(null)
 
     /* Now playing is there to hold the surface that both stand on. */
     val holdsSurface: Boolean get() = moving && !sheet.gone
@@ -82,6 +88,10 @@ internal class PlayerGrowth(val shared: SharedTransitionScope, private val sheet
     var cover by mutableStateOf(Rect.Zero)
     val compact: Rect? get() = sheet.compact
     var window by mutableFloatStateOf(0f)
+
+    /* The container on its way, where the platform has it: not always as far as `open`. */
+    var container by mutableStateOf(Rect.Zero)
+        private set
 
     private val config = object : SharedTransitionScope.SharedContentConfig {
         override val SharedTransitionScope.SharedContentState.isEnabled: Boolean get() = sheet.from != null
@@ -110,7 +120,7 @@ internal class PlayerGrowth(val shared: SharedTransitionScope, private val sheet
             boundsTransform = scrubbedBounds,
             resizeMode = ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopCenter),
             zIndexInOverlay = if (player) 0f else 1f,
-            clipInOverlayDuringTransition = CasaTheme.shapes.bar.let { remember(it) { GrowingClip(it) { open } } },
+            clipInOverlayDuringTransition = CasaTheme.shapes.bar.let { remember(it) { GrowingClip(it, { open }) { bounds -> container = bounds } } },
         )
     }
 
@@ -120,11 +130,12 @@ internal class PlayerGrowth(val shared: SharedTransitionScope, private val sheet
     }
 }
 
-private class GrowingClip(private val corner: RoundedCornerShape, private val open: () -> Float) : SharedTransitionScope.OverlayClip {
+private class GrowingClip(private val corner: RoundedCornerShape, private val open: () -> Float, private val shown: (Rect) -> Unit) : SharedTransitionScope.OverlayClip {
     private val path = Path()
 
     override fun getClipPath(sharedContentState: SharedTransitionScope.SharedContentState, bounds: Rect, layoutDirection: LayoutDirection, density: Density): Path = path.apply {
         rewind()
+        shown(bounds)
         addRoundRect(RoundRect(bounds, CornerRadius(corner.topStart.toPx(bounds.size, density) * (1f - open()))))
     }
 }
@@ -155,23 +166,42 @@ internal fun Modifier.barWithPlayer(sheet: PlayerSheet?, hasPlayer: Boolean): Mo
     if (growth == null || sheet == null) return barSurface()
     var place by remember { mutableStateOf(Rect.Zero) }
     val color = CasaTheme.colors.barSurface
-    SideEffect { growth.surface = color }
+    val outline = CasaTheme.colors.barOutline
+    SideEffect {
+        growth.surface = color
+        growth.outline = outline
+    }
     DisposableEffect(sheet, place, hasPlayer) {
         val compact = place.takeUnless { it.isEmpty || !hasPlayer }
         sheet.compact = compact
         onDispose { if (sheet.compact === compact) sheet.compact = null }
     }
     val container = with(growth) { onGloballyPositioned { place = it.boundsInRoot() }.container(player = false) }
-    /* On its way the container under it has the surface, and the outline goes with the words. */
-    return container.graphicsLayer { alpha = if (growth.moving) compactLeft(growth.open) else 1f }.then(if (growth.holdsSurface) Modifier.barOutline() else Modifier.barSurface())
+    /* On its way the container under it has the surface. */
+    return container.graphicsLayer { alpha = if (growth.moving) compactLeft(growth.open) else 1f }.then(if (growth.holdsSurface) Modifier else Modifier.barSurface())
 }
 
 /* The page shows through a bar a little, and not through what grows over it. */
 private const val SOLID_BY = 0.04f
 
-/* The container's own color, the bar's: as strong as there at first, and soon opaque. */
-internal fun Modifier.barColored(growth: PlayerGrowth): Modifier = drawBehind {
-    if (growth.moving) growth.surface.let { drawRect(it.copy(alpha = lerp(it.alpha, 1f, (growth.open / SOLID_BY).coerceAtMost(1f)))) }
+/* The container's own color, the bar's: as strong as there at first, and soon opaque. The bar's outline stays around it and
+   goes as it becomes the window. */
+@Composable
+internal fun Modifier.barColored(growth: PlayerGrowth): Modifier {
+    val corner = CasaTheme.shapes.bar.topStart
+    return drawWithContent {
+        if (growth.moving) growth.surface.let { drawRect(it.copy(alpha = lerp(it.alpha, 1f, (growth.open / SOLID_BY).coerceAtMost(1f)))) }
+        drawContent()
+        val outline = growth.outline
+        val container = growth.container
+        if (growth.moving && outline != null && !container.isEmpty) {
+            /* It is drawn at the window's size and shown at the container's. */
+            val shown = container.width / size.width
+            val line = CasaSpace.hairline.toPx() / shown
+            val round = CornerRadius((corner.toPx(container.size, this) * (1f - growth.open) / shown - line / 2).coerceAtLeast(0f))
+            drawRoundRect(outline, Offset(line / 2, line / 2), Size(size.width - line, container.height / shown - line), round, Stroke(line), alpha = 1f - growth.open)
+        }
+    }
 }
 
 /* In the place of the compact player's cover. The one at rest stays ready while the other travels. */

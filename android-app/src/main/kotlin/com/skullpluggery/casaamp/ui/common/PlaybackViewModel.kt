@@ -45,6 +45,7 @@ import com.skullpluggery.casaamp.core.tags.TapOutcome
 import com.skullpluggery.casaamp.core.tags.TapResult
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
+import com.skullpluggery.casaamp.playback.playbackLog
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -64,6 +65,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 private val messageDuration = 4.seconds
 
@@ -153,6 +155,21 @@ internal suspend fun startPlay(
     val started = play()
     playMediaMessage(started, connecting(), done)?.let(show)
     if (started) played(option)
+}
+
+private val playLog = playbackLog("Play")
+
+/* The two lines that tell in a report how long the server took. An error's own text can name what was asked for. */
+internal suspend fun logged(option: PlayOption, log: (String) -> Unit, time: TimeSource = TimeSource.Monotonic, play: suspend () -> Boolean): Boolean {
+    val start = time.markNow()
+    val took = { "${option.wire} after ${start.elapsedNow().inWholeMilliseconds} ms" }
+    log("asked: ${option.wire}")
+    return try {
+        play().also { sent -> log(if (sent) "answered: ${took()}" else "no speaker: ${option.wire}") }
+    } catch (e: Exception) {
+        log("failed: ${took()}, ${e::class.simpleName}${(e as? MaException)?.let { " ${it.errorCode}" }.orEmpty()}")
+        throw e
+    }
 }
 
 data class ThisTvRow(val name: String, @StringRes val status: Int)
@@ -366,7 +383,7 @@ class PlaybackViewModel(
             option = option,
             done = done,
             connecting = { !speakersLoaded.value || waitingForOwn.value },
-            play = { play() },
+            play = { logged(option, log = { playLog.i(it) }) { play() } },
             show = ::show,
             played = { _played.tryEmit(it) },
         )

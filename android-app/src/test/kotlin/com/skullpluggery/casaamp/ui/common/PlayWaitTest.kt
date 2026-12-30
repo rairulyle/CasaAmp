@@ -5,6 +5,7 @@ import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.playback.AskedMusic
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
@@ -16,7 +17,10 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayWaitTest {
@@ -54,5 +58,18 @@ class PlayWaitTest {
         assertEquals(Icons.Rounded.HourglassEmpty to R.string.playback_starting, playPauseFace(isPlaying = true, isStarting = true))
         assertEquals(Icons.Rounded.Pause to R.string.action_pause, playPauseFace(isPlaying = true, isStarting = false))
         assertEquals(Icons.Rounded.PlayArrow to R.string.action_play, playPauseFace(isPlaying = false, isStarting = false))
+    }
+
+    @Test
+    fun theLogTellsHowLongAPlayTookAndNothingOfWhatWasPlayed() = runTest {
+        val time = TestTimeSource()
+        val lines = mutableListOf<String>()
+        logged(PlayOption.REPLACE, { lines += it }, time) {
+            time += 8.seconds
+            true
+        }
+        logged(PlayOption.REPLACE, { lines += it }, time) { false }
+        assertFailsWith<MaException> { logged(PlayOption.PLAY, { lines += it }, time) { throw MaException(3, "Quiet Hours not found") } }
+        assertEquals(listOf("asked: replace", "answered: replace after 8000 ms", "asked: replace", "no speaker: replace", "asked: play", "failed: play after 0 ms, MaException 3"), lines)
     }
 }

@@ -211,6 +211,41 @@ A TV box has little GPU to spare, and a dropped frame is a failure. On the owner
 - **The look picker shows two live players at once** while it is open. The previews stand still; not measured on a real TV.
 - **What costs frames:** the record's turning, and track-change crossfades (600 ms each). A new theme adds no new cost.
 
+## Motion
+
+Every motion of the app, for whoever builds the same thing on another platform. The values are in `CasaMotion` (`theme/Motion.kt`), named by what they are. Springs are given here as their response and bounce, which Apple's `spring(duration:bounce:)` takes as they are; Compose's stiffness is (2π / response)² and its damping ratio 1 − bounce. "Way" is the whole distance a change goes. Where a finger drives a change, it can take it at any moment, and a spring goes on from there at the finger's speed.
+
+With "reduce effects" whatever travels, grows or springs is in its place at once; pages, menus and pictures only fade.
+
+| What | When | Built with | Values | On Apple platforms | On the web |
+|---|---|---|---|---|---|
+| Now playing grows out of the compact player, and goes back | opened, Back; a finger on the compact player or the player | shared bounds and a shared cover in a seekable transition, driven by an anchored drag of two places | 0.46 s, no bounce; as fast as the finger down to 0.15 s; goes past 36 dp or 300 dp/s; compact words out by 30%, the player's in from 40%, the bar gone by 60% | `matchedGeometryEffect`, or the zoom navigation transition, with an interactive `DragGesture` | one shared `view-transition-name`; under a finger, pointer events that seek a Web Animation |
+| Lyrics: their card grows into the page, and the page goes back | the card pressed or pulled, Back, the page pulled | the same: one shared cover, a growing outline, an anchored drag | opens 0.41 s, bounce 0.08; closes 0.39 s, bounce 0.02; changes past 38% of the way or 1.4 ways a second; the player gone by 30%, the page in from 30% to 75%, the names from 80% | the same as above | the same as above |
+| A line of the lyrics moves on | the song | an animated scroll, and an animated value for each line's light | 0.95 s, easing (0.42, 0, 0.16, 1); the light 0.42 s | `ScrollViewReader`, animated | `scrollTo` driven by a Web Animation |
+| The line in the lyrics' card | the song | an animated change of content, sliding | rolls 0.44 s, bounce 0.14, fades 0.31 s; one too long slides, 0.89 s | `.transition(.push)` | a Web Animation on `transform` |
+| The next or previous song in the compact player | a finger to the side | an anchored drag of three places; no pager, for the server says what the next song is only once it plays | past 50% of the width or 500 dp/s; 0.35 s, no bounce; gives 30% where there is no other song; waits up to 1.5 s for the song | `DragGesture` with `onEnded` | pointer events |
+| The looks as cards | the player held | a pager for turning; the player itself shrinks into its card by its scale | 0.43 s, bounce 0.12; the chosen card fades off in 0.28 s | a paging `ScrollView` (`scrollTargetBehavior(.viewAligned)`) and `scaleEffect` | CSS scroll snapping and `transform` |
+| Home's hero turns | by itself, the remote, a finger | a pager | by itself 1.15 s, asked for 0.6 s, easing (0.32, 0, 0.15, 1); the words travel 60% of the width and are gone at 53%, the picture 18% | a paging `ScrollView` with `scrollTransition` | CSS scroll snapping with a scroll timeline |
+| The hero's words change in their place | the track | an animated change of content | in 0.31 s, bounce 0.2, by a third of the height, fading 0.22 s; out 0.16 s, fading 0.14 s | `.transition` | View Transitions |
+| A page opens and closes | navigation | the platform's page transition: slide and fade | an eighth of the width, 0.40 s, bounce 0.05; fades 0.36 s | a custom `Transition` on the navigation | View Transitions |
+| A card's cover flies into the page it opens | navigation from a card | a shared element | there 0.51 s, bounce 0.12; back 0.6 s, easing (0.26, 0.04, 0, 1) | the zoom navigation transition | `view-transition-name` on the cover |
+| A page is carried back | the back swipe | the platform's predictive back | shrinks toward 42%, most of it within 70% of the short side; home in 0.35 s | the interactive dismissal of the zoom transition | none: the browser's own |
+| A side panel | opened, closed; swiped to its side | an animated entry, and an anchored drag of two places | 0.24 s; past 30% of its width or 800 dp/s; settles in 0.16 s | an `.inspector`, or `.transition(.move(edge:))` with a `DragGesture` | a `dialog` with `@starting-style`, and pointer events |
+| A small menu | its control pressed | an animated entry from where the control is | from 30% of its size, solid at 40% of the way; opens 0.42 s, bounce 0.05; closes 0.38 s; each row 4% of the way behind the one before | `Menu` | the Popover API with `@starting-style` |
+| The list behind the chevron | the chevron | an animated entry | from 70% of its size, rows 40 ms apart, 0.39 s, bounce 0.24; leaves in 0.32 s; dims in 0.26 s | `.transition(.scale)`, with a delay for each row | Web Animations with a delay |
+| The compact player comes, and joins the bar on a wide window | something plays | animated values | rises 0.36 s, bounce 0.1; joins 0.32 s, bounce 0.14, seen from 40% of the way | `.transition(.move(edge:))`; `matchedGeometryEffect` for the bar's mark | CSS transitions |
+| The mark of the current destination | navigation | two animated edges, the front one ahead | front 0.27 s, bounce 0.07; back 0.38 s, bounce 0.05 | `matchedGeometryEffect` | CSS transitions on both edges |
+| A button is pressed | touch, OK | an animated scale | glyph to 84%, 0.23 s, bounce 0.23; in the compact player to 86%, bounce 0.46 | a `ButtonStyle` with a spring | a CSS transition |
+
+These the app draws itself, as no platform has them. What says where they are is plain functions without drawing, to be ported as they are:
+
+| What | Why | Values | Where |
+|---|---|---|---|
+| The record turns | it is one object with its own speed, which it reaches and loses | a turn in 13.8 s; 0.6 s to its speed and from it | `VinylRecord.kt` |
+| The arm follows the song, and seeks under a finger | its place is the song's position on the groove, turned about a pivot | swings on and off in 0.9 s; lifted 0.18 s, stays 0.45 s, sinks 0.32 s | `Tonearm.kt`, `ArmDrag.kt` |
+| Artwork, backdrop and hero picture change with the track | the platform's crossfade makes both see-through, so that the dark behind them shows halfway, and it fades whole layouts, while these are painted in one pass, also into the soft edges of lists. A change in the middle of a fade goes on from what shows | 0.6 s | `Crossfade` in `ThemedBackdrop.kt` |
+| The hero's picture wipes to the next | a soft edge that travels through both | 1.15 s, the edge 55% of the width | `HomeHeroArt.kt` |
+
 ## Icons
 
 Every icon is an entry of `AppIcons` (`theme` module), named by what it is for, and is drawn by `CasaIcon`. The drawings are from the [Solar](https://github.com/480-Design/Solar-Icon-Set) set, in two of its styles:

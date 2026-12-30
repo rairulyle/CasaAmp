@@ -21,5 +21,14 @@ class BarArrangementTest {
 
     @Test fun aTelevisionHasOneAtTheTop() = assertEquals(BarArrangement.ONE_AT_TOP, barArrangement(960f, 540f, television = true, book = false))
 
-    @Test fun aHalfOpenBookKeepsTwo() = assertEquals(BarArrangement.TWO_AT_BOTTOM, touched(823, 707, book = true))
+    @Test fun aHalfOpenBookKeepsTwo() = listOf(823 to 707, 752 to 835).forEach { (width, height) ->
+        assertEquals(BarArrangement.TWO_AT_BOTTOM, touched(width, height, book = true), "$width x $height")
+    }
+
+    /* Galaxy Z Fold8: 1248 x 1972 and 2448 x 1848 px at 480 dpi. */
+    @Test fun aFold8HasTwoBarsClosedAndOneOnEachSideOfItsFoldAndOneBarOpen() {
+        assertEquals(BarArrangement.TWO_AT_BOTTOM, touched(416, 657))
+        assertEquals(BarArrangement.TWO_BESIDE_FOLD, touched(816, 616, book = true))
+        listOf(657 to 416, 816 to 616, 616 to 816).forEach { (width, height) -> assertEquals(BarArrangement.ONE_AT_BOTTOM, touched(width, height), "$width x $height") }
+    }
 }

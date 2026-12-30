@@ -12,6 +12,7 @@ import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Edges
+import com.skullpluggery.casaamp.ui.common.Folds
 import com.skullpluggery.casaamp.ui.common.Hinge
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SystemText
@@ -47,6 +48,7 @@ class ConnectionIndicatorTest {
         WindowLayout(1280.dp, 800.dp, television = false, insets = Edges(top = 24.dp)),
         WindowLayout(673.dp, 841.dp, television = false, insets = Edges(top = 32.dp)),
         WindowLayout(1280.dp, 800.dp, television = false),
+        Folds.book,
     ).flatMap { layout -> listOf(1f, 1.3f, 2f).map { layout.copy(fontScale = it, textScale = SystemText(it)) } }
 
     /* A television's text grows to 1.3 at most. */
@@ -120,6 +122,10 @@ class ConnectionIndicatorTest {
                 DpRect(left, floor - BarHeight, right, floor),
                 DpRect(left, floor - BarHeight - CasaSpace.small - player, right, floor - BarHeight - CasaSpace.small),
             )
+            BarArrangement.TWO_BESIDE_FOLD -> listOf(
+                DpRect(left, floor - player, layout.book!!.start, floor),
+                DpRect(layout.book!!.end, floor - BarHeight, right, floor),
+            )
             BarArrangement.ONE_AT_BOTTOM -> listOf(DpRect(left, floor - barHeight(layout), right, floor))
             BarArrangement.ONE_AT_TOP -> listOf(DpRect(left, layout.edges.top, right, layout.edges.top + barHeight(layout)))
         }
@@ -162,7 +168,7 @@ class ConnectionIndicatorTest {
                 val pill = pill(window, PillOver.PLAYER)
                 val case = "$look $pill in $player"
                 assertTrue(pill.top >= window.handleTop + handleBottom, case)
-                assertTrue(if (window.artAbove) pill.bottom <= controlsTop(look, player) else pill.right <= window.artMaxWidth + 0.5.dp, case)
+                assertTrue(if (window.artAbove) pill.bottom <= controlsTop(look, player) else pill.right <= (window.book?.start ?: window.artMaxWidth) + 0.5.dp, case)
             }
         }
     }

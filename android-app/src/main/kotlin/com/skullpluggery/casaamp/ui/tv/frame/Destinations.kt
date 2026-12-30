@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.BarInset
@@ -83,7 +82,7 @@ private const val UNLIT = 0.7f
 @Composable
 fun Destinations(section: Destination, items: List<BarItem>, onPress: (BarItem) -> Unit, wiring: (BarItem) -> Modifier, modifier: Modifier = Modifier) {
     val layout = LocalWindowLayout.current
-    val shares = layout.bars == BarArrangement.TWO_AT_BOTTOM
+    val shares = !layout.bars.joined
     val mark = remember { CurrentMark() }
     val current = places.firstOrNull { it.destination == section }?.item
     val motion = LocalEffects.current.motion

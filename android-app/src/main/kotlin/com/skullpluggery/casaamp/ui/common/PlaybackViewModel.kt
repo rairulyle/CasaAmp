@@ -24,6 +24,7 @@ import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.playback.AskedMusic
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.PlayingNow
 import com.skullpluggery.casaamp.core.playback.QueueList
@@ -44,8 +45,10 @@ import com.skullpluggery.casaamp.core.tags.TapOutcome
 import com.skullpluggery.casaamp.core.tags.TapResult
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -56,8 +59,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private val messageDuration = 4.seconds
@@ -70,6 +75,20 @@ data class PlaybackMessage(@StringRes val text: Int, val tone: MessageTone, val 
 @Composable
 internal fun textOf(message: PlaybackMessage): String =
     if (message.name == null) stringResource(message.text) else stringResource(message.text, message.name)
+
+private val awaitedShownAfter = 300.milliseconds
+
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun Flow<AskedMusic?>.settled(): Flow<AskedMusic?> = transformLatest { asked ->
+    if (asked != null) delay(awaitedShownAfter)
+    emit(asked)
+}
+
+private val starting = PlaybackMessage(R.string.playback_starting, MessageTone.Info)
+
+/* A track that is itself shown as starting needs no word beside it. */
+internal fun messageOf(last: PlaybackMessage?, awaited: AskedMusic?, now: NowPlaying?): PlaybackMessage? =
+    last ?: starting.takeIf { awaited != null && !(now != null && now.hasTrack && now.isStarting) }
 
 /* `connecting` is while it is still open which speaker is selected: the list is on its way, or this device's own player. */
 internal fun playMediaMessage(started: Boolean, connecting: Boolean, @StringRes done: Int?): PlaybackMessage? = when {
@@ -210,7 +229,10 @@ class PlaybackViewModel(
         }.stateIn(viewModelScope, SharingStarted.Eagerly, R.string.speakers_connecting)
 
     private val _message = MutableStateFlow<PlaybackMessage?>(null)
-    val message: StateFlow<PlaybackMessage?> = _message.asStateFlow()
+    /* What was asked for here and is not heard yet. Not at once, so music that starts right away shows nothing of it. */
+    val awaitedMusic: StateFlow<AskedMusic?> = speaker.askedMusic.settled().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val message: StateFlow<PlaybackMessage?> = combine(_message, awaitedMusic, speaker.nowPlaying, ::messageOf)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private var messageTimer: Job? = null
 
     /* Every message as it comes, also one that says the same as the one before. */

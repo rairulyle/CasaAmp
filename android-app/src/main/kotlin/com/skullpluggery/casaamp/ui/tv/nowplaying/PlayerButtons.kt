@@ -21,8 +21,6 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Forward30
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay30
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
@@ -63,6 +61,7 @@ import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
+import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
 /* A finger gets 48 dp of each: Compose widens what is smaller, and the gaps leave it the room. */
@@ -180,7 +179,7 @@ private fun PlayerButtonState.ActionButton(action: PlayerAction, size: DpSize, i
     val (icon, label) = when (action) {
         PlayerAction.PREVIOUS -> Icons.Rounded.FastRewind to R.string.action_previous
         PlayerAction.SKIP_BACK -> Icons.Rounded.Replay30 to R.string.action_skip_back
-        PlayerAction.PLAY_PAUSE -> if (track.isPlaying) Icons.Rounded.Pause to R.string.action_pause else Icons.Rounded.PlayArrow to R.string.action_play
+        PlayerAction.PLAY_PAUSE -> playPauseFace(track.isPlaying, track.isStarting)
         PlayerAction.SKIP_FORWARD -> Icons.Rounded.Forward30 to R.string.action_skip_forward
         PlayerAction.NEXT -> Icons.Rounded.FastForward to R.string.action_next
     }

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.runtime.Composable
@@ -459,7 +460,7 @@ private fun TrackView.CoverLayout() {
         NowPlayingArt(
             look = NowPlayingLook.COVER,
             artUrl = track.artUrl(ArtSize.S1024),
-            playing = track.isPlaying,
+            playing = track.isHeard,
             centred = centred,
             textTop = { detailsTop },
             modifier = Modifier.lyricsArt(),
@@ -582,7 +583,7 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
                 NowPlayingLook.VINYL -> NowPlayingArt(
                     look = look,
                     artUrl = artUrl,
-                    playing = track.isPlaying,
+                    playing = track.isHeard,
                     centred = vinyl?.centred == true,
                     bare = vinyl?.bare == true,
                     progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
@@ -941,10 +942,10 @@ private fun TimeRow(
         if (track.isRadio) {
             Text(text = stringResource(R.string.now_playing_live_radio), style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.align(Alignment.TopStart))
         }
-        if (!track.isPlaying && !controlsVisible) {
+        if (!track.isHeard && !controlsVisible) {
             Icon(
-                imageVector = Icons.Rounded.Pause,
-                contentDescription = stringResource(R.string.speaker_paused),
+                imageVector = if (track.isStarting) Icons.Rounded.HourglassEmpty else Icons.Rounded.Pause,
+                contentDescription = stringResource(if (track.isStarting) R.string.playback_starting else R.string.speaker_paused),
                 tint = CasaTheme.colors.textSecondary,
                 modifier = Modifier.align(Alignment.TopCenter).size(pausedIconSize),
             )
@@ -958,6 +959,7 @@ private fun TimeRow(
             Transport(
                 modifier = fadeWithoutLayer().aboveLyricsCard(),
                 isPlaying = track.isPlaying,
+                isStarting = track.isStarting,
                 canSkip = track.canSkip,
                 skipSeconds = track.skipSeconds.takeIf { track.skipsSeconds },
                 playPauseFocus = playPauseFocus,

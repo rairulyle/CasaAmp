@@ -19,6 +19,7 @@ fun widgetSizeFor(height: Int): WidgetSize = WidgetSize.entries.last { it == Wid
 enum class WidgetButton(@IdRes val view: Int, val command: GlanceCommand, @DrawableRes val icon: Int, @StringRes val label: Int) {
     PREVIOUS(R.id.widget_previous, GlanceCommand.PREVIOUS, R.drawable.ic_widget_previous, R.string.action_previous),
     PLAY(R.id.widget_play_pause, GlanceCommand.PLAY, R.drawable.ic_widget_play, R.string.action_play),
+    STARTING(R.id.widget_play_pause, GlanceCommand.PLAY, R.drawable.ic_widget_starting, R.string.playback_starting),
     PAUSE(R.id.widget_play_pause, GlanceCommand.PAUSE, R.drawable.ic_widget_pause, R.string.action_pause),
     NEXT(R.id.widget_next, GlanceCommand.NEXT, R.drawable.ic_widget_next, R.string.action_next),
 }
@@ -33,7 +34,11 @@ fun widgetFaceOf(track: Glance.Track, size: WidgetSize): WidgetFace {
         speaker = track.speakerName.takeIf { card },
         buttons = listOfNotNull(
             WidgetButton.PREVIOUS.takeIf { card && track.canSkip },
-            if (track.isPlaying) WidgetButton.PAUSE else WidgetButton.PLAY,
+            when {
+                track.isStarting -> WidgetButton.STARTING
+                track.isPlaying -> WidgetButton.PAUSE
+                else -> WidgetButton.PLAY
+            },
             WidgetButton.NEXT.takeIf { track.canSkip },
         ),
     )

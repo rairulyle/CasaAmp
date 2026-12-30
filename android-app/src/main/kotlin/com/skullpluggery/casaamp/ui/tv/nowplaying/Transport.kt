@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Forward30
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay30
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -23,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
+import com.skullpluggery.casaamp.ui.common.playPauseFace
 
 val TransportHeight = 64.dp
 private val skipButtonSize = 52.dp
@@ -32,6 +31,7 @@ private val playIconSize = 36.dp
 @Composable
 fun Transport(
     isPlaying: Boolean,
+    isStarting: Boolean,
     canSkip: Boolean,
     skipSeconds: Int?,
     playPauseFocus: FocusRequester,
@@ -43,6 +43,7 @@ fun Transport(
     onSkip: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val (playPause, playPauseLabel) = playPauseFace(isPlaying, isStarting)
     Row(
         modifier = modifier.focusProperties {
             this.up = up
@@ -56,8 +57,8 @@ fun Transport(
         }
         skipSeconds?.let { TransportButton(Icons.Rounded.Replay30, stringResource(R.string.action_skip_back), skipButtonSize, skipIconSize, { onSkip(-it) }) }
         TransportButton(
-            icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            label = stringResource(if (isPlaying) R.string.action_pause else R.string.action_play),
+            icon = playPause,
+            label = stringResource(playPauseLabel),
             size = TransportHeight,
             iconSize = playIconSize,
             onClick = onPlayPause,

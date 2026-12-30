@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -168,11 +169,14 @@ fun RowChevron(visible: Boolean) {
     }
 }
 
+/* Whether the track that lists mark was named but is not heard yet. */
+val LocalTrackStarts = compositionLocalOf { false }
+
 /* What marks the playing track in a list. */
 @Composable
 fun PlayingMark() = Icon(
-    imageVector = Icons.Rounded.GraphicEq,
-    contentDescription = stringResource(R.string.queue_now_playing),
+    imageVector = if (LocalTrackStarts.current) Icons.Rounded.HourglassEmpty else Icons.Rounded.GraphicEq,
+    contentDescription = stringResource(if (LocalTrackStarts.current) R.string.playback_starting else R.string.queue_now_playing),
     tint = CasaTheme.colors.accent,
     modifier = Modifier.size(actionIconSize),
 )

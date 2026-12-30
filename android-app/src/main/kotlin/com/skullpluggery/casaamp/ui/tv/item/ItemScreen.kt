@@ -254,6 +254,7 @@ fun ItemScreen(
     trackRows: TrackRows = TrackRows(),
     genre: Loadable<List<GenreShelf>>? = null,
     playing: Playing = Playing(),
+    starting: Boolean = false,
 ) {
     val memory = rememberFocusMemory()
     val playFocus = remember { FocusRequester() }
@@ -329,6 +330,7 @@ fun ItemScreen(
                     header = header,
                     tracks = tracks,
                     playing = playing,
+                    starting = starting,
                     metaLine = metaLineOf(header, tracks, releases),
                     artUrl = remember(baseUrl, art) { artworkUrl(baseUrl, art, ArtSize.S512) },
                     actions = headerActions,
@@ -541,6 +543,7 @@ private fun Header(
     header: MediaItem,
     tracks: Loadable<List<MediaItem>>,
     playing: Playing,
+    starting: Boolean,
     metaLine: String,
     artUrl: String?,
     actions: ItemActions,
@@ -641,13 +644,13 @@ private fun Header(
                         CasaPill(
                             text = stringResource(
                                 when {
-                                    waiting -> R.string.library_loading
+                                    waiting || starting -> R.string.library_loading
                                     header.mediaType == MediaType.AUDIOBOOK && resumes -> R.string.action_resume
                                     else -> R.string.action_play
                                 },
                             ),
                             onClick = { if (!waiting) actions.play() },
-                            icon = Icons.Rounded.PlayArrow.takeUnless { waiting },
+                            icon = Icons.Rounded.PlayArrow.takeUnless { waiting || starting },
                             modifier = Modifier.focusRequester(playFocus),
                         )
                     }

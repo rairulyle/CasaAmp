@@ -37,8 +37,6 @@ import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.IndeterminateCheckBox
 import androidx.compose.material.icons.rounded.Nfc
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speaker
@@ -118,6 +116,7 @@ import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.ThisTvRow
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
+import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.rememberMarqueeGroup
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -457,9 +456,9 @@ private fun SpeakerCard(
 }
 
 @StringRes
-private fun playPauseLabel(entry: SpeakerRow): Int = if (entry.isPlaying) R.string.action_pause else R.string.action_play
+private fun playPauseLabel(entry: SpeakerRow): Int = playPauseFace(entry.isPlaying, entry.isStarting).second
 
-private fun playPauseIcon(entry: SpeakerRow): ImageVector = if (entry.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow
+private fun playPauseIcon(entry: SpeakerRow): ImageVector = playPauseFace(entry.isPlaying, entry.isStarting).first
 
 @Composable
 private fun SpeakerAction(@StringRes label: Int, icon: ImageVector, rowFocus: FocusRequester, onClick: () -> Unit) = CasaPill(

@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
+import com.skullpluggery.casaamp.ui.common.playPauseFace
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,8 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -137,19 +136,19 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpe
                     }
                 }
             }
-            val icon = if (track.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow
+            val (icon, action) = playPauseFace(track.isPlaying, track.isStarting)
             if (touch) {
                 Box(modifier = Modifier.size(TouchTarget).clickable(role = Role.Button, onClick = onPlayPause), contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
-                        contentDescription = stringResource(if (track.isPlaying) R.string.action_pause else R.string.action_play),
+                        contentDescription = stringResource(action),
                         modifier = Modifier.size(stateIconSize),
                     )
                 }
             } else {
                 Icon(
                     imageVector = icon,
-                    contentDescription = stringResource(if (track.isPlaying) R.string.speaker_playing else R.string.speaker_paused),
+                    contentDescription = stringResource(if (track.isStarting) action else if (track.isPlaying) R.string.speaker_playing else R.string.speaker_paused),
                     modifier = Modifier.size(stateIconSize),
                 )
             }

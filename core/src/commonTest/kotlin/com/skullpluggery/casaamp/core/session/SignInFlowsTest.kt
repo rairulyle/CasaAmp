@@ -71,14 +71,14 @@ class SignInFlowsTest {
         assertEquals(SignInOffer(password = false, approval = true), calls(new).offer(place))
     }
 
-    @Test fun aServerThatDoesNotSayOffersAPassword() = runTest {
-        assertEquals(SignInOffer(), calls(FakeMaServer()).offer(place))
-        assertEquals(SignInOffer(), calls(FakeMaServer().apply { refuse = true }).offer(place))
+    @Test fun aServerMayNotSayWhatItOffers() = runTest {
+        assertNull(calls(FakeMaServer()).offer(place))
+        assertNull(calls(FakeMaServer().apply { refuse = true }).offer(place))
     }
 
     @Test fun nothingIsAskedOfAnotherServerAtTheAddress() = runTest {
         val other = FakeMaServer(HELLO_DEV.replace("\"srv\"", "\"other\""))
-        assertEquals(SignInOffer(), calls(other).offer(place))
+        assertNull(calls(other).offer(place))
         assertNull(calls(other).begin(place, homeAssistant, RETURN))
         assertTrue(other.received.isEmpty())
     }

@@ -74,10 +74,11 @@ class SignInCalls(private val client: MaClient, private val deviceName: String) 
         null
     }
 
-    suspend fun offer(server: CheckedServer): SignInOffer = orNull(server) {
+    /** Null when the server does not say. */
+    suspend fun offer(server: CheckedServer): SignInOffer? = orNull(server) {
         val schema = connected().server.schemaVersion
         signInOfferOf(schema, ask(if (schema >= SIGN_IN_METHODS_SCHEMA) "auth/signin_methods" else "auth/providers"))
-    } ?: SignInOffer()
+    }
 
     /** Starts a sign-in whose browser comes back to `returnAddress`, followed by a secret of this sign-in. */
     suspend fun begin(server: CheckedServer, method: BrowserMethod, returnAddress: String): BrowserAttempt? = orNull(server) {

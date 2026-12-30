@@ -2652,7 +2652,7 @@ class DevServerTest {
     private val returnAddress = "http://127.0.0.1:40001/CODE0001/return"
 
     private suspend fun signsInThroughHomeAssistant(other: DevServer) = started(other) { on ->
-        val method = signInCalls.offer(on.checked()).inBrowser.single()
+        val method = signInCalls.offer(on.checked())!!.inBrowser.single()
         val attempt = signInCalls.begin(on.checked(), method, returnAddress)!!
         val back = browse(attempt.authorizationUrl, "Sign in as guest")
         assertTrue("$back".startsWith("$returnAddress/"))

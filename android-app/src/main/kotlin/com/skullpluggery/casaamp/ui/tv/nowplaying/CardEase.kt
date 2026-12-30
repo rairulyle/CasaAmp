@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.skullpluggery.casaamp.theme.LocalEffects
-import com.skullpluggery.casaamp.theme.turntableLabelIn
+import com.skullpluggery.casaamp.theme.bareLabelIn
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.math.roundToInt
@@ -75,8 +75,8 @@ internal fun Modifier.easedTurntable(ease: CardEase, layout: WindowLayout, centr
     return graphicsLayer {
         val drawn = lerp(heights[0].toPx(), heights[1].toPx(), ease.taken)
         val width = size.width.roundToInt()
-        val at = turntableLabelIn(IntSize(width, size.height.roundToInt()), centred)
-        val from = turntableLabelIn(IntSize(width, drawn.roundToInt()), centred)
+        val at = bareLabelIn(IntSize(width, size.height.roundToInt()), centred)
+        val from = bareLabelIn(IntSize(width, drawn.roundToInt()), centred)
         val (scale, x, y) = moved(at, from)
         transformOrigin = TransformOrigin(0f, 0f)
         scaleX = scale

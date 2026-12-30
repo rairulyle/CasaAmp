@@ -17,9 +17,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.theme.BARE_TURNTABLE_ASPECT
 import com.skullpluggery.casaamp.theme.CasaSpace
-import com.skullpluggery.casaamp.theme.TURNTABLE_ASPECT
-import com.skullpluggery.casaamp.theme.TURNTABLE_LEAST_ASPECT
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 
@@ -33,24 +32,25 @@ private val handleClearance = CasaSpace.medium
 private val leastMargin = CasaSpace.medium
 private val slabMargin = CasaSpace.small
 
-/* How the turntable stands in the artwork's place. */
-internal class VinylPlace(val centred: Boolean, val modifier: Modifier)
+/* How the turntable stands in the artwork's place: on its plinth on a TV, else bare on the backdrop. */
+internal class VinylPlace(val bare: Boolean, val centred: Boolean, val modifier: Modifier)
 
 /* The lyrics' card stands under the text, so a turntable beside the text keeps its size; one above gives up the card's room.
-   Where the text stands at the right the record runs off to the left, as it does above the text in a narrow window. On a TV,
-   without bars to keep clear of, the record is as high as the window, as in Mochy's wide one. */
+   Where the text stands at the right the record runs off to the left, as it does above the text in a narrow window. */
 internal val WindowLayout.vinylPlace: VinylPlace
     get() {
         val clear = Edges(insets.start, maxOf(insets.top, leastMargin), maxOf(insets.end, slabMargin), maxOf(withoutLyricsCard.insets.bottom, leastMargin))
         val wide = width >= centredFrom
         return when {
-            deckToEdges -> VinylPlace(centred = false, Modifier.fillMaxHeight().aspectRatio(TURNTABLE_ASPECT, matchHeightConstraintsFirst = true))
-            laptop != null -> VinylPlace(centred = wide, Modifier.fillMaxSize().padding(start = clear.start, top = vinylTop, end = clear.end, bottom = leastMargin))
-            book != null -> VinylPlace(centred = false, Modifier.fillMaxSize().padding(start = clear.start, top = clear.top, end = leastMargin, bottom = clear.bottom))
-            artAbove -> VinylPlace(centred = wide, Modifier.padding(start = clear.start, top = vinylTop, end = clear.end).fillMaxWidth().height(vinylHeight))
-            else -> VinylPlace(centred = false, Modifier.padding(start = clear.start, top = clear.top, bottom = clear.bottom).widthIn(max = artMaxWidth).aspectRatio(TURNTABLE_LEAST_ASPECT, matchHeightConstraintsFirst = true))
+            deckToEdges -> VinylPlace(bare = false, centred = false, Modifier.fillMaxHeight())
+            laptop != null -> bare(centred = wide, Modifier.fillMaxSize().padding(start = clear.start, top = vinylTop, end = clear.end, bottom = leastMargin))
+            book != null -> bare(centred = false, Modifier.fillMaxSize().padding(start = clear.start, top = clear.top, end = leastMargin, bottom = clear.bottom))
+            artAbove -> bare(centred = wide, Modifier.padding(start = clear.start, top = vinylTop, end = clear.end).fillMaxWidth().height(vinylHeight))
+            else -> bare(centred = false, Modifier.padding(start = clear.start, top = clear.top, bottom = clear.bottom).widthIn(max = artMaxWidth).aspectRatio(BARE_TURNTABLE_ASPECT, matchHeightConstraintsFirst = true))
         }
     }
+
+private fun bare(centred: Boolean, modifier: Modifier) = VinylPlace(bare = true, centred, modifier)
 
 /* The column under it was given what is left below the margin that text keeps. A stack of pills takes some of its room. */
 internal val WindowLayout.vinylHeight: Dp get() = (artOverPills ?: artMaxHeight) + edges.top - vinylTop

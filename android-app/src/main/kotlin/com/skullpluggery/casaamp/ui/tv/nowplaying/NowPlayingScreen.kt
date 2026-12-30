@@ -584,7 +584,9 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
                     artUrl = artUrl,
                     playing = track.isPlaying,
                     centred = vinyl?.centred == true,
+                    bare = vinyl?.bare == true,
                     progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
+                    names = listOf(track.title, track.artist).filter { it.isNotEmpty() },
                     modifier = modifier.lyricsArt().easedTurntable(cardEase, LocalWindowLayout.current, centred = vinyl?.centred == true),
                 )
             }
@@ -999,7 +1001,7 @@ private fun NothingPlaying(title: String, vinyl: Boolean, onBrowse: () -> Unit, 
     if (vinyl) {
         ArtAndColumn(
             look = NowPlayingLook.VINYL,
-            art = { vinyl, modifier -> NowPlayingArt(look = NowPlayingLook.VINYL, artUrl = null, playing = false, centred = vinyl?.centred == true, modifier = modifier) },
+            art = { vinyl, modifier -> NowPlayingArt(look = NowPlayingLook.VINYL, artUrl = null, playing = false, centred = vinyl?.centred == true, bare = vinyl?.bare == true, modifier = modifier) },
             margins = false,
         ) { modifier ->
             Column(

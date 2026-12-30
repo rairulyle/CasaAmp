@@ -44,25 +44,27 @@ Mochy Music
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Tonearm.kt
     the tonearm's proportions and parts (counterweight, pivot block, sleeve,
     tube, collar, headshell, finger lift), their metal finishes and shading, the
-    pill-shaped slab it stands on, and the stylus reach and angle that put the
-    stylus on a groove, from
-    app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/
+    slab it stands on, and the stylus reach and angle that put the stylus on a
+    groove, from app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/
     TurntableArt.kt, TurntableArm.kt and DiscCover.kt (the arm's size against
-    the record).
+    the record); and, for the turntable without a plinth, the pill-shaped slab
+    under the arm, from drawArmBase in TurntableArt.kt.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Turntable.kt
-    the noise function of the record's grooves, from hash in TurntableArt.kt,
-    the framing (a record larger than its box, running off the edge) and the
-    shadow under the record, from DiscCover.kt, where the arm stands beside the
-    record, from TurntableArm.kt, and how it is sized and placed in a narrow and
-    in a wide window, from turntableStageWidth and turntableLeftOffset in
-    DiscCoverStack.kt and, at commit 7fdce1d79c68f3be92aa0673cb66480d93a27218,
-    from LandscapeRecord in
-    app/src/main/kotlin/com/mochyy/mochymusic/ui/player/flagship/
-    FlagshipLandscape.kt.
+    the plinth's finish (a soft shadow of widening copies, a diagonal gradient
+    and an edge that catches the light), from drawArmBase in TurntableArt.kt,
+    the noise function of its brushed grain, from hash in TurntableArt.kt, and
+    the framing (a record larger than its box, running off the edges), from
+    discGeometryFor in DiscCover.kt. For the turntable without a plinth: where
+    the arm stands beside the record, from TurntableArm.kt, the shadow under the
+    record, from DiscCover.kt, and how it is sized and placed in a narrow and in
+    a wide window, from turntableStageWidth and turntableLeftOffset in
+    DiscCoverStack.kt.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/VinylRecord.kt
     the record's surface (grooves, the light on them, track gaps, run-out and
     lip), from drawVinyl in TurntableArt.kt, and the size of its label, from
     DiscCover.kt.
+  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/RecordLettering.kt
+    the lettering around the label, from DiscNamePlate in DiscCover.kt.
   android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/PlayerButtons.kt
     the sizes of the pills and the chevron, from TurntableControls.kt, and of
     the transport row, from PlayerControls.kt (PlayerTransportRow), both in

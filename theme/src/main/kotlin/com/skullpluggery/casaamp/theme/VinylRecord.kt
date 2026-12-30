@@ -24,6 +24,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -61,13 +62,14 @@ private const val LABEL_ALPHA = 0.9f
 internal fun advanceRecordAngle(angle: Float, elapsedNanos: Long, speed: Float): Float =
     (angle + elapsedNanos / NANOS_PER_SECOND / SECONDS_PER_TURN * 360f * speed) % 360f
 
-/* What turns with the record, square: the artwork as its label. The vinyl looks the same
+/* What turns with the record, square: the artwork as its label and the lettering around it. The vinyl looks the same
    at every angle and its light stays still, so it is drawn with the turntable and a frame only turns this layer. */
 @Composable
-internal fun VinylRecord(artUrl: String?, spinning: Boolean, modifier: Modifier = Modifier) {
+internal fun VinylRecord(artUrl: String?, names: List<String>, spinning: Boolean, modifier: Modifier = Modifier) {
     val angle = rememberRecordAngle(spinning)
     val plainLabel = CasaTheme.colors.fill
     Box(modifier = modifier.graphicsLayer { rotationZ = angle.floatValue }, contentAlignment = Alignment.Center) {
+        RecordLettering(names, Modifier.fillMaxSize())
         val label = Modifier.fillMaxSize(LABEL_RADIUS).clip(CircleShape)
         HeldArtwork(artUrl, label, alpha = LABEL_ALPHA) { drawPlainLabel(plainLabel) }
     }

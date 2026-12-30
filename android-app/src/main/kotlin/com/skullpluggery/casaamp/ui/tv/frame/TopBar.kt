@@ -1,13 +1,10 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -49,10 +46,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +63,7 @@ import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.session.Account
+import com.skullpluggery.casaamp.core.session.ConnectionNotice
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -75,7 +71,6 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
-import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.Avatar
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
@@ -136,6 +131,9 @@ class FrameState {
     /* The bar item a screen that opens next should leave focus on, instead of taking it into its content. */
     var pendingBarFocus: BarItem? = null
 
+    /* Where the bar itself ends. */
+    val barBottom: Dp get() = barHeight - BarGap
+
     val barFocused: Boolean get() = focusedBarItem != null
 
     fun focusBar(item: BarItem): Boolean = requesters.getValue(item).tryRequestFocus()
@@ -168,14 +166,13 @@ internal fun roomUnderPlayer(layout: WindowLayout, bottomBar: Dp): Dp = (bottomB
    the screen: only its items have fills. Up from a screen lands on the screen's own destination; Left and
    Right stop at the ends; Down goes back into the screen. */
 @Composable
-fun TopBar(
+internal fun TopBar(
     section: Destination,
     track: NowPlaying?,
     position: () -> Double,
     tier: QualityTier?,
     silentHere: Boolean,
-    speaker: Player?,
-    @StringRes noSpeaker: Int,
+    speaker: SpeakerFace,
     account: Account?,
     offersStats: Boolean,
     frame: FrameState,
@@ -239,7 +236,7 @@ fun TopBar(
                     }
                 }
             }
-            SpeakerAndProfile(speaker, playing = track?.showsPlaying == true, noSpeaker, account, section, onPress, wiring)
+            SpeakerAndProfile(speaker, playing = track?.showsPlaying == true, account, section, onPress, wiring)
         },
     ) { measurables, constraints ->
         val (leftGroup, centreGroup, rightGroup) = measurables
@@ -277,9 +274,8 @@ private fun PlaceIcon(place: Place, onClick: () -> Unit, modifier: Modifier) {
 
 @Composable
 private fun SpeakerAndProfile(
-    speaker: Player?,
+    speaker: SpeakerFace,
     playing: Boolean,
-    @StringRes noSpeaker: Int,
     account: Account?,
     section: Destination,
     onPress: (BarItem) -> Unit,
@@ -288,9 +284,8 @@ private fun SpeakerAndProfile(
 ) {
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(barGap), verticalAlignment = Alignment.CenterVertically) {
         SpeakerButton(
-            speaker = speaker,
+            face = speaker,
             playing = playing,
-            noSpeaker = noSpeaker,
             onClick = { onPress(BarItem.Speakers) },
             modifier = Modifier.weight(1f, fill = false).then(wiring(BarItem.Speakers)),
         )
@@ -307,12 +302,11 @@ private fun FrameState.follows(item: BarItem): Modifier = Modifier
 /* What stays at the top where the destinations are at the bottom. `onBack` is there on a page that Back leaves for
    another. */
 @Composable
-fun TopCorner(
+internal fun TopCorner(
     section: Destination,
     onBack: (() -> Unit)?,
     playing: Boolean,
-    speaker: Player?,
-    @StringRes noSpeaker: Int,
+    speaker: SpeakerFace,
     account: Account?,
     frame: FrameState,
     onPress: (BarItem) -> Unit,
@@ -339,7 +333,7 @@ fun TopCorner(
                 )
             }
         }
-        SpeakerAndProfile(speaker, playing, noSpeaker, account, section, onPress, wiring = { frame.follows(it) })
+        SpeakerAndProfile(speaker, playing, account, section, onPress, wiring = { frame.follows(it) })
     }
 }
 
@@ -439,29 +433,12 @@ private fun Profile(account: Account?, current: Boolean, onClick: () -> Unit, mo
     }
 }
 
-/* Over whatever screen is shown, in the empty strip above the bar's destinations, so it never moves anything. Opaque:
-   it can lie over artwork. */
-@Composable
-fun ReconnectPill(visible: Boolean, modifier: Modifier = Modifier, certificateWanted: Boolean = false) {
-    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier.padding(top = LocalWindowLayout.current.insets.top + CasaSpace.small / 2)) {
-        Text(
-            text = stringResource(if (certificateWanted) R.string.error_client_certificate else R.string.frame_reconnecting),
-            style = CasaType.caption,
-            color = CasaTheme.colors.text,
-            modifier = Modifier
-                .semantics { liveRegion = LiveRegionMode.Polite }
-                .background(CasaTheme.colors.overArtCurrent, CasaTheme.shapes.pill)
-                .padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small / 4),
-        )
-    }
-}
-
 @Composable
 private fun TopBarPreview(
     section: Destination,
     track: NowPlaying?,
     speaker: Player? = previewSpeaker,
-    reconnecting: Boolean = false,
+    notice: ConnectionNotice? = null,
     @StringRes noSpeaker: Int = R.string.mini_no_speakers,
 ) {
     CasaThemePreview(Themes.dynamic) {
@@ -474,15 +451,14 @@ private fun TopBarPreview(
                     position = { 55.0 },
                     tier = QualityTier.LOSSLESS.takeIf { track != null },
                     silentHere = false,
-                    speaker = speaker,
-                    noSpeaker = noSpeaker,
+                    speaker = speakerFace(notice, speaker, noSpeaker),
                     account = previewAccount,
                     offersStats = true,
                     frame = FrameState(),
                     onPress = {},
                     onPlayPause = {},
                 )
-                ReconnectPill(visible = reconnecting, modifier = Modifier.align(Alignment.TopCenter))
+                ConnectionPill(notice, barBottom = null, modifier = Modifier.align(Alignment.TopCenter))
             }
         }
     }
@@ -522,7 +498,7 @@ private fun TopBarSettingsNoSpeakerPreview() = TopBarPreview(Destination.Setting
 
 @Preview(widthDp = 960)
 @Composable
-private fun TopBarReconnectingPreview() = TopBarPreview(Destination.Home, previewNowPlaying, reconnecting = true)
+private fun TopBarReconnectingPreview() = TopBarPreview(Destination.Home, previewNowPlaying, notice = ConnectionNotice.RECONNECTING)
 
 private val longSpeaker = Player(playerId = "loft", name = "Upstairs Loft Bookshelf Speakers With A Very Long Name")
 

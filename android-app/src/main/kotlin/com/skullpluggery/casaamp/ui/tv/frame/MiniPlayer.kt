@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +51,8 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.session.ConnectionNotice
+import com.skullpluggery.casaamp.core.session.speakerAwaited
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -57,6 +60,7 @@ import com.skullpluggery.casaamp.theme.QualityBadgeHeight
 import com.skullpluggery.casaamp.theme.QualityIcon
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.LoadingRing
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MarqueeText
 import com.skullpluggery.casaamp.ui.common.MessageTone
@@ -191,31 +195,54 @@ fun NothingPlayingChip(modifier: Modifier = Modifier) {
     }
 }
 
+internal sealed interface SpeakerFace {
+    data object Awaited : SpeakerFace
+    data class Chosen(val speaker: Player) : SpeakerFace
+    data class Missing(@StringRes val reason: Int) : SpeakerFace
+}
+
+internal fun speakerFace(notice: ConnectionNotice?, speaker: Player?, @StringRes noSpeaker: Int?): SpeakerFace = when {
+    speakerAwaited(notice, chosen = speaker != null, settled = noSpeaker != null) -> SpeakerFace.Awaited
+    speaker != null -> SpeakerFace.Chosen(speaker)
+    else -> SpeakerFace.Missing(noSpeaker ?: R.string.bar_no_speaker)
+}
+
 /* Opens the speakers panel. With a speaker chosen it is a round button with that speaker's state; with none,
-   it says why, since nothing can play until one is chosen. */
+   it says why, since nothing can play until one is chosen. While that is awaited it keeps its place and focus and
+   does nothing. */
 @Composable
-fun SpeakerButton(speaker: Player?, playing: Boolean, @StringRes noSpeaker: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SpeakerButton(face: SpeakerFace, playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = CasaTheme.shapes.pill
-    val name = speaker?.name ?: stringResource(noSpeaker)
-    val label = stringResource(barSpeakerLabel(noSpeaker))
+    val awaited = face == SpeakerFace.Awaited
+    val name = when (face) {
+        SpeakerFace.Awaited -> stringResource(R.string.speaker_awaited)
+        is SpeakerFace.Chosen -> face.speaker.name
+        is SpeakerFace.Missing -> stringResource(face.reason)
+    }
     CasaSurface(
-        onClick = onClick,
-        modifier = modifier.height(BarItemHeight).semantics { contentDescription = name },
+        onClick = { if (!awaited) onClick() },
+        pressable = !awaited,
+        modifier = modifier.height(BarItemHeight).semantics {
+            contentDescription = name
+            if (awaited) disabled()
+        },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = CasaFocus.overArt(),
         border = CasaFocus.border(shape),
         scale = CasaFocus.scale,
     ) {
-        if (speaker == null) {
-            Box(modifier = Modifier.height(BarItemHeight).padding(horizontal = CasaSpace.medium), contentAlignment = Alignment.Center) {
-                Text(text = label, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = speakerTextMaxWidth))
+        /* The bar has room for a short label only, without the speaker glyph: why no speaker can play is in the button's
+           description, the Speakers panel and now playing. */
+        when (face) {
+            SpeakerFace.Awaited -> Box(modifier = Modifier.size(BarItemHeight), contentAlignment = Alignment.Center) { LoadingRing() }
+            is SpeakerFace.Missing -> Box(modifier = Modifier.height(BarItemHeight).padding(horizontal = CasaSpace.medium), contentAlignment = Alignment.Center) {
+                Text(text = stringResource(R.string.bar_no_speaker), style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = speakerTextMaxWidth))
             }
-        } else {
-            Box(modifier = Modifier.size(BarItemHeight), contentAlignment = Alignment.Center) {
+            is SpeakerFace.Chosen -> Box(modifier = Modifier.size(BarItemHeight), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.Speaker,
                     contentDescription = null,
-                    tint = if (speaker.available) CasaTheme.colors.text else CasaTheme.colors.textTertiary,
+                    tint = if (face.speaker.available) CasaTheme.colors.text else CasaTheme.colors.textTertiary,
                     modifier = Modifier.size(speakerIconSize),
                 )
                 Box(
@@ -229,12 +256,6 @@ fun SpeakerButton(speaker: Player?, playing: Boolean, @StringRes noSpeaker: Int,
         }
     }
 }
-
-/* The bar has room for a short label only, without the speaker glyph: why no speaker can play is in the button's
-   description, the Speakers panel and now playing. */
-@StringRes
-internal fun barSpeakerLabel(@StringRes message: Int): Int =
-    if (message == R.string.speakers_connecting) message else R.string.bar_no_speaker
 
 /* A short message about the last thing asked of the speaker; it goes by itself. */
 @Composable
@@ -297,8 +318,9 @@ private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewNowPla
 @Composable
 private fun SpeakerButtonPreview() = PlayerPreview {
     Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
-        SpeakerButton(previewSpeaker, playing = true, noSpeaker = R.string.mini_no_speakers, onClick = {})
-        SpeakerButton(null, playing = false, noSpeaker = R.string.mini_no_speakers, onClick = {})
+        SpeakerButton(SpeakerFace.Chosen(previewSpeaker), playing = true, onClick = {})
+        SpeakerButton(SpeakerFace.Missing(R.string.mini_no_speakers), playing = false, onClick = {})
+        SpeakerButton(SpeakerFace.Awaited, playing = false, onClick = {})
     }
 }
 

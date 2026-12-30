@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +72,7 @@ import com.skullpluggery.casaamp.theme.ThemedSurface
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.DISMISS_FRACTION
+import com.skullpluggery.casaamp.ui.common.LoadingRing
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
@@ -277,17 +279,21 @@ private fun MessageLine(message: PlaybackMessage?) {
 /* The only focusable thing in a panel with nothing listed, so focus stays inside the panel. */
 @Composable
 fun PanelMessage(text: String, focus: FocusRequester, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = CasaType.body,
-        color = CasaTheme.colors.textSecondary,
-        modifier = modifier
-            .padding(horizontal = PanelIndent, vertical = CasaSpace.medium)
-            .focusRequester(focus)
-            .focusedByKeysOnly()
-            .focusable(),
-    )
+    Text(text = text, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = modifier.standsForList(focus))
 }
+
+@Composable
+internal fun PanelLoading(focus: FocusRequester) {
+    val label = stringResource(R.string.speaker_awaited)
+    LoadingRing(Modifier.standsForList(focus).semantics { contentDescription = label })
+}
+
+@Composable
+private fun Modifier.standsForList(focus: FocusRequester): Modifier = this
+    .padding(horizontal = PanelIndent, vertical = CasaSpace.medium)
+    .focusRequester(focus)
+    .focusedByKeysOnly()
+    .focusable()
 
 @Preview(device = "id:tv_1080p")
 @Composable

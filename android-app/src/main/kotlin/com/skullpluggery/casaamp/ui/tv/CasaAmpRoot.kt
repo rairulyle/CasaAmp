@@ -23,7 +23,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -70,6 +69,7 @@ import com.skullpluggery.casaamp.core.playback.defaultPlayOption
 import com.skullpluggery.casaamp.core.playback.homeHeroOf
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
+import com.skullpluggery.casaamp.core.session.ConnectionNotice
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
@@ -139,6 +139,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.BarGap
 import com.skullpluggery.casaamp.ui.tv.frame.BarItem
 import com.skullpluggery.casaamp.ui.tv.frame.BottomBar
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
+import com.skullpluggery.casaamp.ui.tv.frame.ConnectionPill
 import com.skullpluggery.casaamp.ui.tv.frame.FocusedHeroImage
 import com.skullpluggery.casaamp.ui.tv.frame.FrameState
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroActions
@@ -147,12 +148,12 @@ import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
 import com.skullpluggery.casaamp.ui.tv.frame.OpeningBack
 import com.skullpluggery.casaamp.ui.tv.frame.PlayerSheetHost
-import com.skullpluggery.casaamp.ui.tv.frame.ReconnectPill
 import com.skullpluggery.casaamp.ui.tv.frame.TopBar
 import com.skullpluggery.casaamp.ui.tv.frame.TopCorner
 import com.skullpluggery.casaamp.ui.tv.frame.VolumeIndicator
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
 import com.skullpluggery.casaamp.ui.tv.frame.rememberPlayerSheet
+import com.skullpluggery.casaamp.ui.tv.frame.speakerFace
 import com.skullpluggery.casaamp.ui.tv.frame.underPlayer
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.home.TouchedHero
@@ -194,8 +195,6 @@ import com.skullpluggery.casaamp.ui.tv.settings.SettingsActions
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsValues
 import com.skullpluggery.casaamp.ui.tv.stats.StatsScreen
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -203,9 +202,6 @@ import org.koin.core.parameter.parametersOf
 
 private const val TRANSITION_MILLIS = 220
 private const val TRANSITION_OUT_MILLIS = 90
-
-/* A connection that comes back sooner is not worth a word. */
-private val reconnectingShownAfter = 2.seconds
 
 /* Screens share one background, so the outgoing one would show through the incoming one's empty
    areas: it leaves quickly while the incoming one eases in. */
@@ -459,14 +455,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val accountId = remember { session.accountId }
     val likes by playback.knownLikes.collectAsStateWithLifecycle()
     val emptyItems by playback.emptyItems.collectAsStateWithLifecycle()
-    val connecting = state is SessionState.Connecting
-    val reconnecting by produceState(false, connecting) {
-        value = false
-        if (connecting) {
-            delay(reconnectingShownAfter)
-            value = true
-        }
-    }
+    val notice by session.connectionNotice.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         LocalFrame provides frame,
         LocalTextFieldFocus provides reportTyping,
@@ -515,7 +504,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                     playback = playback,
                     lyricsModel = lyrics,
                     audio = audio,
-                    reconnecting = reconnecting,
+                    noticeShown = notice != null,
                     panelOpen = panel != null,
                     onOpenQueue = { openPanel(Panel.Queue, it) },
                     onOpenSpeakers = { openPanel(Panel.Speakers, it) },
@@ -528,10 +517,12 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
                 FocusedHeroImage(target = if (heroOnTop) heroTarget.takeUnless { ownHero } else heroShown, shown = heroShown, visible = focusedHero, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
                 SignedInNavigation(backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, player = player, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
-                if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), reconnecting, panelOpen = panel != null, onPress)
+                if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, panelOpen = panel != null, onPress)
             }
             PlayerSheetHost(sheet, player)
-            ReconnectPill(visible = reconnecting, certificateWanted = (state as? SessionState.Connecting)?.certificateWanted == true, modifier = Modifier.align(Alignment.TopCenter))
+            val barBottom = frame.barBottom.takeIf { page !in fullScreens && top != Destination.NowPlaying }
+            /* The account picker tells itself how signing in goes. */
+            ConnectionPill(notice.takeUnless { top == Destination.Accounts }, barBottom, Modifier.align(Alignment.TopCenter))
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
                 playback = playback,
@@ -553,7 +544,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 },
                 onClose = closePanel,
             )
-            VolumeIndicator(hidden = panel != null && panelShowsLevel, modifier = Modifier.align(Alignment.TopCenter))
+            VolumeIndicator(hidden = panel != null && panelShowsLevel, barBottom = barBottom, modifier = Modifier.align(Alignment.TopCenter))
         }
     }
 }
@@ -566,15 +557,16 @@ private fun BarArea(
     audio: AudioPathViewModel,
     frame: FrameState,
     offersStats: Boolean,
-    reconnecting: Boolean,
+    notice: ConnectionNotice?,
     panelOpen: Boolean,
     onPress: (BarItem) -> Unit,
 ) {
     val playing by audio.playing.collectAsStateWithLifecycle()
     val session = koinInject<MaSession>()
     val accounts by session.accounts.collectAsStateWithLifecycle()
-    val speaker by playback.selected.collectAsStateWithLifecycle()
+    val chosen by playback.selected.collectAsStateWithLifecycle()
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
+    val speaker = speakerFace(notice, chosen, noSpeaker)
     val message by playback.message.collectAsStateWithLifecycle()
     val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
     val density = LocalDensity.current
@@ -589,7 +581,7 @@ private fun BarArea(
         Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
             if (layout.sectionsBelow) {
                 val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-                TopCorner(section, onBack = { back?.onBackPressed(); Unit }.takeIf { subpage || frame.innerPage != null }, playing = track?.showsPlaying == true, speaker = speaker, noSpeaker = noSpeaker, account = account, frame = frame, onPress = onPress)
+                TopCorner(section, onBack = { back?.onBackPressed(); Unit }.takeIf { subpage || frame.innerPage != null }, playing = track?.showsPlaying == true, speaker = speaker, account = account, frame = frame, onPress = onPress)
             } else {
                 TopBar(
                     section = section,
@@ -598,7 +590,6 @@ private fun BarArea(
                     tier = playing?.quality?.tier,
                     silentHere = silentHere,
                     speaker = speaker,
-                    noSpeaker = noSpeaker,
                     account = account,
                     offersStats = offersStats,
                     frame = frame,
@@ -621,7 +612,7 @@ private fun BarArea(
         }
         val chipBottom = if (layout.sectionsBelow) frame.bottomBarHeight else layout.edges.bottom
         MessageChip(
-            message = shownMessage(message, reconnecting, panelOpen),
+            message = shownMessage(message, noticeShown = notice != null, panelOpen),
             modifier = Modifier.align(Alignment.BottomEnd).padding(start = layout.edges.start, end = layout.edges.end, bottom = chipBottom),
         )
     }
@@ -1040,7 +1031,7 @@ private fun NowPlayingRoute(
     playback: PlaybackViewModel,
     lyricsModel: LyricsViewModel,
     audio: AudioPathViewModel,
-    reconnecting: Boolean,
+    noticeShown: Boolean,
     panelOpen: Boolean,
     onOpenQueue: (List<FocusRequester>) -> Unit,
     onOpenSpeakers: (List<FocusRequester>) -> Unit,
@@ -1096,7 +1087,7 @@ private fun NowPlayingRoute(
         onChoose = preferences::setNowPlayingLook,
         onLeave = onBack,
     ) { shown ->
-        val facts = PlayerFacts(nowPlaying, position, shownMessage(message ?: silence, reconnecting, panelOpen)).on(shown)
+        val facts = PlayerFacts(nowPlaying, position, shownMessage(message ?: silence, noticeShown, panelOpen)).on(shown)
         WithLyrics(shown.look, facts.state, lyricsShown, facts.position, actions) { lyricsOpen ->
             NowPlayingScreen(
                 look = shown.look,

@@ -210,6 +210,7 @@
     <string name="mini_no_speaker_available">No speaker available</string>
     <string name="bar_no_speaker">No speaker</string>
     <string name="speakers_connecting">Connecting…</string>
+    <string name="speaker_awaited">Connecting</string>
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
     <string name="action_previous">Previous</string>

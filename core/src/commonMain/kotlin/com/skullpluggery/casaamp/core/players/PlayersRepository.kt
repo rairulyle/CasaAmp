@@ -196,6 +196,11 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
         client.call("players/cmd/pause", playerArgs(playerId))
     }
 
+    /* The server keeps the queue and the place in it, frees the player, and stops the leader where one plays along. */
+    suspend fun stop(playerId: String) {
+        client.call("players/cmd/stop", playerArgs(playerId))
+    }
+
     /* The server resumes the queue of a player that is not paused. */
     suspend fun play(playerId: String) {
         client.call("players/cmd/play", playerArgs(playerId), timeout = playbackStartTimeout)

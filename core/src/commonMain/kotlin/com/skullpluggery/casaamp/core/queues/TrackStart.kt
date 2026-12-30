@@ -56,6 +56,8 @@ internal fun PlayerQueue.answered(toPlay: Boolean, agreed: Boolean, now: Double)
     agreedUntil = if (toPlay && agreed && askedToPlay > 0 && state != PlaybackState.PLAYING) now + NAMED_SECONDS else agreedUntil,
 )
 
+internal fun PlayerQueue.withNothingAsked(): PlayerQueue = copy(asked = 0, askedToPlay = 0, agreedUntil = null)
+
 /* What was asked for here, carried over to what the server says next. A start answers every press on Play before it. */
 internal fun PlayerQueue.askedAs(before: PlayerQueue?): PlayerQueue {
     val started = state == PlaybackState.PLAYING

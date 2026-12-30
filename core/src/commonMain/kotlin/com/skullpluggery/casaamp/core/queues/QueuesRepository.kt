@@ -221,6 +221,9 @@ class QueuesRepository(
     /** For a press on Play that goes to the speaker instead of its queue. */
     suspend fun whilePlayAsked(queueId: String, command: suspend () -> Unit) = whileAsked(queueId, Ask.PLAY, command)
 
+    /** Before a stop is sent: what was asked for until then is not on its way any more. */
+    fun forgetAsked(queueId: String) = changeQueue(queueId, PlayerQueue::withNothingAsked)
+
     /* MOVE is to another track or place. NOTHING leaves a queue that does not play as it is. */
     private enum class Ask { PLAY, MOVE, NOTHING }
 

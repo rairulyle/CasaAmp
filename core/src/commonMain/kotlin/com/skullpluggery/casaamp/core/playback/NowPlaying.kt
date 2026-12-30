@@ -63,6 +63,7 @@ data class NowPlaying(
     val showsStarting: Boolean = false,
     val isExplicit: Boolean = false,
     val speed: Double = NORMAL_SPEED,
+    val stops: StopReach? = null,
 ) {
     /* For what moves with the music. */
     val isHeard: Boolean get() = isPlaying && !isStarting
@@ -186,6 +187,7 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String, position: Dou
         showsStarting = source.showsStarting,
         isExplicit = item?.mediaItem?.isExplicit == true,
         speed = source.transportQueue?.takeIf { source.isSpoken }?.playbackSpeed ?: NORMAL_SPEED,
+        stops = source.stops,
     )
 }
 

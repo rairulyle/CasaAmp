@@ -43,5 +43,8 @@ internal class Asks {
         }
     }
 
+    /** After a stop the same one is sent again, and nothing is waited for. */
+    fun forget(queueId: String) = open.update { it - queueId }
+
     private fun Map<String, List<Ask>>.repeated(queueId: String, music: AskedMusic) = this[queueId]?.last()?.takeIf { it.music == music }
 }

@@ -1127,6 +1127,43 @@ class SelectedSpeakerTest {
         assertEquals(listOf("kitchen", "living"), speaker.speakerRows.value.filter { it.isPlaying }.map { it.player.playerId })
     }
 
+    @Test fun whatPlaysOrIsPausedCanBeStoppedAndAGroupOnlyAsAWhole() = runTest {
+        val den = """{"player_id":"den","name":"Den","playback_state":"paused","current_media":{"title":"Slow Tide"}}"""
+        val away = Fixtures.PATIO.replace("\"playback_state\":\"idle\"", "\"playback_state\":\"playing\"")
+        playersJson = players(LIVING_LEADING_KITCHEN, KITCHEN_SYNCED, den, """{"player_id":"bath","name":"Bath"}""", away)
+        val speaker = speaker()
+        assertEquals(
+            mapOf("bath" to null, "den" to StopReach.SPEAKER, "kitchen" to StopReach.GROUP, "living" to StopReach.GROUP, "patio" to null),
+            speaker.speakerRows.value.associate { it.player.playerId to it.stops },
+        )
+        assertEquals(StopReach.GROUP, speaker.nowPlaying.value?.stops)
+
+        assertEquals(Stopped("Den", StopReach.SPEAKER), speaker.stopSpeaker("den"))
+        assertEquals(Stopped("Living Room", StopReach.GROUP), speaker.stopSpeaker("kitchen"))
+        assertNull(speaker.stopSpeaker("bath"))
+        assertNull(speaker.stopSpeaker("patio"))
+        assertEquals(listOf("den", "kitchen"), sentArgs("players/cmd/stop").map { it.string("player_id") })
+        assertEquals("living", speaker.selectedId())
+    }
+
+    @Test fun nothingIsAwaitedAfterAStop() = runTest {
+        val paused = Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\"")
+        queuesJson = "[$paused]"
+        silent("player_queues/play_media")
+        val speaker = speaker()
+        backgroundScope.launch { runCatching { speaker.playPlaylist() } }
+        runCurrent()
+        assertTrue(speaker.nowPlaying.value!!.isStarting)
+        speaker.stopSpeaker("living")
+        event("queue_updated", "living", paused.replace("\"state\":\"paused\"", "\"state\":\"idle\""))
+        advanceTimeBy(5_000)
+        val now = speaker.nowPlaying.value!!
+        assertFalse(now.isStarting || now.showsStarting || now.isPlaying)
+        assertNull(speaker.askedMusic.value)
+        assertNull(now.stops)
+        assertEquals(SpeakerStatus.Idle, speaker.row("living").status)
+    }
+
     @Test fun aRowSaysWhatNowPlayingSays() = runTest {
         val speaker = speaker()
         assertTrue(speaker.row("living").isPlaying)
@@ -2190,7 +2227,7 @@ class SelectedSpeakerTest {
             "pause", "resume", "play_pause", "next", "previous", "skip", "seek", "play_index", "shuffle", "repeat",
             "move_item", "delete_item", "clear", "transfer", "play_media", "autoplay",
         ).map { "player_queues/$it" } +
-            listOf("play_pause", "pause", "play", "volume_set", "volume_mute", "group_volume_up", "group_volume_down", "set_members").map { "players/cmd/$it" } +
+            listOf("play_pause", "pause", "play", "stop", "volume_set", "volume_mute", "group_volume_up", "group_volume_down", "set_members").map { "players/cmd/$it" } +
             listOf("players/sleep_timer/set", "players/sleep_timer/clear")
     }
 }

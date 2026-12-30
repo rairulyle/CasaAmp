@@ -396,6 +396,18 @@ class SelectedSpeaker(
         if (source.isPlaying) players.pause(playerId) else playSpeaker(playerId)
     }
 
+    /** Null when there was nothing to stop. */
+    suspend fun stopSpeaker(playerId: String): Stopped? {
+        val source = sourceOf(playerId) ?: return null
+        val reach = source.stops ?: return null
+        source.activeQueue?.queueId?.let {
+            asks.forget(it)
+            queues.forgetAsked(it)
+        }
+        players.stop(playerId)
+        return Stopped(source.leader.name, reach)
+    }
+
     /* The server goes on with a paused speaker, starts the queue of a stopped one again and leaves one that plays alone,
        where resuming the queue would start its stream afresh each time. */
     suspend fun playSpeaker(playerId: String) {

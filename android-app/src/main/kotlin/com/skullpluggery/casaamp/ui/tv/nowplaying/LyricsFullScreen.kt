@@ -202,13 +202,13 @@ internal val WindowLayout.lyricsControlsWidth: Dp get() = book?.start ?: (width 
 
 /* Where the cover and the names above the words end. */
 internal fun lyricsHeaderBottom(layout: WindowLayout): Dp =
-    layout.insets.top + headerTop + maxOf(headerCover, layout.lineOf(CasaType.rowTitle) + layout.lineOf(CasaType.body)) + CasaSpace.small
+    layout.handleTop + headerTop + maxOf(headerCover, layout.lineOf(CasaType.rowTitle) + layout.lineOf(CasaType.body)) + CasaSpace.small
 
 /* Beside the cover the words begin where the handle, over the middle of the window, ends. */
 internal fun wordsTop(layout: WindowLayout): Dp = maxOf(layout.textEdges.top, layout.handleTop + handleRoom)
 
 /* Around now playing: it makes room for the lyrics' card at the bottom of `player`, and opens the lyrics over it, which then
-   hold the focus as a panel does. `startsOpen`: they are open until someone closes them. */
+   hold the focus as a panel does. `startsOpen`: they are open until someone closes them, else closed until someone opens them. */
 @Composable
 fun WithLyrics(
     look: NowPlayingLook,
@@ -228,13 +228,8 @@ fun WithLyrics(
     val carded = offered && layout.holdsLyricsCard
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
     LaunchedEffect(offered) {
-        if (!offered) {
-            choice.lyricsEnded()
-            stage.hide()
-        } else if (choice.open && !stage.open) {
-            stage.show()
-        }
-        snapshotFlow { stage.open }.drop(1).collect { if (offered) choice.chosen(it) }
+        if (!offered) stage.hide() else if (choice.open && !stage.open) stage.show()
+        snapshotFlow { stage.open }.drop(1).collect { choice.moved(it, offered) }
     }
     Box(modifier = Modifier.fillMaxSize()) {
         if (carded) PageSurface(stage, look, track?.artUrl(ArtSize.S1024))

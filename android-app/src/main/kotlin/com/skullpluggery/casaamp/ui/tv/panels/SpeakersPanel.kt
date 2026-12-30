@@ -1,12 +1,9 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -205,7 +202,7 @@ fun SpeakersPanel(
     val configured = settingsShownFor(speakers, settingsOffer, openSettings)
     val partyFocus = remember { FocusRequester() }
     val page = speakersPage(party, configured)
-    val pages = updateTransition(page, label = "speakersPages")
+    val pages = rememberPanelPages(first = SpeakersPage.List, front = page)
     /* A page on its way out still shows what it had. */
     val shownParty = lastOf(party)
     val shownRow = lastOf(configured)
@@ -224,7 +221,7 @@ fun SpeakersPanel(
         visible = visible,
         title = title(page),
         words = {
-            pages.PanelPages(SpeakersPage.List) { shown, _ ->
+            pages.Part { shown, _ ->
                 PanelWords(
                     title = title(shown),
                     subtitle = when (shown) {
@@ -238,7 +235,7 @@ fun SpeakersPanel(
         message = message,
         onClose = onClose,
         action = {
-            pages.PanelPageButtons { shown ->
+            pages.Buttons { shown ->
                 when {
                     shown != SpeakersPage.List -> if (showsPointerControls()) CasaIconButton(AppIcons.Back, stringResource(R.string.action_back), back, TouchTarget, touchIconSize)
                     partyOffered -> CasaPill(
@@ -256,14 +253,14 @@ fun SpeakersPanel(
                 actions.showParty(false)
             }
         }
-        BackHandler(enabled = page != SpeakersPage.List, onBack = back)
+        pages.Back(back)
         var lastConfigured by remember { mutableStateOf<String?>(null) }
         var fromParty by remember { mutableStateOf(false) }
         LaunchedEffect(page) {
             if (page is SpeakersPage.Settings) lastConfigured = page.playerId
             if (page != SpeakersPage.List) fromParty = page == SpeakersPage.Party
         }
-        pages.PanelPages(SpeakersPage.List, Modifier.weight(1f, fill = false)) { shown, inFront ->
+        pages.Part(Modifier.weight(1f, fill = false)) { shown, inFront ->
             Column {
                 when (shown) {
                     SpeakersPage.Party -> shownParty?.let { PartyContent(it, inFront) }

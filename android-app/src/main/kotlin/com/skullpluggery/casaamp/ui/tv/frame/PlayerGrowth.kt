@@ -162,8 +162,8 @@ internal fun Modifier.barWithPlayer(sheet: PlayerSheet?, hasPlayer: Boolean): Mo
         onDispose { if (sheet.compact === compact) sheet.compact = null }
     }
     val container = with(growth) { onGloballyPositioned { place = it.boundsInRoot() }.container(player = false) }
-    /* On its way the container under it has the surface. */
-    return container.graphicsLayer { alpha = if (growth.moving) compactLeft(growth.open) else 1f }.then(if (growth.holdsSurface) Modifier else Modifier.barSurface())
+    /* On its way the container under it has the surface, and the outline goes with the words. */
+    return container.graphicsLayer { alpha = if (growth.moving) compactLeft(growth.open) else 1f }.then(if (growth.holdsSurface) Modifier.barOutline() else Modifier.barSurface())
 }
 
 /* The page shows through a bar a little, and not through what grows over it. */

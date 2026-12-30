@@ -2740,7 +2740,7 @@ class DevServerTest {
         assertFalse(speaker.canStopAtEnd.value)
     }
 
-    private val signInCalls = SignInCalls(client, "CasaAmp on Test")
+    private val signInCalls = SignInCalls(client, "CasaAmp on Test", offersApproval = true)
     private val browser = HttpClient(OkHttp) { followRedirects = false }
 
     private fun DevServer.checked() = CheckedServer(address, "CasaAmp Dev", DEV_SERVER_ID)

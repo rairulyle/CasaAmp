@@ -7,7 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SignInOfferTest {
-    private fun offer(schema: Int, json: String) = signInOfferOf(schema, maJson.parseToJsonElement(json))
+    private fun offer(schema: Int, json: String, offersApproval: Boolean = true) = signInOfferOf(schema, maJson.parseToJsonElement(json), offersApproval)
 
     private val passwordForm = """{"provider_id":"builtin","provider_type":"builtin","requires_redirect":false}"""
     private val homeAssistant = """{"provider_id":"homeassistant","provider_type":"homeassistant","requires_redirect":true}"""
@@ -33,6 +33,9 @@ class SignInOfferTest {
         assertFalse(offer(146, """{"methods":[],"password_enabled":true}""").approval)
         assertTrue(offer(147, """{"methods":[],"password_enabled":true}""").approval)
     }
+
+    @Test fun approvalIsOfferedByNoServerWhileItIsSwitchedOff() =
+        assertFalse(offer(147, """{"methods":[],"password_enabled":true}""", offersApproval = APPROVAL_FROM_ANOTHER_DEVICE).approval)
 
     @Test fun aMethodThatIsNotAvailableOrNeedsNoBrowserIsLeftOut() = assertEquals(
         emptyList(),

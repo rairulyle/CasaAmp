@@ -48,7 +48,7 @@ internal sealed interface ApprovalAnswer {
  * What a server is asked before anyone is signed in to it. Each errand has a connection of its own, and nothing is asked
  * before the server there gave the id it was found with.
  */
-class SignInCalls(private val client: MaClient, private val deviceName: String) {
+class SignInCalls(private val client: MaClient, private val deviceName: String, private val offersApproval: Boolean = APPROVAL_FROM_ANOTHER_DEVICE) {
     internal inner class Asking(private val connection: MaClient, private val server: CheckedServer) {
         suspend fun connected(): ConnectionState.Connected = connection.state.filterIsInstance<ConnectionState.Connected>().first()
             .also { if (it.server.serverId != server.serverId) throw NotConnectedException() }
@@ -77,7 +77,7 @@ class SignInCalls(private val client: MaClient, private val deviceName: String) 
     /** Null when the server does not say. */
     suspend fun offer(server: CheckedServer): SignInOffer? = orNull(server) {
         val schema = connected().server.schemaVersion
-        signInOfferOf(schema, ask(if (schema >= SIGN_IN_METHODS_SCHEMA) "auth/signin_methods" else "auth/providers"))
+        signInOfferOf(schema, ask(if (schema >= SIGN_IN_METHODS_SCHEMA) "auth/signin_methods" else "auth/providers"), offersApproval)
     }
 
     /** Starts a sign-in whose browser comes back to `returnAddress`, followed by a secret of this sign-in. */

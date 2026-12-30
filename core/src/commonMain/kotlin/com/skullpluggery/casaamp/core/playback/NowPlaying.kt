@@ -96,6 +96,11 @@ data class NowPlaying(
 /* How far a skip forward or back goes. */
 val NowPlaying?.skipSeconds: Int get() = if (this?.isSpoken == true) SPOKEN_SKIP_SECONDS else SKIP_SECONDS
 
+/* How much of the whole item is behind `position`, from 0 to 1. Null where it has no end, or its position is not known: a
+   speaker that plays from elsewhere tells of none. */
+fun NowPlaying.playedPart(position: Double): Double? =
+    duration?.takeIf { hasQueue && it > 0 }?.let { (position / it).coerceIn(0.0, 1.0) }
+
 /* What plays, how it is streamed and where it is, all of the same track. No `stream` while the new track's is not known yet. */
 data class PlayingNow(val track: NowPlaying, val stream: PlayingStream?, val progress: Progress? = null)
 

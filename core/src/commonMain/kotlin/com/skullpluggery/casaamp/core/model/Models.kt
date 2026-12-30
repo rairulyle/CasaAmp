@@ -224,6 +224,9 @@ data class PlayerQueue(
     @Transient val gaveUpWaiting: Boolean = false,
     /* How many commands that start the music were sent from here and not answered yet. */
     @Transient val asked: Int = 0,
+    /* Since when nothing is heard of music that is on its way, and whether that is long enough to say so. */
+    @Transient val startingSince: Double? = null,
+    @Transient val showsStarting: Boolean = false,
 ) {
     val progress: Progress
         get() = Progress(

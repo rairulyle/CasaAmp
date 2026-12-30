@@ -126,11 +126,11 @@ private class Shown(val label: String, val title: String, val byline: String, va
 private fun shown(hero: HomeHero, silentHere: Boolean, actions: HomeHeroActions): Shown? = when (hero) {
     HomeHero.Awaited -> null
     is HomeHero.Track -> Shown(
-        label = stringResource(if (hero.isStarting) R.string.playback_starting else if (hero.isPlaying) R.string.queue_now_playing else R.string.speaker_paused),
+        label = stringResource(if (hero.showsStarting) R.string.playback_starting else if (hero.isPlaying) R.string.queue_now_playing else R.string.speaker_paused),
         title = hero.title,
         byline = if (silentHere) stringResource(R.string.speaker_silent_here) else hero.byline,
         playing = hero.isPlaying,
-        starting = hero.isStarting,
+        starting = hero.showsStarting,
         opens = stringResource(R.string.queue_now_playing),
         onOpen = actions.openPlaying,
         onButton = actions.playPause,

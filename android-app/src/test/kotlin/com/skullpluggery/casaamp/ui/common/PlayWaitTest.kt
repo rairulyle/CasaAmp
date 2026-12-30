@@ -28,13 +28,13 @@ class PlayWaitTest {
     private val starting = PlaybackMessage(R.string.playback_starting, MessageTone.Info)
 
     @Test
-    fun aPlayThatTakesLongIsShownWithinAThirdOfASecondUntilItIsAnswered() = runTest {
+    fun aPlayThatTakesLongIsSaidAfterTheGraceUntilItIsAnswered() = runTest {
         val asked = MutableStateFlow<AskedMusic?>(null)
         val shown = mutableListOf<AskedMusic?>()
         backgroundScope.launch { asked.settled().collect { shown += it } }
         runCurrent()
         asked.value = playlist
-        advanceTimeBy(299)
+        advanceTimeBy(1_999)
         assertEquals<List<AskedMusic?>>(listOf(null), shown)
         advanceTimeBy(2)
         assertEquals<List<AskedMusic?>>(listOf(null, playlist), shown)
@@ -47,17 +47,18 @@ class PlayWaitTest {
     fun theWaitIsSaidWhileTheOldTrackIsHeardAndWhereNothingElseShowsIt() {
         assertEquals(starting, messageOf(null, playlist, previewNowPlaying))
         assertEquals(starting, messageOf(null, playlist, null))
-        assertNull(messageOf(null, playlist, previewNowPlaying.copy(isStarting = true)))
+        assertNull(messageOf(null, playlist, previewNowPlaying.copy(isStarting = true, showsStarting = true)))
+        assertNull(messageOf(null, playlist, previewNowPlaying.copy(isPlaying = false, isStarting = true)))
         assertNull(messageOf(null, null, previewNowPlaying))
         val failed = PlaybackMessage(R.string.playback_failed, MessageTone.Error)
         assertEquals(failed, messageOf(failed, playlist, previewNowPlaying))
     }
 
     @Test
-    fun aButtonNeverOffersPauseForMusicThatIsNotHeardYet() {
-        assertEquals(Icons.Rounded.HourglassEmpty to R.string.playback_starting, playPauseFace(isPlaying = true, isStarting = true))
-        assertEquals(Icons.Rounded.Pause to R.string.action_pause, playPauseFace(isPlaying = true, isStarting = false))
-        assertEquals(Icons.Rounded.PlayArrow to R.string.action_play, playPauseFace(isPlaying = false, isStarting = false))
+    fun aButtonOffersNoPauseOnceTheWaitShows() {
+        assertEquals(Icons.Rounded.HourglassEmpty to R.string.playback_starting, playPauseFace(isPlaying = true, showsStarting = true))
+        assertEquals(Icons.Rounded.Pause to R.string.action_pause, playPauseFace(isPlaying = true, showsStarting = false))
+        assertEquals(Icons.Rounded.PlayArrow to R.string.action_play, playPauseFace(isPlaying = false, showsStarting = false))
     }
 
     @Test

@@ -179,7 +179,7 @@ private fun PlayerButtonState.ActionButton(action: PlayerAction, size: DpSize, i
     val (icon, label) = when (action) {
         PlayerAction.PREVIOUS -> Icons.Rounded.FastRewind to R.string.action_previous
         PlayerAction.SKIP_BACK -> Icons.Rounded.Replay30 to R.string.action_skip_back
-        PlayerAction.PLAY_PAUSE -> playPauseFace(track.isPlaying, track.isStarting)
+        PlayerAction.PLAY_PAUSE -> playPauseFace(track.isPlaying, track.showsStarting)
         PlayerAction.SKIP_FORWARD -> Icons.Rounded.Forward30 to R.string.action_skip_forward
         PlayerAction.NEXT -> Icons.Rounded.FastForward to R.string.action_next
     }

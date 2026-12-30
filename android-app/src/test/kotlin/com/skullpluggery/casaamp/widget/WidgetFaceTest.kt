@@ -32,7 +32,7 @@ class WidgetFaceTest {
     }
 
     @Test fun musicThatIsNotHeardYetOffersNoPause() = listOf(true, false).forEach { isPlaying ->
-        assertEquals(WidgetButton.STARTING, widgetFaceOf(track.copy(isPlaying = isPlaying, isStarting = true), WidgetSize.ROW).buttons.first())
+        assertEquals(WidgetButton.STARTING, widgetFaceOf(track.copy(isPlaying = isPlaying, showsStarting = true), WidgetSize.ROW).buttons.first())
     }
 
     @Test fun aLoneStationOffersNoSkips() = WidgetSize.entries.forEach { size ->

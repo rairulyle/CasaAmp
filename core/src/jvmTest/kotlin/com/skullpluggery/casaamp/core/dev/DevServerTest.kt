@@ -168,6 +168,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 class DevServerTest {
     /* Added to the real clock, so a test need not wait for a track or a timer to end. */
@@ -255,7 +256,7 @@ class DevServerTest {
         signIn(on)
         speaker.selected.awaitFirst { it?.playerId == DevWorld.LIVING_ROOM }
         suspend fun awaitBedroom(playing: Boolean) = speaker.speakerRows.awaitFirst { rows ->
-            rows.any { it.player.playerId == DevWorld.BEDROOM && it.canPlayPause && it.isPlaying == playing && !it.isStarting }
+            rows.any { it.player.playerId == DevWorld.BEDROOM && it.canPlayPause && it.isPlaying == playing }
         }
         awaitBedroom(playing = false)
         speaker.playPauseSpeaker(DevWorld.BEDROOM)
@@ -621,6 +622,21 @@ class DevServerTest {
         } finally {
             slow.stop()
         }
+    }
+
+    @Test
+    fun anOrdinarySkipIsHeardWithinTheGrace() = devTest {
+        signIn()
+        val before = speaker.nowPlaying.awaitFirst { it?.isHeard == true && it.hasQueue }!!
+        val seen = MutableStateFlow(emptyList<Boolean>())
+        val watching = scope.launch(Dispatchers.Unconfined) { speaker.nowPlaying.collect { now -> now?.let { seen.update { all -> all + it.showsStarting } } } }
+        speaker.next()
+        speaker.nowPlaying.awaitFirst { it?.title != before.title && it?.isStarting == true }
+        val named = TimeSource.Monotonic.markNow()
+        speaker.nowPlaying.awaitFirst { it?.isHeard == true }
+        println("an ordinary skip was heard after ${named.elapsedNow()}")
+        watching.cancel()
+        assertFalse(seen.value.any { it })
     }
 
     @Test

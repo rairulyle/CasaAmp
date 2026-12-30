@@ -472,7 +472,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalProviderNames provides providerNames,
         LocalItemQualities provides koinInject<ItemQualities>(),
         LocalPlayingItem provides nowPlaying?.playingItem,
-        LocalTrackStarts provides (nowPlaying?.run { isPlaying && isStarting } == true),
+        LocalTrackStarts provides (nowPlaying?.run { isPlaying && showsStarting } == true),
         LocalLikes provides likes,
         LocalEmptyItems provides emptyItems,
         LocalMessageShown provides playback.messageShown,
@@ -585,7 +585,7 @@ private fun BarArea(
         Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
             if (layout.sectionsBelow) {
                 val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-                TopCorner(section, onBack = { back?.onBackPressed(); Unit }.takeIf { subpage || frame.innerPage != null }, playing = track?.isHeard == true, speaker = speaker, noSpeaker = noSpeaker, account = account, frame = frame, onPress = onPress)
+                TopCorner(section, onBack = { back?.onBackPressed(); Unit }.takeIf { subpage || frame.innerPage != null }, playing = track?.showsPlaying == true, speaker = speaker, noSpeaker = noSpeaker, account = account, frame = frame, onPress = onPress)
             } else {
                 TopBar(
                     section = section,

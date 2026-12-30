@@ -35,7 +35,7 @@ fun widgetFaceOf(track: Glance.Track, size: WidgetSize): WidgetFace {
         buttons = listOfNotNull(
             WidgetButton.PREVIOUS.takeIf { card && track.canSkip },
             when {
-                track.isStarting -> WidgetButton.STARTING
+                track.showsStarting -> WidgetButton.STARTING
                 track.isPlaying -> WidgetButton.PAUSE
                 else -> WidgetButton.PLAY
             },

@@ -32,7 +32,7 @@ sealed interface Glance {
         val isPlaying: Boolean,
         val canSkip: Boolean,
         val artUrl: String?,
-        val isStarting: Boolean = false,
+        val showsStarting: Boolean = false,
     ) : Glance
 }
 
@@ -55,7 +55,7 @@ fun glanceOf(nowPlaying: NowPlaying?): Glance =
             isPlaying = nowPlaying.isPlaying,
             canSkip = nowPlaying.canSkip,
             artUrl = nowPlaying.artUrl(ArtSize.S512),
-            isStarting = nowPlaying.isStarting,
+            showsStarting = nowPlaying.showsStarting,
         )
     }
 

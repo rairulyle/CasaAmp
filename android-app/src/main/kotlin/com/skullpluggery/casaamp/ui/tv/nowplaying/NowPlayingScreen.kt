@@ -942,10 +942,10 @@ private fun TimeRow(
         if (track.isRadio) {
             Text(text = stringResource(R.string.now_playing_live_radio), style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.align(Alignment.TopStart))
         }
-        if (!track.isHeard && !controlsVisible) {
+        if (!track.showsPlaying && !controlsVisible) {
             Icon(
-                imageVector = if (track.isStarting) Icons.Rounded.HourglassEmpty else Icons.Rounded.Pause,
-                contentDescription = stringResource(if (track.isStarting) R.string.playback_starting else R.string.speaker_paused),
+                imageVector = if (track.showsStarting) Icons.Rounded.HourglassEmpty else Icons.Rounded.Pause,
+                contentDescription = stringResource(if (track.showsStarting) R.string.playback_starting else R.string.speaker_paused),
                 tint = CasaTheme.colors.textSecondary,
                 modifier = Modifier.align(Alignment.TopCenter).size(pausedIconSize),
             )
@@ -959,7 +959,7 @@ private fun TimeRow(
             Transport(
                 modifier = fadeWithoutLayer().aboveLyricsCard(),
                 isPlaying = track.isPlaying,
-                isStarting = track.isStarting,
+                showsStarting = track.showsStarting,
                 canSkip = track.canSkip,
                 skipSeconds = track.skipSeconds.takeIf { track.skipsSeconds },
                 playPauseFocus = playPauseFocus,

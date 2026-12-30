@@ -25,13 +25,13 @@ data class SpeakerRow(
     /** Whether the speaker has something to play or pause; one that plays along leaves that to its leader. */
     val canPlayPause: Boolean = false,
     val isPlaying: Boolean = false,
-    val isStarting: Boolean = false,
+    val showsStarting: Boolean = false,
 )
 
 internal fun statusOf(source: PlaybackSource): SpeakerStatus = when {
     !source.player.available -> SpeakerStatus.Unavailable
     source.playsAlong -> SpeakerStatus.Grouped(source.leader.name)
-    source.isStarting -> SpeakerStatus.Starting
+    source.showsStarting -> SpeakerStatus.Starting
     source.isPlaying -> SpeakerStatus.Playing(source.player.currentMedia?.title?.ifEmpty { null })
     source.state == PlaybackState.PAUSED -> SpeakerStatus.Paused
     else -> SpeakerStatus.Idle
@@ -58,7 +58,7 @@ internal fun speakerRows(
             isOwn = player.playerId == ownId,
             canPlayPause = player.available && !source.playsAlong && source.title.isNotBlank(),
             isPlaying = source.isPlaying,
-            isStarting = source.isStarting,
+            showsStarting = source.showsStarting,
         )
     }
 }

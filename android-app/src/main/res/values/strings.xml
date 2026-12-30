@@ -622,4 +622,9 @@
     <string name="playback_added_to_library">Added to your library</string>
     <string name="playback_removed_from_library">Removed from your library</string>
     <string name="queue_move_to_end">Move to end</string>
+    <string name="playlist_new">New playlist</string>
+    <string name="playlist_name">Name</string>
+    <string name="playlist_name_refused">That name can\'t be used.</string>
+    <string name="playlist_where">Where to make it</string>
+    <string name="playlist_created">Added to the new playlist %1$s</string>
 </resources>

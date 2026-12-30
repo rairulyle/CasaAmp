@@ -132,7 +132,7 @@ internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreS
             if (index == 0) InitialFocusEffect { menu.firstFocus.tryRequestFocus() }
             val modifier = risen.then(if (index == 0) Modifier.focusRequester(menu.firstFocus) else Modifier)
             if (action == MoreAction.ADD_TO_PLAYLIST && state.playingItem != null) {
-                MenuAnchor(addToPlaylist(state.playingItem, state.playlists) { menu.close() }, staysVisible = true) { open -> MoreRow(faceOf(action, state), atStart, open, modifier) }
+                MenuAnchor(addToPlaylist(state.playingItem, state.playlists, returnTo = menu.focus) { menu.close() }, staysVisible = true) { open -> MoreRow(faceOf(action, state), atStart, open, modifier) }
             } else {
                 MoreRow(
                     face = faceOf(action, state),

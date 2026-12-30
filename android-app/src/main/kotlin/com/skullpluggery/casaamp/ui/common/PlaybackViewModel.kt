@@ -51,6 +51,7 @@ import com.skullpluggery.casaamp.core.playback.speakerNameOf
 import com.skullpluggery.casaamp.core.players.ChannelSetting
 import com.skullpluggery.casaamp.core.players.OutputChannels
 import com.skullpluggery.casaamp.core.players.SpeakerSettings
+import com.skullpluggery.casaamp.core.providers.PlaylistMaker
 import com.skullpluggery.casaamp.core.queues.START_GRACE_SECONDS
 import com.skullpluggery.casaamp.core.tags.PlayTag
 import com.skullpluggery.casaamp.core.tags.TagTaps
@@ -421,6 +422,21 @@ class PlaybackViewModel(
         attempt(::libraryFailureMessage) {
             library.addToPlaylist(playlist, track)
             show(PlaybackMessage(R.string.playback_adding_to_playlist, MessageTone.Info, playlist.name))
+        }
+    }
+
+    private var creating: Job? = null
+
+    /* `onDone` hears whether the server took the name. */
+    fun createPlaylist(name: String, on: PlaylistMaker, track: MediaItem, onDone: (made: Boolean) -> Unit) {
+        if (creating?.isActive == true) return
+        creating = attempt(::libraryFailureMessage) {
+            val playlist = library.createPlaylist(name, on)
+            onDone(playlist != null)
+            if (playlist == null) return@attempt
+            members.changed(playlist, playlist, added = true)
+            library.addToPlaylist(playlist, track)
+            show(PlaybackMessage(R.string.playlist_created, MessageTone.Info, playlist.name))
         }
     }
 

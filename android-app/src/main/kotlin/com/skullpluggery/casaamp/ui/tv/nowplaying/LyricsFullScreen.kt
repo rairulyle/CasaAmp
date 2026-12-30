@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -50,12 +51,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
@@ -63,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -95,6 +100,7 @@ import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.playback.transportActions
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.theme.CasaColors
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -107,6 +113,7 @@ import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.scrolledByKeys
+import com.skullpluggery.casaamp.ui.common.theme.LocalFocusShows
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -124,6 +131,7 @@ internal const val CARD_TO_PAGE = 17f / (PAGE_LINE_SIZE * CURRENT_SCALE)
 private val pageLineStyle = CasaType.lyric.copy(fontSize = PAGE_LINE_SIZE.sp, lineHeight = 40.sp)
 private val plainStyle = CasaType.rowTitle.copy(fontSize = 22.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
 private val lineSpace = 14.dp
+private val lineCorner = 16.dp
 private val pageDot = 12.dp
 
 /* Room at the start of the words for a blurred line, which its layer would cut there. */
@@ -415,6 +423,7 @@ private fun TimingRoom(shown: LyricsShown, use: LyricsUse, playFocus: FocusReque
     DisposableEffect(use) {
         onDispose {
             use.focused = false
+            use.linesFocused = false
             use.timingFocused = false
         }
     }
@@ -528,6 +537,7 @@ private fun SyncedWords(
                     line = line,
                     look = lineLook,
                     motion = motion,
+                    focused = use.linesFocused && LocalFocusShows.current && index == state.centre.coerceAtLeast(0),
                     onTap = onSeek?.let { { seekTo(index) } },
                     passed = { breakPassed(LyricsBrief.Break(index, line.timeMs + shiftMs, lines.getOrNull(index + 1)?.let { it.timeMs + shiftMs }), now.value) },
                     modifier = Modifier
@@ -574,8 +584,9 @@ private suspend fun LazyListState.moveOnTo(line: Int, motion: Boolean) {
 }
 
 @Composable
-private fun PageLine(line: LyricLine, look: State<PageLineLook>, motion: Boolean, onTap: (() -> Unit)?, passed: () -> Float, modifier: Modifier) {
+private fun PageLine(line: LyricLine, look: State<PageLineLook>, motion: Boolean, focused: Boolean, onTap: (() -> Unit)?, passed: () -> Float, modifier: Modifier) {
     val target = look.value
+    val ring = if (focused) Modifier.lineFocus(CasaTheme.colors) else Modifier
     /* A television's graphics chip has no time left for blur, nor for drawing the letters anew at every size between two. */
     val slow = LocalWindowLayout.current.television
     val spec = if (motion) CasaMotion.lineLights else snap()
@@ -599,11 +610,22 @@ private fun PageLine(line: LyricLine, look: State<PageLineLook>, motion: Boolean
             .padding(start = blurRoom, top = lineSpace, bottom = lineSpace),
     ) {
         if (line.text.isBlank()) {
-            BreakDots(pageDot, Modifier.padding(vertical = lineSpace), passed = if (target.alpha == 1f) passed else { { 0f } })
+            BreakDots(pageDot, Modifier.padding(vertical = lineSpace).then(ring), passed = if (target.alpha == 1f) passed else { { 0f } })
         } else {
-            Text(text = line.text, style = pageLineStyle, color = CasaTheme.colors.text, modifier = Modifier.fillMaxWidth(LINE_WIDTH))
+            Text(text = line.text, style = pageLineStyle, color = CasaTheme.colors.text, modifier = Modifier.fillMaxWidth(LINE_WIDTH).wrapContentWidth(Alignment.Start).then(ring))
         }
     }
+}
+
+/* The focus of a line that has no surface of its own. */
+private fun Modifier.lineFocus(colors: CasaColors): Modifier = drawBehind {
+    val (across, down) = blurRoom.toPx() / CURRENT_SCALE to lineSpace.toPx() * 0.6f
+    val stroke = CasaSpace.focusRingWidth.toPx()
+    val topLeft = Offset(stroke / 2 - across, -down)
+    val ring = Size(size.width + (across - stroke / 2) * 2, size.height + down * 2)
+    val corner = CornerRadius(lineCorner.toPx())
+    drawRoundRect(colors.fillFocused, topLeft, ring, corner)
+    drawRoundRect(colors.focus, topLeft, ring, corner, style = Stroke(stroke))
 }
 
 private fun Modifier.fadedEnds(top: Float, bottomFrom: Float): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {

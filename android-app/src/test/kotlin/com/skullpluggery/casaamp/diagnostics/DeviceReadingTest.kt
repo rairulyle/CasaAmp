@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 class DeviceReadingTest {
     @Test
     fun anInstallerIsToldByItsKindOnly() = assertEquals(
-        listOf("Google Play", "a downloaded file", "another app", "not known, as from the Android tools"),
+        listOf("Google Play", "a downloaded file", "another app", "not known, as with adb"),
         listOf("com.android.vending", "com.google.android.packageinstaller", "com.example.private.store", null).map(::installerText),
     )
 

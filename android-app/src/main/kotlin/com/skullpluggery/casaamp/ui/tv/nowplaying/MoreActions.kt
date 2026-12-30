@@ -128,17 +128,16 @@ internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreS
         val dim by transition.animateFloat(transitionSpec = { if (motion) tween(RISE_MILLIS) else snap() }, label = "moreDim") { if (it == EnterExitState.Visible) DIM else 0f }
         val background = CasaTheme.colors.background
         Box(modifier = Modifier.fillMaxSize().drawBehind { drawRect(background, alpha = dim) })
-        Placed(menu, listed) { index, action, atStart ->
+        Placed(menu, listed) { index, action ->
             val risen = Modifier.risen(transition, listed.size - 1 - index, motion)
             if (index == 0) InitialFocusEffect { menu.firstFocus.tryRequestFocus() }
             val modifier = risen.then(if (index == 0) Modifier.focusRequester(menu.firstFocus) else Modifier)
             val choices = choicesOf(action, state, menu)
             if (choices != null) {
-                MenuAnchor(choices, staysVisible = true) { open -> MoreRow(faceOf(action, state), atStart, open, modifier) }
+                MenuAnchor(choices, staysVisible = true) { open -> MoreRow(faceOf(action, state), open, modifier) }
             } else {
                 MoreRow(
                     face = faceOf(action, state),
-                    atStart = atStart,
                     onClick = {
                         if (!action.keepsMenu) menu.close()
                         onAction(action)
@@ -191,7 +190,7 @@ private fun Modifier.risen(transition: Transition<EnterExitState>, order: Int, m
 }
 
 @Composable
-private fun Placed(menu: MoreMenu, actions: List<MoreAction>, row: @Composable (index: Int, action: MoreAction, atStart: Boolean) -> Unit) {
+private fun Placed(menu: MoreMenu, actions: List<MoreAction>, row: @Composable (index: Int, action: MoreAction) -> Unit) {
     val place = morePlace(LocalWindowLayout.current, menu.anchor, actions.size)
     val atStart = place.atLeft == (LocalLayoutDirection.current == LayoutDirection.Ltr)
     Box(modifier = Modifier.fillMaxSize()) {
@@ -205,8 +204,8 @@ private fun Placed(menu: MoreMenu, actions: List<MoreAction>, row: @Composable (
                 .then(if (place.scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier),
         ) {
             actions.withIndex().chunked(place.rows).forEach { column ->
-                Column(modifier = Modifier.width(place.cell), horizontalAlignment = if (atStart) Alignment.Start else Alignment.End) {
-                    column.forEach { (index, action) -> row(index, action, atStart) }
+                Box(modifier = Modifier.width(place.cell), contentAlignment = if (atStart) Alignment.TopStart else Alignment.TopEnd) {
+                    Column { column.forEach { (index, action) -> row(index, action) } }
                 }
             }
         }
@@ -226,7 +225,7 @@ private fun Placed(menu: MoreMenu, actions: List<MoreAction>, row: @Composable (
 }
 
 @Composable
-private fun MoreRow(face: ActionFace, atStart: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = CasaSurface(
+private fun MoreRow(face: ActionFace, onClick: () -> Unit, modifier: Modifier = Modifier) = CasaSurface(
     onClick = onClick,
     modifier = modifier,
     shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
@@ -234,18 +233,11 @@ private fun MoreRow(face: ActionFace, atStart: Boolean, onClick: () -> Unit, mod
     border = CasaFocus.border(CasaTheme.shapes.pill),
     scale = CasaFocus.still,
 ) {
-    val label: @Composable () -> Unit = {
-        Text(text = face.label, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
     Row(
-        modifier = Modifier.height(TouchTarget).padding(
-            start = if (atStart) circleRoom else CasaSpace.medium,
-            end = if (atStart) CasaSpace.medium else circleRoom,
-        ),
+        modifier = Modifier.height(TouchTarget).padding(start = circleRoom, end = CasaSpace.medium),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!atStart) Box(Modifier.weight(1f, fill = false)) { label() }
         Box(modifier = Modifier.size(circleSize).background(buttonFill(), CasaTheme.shapes.pill), contentAlignment = Alignment.Center) {
             CasaIcon(
                 icon = face.icon,
@@ -254,6 +246,6 @@ private fun MoreRow(face: ActionFace, atStart: Boolean, onClick: () -> Unit, mod
                 modifier = Modifier.size(circleIconSize),
             )
         }
-        if (atStart) label()
+        Text(text = face.label, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

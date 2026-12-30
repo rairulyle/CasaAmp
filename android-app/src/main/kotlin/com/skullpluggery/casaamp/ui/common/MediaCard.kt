@@ -382,7 +382,7 @@ private fun LinkedShelfTitle(title: String, link: ShelfLink, canFocus: () -> Boo
                 icon = AppIcons.OpensPage,
                 contentDescription = null,
                 tint = CasaTheme.colors.textSecondary,
-                modifier = Modifier.size(titleChevronSize).alpha(if (focused || showsPointerControls()) 1f else 0f),
+                modifier = Modifier.size(titleChevronSize),
             )
         }
     }

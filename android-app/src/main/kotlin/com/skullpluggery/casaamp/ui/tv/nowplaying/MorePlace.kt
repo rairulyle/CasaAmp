@@ -57,8 +57,8 @@ internal class MoreMenu {
     }
 }
 
-/* The open menu's list, in columns of `rows` with cells `cell` wide, and what closes it. `atLeft`: the circles stand at the left
-   of their names. A list lower than its rows scrolls. */
+/* The open menu's list, in columns of `rows` with cells `cell` wide, and what closes it. `atLeft`: they keep to the left of
+   their cells, else to the right. A list lower than its rows scrolls. */
 internal data class MorePlace(val list: DpRect, val columns: Int, val rows: Int, val cell: Dp, val atLeft: Boolean, val close: DpRect) {
     /* By more than what adding up its edges loses: a list that scrolls by nothing would still keep every pull to itself. */
     val scrolls: Boolean get() = list.height < TouchTarget * rows - 0.5.dp

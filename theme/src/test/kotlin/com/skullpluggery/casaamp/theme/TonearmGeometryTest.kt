@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.theme
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,6 +16,9 @@ private fun distanceToSegment(point: Offset, from: Offset, to: Offset): Float {
 }
 
 private fun List<Offset>.distanceTo(point: Offset) = indices.minOf { distanceToSegment(point, this[it], this[(it + 1) % size]) }
+
+/* What of the plinth is in sight in every section. */
+private val plinth = Rect(0f, 0f, PLINTH_RIGHT, 1f)
 
 class TonearmGeometryTest {
     @Test
@@ -74,7 +78,7 @@ class TonearmGeometryTest {
     @Test
     fun theBaseTheArmrestAndTheLeverStandOnThePlinthClearOfThePlatter() {
         listOf(armPivot to ARM_BASE_RADIUS, armRestCentre to ARM_REST_RADIUS, cueLeverPivot to CUE_LEVER_RADIUS, cueLeverTip to CUE_LEVER_RADIUS).forEach { (centre, radius) ->
-            assertTrue(plinthShape.holds(circle(centre, radius)), "$centre on the plinth")
+            assertTrue(plinth.holds(circle(centre, radius)), "$centre on the plinth")
             assertTrue((centre - spindle).getDistance() - radius > PLATTER_RADIUS, "$centre beside the platter")
         }
     }
@@ -108,7 +112,7 @@ class TonearmGeometryTest {
     @Test
     fun thePlinthContainsTheArm() {
         listOf(ARM_REST_DEGREES, armDegreesFor(0f), armDegreesFor(1f)).forEach { degrees ->
-            armParts(degrees).flatten().forEach { point -> assertTrue(plinthShape.holds(point), "arm at $degrees reaches $point") }
+            armParts(degrees).flatten().forEach { point -> assertTrue(plinth.holds(point), "arm at $degrees reaches $point") }
         }
     }
 }

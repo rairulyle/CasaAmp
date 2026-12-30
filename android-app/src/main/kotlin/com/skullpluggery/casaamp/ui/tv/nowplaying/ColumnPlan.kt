@@ -54,17 +54,21 @@ internal data class ColumnPlan(val place: PrimaryPlace, val words: ColumnWords, 
  */
 internal fun columnPlan(look: NowPlayingLook, actions: List<PlayerAction>, layout: WindowLayout, timed: Boolean = true): ColumnPlan {
     val place = primaryPlace(look, actions, layout)
+    val more = when (look) {
+        NowPlayingLook.COVER -> 0.dp
+        NowPlayingLook.VINYL -> layout.turntableLeaves
+    }
     val words = when (place) {
-        PrimaryPlace.Row -> ColumnWords.entries.firstOrNull { layout.rowColumnHeight(it) <= layout.columnRoom + slack } ?: ColumnWords.TitleOnly
+        PrimaryPlace.Row -> ColumnWords.entries.firstOrNull { layout.rowColumnHeight(it) <= layout.columnRoom + more + slack } ?: ColumnWords.TitleOnly
         PrimaryPlace.Stack -> ColumnWords.Full
-        PrimaryPlace.StackBeside -> ColumnWords.entries.first { layout.heightOf(it) <= layout.roomAboveBar + slack }
+        PrimaryPlace.StackBeside -> ColumnWords.entries.first { layout.heightOf(it) <= layout.roomAboveBar + more + slack }
     }
     return ColumnPlan(
         place = place,
         words = words,
-        source = layout.columnHoldsSource,
-        transport = (layout.columnRoom - layout.heightOf(words) - layout.barHeight(words) - gapOf(words)).coerceIn(TouchTarget, layout.transportButton),
-        qualityBelow = place == PrimaryPlace.StackBeside && layout.wordsBesidePillsNarrow && layout.stackOverQuality <= layout.roomAboveBar + layout.turntableLeaves + slack,
+        source = layout.columnHoldsSource && more >= 0.dp,
+        transport = (layout.columnRoom + more - layout.heightOf(words) - layout.barHeight(words) - gapOf(words)).coerceIn(TouchTarget, layout.transportButton),
+        qualityBelow = place == PrimaryPlace.StackBeside && layout.wordsBesidePillsNarrow && layout.stackOverQuality <= layout.roomAboveBar + more + slack,
         times = if (timed) ColumnTimes(gap = 0.dp, centred = false) else ColumnTimes(gap = CasaSpace.small, centred = layout.speakerBelowTimes),
     )
 }
@@ -77,9 +81,15 @@ private val WindowLayout.wordsBesidePillsNarrow get() = besidePillsWidth < emsOf
 
 private val WindowLayout.stackOverQuality get() = stackHeight(MOST_PILLS) + CasaSpace.small + qualityHeight
 
-/* What a turntable above the text gives up for the column, where that little gives the quality its own line under the pills. */
+/* What a turntable above the text gives up for the column, where that little gives the quality its own line under the pills;
+   less than nothing where it takes what the column has over the pills and the words beside them. A column with a row under
+   the bar then keeps a line for the title and one for the names. */
 internal val WindowLayout.turntableGives: Dp
-    get() = (stackOverQuality - roomAboveBar).takeIf { artAbove && laptop == null && wordsBesidePillsNarrow && it > 0.dp && it <= mostGiven } ?: 0.dp
+    get() = when {
+        !artAbove || laptop != null -> 0.dp
+        wordsBesidePillsNarrow -> (stackOverQuality - roomAboveBar).takeIf { it > 0.dp && it <= mostGiven } ?: 0.dp
+        else -> -minOf(roomAboveBar - maxOf(tallestStack, wordsInFull), columnRoom - rowColumnHeight(ColumnWords.Short), artMostHeight - artMaxHeight).coerceAtLeast(0.dp)
+    }
 
 private fun gapOf(words: ColumnWords) = if (words.tight) 0.dp else CasaSpace.small
 

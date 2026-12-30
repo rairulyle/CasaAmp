@@ -1,9 +1,8 @@
 /*
  * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
  * 7d1e6b389e4b89066a95dec6e2b887aba79a8320 (the same in 7fdce1d79c68f3be92aa0673cb66480d93a27218), file
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArt.kt (drawArmBase: the soft shadow
- * of widening, fading copies, the diagonal body gradient and the edge that catches the light; and hash, the noise
- * function here named grain), file app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt
+ * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArt.kt (drawArmBase: the
+ * diagonal body gradient; and hash, the noise function here named grain), file app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt
  * (discGeometryFor: a record larger than its box, its centre left of the middle, running off the edges), licensed under
  * the GNU General Public License, version 3. Changed for CasaAmp: used for the plinth and its brushed grain, drawn in the
  * theme's colours, fitted into the room each window gives it, and baked into an image.
@@ -21,18 +20,16 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -65,17 +62,17 @@ private const val STROBE_DOTS = 180
 private const val PLATTER_SHADOW = 1.07f
 private const val PLATTER_SHADOW_SHIFT = 0.03f
 
-/* The plinth ends as far past the platter as the platter's shadow falls, and at the right past the arm's base. */
-private const val PAST_PLATTER = PLATTER_RADIUS * (PLATTER_SHADOW + PLATTER_SHADOW_SHIFT)
-internal val plinthShape = Rect(spindle.x - PAST_PLATTER, spindle.y - PAST_PLATTER, 8f / 9f, spindle.y + PAST_PLATTER)
-private const val PLINTH_CORNER = 0.03f
-private const val PLINTH_SHADOW_STEPS = 8
-private const val PLINTH_SHADOW_GROW = 0.003f
-private const val PLINTH_SHADOW_ALPHA = 0.06f
-private val plinthShadowShift = Offset(0.003f, 0.008f)
+/* Where the plinth's section ends beside the text, right past the arm's base. */
+internal const val PLINTH_RIGHT = 8f / 9f
 
-/* How much of the plinth is drawn past the window's edge, for a turntable that is drawn smaller on its way to its size. */
-private const val SPARE_PAST_WINDOW = 0.1f
+/* Towards the text the plinth, and what of the platter and the record is there, go over into the backdrop: between these,
+   from the turntable's left and from its top. */
+internal val fadeBeside = PLINTH_RIGHT - 0.1f..PLINTH_RIGHT + 0.07f
+internal val fadeAbove = 0.86f..1.12f
+private const val FADE_STOPS = 16
+
+/* How much of the plinth is drawn past the window's edges, for a turntable that is drawn smaller on its way to its size. */
+private const val SPARE_PAST_WINDOW = 0.3f
 
 private const val GRAIN_ROW_HEIGHT = 0.003f
 
@@ -96,62 +93,34 @@ internal class TurntableLook(colors: CasaColors) {
     val stripe = colors.accent
 }
 
-/* The one side of the window over which a turntable may run off. */
-enum class RunsOff { TOP, START }
-
-/* How the turntable stands in an area that begins at the window's edge on the side where it runs off. Its plinth and all that
-   is on it end inside the area on every other side, `start` to `bottom` away from it. On the side where it runs off, that is
-   what the arm stays clear of (at the top), or the label with its lettering (at the start): these are always whole. */
+/* How the turntable fills a section, one with the text under it or at its end. What the arm stays clear of at the section's
+   edges is `top` to `bottom`. */
 @Immutable
-data class TurntableFit(
-    val runsOff: RunsOff,
-    val start: Dp = 0.dp,
-    val top: Dp = 0.dp,
-    val end: Dp = 0.dp,
-    val bottom: Dp = 0.dp,
-)
+data class TurntableFit(val textBelow: Boolean, val top: Dp = 0.dp, val end: Dp = 0.dp, val bottom: Dp = 0.dp)
 
-/* Where the turntable stands in its area, in the area's pixels. */
-class TurntablePlace internal constructor(internal val corner: Offset, internal val height: Float, runsOff: RunsOff) {
+/* Where the turntable stands in its section, in the section's pixels. */
+class TurntablePlace internal constructor(internal val corner: Offset, internal val height: Float) {
     val label: Rect get() = circle(LABEL_RADIUS * RECORD_RADIUS)
     val record: Rect get() = circle(RECORD_RADIUS)
-    val platter: Rect get() = circle(PLATTER_RADIUS)
 
     /* The arm wherever it is, its base, its rest and its lever. */
-    val arm: Rect get() = onArea(armReach)
-
-    /* Longer than it has to be where it runs off: no end of it shows there. */
-    val plinth: Rect = onArea(plinthShape).let {
-        when (runsOff) {
-            RunsOff.TOP -> it.copy(top = minOf(it.top, 0f) - SPARE_PAST_WINDOW * height)
-            RunsOff.START -> it.copy(left = minOf(it.left, 0f) - SPARE_PAST_WINDOW * height)
-        }
-    }
+    val arm: Rect get() = Rect(corner + armReach.topLeft * height, armReach.size * height)
 
     private fun circle(radius: Float) = Rect(corner + spindle * height, radius * height)
-
-    private fun onArea(part: Rect) = Rect(corner + part.topLeft * height, part.size * height)
 }
 
-/* The label with the lettering around it, from the spindle. */
-internal const val RING_ROOM = (LETTERING_OUTER + 0.02f) * RECORD_RADIUS
-
-fun TurntableFit.placeIn(area: Size, density: Density): TurntablePlace {
-    val clear = with(density) { Rect(start.toPx(), top.toPx(), area.width - end.toPx(), area.height - bottom.toPx()) }
-    return when (runsOff) {
-        RunsOff.TOP -> {
-            val height = minOf(clear.width / plinthShape.width, clear.height / (plinthShape.bottom - armReach.top)).coerceAtLeast(0f)
-            TurntablePlace(Offset(clear.center.x - plinthShape.center.x * height, clear.top - armReach.top * height), height, runsOff)
-        }
-        RunsOff.START -> {
-            val height = minOf(clear.width / (plinthShape.right - spindle.x + RING_ROOM), clear.height / plinthShape.height).coerceAtLeast(0f)
-            TurntablePlace(Offset(clear.right - plinthShape.right * height, clear.center.y - plinthShape.center.y * height), height, runsOff)
-        }
-    }
+/* As large as leaves the arm whole: with the section's width from the platter's cut to the arm, or, in a low section, with
+   its height for the arm. The record is larger than either and runs off, away from the arm. A section higher than that has
+   the turntable at its top over the text, and in its middle beside it; in a much wider one the spindle is in the middle. */
+fun TurntableFit.placeIn(area: Size, density: Density): TurntablePlace = with(density) {
+    val right = area.width - end.toPx()
+    val room = area.height - top.toPx() - bottom.toPx()
+    val height = minOf(right / PLINTH_RIGHT, room).coerceAtLeast(0f)
+    TurntablePlace(Offset(minOf(right - PLINTH_RIGHT * height, area.width / 2 - spindle.x * height), top.toPx() + if (textBelow) 0f else (room - height) / 2), height)
 }
 
-/* How high an area of this width is that a turntable which runs off at the top fills. */
-fun TurntableFit.heightFor(width: Dp): Dp = top + bottom + (width - start - end) * ((plinthShape.bottom - armReach.top) / plinthShape.width)
+/* The least height in which a section of this width has the largest turntable. */
+fun TurntableFit.heightFor(width: Dp): Dp = top + bottom + (width - end) / PLINTH_RIGHT
 
 /* While the area's height changes, `drawnHeight` is the height it is drawn for on the way, in pixels. */
 @Composable
@@ -170,8 +139,9 @@ fun Turntable(
     val place = remember(area, fit, density) { fit.placeIn(area, density) }
     val colors = CasaTheme.colors
     val look = remember(colors) { TurntableLook(colors) }
-    val body = remember(place) { place.plinth.translate(-place.corner) }
-    val region = remember(body) { { size: Size -> body.inflate(PLINTH_SHADOW_STEPS * PLINTH_SHADOW_GROW * size.height).let { it.copy(right = it.right + plinthShadowShift.x * size.height, bottom = it.bottom + plinthShadowShift.y * size.height) } } }
+    val spare = if (drawnHeight == null) 0f else SPARE_PAST_WINDOW
+    val surface = remember(area, place, fit, spare) { surfaceOf(area, place, fit.textBelow, spare) }
+    val region = remember(surface) { { _: Size -> surface } }
     val moved = if (drawnHeight == null) Modifier else Modifier.graphicsLayer {
         val from = fit.placeIn(area.copy(height = drawnHeight()), density)
         val scale = if (place.height > 0f) from.height / place.height else 1f
@@ -182,11 +152,23 @@ fun Turntable(
         translationY = from.corner.y - place.corner.y
     }
     Box(modifier = Modifier.at(place).then(moved)) {
-        Box(modifier = Modifier.fillMaxSize().baked(key = look, region = region) { drawTurntable(look, body) })
+        Box(modifier = Modifier.fillMaxSize().baked(key = look, region = region) { drawTurntable(look, surface, fit.textBelow) })
         VinylRecord(artUrl = artUrl, names = names, spinning = LocalEffects.current.turnsRecord(playing), modifier = Modifier.atCircle(spindle, RECORD_RADIUS))
         Box(modifier = Modifier.atCircle(spindle, SPINDLE_RADIUS).drawBehind { drawSpindle() })
         Tonearm(arm = arm, progress = progress, look = look)
     }
+}
+
+/* All that is drawn of the plinth, from the turntable's own corner: the section, and past its end as far as the fade goes. */
+private fun surfaceOf(area: Size, place: TurntablePlace, textBelow: Boolean, spare: Float): Rect {
+    val h = place.height
+    val section = Rect(-place.corner, area)
+    return Rect(
+        left = section.left - spare * h,
+        top = section.top - spare * h,
+        right = if (textBelow) section.right else fadeBeside.endInclusive * h,
+        bottom = if (textBelow) fadeAbove.endInclusive * h else section.bottom,
+    )
 }
 
 /* The box whose fractions everything on the turntable is measured in. What is drawn reaches out of it. */
@@ -206,36 +188,27 @@ private fun Modifier.atCircle(centre: Offset, radius: Float) = layout { measurab
     }
 }
 
-private fun DrawScope.drawTurntable(look: TurntableLook, body: Rect) {
-    drawPlinth(look, body)
-    drawArmMount(look)
-    drawPlatter(look)
-    drawVinyl(spindle * size.height, RECORD_RADIUS * size.height)
-}
-
-private fun DrawScope.drawPlinth(look: TurntableLook, body: Rect) {
+private fun DrawScope.drawTurntable(look: TurntableLook, surface: Rect, textBelow: Boolean) {
     val h = size.height
-    val corner = PLINTH_CORNER * h
-    (1..PLINTH_SHADOW_STEPS).forEach { step ->
-        val grow = PLINTH_SHADOW_GROW * h * step
-        val shadow = body.inflate(grow).translate(plinthShadowShift * h)
-        drawRoundRect(look.shadow.copy(alpha = PLINTH_SHADOW_ALPHA), shadow.topLeft, shadow.size, CornerRadius(corner + grow))
+    val canvas = drawContext.canvas
+    canvas.saveLayer(surface, Paint())
+    drawRect(Brush.linearGradient(listOf(look.plinthLit, look.plinth, look.plinthShade), start = surface.topLeft, end = surface.bottomRight), surface.topLeft, surface.size)
+    drawGrain(surface)
+    drawPlatter(look)
+    drawVinyl(spindle * h, RECORD_RADIUS * h)
+    val fade = if (textBelow) fadeAbove else fadeBeside
+    val stops = Array(FADE_STOPS + 1) { i ->
+        val t = i / FADE_STOPS.toFloat()
+        t to Color.Black.copy(alpha = 1f - t * t * (3 - 2 * t))
     }
-    drawRoundRect(
-        brush = Brush.linearGradient(listOf(look.plinthLit, look.plinth, look.plinthShade), start = body.topLeft, end = body.bottomRight),
-        topLeft = body.topLeft,
-        size = body.size,
-        cornerRadius = CornerRadius(corner),
+    drawRect(
+        brush = if (textBelow) Brush.verticalGradient(*stops, startY = fade.start * h, endY = fade.endInclusive * h) else Brush.horizontalGradient(*stops, startX = fade.start * h, endX = fade.endInclusive * h),
+        topLeft = surface.topLeft,
+        size = surface.size,
+        blendMode = BlendMode.DstIn,
     )
-    clipPath(Path().apply { addRoundRect(RoundRect(body, CornerRadius(corner))) }) { drawGrain(body) }
-    val hair = max(1f, h * 0.0024f)
-    drawRoundRect(
-        brush = Brush.linearGradient(listOf(look.edge.copy(alpha = 0.22f), look.edge.copy(alpha = 0.08f)), start = body.topLeft, end = body.bottomRight),
-        topLeft = body.topLeft + Offset(hair / 2, hair / 2),
-        size = Size(body.width - hair, body.height - hair),
-        cornerRadius = CornerRadius(corner - hair / 2),
-        style = Stroke(hair),
-    )
+    canvas.restore()
+    drawArmMount(look)
 }
 
 private fun DrawScope.drawGrain(body: Rect) {
@@ -288,7 +261,7 @@ private fun TurntablePreview(cover: PreviewCover, playing: Boolean, fit: Turntab
     Turntable(cover.previewUrl, previewNames, playing, if (playing) ArmPlace.ON_RECORD else ArmPlace.AT_REST, progress = { 0.3f }, fit = fit, modifier = modifier)
 }
 
-private val beside = TurntableFit(RunsOff.START, top = 12.dp, bottom = 12.dp)
+private val beside = TurntableFit(textBelow = false)
 
 @Preview(device = "id:tv_1080p")
 @Composable
@@ -303,4 +276,4 @@ private fun VinylTurntablePausedPreview(@PreviewParameter(PreviewCovers::class) 
 @Preview(device = "id:pixel_9")
 @Composable
 private fun VinylTurntableAboveTheTextPreview(@PreviewParameter(PreviewCovers::class) cover: PreviewCover) =
-    TurntablePreview(cover, playing = true, TurntableFit(RunsOff.TOP, start = 12.dp, top = 32.dp, end = 12.dp), Modifier.fillMaxWidth().aspectRatio(1.1f))
+    TurntablePreview(cover, playing = true, TurntableFit(textBelow = true, top = 32.dp), Modifier.fillMaxWidth().aspectRatio(1.1f))

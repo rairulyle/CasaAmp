@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.theme.TurntablePlace
 import com.skullpluggery.casaamp.theme.placeIn
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.Hinge
+import com.skullpluggery.casaamp.ui.common.TelevisionInsets
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,7 +30,7 @@ class VinylPlaceTest {
         WindowLayout(1280.dp, 800.dp, television = false, insets = bars),
         WindowLayout(800.dp, 1280.dp, television = false, insets = bars),
     ).flatMap { listOf(it, it.copy(fontScale = 2f)) }.flatMap { if (it.holdsLyricsCard) listOf(it, it.withLyricsCard()) else listOf(it) }.filter { it.artShown }
-    private val television = WindowLayout(960.dp, 540.dp, television = true)
+    private val television = WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets)
 
     private val everywhere = touched + television
 
@@ -46,39 +47,44 @@ class VinylPlaceTest {
 
     private fun Rect.within(other: Rect) = other.inflate(0.5f).let { left >= it.left && top >= it.top && right <= it.right && bottom <= it.bottom }
 
-    /* Of the turntable's room, what no bar and no cutout takes. */
-    private fun WindowLayout.clear() = Rect(Offset.Zero, room()).let {
-        Rect(maxOf(it.left, insets.start.value), insets.top.value, it.right, minOf(it.bottom, height.value - insets.bottom.value + lyricsCard.value))
-    }
+    /* Of the section, what no bar and no cutout takes. The arm may stand in the gap to the column under it. */
+    private fun WindowLayout.clear() = Rect(maxOf(0f, insets.start.value), insets.top.value, room().width, room().height + if (artAbove && laptop == null) 8f else 0f)
 
-    @Test fun atMostOneSideOfTheTurntableLiesOutsideTheWindow() = everywhere.forEach { layout ->
-        val whole = layout.place().plinth
-        val outside = listOf(whole.left < 0f, whole.top < 0f, whole.right > layout.width.value, whole.bottom > layout.height.value)
-        assertEquals(listOf(!layout.artAbove, layout.artAbove, false, false), outside, "$whole in $layout")
-    }
-
-    @Test fun aPlatterIsCutOnlyOnTheSideWhereThePlinthIs() = everywhere.forEach { layout ->
-        val platter = layout.place().platter
-        assertTrue(platter.right < layout.room().width && platter.bottom < layout.room().height, "$layout")
-        assertTrue(if (layout.artAbove) platter.left > 0f else platter.top > 0f, "$layout")
-    }
-
-    @Test fun theArmAndTheLabelAreWholeAndClearOfTheSystemEverywhere() = everywhere.forEach { layout ->
+    @Test fun theArmIsWholeAndClearOfTheSystemEverywhere() = everywhere.forEach { layout ->
         assertTrue(layout.place().arm.within(layout.clear()), "${layout.place().arm} in $layout")
-        assertTrue(layout.place().label.within(layout.clear()), "${layout.place().label} in $layout")
     }
 
-    @Test fun besideTheTextNothingButThePlinthLiesUnderTheStatusBar() =
-        everywhere.filter { !it.artAbove }.forEach { assertTrue(it.place().platter.top >= it.insets.top.value - 0.5f, "$it") }
-
-    @Test fun onATelevisionThePlinthIsAsHighAsTheScreenAndEndsInItsMiddle() {
-        val plinth = television.place().plinth
-        assertEquals(480f, plinth.right, 0.5f)
-        assertEquals(12f, plinth.top, 0.5f)
-        assertEquals(528f, plinth.bottom, 0.5f)
+    @Test fun theRecordIsLargerThanItsSectionEverywhere() = everywhere.forEach { layout ->
+        val section = layout.clear().copy(left = 0f)
+        assertTrue(layout.place().record.width > section.minDimension, "${layout.place().record} in $layout")
     }
 
-    @Test fun aPhonesTurntableHasTheWindowsWidthWithTheCardAndWithout() = listOf(phone, phone.withLyricsCard()).forEach { layout ->
-        assertTrue(layout.place().plinth.left < 20f, "${layout.place().plinth}")
+    @Test fun onATelevisionTheRecordIsAsLargeAsOnAPhoneForItsSection() {
+        assertEquals(1.26f, television.place().record.width / 480f, 0.01f, "a little smaller, for the handle over the arm")
+        assertEquals(1.35f, phone.withLyricsCard().place().record.width / 411f, 0.02f)
+        assertEquals(1.35f, phone.place().record.width / 411f, 0.01f)
+    }
+
+    @Test fun aPhonesRecordRunsOffAtTheLeftAndTheTopAndNotTowardsTheText() = listOf(phone, phone.withLyricsCard()).forEach { layout ->
+        val record = layout.place().record
+        assertTrue(record.left < 0f && record.top < 0f && record.right < 411f && record.bottom < layout.height.value * 0.65f, "$record")
+    }
+
+    @Test fun onATelevisionTheRecordRunsOffOnThreeSides() {
+        val record = television.place().record
+        assertTrue(record.left < 0f && record.top < 0f && record.bottom > 540f, "$record")
+    }
+
+    @Test fun besideTheTextTheSheetsHandleIsClearOfTheArm() = everywhere.filter { !it.artAbove }.forEach { layout ->
+        val arm = layout.place().arm
+        assertTrue(arm.right <= (layout.width / 2 - handleLength / 2).value || arm.top >= (layout.handleTop + handleBottom).value, "$arm in $layout")
+    }
+
+    @Test fun noPillStandsOnTheArm() {
+        val high = WindowLayout(360.dp, 1060.dp, television = false, insets = bars)
+        listOf(high, high.withLyricsCard()).forEach { layout ->
+            assertTrue(layout.vinylOverPills != null)
+            assertTrue(layout.place().arm.bottom <= (layout.vinylHeight + stackGap).value, "$layout")
+        }
     }
 }

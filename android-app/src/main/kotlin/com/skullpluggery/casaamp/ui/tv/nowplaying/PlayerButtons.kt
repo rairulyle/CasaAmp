@@ -87,9 +87,6 @@ internal const val MOST_PILLS = 4
 internal val stackGap = CasaSpace.medium
 private val pillsBesideTitleFrom = 500.dp
 
-/* How much of its height the turntable keeps over a stack of pills. */
-private const val LEAST_ART = 0.9f
-
 /* Words beside pills have room for at least this much of a name, or the buttons go in a row and leave them the width. */
 private const val NAME_EMS = 8f
 
@@ -98,7 +95,7 @@ private const val BUTTON_FILL = 0.12f
 private val speakerIconSize = 18.dp
 
 /* Where a window has play and its neighbors: large in a row under the bar, or in a stack of pills above the title or
-   beside it, always clear of the turntable's plinth. */
+   beside it, always clear of the turntable's arm. */
 internal enum class PrimaryPlace { Row, Stack, StackBeside }
 
 internal fun primaryPlace(look: NowPlayingLook, actions: List<PlayerAction>, layout: WindowLayout): PrimaryPlace = when (look) {
@@ -112,12 +109,11 @@ internal fun primaryPlace(look: NowPlayingLook, actions: List<PlayerAction>, lay
 }
 
 /* The height of a turntable over a stack of pills above the title, whatever plays, so it keeps its size from item to item. Null
-   where the window has no such stack, as it would be wide enough to have it beside the title, or the turntable would be too
-   small for it. The pills keep their place when the lyrics' card comes or goes. */
+   where the window has no such stack, as it would be wide enough to have it beside the title, or the arm would reach into it. The pills keep their place when the lyrics' card comes or goes. */
 internal val WindowLayout.vinylOverPills: Dp?
     get() {
         val tight = if (holdsLyricsCard) withoutLyricsCard.withLyricsCard() else this
-        return minOf(overPills, vinylWanted).takeIf { artAbove && artShown && laptop == null && width < pillsBesideTitleFrom && tight.overPills >= tight.vinylWanted * LEAST_ART }
+        return overPills.takeIf { artAbove && artShown && laptop == null && width < pillsBesideTitleFrom && tight.overPills >= tight.vinylInFull }
     }
 
 private val WindowLayout.overPills get() = edges.top + roomAboveTitle - stackGap * 2 - stackHeight(MOST_PILLS)

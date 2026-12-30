@@ -53,7 +53,7 @@ class ColumnPlanTest {
                     assertTrue(plan.transport >= TouchTarget, said)
                     val words = layout.heightOf(plan.words)
                     when (plan.place) {
-                        PrimaryPlace.Row -> assertTrue(words + heightUnderTheWords(plan, layout) <= layout.columnRoom + 1.dp, said)
+                        PrimaryPlace.Row -> assertTrue(words + heightUnderTheWords(plan, layout) <= layout.columnRoom + (if (look == NowPlayingLook.VINYL) layout.turntableLeaves else 0.dp) + 1.dp, said)
                         PrimaryPlace.Stack -> assertTrue(layout.vinylHeight + stackGap * 2 + stackHeight(4) <= layout.edges.top + layout.roomAboveTitle + 1.dp, said)
                         PrimaryPlace.StackBeside -> {
                             val quality = if (plan.qualityBelow) plan.gap + layout.qualityHeight else 0.dp

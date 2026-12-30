@@ -4,7 +4,9 @@ import android.annotation.SuppressLint
 import android.view.MotionEvent
 import android.view.View
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,12 +30,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -130,15 +134,16 @@ private fun MenuWindow(open: Boolean, onClose: () -> Unit, onLeaves: (Boolean) -
     val activity = LocalActivity.current
     val density = LocalDensity.current
     val layout = LocalWindowLayout.current
-    val come = remember { MenuCome() }
-    val position = remember(density, layout) { UnderAnchor(density, layout.edges, onCovers) { come.origin = it } }
     val motion = LocalEffects.current.motion
+    val visible = remember { MutableTransitionState(false) }.apply { targetState = open }
+    val shown = rememberTransition(visible, label = "menu").animateFloat(
+        transitionSpec = { if (!motion) CasaMotion.menuFades else if (targetState) CasaMotion.menuOpens else CasaMotion.menuCloses },
+        label = "menuShown",
+    ) { if (it) 1f else 0f }
+    val come = remember(shown, motion) { MenuCome(shown, motion) }
+    val position = remember(density, layout, come) { UnderAnchor(density, layout.edges, onCovers) { come.origin = it } }
     val leaves by rememberUpdatedState(onLeaves)
-    LaunchedEffect(open, motion) {
-        if (open) leaves(true)
-        come.go(open, motion)
-        if (!open) leaves(false)
-    }
+    LaunchedEffect(visible) { snapshotFlow { visible.currentState || visible.targetState }.collect { leaves(it) } }
     val scrolling = remember(density) { ScrollOnlyAsNeeded(margin = with(density) { CasaSpace.small.toPx() }) }
     val messageShown = LocalMessageShown.current
     val inputUsed = LocalInputUsed.current
@@ -173,20 +178,12 @@ private fun Modifier.outOfReach(isOut: Boolean): Modifier = if (!isOut) this els
 
 /* How far a menu has come out of its control, from 0 to 1, and from which of its corners. */
 @Stable
-private class MenuCome {
-    private val way = Animatable(0f)
+private class MenuCome(shown: State<Float>, val moves: Boolean) {
     private var rows = 0
     var origin by mutableStateOf(TransformOrigin(1f, 0f))
-    var moves by mutableStateOf(true)
-        private set
-    val shown: Float get() = way.value
+    val shown by shown
 
     fun nextRow(): Int = rows++
-
-    suspend fun go(open: Boolean, motion: Boolean) {
-        moves = motion
-        way.animateTo(if (open) 1f else 0f, if (!motion) CasaMotion.menuFades else if (open) CasaMotion.menuOpens else CasaMotion.menuCloses)
-    }
 }
 
 private val LocalMenuCome = staticCompositionLocalOf<MenuCome?> { null }

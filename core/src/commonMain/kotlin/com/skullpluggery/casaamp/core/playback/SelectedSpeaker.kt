@@ -140,6 +140,7 @@ class SelectedSpeaker(
     private val grouping = Grouping(players, session)
     private val mutes = InFlight<Boolean>()
     private val sleepTimers = InFlight<SleepTimer>()
+    private val asks = Asks()
     private val moves = MutableStateFlow(0)
     @Volatile private var lastPosition: ShownPosition? = null
     @Volatile private var lastOwnPosition: ShownPosition? = null
@@ -208,6 +209,11 @@ class SelectedSpeaker(
         }.withChapters { lastPosition }.stateIn(scope, SharingStarted.Eagerly, null)
 
     val nowPlaying: StateFlow<NowPlaying?> = playingNow.map { it?.track }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /* What the user asked for here that is not heard yet, for as long as the server has not answered. */
+    val askedMusic: StateFlow<AskedMusic?> = combine(selected, players.players, asks.latest) { player, all, latest ->
+        player?.let { latest[groupLeaderOf(it, all).playerId] }
+    }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /* False while what shows here is still from before the connection of now, or there is none. */
     val live: StateFlow<Boolean> = combine(session.state, queues.readOn, ::isLive).stateIn(scope, SharingStarted.Eagerly, false)
@@ -472,8 +478,12 @@ class SelectedSpeaker(
         val all = players.players.value
         val player = all.firstOrNull { it.playerId == chosen.playerId } ?: chosen
         if (!player.available) return false
-        if (option in setOf(PlayOption.PLAY, PlayOption.REPLACE)) asked(player)
-        queues.playMedia(groupLeaderOf(player, all).playerId, uris, option, startItem, shuffled)
+        val queueId = groupLeaderOf(player, all).playerId
+        val play = suspend { queues.playMedia(queueId, uris, option, startItem, shuffled) }
+        if (option == PlayOption.NEXT || option == PlayOption.ADD) play() else asks.send(queueId, AskedMusic.Media(uris, option, startItem, shuffled)) {
+            asked(player)
+            play()
+        }
         return true
     }
 
@@ -489,9 +499,10 @@ class SelectedSpeaker(
     }
 
     suspend fun play(queueItemId: String) {
-        activeQueueId()?.let {
+        val queueId = activeQueueId() ?: return
+        asks.send(queueId, AskedMusic.QueueItem(queueItemId)) {
             asked(selected.value)
-            queues.playIndex(it, queueItemId)
+            queues.playIndex(queueId, queueItemId)
         }
     }
 

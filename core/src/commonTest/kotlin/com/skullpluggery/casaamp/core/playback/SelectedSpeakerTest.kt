@@ -4,6 +4,7 @@ import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.Fixtures
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
@@ -1330,6 +1331,49 @@ class SelectedSpeakerTest {
             put("shuffle", true)
         }
         assertEquals(listOf("player_queues/play_media" to expected), sent.toList())
+    }
+
+    private fun silent(command: String) = server.on(command) { args ->
+        sent += command to args
+        Reply.Silent
+    }
+
+    private val playlist = AskedMusic.Media(listOf("library://playlist/8"), PlayOption.REPLACE)
+
+    private suspend fun SelectedSpeaker.playPlaylist() = playMedia(playlist.uris, playlist.option)
+
+    @Test fun aSecondPressWhileTheMusicIsOnItsWayIsNotSent() = runTest {
+        silent("player_queues/play_media")
+        val speaker = speaker()
+        val presses = List(3) { async { runCatching { speaker.playPlaylist() } } }
+        runCurrent()
+        assertEquals(playlist, speaker.askedMusic.value)
+        assertEquals(1, sentArgs("player_queues/play_media").size)
+        advanceTimeBy(76_000)
+        presses.forEach { assertIs<NoReplyException>(it.await().exceptionOrNull()) }
+        runCurrent()
+        assertNull(speaker.askedMusic.value)
+    }
+
+    @Test fun otherMusicAskedForMeanwhileIsSentAndIsWhatIsAwaited() = runTest {
+        silent("player_queues/play_media")
+        val speaker = speaker()
+        val other = playlist.copy(uris = listOf("library://playlist/9"))
+        backgroundScope.launch { runCatching { speaker.playPlaylist() } }
+        runCurrent()
+        backgroundScope.launch { runCatching { speaker.playMedia(other.uris, other.option) } }
+        runCurrent()
+        assertEquals(2, sentArgs("player_queues/play_media").size)
+        assertEquals(other, speaker.askedMusic.value)
+    }
+
+    @Test fun addingTheSameTwiceAddsItTwice() = runTest {
+        silent("player_queues/play_media")
+        val speaker = speaker()
+        repeat(2) { backgroundScope.launch { runCatching { speaker.playMedia(listOf("library://track/1"), PlayOption.ADD) } } }
+        runCurrent()
+        assertEquals(2, sentArgs("player_queues/play_media").size)
+        assertNull(speaker.askedMusic.value)
     }
 
     @Test fun playMediaWithNoSpeakerReturnsFalseAndSendsNothing() = runTest {

@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocket
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.session.APPROVAL_FROM_ANOTHER_DEVICE
 import com.skullpluggery.casaamp.core.session.ApprovalSignIn
 import com.skullpluggery.casaamp.core.session.BrowserSignIn
 import com.skullpluggery.casaamp.core.network.LocalNetworkAccess
@@ -131,6 +132,7 @@ class ConnectViewModelTest {
     private data class Setup(val viewModel: ConnectViewModel, val session: MaSession, val server: FakeServer)
 
     private var hasBrowser = true
+    private var offersApproval = true
     private var browserCanKeepNothing = true
     private val door = object : ReturnDoor {
         var onReturn: ((String, String) -> (() -> Unit)?)? = null
@@ -195,7 +197,7 @@ class ConnectViewModelTest {
         val server = FakeServer(backgroundScope)
         val session = MaSession(MaClient(server, backgroundScope), store, "CasaAmp test", backgroundScope)
         session.start()
-        val calls = SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test")
+        val calls = SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test", offersApproval)
         val end = { unused: Handover -> session.discardToken(unused.server.baseUrl, unused.server.serverId, unused.token) }
         val viewModel = ConnectViewModel(
             session = session,
@@ -342,6 +344,21 @@ class ConnectViewModelTest {
 
     @Test fun aServerWithNothingThatWorksHereSaysSo() = runTest(dispatcher) {
         assertEquals(true, offering(145, "", passwords = false).viewModel.ways.value.noWay)
+    }
+
+    @Test fun withApprovalSwitchedOffANewerServerIsAsAReleasedOne() = runTest(dispatcher) {
+        offersApproval = APPROVAL_FROM_ANOTHER_DEVICE
+        listOf(true, false).forEach { browser ->
+            hasBrowser = browser
+            val viewModel = offering(147, homeAssistant).viewModel
+            val offer = viewModel.ways.value.offer
+            assertEquals(false, offer.approval)
+            assertEquals(true, offer.password)
+            assertEquals(if (browser) 1 else 0, offer.inBrowser.size)
+            assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value.state)
+            assertEquals(true, viewModel.otherDevice.value.visible)
+            assertEquals(true, "Sign in with Home Assistant" in portal.page!!.html)
+        }
     }
 
     @Test fun whereAnotherDeviceMayApproveThePageStaysClosed() = runTest(dispatcher) {

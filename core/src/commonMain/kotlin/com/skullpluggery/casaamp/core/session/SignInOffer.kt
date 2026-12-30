@@ -13,6 +13,9 @@ internal const val ONE_TIME_CODE_SCHEMA = 142
 internal const val SIGN_IN_METHODS_SCHEMA = 145
 internal const val DEVICE_APPROVAL_SCHEMA = 147
 
+/** Off until a stable release of the server has it: only its development branch does. What it needs is all here. */
+const val APPROVAL_FROM_ANOTHER_DEVICE = false
+
 private const val HOME_ASSISTANT = "homeassistant"
 private const val BUILTIN = "builtin"
 private const val MAX_METHOD_NAME_LENGTH = 40
@@ -36,13 +39,13 @@ data class SignInOffer(
 }
 
 /* The reply of `auth/signin_methods` from schema 145, of `auth/providers` before it. */
-internal fun signInOfferOf(schemaVersion: Int, reply: JsonElement?): SignInOffer {
+internal fun signInOfferOf(schemaVersion: Int, reply: JsonElement?, offersApproval: Boolean): SignInOffer {
     val options = reply as? JsonObject
     val methods = (options?.get("methods") ?: reply) as? JsonArray
     return SignInOffer(
         password = options?.flag("password_enabled") ?: true,
         inBrowser = methods.orEmpty().mapNotNull { (it as? JsonObject)?.let(::browserMethodOf) }.distinctBy { it.id },
-        approval = schemaVersion >= DEVICE_APPROVAL_SCHEMA,
+        approval = offersApproval && schemaVersion >= DEVICE_APPROVAL_SCHEMA,
     )
 }
 

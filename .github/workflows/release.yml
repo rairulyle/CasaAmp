@@ -88,7 +88,7 @@ jobs:
           VERSION_CODE: ${{ steps.version.outputs.code }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
-          ./gradlew --no-build-cache --no-daemon :android-app:assembleRelease \
+          ./gradlew --no-build-cache --no-daemon :android-app:assembleRelease :android-app:bundleRelease \
             "-Pcasaamp.versionCode=$VERSION_CODE" \
             "-Pcasaamp.versionName=$VERSION_NAME"
 
@@ -96,6 +96,7 @@ jobs:
         run: |
           mkdir unsigned
           cp android-app/build/outputs/apk/release/android-app-release-unsigned.apk unsigned/unsigned.apk
+          cp android-app/build/outputs/bundle/release/android-app-release.aab unsigned/unsigned.aab
           sh .github/scripts/release-notes.sh "$GITHUB_SHA" > unsigned/release-notes.md
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -120,6 +121,7 @@ jobs:
       attestations: write
     env:
       APK: casaamp-${{ needs.build.outputs.version_name }}.apk
+      BUNDLE: casaamp-${{ needs.build.outputs.version_name }}.aab
     steps:
       - name: Git Bash
         shell: powershell
@@ -168,6 +170,15 @@ jobs:
             release/unsigned.apk
           "$JAVA_HOME/bin/java" -jar "$tools/lib/apksigner.jar" verify --print-certs "release/$APK"
 
+          "$JAVA_HOME/bin/jarsigner" \
+            -keystore "$store" \
+            -storepass:env SIGNING_STORE_PASSWORD \
+            -keypass:env SIGNING_KEY_PASSWORD \
+            -signedjar "release/$BUNDLE" \
+            release/unsigned.aab "$SIGNING_KEY_ALIAS"
+          # jarsigner ends without an error for an unsigned file too.
+          "$JAVA_HOME/bin/jarsigner" -verify "release/$BUNDLE" | grep "^jar verified"
+
       - name: Delete the keystore
         if: always()
         run: rm -f "$(cygpath -m "$RUNNER_TEMP")/release.jks"
@@ -191,3 +202,11 @@ jobs:
           prerelease: ${{ github.ref_type != 'tag' || contains(github.ref_name, '-') }}
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true
+
+      # For uploading to Google Play by hand; it cannot be installed, so it is not part of the release.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: google-play
+          path: release/${{ env.BUNDLE }}
+          if-no-files-found: error
+          retention-days: 30

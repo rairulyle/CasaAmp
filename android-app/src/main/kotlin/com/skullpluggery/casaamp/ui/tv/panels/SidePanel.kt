@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
@@ -108,6 +110,7 @@ internal fun panelFloor(edge: Dp, keyboard: WindowInsets, television: Boolean): 
 
 /* A finger closes it by touching beside it or swiping it back to its side. Over the whole of a compact window there is
    nothing beside it, so it has a button there. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SidePanel(
     visible: Boolean,
@@ -184,10 +187,12 @@ fun SidePanel(
                         )
                         .windowInsetsPadding(panelFloor(layout.edges.bottom, WindowInsets.ime, layout.television)),
                 ) {
-                    PanelHeader(title = title, subtitle = subtitle, action = action) {
-                        if (layout.compact) CasaIconButton(AppIcons.Close, stringResource(R.string.panel_close), onClose, TouchTarget, closeIconSize)
+                    if (layout.panelTitleShown(WindowInsets.isImeVisible)) {
+                        PanelHeader(title = title, subtitle = subtitle, action = action) {
+                            if (layout.compact) CasaIconButton(AppIcons.Close, stringResource(R.string.panel_close), onClose, TouchTarget, closeIconSize)
+                        }
+                        Spacer(modifier = Modifier.height(CasaSpace.medium))
                     }
-                    Spacer(modifier = Modifier.height(CasaSpace.medium))
                     content()
                     MessageLine(message.takeIf { visible })
                 }

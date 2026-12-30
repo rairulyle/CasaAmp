@@ -96,6 +96,10 @@ object CasaMotion {
        a page does. */
     val rowMakesRoom: FiniteAnimationSpec<IntSize> = spring(dampingRatio = 1f, stiffness = 304.6f, visibilityThreshold = IntSize.VisibilityThreshold)
 
+    /* A row going to another place among the others, at the same pace: in a list, and by its bounds in a column. */
+    val rowMoves: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 1f, stiffness = 304.6f, visibilityThreshold = IntOffset.VisibilityThreshold)
+    val rowBoundsMove: FiniteAnimationSpec<Rect> = spring(dampingRatio = 1f, stiffness = 304.6f, visibilityThreshold = Rect.VisibilityThreshold)
+
     /* A page while effects are reduced. */
     val pageOnlyComes: FiniteAnimationSpec<Float> = tween(220, easing = LinearOutSlowInEasing)
     val pageOnlyGoes: FiniteAnimationSpec<Float> = tween(90)

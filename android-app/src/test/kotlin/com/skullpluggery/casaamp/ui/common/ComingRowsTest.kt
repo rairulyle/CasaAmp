@@ -27,5 +27,12 @@ class ComingRowsTest {
     @Test fun aNewRowComesWhereTheListHasIt() =
         assertEquals(rows("a", "b", "c", "d"), listed(rows("a", "b", "d"), rows("a", "c", "d")).sortedBy { it.id })
 
+    @Test fun rowsKeepTheirOrderUntilTheySetOut() {
+        val order = listOf("a", "b", "c")
+        assertEquals(rows("a", "b", "c"), inOrderOf(order, rows("b", "c", "a"), Row::id))
+        assertEquals(rows("a", "new", "c"), inOrderOf(order, rows("c", "new", "a"), Row::id))
+        assertEquals(rows("a", "c"), inOrderOf(order, rows("a", "c"), Row::id))
+    }
+
     @Test fun aRowThatIsGoneFollowsTheOneItStoodUnder() = assertEquals(rows("c", "a", "b"), listed(rows("a", "b", "c"), rows("c", "a")))
 }

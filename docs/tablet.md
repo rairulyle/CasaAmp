@@ -24,12 +24,12 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 | Window | What changes |
 |---|---|
 | 960 × 540 dp (a TV) | every value is the one the screens were designed with |
-| under 760 dp wide | Home, Search, Library and Stats go to a bar at the bottom, under a full-width compact player; the speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left. |
+| under 760 dp wide, and up to 1000 dp unless the window is low (under 480 dp) or a TV's | Home, Search, Library and Stats go to a bar at the bottom, under a full-width compact player; neither is wider than 640 dp, and they stand in the middle. The speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left. |
 | under 840 dp, unless low | Library's heart, source and order go under the tabs |
-| 760 to 1000 dp, by touch | the bar at the top names only the current destination and shows the others as icons, which leaves the compact player up to 360 dp; a wider bar names them all |
+| 760 to 1000 dp, low | the bar at the top names only the current destination and shows the others as icons, which leaves the compact player up to 360 dp; every other bar names them all |
 | under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
 | under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Stats' figures stand two in a row; Search's microphone gives its place to the clear button once something is typed |
-| under 480 dp high | Home's hero keeps its title to one line at the left |
+| under 600 dp high, with the bar at the top (a TV too) | Home's hero keeps its title to one line, at the left |
 | half open, as a book | the destinations at the bottom, as under 760 dp, two on each side of the fold; the compact player, the panels and Settings' two panes each keep to one side |
 | Library | as many columns as fit cards of a TV's size, at least two |
 
@@ -37,7 +37,11 @@ The same in every window and on a TV: Library has no hero; every row and card wh
 
 A list of Library sorted by name that is longer than a page of 96 items has a bar of letters at its trailing edge (from 2.11, for artists, albums and tracks). It is always there, faint, and bright while used. A finger on it, or dragged along it, moves the list to that letter and shows the letter large beside the finger; with a remote or a keyboard it is one stop, right of the last card and of the order, where Up and Down go from letter to letter and OK or Left goes into the list. It stands in the margin and takes from the list only what does not fit there (`WindowLayout.indexBarInList`). Where the letters do not all fit, dots stand for some. Which letters there are, where each leads and which one is under the finger is decided by `LetterIndex` and `IndexStrip` in `core`.
 
-Home has a hero of its own wherever the device is not a TV: the artwork from edge to edge behind the top of the page, under the status bar, melting into the backdrop at 60% of the window's height, with the playing or paused track's title, its artist and one button. While nothing plays it shows the first item of the first shelf, under that shelf's name. It is as tall before its picture is there, and without one, so the shelves under it never move; only with nothing to show at all it is not there. In a window wider than a phone's the shade behind the text thins out over all the width the text leaves, so it has no edge and the artwork is bright at the other side. What it shows is decided by `homeHeroOf` in `core`. It scrolls with the page.
+Home has the same hero on every device: a few pages, turned with a swipe or with Left and Right, each with its artwork from edge to edge behind the top of the page, under the status bar, melting into the backdrop at 60% of the window's height, or higher up where a shelf would not fit under that (on a TV at half). The first page is the playing or paused track, with its title, its artist, how much of it has played and one button. Behind it stand up to five items of Home's own shelves, one of each shelf in turn, under their shelf's name; without the track, the first of them comes first. What plays, its album and what it is played from are not among them, nor is an item without artwork while others have some. Pages are only added at the end while shelves load, and a page that is looked at stays in view when others come or go. No page turns by itself. While one turns, its artwork moves slower than its words and the next one wipes over it; when the page scrolls, the artwork lags a little. With "reduce effects" they only fade.
+
+The button and the dots stay in place while the pages turn. The hero is as tall before its first picture is there, and without one, so the shelves under it never move; only with nothing to show at all it is not there. In a window wider than a phone's the shade behind the text thins out over all the width the text leaves, so it has no edge and the artwork is bright at the other side. What it shows is decided by `homeHeroOf` in `core`. It scrolls with the page.
+
+The compact player is away while the hero shows the same track, and its place stays empty: `compactPlayerShown` in `core`. It is there as soon as the hero is on another page or out of view.
 
 Now playing is one design on every device, a TV included. What follows from the window's shape:
 
@@ -73,8 +77,8 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | the progress bar | drags the place, or goes to the place touched |
 | the turntable's arm | moved across the record it seeks, once, when it is let go; pulled along, held or tapped it is as the rest of the artwork |
 | the volume beside the speaker's name | drags the level as in the speakers' panel, at most 15 up in one drag; its glyph mutes |
-| Home's hero | opens now playing, or the item it shows while nothing plays; its button plays and pauses |
-| the compact player | opens now playing; its play button plays and pauses |
+| Home's hero | swiped, turns its pages; opens now playing, or the item it shows; its button plays and pauses |
+| the compact player | opens now playing, also pulled up; pulled to a side, it goes to the next or the previous song; its buttons play, pause and go to the next song |
 | the lyrics' card | opens the lyrics; pulled up, it follows the finger |
 | the open lyrics | a line of synced lyrics goes to that line in the song; touching the lines also shows the control for their timing under them for 5 seconds. Pulled down, or with a press on the handle, they close |
 | now playing | brings back the controls once they rest. Held where there is no control, it offers its looks. It is a sheet over the page it was opened from: pulled down, it shows that page, darker, behind its rounded edge, and closes; a tap on the handle at its top closes it too. With its actions, the lyrics or the looks open over it, Back, a pull and a handle close those first, one at a time (`PlayerLayers`) |

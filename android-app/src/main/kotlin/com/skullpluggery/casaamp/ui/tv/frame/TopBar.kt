@@ -353,6 +353,7 @@ fun BottomBar(section: Destination, track: NowPlaying?, playerShown: Boolean, ti
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
         if (track != null) {
+            if (!playerShown) MiniPlayerArtEffect(track)
             RisingPlayer(playerShown, frame) {
                 MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = frame.follows(BarItem.Player).padding(end = LocalWindowLayout.current.playerEnd).fillMaxWidth())
             }

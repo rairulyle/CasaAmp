@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -40,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
@@ -149,6 +154,17 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpe
                 )
             }
         }
+    }
+}
+
+/* Has the cover ready for a compact player that is not there yet, so that it does not come up with an empty one. */
+@Composable
+internal fun MiniPlayerArtEffect(track: NowPlaying) {
+    val context = LocalContext.current
+    val size = with(LocalDensity.current) { artSize.roundToPx() }
+    val url = track.artUrl(ArtSize.S160)
+    LaunchedEffect(url, size) {
+        url?.let { SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(it).size(size).build()) }
     }
 }
 

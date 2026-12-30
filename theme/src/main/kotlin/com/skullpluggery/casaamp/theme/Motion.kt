@@ -85,8 +85,10 @@ object CasaMotion {
     val coverReturns: FiniteAnimationSpec<Rect> = tween(600, easing = CubicBezierEasing(0.26f, 0.04f, 0f, 1f))
 
     /* A small menu grows out of its control from this part of its size and goes back there faster, never past its place. Its rows
-       come one after the other, each this part of the way behind the one before; how far they rise is CasaAmp's own. */
+       come one after the other, each this part of the way behind the one before; how far they rise, and by when the page no longer
+       shows through, is CasaAmp's own. */
     const val MENU_FROM = 0.3f
+    const val MENU_SOLID_BY = 0.4f
     const val MENU_ROW_STEP = 0.04f
     private const val MENU_STIFFNESS = 223.8f
     private const val MENU_CLOSES_FASTER = 1.25f

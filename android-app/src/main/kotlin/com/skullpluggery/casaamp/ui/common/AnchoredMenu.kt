@@ -193,7 +193,7 @@ private val LocalMenuCome = staticCompositionLocalOf<MenuCome?> { null }
 
 private fun Modifier.comes(come: MenuCome) = graphicsLayer {
     val shown = come.shown.coerceIn(0f, 1f)
-    alpha = shown
+    alpha = if (come.moves) (shown / CasaMotion.MENU_SOLID_BY).coerceAtMost(1f) else shown
     transformOrigin = come.origin
     scaleX = menuScale(shown, come.moves)
     scaleY = scaleX

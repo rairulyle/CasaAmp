@@ -42,7 +42,7 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 private const val SPIN_EASE_MILLIS = 600
-private const val SECONDS_PER_TURN = 5f
+private const val SECONDS_PER_TURN = 360 / 26f
 private const val NANOS_PER_SECOND = 1_000_000_000f
 
 /* As fractions of the record's radius. */

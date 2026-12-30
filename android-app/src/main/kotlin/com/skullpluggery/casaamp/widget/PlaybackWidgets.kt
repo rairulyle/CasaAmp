@@ -7,11 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Paint
 import android.os.Build
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.IdRes
+import androidx.core.graphics.applyCanvas
+import androidx.core.graphics.createBitmap
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -22,7 +25,10 @@ import coil3.toBitmap
 import coil3.transform.RoundedCornersTransformation
 import com.skullpluggery.casaamp.MainActivity
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.image.Placeholder
 import com.skullpluggery.casaamp.core.playback.Glance
+import com.skullpluggery.casaamp.theme.PLACEHOLDER_ICON
+import com.skullpluggery.casaamp.ui.common.drawable
 import com.skullpluggery.casaamp.ui.tv.nav.ACTION_OPEN_NOW_PLAYING
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 
 private const val COVER_PX = 384
@@ -75,7 +82,7 @@ class PlaybackWidgets(private val context: Context, private val glance: StateFlo
         when (val now = glance.value ?: unlessKnown) {
             Glance.NothingPlaying -> manager.updateAppWidget(ids, idleViews())
             is Glance.Track -> {
-                val cover = now.artUrl?.let { url -> withTimeoutOrNull(coverWait) { coverOf(url) } }
+                val cover = now.artUrl?.let { url -> withTimeoutOrNull(coverWait) { coverOf(url) } } ?: missingCover(now.placeholder)
                 val views = WidgetSize.entries.associateWith { trackViews(now, it, cover) }
                 ids.forEach { manager.updateAppWidget(it, sized(it, views)) }
             }
@@ -94,9 +101,9 @@ class PlaybackWidgets(private val context: Context, private val glance: StateFlo
         setOnClickPendingIntent(android.R.id.background, opening(launch))
     }
 
-    private fun trackViews(track: Glance.Track, size: WidgetSize, cover: Bitmap?) = RemoteViews(context.packageName, size.layout).apply {
+    private fun trackViews(track: Glance.Track, size: WidgetSize, cover: Bitmap) = RemoteViews(context.packageName, size.layout).apply {
         val face = widgetFaceOf(track, size)
-        if (cover == null) setImageViewResource(R.id.widget_cover, R.drawable.widget_no_cover) else setImageViewBitmap(R.id.widget_cover, cover)
+        setImageViewBitmap(R.id.widget_cover, cover)
         showText(R.id.widget_title, face.title)
         showText(R.id.widget_subtitle, face.subtitle)
         showText(R.id.widget_speaker, face.speaker)
@@ -124,6 +131,17 @@ class PlaybackWidgets(private val context: Context, private val glance: StateFlo
         Intent(context, PlaybackWidget::class.java).setAction(widgetActionOf(button.command)).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+    private fun missingCover(missing: Placeholder): Bitmap = createBitmap(COVER_PX, COVER_PX).applyCanvas {
+        val ground = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.widget_raised) }
+        drawRoundRect(0f, 0f, COVER_PX.toFloat(), COVER_PX.toFloat(), COVER_CORNER_PX, COVER_CORNER_PX, ground)
+        val edge = (COVER_PX * (1 - PLACEHOLDER_ICON) / 2).roundToInt()
+        context.getDrawable(missing.drawable)?.mutate()?.apply {
+            setTint(context.getColor(R.color.widget_text_secondary))
+            setBounds(edge, edge, COVER_PX - edge, COVER_PX - edge)
+            draw(this@applyCanvas)
+        }
+    }
 
     private suspend fun coverOf(url: String): Bitmap? {
         val request = ImageRequest.Builder(context)

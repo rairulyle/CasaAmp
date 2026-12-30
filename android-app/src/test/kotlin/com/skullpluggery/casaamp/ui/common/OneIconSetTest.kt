@@ -12,4 +12,11 @@ class OneIconSetTest {
         val sources = listOf("../android-app/src", "../theme/src").flatMap { File(it).walk().filter { file -> file.extension == "kt" } }
         assertEquals(emptyList(), sources.filter { MATERIAL_ICONS in it.readText() }.map { it.name })
     }
+
+    @Test
+    fun onlyThePlaceholdersPickTheIconOfAMissingPicture() {
+        val sources = listOf("../android-app/src/main", "../theme/src/main").flatMap { File(it).walk().filter { file -> file.extension == "kt" } }
+        val picking = sources.filter { "AppIcons.Missing" in it.readText() || "R.drawable.ic_missing_" in it.readText() }
+        assertEquals(setOf("Placeholders.kt", "PlaceholderDrawable.kt"), picking.map { it.name }.toSet())
+    }
 }

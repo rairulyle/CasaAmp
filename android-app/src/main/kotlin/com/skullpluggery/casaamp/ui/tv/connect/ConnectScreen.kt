@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
@@ -136,7 +137,20 @@ fun ConnectScreen(
     }
 
     FormArea {
-        FormAndCode {
+        /* While one of the other ways is under way, it alone is shown. */
+        val pageShown = otherDevice.visible && ways.shown == WaysShown.CHOICE
+        val beside: @Composable () -> Unit = {
+            Column(modifier = Modifier.width(otherDeviceWidth), verticalArrangement = Arrangement.spacedBy(CasaSpace.large)) {
+                if (!ways.isEmpty) OtherWays(ways, ui.signingIn, waysActions, waysFocus)
+                if (pageShown) OtherDeviceSignIn(
+                    state = otherDevice.state,
+                    signingIn = ui.signingIn,
+                    onNewCode = onNewCode,
+                    takeFocus = { (if (formShown) button else addressFocus).tryRequestFocus() },
+                )
+            }
+        }
+        FormAndWays(beside.takeIf { pageShown || !ways.isEmpty }) {
             Column(
                 modifier = Modifier.widthIn(max = formMaxWidth).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
@@ -167,7 +181,8 @@ fun ConnectScreen(
                     if (formShown) FormButton(
                         text = stringResource(if (ui.signingIn) R.string.connect_signing_in else R.string.connect_sign_in),
                         onClick = onSignIn,
-                        modifier = Modifier.focusRequester(button),
+                        /* Else the server picker's button, which is nearer, would be the one to the right. */
+                        modifier = Modifier.focusRequester(button).focusProperties { if (ways.hasButton) right = waysFocus },
                     )
                     Box(modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
                         if (ui.signingIn && !formShown) Text(text = stringResource(R.string.connect_signing_in), style = CasaType.caption, color = CasaTheme.colors.textSecondary)
@@ -178,19 +193,6 @@ fun ConnectScreen(
                     if (!compact) chooseCertificate()
                 }
                 if (compact) chooseCertificate()
-            }
-            /* While one of the other ways is under way, it alone is shown. */
-            val pageShown = otherDevice.visible && ways.shown == WaysShown.CHOICE
-            if (pageShown || !ways.isEmpty) {
-                Column(modifier = Modifier.width(otherDeviceWidth), verticalArrangement = Arrangement.spacedBy(CasaSpace.large)) {
-                    if (!ways.isEmpty) OtherWays(ways, ui.signingIn, waysActions, waysFocus)
-                    if (pageShown) OtherDeviceSignIn(
-                        state = otherDevice.state,
-                        signingIn = ui.signingIn,
-                        onNewCode = onNewCode,
-                        takeFocus = { (if (formShown) button else addressFocus).tryRequestFocus() },
-                    )
-                }
             }
         }
     }
@@ -214,7 +216,7 @@ private fun FormArea(content: @Composable () -> Unit) {
     val layout = LocalWindowLayout.current
     val area = Modifier.fillMaxSize().background(CasaTheme.colors.background)
     if (layout.television) {
-        Box(modifier = area, contentAlignment = Alignment.Center) { content() }
+        Box(modifier = area.padding(horizontal = CasaSpace.edgeHorizontal), contentAlignment = Alignment.Center) { content() }
         return
     }
     val margins = with(layout.textEdges) { Modifier.padding(start = start, end = end, top = top, bottom = bottom) }
@@ -223,12 +225,19 @@ private fun FormArea(content: @Composable () -> Unit) {
     }
 }
 
+/* The other ways keep their width, and the form takes what is left. */
 @Composable
-private fun FormAndCode(content: @Composable () -> Unit) {
+private fun FormAndWays(ways: (@Composable () -> Unit)?, form: @Composable () -> Unit) {
     if (LocalWindowLayout.current.connectBeside) {
-        Row(horizontalArrangement = Arrangement.spacedBy(otherDeviceGap), verticalAlignment = Alignment.CenterVertically) { content() }
+        Row(horizontalArrangement = Arrangement.spacedBy(otherDeviceGap), verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.weight(1f, fill = false)) { form() }
+            ways?.invoke()
+        }
     } else {
-        Column(verticalArrangement = Arrangement.spacedBy(otherDeviceGap)) { content() }
+        Column(verticalArrangement = Arrangement.spacedBy(otherDeviceGap)) {
+            form()
+            ways?.invoke()
+        }
     }
 }
 

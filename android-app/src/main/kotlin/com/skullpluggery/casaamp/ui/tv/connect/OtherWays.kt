@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,8 +49,11 @@ internal val ConnectViewModel.WaysUi.shown: WaysShown
         else -> WaysShown.CHOICE
     }
 
+internal val ConnectViewModel.WaysUi.hasButton: Boolean
+    get() = shown != WaysShown.CHOICE || offer.inBrowser.isNotEmpty() || offer.approval
+
 internal val ConnectViewModel.WaysUi.isEmpty: Boolean
-    get() = shown == WaysShown.CHOICE && offer.inBrowser.isEmpty() && !offer.approval && stopped == null && !noWay
+    get() = !hasButton && stopped == null && !noWay
 
 @StringRes
 internal fun SignInStop.message(): Int = when (this) {
@@ -71,7 +76,11 @@ fun OtherWays(ways: ConnectViewModel.WaysUi, signingIn: Boolean, actions: OtherW
     LaunchedEffect(shown) { if (pressed) firstFocus.tryRequestFocus() }
     val first = Modifier.focusRequester(firstFocus)
     val cancel: @Composable () -> Unit = { FormButton(text = stringResource(R.string.sign_in_cancel), onClick = actions.cancel, modifier = first) }
-    Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+    /* It is taller than the button it takes the place of, which may stand at the window's lower edge. */
+    val intoView = remember { BringIntoViewRequester() }
+    val asked = ways.approval is ApprovalSignIn.State.Waiting
+    LaunchedEffect(asked) { if (asked) intoView.bringIntoView() }
+    Column(modifier = Modifier.bringIntoViewRequester(intoView), verticalArrangement = Arrangement.spacedBy(CasaSpace.control)) {
         when (shown) {
             WaysShown.CHOICE -> {
                 val buttons = ways.offer.inBrowser.map { stringResource(R.string.sign_in_with, it.name) to { actions.signInWith(it) } } +

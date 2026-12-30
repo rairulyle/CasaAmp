@@ -1,10 +1,8 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +27,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -65,6 +64,7 @@ import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.session.Account
 import com.skullpluggery.casaamp.core.session.ConnectionNotice
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -110,6 +110,8 @@ class FrameState {
         internal set
     /* Whether Home's hero can be seen, as Home last said: its list keeps its place while another page is in front. */
     var heroInView by mutableStateOf(true)
+        internal set
+    var heroPage by mutableIntStateOf(0)
         internal set
 
     /* Whether the lyrics cover now playing. */
@@ -171,6 +173,7 @@ internal fun TopBar(
     section: Destination,
     track: NowPlaying?,
     position: () -> Double,
+    playerShown: Boolean,
     tier: QualityTier?,
     silentHere: Boolean,
     speaker: SpeakerFace,
@@ -181,7 +184,7 @@ internal fun TopBar(
     onPlayPause: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val items = barItems(section, hasPlayer = track != null, offersStats = offersStats)
+    val items = barItems(section, hasPlayer = track != null && playerShown, offersStats = offersStats)
     val entry = barEntry(section)
     val window = LocalWindowLayout.current
     val edges = window.edges
@@ -216,7 +219,10 @@ internal fun TopBar(
         content = {
             Box {
                 if (track != null) {
-                    MiniPlayer(track = track, position = position, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = wiring(BarItem.Player).fillMaxWidth())
+                    if (!playerShown) MiniPlayerArtEffect(track)
+                    RisingPlayer(playerShown, frame, fromBelow = false) {
+                        MiniPlayer(track = track, position = position, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = wiring(BarItem.Player).fillMaxWidth())
+                    }
                 } else {
                     NothingPlayingChip(Modifier.fillMaxWidth())
                 }
@@ -350,7 +356,7 @@ fun BottomBar(section: Destination, track: NowPlaying?, position: () -> Double, 
     ) {
         if (track != null) {
             if (!playerShown) MiniPlayerArtEffect(track)
-            RisingPlayer(playerShown, frame) {
+            RisingPlayer(playerShown, frame, fromBelow = true) {
                 MiniPlayer(track = track, position = position, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = frame.follows(BarItem.Player).padding(end = LocalWindowLayout.current.playerEnd).fillMaxWidth())
             }
         }
@@ -381,12 +387,10 @@ fun BottomBar(section: Destination, track: NowPlaying?, position: () -> Double, 
     }
 }
 
-private const val RISE_MILLIS = 250
-
-/* It comes up from behind the destinations and goes back there. */
+/* It comes from the edge that its bar is at: at the bottom up from behind the destinations. */
 @Composable
-private fun RisingPlayer(shown: Boolean, frame: FrameState, player: @Composable () -> Unit) {
-    val rising = animateFloatAsState(if (shown) 1f else 0f, if (LocalEffects.current.motion) tween(RISE_MILLIS, easing = FastOutSlowInEasing) else snap(), label = "compactPlayer")
+private fun RisingPlayer(shown: Boolean, frame: FrameState, fromBelow: Boolean, player: @Composable () -> Unit) {
+    val rising = animateFloatAsState(if (shown) 1f else 0f, if (LocalEffects.current.motion) CasaMotion.barRise() else snap(), label = "compactPlayer")
     val risen by rising
     DisposableEffect(frame, rising) {
         frame.risingPlayer = rising
@@ -394,10 +398,10 @@ private fun RisingPlayer(shown: Boolean, frame: FrameState, player: @Composable 
     }
     Box(
         modifier = Modifier.fillMaxWidth().height(miniPlayerFit(LocalWindowLayout.current).height).drawWithContent {
-            if (risen == 1f) drawContent() else clipRect { this@drawWithContent.drawContent() }
+            if (risen >= 1f) drawContent() else clipRect { this@drawWithContent.drawContent() }
         },
     ) {
-        if (shown || risen > 0f) Box(modifier = Modifier.graphicsLayer { translationY = (1f - risen) * size.height }) { player() }
+        if (shown || risen > 0f) Box(modifier = Modifier.graphicsLayer { translationY = (1f - risen.coerceAtMost(1f)) * size.height * if (fromBelow) 1 else -1 }) { player() }
     }
 }
 
@@ -450,6 +454,7 @@ private fun TopBarPreview(
                     section = section,
                     track = track,
                     position = { 55.0 },
+                    playerShown = true,
                     tier = QualityTier.LOSSLESS.takeIf { track != null },
                     silentHere = false,
                     speaker = speakerFace(notice, speaker, noSpeaker),

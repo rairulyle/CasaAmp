@@ -26,7 +26,6 @@ class WindowLayoutTest {
     @Test fun aTvKeepsTheSizesItsScreensWereDesignedWith() {
         assertEquals(Edges(CasaSpace.edgeHorizontal, CasaSpace.edgeVertical, CasaSpace.edgeHorizontal, CasaSpace.edgeVertical), tv.edges)
         assertEquals(tv.edges, tv.textEdges)
-        assertEquals(270.dp, tv.heroBottom)
         assertEquals(LIBRARY_COLUMNS, tv.libraryColumns)
         assertEquals(384.dp, tv.panelWidth)
         assertEquals(256.dp, tv.itemArtSize)
@@ -61,34 +60,20 @@ class WindowLayoutTest {
         assertEquals(IndexBarWidth - CasaSpace.small, barAtTheEnd.indexBarInList, "never under the system's bar")
     }
 
-    @Test fun theHeroLeavesRoomForAShelfOrGoes() {
-        assertEquals(270.dp, assertNotNull(unfoldedLandscape.heroBottom))
-        assertEquals(listOf(null, null, null), listOf(cover, halfBeside, unfoldedPortrait).map { it.heroBottom }, "the compact player says the same")
-        assertNull(coverSideways.heroBottom)
-        assertNull(halfBelow.heroBottom)
+    @Test fun onlyHomeHasAHero() {
+        assertTrue(showsHero(Destination.Home))
+        listOf(Destination.Library, Destination.Search, Destination.NowPlaying, null).forEach { assertFalse(showsHero(it), "$it") }
     }
-
-    @Test fun onATvOnlyHomeHasTheFocusedItemsHero() {
-        assertTrue(showsFocusedHero(Destination.Home, tv))
-        listOf(Destination.Library, Destination.Search, Destination.NowPlaying, null).forEach { assertFalse(showsFocusedHero(it, tv) || showsHero(it, tv), "$it") }
-    }
-
-    @Test fun byTouchHomeHasAHeroOfItsOwnInEveryWindow() {
-        phones.forEach {
-            assertTrue(showsHero(Destination.Home, it), "$it")
-            assertFalse(showsFocusedHero(Destination.Home, it), "$it")
-        }
-    }
-
-    @Test fun libraryHasNoHeroInAnyWindow() = (phones + tv).forEach { assertFalse(showsHero(Destination.Library, it), "$it") }
 
     @Test fun homesOwnHeroLeavesAShelfInView() {
         phones.forEach { assertTrue(it.height - it.homeHeroHeight >= 130.dp, "$it") }
         assertEquals(listOf(false, false, false, true, false, true), phones.map { it.homeHeroLow })
+        assertTrue(tv.homeHeroLow)
+        assertEquals(274.dp, tv.homeHeroHeight, "the first shelf stands whole under it")
     }
 
     @Test fun homesShelvesStartInOnePlaceBeforeAnythingOfTheHeroIsKnown() {
-        phones.forEach { layout ->
+        (phones + tv).forEach { layout ->
             listOf(64.dp, 80.dp, 112.dp).forEach { above -> assertEquals(layout.homeHeroHeight, above + layout.homeHeroItemHeight(above), "$layout") }
         }
     }

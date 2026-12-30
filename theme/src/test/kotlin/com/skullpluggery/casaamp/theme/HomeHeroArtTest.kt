@@ -85,6 +85,28 @@ class HomeHeroArtTest {
         assertTrue(List(11) { wipeEdge(it / 10f).start }.zipWithNext().all { (before, after) -> after < before })
     }
 
+    @Test fun aPictureThatDriftsAlwaysFillsTheHero() = List(41) { it / 20f - 1f }.forEach { offset ->
+        val (scale, shift) = driftAt(offset)
+        assertTrue(0.5f - scale / 2 + shift <= 1e-6f && 0.5f + scale / 2 + shift >= 1f - 1e-6f, "at $offset")
+        assertTrue(abs(shift) <= abs(offset) * CasaMotion.WORDS_TRAVEL, "the words go further than the picture")
+        if (offset == 0f) assertEquals(Drift(1f, 0f), driftAt(offset))
+    }
+
+    @Test fun aPageIsAtRestOrOnItsWayToTheNext() {
+        assertEquals(Turn(2, 0f), turnAt(2f))
+        assertEquals(Turn(2, 0f), turnAt(1.9999f))
+        assertEquals(Turn(2, 0f), turnAt(2.0001f))
+        assertEquals(Turn(1, 0.75f), turnAt(1.75f))
+        assertEquals(Turn(0, 0.25f), turnAt(0.25f))
+    }
+
+    @Test fun aPictureWithoutANeighbourFadesWithItsPage() {
+        assertEquals(1f, presenceOf(from = true, to = true, part = 0.5f))
+        assertEquals(0.75f, presenceOf(from = true, to = false, part = 0.25f))
+        assertEquals(0.25f, presenceOf(from = false, to = true, part = 0.25f))
+        assertEquals(0f, presenceOf(from = false, to = false, part = 0.25f))
+    }
+
     private fun lines(side: Int) = Pixels(IntArray(side * side) { if (it / side / 4 % 2 == 0) -1 else 0xFF shl 24 }, side, side)
 
     private fun rowRange(image: Pixels, rows: IntRange) = rows.map { image.argb[it * image.width + image.width / 2] and 0xFF }.let { it.max() - it.min() }

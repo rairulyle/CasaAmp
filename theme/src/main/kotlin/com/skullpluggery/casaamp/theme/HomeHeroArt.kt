@@ -4,7 +4,7 @@
  * (HeroScrims: the 36% dim and the stops of the gradient behind the top bar; HeroBlurBand: where the picture turns soft
  * at the top and the bottom; and the duration and easing a card changes with) and file
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PageWipe.kt (the feathered wipe from the right, the ease
- * across its feather and the drift of the picture that comes in), licensed under the GNU General Public License,
+ * across its feather and the drift of the pictures), licensed under the GNU General Public License,
  * version 3. Changed for CasaAmp: the softness and the dim are baked into the picture once per track, the wipe's edge is
  * straight, the picture fades into CasaAmp's backdrop instead of black, and the shade under the text starts where the
  * text does.
@@ -16,13 +16,13 @@ import android.graphics.Bitmap
 import android.graphics.ComposeShader
 import android.graphics.PorterDuff
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -53,7 +54,9 @@ import androidx.compose.ui.unit.IntSize
 import coil3.decode.DataSource
 import coil3.toBitmap
 import coil3.transform.Transformation
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
@@ -89,13 +92,12 @@ private const val SOFT_PASSES = 2
 
 private const val CROP_FROM_TOP = 0.25f
 
-private const val WIPE_MILLIS = 1150
 private const val HURRIED_MILLIS = 150
 private const val FADE_MILLIS = 300
-private const val WIPE_FEATHER = 0.55f
-private const val WIPE_DRIFT = 0.18f
 private const val WIPE_STOPS = 8
-private val wipeEasing = CubicBezierEasing(0.32f, 0f, 0.15f, 1f)
+
+/* A pager comes to rest a hair beside its page. */
+private const val AT_REST = 0.001f
 
 internal fun topShadeAt(y: Float, barHasBacking: Boolean = false): Float = between(if (barHasBacking) topShadeBacked else topShade, y)
 
@@ -126,20 +128,39 @@ private fun between(stops: List<Pair<Float, Float>>, at: Float): Float {
 /* Where the feather of the picture coming in from the right begins and ends, as fractions of the width: nothing of it
    shows before the start, all of it after the end. */
 internal fun wipeEdge(progress: Float): ClosedFloatingPointRange<Float> {
-    val start = 1f - progress * (1f + WIPE_FEATHER)
-    return start..start + WIPE_FEATHER
+    val start = 1f - progress * (1f + CasaMotion.PICTURE_FEATHER)
+    return start..start + CasaMotion.PICTURE_FEATHER
 }
 
+/* Where the pager is: at rest on `page`, or `part` of the way from it to the next one. */
+internal data class Turn(val page: Int, val part: Float)
+
+internal fun turnAt(position: Float): Turn {
+    val nearest = position.roundToInt()
+    if (abs(position - nearest) < AT_REST) return Turn(nearest, 0f)
+    return Turn(floor(position).toInt(), position - floor(position))
+}
+
+/* How a picture stands that is `offset` pages beside the middle: pushed that way, slower than the page, and enlarged just
+   so far that it still fills the hero. */
+internal data class Drift(val scale: Float, val shift: Float)
+
+internal fun driftAt(offset: Float) = Drift(scale = 1f + 2 * CasaMotion.PICTURE_TRAVEL * abs(offset), shift = offset * CasaMotion.PICTURE_TRAVEL)
+
 /* The dimmed artwork behind the top of Home, from edge to edge and under the system's bar, melting into the backdrop at
-   its bottom. `targetUrl` is loaded ahead and reported through `onLoaded` or `onFailed`; `shownUrl` is drawn, and wipes
-   in over the one before. The hero is `height` tall, its text begins at `textTop`, and the page is scrolled by
-   `scrolled`, all in pixels and read only when drawing. `textEnd` is where the text ends, as a part of the width, in a
-   window wide enough to leave some of it: its shade ends beside it, so the rest of the artwork stays bright. This element's
-   own size is what the picture is baked for. */
+   its bottom. `pages` are the pictures' addresses, null where a page has none. The one at `settled` and those beside it are
+   loaded; when `target` is there, or cannot be, `onLoaded` or `onFailed` tells so. At `position`, in pages, the next picture lies over
+   the one before by as much as the page is turned; a page that gets another picture where it is wipes it in. The hero is
+   `height` tall, its text begins at `textTop`, and the page is scrolled by `scrolled`, all in pixels and, as the position,
+   read only when drawing. `textEnd` is where the text ends, as a part of the width, in a window wide enough to leave some of
+   it: its shade ends beside it, so the rest of the artwork stays bright. This element's own size is what a picture is baked
+   for: turning a page draws two finished pictures and blurs nothing. */
 @Composable
 fun HomeHeroArt(
-    targetUrl: String?,
-    shownUrl: String?,
+    pages: List<String?>,
+    settled: Int,
+    position: () -> Float,
+    target: String?,
     onLoaded: (url: String) -> Unit,
     onFailed: (url: String) -> Unit,
     height: () -> Float,
@@ -150,25 +171,29 @@ fun HomeHeroArt(
     textEnd: (() -> Float)? = null,
 ) {
     val context = LocalContext.current
-    val motion by rememberUpdatedState(LocalEffects.current.motion)
+    val motion = LocalEffects.current.motion
     val backdrop = LocalBackdrop.current
-    val wipe = remember { Wipe<ImageBitmap>() }
-    val loaded = remember { mutableStateMapOf<String, HomeHeroPicture>() }
+    val pictures = remember { PagePictures() }
     var box by remember { mutableStateOf(IntSize.Zero) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val reportLoaded by rememberUpdatedState(onLoaded)
     val reportFailed by rememberUpdatedState(onFailed)
-    LaunchedEffect(targetUrl, box) {
-        if (targetUrl == null || box == IntSize.Zero) return@LaunchedEffect
-        if (loaded[targetUrl]?.box != box) loaded[targetUrl] = loadPicture(context, targetUrl, box) ?: return@LaunchedEffect reportFailed(targetUrl)
-        reportLoaded(targetUrl)
+    LaunchedEffect(pages, settled, box) {
+        if (box == IntSize.Zero) return@LaunchedEffect
+        val near = listOf(settled, settled + 1, settled - 1).mapNotNull(pages::getOrNull).distinct()
+        near.filter { pictures.of(it)?.box != box }.forEach { pictures.loaded(it, loadPicture(context, it, box)) }
+        pictures.keep(near)
     }
-    val shown = shownUrl?.let(loaded::get)
-    LaunchedEffect(shown, shownUrl) {
-        if (shown == null && shownUrl != null) return@LaunchedEffect
-        wipe.show(shown?.image, motion = motion && !(shown?.atHand == true && wipe.shown == null))
-        loaded.keys.retainAll(setOfNotNull(targetUrl, shownUrl))
+    val url = pages.getOrNull(settled)
+    val picture = pictures.of(url)
+    val failed = pictures.failed(url)
+    val targetLoaded = pictures.of(target) != null
+    val targetFailed = pictures.failed(target)
+    LaunchedEffect(target, targetLoaded, targetFailed) {
+        if (target != null && targetLoaded) reportLoaded(target)
+        if (target != null && targetFailed) reportFailed(target)
     }
+    LaunchedEffect(pages, settled, picture, failed) { pictures.settle(pages, settled, picture, waiting = url != null && picture == null && !failed, motion) }
     Box(
         modifier = modifier
             .onSizeChanged { box = it }
@@ -177,11 +202,17 @@ fun HomeHeroArt(
                 /* Whole pixels, or a row of the picture would show under the edge of the backdrop over it. */
                 val area = Rect(Offset(0f, -round(scrolled())), Size(size.width, ceil(height())))
                 if (area.isEmpty || area.bottom <= 0f) return@drawBehind
-                val presence = wipe.presence
+                val turn = turnAt(position())
+                val wipe = pictures.resting.takeIf { turn.part == 0f && turn.page == pictures.restingPage }
+                val from = if (wipe == null) pictures.imageAt(pages, turn.page) else null
+                val to = if (turn.part == 0f) null else pictures.imageAt(pages, turn.page + 1)
+                val presence = wipe?.presence ?: presenceOf(from != null, to != null, turn.part)
                 if (presence == 0f) return@drawBehind
                 val text = (textTop() / area.height).coerceIn(TEXT_SHADE_RISE, BACKDROP_ALONE_FROM - TEXT_SHADE_RISE)
                 clipRect(top = area.top, bottom = area.bottom) {
-                    drawWipe(wipe, area)
+                    translate(top = if (motion) -area.top * CasaMotion.SCROLL_LAG else 0f) {
+                        if (wipe != null) drawWipe(wipe.leaving, wipe.shown, wipe.progress, area) else drawTurn(from, to, turn.part, area, motion)
+                    }
                     shade(if (barHasBacking) topShadeBacked else topShade, Rect(Offset.Zero, area.size), presence)
                     if (textEnd == null) {
                         shade(easedStops(solid = text, gone = text - TEXT_SHADE_RISE).reversed().map { (at, alpha) -> at to alpha * TEXT_SHADE }, area, presence)
@@ -194,6 +225,50 @@ fun HomeHeroArt(
                 paintBackdrop(backdrop, origin - backdrop.origin, area, mask)
             },
     )
+}
+
+internal fun presenceOf(from: Boolean, to: Boolean, part: Float): Float = when {
+    from && to -> 1f
+    from -> 1f - part
+    to -> part
+    else -> 0f
+}
+
+/* The pictures near the page in view, and the change of the one it rests on. */
+@Stable
+private class PagePictures {
+    private val images = mutableStateMapOf<String, HomeHeroPicture>()
+    private val without = mutableStateMapOf<String, Unit>()
+    val resting = Wipe<ImageBitmap>()
+    var restingPage by mutableIntStateOf(0)
+        private set
+    private var restingPages = emptyList<String?>()
+
+    fun of(url: String?): HomeHeroPicture? = url?.let(images::get)
+    fun failed(url: String?): Boolean = url != null && url in without
+    fun imageAt(pages: List<String?>, page: Int): ImageBitmap? = of(pages.getOrNull(page))?.image
+
+    fun loaded(url: String, picture: HomeHeroPicture?) {
+        if (picture == null) without[url] = Unit else {
+            images[url] = picture
+            without -= url
+        }
+    }
+
+    fun keep(urls: List<String>) {
+        images.keys.retainAll(urls.toSet())
+        without.keys.retainAll(urls.toSet())
+    }
+
+    /* A page that was turned to has its picture already. One whose picture is another now, or that took the place of the one
+       in view, keeps the old one until the new one is there and wipes it in. */
+    suspend fun settle(pages: List<String?>, page: Int, picture: HomeHeroPicture?, waiting: Boolean, motion: Boolean) {
+        val turned = page != restingPage && pages == restingPages
+        restingPage = page
+        restingPages = pages
+        if (waiting && !turned) return resting.show(resting.shown, motion)
+        resting.show(picture?.image, motion = motion && !turned && !(picture?.atHand == true && resting.shown == null))
+    }
 }
 
 private fun DrawScope.shade(stops: List<Pair<Float, Float>>, area: Rect, strength: Float) = drawRect(
@@ -209,26 +284,27 @@ private fun DrawScope.shadeBeside(area: Rect, strength: Float, textTop: Float, t
     drawRect(ShaderBrush(ComposeShader(down, across, PorterDuff.Mode.DST_IN)), topLeft = area.topLeft, size = area.size, alpha = strength)
 }
 
-private fun DrawScope.drawWipe(wipe: Wipe<ImageBitmap>, area: Rect) {
-    val coming = wipe.shown
-    val leaving = wipe.leaving
+/* Without `motion` the pictures stand still and only fade. */
+private fun DrawScope.drawTurn(from: ImageBitmap?, to: ImageBitmap?, part: Float, area: Rect, motion: Boolean) {
+    if (motion && from != null && to != null) return drawWipe(from, to, part, area)
+    from?.let { picture(it, area, alpha = if (to == null) 1f - part else 1f) }
+    to?.let { picture(it, area, alpha = part) }
+}
+
+private fun DrawScope.drawWipe(leaving: ImageBitmap?, coming: ImageBitmap?, progress: Float, area: Rect) {
     if (coming == null || leaving == null) {
-        (coming ?: leaving)?.let { picture(it, area, alpha = wipe.presence) }
+        coming?.let { picture(it, area, alpha = progress) }
+        leaving?.let { picture(it, area, alpha = 1f - progress) }
         return
     }
-    picture(leaving, area)
-    val edge = wipeEdge(wipe.progress)
+    drifting(-progress, area) { picture(leaving, area) }
+    val edge = wipeEdge(progress)
     val from = (edge.start * size.width).coerceAtLeast(0f)
     val solidFrom = edge.endInclusive * size.width
     clipRect(left = from, top = area.top, bottom = area.bottom) {
         val canvas = drawContext.canvas
         canvas.saveLayer(Rect(from, area.top, area.right, area.bottom), Paint())
-        val left = 1f - wipe.progress
-        withTransform({
-            translate(left = left * WIPE_DRIFT * area.width)
-            val grown = 1f + 2 * WIPE_DRIFT * left
-            scale(grown, grown, pivot = area.center)
-        }) { picture(coming, area) }
+        drifting(1f - progress, area) { picture(coming, area) }
         val stops = Array(WIPE_STOPS + 1) { i -> (i / WIPE_STOPS.toFloat()).let { it to Color.Black.copy(alpha = smooth(it)) } }
         drawRect(
             brush = Brush.horizontalGradient(*stops, startX = edge.start * size.width, endX = solidFrom),
@@ -238,6 +314,14 @@ private fun DrawScope.drawWipe(wipe: Wipe<ImageBitmap>, area: Rect) {
         )
         canvas.restore()
     }
+}
+
+private fun DrawScope.drifting(offset: Float, area: Rect, draw: DrawScope.() -> Unit) {
+    val drift = driftAt(offset)
+    withTransform({
+        translate(left = drift.shift * area.width)
+        scale(drift.scale, drift.scale, pivot = area.center)
+    }, draw)
 }
 
 private fun smooth(t: Float) = t * t * (3 - 2 * t)
@@ -286,7 +370,7 @@ internal class Wipe<T : Any> {
         leaving = shown
         animation.snapTo(0f)
         shown = next
-        animation.animateTo(1f, if (next != null && leaving != null) tween(WIPE_MILLIS, easing = wipeEasing) else tween(FADE_MILLIS))
+        animation.animateTo(1f, if (next != null && leaving != null) CasaMotion.pictureChange() else tween(FADE_MILLIS))
         settle()
     }
 

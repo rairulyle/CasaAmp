@@ -21,7 +21,6 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.asImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
-import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
@@ -37,7 +36,6 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
-import com.skullpluggery.casaamp.ui.tv.frame.HeroText
 
 private const val PREVIEW_ICON_PX = 64
 
@@ -132,16 +130,6 @@ private fun SourceIconsPreview() {
                         }
                         FittedQualityMark(line, style = CasaType.body)
                     }
-                    HeroText(
-                        hero = Hero(
-                            name = "Quiet Hours",
-                            details = HeroDetails(R.string.item_kind_album, listOf("The Example Band", "1984")),
-                            largeArt = "preview",
-                            smallArt = "preview",
-                            quality = line,
-                        ),
-                        height = 160.dp,
-                    )
                 }
             }
         }

@@ -12,6 +12,8 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -19,49 +21,85 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.playback.HeroPage
 import com.skullpluggery.casaamp.core.playback.HomeHero
+import com.skullpluggery.casaamp.core.playback.heroPageAfter
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.HomeHeroArt
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaPill
+import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.FocusedItem
+import com.skullpluggery.casaamp.ui.common.HeroDetails
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.TouchTarget
@@ -71,12 +109,25 @@ import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.tappable
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.tv.item.Playing
+import kotlin.math.abs
+import kotlin.math.floor
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
 /* The hero's own spaces; its height is WindowLayout's. */
-private val underButton = CasaSpace.medium
 private const val LOW_TEXT_WIDTH = 0.45f
 private const val WIDE_TEXT_WIDTH = 0.5f
+
+/* Around the words, for the ring that says they have focus. */
+private val wordsRoomBeside = CasaSpace.small
+private val wordsRoomAbove = CasaSpace.small / 2
+
+private val dotSize = 6.dp
+private val currentDotWidth = 18.dp
+private const val DOT_ALPHA = 0.4f
+
+/* What the button and the dots take under the words. */
+internal val controlsHeight = CasaSpace.small + TouchTarget + CasaSpace.medium
 
 /* The part of the width, from the content's start, that the text keeps to where the window is wider than a column. The
    artwork stays bright beside what the text takes of it. */
@@ -85,16 +136,34 @@ private val WindowLayout.heroTextWidth: Float? get() = if (homeHeroLow) LOW_TEXT
 /* The scroll over which the text is gone, as a part of the hero's height: before it runs under the bar at the top. */
 private const val TEXT_GONE_BY = 0.4f
 
+private const val FADE_MILLIS = 300
+
+/* What the emulator scripts look for. */
+const val HERO_BUTTON_TAG = "hero-button"
+
 class HomeHeroActions(val openPlaying: () -> Unit, val playPause: () -> Unit, val open: (MediaItem) -> Unit, val play: (MediaItem) -> Unit)
 
-/* What the artwork behind the list needs to know of the hero in it, in pixels. */
+/* Which page of the hero shows and where the hero is, for its words, the artwork behind the list and the frame. In pixels. */
 @Stable
-class HomeHeroPlace(private val list: LazyListState) {
+class HomeHeroPlace internal constructor(private val list: LazyListState, internal val pager: PagerState) {
     internal var height by mutableIntStateOf(0)
-    internal var textSize by mutableStateOf(IntSize.Zero)
+    internal var controls by mutableIntStateOf(0)
+    internal val words = mutableStateMapOf<Int, IntSize>()
     internal val gone: Boolean get() = list.firstVisibleItemIndex > 0
     internal val scrolled: Int get() = list.firstVisibleItemScrollOffset
     internal val textAlpha: Float get() = if (gone) 0f else heroTextAlpha(height, scrolled)
+
+    internal val position: Float get() = pager.currentPage + pager.currentPageOffsetFraction
+
+    /* From one page to the next it grows or shrinks with the turn. */
+    internal val wordsSize: IntSize
+        get() {
+            val page = floor(position).toInt()
+            val from = words[page] ?: IntSize.Zero
+            val to = words[page + 1] ?: return from
+            val turned = position - page
+            return IntSize(lerp(from.width, to.width, turned), lerp(from.height, to.height, turned))
+        }
 
     /* Null until the hero has been laid out. */
     internal val inView: Boolean? get() = when {
@@ -109,10 +178,39 @@ internal fun heroTextAlpha(height: Int, scrolled: Int): Float = (1f - scrolled /
 /* Whether its button, at its lower end, can be seen: not faded out, nor still under the lower edge in a very low window. */
 internal fun heroInView(height: Int, scrolled: Int, viewport: Int): Boolean = heroTextAlpha(height, scrolled) > 0f && height - scrolled <= viewport
 
+/* The page a key turns to from the one at `page` of `pages`; the first and the last stay. Null for a key that is not the hero's. */
+internal fun heroPageTo(page: Int, pages: Int, key: Key): Int? = when (key) {
+    Key.DirectionLeft -> page - 1
+    Key.DirectionRight -> page + 1
+    else -> null
+}?.coerceIn(0, pages - 1)
+
+@Composable
+private fun detailsLine(details: HeroDetails): String =
+    (listOfNotNull(details.kind?.let { stringResource(it) }) + details.parts).joinToString(DETAIL_SEPARATOR)
+
+private class KnownPages(var pages: List<HeroPage>)
+
+@Composable
+fun rememberHomeHeroPlace(list: LazyListState, pages: List<HeroPage>): HomeHeroPlace {
+    val count by rememberUpdatedState(pages.size)
+    val pager = rememberPagerState { count.coerceAtLeast(1) }
+    val known = remember { KnownPages(pages) }
+    /* Before the pager is laid out with the new pages, so that it never shows another one for a frame. */
+    SideEffect {
+        if (known.pages.map { it.key } != pages.map { it.key }) {
+            pager.requestScrollToPage(heroPageAfter(known.pages, pages, pager.currentPage))
+        }
+        known.pages = pages
+    }
+    return remember(list, pager) { HomeHeroPlace(list, pager) }
+}
+
 @Composable
 fun HeroInViewEffect(place: HomeHeroPlace) {
     val frame = LocalFrame.current
     LaunchedEffect(frame, place) { snapshotFlow { place.inView }.filterNotNull().collect { frame.heroInView = it } }
+    LaunchedEffect(frame, place) { snapshotFlow { place.pager.targetPage }.collect { frame.heroPage = it } }
 }
 
 @Composable
@@ -121,92 +219,172 @@ fun NoHeroEffect() {
     LaunchedEffect(frame) { frame.heroInView = false }
 }
 
-private class Shown(val label: String, val title: String, val byline: String, val playing: Boolean, val starting: Boolean, val opens: String?, val onOpen: () -> Unit, val onButton: () -> Unit)
+private class Shown(val label: String, val title: String, val byline: String, val playing: Boolean, val starting: Boolean, val onOpen: () -> Unit, val onButton: () -> Unit)
 
 @Composable
-private fun shown(hero: HomeHero, silentHere: Boolean, actions: HomeHeroActions): Shown? = when (hero) {
-    HomeHero.Awaited -> null
-    is HomeHero.Track -> Shown(
-        label = stringResource(if (hero.showsStarting) R.string.playback_starting else if (hero.isPlaying) R.string.queue_now_playing else R.string.speaker_paused),
-        title = hero.title,
-        byline = if (silentHere) stringResource(R.string.speaker_silent_here) else hero.byline,
-        playing = hero.isPlaying,
-        starting = hero.showsStarting,
-        opens = stringResource(R.string.queue_now_playing),
+private fun shown(page: HeroPage, silentHere: Boolean, actions: HomeHeroActions): Shown = when (page) {
+    is HeroPage.Track -> Shown(
+        label = stringResource(if (page.showsStarting) R.string.playback_starting else if (page.isPlaying) R.string.queue_now_playing else R.string.speaker_paused),
+        title = page.title,
+        byline = if (silentHere) stringResource(R.string.speaker_silent_here) else page.byline,
+        playing = page.isPlaying,
+        starting = page.showsStarting,
         onOpen = actions.openPlaying,
         onButton = actions.playPause,
     )
-    is HomeHero.Suggestion -> Shown(
-        label = hero.shelf,
-        title = hero.item.name,
-        byline = detailsLine(heroDetails(hero.item)),
+    is HeroPage.Suggestion -> Shown(
+        label = page.shelf,
+        title = page.item.name,
+        byline = detailsLine(heroDetails(page.item)),
         playing = false,
-        starting = hero.showsStarting,
-        opens = null,
-        onOpen = { actions.open(hero.item) },
-        onButton = { actions.play(hero.item) },
+        starting = page.showsStarting,
+        onOpen = { actions.open(page.item) },
+        onButton = { actions.play(page.item) },
     )
 }
 
-/* Home's own hero on a device used by touch, as the first item of its list: the artwork is behind the list (see
-   HomeHeroBackground), this is the text and the one button on it. Touching it anywhere else opens what it shows. */
+/* Home's hero, as the first item of its list: the artwork is behind the list (see HomeHeroBackground), this is the words of
+   each page and, under them, the one button and the dots, which stay where they are while the pages turn. A finger turns
+   them and opens what a page shows by a touch anywhere but on the button. With keys Left and Right turn them from either
+   of the two stops, which stand one above the other: the words open what they name, the button plays. Whichever way focus
+   comes in, it comes to the button. */
 @Composable
-fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing?, place: HomeHeroPlace, actions: HomeHeroActions) {
+fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: HomeHeroPlace, actions: HomeHeroActions, modifier: Modifier = Modifier) {
     val height = LocalWindowLayout.current.homeHeroItemHeight(above = LocalFrame.current.barHeight + ScrollRoom)
-    val text = shown(hero, silentHere, actions)
+    val pages = hero.pages
+    val button = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    val motion = LocalEffects.current.motion
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .onSizeChanged { place.height = it.height }
             .heightIn(min = height)
-            .then(if (text == null) Modifier else Modifier.tappable(remember { MutableInteractionSource() }, enabled = true, onTap = text.onOpen))
-            .graphicsLayer { alpha = place.textAlpha },
+            .graphicsLayer { alpha = place.textAlpha }
+            .onKeyEvent { event ->
+                val pager = place.pager
+                val to = heroPageTo(pager.targetPage, pages.size, event.key) ?: return@onKeyEvent false
+                /* A held key turns one page after the other, not all of them at once. */
+                val held = event.nativeKeyEvent.repeatCount > 0 && pager.isScrollInProgress
+                if (event.type == KeyEventType.KeyDown && to != pager.targetPage && !held) {
+                    scope.launch { pager.animateScrollToPage(to, animationSpec = if (motion) CasaMotion.pageTurn() else tween(FADE_MILLIS)) }
+                }
+                true
+            }
+            .focusProperties { onEnter = { button.requestFocus() } }
+            .focusGroup(),
         contentAlignment = Alignment.BottomStart,
     ) {
-        if (text != null) HeroWords(text, playing.takeIf { hero is HomeHero.Track }, Modifier.onSizeChanged { place.textSize = it })
+        if (pages.isEmpty()) return@Box
+        val current = shown(pages[place.pager.targetPage.coerceAtMost(pages.lastIndex)], silentHere, actions)
+        Column {
+            HorizontalPager(state = place.pager, beyondViewportPageCount = 1, verticalAlignment = Alignment.Bottom, userScrollEnabled = pages.size > 1) { index ->
+                val page = pages.getOrNull(index) ?: return@HorizontalPager
+                val text = shown(page, silentHere, actions)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = (height - controlsHeight).coerceAtLeast(0.dp))
+                        .tappable(remember { MutableInteractionSource() }, enabled = true, onTap = text.onOpen)
+                        .turning(index, place, motion),
+                    contentAlignment = Alignment.BottomStart,
+                ) {
+                    HeroWords(text, playing.takeIf { page is HeroPage.Track }, onSize = { place.words[index] = it })
+                }
+            }
+            Row(
+                modifier = Modifier.onSizeChanged { place.controls = it.height }.heightIn(min = controlsHeight).padding(start = CasaSpace.control, end = CasaSpace.control, top = CasaSpace.small, bottom = CasaSpace.medium),
+                horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlayButton(current.playing, current.starting, current.onButton, Modifier.focusRequester(button))
+                if (pages.size > 1) PageDots(place.pager.targetPage, pages.size)
+            }
+        }
+        WordsStop(current, place)
     }
 }
 
+/* The page's words go less far than the page, and further than its picture; the words of two pages are never over each
+   other. Without `motion` they stay in place and only fade. */
+private fun Modifier.turning(index: Int, place: HomeHeroPlace, motion: Boolean) = graphicsLayer {
+    val offset = index - place.position
+    translationX = offset * size.width * ((if (motion) CasaMotion.WORDS_TRAVEL else 0f) - 1f)
+    alpha = (1f - abs(offset) * CasaMotion.WORDS_GONE).coerceIn(0f, 1f)
+    compositingStrategy = CompositingStrategy.ModulateAlpha
+}
+
 @Composable
-private fun HeroWords(text: Shown, playing: Playing?, modifier: Modifier) {
+private fun HeroWords(text: Shown, playing: Playing?, onSize: (IntSize) -> Unit) {
     val layout = LocalWindowLayout.current
     val motion = LocalEffects.current.motion
     val colors = CasaTheme.colors
-    Column(modifier = modifier.padding(start = CasaSpace.control, end = CasaSpace.control, bottom = underButton).then(layout.heroTextWidth?.let { Modifier.widthIn(max = (layout.width - layout.edges.start) * it) } ?: Modifier)) {
-        Column(
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                onClick(label = text.opens) {
-                    text.onOpen()
-                    true
-                }
-            },
-        ) {
-            Text(text = text.label, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            AnimatedContent(targetState = text.title to text.byline, transitionSpec = { if (motion) wordsChange() else atOnce() }, label = "homeHeroWords") { (title, byline) ->
-                Column {
-                    Text(
-                        text = title,
-                        style = if (layout.compact) CasaType.screenTitle else CasaType.trackTitle,
-                        color = colors.text,
-                        maxLines = if (layout.homeHeroLow) 1 else 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (byline.isNotEmpty()) Text(text = byline, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+    Column(
+        modifier = Modifier
+            .padding(horizontal = CasaSpace.control)
+            .then(layout.heroTextWidth?.let { Modifier.widthIn(max = (layout.width - layout.edges.start) * it) } ?: Modifier)
+            .onSizeChanged(onSize)
+            .clearAndSetSemantics { },
+    ) {
+        Text(text = text.label, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        AnimatedContent(targetState = text.title to text.byline, transitionSpec = { if (motion) wordsChange() else atOnce() }, label = "homeHeroWords") { (title, byline) ->
+            Column {
+                Text(
+                    text = title,
+                    style = if (layout.compact) CasaType.screenTitle else CasaType.trackTitle,
+                    color = colors.text,
+                    maxLines = if (layout.homeHeroLow) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (byline.isNotEmpty()) Text(text = byline, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        playing?.now?.let { PlayedLine(it, playing.position, Modifier.padding(top = CasaSpace.small, end = layout.edges.end)) }
-        PlayButton(text.playing, text.starting, text.onButton)
+        playing?.now?.let { PlayedLine(it, playing.position, Modifier.padding(top = CasaSpace.small)) }
+    }
+}
+
+/* Where the words of the page in view have focus. It lies over the pager, so that turning the page moves no focus, and
+   lets a finger through to it. For a screen reader it is the words. */
+@Composable
+private fun WordsStop(text: Shown, place: HomeHeroPlace) {
+    val shape = CasaTheme.shapes.thumb
+    val description = listOf(text.label, text.title, text.byline).filter { it.isNotEmpty() }.joinToString()
+    CasaSurface(
+        onClick = text.onOpen,
+        pressable = false,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = CasaFocus.clear(),
+        border = CasaFocus.border(shape),
+        scale = CasaFocus.still,
+        modifier = Modifier.semantics { contentDescription = description }.layout { measurable, constraints ->
+            val beside = wordsRoomBeside.roundToPx()
+            val above = wordsRoomAbove.roundToPx()
+            val words = place.words[place.pager.targetPage] ?: IntSize.Zero
+            val stop = measurable.measure(Constraints.fixed((words.width + beside * 2).coerceAtMost(constraints.maxWidth), words.height + above * 2))
+            layout(stop.width, stop.height + place.controls - above) { stop.place(CasaSpace.control.roundToPx() - beside, 0) }
+        },
+    ) {}
+}
+
+@Composable
+private fun PageDots(current: Int, pages: Int) {
+    val label = stringResource(R.string.home_hero_page, current + 1, pages)
+    val motion = LocalEffects.current.motion
+    Row(modifier = Modifier.semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(dotSize), verticalAlignment = Alignment.CenterVertically) {
+        repeat(pages) { page ->
+            val width by animateDpAsState(if (page == current) currentDotWidth else dotSize, if (motion) CasaMotion.markLeads() else snap(), label = "homeHeroDot")
+            Spacer(Modifier.size(width, dotSize).background(CasaTheme.colors.text.copy(alpha = if (page == current) 1f else DOT_ALPHA), CircleShape))
+        }
     }
 }
 
 /* A finger that lands just beside the button means it, not the hero under it. */
 @Composable
-private fun PlayButton(playing: Boolean, starting: Boolean, onClick: () -> Unit) {
+private fun PlayButton(playing: Boolean, starting: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val colors = CasaTheme.colors
     val (icon, label) = playPauseFace(playing, starting)
     Box(
-        modifier = Modifier.padding(top = CasaSpace.small).heightIn(min = TouchTarget).tappable(remember { MutableInteractionSource() }, enabled = true, onTap = onClick),
+        modifier = Modifier.heightIn(min = TouchTarget).tappable(remember { MutableInteractionSource() }, enabled = true, onTap = onClick),
         contentAlignment = Alignment.Center,
     ) {
         CasaPill(
@@ -214,6 +392,7 @@ private fun PlayButton(playing: Boolean, starting: Boolean, onClick: () -> Unit)
             icon = icon.takeUnless { starting },
             onClick = onClick,
             colors = CasaFocus.colors(container = colors.text.copy(alpha = BUTTON_ALPHA), content = colors.background),
+            modifier = modifier.testTag(HERO_BUTTON_TAG),
         )
     }
 }
@@ -232,27 +411,35 @@ private fun <S> AnimatedContentTransitionScope<S>.atOnce(): ContentTransform =
 /* The hero's artwork, from edge to edge of the window and up under the bar at the top. It stands behind the list, which
    is cut off under that bar, and moves with it. */
 @Composable
-fun HomeHeroBackground(place: HomeHeroPlace, focused: FocusedItem) {
+fun HomeHeroBackground(hero: HomeHero, playing: Playing, baseUrl: String, place: HomeHeroPlace, focused: FocusedItem) {
     val layout = LocalWindowLayout.current
     val density = LocalDensity.current
     val barHeight = LocalFrame.current.barHeight
-    val target by focused.target.collectAsStateWithLifecycle()
-    val shown by focused.shown.collectAsStateWithLifecycle()
     val above = with(density) { (barHeight + ScrollRoom).toPx() }
-    val underText = with(density) { ScrollRoom.toPx() }
-    val start = with(density) { layout.edges.start.toPx() }
+    val aboveText = with(density) { ScrollRoom.toPx() }
+    val start = with(density) { (layout.edges.start + CasaSpace.control).toPx() }
     val width = with(density) { layout.width.toPx() }
+    val urls = remember(hero, playing.now, baseUrl) {
+        hero.pages.map { page ->
+            when (page) {
+                is HeroPage.Track -> playing.now?.artUrl(ArtSize.S1024)
+                is HeroPage.Suggestion -> artworkUrl(baseUrl, page.item.art, ArtSize.S1024)
+            }
+        }
+    }
     HomeHeroArt(
-        targetUrl = target?.largeArt,
-        shownUrl = shown?.largeArt,
+        pages = urls,
+        settled = place.pager.targetPage,
+        position = place::position,
+        target = focused.target.collectAsStateWithLifecycle().value?.largeArt,
         onLoaded = focused::ready,
         onFailed = focused::failed,
         height = { above + place.height },
-        textTop = { above + place.height - place.textSize.height - underText },
+        textTop = { above + place.height - place.controls - place.wordsSize.height - aboveText },
         scrolled = { if (place.gone) above + place.height else place.scrolled.toFloat() },
         modifier = Modifier.fromTheWindowsCorner(layout.width, layout.homeHeroHeight, start = layout.edges.start, top = barHeight),
         barHasBacking = !layout.sectionsBelow,
-        textEnd = if (layout.compact) null else ({ (start + place.textSize.width) / width }),
+        textEnd = if (layout.compact) null else ({ (start + place.wordsSize.width) / width }),
     )
 }
 
@@ -261,10 +448,10 @@ private fun Modifier.fromTheWindowsCorner(width: Dp, height: Dp, start: Dp, top:
     layout(0, 0) { placeable.place(-start.roundToPx(), -top.roundToPx()) }
 }
 
-/* The suggested item's artwork and colors are the hero's; while a track is there, the track's are. */
+/* The artwork and colors of the page in view are the hero's; on the first page, while a track is there, the track's are. */
 @Composable
-fun SuggestedItemEffect(hero: HomeHero?, focused: FocusedItem) {
-    val item = (hero as? HomeHero.Suggestion)?.item ?: return
+fun SuggestedItemEffect(page: HeroPage?, focused: FocusedItem) {
+    val item = (page as? HeroPage.Suggestion)?.item ?: return
     DisposableEffect(focused, item) {
         val owner = Any()
         focused.focused(item, owner)

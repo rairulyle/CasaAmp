@@ -12,6 +12,10 @@
             android:exported="true"
             android:permission="android.permission.DUMP" />
         <receiver
+            android:name=".debug.CarProbeReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <receiver
             android:name=".debug.AudioOutputProbeReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />

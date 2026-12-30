@@ -144,6 +144,10 @@ abstract class LicencesTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val apacheLicence: RegularFileProperty
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val otherLicences: RegularFileProperty
+
     @get:Input
     abstract val libraries: ListProperty<String>
 
@@ -152,12 +156,21 @@ abstract class LicencesTask : DefaultTask() {
 
     @TaskAction
     fun write() {
+        /* R8 leaves nothing of these in a release: they hold only annotations for compilers. */
+        val annotationsOnly = setOf("org.checkerframework:checker-qual")
+        val others = otherLicences.get().asFile.readText()
+        val uncredited = libraries.get().map { it.lines().first() to it.lines().drop(1) }
+            .filter { (_, licences) -> licences.any { "Apache" !in it } }
+            .map { (module) -> module.substringBeforeLast(':') }
+            .filter { it !in annotationsOnly && "($it)" !in others }
+        check(uncredited.isEmpty()) { "Add the notices of $uncredited to licences/other.txt" }
         val raw = outputDir.dir("raw").get().asFile
         raw.mkdirs()
         notice.get().asFile.copyTo(raw.resolve("notice.txt"), overwrite = true)
         raw.resolve("libraries.txt").writeText(libraries.get().joinToString("\n\n", postfix = "\n"))
         licence.get().asFile.copyTo(raw.resolve("gpl.txt"), overwrite = true)
         apacheLicence.get().asFile.copyTo(raw.resolve("apache.txt"), overwrite = true)
+        raw.resolve("other_licences.txt").writeText(others)
     }
 }
 
@@ -311,6 +324,7 @@ androidComponents {
             notice.set(rootProject.layout.projectDirectory.file("NOTICE"))
             licence.set(rootProject.layout.projectDirectory.file("LICENSE"))
             apacheLicence.set(rootProject.layout.projectDirectory.file("vendor/sendspin-kmp/LICENSE"))
+            otherLicences.set(rootProject.layout.projectDirectory.file("licences/other.txt"))
             libraries.set(
                 provider {
                     val modules = runtimeModules(variant.runtimeConfiguration)

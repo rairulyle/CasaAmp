@@ -5,6 +5,7 @@
     <string name="settings_licences">Licences</string>
     <string name="licences_title">Licences</string>
     <string name="licences_libraries">Libraries CasaAmp includes, with their licences</string>
+    <string name="licences_other_title">Other licences</string>
     <string name="audio_fix_normalisation">Turn off normalisation for %1$s</string>
     <string name="audio_route_analog">Analogue line</string>
     <string name="audio_normalisation">Normalisation</string>

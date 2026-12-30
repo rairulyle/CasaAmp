@@ -9,11 +9,11 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
+import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.image.ArtSize
-import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.KnownLikes
 import com.skullpluggery.casaamp.core.library.LibraryRepository
@@ -33,6 +33,7 @@ import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.SpeakerGroup
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
+import com.skullpluggery.casaamp.core.playback.VolumeTarget
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
 import com.skullpluggery.casaamp.core.playback.ownSpeakerName
 import com.skullpluggery.casaamp.core.playback.speakerNameOf
@@ -47,6 +48,8 @@ import com.skullpluggery.casaamp.core.tags.TapResult
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.playback.playbackLog
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -54,9 +57,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -64,8 +67,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 private val messageDuration = 4.seconds
 
@@ -219,6 +220,7 @@ class PlaybackViewModel(
     val playingLike: StateFlow<PlayingLike?> = playingLikes.current
     val playingNow: StateFlow<PlayingNow?> = speaker.playingNow
     val nowPlaying: StateFlow<NowPlaying?> = speaker.nowPlaying
+    val volumeTarget: StateFlow<VolumeTarget?> = speaker.volumeTarget
     val backgroundArt: StateFlow<String?> = speaker.nowPlaying
         .map { it?.takeIf { playing -> playing.hasTrack }?.artUrl(ArtSize.S80) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)

@@ -129,6 +129,7 @@ data class SettingsValues(
     val libraryLook: LibraryLook,
     val openNowPlayingOnPlay: Boolean,
     val showNowPlayingWhenIdle: Boolean,
+    val showVolumeInPlayer: Boolean,
     val showLyrics: Boolean,
     val reduceEffects: Boolean,
     val useAsSpeaker: Boolean,
@@ -156,6 +157,7 @@ class SettingsActions(
     val setLibraryLook: (LibraryLook) -> Unit,
     val setOpenNowPlayingOnPlay: (Boolean) -> Unit,
     val setShowNowPlayingWhenIdle: (Boolean) -> Unit,
+    val setShowVolumeInPlayer: (Boolean) -> Unit,
     val setShowLyrics: (Boolean) -> Unit,
     val setReduceEffects: (Boolean) -> Unit,
     val setUseAsSpeaker: (Boolean) -> Unit,
@@ -404,6 +406,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
             toggle(R.string.settings_open_now_playing_on_play_help, values.openNowPlayingOnPlay, actions.setOpenNowPlayingOnPlay)
         Setting.NowPlayingWhenIdle ->
             toggle(R.string.settings_now_playing_when_idle_help, values.showNowPlayingWhenIdle, actions.setShowNowPlayingWhenIdle)
+        Setting.VolumeInPlayer -> toggle(R.string.settings_volume_in_player_help, values.showVolumeInPlayer, actions.setShowVolumeInPlayer)
         Setting.ShowLyrics -> toggle(R.string.settings_show_lyrics_help, values.showLyrics, actions.setShowLyrics)
         Setting.Colors -> LookSetting(icon, label, ColorSource.entries, values.colorSource, { it.words }, actions.setColorSource, modifier)
         Setting.HomeLook -> LookSetting(icon, label, HomeLook.entries, values.homeLook, { it.words }, actions.setHomeLook, modifier)
@@ -671,6 +674,7 @@ private val previewValues = SettingsValues(
     libraryLook = LibraryLook.STANDARD,
     openNowPlayingOnPlay = true,
     showNowPlayingWhenIdle = false,
+    showVolumeInPlayer = true,
     showLyrics = true,
     reduceEffects = false,
     useAsSpeaker = true,
@@ -694,6 +698,7 @@ private val previewActions = SettingsActions(
     setLibraryLook = {},
     setOpenNowPlayingOnPlay = {},
     setShowNowPlayingWhenIdle = {},
+    setShowVolumeInPlayer = {},
     setShowLyrics = {},
     setReduceEffects = {},
     setUseAsSpeaker = {},

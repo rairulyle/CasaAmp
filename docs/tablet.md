@@ -53,7 +53,7 @@ The artwork gives way to the text and the controls, and goes when less than 120 
 
 The lyrics are never among these: a card of one line stands at the bottom, under the column with the text and at most 600 dp wide, and opens them over the whole window. There the cover and the controls stand beside the lines in a window wider than it is tall (on their own half in a book), and else above and below them. On a TV they start open, and closed they stay closed from track to track; elsewhere they start as the card.
 
-On the surface stand only the like, previous, play and next (with the 30 s skips for an audiobook or a podcast episode), one arrow for everything else, and between the times the speaker's name, which opens the speakers. In Cover, and for spoken items, the buttons stand large in a row under the bar; in Vinyl as a stack of pills above the title, or beside it from 500 dp wide and where the stack would leave the turntable too small, always clear of the plinth. Where the window does not hold the stack, or a large font would leave the names a few letters beside it, they stand in the row. The arrow opens a list over the player: speaker, queue, shuffle, repeat, sleep timer, add to playlist, lyrics, audio path and party, each only where it does something, with its current state, and with a remote or a keyboard also the looks. The artwork above gets all the height these leave, up to 60% of the window.
+On the surface stand only the like, previous, play and next (with the 30 s skips for an audiobook or a podcast episode), one arrow for everything else, and between the times the speaker's name, which opens the speakers, with a slider for the volume beside it (what the volume keys change, so none for a speaker they do not change; Settings, Playback switches it off). Where the name would lose its room to the slider, the slider goes. In Cover, and for spoken items, the buttons stand large in a row under the bar; in Vinyl as a stack of pills above the title, or beside it from 500 dp wide and where the stack would leave the turntable too small, always clear of the plinth. Where the window does not hold the stack, or a large font would leave the names a few letters beside it, they stand in the row. The arrow opens a list over the player: speaker, queue, shuffle, repeat, sleep timer, add to playlist, lyrics, audio path and party, each only where it does something, with its current state, and with a remote or a keyboard also the looks. The artwork above gets all the height these leave, up to 60% of the window.
 
 The controls rest: while music plays and nothing has been touched or pressed for 30 seconds they fade, and the artwork, the words and the lyrics stay (`ControlsRest` in `core`). Any touch or key brings them back, and a finger that does so presses nothing. They never go while the music is paused or starting, while the actions, the looks, a panel or the lyrics' timing are in use, or with touch exploration on.
 
@@ -71,6 +71,7 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | a speaker's row | chooses it; Play in it plays and pauses there; the arrow at its end, or holding the row: its volume |
 | the volume bar | drags the level up or down from where it is; touching the bar changes nothing. It goes up by at most 5 at a time, about 7 times a second, and by 15 in one drag; down it follows the finger. A quick swipe to the right closes the panel and leaves the level alone. The group's bar only shows: its level has the two buttons |
 | the progress bar | drags the place, or goes to the place touched |
+| the volume beside the speaker's name | drags the level as in the speakers' panel, at most 15 up in one drag; its glyph mutes |
 | Home's hero | opens now playing, or the item it shows while nothing plays; its button plays and pauses |
 | the compact player | opens now playing; its play button plays and pauses |
 | the lyrics' card | opens the lyrics; pulled up, it follows the finger |
@@ -90,6 +91,7 @@ The same parts, each with the focus ring. Something always has the focus: play w
 | the player, controls resting | OK pauses and resumes, Left and Right skip back and forward (held: on and on), Up and Down only bring the controls back. Media keys always do what they say, and bring them back too |
 | the row or the pills | Left and Right, or Up and Down, along them; from the row Up goes to the speaker, then the bar, the quality, the names, the like and "more", and the handle |
 | the bar | Left and Right seek |
+| the volume beside the speaker's name | Right from the name goes to it; Left and Right change it by 5, OK mutes, Up and Down leave it |
 | any control, OK held | the looks as cards: Left and Right move, OK chooses, Back leaves |
 | "more" | its list keeps the focus; Back closes it and returns to the arrow |
 | the lyrics' card | OK opens the lyrics |

@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.tv.settings
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Animation
@@ -38,6 +39,7 @@ import com.skullpluggery.casaamp.core.audio.StreamFormat
 enum class Setting(@StringRes val label: Int, val icon: ImageVector) {
     OpenNowPlayingOnPlay(R.string.settings_open_now_playing_on_play, Icons.Rounded.OpenInFull),
     NowPlayingWhenIdle(R.string.settings_now_playing_when_idle, Icons.Rounded.Timer),
+    VolumeInPlayer(R.string.settings_volume_in_player, Icons.AutoMirrored.Rounded.VolumeUp),
     ShowLyrics(R.string.settings_show_lyrics, Icons.Rounded.Lyrics),
     Colors(R.string.settings_colours, Icons.Rounded.Palette),
     HomeLook(R.string.nav_home, Icons.Rounded.Home),
@@ -83,7 +85,7 @@ enum class SettingsCategory(
         SettingsSection.Main,
         R.string.settings_category_playback,
         Icons.Rounded.PlayCircle,
-        SettingGroup(R.string.settings_group_now_playing, Setting.OpenNowPlayingOnPlay, Setting.NowPlayingWhenIdle),
+        SettingGroup(R.string.settings_group_now_playing, Setting.OpenNowPlayingOnPlay, Setting.NowPlayingWhenIdle, Setting.VolumeInPlayer),
         SettingGroup(R.string.settings_group_lyrics, Setting.ShowLyrics),
     ),
     Appearance(

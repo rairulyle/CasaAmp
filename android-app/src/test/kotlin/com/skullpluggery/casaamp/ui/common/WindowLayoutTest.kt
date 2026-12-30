@@ -159,6 +159,15 @@ class WindowLayoutTest {
         assertFalse(coverSideways.copy(fontScale = 2f).speakerBelowTimes, "too low for one more line")
     }
 
+    @Test fun theVolumesBarGivesWayBeforeTheSpeakersName() {
+        assertNotNull(cover.volumeBar(short = true))
+        assertNull(cover.volumeBar(short = false), "hours take its room")
+        assertEquals(96.dp, unfoldedPortrait.volumeBar(short = false))
+        assertNull(touched(300.dp, 640.dp).volumeBar(short = true))
+        listOf(tv, tv.copy(fontScale = 1.3f)).forEach { assertNotNull(it.volumeBar(short = true), "$it") }
+        assertNotNull(cover.copy(fontScale = 2f).volumeBar(short = false), "on its own line there is room again")
+    }
+
     private val book = unfoldedLandscape.copy(hinge = Hinge(upright = true, start = 408.dp, end = 415.dp))
     private val laptop = unfoldedPortrait.copy(hinge = Hinge(upright = false, start = 408.dp, end = 415.dp))
 

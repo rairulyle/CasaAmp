@@ -32,6 +32,7 @@ class SettingsSummaryTest {
         libraryLook = LibraryLook.STANDARD,
         openNowPlayingOnPlay = true,
         showNowPlayingWhenIdle = false,
+        showVolumeInPlayer = true,
         showLyrics = true,
         reduceEffects = false,
         useAsSpeaker = true,

@@ -137,6 +137,8 @@ Found a bug or want something added? Open an [issue](../../issues). Questions, i
 
 The release build asks GitHub once a day whether there is a new release, sending nothing about you or your server; turn it off in Settings, About, Check for new releases.
 
+Diagnostics (Settings, About) is a report about the app, the device, the connection and what was playing, with a recent log. It has no address, account or speaker name, and no titles unless you include them. Nothing is sent automatically: "Report a problem" copies it and opens a form on GitHub that you fill in and submit yourself.
+
 ## Requirements
 
 - Music Assistant 2.10.7 or newer. Stats, jump to a letter and a few other features need 2.11.

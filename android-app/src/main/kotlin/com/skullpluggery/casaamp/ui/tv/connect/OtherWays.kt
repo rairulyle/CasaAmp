@@ -100,6 +100,7 @@ fun OtherWays(ways: ConnectViewModel.WaysUi, signingIn: Boolean, actions: OtherW
             }
             WaysShown.BROWSER -> {
                 Said(stringResource(R.string.sign_in_in_browser))
+                if (ways.browserKeepsSignIn) Said(stringResource(R.string.sign_in_browser_keeps))
                 cancel()
             }
             WaysShown.APPROVAL -> {
@@ -122,7 +123,7 @@ private fun Approval(waiting: ApprovalSignIn.State.Waiting) {
 }
 
 @Composable
-private fun Said(text: String, isError: Boolean = false) = Text(
+internal fun Said(text: String, isError: Boolean = false) = Text(
     text = text,
     style = CasaType.caption,
     color = if (isError) CasaTheme.colors.error else CasaTheme.colors.textSecondary,

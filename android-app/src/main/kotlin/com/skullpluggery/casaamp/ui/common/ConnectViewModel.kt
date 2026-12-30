@@ -47,7 +47,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.scan
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
@@ -65,13 +64,14 @@ class ConnectViewModel(
     newBrowserSignIn: (CoroutineScope) -> BrowserSignIn,
     private val calls: SignInCalls,
     private val hasBrowser: Boolean,
+    private val browserCanKeepNothing: () -> Boolean,
     private val deviceName: String,
     private val savedState: SavedStateHandle,
     private val localNetwork: LocalNetworkPermission,
 ) : ViewModel() {
     private val deviceSignIn = newDeviceSignIn(viewModelScope)
     private val browserSignIn = newBrowserSignIn(viewModelScope)
-    private val approvalSignIn = ApprovalSignIn(calls, viewModelScope)
+    private val approvalSignIn = ApprovalSignIn(calls, viewModelScope, ::end)
 
     data class UiState(val signingIn: Boolean = false, val error: SignInError? = null)
 
@@ -145,6 +145,7 @@ class ConnectViewModel(
         val browser: BrowserSignIn.State = BrowserSignIn.State.Off,
         val approval: ApprovalSignIn.State = ApprovalSignIn.State.Off,
         val noWay: Boolean = false,
+        val browserKeepsSignIn: Boolean = false,
     ) {
         val stopped: SignInStop?
             get() = (browser as? BrowserSignIn.State.Stopped)?.why ?: (approval as? ApprovalSignIn.State.Stopped)?.why
@@ -153,7 +154,8 @@ class ConnectViewModel(
     val ways: StateFlow<WaysUi> = combine(offered, browserSignIn.state, approvalSignIn.state, deviceSignIn.state) { offered, browser, approval, page ->
         val here = offered?.offer?.without(hasBrowser) ?: SignInOffer()
         val pageHelps = offered?.offer?.isEmpty == false && page != DeviceSignIn.State.Unavailable
-        WaysUi(here, browser, approval, noWay = here.isEmpty && !pageHelps)
+        val keepsSignIn = (browser as? BrowserSignIn.State.Waiting)?.bringsToken == true && !browserCanKeepNothing()
+        WaysUi(here, browser, approval, noWay = here.isEmpty && !pageHelps, browserKeepsSignIn = keepsSignIn)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, WaysUi())
 
     /** The page to open in this device's browser, each once. */
@@ -220,7 +222,7 @@ class ConnectViewModel(
                 if (offered == null) deviceSignIn.stop() else deviceSignIn.start(offered.server, deviceName, offered.offer)
             }
         }
-        viewModelScope.launch { merge(deviceSignIn.tokens, browserSignIn.tokens, approvalSignIn.tokens).collect(::signInWith) }
+        listOf(deviceSignIn.tokens, browserSignIn.tokens, approvalSignIn.tokens).forEach { viewModelScope.launch { it.collect(::signInWith) } }
         viewModelScope.launch { offered.map { it?.server }.distinctUntilChanged().drop(1).collect { cancelOtherWay() } }
         viewModelScope.launch {
             localNetwork.allowed.collect {
@@ -299,9 +301,11 @@ class ConnectViewModel(
     /* Where the server itself has another device approve the sign-in, that takes the page's place. */
     private val SignInOffer.wantsPage get() = !approval && !isEmpty
 
+    private fun end(unused: Handover) = session.discardToken(unused.server.baseUrl, unused.server.serverId, unused.token)
+
     private suspend fun signInWith(handover: Handover) {
         val (baseUrl, _, serverId) = handover.server
-        if (_ui.value.signingIn || backedOut) return session.discardToken(baseUrl, serverId, handover.token)
+        if (_ui.value.signingIn || backedOut || !handover.isWanted) return end(handover)
         runSignIn { session.signInWithToken(baseUrl, serverId, handover.token) }.join()
     }
 

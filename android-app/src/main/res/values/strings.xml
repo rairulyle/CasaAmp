@@ -33,6 +33,8 @@
     <string name="other_device_page_back_to_app">Go back to CasaAmp</string>
     <string name="sign_in_with">Sign in with %1$s</string>
     <string name="sign_in_in_browser">Finish in your browser, then come back here.</string>
+    <string name="sign_in_browser_keeps">This browser will stay signed in to Music Assistant too. Signing out there signs CasaAmp out.</string>
+    <string name="other_device_page_private_tab">Not your own device? Open this page in a private tab. The browser may stay signed in to Music Assistant, and signing out there signs CasaAmp out.</string>
     <string name="sign_in_cancel">Cancel</string>
     <string name="sign_in_channel">Signing in</string>
     <string name="sign_in_waiting">Finish signing in with your browser</string>

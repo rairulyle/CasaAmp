@@ -4,21 +4,23 @@ import com.skullpluggery.casaamp.core.server.CheckedServer
 import com.skullpluggery.casaamp.core.session.BrowserAttempt
 import com.skullpluggery.casaamp.core.session.BrowserReturn
 import com.skullpluggery.casaamp.core.session.Handover
+import com.skullpluggery.casaamp.core.session.Handovers
 import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInOffer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.seconds
 
 internal val ADDRESS_CHECK_INTERVAL = 5.seconds
@@ -33,6 +35,7 @@ class DeviceSignIn(
     private val lanAddress: () -> String?,
     private val texts: (serverBaseUrl: String) -> DeviceSignInTexts,
     private val calls: SignInCalls,
+    private val end: (Handover) -> Unit,
     scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -58,8 +61,8 @@ class DeviceSignIn(
     private val _state = MutableStateFlow<State>(State.Off)
     val state: StateFlow<State> = _state.asStateFlow()
 
-    private val handovers = Channel<Handover>(Channel.BUFFERED)
-    val tokens: Flow<Handover> = handovers.receiveAsFlow()
+    private val handovers = Handovers(scope, end)
+    val tokens: Flow<Handover> = handovers.tokens
 
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private var request: Request? = null
@@ -73,6 +76,8 @@ class DeviceSignIn(
                 for (command in commands) handle(command, this)
             } finally {
                 portal.close()
+                commands.close()
+                generateSequence { commands.tryReceive().getOrNull() }.forEach(::unused)
             }
         }
     }
@@ -86,6 +91,19 @@ class DeviceSignIn(
         commands.trySend(Command.Stop)
     }
 
+    private fun tell(command: Command) {
+        if (commands.trySend(command).isFailure) unused(command)
+    }
+
+    /* A token that came for a page that has since ended. */
+    private fun unused(command: Command) {
+        when (command) {
+            is Command.Ended -> (command.outcome as? SignInPortal.Outcome.Token)?.let { end(Handover(command.server, it.token)) }
+            is Command.Returned -> (command.answer as? BrowserReturn.Token)?.let { end(Handover(command.server, it.token)) }
+            is Command.Start, Command.Stop, is Command.TimedOut, is Command.AddressChanged -> Unit
+        }
+    }
+
     private suspend fun handle(command: Command, scope: CoroutineScope) {
         when (command) {
             is Command.Start -> if (command.request != request || _state.value !is State.Waiting) open(command.request, scope)
@@ -96,15 +114,21 @@ class DeviceSignIn(
                 when (val outcome = command.outcome) {
                     is SignInPortal.Outcome.Token -> {
                         _state.value = State.Received
-                        handovers.send(Handover(command.server, outcome.token))
+                        handovers.give(Handover(command.server, outcome.token))
                     }
                     SignInPortal.Outcome.Expired -> _state.value = State.Expired
                 }
+            } else {
+                unused(command)
             }
             is Command.Returned -> if (command.run == generation) {
                 close(State.Received)
-                val token = calls.finish(command.server, command.answer) ?: return run { _state.value = State.Expired }
-                handovers.send(Handover(command.server, token))
+                val token = withContext(NonCancellable) {
+                    calls.finish(command.server, command.answer)?.also { handovers.give(Handover(command.server, it)) }
+                }
+                if (token == null) _state.value = State.Expired
+            } else {
+                unused(command)
             }
             is Command.TimedOut -> if (command.run == generation) close(State.Expired)
             is Command.AddressChanged -> if (command.run == generation) request?.let { open(it, scope) }
@@ -122,7 +146,7 @@ class DeviceSignIn(
         val words = texts(server.baseUrl)
         val opened = withContext(io) {
             portal.open(host, { code -> deviceSignInPage(server.name, server.baseUrl, deviceName, code, words, offer) }, Links(current, next, words)) { outcome ->
-                commands.trySend(Command.Ended(current, server, outcome))
+                tell(Command.Ended(current, server, outcome))
             }
         } ?: return run { _state.value = State.Unavailable }
         _state.value = State.Waiting("http://$host:${opened.port}/${opened.code}", opened.code)
@@ -132,18 +156,20 @@ class DeviceSignIn(
         }
     }
 
-    /* A sign-in that was refused elsewhere leaves the page as it was, for another try. */
+    /* Several devices may have the page open: each one's way out is kept until it comes back, and the first token signs in. A
+       sign-in that was refused elsewhere leaves the page as it was, for another try. */
     private inner class Links(private val run: Int, private val request: Request, words: DeviceSignInTexts) : BrowserLinks {
-        @Volatile private var attempt: BrowserAttempt? = null
+        private val attempts = CopyOnWriteArrayList<BrowserAttempt>()
         override val afterReturn = afterReturnPage(words)
+        override val awaited get() = attempts.isNotEmpty()
 
         override suspend fun start(method: Int, returnAddress: String): String? =
-            request.offer.inBrowser.getOrNull(method)?.let { calls.begin(request.server, it, returnAddress) }?.also { attempt = it }?.authorizationUrl
+            request.offer.inBrowser.getOrNull(method)?.let { calls.begin(request.server, it, returnAddress) }?.also(attempts::add)?.authorizationUrl
 
         override fun returned(secret: String, query: String): (() -> Unit)? {
-            val answer = attempt?.read(secret, query) ?: return null
-            attempt = null
-            return { if (answer != BrowserReturn.Refused) commands.trySend(Command.Returned(run, request.server, answer)) }
+            val (attempt, answer) = attempts.firstNotNullOfOrNull { attempt -> attempt.read(secret, query)?.let { attempt to it } } ?: return null
+            if (!attempts.remove(attempt)) return null
+            return { if (answer != BrowserReturn.Refused) tell(Command.Returned(run, request.server, answer)) }
         }
     }
 

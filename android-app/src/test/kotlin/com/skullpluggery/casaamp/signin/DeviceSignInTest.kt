@@ -6,7 +6,10 @@ import com.skullpluggery.casaamp.core.session.BrowserMethod
 import com.skullpluggery.casaamp.core.session.Handover
 import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInOffer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -24,9 +27,10 @@ import kotlin.test.assertNull
 class DeviceSignInTest {
     private val portal = FakePortal()
     private val server = FakeSignInServer()
+    private val ended = mutableListOf<String>()
     private var lan: String? = "192.0.2.20"
 
-    private fun TestScope.newSignIn() = DeviceSignIn(portal, { lan }, { testTexts }, SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test"), backgroundScope, StandardTestDispatcher(testScheduler))
+    private fun TestScope.newSignIn() = DeviceSignIn(portal, { lan }, { testTexts }, SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test"), { ended += it.token }, backgroundScope, StandardTestDispatcher(testScheduler))
 
     private fun DeviceSignIn.startHome() = start(CheckedServer("https://music.example.com", "Home", "srv"), "CasaAmp on Test")
 
@@ -52,6 +56,32 @@ class DeviceSignInTest {
         assertEquals(DeviceSignIn.State.Received, signIn.state.value)
         assertEquals(false, portal.open)
         assertNull(portal.links!!.returned(secret, "code=tok-2"))
+    }
+
+    @Test fun ofTwoDevicesTheFirstBackSignsInAndTheOthersTokenIsEnded() = runTest {
+        val signIn = signingInElsewhere()
+        val first = server.returnUrl!!.substringAfterLast('/')
+        backgroundScope.launch { portal.links!!.start(0, "http://192.0.2.20:40001/CODE0001/return") }
+        advanceTimeBy(1); runCurrent()
+        val second = server.returnUrl!!.substringAfterLast('/')
+        val links = portal.links!!
+        assertEquals(true, links.awaited)
+        links.returned(first, "code=tok-1")!!()
+        assertEquals("tok-1", signIn.tokens.first().token)
+        assertEquals(true, links.awaited)
+        links.returned(second, "code=tok-2")!!()
+        runCurrent()
+        assertEquals(listOf("tok-2"), ended)
+        assertEquals(false, links.awaited)
+    }
+
+    @Test fun aTokenThatComesOnceTheScreenIsGoneIsEnded() = runTest {
+        val screen = CoroutineScope(backgroundScope.coroutineContext + Job())
+        val signIn = DeviceSignIn(portal, { lan }, { testTexts }, SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test"), { ended += it.token }, screen, StandardTestDispatcher(testScheduler))
+        signIn.startHome(); runCurrent()
+        screen.cancel(); runCurrent()
+        portal.end(SignInPortal.Outcome.Token("after"))
+        assertEquals(listOf("after"), ended)
     }
 
     @Test fun aRefusalElsewhereLeavesTheCodeForAnotherTry() = runTest {
@@ -198,6 +228,7 @@ class DeviceSignInTest {
         backgroundScope.launch { signIn.tokens.collect { received += it } }
         runCurrent()
         assertEquals(emptyList(), received)
+        assertEquals(listOf("late"), ended)
     }
 
     @Test fun onlyAPrivateIpv4AddressOnTheHomeNetworkIsUsed() {

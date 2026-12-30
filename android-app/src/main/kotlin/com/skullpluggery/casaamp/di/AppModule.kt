@@ -49,6 +49,7 @@ import com.skullpluggery.casaamp.core.server.discoveryHttpClient
 import com.skullpluggery.casaamp.core.server.serverInfo
 import com.skullpluggery.casaamp.core.session.AppReturnLink
 import com.skullpluggery.casaamp.core.session.BrowserSignIn
+import com.skullpluggery.casaamp.core.session.Handover
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -84,6 +85,7 @@ import com.skullpluggery.casaamp.signin.DeviceSignInServer
 import com.skullpluggery.casaamp.signin.DeviceSignInTexts
 import com.skullpluggery.casaamp.signin.LoopbackDoor
 import com.skullpluggery.casaamp.signin.afterReturnPage
+import com.skullpluggery.casaamp.signin.browserCanKeepNothing
 import com.skullpluggery.casaamp.signin.hasBrowser
 import com.skullpluggery.casaamp.signin.lanAddress
 import com.skullpluggery.casaamp.signin.waitForBrowser
@@ -162,6 +164,7 @@ private fun deviceSignInTexts(context: Context, serverBaseUrl: String) = DeviceS
     with = { context.getString(R.string.sign_in_with, it) },
     back = context.getString(R.string.other_device_page_back),
     backToApp = context.getString(R.string.other_device_page_back_to_app),
+    privateTab = context.getString(R.string.other_device_page_private_tab),
 )
 
 /* A device set to a bare offset names its zone "GMT+08:00", which the server refuses. */
@@ -314,32 +317,36 @@ val appModule = module {
         val http = get<HttpClient>(discoveryHttp)
         val context = androidContext()
         val calls = SignInCalls(get(), SESSION_DEVICE_NAME)
-        val links = get<AppReturnLink>()
         val localNetwork = get<LocalNetworkPermission>()
+        val session = get<MaSession>()
+        val end = { unused: Handover -> session.discardToken(unused.server.baseUrl, unused.server.serverId, unused.token) }
         ConnectViewModel(
-            session = get(),
+            session = session,
             serverSource = get(),
             confirmServer = { http.confirmServer(it) },
             serverInfo = { http.serverInfo(it) },
             newDeviceSignIn = { scope ->
-                DeviceSignIn(DeviceSignInServer(), lanAddress = { if (localNetwork.missing) null else lanAddress(context) }, texts = { deviceSignInTexts(context, it) }, calls = calls, scope = scope)
+                DeviceSignIn(DeviceSignInServer(), lanAddress = { if (localNetwork.missing) null else lanAddress(context) }, texts = { deviceSignInTexts(context, it) }, calls = calls, end = end, scope = scope)
             },
-            newBrowserSignIn = { scope ->
-                val door = LoopbackDoor(
-                    DeviceSignInServer(),
-                    pageAfter = { afterReturnPage(deviceSignInTexts(context, ""), links.next()) },
-                    waitForBrowser = context::waitForBrowser,
-                )
-                BrowserSignIn(calls, door, scope)
-            },
+            newBrowserSignIn = { scope -> BrowserSignIn(calls, get<LoopbackDoor>(), scope, end) },
             calls = calls,
             hasBrowser = hasBrowser(context),
+            browserCanKeepNothing = { browserCanKeepNothing(context) },
             deviceName = SESSION_DEVICE_NAME,
             savedState = get(),
             localNetwork = localNetwork,
         )
     }
     single { AppReturnLink(scheme = androidContext().packageName) }
+    /* One for the whole app: it never lets its port go. */
+    single {
+        val context = androidContext()
+        LoopbackDoor(
+            pageAfter = { afterReturnPage(deviceSignInTexts(context, ""), get<AppReturnLink>().next()) },
+            pageForOthers = { afterReturnPage(deviceSignInTexts(context, "")) },
+            waitForBrowser = context::waitForBrowser,
+        )
+    }
     single { TagTaps(get(), get(), get(), get()) }
     viewModelOf(::PlaybackViewModel)
     viewModelOf(::HeroViewModel)

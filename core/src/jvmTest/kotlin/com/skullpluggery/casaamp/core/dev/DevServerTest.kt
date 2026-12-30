@@ -2816,7 +2816,7 @@ class DevServerTest {
     @Test
     fun aDeviceIsSignedInByWhoeverApprovesIt() = devTest {
         started(DevServer(0, serverVersion = "2.12.0")) { on ->
-            val signIn = ApprovalSignIn(signInCalls, scope)
+            val signIn = ApprovalSignIn(signInCalls, scope, {})
             signIn.start(on.checked())
             val waiting = signIn.state.filterIsInstance<ApprovalSignIn.State.Waiting>().first()
             assertEquals("${on.address}/?user_code=${waiting.userCode}", waiting.link)
@@ -2836,14 +2836,14 @@ class DevServerTest {
     @Test
     fun aDeviceThatIsDeniedOrLeftAloneIsNotSignedIn() = devTest {
         started(DevServer(0, serverVersion = "2.12.0")) { on ->
-            val signIn = ApprovalSignIn(signInCalls, scope)
+            val signIn = ApprovalSignIn(signInCalls, scope, {})
             signIn.start(on.checked())
             val code = signIn.state.filterIsInstance<ApprovalSignIn.State.Waiting>().first().userCode
             withApprover(on) { it.call("auth/device/deny", buildJsonObject { put("user_code", code) }) }
             assertEquals(SignInStop.REFUSED, signIn.state.filterIsInstance<ApprovalSignIn.State.Stopped>().first().why)
         }
         started(DevServer(0, serverVersion = "2.12.0", approvalSeconds = 1)) { on ->
-            val signIn = ApprovalSignIn(signInCalls, scope)
+            val signIn = ApprovalSignIn(signInCalls, scope, {})
             signIn.start(on.checked())
             assertEquals(SignInStop.EXPIRED, signIn.state.filterIsInstance<ApprovalSignIn.State.Stopped>().first().why)
         }
@@ -2852,7 +2852,7 @@ class DevServerTest {
     @Test
     fun approvalIsNoCommandBeforeItsVersion() = devTest {
         started(DevServer(0, serverVersion = "2.11.2")) { on ->
-            val signIn = ApprovalSignIn(signInCalls, scope)
+            val signIn = ApprovalSignIn(signInCalls, scope, {})
             signIn.start(on.checked())
             assertEquals(SignInStop.FAILED, signIn.state.filterIsInstance<ApprovalSignIn.State.Stopped>().first().why)
         }

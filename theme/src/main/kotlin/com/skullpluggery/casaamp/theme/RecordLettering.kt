@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -71,9 +72,10 @@ internal fun RecordLettering(names: List<String>, modifier: Modifier = Modifier)
     Box(modifier = modifier.onSizeChanged { side = min(it.width, it.height) }.drawBehind { ring?.let { drawRing(it) } })
 }
 
-private class Ring(val image: ImageBitmap, val pieces: List<IntRect>)
+private class Ring(val image: ImageBitmap, val recordRadius: Float, val pieces: List<IntRect>)
 
-private fun DrawScope.drawRing(ring: Ring) {
+/* On a record of another size than the ring was drawn for, until the next one is ready, it is as large as that asks. */
+private fun DrawScope.drawRing(ring: Ring) = scale(size.minDimension / 2 / ring.recordRadius) {
     val corner = IntOffset(((size.width - ring.image.width) / 2).toInt(), ((size.height - ring.image.height) / 2).toInt())
     ring.pieces.forEach { drawImage(ring.image, it.topLeft, it.size, corner + it.topLeft, it.size, alpha = INK_ALPHA, colorFilter = ink) }
 }
@@ -136,5 +138,5 @@ private fun bakeRing(names: List<String>, recordRadius: Float): Ring {
         }
     }
     image.prepareToDraw()
-    return Ring(image.asImageBitmap(), ringPieces(side, radius - RING_HALF_WIDTH * letter))
+    return Ring(image.asImageBitmap(), recordRadius, ringPieces(side, radius - RING_HALF_WIDTH * letter))
 }

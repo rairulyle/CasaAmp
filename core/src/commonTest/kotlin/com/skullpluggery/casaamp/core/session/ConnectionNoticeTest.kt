@@ -64,6 +64,14 @@ class ConnectionNoticeTest {
         assertEquals(listOf(null, ConnectionNotice.CERTIFICATE_WANTED, ConnectionNotice.RECONNECTING), seen)
     }
 
+    @Test fun withoutTheLocalNetworkItSaysSoWhetherItEverWasConnectedOrNot() = runTest {
+        listOf(first, lost).forEach { waiting ->
+            val seen = noticesOf(MutableStateFlow(waiting.copy(localNetworkWanted = true)))
+            delay(noticeAfter + 1.milliseconds)
+            assertEquals(listOf(null, ConnectionNotice.LOCAL_NETWORK_WANTED), seen)
+        }
+    }
+
     @Test fun signedOutAndConnectedSayNothing() = runTest {
         val state = MutableStateFlow<SessionState>(SessionState.SignedOut())
         val seen = noticesOf(state)

@@ -627,4 +627,16 @@
     <string name="playlist_name_refused">That name can\'t be used.</string>
     <string name="playlist_where">Where to make it</string>
     <string name="playlist_created">Added to the new playlist %1$s</string>
+    <string name="local_network_title">Local network access</string>
+    <string name="local_network_reason">CasaAmp needs access to devices on your local network to find and reach your Music Assistant server. Android asks about this as “nearby devices”.</string>
+    <string name="local_network_in_settings">Under Permissions, allow Nearby devices.</string>
+    <string name="local_network_continue">Continue</string>
+    <string name="local_network_not_now">Not now</string>
+    <string name="local_network_allow">Allow access</string>
+    <string name="local_network_wanted">CasaAmp needs local network access.</string>
+    <string name="error_local_network">CasaAmp needs local network access to reach this address.</string>
+    <string name="server_picker_local_network">Servers can\'t be found without local network access.</string>
+    <string name="diagnostics_granted">Granted</string>
+    <string name="diagnostics_not_granted">Not granted</string>
+    <string name="diagnostics_not_needed">Not needed on this Android version</string>
 </resources>

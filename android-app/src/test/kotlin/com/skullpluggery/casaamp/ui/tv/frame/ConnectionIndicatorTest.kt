@@ -102,6 +102,7 @@ class ConnectionIndicatorTest {
         assertEquals(R.string.speakers_connecting, wordsOf(ConnectionNotice.CONNECTING))
         assertEquals(R.string.frame_reconnecting, wordsOf(ConnectionNotice.RECONNECTING))
         assertEquals(R.string.error_client_certificate, wordsOf(ConnectionNotice.CERTIFICATE_WANTED))
+        assertEquals(R.string.local_network_wanted, wordsOf(ConnectionNotice.LOCAL_NETWORK_WANTED))
     }
 
     @Test fun onAPageThePillCoversNoBarNoTabsNoFieldAndNoCompactPlayer() = layouts.forEach { layout ->

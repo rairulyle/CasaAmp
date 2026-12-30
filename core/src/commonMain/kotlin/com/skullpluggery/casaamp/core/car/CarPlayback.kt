@@ -38,7 +38,7 @@ private val ownPlayerWait = 10.seconds
 /* How long a speaker may take to fill its buffer once the server says that it plays. */
 private val soundWait = 10.seconds
 
-enum class CarTrouble { SIGNED_OUT, NOT_CONNECTED, NOT_ON_THIS_DEVICE, PLAYS_WITH_OTHERS, PAUSED_WITH_OTHERS, NOTHING_FOUND, FAILED }
+enum class CarTrouble { SIGNED_OUT, NOT_CONNECTED, LOCAL_NETWORK_WANTED, NOT_ON_THIS_DEVICE, PLAYS_WITH_OTHERS, PAUSED_WITH_OTHERS, NOTHING_FOUND, FAILED }
 
 class CarTroubleException(val trouble: CarTrouble) : Exception(trouble.name)
 
@@ -177,7 +177,10 @@ class CarPlayback(
             session.state.first { it !is SessionState.Connecting }
         }
         when (state) {
-            null -> throw CarTroubleException(CarTrouble.NOT_CONNECTED)
+            null -> {
+                val refused = (session.state.value as? SessionState.Connecting)?.localNetworkWanted == true
+                throw CarTroubleException(if (refused) CarTrouble.LOCAL_NETWORK_WANTED else CarTrouble.NOT_CONNECTED)
+            }
             is SessionState.SignedOut -> throw CarTroubleException(CarTrouble.SIGNED_OUT)
             else -> Unit
         }

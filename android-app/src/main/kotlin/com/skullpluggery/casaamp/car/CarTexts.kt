@@ -80,6 +80,7 @@ internal val CarTrouble.message: Int
     @StringRes get() = when (this) {
         CarTrouble.SIGNED_OUT -> R.string.car_signed_out
         CarTrouble.NOT_CONNECTED -> R.string.car_not_connected
+        CarTrouble.LOCAL_NETWORK_WANTED -> R.string.local_network_wanted
         CarTrouble.NOT_ON_THIS_DEVICE -> R.string.car_not_on_this_device
         CarTrouble.PLAYS_WITH_OTHERS -> R.string.car_plays_with_others
         CarTrouble.PAUSED_WITH_OTHERS -> R.string.car_paused_with_others

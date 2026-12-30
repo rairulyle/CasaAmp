@@ -45,8 +45,9 @@ import kotlin.uuid.Uuid
 
 sealed interface ConnectionState {
     data object Disconnected : ConnectionState
-    /** `certificateWanted` once the server refused the last attempt for want of a client certificate. */
-    data class Connecting(val attempt: Int, val certificateWanted: Boolean = false) : ConnectionState
+    /** `certificateWanted` once the server refused the last attempt for want of a client certificate, `localNetworkWanted`
+     *  once the system did because the app may not use the local network. */
+    data class Connecting(val attempt: Int, val certificateWanted: Boolean = false, val localNetworkWanted: Boolean = false) : ConnectionState
     data class Connected(val server: ServerInfo, val seq: Int, val baseUrl: String) : ConnectionState
 }
 
@@ -107,7 +108,7 @@ class MaClient(
 
     private data class Target(val address: ServerAddress, val round: Int = 0)
 
-    private enum class Ending { NEVER_CONNECTED, CERTIFICATE_WANTED, DROPPED }
+    private enum class Ending { NEVER_CONNECTED, CERTIFICATE_WANTED, LOCAL_NETWORK_WANTED, DROPPED }
 
     private val desired = MutableStateFlow<Target?>(null)
     private var seq = 0
@@ -234,13 +235,13 @@ class MaClient(
 
     private suspend fun runLoop(address: ServerAddress) {
         var attempt = 0
-        var certificateWanted = false
+        var last: Ending? = null
         while (true) {
-            _state.value = ConnectionState.Connecting(attempt, certificateWanted)
+            _state.value = ConnectionState.Connecting(attempt, last == Ending.CERTIFICATE_WANTED, last == Ending.LOCAL_NETWORK_WANTED)
             if (attempt > 0) delay(reconnectDelay(attempt - 1))
             val ending = runSession(address)
             attempt = if (ending == Ending.DROPPED) 1 else attempt + 1
-            certificateWanted = ending == Ending.CERTIFICATE_WANTED
+            last = ending
         }
     }
 
@@ -249,6 +250,8 @@ class MaClient(
             sockets.open(address.wsUrl)
         } catch (_: ClientCertificateRequiredException) {
             return Ending.CERTIFICATE_WANTED
+        } catch (_: LocalNetworkDeniedException) {
+            return Ending.LOCAL_NETWORK_WANTED
         } catch (e: Exception) {
             rethrowIfOwnCancellation(e)
             return Ending.NEVER_CONNECTED

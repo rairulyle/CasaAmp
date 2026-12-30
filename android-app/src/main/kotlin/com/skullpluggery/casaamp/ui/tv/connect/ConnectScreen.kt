@@ -67,6 +67,7 @@ internal fun SignInError.message(canChooseCertificate: Boolean): Int? = when (th
     SignInError.INVALID_ADDRESS -> R.string.error_invalid_address
     SignInError.UNREACHABLE -> R.string.error_unreachable
     SignInError.CLIENT_CERTIFICATE -> certificateMessage(canChooseCertificate)
+    SignInError.LOCAL_NETWORK -> R.string.error_local_network
     SignInError.SERVER_TOO_OLD -> R.string.error_server_too_old
     SignInError.WRONG_CREDENTIALS -> R.string.error_wrong_credentials
     SignInError.FAILED -> R.string.error_sign_in_failed
@@ -80,7 +81,7 @@ internal fun certificateMessage(canChoose: Boolean): Int =
 
 internal fun SignInError.isAboutAddress(): Boolean = when (this) {
     SignInError.INVALID_ADDRESS, SignInError.UNREACHABLE, SignInError.SERVER_TOO_OLD -> true
-    SignInError.CLIENT_CERTIFICATE, SignInError.WRONG_CREDENTIALS, SignInError.FAILED, SignInError.BUSY -> false
+    SignInError.CLIENT_CERTIFICATE, SignInError.LOCAL_NETWORK, SignInError.WRONG_CREDENTIALS, SignInError.FAILED, SignInError.BUSY -> false
 }
 
 @Composable
@@ -120,8 +121,8 @@ fun ConnectScreen(
             ?: button.requestFocus()
     }
     LaunchedEffect(ui.error) {
-        /* Known while the user is still typing, and its action stands beside Sign in: the focus stays where it is. */
-        ui.error?.takeUnless { it == SignInError.CLIENT_CERTIFICATE }?.let { (if (it.isAboutAddress()) addressFocus else passwordFocus).tryRequestFocus() }
+        /* Known while the user is still typing, and its action stands beside Sign in, or explained over the screen: the focus stays where it is. */
+        ui.error?.takeUnless { it == SignInError.CLIENT_CERTIFICATE || it == SignInError.LOCAL_NETWORK }?.let { (if (it.isAboutAddress()) addressFocus else passwordFocus).tryRequestFocus() }
     }
 
     val compact = LocalWindowLayout.current.compact

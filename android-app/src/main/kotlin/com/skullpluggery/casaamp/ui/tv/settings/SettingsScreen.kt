@@ -204,6 +204,7 @@ internal fun reasonFor(error: ChangeAddressError, canChooseCertificate: Boolean 
     ChangeAddressError.INVALID_ADDRESS -> R.string.error_invalid_address
     ChangeAddressError.UNREACHABLE -> R.string.error_unreachable
     ChangeAddressError.CLIENT_CERTIFICATE -> certificateMessage(canChooseCertificate)
+    ChangeAddressError.LOCAL_NETWORK -> R.string.error_local_network
     ChangeAddressError.SERVER_TOO_OLD -> R.string.error_server_too_old
     ChangeAddressError.NOT_ENCRYPTED -> R.string.settings_address_confirm_unencrypted
     ChangeAddressError.DIFFERENT_SERVER -> R.string.settings_address_different_server

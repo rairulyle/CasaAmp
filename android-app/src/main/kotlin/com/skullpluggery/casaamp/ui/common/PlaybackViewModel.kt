@@ -137,6 +137,7 @@ internal fun troubleMessage(trouble: CarTrouble): PlaybackMessage = PlaybackMess
     text = when (trouble) {
         CarTrouble.SIGNED_OUT -> R.string.playback_sign_in
         CarTrouble.NOT_CONNECTED -> R.string.playback_not_connected
+        CarTrouble.LOCAL_NETWORK_WANTED -> R.string.local_network_wanted
         CarTrouble.NOT_ON_THIS_DEVICE -> R.string.playback_not_here
         CarTrouble.PLAYS_WITH_OTHERS -> R.string.playback_with_others
         CarTrouble.PAUSED_WITH_OTHERS -> R.string.car_paused_with_others
@@ -154,7 +155,7 @@ internal fun fixFailureMessage(error: Exception): PlaybackMessage =
 internal fun libraryFailureMessage(error: Exception): PlaybackMessage =
     if (error is MaException && error.isPermissionDenied) PlaybackMessage(R.string.library_not_allowed, MessageTone.Error) else failureMessage(error)
 
-private val saidByNotice = setOf(R.string.playback_not_connected, R.string.playback_still_connecting)
+private val saidByNotice = setOf(R.string.playback_not_connected, R.string.playback_still_connecting, R.string.local_network_wanted)
 
 /* The message on the screen itself. An open panel dims the screen and shows the message in its place; while the
    connection's notice shows, it already says what some messages would. */

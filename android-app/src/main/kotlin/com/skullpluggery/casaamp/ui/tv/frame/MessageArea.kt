@@ -139,6 +139,7 @@ internal fun wordsOf(notice: ConnectionNotice): Int = when (notice) {
     ConnectionNotice.CONNECTING -> R.string.speakers_connecting
     ConnectionNotice.RECONNECTING -> R.string.frame_reconnecting
     ConnectionNotice.CERTIFICATE_WANTED -> R.string.error_client_certificate
+    ConnectionNotice.LOCAL_NETWORK_WANTED -> R.string.local_network_wanted
 }
 
 /* The one place that says in words that there is no connection. */

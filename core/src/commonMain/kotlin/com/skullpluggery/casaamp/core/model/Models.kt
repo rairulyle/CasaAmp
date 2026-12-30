@@ -151,6 +151,8 @@ data class MediaItem(
             else -> artistNames
         }
 
+    val isExplicit: Boolean get() = metadata?.explicit == true
+
     val chapters: List<Chapter> get() = metadata?.chapters.orEmpty().sortedBy { it.start }
 }
 

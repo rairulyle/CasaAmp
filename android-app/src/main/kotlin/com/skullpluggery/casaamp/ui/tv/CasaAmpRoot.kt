@@ -185,6 +185,8 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.PlayerFacts
 import com.skullpluggery.casaamp.ui.tv.nowplaying.RestingControls
 import com.skullpluggery.casaamp.ui.tv.nowplaying.WithLyrics
 import com.skullpluggery.casaamp.ui.tv.nowplaying.on
+import com.skullpluggery.casaamp.ui.tv.panels.AboutPanel
+import com.skullpluggery.casaamp.ui.tv.panels.AboutText
 import com.skullpluggery.casaamp.ui.tv.panels.AudioPathPanel
 import com.skullpluggery.casaamp.ui.tv.panels.NewReleasePanel
 import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
@@ -321,7 +323,7 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination, target: List
     return true
 }
 
-private enum class Panel { Queue, Speakers, AudioPath, Tag, Party, NewRelease, ReleasePage }
+private enum class Panel { Queue, Speakers, AudioPath, Tag, Party, About, NewRelease, ReleasePage }
 
 /* An entry leaving with the pop transition is no longer on the back stack, so the section is remembered from when it opened. */
 private fun NavBackStack<NavKey>.sectionOf(destination: Destination): Destination {
@@ -361,6 +363,11 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         tagSubject = subject
         panel = Panel.Tag
     }.takeIf { rememberOffersTagWriting() }
+    var aboutText by remember { mutableStateOf<AboutText?>(null) }
+    val openAbout = { about: AboutText ->
+        aboutText = about
+        panel = Panel.About
+    }
     LaunchedEffect(panel) {
         if (panel == null) {
             returnFocus.firstOrNull { it.tryRequestFocus() }
@@ -564,7 +571,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 )
             }
             Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
-                SignedInNavigation(backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null }, newRelease = newRelease, onNewRelease = {
+                SignedInNavigation(backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, openAbout = openAbout, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null }, newRelease = newRelease, onNewRelease = {
                     if (panel == null && backStack.lastOrNull() == Destination.Settings) openNewRelease()
                 }, openInstalledPage = openInstalledPage?.let { open -> { open(emptyList()) } })
                 if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
@@ -579,6 +586,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             )
             SpeakersPanelRoute(visible = panel == Panel.Speakers || panel == Panel.Party, atParty = panel == Panel.Party, playback = playback, message = message, openTag = openTag, onClose = closePanel, onLevelShown = { panelShowsLevel = it })
             TagPanelRoute(visible = panel == Panel.Tag, subject = tagSubject, playback = playback, message = message, onClose = closePanel)
+            AboutPanel(visible = panel == Panel.About, about = aboutText, message = message, onClose = closePanel)
             newRelease.release.collectAsStateWithLifecycle().value?.let { release ->
                 NewReleasePanel(
                     visible = panel == Panel.NewRelease,
@@ -682,6 +690,7 @@ private fun SignedInNavigation(
     panelOpen: Boolean,
     underPlayer: Boolean,
     openTag: ((TagSubject) -> Unit)?,
+    openAbout: (AboutText) -> Unit,
     settingsStart: Setting?,
     onSettingsStarted: () -> Unit,
     newRelease: NewReleaseViewModel,
@@ -725,7 +734,7 @@ private fun SignedInNavigation(
                 }
             }
             entry<Destination.Stats> { framed(Destination.Stats) { StatsRoute(playback, navigate) } }
-            entry<Destination.Item> { framed(it) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate, onGone = { if (backStack.lastOrNull() == it) backStack.removeLastOrNull() }) } }
+            entry<Destination.Item> { framed(it) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate, openAbout, onGone = { if (backStack.lastOrNull() == it) backStack.removeLastOrNull() }) } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted, newRelease, onNewRelease, openInstalledPage) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
@@ -890,7 +899,7 @@ private fun StatsRoute(playback: PlaybackViewModel, onNavigate: (Destination) ->
 }
 
 @Composable
-private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit, onGone: () -> Unit) {
+private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit, openAbout: (AboutText) -> Unit, onGone: () -> Unit) {
     val viewModel = koinViewModel<ItemViewModel> { parametersOf(destination) }
     val header by viewModel.header.collectAsStateWithLifecycle()
     val gone by rememberUpdatedState(onGone)
@@ -934,6 +943,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
             showSource = viewModel::showSource,
             retry = viewModel::retry,
             track = trackActions,
+            openAbout = openAbout,
         )
     }
     ItemScreen(

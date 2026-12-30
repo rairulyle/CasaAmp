@@ -60,6 +60,7 @@ import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
 import com.skullpluggery.casaamp.core.library.SourceChoice
 import com.skullpluggery.casaamp.core.library.TrackRows
+import com.skullpluggery.casaamp.core.library.about
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.canBeLiked
@@ -70,14 +71,11 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.Metadata
 import com.skullpluggery.casaamp.core.model.detailsLine
-import com.skullpluggery.casaamp.core.model.isSpoken
-import com.skullpluggery.casaamp.core.model.plainTextOf
 import com.skullpluggery.casaamp.core.playback.hasEndlessMix
 import com.skullpluggery.casaamp.core.playback.isOn
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.qualityBadgeHeight
 import com.skullpluggery.casaamp.ui.common.ActionMenu
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
@@ -133,13 +131,13 @@ import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.rememberOffer
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
-import com.skullpluggery.casaamp.ui.common.showWhole
 import com.skullpluggery.casaamp.ui.common.standingActions
 import com.skullpluggery.casaamp.ui.common.standingOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.common.trackMetaLine
 import com.skullpluggery.casaamp.ui.common.versionCardLine
+import com.skullpluggery.casaamp.ui.tv.panels.AboutText
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 
@@ -213,6 +211,7 @@ data class ItemActions(
     val showSource: (String?) -> Unit,
     val retry: () -> Unit,
     val track: MediaActions,
+    val openAbout: (AboutText) -> Unit = {},
 )
 
 internal fun ItemActions.heldBy(block: PlayBlock): ItemActions = copy(
@@ -315,7 +314,7 @@ fun ItemScreen(
         QualitiesInView(ready.value, ::trackKey, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
     }
 
-    val motion = LocalEffects.current.motion
+    val about = remember(header) { header.about }
     ReportScroll(state)
     AlignedScrolling(state) { endRoom ->
         LazyColumn(
@@ -343,9 +342,9 @@ fun ItemScreen(
                     buttonsModifier = remembered(HEADER_KEY),
                 )
             }
-            header.metadata?.description?.takeIf { header.mediaType.isSpoken }?.let(::plainTextOf)?.takeIf { it.isNotEmpty() }?.let { description ->
+            about?.let { text ->
                 item(key = DESCRIPTION_KEY, contentType = DESCRIPTION_KEY) {
-                    Description(description, onOpened = { state.showWhole(DESCRIPTION_KEY, animated = motion) }, modifier = remembered(DESCRIPTION_KEY).then(inFrame).padding(horizontal = CasaSpace.control))
+                    Description(text, onOpen = { actions.openAbout(AboutText(header.name, text)) }, modifier = remembered(DESCRIPTION_KEY).then(inFrame).padding(horizontal = CasaSpace.control))
                 }
             }
             if (header.mediaType == MediaType.AUDIOBOOK && header.chapters.isNotEmpty()) {

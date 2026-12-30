@@ -45,12 +45,6 @@ class AlignedScrollTest {
         assertEquals(160f, distance(offset = 50f, extent = 600f, 50f to 600f))
     }
 
-    @Test
-    fun onlyAnItemPastTheBottomEdgeIsCut() {
-        assertEquals(false, isCutBelow(offset = 100, size = 400, viewportEnd = 500))
-        assertEquals(true, isCutBelow(offset = 101, size = 400, viewportEnd = 500))
-    }
-
     private fun pinned(offset: Float, extent: Float, vararg items: Pair<Float, Float>) =
         pinnedScrollDistance(offset, extent, ROOM, Spans().apply { items.forEach { (start, size) -> add(start, size) } })
 

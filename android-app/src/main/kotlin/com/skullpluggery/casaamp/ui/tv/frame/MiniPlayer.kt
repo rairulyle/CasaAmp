@@ -136,7 +136,7 @@ internal fun wordsHeight(layout: WindowLayout, details: Boolean): Dp = layout.li
 internal fun holdsPrevious(layout: WindowLayout): Boolean {
     val beside = if (layout.bars == BarArrangement.ONE_AT_TOP) (BarItemHeight + besideBar) * 2 else 0.dp
     val room = layout.width - layout.edges.start - layout.edges.end - beside
-    return !layout.television && layout.bars != BarArrangement.TWO_AT_BOTTOM && room >= MiniPlayerMostWidth + DestinationsWidth
+    return !layout.television && layout.bars.joined && room >= MiniPlayerMostWidth + DestinationsWidth
 }
 
 /* The compact player, over the destinations or beside them in one bar, on whose surface it stands: what plays, where it is, the

@@ -94,6 +94,14 @@ class LibraryMembersTest {
         assertEquals(JsonPrimitive("spotify--x://album/a1"), sent.single().second?.get("item"))
     }
 
+    @Test fun whatWasRemovedHereGoesBackAlsoFromAListThatOnlyNamesIt() = runTest {
+        val members = members()
+        stored = row(true)
+        members.remove(kept)
+        members.add(kept.copy(providerMappings = emptyList()))
+        assertEquals(JsonPrimitive("spotify--x://album/a1"), sent.last().second?.get("item"))
+    }
+
     @Test fun aRemovalSaysWhatGoesWithIt() {
         fun of(type: MediaType, domain: String = "spotify", editable: Boolean = true) =
             MediaItem("1", "library", mediaType = type, isEditable = editable, providerMappings = listOf(ProviderMapping(providerDomain = domain))).removal

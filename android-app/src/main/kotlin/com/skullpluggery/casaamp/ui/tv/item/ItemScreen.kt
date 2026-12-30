@@ -344,7 +344,7 @@ fun ItemScreen(
             }
             about?.let { text ->
                 item(key = DESCRIPTION_KEY, contentType = DESCRIPTION_KEY) {
-                    Description(text, onOpen = { actions.openAbout(AboutText(header.name, text)) }, modifier = remembered(DESCRIPTION_KEY).then(inFrame).padding(horizontal = CasaSpace.control))
+                    Description(text, onOpen = { actions.openAbout(AboutText(header.name, text)) }, modifier = remembered(DESCRIPTION_KEY).then(inFrame).padding(start = CasaSpace.control, end = CasaSpace.control, top = if (isArtist) CasaSpace.control else 0.dp))
                 }
             }
             if (header.mediaType == MediaType.AUDIOBOOK && header.chapters.isNotEmpty()) {

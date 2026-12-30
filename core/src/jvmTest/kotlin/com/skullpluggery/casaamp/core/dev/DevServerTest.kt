@@ -148,6 +148,7 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -625,6 +626,32 @@ class DevServerTest {
         repeat(3) { speaker.stepGroupVolume(up = true) }
         speaker.group.awaitFirst { it?.volume == 44 }
         assertTrue(players.awaitPlayer(DevWorld.KITCHEN) { it.volumeLevel != 20 }.volumeLevel!! in 21..40)
+    }
+
+    @Test
+    fun aVolumeStepMovesOneSpeakerOrTheWholeGroupAsTheAppGuesses() = devTest { stepsAsTheAppGuesses(server) }
+
+    @Test
+    fun from211AVolumeStepMovesOneSpeakerOrTheWholeGroupAsTheAppGuesses() = devTest { stepsAsTheAppGuesses(newer.value) }
+
+    private suspend fun stepsAsTheAppGuesses(on: DevServer) {
+        fun level(id: String) = on.world.players(true).jsonArray.map { it.jsonObject }
+            .single { it.getValue("player_id").jsonPrimitive.content == id }.getValue("volume_level").jsonPrimitive.int
+        val both = listOf(DevWorld.LIVING_ROOM, DevWorld.KITCHEN)
+        signIn(on)
+        players.awaitPlayer(DevWorld.LIVING_ROOM) { it.volumeLevel == 35 && it.muteControl == "native" }
+        players.stepVolume(DevWorld.LIVING_ROOM, up = true)
+        players.stepVolume(DevWorld.KITCHEN, up = false)
+        assertEquals(listOf(38, 18), both.map(::level))
+        players.setMembers(DevWorld.LIVING_ROOM, add = listOf(DevWorld.KITCHEN))
+        players.awaitPlayer(DevWorld.LIVING_ROOM) { it.groupMembers.size == 2 }
+        players.stepGroupVolume(DevWorld.LIVING_ROOM, up = true)
+        assertEquals(41, level(DevWorld.LIVING_ROOM))
+        assertEquals(both.map(::level), both.map { id -> players.players.value.single { it.playerId == id }.volumeLevel })
+        players.setGroupMuted(DevWorld.LIVING_ROOM, true)
+        both.forEach { id -> players.awaitPlayer(id) { it.volumeMuted == true } }
+        players.stepVolume(DevWorld.OFFICE, up = true)
+        assertEquals(40, level(DevWorld.OFFICE), "it is not there")
     }
 
     @Test

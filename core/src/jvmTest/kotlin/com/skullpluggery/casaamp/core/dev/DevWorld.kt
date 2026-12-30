@@ -11,6 +11,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import java.util.UUID
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 class DevError(val code: Int, details: String) : Exception(details)
@@ -714,17 +715,23 @@ class DevWorld(
         player.syncedTo?.let { playerUpdated(speakers.getValue(it)) }
     }
 
+    fun volumeStep(playerId: String, direction: Int) = synchronized(lock) {
+        val player = reached(playerId) ?: return@synchronized
+        volumeSet(playerId, player.volume + direction * stepAt(player.volume))
+    }
+
+    private fun stepAt(level: Int) = when (level) {
+        in 0..9, in 91..100 -> 1
+        in 10..29, in 71..90 -> 2
+        else -> 3
+    }
+
     /* As the real server: every member moves towards 100 or 0 by the same part of its way, so the balance stays. It goes
        by the levels of the first of a run of changes; here each counts from the last. */
     fun groupVolumeStep(playerId: String, direction: Int) = synchronized(lock) {
         val leader = speakers.getValue((reached(playerId) ?: return@synchronized).activeSource)
         val level = groupVolume(leader)
-        val step = when (level) {
-            in 0..9, in 91..100 -> 1
-            in 10..29, in 71..90 -> 2
-            else -> 3
-        }
-        groupVolumeSet(leader.playerId, level + direction * step)
+        groupVolumeSet(leader.playerId, level + direction * stepAt(level))
     }
 
     private fun groupVolumeSet(playerId: String, level: Int) {
@@ -734,8 +741,8 @@ class DevWorld(
         val target = level.coerceIn(0, 100)
         members.forEach {
             it.volume = when {
-                target >= loudest && loudest < 100 -> it.volume + (100 - it.volume) * (target - loudest) / (100 - loudest)
-                target < loudest -> it.volume * target / loudest
+                target >= loudest && loudest < 100 -> it.volume + ((100 - it.volume) * (target - loudest) / (100.0 - loudest)).roundToInt()
+                target < loudest -> (it.volume * target / loudest.toDouble()).roundToInt()
                 else -> it.volume
             }
         }
@@ -747,6 +754,14 @@ class DevWorld(
         if ("volume_mute" !in player.features) throw DevError(9, "Player ${player.name} does not support mute")
         player.muted = muted
         playerUpdated(player)
+    }
+
+    fun groupVolumeMute(playerId: String, muted: Boolean) = synchronized(lock) {
+        val leader = speakers.getValue((reached(playerId) ?: return@synchronized).activeSource)
+        leader.groupMembers.ifEmpty { listOf(leader.playerId) }.map(speakers::getValue).filter { "volume_mute" in it.features }.forEach {
+            it.muted = muted
+            playerUpdated(it)
+        }
     }
 
     fun playerPlayPause(playerId: String) = synchronized(lock) {

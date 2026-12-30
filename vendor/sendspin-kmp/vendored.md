@@ -18,7 +18,7 @@ This module is a copy of the `sendspin-kmp` module of Music Assistant's official
 
 - `AudioTrackSink.resumable`, with `SinkInterruption.resumable` readable: whether the interruption of the output is temporary. Events alone do not say it, and one can be missed while a handle is replaced. `android-app`'s `GroupSink` reads it to keep this device silent in a group while another app has the sound. Nothing else in the module uses it.
   - A refused focus request sets it to false. Upstream only logs the refusal and plays anyway. Here `GroupSink` therefore keeps a grouped device silent after a refusal, until music is asked for on this device; a device that plays alone still plays.
-- `SinkInterruption.kt` starts with a line that says CasaAmp modified it, and the comment on `AudioTrackSink.resumable` says the same of that file (Apache License 2.0, section 4(b)).
+- `SinkInterruption.kt` starts with a line that says CasaAmp modified it, and the comment on `AudioTrackSink.resumable` says the same of that file (Apache License 2.0, section 4(b)). `README.md` and `build.gradle.kts` start with such a line too.
 - `README.md`: the consumer check's command names `vendor/sendspin-kmp/consumer-check` where upstream has `sendspin-kmp/consumer-check`.
 
 ## What was left out
@@ -39,4 +39,4 @@ The build file keeps `explicitApi()`, the Kotlin 2.3 language and API pin, and t
 3. Check: `diff -r <clone>/sendspin-kmp/src/commonMain src/commonMain` and the same for `src/androidMain` print nothing. Then apply "Changes" again.
 4. Compare upstream's `build.gradle.kts` with the old commit's, carry its changes into the trimmed file, and set `version` to upstream's `sendspinVersion`. Add any new catalog entry at upstream's version.
 5. Build: `./gradlew :sendspin-kmp:assemble :android-app:assembleDebug`.
-6. Update the commit and date above, and the entry in the root `NOTICE`.
+6. Update the commit and date above.

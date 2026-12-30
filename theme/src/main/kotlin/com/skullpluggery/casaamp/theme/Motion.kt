@@ -151,9 +151,11 @@ object CasaMotion {
     const val PRESSED_GLYPH = 0.84f
     val glyphGivesWay: AnimationSpec<Float> = spring(dampingRatio = 0.77f, stiffness = 720f)
 
-    /* The player's buttons as they are used again, and as they go once nobody uses them. */
-    val controlsCome: AnimationSpec<Float> = tween(200)
+    /* The player's buttons as they are used again, and as they go once nobody uses them. The turntable, the words and the lyrics
+       move with them, and the buttons are gone by this part of the way, before anything else is in their place. */
+    val controlsCome: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 320f, visibilityThreshold = 0.0005f)
     val controlsGo: AnimationSpec<Float> = tween(600)
+    const val CONTROLS_GONE_BY = 0.4f
 
     /* The list behind the chevron: its rows come one after the other from this part of their size, and leave together, while
        what is behind them dims. */

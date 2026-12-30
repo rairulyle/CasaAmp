@@ -29,11 +29,13 @@ import kotlinx.coroutines.delay
 
 private const val CROSSFADE_MILLIS = 200
 
-/* `smaller` is the same picture where it may have been seen already: it stands in until the larger one is there. */
+/* `missing` stands in for a picture that is not there or cannot be loaded, and not for one that is still on its way.
+   `smaller` is the same picture where it may have been seen already: it stands in until the larger one is there. */
 @Composable
 fun Artwork(url: String?, missing: Placeholder, modifier: Modifier, shape: Shape, smaller: String? = null) {
     val context = LocalContext.current
     var loaded by remember(url) { mutableStateOf(false) }
+    var absent by remember(url) { mutableStateOf(url == null) }
     var settled by remember(url) { mutableStateOf(false) }
     val retry = rememberImageRetry(url)
     LaunchedEffect(loaded) {
@@ -46,7 +48,7 @@ fun Artwork(url: String?, missing: Placeholder, modifier: Modifier, shape: Shape
        be one more blended draw for nothing. An image with transparent parts then shows what is behind the card. */
     val placeholder = if (settled) Modifier else Modifier.background(CasaTheme.colors.fill)
     Box(modifier = modifier.clip(shape).then(placeholder), contentAlignment = Alignment.Center) {
-        if (!loaded) {
+        if (absent) {
             CasaIcon(
                 icon = missing.icon,
                 contentDescription = null,
@@ -63,6 +65,8 @@ fun Artwork(url: String?, missing: Placeholder, modifier: Modifier, shape: Shape
                 onState = {
                     loaded = it is AsyncImagePainter.State.Success || (it is AsyncImagePainter.State.Loading && it.painter != null)
                     retry.failed = it is AsyncImagePainter.State.Error
+                    /* Kept while a failed one is asked for again, or the icon would blink. */
+                    absent = !loaded && (absent || retry.failed)
                 },
                 modifier = Modifier.fillMaxSize(),
             )

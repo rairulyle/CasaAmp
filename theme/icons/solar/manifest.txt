@@ -5,7 +5,7 @@
 Home | solar | Linear/Essentional, UI/Home Angle
 HomeSelected | solar | Bold/Essentional, UI/Home Angle
 Search | solar | Linear/Search/Magnifer
-SearchSelected | solar | Bold/Search/Magnifer
+SearchSelected | drawn | Bold/Search
 Library | solar | Linear/Video, Audio, Sound/Music Library 2
 LibrarySelected | solar | Bold/Video, Audio, Sound/Music Library 2
 Stats | solar | Linear/Business, Statistic/Chart

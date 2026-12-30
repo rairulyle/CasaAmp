@@ -1324,6 +1324,56 @@ class SelectedSpeakerTest {
         assertEquals(playedFrom(3, 4), sentFromTheThirdOfFour())
     }
 
+    @Test fun aTrackOnAPagePlaysThatPageFromItOn() = runTest {
+        val speaker = speaker()
+        listOf(MediaType.ALBUM, MediaType.PLAYLIST, MediaType.PODCAST).forEach { page ->
+            assertTrue(speaker.playOnPage(page, "library://page/1", "library://track/3", on = "kitchen") { error("the server knows this list") })
+        }
+        val expected = buildJsonObject {
+            put("queue_id", "kitchen")
+            put("media", "library://page/1")
+            put("option", "replace")
+            put("start_item", "library://track/3")
+        }
+        assertEquals(List(3) { expected }, sentArgs("player_queues/play_media"))
+    }
+
+    @Test fun aTrackOnAnArtistsPagePlaysTheTracksListedThere() = runTest {
+        speaker().playOnPage(MediaType.ARTIST, "library://artist/1", "library://track/3") { List(4) { "library://track/${it + 1}" } }
+        assertEquals(playedFrom(3, 4), sentArgs("player_queues/play_media").single())
+    }
+
+    private val ownFollowing = OWN_TV.replace("\"synced_to\":null", "\"synced_to\":\"living\"")
+    private val ownLeading = OWN_TV.replace("\"group_members\":[]", "\"group_members\":[\"$OWN_ID\",\"kitchen\"]")
+
+    private suspend fun TestScope.leavesBy(own: String, target: String, removed: String) {
+        playersJson = players(Fixtures.LIVING_ROOM, Fixtures.KITCHEN, own)
+        val speaker = stack(ownSettings()).speaker
+        val left = async { speaker.leaveOthers() }
+        runCurrent()
+        assertFalse(left.isCompleted)
+        val args = sentArgs("players/cmd/set_members").single()
+        assertEquals(target, args.string("target_player"))
+        assertEquals(listOf(removed), args.getValue("player_ids_to_remove").jsonArray.map { it.jsonPrimitive.content })
+        event("player_updated", OWN_ID, OWN_TV)
+        assertTrue(left.await())
+    }
+
+    @Test fun aFollowerLeavesItsGroupAndTheOthersPlayOn() = runTest { leavesBy(ownFollowing, target = "living", removed = OWN_ID) }
+
+    @Test fun aLeaderLetsTheOthersGo() = runTest { leavesBy(ownLeading, target = OWN_ID, removed = "kitchen") }
+
+    @Test fun aGroupThatDoesNotLetGoIsSaid() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, ownFollowing)
+        assertFalse(stack(ownSettings()).speaker.leaveOthers())
+    }
+
+    @Test fun aDeviceThatIsAloneSendsNothingToLeave() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        assertTrue(stack(ownSettings()).speaker.leaveOthers())
+        assertEquals(emptyList(), commands())
+    }
+
     @Test fun shuffledPlaySaysSoInTheSameCommand() = runTest {
         speaker().playMedia(listOf("library://album/21"), PlayOption.REPLACE, shuffled = true)
         val expected = buildJsonObject {

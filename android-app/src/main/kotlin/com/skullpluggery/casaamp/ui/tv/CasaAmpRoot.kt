@@ -876,13 +876,9 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
             addToQueue = { playback.playMedia(listOf(uri), PlayOption.ADD, done = R.string.playback_added_to_queue) },
             startMix = { playback.startMix(uri) },
             playTrack = { track ->
-                if (destination.mediaType == MediaType.ARTIST) {
-                    playback.playFrom((viewModel.tracks.value as? Loadable.Ready)?.value.orEmpty().map { it.uri }, track.uri)
-                } else {
-                    playback.playMedia(listOf(uri), PlayOption.REPLACE, startItem = track.uri)
-                }
+                playback.playOnPage(destination.mediaType, uri, track.uri) { (viewModel.tracks.value as? Loadable.Ready)?.value.orEmpty().map { it.uri } }
             },
-            playChapter = { playback.playMedia(listOf(uri), PlayOption.REPLACE, startItem = it.position.toString()) },
+            playChapter = { playback.playOnPage(destination.mediaType, uri, it.position.toString()) },
             openPage = { openOrPlay(it, playback, onNavigate) },
             toggleLike = { playback.toggleLike(viewModel.header.value) },
             sort = viewModel::sort,

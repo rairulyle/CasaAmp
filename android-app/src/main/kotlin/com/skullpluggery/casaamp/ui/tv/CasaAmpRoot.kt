@@ -212,6 +212,7 @@ import com.skullpluggery.casaamp.ui.tv.panels.TagPanel
 import com.skullpluggery.casaamp.ui.tv.panels.TagSubject
 import com.skullpluggery.casaamp.ui.tv.panels.installedPage
 import com.skullpluggery.casaamp.ui.tv.panels.pageOf
+import com.skullpluggery.casaamp.ui.tv.panels.problemPage
 import com.skullpluggery.casaamp.ui.tv.search.SearchKeyUse
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequest
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
@@ -221,6 +222,7 @@ import com.skullpluggery.casaamp.ui.tv.settings.DiagnosticsRoute
 import com.skullpluggery.casaamp.ui.tv.settings.GplRoute
 import com.skullpluggery.casaamp.ui.tv.settings.LicencesRoute
 import com.skullpluggery.casaamp.ui.tv.settings.ReleaseChecks
+import com.skullpluggery.casaamp.ui.tv.settings.ReportProblemRoute
 import com.skullpluggery.casaamp.ui.tv.settings.Setting
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsActions
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
@@ -591,7 +593,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 PagesBack { back -> CoverFlights(flies = { back?.carried == null }) {
                     SignedInNavigation(back, backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, openAbout = openAbout, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null }, newRelease = newRelease, onNewRelease = {
                         if (panel == null && backStack.lastOrNull() == Destination.Settings) openNewRelease()
-                    }, openInstalledPage = openInstalledPage?.let { open -> { open(emptyList()) } })
+                    }, openInstalledPage = openInstalledPage?.let { open -> { open(emptyList()) } }, openProblemPage = { openReleasePage(problemPage(it), emptyList()) })
                 } }
                 if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
             }
@@ -723,6 +725,7 @@ private fun SignedInNavigation(
     newRelease: NewReleaseViewModel,
     onNewRelease: () -> Unit,
     openInstalledPage: (() -> Unit)?,
+    openProblemPage: (url: String) -> Unit,
 ) {
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val cardActions = rememberTrackActions(playback, navigate, openTag = openTag)
@@ -776,7 +779,8 @@ private fun SignedInNavigation(
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted, newRelease, onNewRelease, openInstalledPage) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
-            entry<Destination.Diagnostics> { framed(Destination.Diagnostics) { DiagnosticsRoute(koinViewModel()) } }
+            entry<Destination.Diagnostics> { framed(Destination.Diagnostics) { DiagnosticsRoute(koinViewModel(), onReport = { navigate(Destination.ReportProblem) }) } }
+            entry<Destination.ReportProblem> { framed(Destination.ReportProblem) { ReportProblemRoute(koinViewModel(), openProblemPage) } }
             entry<Destination.Accounts> {
                 /* The entry is still there while it fades out: a second press then must not close the screen under it. */
                 val open = backStack.lastOrNull() == Destination.Accounts
@@ -1104,6 +1108,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             setAutoSignIn = viewModel::setAutoSignIn,
             openLicences = { onNavigate(Destination.Licences) },
             openDiagnostics = { onNavigate(Destination.Diagnostics) },
+            reportProblem = { onNavigate(Destination.ReportProblem) },
             openReleaseNotes = openInstalled?.let { { openInstalled?.invoke() } },
             setCheckForReleases = viewModel::setCheckForReleases,
             checkNow = { newRelease.checkNow { found() } },

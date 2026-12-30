@@ -167,6 +167,7 @@ class SettingsActions(
     val setAutoSignIn: (Boolean) -> Unit,
     val openLicences: () -> Unit,
     val openDiagnostics: () -> Unit,
+    val reportProblem: () -> Unit,
     val removeCertificate: () -> Unit,
     val chooseCertificate: (() -> Unit)?,
     val openReleaseNotes: (() -> Unit)?,
@@ -473,6 +474,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
             SettingRow(icon = icon, label = label, note = values.releases?.note?.let { RowNote(stringResource(it)) }, onClick = actions.checkNow, modifier = modifier)
         Setting.Licences -> opens(actions.openLicences)
         Setting.Diagnostics -> opens(actions.openDiagnostics)
+        Setting.ReportProblem -> opens(actions.reportProblem)
     }
 }
 
@@ -712,6 +714,7 @@ private val previewActions = SettingsActions(
     setAutoSignIn = {},
     openLicences = {},
     openDiagnostics = {},
+    reportProblem = {},
     removeCertificate = {},
     chooseCertificate = {},
     openReleaseNotes = {},

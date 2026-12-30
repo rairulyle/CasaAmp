@@ -203,6 +203,17 @@ class LocalSpeaker(
     /* Also while a seek or a skip fills the buffer again, when nothing plays yet. */
     val isStreaming: StateFlow<Boolean> = player.state.map { phaseOf(it) != AudioPhase.Idle }.stateIn(scope, SharingStarted.Eagerly, false)
 
+    /** Why the sound here last stopped, for a report. */
+    @Volatile var lastStop: Stop? = null
+        private set
+
+    class Stop(val cause: String, val atElapsedMs: Long)
+
+    val statusText: String get() = statusName(status.value)
+
+    /** The stream this device asks the server for, null while it is no speaker. */
+    val asksFor: String? get() = config.value?.run { "${codecPreference.firstOrNull()?.name ?: "PCM"} $bitDepth bit" }
+
     private val _name = MutableStateFlow(name())
     val name: StateFlow<String> = _name.asStateFlow()
 
@@ -368,6 +379,7 @@ class LocalSpeaker(
                 resume()
             }
             is PlayerEvent.PlaybackStopped -> {
+                lastStop = Stop(event.cause.name, now())
                 // A seek or skip stops with Cleared and the decoder is only reset, never configured again.
                 if (event.cause != StopCause.Cleared) probe.clear()
                 when (event.cause) {

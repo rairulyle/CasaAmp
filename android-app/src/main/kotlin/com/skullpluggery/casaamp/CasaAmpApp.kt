@@ -9,17 +9,23 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.serviceLoaderEnabled
+import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.diagnostics.DiagnosticsWatch
 import com.skullpluggery.casaamp.core.model.onUnreadable
 import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
 import com.skullpluggery.casaamp.core.network.LocalNetworkSockets
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
+import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.accountEnds
 import com.skullpluggery.casaamp.core.statistics.rememberStatistics
 import com.skullpluggery.casaamp.core.tls.ServerTls
 import com.skullpluggery.casaamp.di.appModule
+import com.skullpluggery.casaamp.diagnostics.CrashFile
+import com.skullpluggery.casaamp.diagnostics.keepCrashes
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.playback.PresenceDriver
@@ -30,10 +36,12 @@ import com.skullpluggery.casaamp.ui.common.ProviderIconFetcher
 import com.skullpluggery.casaamp.ui.common.ProviderIconKeyer
 import com.skullpluggery.casaamp.ui.common.forgetProviderIcons
 import com.skullpluggery.casaamp.ui.common.isAcceptableSvgIcon
+import com.skullpluggery.casaamp.update.thisBuild
 import com.skullpluggery.casaamp.widget.PlaybackWidgets
 import com.skullpluggery.casaamp.widget.hasHomeScreenWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -61,8 +69,12 @@ open class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         }
         // The audio module can log the server's host when a connection fails: keep it out of release logs.
         Logger.setLogWriters(listOfNotNull(platformLogWriter().takeIf { BuildConfig.APP_LOGS }, RingLogWriter(get())))
+        get<CrashFile>().keepCrashes(get(), thisBuild.identity, System::currentTimeMillis)
         val preferences = get<Preferences>()
         val session = get<MaSession>()
+        val selected = get<SelectedSpeaker>()
+        get<DiagnosticsWatch>().follow(get(), get<MaClient>().state, session.state, selected.selected, get<PlayersRepository>().players, get<QueuesRepository>().queues)
+        get<LocalNetworkPermission>().state.map { it.access }.distinctUntilChanged().onEach { playbackLog("Permission").i { "local network: $it" } }.launchIn(get<CoroutineScope>())
         session.start(autoSignIn = preferences.autoSignIn.value)
         val scope = get<CoroutineScope>()
         get<LocalNetworkPermission>().allowed.onEach { session.localNetworkAllowed() }.launchIn(scope)
@@ -71,7 +83,6 @@ open class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         /* After the accounts, so an account that gets a new id takes its choices along first. */
         session.state.onEach { preferences.accounts.rememberStatistics(it, session.accounts.value) }.launchIn(scope + Dispatchers.Main.immediate)
         val speaker = get<LocalSpeaker>()
-        val selected = get<SelectedSpeaker>()
         get<PresenceDriver>().presence.onEach { speaker.setWanted(it.wanted) }.launchIn(scope)
         speaker.status.map { it is LocalSpeakerStatus.Unavailable }.onEach(selected::setOwnSpeakerGaveUp).launchIn(scope)
         accountEnds(session.state, session.accounts)

@@ -16,6 +16,7 @@ class RingLogWriterTest {
     fun onlyTheAppsOwnLinesAreKept() {
         Logger.setLogWriters(RingLogWriter(ring))
         playbackLog("Speaker").i { "connected" }
+        playbackLog("CarProbe").i { "Harbour Song" }
         Logger.withTag("Sendspin.Transport").w { "failed to connect to music.example.com" }
         assertEquals(listOf("Speaker" to "connected"), ring.lines.value.map { it.tag to it.message })
     }

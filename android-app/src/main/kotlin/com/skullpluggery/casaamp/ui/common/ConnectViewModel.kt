@@ -25,9 +25,11 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.core.session.SignInMethod
 import com.skullpluggery.casaamp.core.session.SignInOffer
 import com.skullpluggery.casaamp.core.session.SignInResult
 import com.skullpluggery.casaamp.core.session.SignInStop
+import com.skullpluggery.casaamp.playback.playbackLog
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,6 +55,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TYPED = "typed"
+
+private val signInLog = playbackLog("SignIn")
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectViewModel(
@@ -162,8 +166,12 @@ class ConnectViewModel(
     val pages: Flow<BrowserSignIn.State.Waiting> = browserSignIn.state.filterIsInstance<BrowserSignIn.State.Waiting>()
         .buffer(Channel.CONFLATED).produceIn(viewModelScope).receiveAsFlow()
 
+    private var browserMethod = SignInMethod.OTHER_BROWSER
+
     fun signInWith(method: BrowserMethod) {
         val server = readyForAnotherWay() ?: return
+        browserMethod = if (method.isHomeAssistant) SignInMethod.HOME_ASSISTANT else SignInMethod.OTHER_BROWSER
+        signInLog.i { "to the browser: $browserMethod" }
         browserSignIn.start(server, method)
     }
 
@@ -222,7 +230,11 @@ class ConnectViewModel(
                 if (offered == null) deviceSignIn.stop() else deviceSignIn.start(offered.server, deviceName, offered.offer)
             }
         }
-        listOf(deviceSignIn.tokens, browserSignIn.tokens, approvalSignIn.tokens).forEach { viewModelScope.launch { it.collect(::signInWith) } }
+        mapOf<Flow<Handover>, () -> SignInMethod>(
+            deviceSignIn.tokens to { SignInMethod.ANOTHER_DEVICE },
+            browserSignIn.tokens to { browserMethod },
+            approvalSignIn.tokens to { SignInMethod.APPROVAL },
+        ).forEach { (tokens, method) -> viewModelScope.launch { tokens.collect { signInWith(it, method()) } } }
         viewModelScope.launch { offered.map { it?.server }.distinctUntilChanged().drop(1).collect { cancelOtherWay() } }
         viewModelScope.launch {
             localNetwork.allowed.collect {
@@ -283,7 +295,7 @@ class ConnectViewModel(
         val usernameInput = username.text.toString()
         val passwordInput = password.text.toString()
         cancelOtherWay()
-        runSignIn { session.signIn(addressInput, usernameInput, passwordInput) }
+        runSignIn(SignInMethod.PASSWORD) { session.signIn(addressInput, usernameInput, passwordInput) }
     }
 
     /** The address on screen as it is connected to. */
@@ -303,19 +315,20 @@ class ConnectViewModel(
 
     private fun end(unused: Handover) = session.discardToken(unused.server.baseUrl, unused.server.serverId, unused.token)
 
-    private suspend fun signInWith(handover: Handover) {
+    private suspend fun signInWith(handover: Handover, method: SignInMethod) {
         val (baseUrl, _, serverId) = handover.server
         if (_ui.value.signingIn || backedOut || !handover.isWanted) return end(handover)
-        runSignIn { session.signInWithToken(baseUrl, serverId, handover.token) }.join()
+        runSignIn(method) { session.signInWithToken(baseUrl, serverId, handover.token, method) }.join()
     }
 
     private fun texts() = listOf(address, username, password).map { it.text.toString() }
 
-    private fun runSignIn(signIn: suspend () -> SignInResult): Job {
+    private fun runSignIn(method: SignInMethod, signIn: suspend () -> SignInResult): Job {
         _ui.value = UiState(signingIn = true)
         submitted = texts()
         return viewModelScope.launch {
             val error = (signIn() as? SignInResult.Failed)?.error
+            signInLog.i { "$method: ${error ?: "accepted"}" }
             val edited = texts() != submitted
             if (error == null) savedState.remove<ArrayList<String>>(TYPED)
             if (error == null || (error == SignInError.WRONG_CREDENTIALS && !edited)) {

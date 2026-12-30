@@ -22,6 +22,8 @@ import com.skullpluggery.casaamp.core.audio.PlayingAudio
 import com.skullpluggery.casaamp.core.car.CarCatalog
 import com.skullpluggery.casaamp.core.car.CarLyrics
 import com.skullpluggery.casaamp.core.car.CarPlayback
+import com.skullpluggery.casaamp.core.diagnostics.Aliases
+import com.skullpluggery.casaamp.core.diagnostics.DiagnosticsWatch
 import com.skullpluggery.casaamp.core.diagnostics.LogRing
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.ItemQualities
@@ -30,6 +32,7 @@ import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.ListenedLog
 import com.skullpluggery.casaamp.core.library.PlayingLikes
+import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
 import com.skullpluggery.casaamp.core.network.LocalNetworkSockets
@@ -63,6 +66,8 @@ import com.skullpluggery.casaamp.core.tls.ServerTls
 import com.skullpluggery.casaamp.core.update.AppReleases
 import com.skullpluggery.casaamp.core.update.ReleaseSite
 import com.skullpluggery.casaamp.core.update.releases
+import com.skullpluggery.casaamp.diagnostics.CrashFile
+import com.skullpluggery.casaamp.diagnostics.ReportSource
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
 import com.skullpluggery.casaamp.network.isOnSameNetwork
 import com.skullpluggery.casaamp.network.localNetworkAccess
@@ -142,6 +147,16 @@ val speakerSettings = named("speaker")
 val serviceInForeground = named("serviceInForeground")
 
 private val presenceLog = playbackLog("Presence")
+private val lyricsLog = playbackLog("Lyrics")
+private val updateLog = playbackLog("Update")
+
+private val Lyrics?.kind: String
+    get() = when (this) {
+        null -> "could not be asked for"
+        is Lyrics.Synced -> "synced, ${lines.size} lines"
+        is Lyrics.Plain -> "plain text"
+        Lyrics.None -> "none"
+    }
 
 /* The name Music Assistant lists this device's sign-in under, typed here or on another device. */
 private val SESSION_DEVICE_NAME = "CasaAmp on ${Build.MODEL}"
@@ -183,11 +198,14 @@ val appModule = module {
     }
     single { LogRing(now = System::currentTimeMillis) }
     single<MaSocketFactory> { KtorSocketFactory(get()) }
-    single { MaClient(get(), get()) }
+    single { Aliases() }
+    single { DiagnosticsWatch(get(), get(), System::currentTimeMillis) }
+    single { CrashFile(androidContext().filesDir.resolve("last_crash.json")) }
+    single { MaClient(get(), get(), watcher = get<DiagnosticsWatch>()) }
     single<SessionStore> {
         SettingsSessionStore(SharedPreferencesSettings(androidContext().getSharedPreferences("session", Context.MODE_PRIVATE)))
     }
-    single { MaSession(get(), get(), deviceName = SESSION_DEVICE_NAME, scope = get()) }
+    single { MaSession(get(), get(), deviceName = SESSION_DEVICE_NAME, scope = get(), now = System::currentTimeMillis) }
     single { ServerClock(get(), get(), get()) { SystemClock.elapsedRealtime() / 1000.0 } }
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
@@ -359,7 +377,7 @@ val appModule = module {
             server = get<MaSession>().state.map { it.baseUrl },
             showLyrics = get<Preferences>().showLyrics,
             newConnections = get<MaSession>().state::newConnections,
-            fetch = get<LyricsRepository>()::lyrics,
+            fetch = { itemId, provider -> get<LyricsRepository>().lyrics(itemId, provider).also { lyricsLog.i { it.kind } } },
             accountId = get<MaSession>().run { accounts.map { accountId } },
             preferences = get<Preferences>().accounts,
         )
@@ -402,15 +420,10 @@ val appModule = module {
         )
     }
     viewModel {
-        DiagnosticsViewModel(
-            session = get<MaSession>().state,
-            roundTrips = get<ServerClock>().roundTrips,
-            useAsSpeaker = get<Preferences>().useAsSpeaker,
-            output = get<OutputDetector>().output,
-            accounts = get<MaSession>().accounts,
-            log = get<LogRing>().lines,
-            localNetwork = get<LocalNetworkPermission>().state,
+        val source = ReportSource(
+            androidContext(), get(), SignInCalls(get(), SESSION_DEVICE_NAME), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
         )
+        DiagnosticsViewModel(source::ask, source::take, source::reported)
     }
     single { VolumeKeys(get(), get()) }
     single { CarConnected(androidContext(), get()) }
@@ -436,7 +449,7 @@ val appModule = module {
             settings = SharedPreferencesSettings(androidContext().getSharedPreferences("releases", Context.MODE_PRIVATE)),
             enabled = { get<Preferences>().checkForReleases.value },
             online = androidContext()::isOnline,
-            fetch = { get<HttpClient>(releasesHttp).releases(it) },
+            fetch = { site -> get<HttpClient>(releasesHttp).releases(site).also { found -> updateLog.i { found?.let { "${it.size} releases listed" } ?: "no usable answer" } } },
             now = System::currentTimeMillis,
         )
     }

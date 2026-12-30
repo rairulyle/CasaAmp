@@ -421,7 +421,7 @@ private fun Profile(account: Account?, current: Boolean, onClick: () -> Unit, mo
         },
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = if (current) CasaFocus.overArt(CasaTheme.colors.overArtCurrent) else CasaFocus.overArt(CasaTheme.colors.barSurface),
-        border = CasaFocus.border(CircleShape, resting = if (current) CasaFocus.edge(CircleShape) else Border.None, aroundPicture = true),
+        border = CasaFocus.border(CircleShape, resting = if (current) CasaFocus.edge(CircleShape) else barEdge(CircleShape), aroundPicture = true),
         scale = CasaFocus.pictureScale(),
     ) {
         account?.let { Avatar(account = it, initialStyle = CasaType.rowTitle) }

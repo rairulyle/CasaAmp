@@ -285,7 +285,7 @@ internal fun SpeakerButton(face: SpeakerFace, playing: Boolean, onClick: () -> U
         },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = CasaFocus.overArt(CasaTheme.colors.barSurface),
-        border = CasaFocus.border(shape),
+        border = CasaFocus.border(shape, resting = barEdge(shape)),
         scale = CasaFocus.scale,
     ) {
         /* The bar has room for a short label only, without the speaker glyph: why no speaker can play is in the button's

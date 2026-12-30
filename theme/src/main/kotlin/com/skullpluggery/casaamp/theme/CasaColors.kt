@@ -97,6 +97,11 @@ internal val CasaColors.shade: Color get() = scrim.copy(alpha = 1f)
 val CasaColors.barSurface: Color
     get() = if (pureBlack) Color.Black else inHueOf(tint.toArgb(), BAR_TONE, BAR_MOST_CHROMA).copy(alpha = BAR_ALPHA)
 
+/* Around that where it is black on a black page, which it would else be lost in. Null where its color sets it apart. */
+val CasaColors.barOutline: Color?
+    get() = if (pureBlack) text.copy(alpha = BAR_OUTLINE_ALPHA) else null
+private const val BAR_OUTLINE_ALPHA = 0.26f
+
 /* Behind the current destination, on that. */
 val CasaColors.barMark: Color get() = text.copy(alpha = BAR_MARK_ALPHA)
 private const val BAR_MARK_ALPHA = 0.1f

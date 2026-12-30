@@ -40,18 +40,18 @@ Now playing, by the window's shape:
 
 | Window | Cover | Vinyl |
 |---|---|---|
-| wide, and at least 700 × 520 dp | the cover at the left from edge to edge, the text beside it on the blurred artwork | the turntable at the left, as high as the window or at most 44% of its width |
+| wide, and at least 700 × 520 dp | the cover at the left from edge to edge, the text beside it on the blurred artwork | the turntable at the left, as high as the window or at most 44% of its width, over whose left edge it runs off |
 | wide and lower | the same | the turntable at the left |
-| upright | the cover above the text, over the whole width | the turntable above the text; from 600 dp wide its record is whole and in the middle |
+| upright | the cover above the text, over the whole width | the turntable above the text, as wide as the window, running off over its top edge |
 | half open | the cover in one half, the text and controls in the other: beside each other as a book, above and below as a laptop | the same, with the turntable in its half |
 
-Off a TV the turntable has no plinth and no platter: the record, the arm and the slab under it stand straight on the backdrop, so there is no edge between them and the text. The arm and its slab are always whole and clear of the status bar. Only the record may run off, over the left edge, where the window is narrow or the text stands beside it (`bareDeckPlaceIn` in the `theme` module; the place it is given is `VinylPlace` in `ui/tv/nowplaying`).
+The turntable is the TV's own, with its plinth. It runs off the window on one side only; its plinth ends inside the window on the others, 12 dp from the edge. Under the status bar there is only the plinth and, above the text, the top of the platter: the arm with its base, rest and lever starts below the bar, and the label with its lettering is always whole and clear of a cutout (`placeIn` in the `theme` module; the place it is given is `VinylPlace` in `ui/tv/nowplaying`).
 
 The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it. Where the text and the controls still lack height, the title and the names keep one line each; lower still they scroll. No control is squeezed below 48 dp of room.
 
 The lyrics are never among these: a card of one line stands at the bottom, under the column with the text and at most 600 dp wide, and opens them over the whole window. There the cover and the controls stand beside the lines in a window wider than it is tall (on their own half in a book), and else above and below them.
 
-On the surface stand only the like, previous, play and next (with the 30 s skips for an audiobook or a podcast episode), one arrow for everything else, and between the times the speaker's name, which opens the speakers. In Cover, and for spoken items, the buttons stand large in a row under the bar; in Vinyl as a stack of pills above the title, or beside it from 500 dp wide, where the window holds them. The arrow opens a list over the player: speaker, queue, shuffle, repeat, sleep timer, add to playlist, lyrics, audio path and party, each only where it does something, with its current state. The artwork above gets all the height these leave, up to 60% of the window.
+On the surface stand only the like, previous, play and next (with the 30 s skips for an audiobook or a podcast episode), one arrow for everything else, and between the times the speaker's name, which opens the speakers. In Cover, and for spoken items, the buttons stand large in a row under the bar; in Vinyl as a stack of pills above the title, or beside it from 500 dp wide and where the stack would leave the turntable too small, always clear of the plinth. Where the window does not hold the stack, or a large font would leave the names a few letters beside it, they stand in the row. The arrow opens a list over the player: speaker, queue, shuffle, repeat, sleep timer, add to playlist, lyrics, audio path and party, each only where it does something, with its current state. The artwork above gets all the height these leave, up to 60% of the window.
 
 The system's bars and a camera cutout are kept clear everywhere, and the keyboard takes its room from the screen instead of covering the field. Turning, folding and resizing keep the page, an open panel and the list's place.
 

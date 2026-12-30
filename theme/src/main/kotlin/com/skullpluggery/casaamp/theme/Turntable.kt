@@ -122,7 +122,8 @@ fun TurntableFit.placeIn(area: Size, density: Density): TurntablePlace = with(de
 /* The least height in which a section of this width has the largest turntable. */
 fun TurntableFit.heightFor(width: Dp): Dp = top + bottom + (width - end) / PLINTH_RIGHT
 
-/* While the area's height changes, `drawnHeight` is the height it is drawn for on the way, in pixels. */
+/* While the area's height changes, `drawnHeight` is the height it is drawn for on the way, in pixels. With a `drag` the arm
+   can be taken and laid on another place in the track. */
 @Composable
 fun Turntable(
     artUrl: String?,
@@ -133,6 +134,7 @@ fun Turntable(
     fit: TurntableFit,
     modifier: Modifier = Modifier,
     drawnHeight: (() -> Float)? = null,
+    drag: ArmDrag? = null,
 ) = BoxWithConstraints(modifier) {
     val density = LocalDensity.current
     val area = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
@@ -155,7 +157,7 @@ fun Turntable(
         Box(modifier = Modifier.fillMaxSize().baked(key = look, region = region) { drawTurntable(look, surface, fit.textBelow) })
         VinylRecord(artUrl = artUrl, names = names, spinning = LocalEffects.current.turnsRecord(playing), modifier = Modifier.atCircle(spindle, RECORD_RADIUS))
         Box(modifier = Modifier.atCircle(spindle, SPINDLE_RADIUS).drawBehind { drawSpindle() })
-        Tonearm(arm = arm, progress = progress, look = look)
+        Tonearm(arm = arm, progress = progress, look = look, drag = drag)
     }
 }
 

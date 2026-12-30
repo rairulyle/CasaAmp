@@ -129,7 +129,7 @@ fun ProgressBar(
             }
             .focusable()
             .onSizeChanged { width = it.width }
-            .then(if (seekable) Modifier.scrubs(scrub, { current.value / duration }) { seek((it * duration).toInt().coerceAtMost(duration - 1)) } else Modifier)
+            .then(if (seekable) Modifier.scrubs(scrub, { current.value / duration }) { seek(secondsAt(it, duration)) } else Modifier)
             .drawBehind {
                 val played = filled.toFloat()
                 val track = (if (raised) trackHeightFocused else trackHeight).toPx()
@@ -166,7 +166,7 @@ private fun Modifier.scrubs(scrub: Scrub, playing: () -> Double, onSeek: (Double
         coroutineScope {
             launch { detectTapGestures { at -> onSeek(scrub.goTo((at.x / size.width).toDouble())) } }
             detectHorizontalDragGestures(
-                onDragStart = { scrub.take(playing()) },
+                onDragStart = { scrub.hold(playing()) },
                 onDragEnd = { scrub.letGo()?.let(onSeek) },
                 onDragCancel = scrub::drop,
                 onHorizontalDrag = { event, by ->

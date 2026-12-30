@@ -8,7 +8,7 @@
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt (the turntable's record size, which sets
  * the arm's size against the record), licensed under the GNU General Public License, version 3. Changed for
  * CasaAmp: laid out on a plinth, with a rest beside the platter and a cartridge
- * under the headshell; no touch, drag or time arc; the arm follows the track only in visible steps; the arm and its
+ * under the headshell; held and dragged in ArmDrag.kt; the arm follows the track only in visible steps; the arm and its
  * shadow are baked into images that only turn.
  */
 package com.skullpluggery.casaamp.theme
@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,10 +40,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.skullpluggery.casaamp.core.playback.ArmPlace
+import com.skullpluggery.casaamp.core.playback.ArmTravel
 import kotlinx.coroutines.delay
 import kotlin.math.abs
-import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -61,6 +61,8 @@ internal const val ARM_UNIT = RECORD_RADIUS / 0.703f
 private const val ARM_LENGTH = 0.876f
 private const val HEAD_BEND = 27f
 private const val STYLUS_ALONG = 0.145f
+private const val HEAD_LENGTH = 0.168f
+private const val TUBE_FROM = 0.12f
 
 /* Where the stylus runs, as fractions of the record's radius: the lead-in at the start of a track, the last groove, short of the label, at its end. */
 internal const val OUTER_GROOVE = 0.92f
@@ -69,8 +71,11 @@ internal const val INNER_GROOVE = RUN_OUT + 0.035f
 /* The arm follows the track in steps this big: each moves the stylus a few pixels, so it reads as movement. */
 internal const val ARM_STEP_DEGREES = 0.25f
 private const val REACH_STEPS = 20
-private const val ARM_CHECK_MILLIS = 1_000L
+private const val ARM_CHECK_MILLIS = 250L
 private const val ARM_SWING_MILLIS = 900
+/* An arm that is held stands a little higher. */
+private const val LIFTED_SHADOW = 1f
+private const val LIFTED_SCALE = 0.012f
 private const val ARM_SHADOW_ALPHA = 0.42f
 internal val armShadowOffset = Offset(0.01f, 0.018f)
 
@@ -85,19 +90,31 @@ internal const val CUE_LEVER_RADIUS = 0.013f
 
 private fun rad(degrees: Float) = Math.toRadians(degrees.toDouble()).toFloat()
 private fun deg(radians: Float) = Math.toDegrees(radians.toDouble()).toFloat()
-private fun unit(degrees: Float) = Offset(cos(rad(degrees)), sin(rad(degrees)))
+internal fun unit(degrees: Float) = Offset(cos(rad(degrees)), sin(rad(degrees)))
 
 private val stylusReach = hypot(ARM_LENGTH + STYLUS_ALONG * cos(rad(HEAD_BEND)), STYLUS_ALONG * sin(rad(HEAD_BEND))) * ARM_UNIT
-private val stylusDegrees = deg(atan2(STYLUS_ALONG * sin(rad(HEAD_BEND)), ARM_LENGTH + STYLUS_ALONG * cos(rad(HEAD_BEND))))
+internal val stylusDegrees = deg(atan2(STYLUS_ALONG * sin(rad(HEAD_BEND)), ARM_LENGTH + STYLUS_ALONG * cos(rad(HEAD_BEND))))
+
+private val toSpindle = spindle - armPivot
+private val spindleDegrees = deg(atan2(toSpindle.y, toSpindle.x))
+private val travel = ArmTravel(stylusReach, toSpindle.getDistance(), first = OUTER_GROOVE * RECORD_RADIUS, last = INNER_GROOVE * RECORD_RADIUS)
 
 /* The tube's angle (0 = right, 90 = down) that puts the stylus on the groove for `progress` through the track. */
-internal fun armDegreesFor(progress: Float): Float {
-    val p = progress.coerceIn(0f, 1f)
-    val radius = (OUTER_GROOVE + (INNER_GROOVE - OUTER_GROOVE) * p) * RECORD_RADIUS
-    val toCentre = spindle - armPivot
-    val distance = toCentre.getDistance()
-    val turn = acos(((stylusReach * stylusReach + distance * distance - radius * radius) / (2 * stylusReach * distance)).coerceIn(-1f, 1f))
-    return deg(atan2(toCentre.y, toCentre.x)) - deg(turn) - stylusDegrees
+internal fun armDegreesFor(progress: Float): Float = spindleDegrees - travel.turnAt(progress) - stylusDegrees
+
+internal fun armProgressAt(degrees: Float): Float = travel.progressAt(spindleDegrees - stylusDegrees - degrees)
+
+/* Where a finger is, seen from the pivot. */
+internal fun fingerDegrees(at: Offset): Float = (at - armPivot).let { deg(atan2(it.y, it.x)) }
+
+/* Whether `at` is on the tube or the head, give or take `room`. Not on the block over the pivot, which is the player's. */
+internal fun onArm(at: Offset, degrees: Float, room: Float): Boolean {
+    val along = unit(degrees)
+    val head = armPivot + along * (ARM_LENGTH * ARM_UNIT) + unit(degrees + HEAD_BEND) * (HEAD_LENGTH / 2 * ARM_UNIT)
+    val from = at - armPivot
+    val down = from.x * along.x + from.y * along.y
+    return (at - head).getDistance() < HEAD_LENGTH / 2 * ARM_UNIT + room / 2 ||
+        down in TUBE_FROM * ARM_UNIT..ARM_LENGTH * ARM_UNIT && abs(from.y * along.x - from.x * along.y) < room
 }
 
 internal fun stylusAt(degrees: Float): Offset =
@@ -145,24 +162,35 @@ private fun restingArmArea(size: Size): Rect {
    visible steps. Its shadow and the arm are drawn once at rest and only turned about the pivot, so following the
    track never redraws them. The shadow is only the arm's shape, the same in every look. */
 @Composable
-internal fun Tonearm(arm: ArmPlace, progress: () -> Float, look: TurntableLook) {
-    val angle = rememberArmAngle(rememberOnRecord(arm), progress)
+internal fun Tonearm(arm: ArmPlace, progress: () -> Float, look: TurntableLook, drag: ArmDrag?) {
+    val hold = remember { ArmHold() }
+    val angle = rememberArmAngle(rememberOnRecord(arm), progress, hold)
+    val haptics = LocalHapticFeedback.current
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
                 turnAboutPivot(angle.value)
-                translationX = armShadowOffset.x * size.height
-                translationY = armShadowOffset.y * size.height
+                val off = size.height * (1f + LIFTED_SHADOW * hold.lift.value)
+                translationX = armShadowOffset.x * off
+                translationY = armShadowOffset.y * off
             }
             .baked(key = Unit, alpha = ARM_SHADOW_ALPHA, region = ::restingArmArea) { drawTonearm(look, silhouette = true) },
     )
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { turnAboutPivot(angle.value) }
+            .graphicsLayer {
+                turnAboutPivot(angle.value)
+                scaleX = 1f + LIFTED_SCALE * hold.lift.value
+                scaleY = scaleX
+            }
             .baked(key = look, region = ::restingArmArea) { drawTonearm(look, silhouette = false) },
     )
+    if (drag != null) {
+        ArmTimes(drag, hold)
+        Box(modifier = Modifier.fillMaxSize().dragsArm(drag, hold, { angle.value }, haptics) { angle.snapTo(it) })
+    }
 }
 
 private fun GraphicsLayerScope.turnAboutPivot(degrees: Float) {
@@ -180,11 +208,13 @@ private fun rememberOnRecord(arm: ArmPlace): Boolean {
 }
 
 @Composable
-private fun rememberArmAngle(onRecord: Boolean, progress: () -> Float): State<Float> {
+private fun rememberArmAngle(onRecord: Boolean, progress: () -> Float, hold: ArmHold): Animatable<Float, AnimationVector1D> {
     val motion = LocalEffects.current.motion
     val read by rememberUpdatedState(progress)
     val angle = remember { Animatable(if (onRecord) armDegreesFor(progress()) else ARM_REST_DEGREES) }
-    LaunchedEffect(onRecord, motion) {
+    val held = hold.held
+    LaunchedEffect(onRecord, motion, held) {
+        if (held) return@LaunchedEffect
         if (!onRecord) {
             angle.moveTo(ARM_REST_DEGREES, motion)
             return@LaunchedEffect
@@ -200,7 +230,7 @@ private fun rememberArmAngle(onRecord: Boolean, progress: () -> Float): State<Fl
             }
         }
     }
-    return angle.asState()
+    return angle
 }
 
 private suspend fun Animatable<Float, AnimationVector1D>.moveTo(target: Float, motion: Boolean) {

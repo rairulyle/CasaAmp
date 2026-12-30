@@ -26,6 +26,7 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.ui.common.drawable
 import kotlinx.coroutines.launch
 
 /* The car takes no row without a title. */
@@ -48,7 +49,7 @@ internal suspend fun CarApp.listOf(node: CarNode.Folder): CarList = try {
 internal fun CarApp.icon(@DrawableRes id: Int): CarIcon = CarIcon.Builder(IconCompat.createWithResource(carContext, id)).build()
 
 private fun CarApp.coverOf(item: CarItem): CarIcon {
-    val url = artworkUrl(session.state.value.baseUrl, item.image, ArtSize.S512) ?: return icon(iconOf(item.node) ?: R.drawable.ic_car_albums)
+    val url = artworkUrl(session.state.value.baseUrl, item.image, ArtSize.S512) ?: return icon(iconOf(item.node) ?: item.placeholder.drawable)
     return CarIcon.Builder(IconCompat.createWithContentUri(CarArtProvider.uriOf(carContext, url, rounded = true))).build()
 }
 

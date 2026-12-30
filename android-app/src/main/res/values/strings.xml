@@ -317,6 +317,10 @@
         <item quantity="other">Playing with %d other speakers</item>
     </plurals>
     <string name="speaker_muted">Muted</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_stop_group">Stop group</string>
+    <string name="playback_stopped">Stopped %1$s</string>
+    <string name="playback_stopped_group">Stopped %1$s and its group</string>
     <string name="speaker_move_here">Move music here</string>
     <string name="speaker_normalization_help">Evens out the loudness</string>
     <string name="speaker_crossfade_help">From the next track</string>

@@ -126,6 +126,7 @@ class NowPlayingActions(
     val toggleShuffle: () -> Unit,
     val cycleRepeat: () -> Unit,
     val setSpeed: (Double) -> Unit,
+    val stop: () -> Unit,
     val setSleepTimer: (SleepTimer) -> Unit,
     val openPage: (MediaItem) -> Unit,
     val toggleLike: (PlayingLike) -> Unit,
@@ -235,7 +236,7 @@ fun NowPlayingScreen(
                 partyOffered = partyOffered,
                 lookOffered = onHold != null && !showsPointerControls(),
             ),
-            state = MoreState(speakerName, track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) }, track?.speed ?: NORMAL_SPEED, actions.setSpeed, lyrics, sleepTimer, canStopAtEnd, actions.setSleepTimer, track?.playingItem, actions.playlists),
+            state = MoreState(speakerName, state?.stops, track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) }, track?.speed ?: NORMAL_SPEED, actions.setSpeed, lyrics, sleepTimer, canStopAtEnd, actions.setSleepTimer, track?.playingItem, actions.playlists),
         ) { action ->
             when (action) {
                 MoreAction.SPEAKER -> onOpenSpeakers(back)
@@ -248,6 +249,7 @@ fun NowPlayingScreen(
                 } else {
                     lyrics.toggle()
                 }
+                MoreAction.STOP -> actions.stop()
                 MoreAction.AUDIO_PATH -> onOpenAudioPath(back)
                 MoreAction.PARTY -> onOpenParty(back)
                 MoreAction.LOOK -> {
@@ -673,7 +675,7 @@ private fun NothingPlaying(title: String, look: NowPlayingLook, onBrowse: () -> 
     }
 }
 
-private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, previewPlaylists, {}, { _, _ -> }, {})
+private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, previewPlaylists, {}, { _, _ -> }, {})
 
 private val previewTrack = previewNowPlaying.copy(
     shuffle = true,

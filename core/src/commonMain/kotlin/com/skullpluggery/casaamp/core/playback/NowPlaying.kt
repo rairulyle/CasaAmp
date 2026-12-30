@@ -114,7 +114,11 @@ internal class PlaybackSource(val player: Player, val leader: Player, queue: Pla
         val itemId = transportQueue?.currentItem?.queueItemId
         itemId != null && media.queueItemId != null && media.queueItemId != itemId
     }
-    val duration: Int? = transportQueue?.currentItem?.duration ?: media?.duration
+
+    /* A station has none: what its media tells is that of the song it plays now, while the position is of the whole stream. */
+    val duration: Int? = transportQueue?.currentItem.let { item ->
+        if (item?.mediaItem?.mediaType == MediaType.RADIO) null else item?.duration ?: media?.duration
+    }
     val title: String = transportQueue?.currentItem?.title ?: media?.title.orEmpty()
     val state: PlaybackState = transportQueue?.state ?: leader.playbackState
     val isPlaying: Boolean = player.available && state == PlaybackState.PLAYING

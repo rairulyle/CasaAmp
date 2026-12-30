@@ -49,7 +49,7 @@ internal fun paragraphsOf(text: String): List<String> =
     text.split(Regex("\n\\s*\n")).map { it.trimEnd() }.filter { it.isNotBlank() }
 
 @Composable
-fun LicencesRoute(onOpenGpl: () -> Unit) {
+fun LicencesRoute(onOpenGpl: () -> Unit, onOpenApache: () -> Unit) {
     val notice = rememberParagraphs(R.raw.notice)
     val libraries = rememberParagraphs(R.raw.libraries)
     val heading = stringResource(R.string.licences_libraries)
@@ -64,6 +64,13 @@ fun LicencesRoute(onOpenGpl: () -> Unit) {
                     onClick = onOpenGpl,
                     end = { OpensScreen() },
                 )
+                SettingDivider()
+                SettingRow(
+                    icon = Setting.Licences.icon,
+                    label = stringResource(R.string.licences_apache_title),
+                    onClick = onOpenApache,
+                    end = { OpensScreen() },
+                )
             }
         },
     )
@@ -72,6 +79,11 @@ fun LicencesRoute(onOpenGpl: () -> Unit) {
 @Composable
 fun GplRoute() {
     TextPage(title = stringResource(R.string.licences_gpl_title), paragraphs = rememberParagraphs(R.raw.gpl))
+}
+
+@Composable
+fun ApacheLicenceRoute() {
+    TextPage(title = stringResource(R.string.licences_apache_title), paragraphs = rememberParagraphs(R.raw.apache))
 }
 
 @Composable

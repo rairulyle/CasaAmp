@@ -434,6 +434,7 @@
     <string name="licences_title">Licenses</string>
     <string name="licences_libraries">Libraries CasaAmp includes, with their licenses</string>
     <string name="licences_gpl_title">GNU General Public License, version 3</string>
+    <string name="licences_apache_title">Apache License 2.0</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
     <string name="colours_dynamic">Dynamic</string>

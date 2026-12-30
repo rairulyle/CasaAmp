@@ -220,6 +220,7 @@ import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
 import com.skullpluggery.casaamp.ui.tv.search.SearchScreen
 import com.skullpluggery.casaamp.ui.tv.search.searchKeyUse
 import com.skullpluggery.casaamp.ui.tv.settings.DiagnosticsRoute
+import com.skullpluggery.casaamp.ui.tv.settings.ApacheLicenceRoute
 import com.skullpluggery.casaamp.ui.tv.settings.GplRoute
 import com.skullpluggery.casaamp.ui.tv.settings.LicencesRoute
 import com.skullpluggery.casaamp.ui.tv.settings.ReleaseChecks
@@ -778,8 +779,11 @@ private fun SignedInNavigation(
             entry<Destination.Stats> { framed(Destination.Stats) { StatsRoute(playback, navigate) } }
             entry<Destination.Item> { framed(it) { CompositionLocalProvider(LocalCoverPage provides it.uri) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate, openAbout, onGone = { if (backStack.lastOrNull() == it) backStack.removeLastOrNull() }) } } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted, newRelease, onNewRelease, openInstalledPage) } }
-            entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
+            entry<Destination.Licences> { framed(Destination.Licences) {
+                LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }, onOpenApache = { navigate(Destination.ApacheLicence) })
+            } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
+            entry<Destination.ApacheLicence> { framed(Destination.ApacheLicence) { ApacheLicenceRoute() } }
             entry<Destination.Diagnostics> { framed(Destination.Diagnostics) { DiagnosticsRoute(koinViewModel(), onReport = { navigate(Destination.ReportProblem) }) } }
             entry<Destination.ReportProblem> { framed(Destination.ReportProblem) { ReportProblemRoute(koinViewModel(), openProblemPage) } }
             entry<Destination.Accounts> {

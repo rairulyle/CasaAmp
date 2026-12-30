@@ -87,7 +87,7 @@ Its colors are `oledBlackColors` in the theme module; screens draw with the same
 
 - `background`, `surface` and the whole backdrop are exactly `#000000`, so the hero and the cover fade to black. Panels and menus are told from what is behind them by their `outline` edge.
 - `focus` and `text` are exactly white; the other text roles, `outline` and `track` are Material's neutral grays.
-- `fill` is `#1A1A1A`, and the focused fill and the top bar's current destination step up from it in gray instead of in the accent's hue. The bars are black.
+- `fill` is `#1A1A1A`, and the focused fill steps up from it in gray instead of in the accent's hue. The bars are black.
 - `accent` alone comes from the artwork: what is playing, what is on or chosen, and the bars of the plays chart. The quality badges keep their own colors.
 - The turntable is an object, not a background: its plinth is mixed from `surface` as in Dynamic, so it is black to `#1C1C1C`.
 

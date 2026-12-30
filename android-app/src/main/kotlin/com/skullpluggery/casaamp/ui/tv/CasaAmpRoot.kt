@@ -146,6 +146,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.PlayerSheetHost
 import com.skullpluggery.casaamp.ui.tv.frame.ReconnectPill
 import com.skullpluggery.casaamp.ui.tv.frame.TopBar
 import com.skullpluggery.casaamp.ui.tv.frame.TopCorner
+import com.skullpluggery.casaamp.ui.tv.frame.VolumeIndicator
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
 import com.skullpluggery.casaamp.ui.tv.frame.rememberPlayerSheet
 import com.skullpluggery.casaamp.ui.tv.frame.underPlayer
@@ -330,6 +331,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         panel = opened
     }
     val closePanel = { panel = null }
+    var panelShowsLevel by remember { mutableStateOf(false) }
     var tagSubject by remember { mutableStateOf<TagSubject?>(null) }
     val openTag = { subject: TagSubject ->
         tagSubject = subject
@@ -532,7 +534,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 onNavigate = openFromNowPlaying,
                 onClose = closePanel,
             )
-            SpeakersPanelRoute(visible = panel == Panel.Speakers || panel == Panel.Party, atParty = panel == Panel.Party, playback = playback, message = message, openTag = openTag, onClose = closePanel)
+            SpeakersPanelRoute(visible = panel == Panel.Speakers || panel == Panel.Party, atParty = panel == Panel.Party, playback = playback, message = message, openTag = openTag, onClose = closePanel, onLevelShown = { panelShowsLevel = it })
             TagPanelRoute(visible = panel == Panel.Tag, subject = tagSubject, playback = playback, message = message, onClose = closePanel)
             AudioPathPanelRoute(
                 visible = panel == Panel.AudioPath,
@@ -546,6 +548,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 },
                 onClose = closePanel,
             )
+            VolumeIndicator(hidden = panel != null && panelShowsLevel, modifier = Modifier.align(Alignment.TopCenter))
         }
     }
 }
@@ -1164,7 +1167,7 @@ private fun QueuePanelRoute(
 }
 
 @Composable
-private fun SpeakersPanelRoute(visible: Boolean, atParty: Boolean, playback: PlaybackViewModel, message: PlaybackMessage?, openTag: ((TagSubject) -> Unit)?, onClose: () -> Unit) {
+private fun SpeakersPanelRoute(visible: Boolean, atParty: Boolean, playback: PlaybackViewModel, message: PlaybackMessage?, openTag: ((TagSubject) -> Unit)?, onClose: () -> Unit, onLevelShown: (Boolean) -> Unit) {
     val speakers by playback.speakers.collectAsStateWithLifecycle()
     val loaded by playback.speakersLoaded.collectAsStateWithLifecycle()
     val group by playback.speakerGroup.collectAsStateWithLifecycle()
@@ -1208,6 +1211,7 @@ private fun SpeakersPanelRoute(visible: Boolean, atParty: Boolean, playback: Pla
         message = message,
         actions = actions,
         onClose = onClose,
+        onLevelShown = onLevelShown,
     )
 }
 

@@ -25,6 +25,7 @@ import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.party.PartyRepository
 import com.skullpluggery.casaamp.core.playback.Glances
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.VolumeKeys
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.players.SpeakerSettings
 import com.skullpluggery.casaamp.core.prefs.Preferences
@@ -350,6 +351,7 @@ val appModule = module {
             log = get<LogRing>().lines,
         )
     }
+    single { VolumeKeys(get(), get()) }
     /* The session is looked up only when a connection is made: it needs the clients that need this. */
     single { ServerTls(AndroidClientKeys(androidContext())) { endpoint -> get<MaSession>().certificateFor(endpoint) } }
 }

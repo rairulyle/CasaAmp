@@ -69,7 +69,7 @@ Builds are on the [Releases](../../releases) page. Today that is one APK for And
 
 | Device | How |
 | --- | --- |
-| Android TV, Google TV | `adb install -r casaamp-<version>.apk`, or a downloader app on the TV |
+| Android TV, Google TV | `adb install -r CasaAmp-<version>.apk`, or a downloader app on the TV |
 | Phone, tablet | Open the Releases page in the browser, download the APK and open it |
 | Any of them, with updates | Add `https://github.com/rairulyle/CasaAmp` to [Obtainium](https://github.com/ImranR98/Obtainium) and turn on "Include prereleases" while CasaAmp is in beta |
 

@@ -83,6 +83,7 @@ import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AudioPathViewModel
 import com.skullpluggery.casaamp.ui.common.BrowseViewModel
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
+import com.skullpluggery.casaamp.ui.common.CoverFlights
 import com.skullpluggery.casaamp.ui.common.HeroViewModel
 import com.skullpluggery.casaamp.ui.common.HomeShelf
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
@@ -92,6 +93,7 @@ import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalCardActions
+import com.skullpluggery.casaamp.ui.common.LocalCoverPage
 import com.skullpluggery.casaamp.ui.common.LocalEmptyItems
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
 import com.skullpluggery.casaamp.ui.common.LocalInputUsed
@@ -568,11 +570,11 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 )
             }
             Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
-                PagesBack { back ->
+                PagesBack { back -> CoverFlights(flies = { back?.carried == null }) {
                     SignedInNavigation(back, backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, openAbout = openAbout, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null }, newRelease = newRelease, onNewRelease = {
                         if (panel == null && backStack.lastOrNull() == Destination.Settings) openNewRelease()
                     }, openInstalledPage = openInstalledPage?.let { open -> { open(emptyList()) } })
-                }
+                } }
                 if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
             }
             PlayerSheetHost(sheet, panelOpen = { panel != null }, look = preferences.nowPlayingLook.collectAsStateWithLifecycle().value, player)
@@ -752,7 +754,7 @@ private fun SignedInNavigation(
                 }
             }
             entry<Destination.Stats> { framed(Destination.Stats) { StatsRoute(playback, navigate) } }
-            entry<Destination.Item> { framed(it) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate, openAbout, onGone = { if (backStack.lastOrNull() == it) backStack.removeLastOrNull() }) } }
+            entry<Destination.Item> { framed(it) { CompositionLocalProvider(LocalCoverPage provides it.uri) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate, openAbout, onGone = { if (backStack.lastOrNull() == it) backStack.removeLastOrNull() }) } } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted, newRelease, onNewRelease, openInstalledPage) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }

@@ -119,6 +119,7 @@ import com.skullpluggery.casaamp.ui.common.itemKindOf
 import com.skullpluggery.casaamp.ui.common.markOf
 import com.skullpluggery.casaamp.ui.common.mixAction
 import com.skullpluggery.casaamp.ui.common.playActions
+import com.skullpluggery.casaamp.ui.common.pageCover
 import com.skullpluggery.casaamp.ui.common.playlistArtOf
 import com.skullpluggery.casaamp.ui.common.playlistMetaLine
 import com.skullpluggery.casaamp.ui.common.previewItem
@@ -335,6 +336,7 @@ fun ItemScreen(
                     starting = starting,
                     metaLine = metaLineOf(header, tracks, releases),
                     artUrl = remember(baseUrl, art) { artworkUrl(baseUrl, art, ArtSize.S512) },
+                    cardArtUrl = remember(baseUrl, art) { artworkUrl(baseUrl, art, ArtSize.S256) },
                     actions = headerActions,
                     playFocus = playFocus,
                     artistModifier = remembered(ARTIST_KEY),
@@ -548,6 +550,7 @@ private fun Header(
     starting: Boolean,
     metaLine: String,
     artUrl: String?,
+    cardArtUrl: String?,
     actions: ItemActions,
     playFocus: FocusRequester,
     artistModifier: Modifier,
@@ -582,8 +585,9 @@ private fun Header(
         if (header.mediaType != MediaType.GENRE || artUrl != null) {
             Artwork(
                 url = artUrl,
-                modifier = Modifier.size(artSize),
+                modifier = Modifier.size(artSize).pageCover(),
                 shape = if (header.mediaType == MediaType.ARTIST) CircleShape else CasaTheme.shapes.art,
+                smaller = cardArtUrl,
             )
         }
         Column(modifier = detailsModifier) {

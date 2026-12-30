@@ -91,6 +91,13 @@ internal fun SessionPlayerState.asAsked(asked: Boolean, starting: CarNode.Play?,
     return copy(track = sung.copy(title = listOf(sung.title, sung.artist).filter { it.isNotEmpty() }.joinToString(DETAIL_SEPARATOR), artist = line.orEmpty()))
 }
 
+/* Everyone who holds the session reads this: the server's own address must not be in it. */
+internal fun metadataOf(track: SessionTrack, pictureOf: (String) -> Uri): MediaMetadata = MediaMetadata.Builder()
+    .setTitle(track.title)
+    .setArtist(track.artist)
+    .setArtworkUri(track.artworkUrl?.let(pictureOf))
+    .build()
+
 private const val PREVIOUS_UID = "previous"
 private const val NEXT_UID = "next"
 
@@ -110,7 +117,6 @@ class MaSessionPlayer(
     /* False where the play is left to this player: nothing was chosen, and there is no car to look after the speakers for. */
     private val startAsked: (MediaItem?) -> Boolean,
     private val pauseAsked: () -> Boolean,
-    /* Everyone who holds the session reads the address of the picture: the server's own must not be in it. */
     private val pictureOf: (String) -> Uri,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     private var shown: SessionPlayerState? = null
@@ -200,18 +206,11 @@ class MaSessionPlayer(
         return done ?: Futures.immediateVoidFuture()
     }
 
-    private fun itemOf(track: SessionTrack, seekable: Boolean): MediaItemData {
-        val metadata = MediaMetadata.Builder()
-            .setTitle(track.title)
-            .setArtist(track.artist)
-            .setArtworkUri(track.artworkUrl?.let(pictureOf))
-            .build()
-        return MediaItemData.Builder(track.id)
-            .setMediaMetadata(metadata)
-            .setDurationUs(track.durationMs?.let { it * MS_PER_SECOND } ?: C.TIME_UNSET)
-            .setIsSeekable(seekable)
-            .build()
-    }
+    private fun itemOf(track: SessionTrack, seekable: Boolean): MediaItemData = MediaItemData.Builder(track.id)
+        .setMediaMetadata(metadataOf(track, pictureOf))
+        .setDurationUs(track.durationMs?.let { it * MS_PER_SECOND } ?: C.TIME_UNSET)
+        .setIsSeekable(seekable)
+        .build()
 
     private fun placeholder(uid: String) = MediaItemData.Builder(uid).setIsPlaceholder(true).build()
 }

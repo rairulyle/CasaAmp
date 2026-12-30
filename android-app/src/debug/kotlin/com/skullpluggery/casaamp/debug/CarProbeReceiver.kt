@@ -81,7 +81,7 @@ class CarProbeReceiver : BroadcastReceiver() {
         log.i {
             "player state=${state?.state} position=${state?.position} title=${metadata?.description?.title} subtitle=${metadata?.description?.subtitle} " +
                 "duration=${metadata?.getLong("android.media.metadata.DURATION")} cover=${metadata?.description?.iconBitmap?.width} " +
-                "custom=${state?.customActions?.map { it.name }} error=${state?.errorMessage} resolution=${state?.extras?.getString("android.media.extras.ERROR_RESOLUTION_ACTION_LABEL")}"
+                "picture=${metadata?.getString("android.media.metadata.ALBUM_ART_URI")?.substringBefore("://")} custom=${state?.customActions?.map { it.name }} error=${state?.errorMessage} resolution=${state?.extras?.getString("android.media.extras.ERROR_RESOLUTION_ACTION_LABEL")}"
         }
     }
 

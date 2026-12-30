@@ -41,6 +41,11 @@ private val roomyFrom = 840.dp
 private val shortBelow = 480.dp
 private val shelfCard = 126.dp
 private val gridGap = CasaSpace.medium
+private val itemArtSmall = 160.dp
+private val itemArtLarge = 256.dp
+
+/* Play, Shuffle, the like and the menu beside each other. */
+private val itemButtonsWidth = 320.dp
 private val touchedPanelMinWidth = 400.dp
 private val settingsPanesFrom = 680.dp
 private val connectBesideFrom = 900.dp
@@ -183,11 +188,12 @@ data class WindowLayout(
 
     val connectBeside = width >= connectBesideFrom
 
-    /* A short phone's page has its play button in view without scrolling. */
+    /* A short phone's page has its play button in view without scrolling, and clear of the fade over the bars under a high
+       status bar. Beside the artwork the buttons have the room for one row. */
     val itemArtSize = when {
-        compact && height < playInViewBelow -> 112.dp
-        compact || short -> 160.dp
-        else -> 256.dp
+        compact && height < playInViewBelow -> 100.dp
+        compact || short -> itemArtSmall
+        else -> (width - edges.start - edges.end - CasaSpace.control * 2 - CasaSpace.large - itemButtonsWidth).coerceIn(itemArtSmall, itemArtLarge)
     }
 
     /* What a shelf is sorted by stands under the shelf's title where one row does not hold both and a chip for the source. */

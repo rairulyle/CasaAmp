@@ -75,6 +75,8 @@ import com.skullpluggery.casaamp.core.playback.PlayingStream
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
+import com.skullpluggery.casaamp.core.playback.StopReach
+import com.skullpluggery.casaamp.core.playback.Stopped
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
 import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.players.ChannelSetting
@@ -285,6 +287,57 @@ class DevServerTest {
         assertTrue(rows.getValue(DevWorld.LIVING_ROOM).isPlaying)
         assertFalse(rows.getValue(DevWorld.KITCHEN).canPlayPause)
         assertEquals(DevWorld.LIVING_ROOM, speaker.selected.value?.playerId)
+    }
+
+    @Test
+    fun aStoppedSpeakerGoesOnWhereItWas() = devTest { stopsAndGoesOn() }
+
+    @Test
+    fun from211AStoppedSpeakerGoesOnWhereItWas() = devTest { stopsAndGoesOn(newer.value) }
+
+    private suspend fun stopsAndGoesOn(on: DevServer = server) {
+        signIn(on)
+        speaker.selected.awaitFirst { it?.playerId == DevWorld.LIVING_ROOM }
+        suspend fun awaitLiving(state: PlaybackState) = queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.state == state }.getValue(DevWorld.LIVING_ROOM)
+        speaker.speakerRows.awaitFirst { rows -> rows.any { it.player.playerId == DevWorld.LIVING_ROOM && it.stops == StopReach.SPEAKER } }
+        val before = awaitLiving(PlaybackState.PLAYING)
+        assertEquals("Living Room", speaker.stopSpeaker(DevWorld.LIVING_ROOM)?.name)
+        val stopped = awaitLiving(PlaybackState.IDLE)
+        assertEquals(before.itemCount, stopped.itemCount)
+        assertEquals(before.currentItem?.queueItemId, stopped.currentItem?.queueItemId)
+        val now = speaker.nowPlaying.awaitFirst { it?.isPlaying == false }!!
+        assertFalse(now.isStarting)
+        assertNull(now.stops)
+        assertNull(speaker.stopSpeaker(DevWorld.LIVING_ROOM))
+        speaker.playPause()
+        val resumed = awaitLiving(PlaybackState.PLAYING)
+        assertEquals(stopped.currentItem?.queueItemId, resumed.currentItem?.queueItemId)
+        assertEquals(stopped.elapsedTime, resumed.elapsedTime)
+    }
+
+    @Test
+    fun aMembersStopEndsItsWholeGroup() = devTest {
+        signIn()
+        players.setMembers(DevWorld.LIVING_ROOM, add = listOf(DevWorld.KITCHEN))
+        val rows = speaker.speakerRows.awaitFirst { rows -> rows.count { it.stops == StopReach.GROUP } == 2 }
+        assertEquals(setOf(DevWorld.LIVING_ROOM, DevWorld.KITCHEN), rows.filter { it.stops == StopReach.GROUP }.map { it.player.playerId }.toSet())
+        assertEquals(Stopped("Living Room", StopReach.GROUP), speaker.stopSpeaker(DevWorld.KITCHEN))
+        val after = players.players.awaitFirst { all -> all.filter { it.playerId in listOf(DevWorld.LIVING_ROOM, DevWorld.KITCHEN) }.all { it.playbackState == PlaybackState.IDLE } }
+        assertEquals(DevWorld.LIVING_ROOM, after.single { it.playerId == DevWorld.KITCHEN }.syncedTo)
+    }
+
+    @Test
+    fun aStopIsToldBySpeakersFirstAndFrom211EndsTheSleepTimer() = listOf(true, false).forEach { is210 ->
+        val told = mutableListOf<String>()
+        val world = DevWorld(is210 = is210) { event -> told += event.getValue("event").jsonPrimitive.content }
+        world.sleepTimerSet(DevWorld.LIVING_ROOM, seconds = 600, mode = null)
+        told.clear()
+        world.playerStop(DevWorld.LIVING_ROOM)
+        assertEquals(listOf("player_updated", "queue_updated"), told.takeLast(2))
+        assertEquals(is210, world.sleepTimerGet(DevWorld.LIVING_ROOM) != JsonNull)
+        told.clear()
+        world.playerStop(DevWorld.LIVING_ROOM)
+        assertEquals(emptyList(), told)
     }
 
     @Test

@@ -165,6 +165,7 @@ class DevServer(
         "players/cmd/play_pause" to action { args -> world.playerPlayPause(args.text("player_id")) },
         "players/cmd/play" to action { args -> world.playerPlay(args.text("player_id")) },
         "players/cmd/pause" to action { args -> world.playerPause(args.text("player_id")) },
+        "players/cmd/stop" to action { args -> world.playerStop(args.text("player_id")) },
         "players/cmd/volume_set" to action { args -> world.volumeSet(args.text("player_id"), args.number("volume_level")) },
         "players/cmd/group_volume_up" to action { args -> world.groupVolumeStep(args.text("player_id"), 1) },
         "players/cmd/group_volume_down" to action { args -> world.groupVolumeStep(args.text("player_id"), -1) },

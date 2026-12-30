@@ -26,6 +26,7 @@ data class SpeakerRow(
     val canPlayPause: Boolean = false,
     val isPlaying: Boolean = false,
     val showsStarting: Boolean = false,
+    val stops: StopReach? = null,
 )
 
 internal fun statusOf(source: PlaybackSource): SpeakerStatus = when {
@@ -59,6 +60,7 @@ internal fun speakerRows(
             canPlayPause = player.available && !source.playsAlong && source.title.isNotBlank(),
             isPlaying = source.isPlaying,
             showsStarting = source.showsStarting,
+            stops = source.stops,
         )
     }
 }

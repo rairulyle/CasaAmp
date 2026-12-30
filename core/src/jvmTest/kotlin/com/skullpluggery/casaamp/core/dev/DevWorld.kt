@@ -490,14 +490,15 @@ class DevWorld(
         event("player_sleep_timer_updated", player.playerId, sleepExpiry(player, queues.getValue(player.playerId)))
     }
 
+    /* As the real server: the speaker tells of it first, and its queue follows. */
     private fun stop(queue: Queue) {
         if (queue.state == State.IDLE) return
         settled(queue)
         queue.startsAt = null
         queue.soundsAt = null
         queue.state = State.IDLE
-        queueUpdated(queue)
         playersOf(queue).forEach(::playerUpdated)
+        queueUpdated(queue)
     }
 
     fun queuePlayPause(queueId: String) = synchronized(lock) {
@@ -833,6 +834,13 @@ class DevWorld(
     fun playerPause(playerId: String) = synchronized(lock) {
         val queue = reached(playerId)?.let { queues.getValue(it.activeSource) } ?: return@synchronized
         if (queue.state == State.PLAYING) pause(queue)
+    }
+
+    /* A member's stop goes to its leader. From 2.11 it ends the sleep timer as well. */
+    fun playerStop(playerId: String) = synchronized(lock) {
+        val queue = reached(playerId)?.let { queues.getValue(it.activeSource) } ?: return@synchronized
+        speakers.getValue(queue.queueId).takeIf { !is210 && it.sleeps }?.let { setSleep(it, at = null, atEnd = false) }
+        stop(queue)
     }
 
     /* A speaker someone deletes from the server, with its settings and its queue. */

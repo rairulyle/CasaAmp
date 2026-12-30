@@ -24,14 +24,15 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 | Window | What changes |
 |---|---|
 | 960 × 540 dp (a TV) | every value is the one the screens were designed with |
-| under 600 dp wide, or half open as a book | two bars at the bottom, one over the other and 24 dp from the sides: the compact player, and Home, Search, Library and Stats. The speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left |
+| under 600 dp wide, or half open as a book | two bars at the bottom, one over the other and 24 dp from the sides (half open under 700 dp high beside each other, one on each side of the fold): the compact player, and Home, Search, Library and Stats. The speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left |
 | wider | one bar carries both, the compact player at its left. It stands in the middle at the bottom, with the same row at the top; in a low window (under 480 dp, from 760 dp wide) and on a TV it stands at the top, with the speaker and the account beside it. Without a compact player it is as wide as its destinations |
 | under 840 dp, unless low | Library's heart, source and order go under the tabs |
 | under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
 | under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Stats' figures stand two in a row; Search's microphone gives its place to the clear button once something is typed |
 | under 600 dp high, with the bar at the top (a TV too) | Home's hero keeps its title to one line, at the left |
-| half open, as a book | two bars, two destinations on each side of the fold; the compact player, the panels and Settings' two panes each keep to one side |
+| half open, as a book | the compact player, the panels and Settings' two panes each keep to one side, and so do the destinations in a low book, else two of them stand on each side; signing in has the form in one half and the other ways in the other; Library has as many columns on each side |
 | Library | as many columns as fit cards of a TV's size, at least two |
+| an item's page | the artwork gives way to the buttons: smaller in a compact window under 720 dp high, so Play is in view, and beside the text as large as leaves Play, Shuffle, the heart and the menu one row |
 
 The same in every window and on a TV: Library has no hero; every row and card whose original is hi-res or lossless has its small badge, and lossy ones have nothing; an item's page has Play, Shuffle and the heart, with everything else in a menu; a track, folder or queue row has its actions in a menu with names; a speaker's row has Play and an arrow in it, and its level where the panel is at least 480 dp wide.
 
@@ -64,6 +65,19 @@ On the surface stand only the like, previous, play and next (with the 30 s skips
 The controls rest: while music plays and nothing has been touched or pressed for 30 seconds they fade, and the artwork, the words and the lyrics stay (`ControlsRest` in `core`). Any touch or key brings them back, and a finger that does so presses nothing. They never go while the music is paused or starting, while the actions, the looks, a panel or the lyrics' timing are in use, or with touch exploration on.
 
 The system's bars and a camera cutout are kept clear everywhere, and the keyboard takes its room from the screen instead of covering the field. Turning, folding and resizing keep the page, an open panel and the list's place.
+
+## Foldables it is fitted to
+
+`WindowLayoutTest`, `ColumnPlanTest` and `VinylPlaceTest` have their windows by name (`Folds`).
+
+| | Pixels | dp at 480 dpi | Fold |
+|---|---|---|---|
+| Galaxy Z Fold8, cover display | 1248 × 1972 | 416 × 657 | |
+| Galaxy Z Fold8, inner display | 2448 × 1848 | 816 × 616, wider than high; turned, 616 × 816 | in the middle of the long side |
+| Galaxy Z Fold8 Ultra, cover display | 1080 × 2520 | 360 × 840 | |
+| Galaxy Z Fold8 Ultra, inner display | 2256 × 2504 | 752 × 835, higher than wide; at 420 dpi 859 × 954 | in the middle of the short side |
+
+The pixels are Samsung's. The densities are not published: the Ultra's come from a developer's device, the Fold8's 480 dpi is what others estimate. Its display size setting changes them. The Fold8's inner display is so low that its half-open book has the bars beside each other. Both have one bending display: the fold hides nothing, and Android tells of it as separating only while it is half open.
 
 ## What a finger does
 
@@ -108,7 +122,7 @@ The same parts, each with the focus ring. Something always has the focus: play w
 ## Provisional
 
 - Moving a queue item is a menu entry per step; there is no dragging.
-- Half open, shelves, grids and track rows still run across the fold: a card or a row can lie on it. The bars, panels, Settings and now playing do not.
+- Half open, shelves and track rows still run across the fold, and as a laptop Library's grid does: a card or a row can lie on it. The bars, panels, Settings, sign-in, Library as a book and now playing do not.
 - Text sizes are a TV's.
 - "Show now playing after a minute" still says "no button is pressed".
 - The code's package is still `ui/tv`, and logs say "this TV".

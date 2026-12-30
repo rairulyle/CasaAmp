@@ -199,15 +199,15 @@ expect_gone "Close lyrics"
 expect_focus "Lyrics"
 leg to-play DPAD_UP
 expect_focus "Play"
-# The controls go after 3 s without a key (Settings, "Hide buttons after"); an arrow after that only brings them back.
+# While music plays the controls go after 3 s without a key (Settings, "Hide buttons after"), sooner than the screen can be
+# read, and that they go says that it plays. An arrow after that only brings them back.
 leg np-play MEDIA_PLAY
-expect_shown "Pause"
 run np-rest "$CONTROLS_REST"
 expect_gone "Next"
 leg controls DPAD_UP DPAD_RIGHT DPAD_LEFT
-expect_shown "Next"
-# Paused, or the next track could lay out the rows of the way to the queue anew.
+# Paused they stay, and no next track lays out the rows of the way to the queue anew.
 leg np-pause-again MEDIA_PAUSE
+expect_shown "Next"
 # Over the speaker, the bar and the quality to the names, and past the heart.
 leg to-more DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT
 expect_focus "More"

@@ -61,16 +61,28 @@ private val transports = listOf(
     NetworkCapabilities.TRANSPORT_WIFI to "Wi-Fi",
     NetworkCapabilities.TRANSPORT_ETHERNET to "Ethernet",
     NetworkCapabilities.TRANSPORT_CELLULAR to "mobile data",
-    NetworkCapabilities.TRANSPORT_VPN to "through a VPN",
 )
 
+private fun Context.network(): NetworkCapabilities? = getSystemService(ConnectivityManager::class.java).run { getNetworkCapabilities(activeNetwork) }
+
+/** Whether what the app sends goes through a VPN. */
+internal fun Context.vpnActive(): Boolean = network()?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+
 private fun Context.networkText(): String {
-    val connectivity = getSystemService(ConnectivityManager::class.java)
-    val network = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return "none"
-    val metered = "metered".takeIf { connectivity.isActiveNetworkMetered }
-    val offline = "without internet".takeIf { !network.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) }
-    return (transports.filter { (transport, _) -> network.hasTransport(transport) }.map { it.second } + listOfNotNull(metered, offline)).joinToString(", ").ifEmpty { "of another kind" }
+    val network = network() ?: return "none"
+    return networkText(
+        kinds = transports.filter { (transport, _) -> network.hasTransport(transport) }.map { it.second },
+        vpn = vpnActive(),
+        metered = getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered,
+        online = network.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+    )
 }
+
+/* A VPN does not always tell what it goes over. */
+internal fun networkText(kinds: List<String>, vpn: Boolean, metered: Boolean, online: Boolean): String = (
+    kinds.ifEmpty { listOf("of another kind") } +
+        listOfNotNull(if (vpn) "VPN active" else "no VPN", "metered".takeIf { metered }, "without internet".takeIf { !online })
+    ).joinToString(", ")
 
 private fun ActivityManager.exitText(packageName: String, now: Long): String {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return "not told by this version"

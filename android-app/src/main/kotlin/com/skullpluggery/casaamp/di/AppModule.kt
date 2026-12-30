@@ -205,7 +205,7 @@ val appModule = module {
     single<SessionStore> {
         SettingsSessionStore(SharedPreferencesSettings(androidContext().getSharedPreferences("session", Context.MODE_PRIVATE)))
     }
-    single { MaSession(get(), get(), deviceName = SESSION_DEVICE_NAME, scope = get(), now = System::currentTimeMillis) }
+    single { MaSession(get(), get(), deviceName = SESSION_DEVICE_NAME, scope = get(), now = System::currentTimeMillis, watcher = get<DiagnosticsWatch>()) }
     single { ServerClock(get(), get(), get()) { SystemClock.elapsedRealtime() / 1000.0 } }
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
@@ -342,7 +342,7 @@ val appModule = module {
             session = session,
             serverSource = get(),
             confirmServer = { http.confirmServer(it) },
-            serverInfo = { http.serverInfo(it) },
+            serverInfo = { address -> get<DiagnosticsWatch>().checking(address) { onFailure -> http.serverInfo(address, onFailure = onFailure) } },
             newDeviceSignIn = { scope ->
                 DeviceSignIn(DeviceSignInServer(), lanAddress = { if (localNetwork.missing) null else lanAddress(context) }, texts = { deviceSignInTexts(context, it) }, calls = calls, end = end, scope = scope)
             },
@@ -353,6 +353,7 @@ val appModule = module {
             deviceName = SESSION_DEVICE_NAME,
             savedState = get(),
             localNetwork = localNetwork,
+            watch = get(),
         )
     }
     single { AppReturnLink(scheme = androidContext().packageName) }

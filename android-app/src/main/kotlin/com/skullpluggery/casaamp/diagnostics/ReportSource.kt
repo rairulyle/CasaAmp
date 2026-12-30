@@ -15,6 +15,7 @@ import com.skullpluggery.casaamp.core.diagnostics.DiagnosticsWatch
 import com.skullpluggery.casaamp.core.diagnostics.LogRing
 import com.skullpluggery.casaamp.core.diagnostics.OwnSpeakerFacts
 import com.skullpluggery.casaamp.core.diagnostics.ReportRow
+import com.skullpluggery.casaamp.core.diagnostics.addressOf
 import com.skullpluggery.casaamp.core.diagnostics.roundTripOf
 import com.skullpluggery.casaamp.core.network.AddressPlace
 import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
@@ -29,7 +30,6 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInOffer
-import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.OutputDetector
 import com.skullpluggery.casaamp.update.thisBuild
@@ -69,8 +69,10 @@ class ReportSource(
 ) {
     suspend fun ask(): AskedFacts = coroutineScope {
         val state = session.state.value
-        val offer = async { (state as? SessionState.Ready)?.let { withTimeoutOrNull(askingWait) { signIn.offer(CheckedServer(it.baseUrl, it.server.name.orEmpty(), it.server.serverId)) } } }
-        val place = async { ServerAddress.parse(state.baseUrl)?.let { withTimeoutOrNull(askingWait) { placeOfName(it.host) } } }
+        val signedOut = state is SessionState.SignedOut
+        val server = if (state is SessionState.Ready) state.baseUrl to state.server else watch.lastCheck?.takeIf { signedOut }?.let { check -> check.info?.let { check.baseUrl to it } }
+        val offer = async { server?.let { (baseUrl, info) -> withTimeoutOrNull(askingWait) { signIn.offer(CheckedServer(baseUrl, info.name.orEmpty(), info.serverId)) } } }
+        val place = async { addressOf(state, watch.lastCheck, watch.lastSignIn)?.let(ServerAddress::parse)?.let { withTimeoutOrNull(askingWait) { placeOfName(it.host) } } }
         AskedFacts(offer.await(), place.await())
     }
 
@@ -85,6 +87,7 @@ class ReportSource(
                 system = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
                 form = window.form,
                 localNetwork = localNetwork.state.value.access,
+                vpnActive = context.vpnActive(),
                 more = window.rows + lookRows() + context.systemRows(now) + ReportRow("In a car", yesOrNo(car.connected.value)),
             ),
             session = session.state.value,
@@ -99,6 +102,8 @@ class ReportSource(
             queues = queues.queues.value,
             playing = audio.now.value,
             lastStart = watch.lastStart,
+            lastCheck = watch.lastCheck,
+            lastSignIn = watch.lastSignIn,
             own = OwnSpeakerFacts(
                 used = preferences.useAsSpeaker.value,
                 status = speaker.statusText,

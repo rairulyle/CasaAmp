@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.diagnostics
 
 import com.skullpluggery.casaamp.core.api.CallOutcome
+import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
 import com.skullpluggery.casaamp.core.api.ConnectionFailure
 import com.skullpluggery.casaamp.core.api.ConnectionState
 import com.skullpluggery.casaamp.core.api.ConnectionTrouble
@@ -14,6 +15,9 @@ import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.PlayerMedia
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.core.session.SignInMethod
+import com.skullpluggery.casaamp.core.session.SignInResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -24,6 +28,8 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -66,16 +72,42 @@ class DiagnosticsWatchTest {
     fun whatPlaysIsToldWithoutNamesAndTimed() = runTest {
         val ring = ring()
         val watch = watch(ring)
-        watch.calling("players/cmd/play")
+        watch.calling("players/cmd/play", null)
         advanceTimeBy(1_500)
         watch.called("players/cmd/play", CallOutcome.Answered, 700.milliseconds)
         players.value = listOf(den.copy(playbackState = PlaybackState.PLAYING)); runCurrent()
         assertEquals(1_500.milliseconds, watch.lastStart?.heardAfter)
         assertEquals(
-            listOf("Command: players/cmd/play answered after 700 ms", "Playing: heard 1500 ms after it was asked for", "Playing: speaker#1, playing, item#1"),
-            ring.text().takeLast(3),
+            listOf("Command: players/cmd/play sent, the queue as it was", "Command: players/cmd/play answered after 700 ms", "Playing: heard 1500 ms after it was asked for", "Playing: speaker#1, playing, item#1"),
+            ring.text().takeLast(4),
         )
         assertTrue(ring.text().none { "Den" in it || "Harbour" in it })
+    }
+
+    @Test
+    fun aCheckedAddressIsRememberedAndNeverLogged() = runTest {
+        val ring = ring()
+        val watch = DiagnosticsWatch(ring, Aliases()) { 7 }
+        assertEquals(server, watch.checking("https://music.example.com") { server })
+        assertEquals(AddressCheck("https://music.example.com", 7, server, null), watch.lastCheck)
+        watch.checking("https://nas.example.com") { failed -> null.also { failed(ConnectionFailure(ConnectionTrouble.NOT_THE_SERVER, 302)) } }
+        assertFailsWith<ClientCertificateRequiredException> { watch.checking("https://nas.example.com") { throw ClientCertificateRequiredException() } }
+        assertEquals(
+            listOf("Address: a server answered, 2.11.1, schema 140", "Address: failed, NOT_THE_SERVER, HTTP 302", "Address: failed, CERTIFICATE_WANTED"),
+            ring.text(),
+        )
+    }
+
+    @Test
+    fun aSignInIsToldByItsSteps() {
+        val ring = LogRing { 0 }
+        val watch = DiagnosticsWatch(ring, Aliases()) { 0 }
+        watch.begun(SignInMethod.PASSWORD, "music.example.com")
+        watch.calling("auth/login", buildJsonObject { put("username", "wren"); put("password", "feather") })
+        watch.called("auth/login", CallOutcome.Answered, 30.milliseconds)
+        watch.ended(SignInResult.Failed(SignInError.WRONG_CREDENTIALS))
+        assertEquals("https://music.example.com", watch.lastSignIn?.baseUrl)
+        assertEquals(listOf("SignIn: begun, PASSWORD", "Command: auth/login answered after 30 ms", "SignIn: failed, at the login, WRONG_CREDENTIALS"), ring.text())
     }
 
     @Test

@@ -16,6 +16,16 @@ class DeviceReadingTest {
     )
 
     @Test
+    fun aVpnIsToldWithoutItsName() = assertEquals(
+        listOf("mobile data, VPN active, metered", "Wi-Fi, no VPN", "of another kind, VPN active, without internet"),
+        listOf(
+            networkText(listOf("mobile data"), vpn = true, metered = true, online = true),
+            networkText(listOf("Wi-Fi"), vpn = false, metered = false, online = true),
+            networkText(emptyList(), vpn = true, metered = false, online = false),
+        ),
+    )
+
+    @Test
     fun theWindowIsToldAsTheAppSeesIt() {
         val told = { layout: WindowLayout, foldable: Boolean -> windowFactsOf(layout, foldable, "en-AU").let { listOf(it.form) + it.rows.filter { row -> row.label == "Fold" }.map(ReportRow::value) } }
         assertEquals(

@@ -34,9 +34,11 @@ import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.session.Account
 import com.skullpluggery.casaamp.core.session.BrowserMethod
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.core.session.SignInMark
 import com.skullpluggery.casaamp.core.session.SignInMethod
 import com.skullpluggery.casaamp.core.session.SignInOffer
+import com.skullpluggery.casaamp.core.session.SignInResult
 import com.skullpluggery.casaamp.core.update.AppBuild
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -90,6 +92,9 @@ class DiagnosticsReportTest {
     private fun report(
         session: SessionState = SessionState.Ready(server, "wren.calloway", 2, "https://music.example.com:8443"),
         place: AddressPlace? = AddressPlace.OVERLAY,
+        vpn: Boolean = true,
+        check: AddressCheck? = null,
+        attempt: SignInAttempt? = null,
     ): DiagnosticsReport {
         aliases.item(TITLE)
         aliases.item(NEXT_TITLE)
@@ -101,7 +106,7 @@ class DiagnosticsReportTest {
         return DiagnosticsReport(
             takenAt = NOW,
             build = BuildFacts(AppBuild("0.1.0", 1, "debug", "f39db582", dirty = false, versionGiven = false), "the Android tools", listOf("car screens")),
-            device = DeviceFacts("Box 4K", "Android 14 (API 34)", "television", LocalNetworkAccess.NOT_NEEDED, listOf(ReportRow("Battery saver", "off"))),
+            device = DeviceFacts("Box 4K", "Android 14 (API 34)", "television", LocalNetworkAccess.NOT_NEEDED, vpn, listOf(ReportRow("Battery saver", "off"))),
             session = session,
             accounts = listOf(account("wren.calloway", "Wren Calloway", active = true), account("marlo", "Marlo Quist", active = false)),
             place = place,
@@ -113,7 +118,9 @@ class DiagnosticsReportTest {
             players = listOf(den, attic, phone),
             queues = mapOf("ma-den" to queue),
             playing = PlayingPath(PlayingStream(details, "ma-den", "ma-den", "ma-den"), null, checkNotNull(audioPathOf(details, "ma-den", "ma-den", null, providers, den))),
-            lastStart = MusicStart("player_queues/play_media", NOW - 90_000, CallOutcome.Answered, 812.milliseconds, 2_310.milliseconds),
+            lastStart = MusicStart("player_queues/play_media", NOW - 90_000, "playlist from spotify, replace", CallOutcome.Answered, 812.milliseconds, 1_900.milliseconds, 2_310.milliseconds, items = 312, source = "spotify"),
+            lastCheck = check,
+            lastSignIn = attempt,
             own = OwnSpeakerFacts(true, "Ready", "FLAC 24 bit", "Starved", NOW - 180_000, "Garden Party", matchOutput = true, output, LocalStage(null, output, 80, muted = false)),
             providers = providers,
             aliases = aliases,
@@ -164,6 +171,7 @@ class DiagnosticsReportTest {
         Music Assistant: 2.11.1, schema 140
         Address: https, a name that leads to a VPN's own network
         Encrypted: yes
+        Through the VPN: yes
         Client certificate: yes
         Connection: signed in, connected 2 min ago
         Connections: 2 since the app started, 1 dropped
@@ -183,7 +191,9 @@ class DiagnosticsReportTest {
         Can do: pause, volume_set
         Queue: 14 items, at 4, playing, repeat unknown, crossfade off
         Now: item#1, track
-        Last start: player_queues/play_media 1 min ago: answered after 812 ms, heard after 2310 ms
+        Last start: player_queues/play_media, playlist from spotify, replace, 1 min ago
+        How it went: answered after 812 ms, another item named after 1900 ms (1088 ms later), heard after 2310 ms (410 ms later)
+        Queue it made: 312 items, from spotify
         Source: tidal, flac 96000 Hz 24 bit 2 ch
         Sent as: flac 48000 Hz 24 bit 2 ch, rated LOSSLESS, bit-perfect false
         Badge: LOSSLESS, though the source is rated HI_RES: resampled 96000 to 48000, normalization
@@ -250,6 +260,38 @@ class DiagnosticsReportTest {
         val text = textOf(report(SessionState.SignedOut()).sections(includeTitles = false))
         assertTrue("Connection: signed out" in text && "Encrypted: no address" in text)
         assertFalse("## Titles" in text)
+    }
+
+    private fun DiagnosticsReport.rows(section: String) = sections(false).first { it.heading == section }.rows.associate { it.label to it.value }
+
+    @Test
+    fun aFailedSignInIsToldWithoutASession() {
+        val typed = "https://nas.wren-home.example:8443"
+        val failure = ConnectionFailure(ConnectionTrouble.TLS, error = "SSLHandshakeException")
+        val report = report(
+            SessionState.SignedOut(),
+            AddressPlace.INTERNET,
+            vpn = false,
+            AddressCheck(typed, NOW - 5_000, null, failure),
+            SignInAttempt(SignInMethod.PASSWORD, typed, NOW - 9_000).failed(failure).ended(SignInResult.Failed(SignInError.UNREACHABLE)),
+        )
+        val server = report.rows("Server")
+        assertEquals(
+            listOf("unknown", "https, a name that leads to the internet", "yes", "no VPN is active", "failed, TLS, SSLHandshakeException, 5 s ago", "signed out"),
+            listOf("Music Assistant", "Address", "Encrypted", "Through the VPN", "Address check", "Connection").map(server::get),
+        )
+        assertEquals("by password, 9 s ago: failed, at the encrypted connection, UNREACHABLE, TLS, SSLHandshakeException", report.rows("Sign-in")["Last try"])
+        val told = textOf(report.sections(false)) + problemPageOf(report.facts, null).url
+        /* The name of a server that nobody is connected to is known to no one, the app included. */
+        assertEquals(emptyList(), (secrets - "Quillfield House" + "wren-home" + "nas.").filter { told.contains(it, ignoreCase = true) })
+    }
+
+    @Test
+    fun aServerThatAnsweredIsToldBeforeAnyoneSignsIn() {
+        val rows = report(SessionState.SignedOut(), check = AddressCheck("http://100.64.0.9:8095", NOW, server.copy(serverVersion = "2.9.1", schemaVersion = 40), null), vpn = false).rows("Server")
+        assertEquals("2.9.1, schema 40", rows["Music Assistant"])
+        assertEquals("a server answered that is too old, 0 s ago", rows["Address check"])
+        assertEquals("its address is in a VPN's own network, but no VPN is active", rows["Through the VPN"])
     }
 
     @Test

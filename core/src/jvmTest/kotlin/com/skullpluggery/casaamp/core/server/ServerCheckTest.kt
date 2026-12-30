@@ -1,9 +1,12 @@
 package com.skullpluggery.casaamp.core.server
 
+import com.skullpluggery.casaamp.core.api.ConnectionFailure
+import com.skullpluggery.casaamp.core.api.ConnectionTrouble
 import com.skullpluggery.casaamp.core.dev.DevServer
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
@@ -57,6 +60,16 @@ class ServerCheckTest {
         assertEquals(DEV_ID to "CasaAmp Dev", info.serverId to info.name)
         val html = responder { respondText("<html>not a server</html>", ContentType.Text.Html) }
         assertEquals(null, http.serverInfo("http://127.0.0.1:$html"))
+    }
+
+    @Test
+    fun saysWhyAnAddressIsNoServer() = runBlocking {
+        val told = mutableListOf<ConnectionFailure>()
+        val check: suspend (Int) -> Unit = { port -> assertEquals(null, http.serverInfo("http://127.0.0.1:$port", onFailure = told::add)) }
+        check(responder { respondText("<html>not a server</html>", ContentType.Text.Html) })
+        check(responder { respondText("no", status = HttpStatusCode.BadGateway) })
+        check(dev.boundPort.also { dev.stop() })
+        assertEquals(listOf(ConnectionTrouble.NOT_THE_SERVER to 200, ConnectionTrouble.NOT_THE_SERVER to 502, ConnectionTrouble.REFUSED to null), told.map { it.trouble to it.httpStatus })
     }
 
     @Test

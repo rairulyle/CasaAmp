@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.server.CheckedServer
+import com.skullpluggery.casaamp.core.diagnostics.DiagnosticsWatch
 import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.ServerAddress
@@ -29,7 +30,6 @@ import com.skullpluggery.casaamp.core.session.SignInMethod
 import com.skullpluggery.casaamp.core.session.SignInOffer
 import com.skullpluggery.casaamp.core.session.SignInResult
 import com.skullpluggery.casaamp.core.session.SignInStop
-import com.skullpluggery.casaamp.playback.playbackLog
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -55,8 +56,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TYPED = "typed"
-
-private val signInLog = playbackLog("SignIn")
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectViewModel(
@@ -72,6 +71,7 @@ class ConnectViewModel(
     private val deviceName: String,
     private val savedState: SavedStateHandle,
     private val localNetwork: LocalNetworkPermission,
+    private val watch: DiagnosticsWatch? = null,
 ) : ViewModel() {
     private val deviceSignIn = newDeviceSignIn(viewModelScope)
     private val browserSignIn = newBrowserSignIn(viewModelScope)
@@ -171,12 +171,13 @@ class ConnectViewModel(
     fun signInWith(method: BrowserMethod) {
         val server = readyForAnotherWay() ?: return
         browserMethod = if (method.isHomeAssistant) SignInMethod.HOME_ASSISTANT else SignInMethod.OTHER_BROWSER
-        signInLog.i { "to the browser: $browserMethod" }
+        watch?.begun(browserMethod, server.baseUrl)
         browserSignIn.start(server, method)
     }
 
     fun askForApproval() {
         val server = readyForAnotherWay() ?: return
+        watch?.begun(SignInMethod.APPROVAL, server.baseUrl)
         approvalSignIn.start(server)
     }
 
@@ -235,6 +236,7 @@ class ConnectViewModel(
             browserSignIn.tokens to { browserMethod },
             approvalSignIn.tokens to { SignInMethod.APPROVAL },
         ).forEach { (tokens, method) -> viewModelScope.launch { tokens.collect { signInWith(it, method()) } } }
+        viewModelScope.launch { ways.map { it.stopped }.distinctUntilChanged().filterNotNull().collect { watch?.stopped(it.name) } }
         viewModelScope.launch { offered.map { it?.server }.distinctUntilChanged().drop(1).collect { cancelOtherWay() } }
         viewModelScope.launch {
             localNetwork.allowed.collect {
@@ -295,7 +297,7 @@ class ConnectViewModel(
         val usernameInput = username.text.toString()
         val passwordInput = password.text.toString()
         cancelOtherWay()
-        runSignIn(SignInMethod.PASSWORD) { session.signIn(addressInput, usernameInput, passwordInput) }
+        runSignIn { session.signIn(addressInput, usernameInput, passwordInput) }
     }
 
     /** The address on screen as it is connected to. */
@@ -318,17 +320,16 @@ class ConnectViewModel(
     private suspend fun signInWith(handover: Handover, method: SignInMethod) {
         val (baseUrl, _, serverId) = handover.server
         if (_ui.value.signingIn || backedOut || !handover.isWanted) return end(handover)
-        runSignIn(method) { session.signInWithToken(baseUrl, serverId, handover.token, method) }.join()
+        runSignIn { session.signInWithToken(baseUrl, serverId, handover.token, method) }.join()
     }
 
     private fun texts() = listOf(address, username, password).map { it.text.toString() }
 
-    private fun runSignIn(method: SignInMethod, signIn: suspend () -> SignInResult): Job {
+    private fun runSignIn(signIn: suspend () -> SignInResult): Job {
         _ui.value = UiState(signingIn = true)
         submitted = texts()
         return viewModelScope.launch {
             val error = (signIn() as? SignInResult.Failed)?.error
-            signInLog.i { "$method: ${error ?: "accepted"}" }
             val edited = texts() != submitted
             if (error == null) savedState.remove<ArrayList<String>>(TYPED)
             if (error == null || (error == SignInError.WRONG_CREDENTIALS && !edited)) {

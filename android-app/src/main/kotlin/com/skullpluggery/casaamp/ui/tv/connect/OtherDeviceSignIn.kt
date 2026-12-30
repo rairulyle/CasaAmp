@@ -40,6 +40,7 @@ internal fun focusedNewCodeLeaves(focused: Boolean, next: DeviceSignIn.State) = 
 fun OtherDeviceSignIn(
     state: DeviceSignIn.State,
     signingIn: Boolean,
+    addressEncrypted: Boolean,
     onNewCode: () -> Unit,
     takeFocus: () -> Unit,
     modifier: Modifier = Modifier,
@@ -54,7 +55,11 @@ fun OtherDeviceSignIn(
     Column(modifier = modifier.width(otherDeviceWidth), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         Text(text = stringResource(R.string.other_device_title), style = CasaType.body, color = CasaTheme.colors.text)
         when (val current = shown) {
-            is DeviceSignIn.State.Waiting -> Code(current.url)
+            is DeviceSignIn.State.Waiting -> {
+                Code(current.url)
+                /* The page itself has no encryption, whatever the server has. Without that either, the form has said so. */
+                if (addressEncrypted) Said(stringResource(R.string.other_device_unencrypted))
+            }
             DeviceSignIn.State.Received, DeviceSignIn.State.Off -> if (current == DeviceSignIn.State.Received || signingIn) Text(
                 text = stringResource(R.string.connect_signing_in),
                 style = CasaType.caption,

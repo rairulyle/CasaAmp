@@ -1232,7 +1232,7 @@ private fun NowPlayingRoute(
     val hintDue by preferences.lookHintDue.collectAsStateWithLifecycle()
     RestingControls(
         rest = koinInject(),
-        playing = nowPlaying?.run { showsPlaying && !showsStarting } == true,
+        playing = nowPlaying?.showsPlaying == true,
         panelOpen = panelOpen,
         onKey = { actions.act(it, nowPlaying) },
     ) { LookPicker(

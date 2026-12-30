@@ -17,7 +17,7 @@ private const val BAR_TONE = 18.0
 private const val BAR_MOST_CHROMA = 14.0
 
 /* The page goes on under a bar: enough of it shows to tell so, and too little to read there. */
-private const val BAR_ALPHA = 0.95f
+private const val BAR_ALPHA = 0.98f
 
 /* Without a hue the same tone is plain grey, and a black cover on it looks like a hole. */
 private const val GREY_TOP_TONE = 11.0

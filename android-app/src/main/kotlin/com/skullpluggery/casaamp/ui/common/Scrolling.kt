@@ -21,9 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -44,6 +47,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.LocalEffects
@@ -122,14 +126,34 @@ internal fun pinnedScrollDistance(offset: Float, extent: Float, room: Float, ite
     return (holder?.let(items::start) ?: offset) - room
 }
 
+/* What of the page's height lies under the bars that float over it. The page itself keeps clear of them; only what scrolls
+   goes on under them, to the window's edge. */
+@Immutable
+data class UnderBars(val top: Dp = 0.dp, val bottom: Dp = 0.dp)
+
+val LocalUnderBars = compositionLocalOf { UnderBars() }
+
+/* The room a list keeps before its first item and after its last. */
+class ListRoom internal constructor(val top: Dp, private val least: Dp, private val viewport: Dp) {
+    fun end(lastItem: Dp): Dp = (viewport - top - lastItem).coerceAtLeast(least)
+}
+
+/* `extra` more of a height than there is, reaching over both of its ends. */
+fun Modifier.reaching(extra: UnderBars) = layout { measurable, constraints ->
+    val (top, bottom) = extra.top.roundToPx() to extra.bottom.roundToPx()
+    val placeable = measurable.measure(constraints.copy(minHeight = if (constraints.minHeight == 0) 0 else constraints.minHeight + top + bottom, maxHeight = constraints.maxHeight + top + bottom))
+    layout(placeable.width, constraints.constrainHeight(placeable.height - top - bottom)) { placeable.place(0, -top) }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
-private class AlignedSpec(private val room: Float, private val pinned: Boolean, private val fill: (Spans) -> Unit) : BringIntoViewSpec {
+private class AlignedSpec(private val room: Float, private val top: Float, private val bottom: Float, private val pinned: Boolean, private val fill: (Spans, Float) -> Unit) : BringIntoViewSpec {
     private val spans = Spans()
 
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         spans.clear()
-        fill(spans)
-        return if (pinned) pinnedScrollDistance(offset, size, room, spans) else alignedScrollDistance(offset, size, containerSize, room, spans)
+        fill(spans, -top)
+        val from = offset - top
+        return if (pinned) pinnedScrollDistance(from, size, room, spans) else alignedScrollDistance(from, size, containerSize - top - bottom, room, spans)
     }
 }
 
@@ -143,14 +167,14 @@ internal class ScrollOnlyAsNeeded(private val margin: Float) : BringIntoViewSpec
     }
 }
 
-private fun LazyListState.itemSpans(spans: Spans) {
+private fun LazyListState.itemSpans(spans: Spans, by: Float) {
     val info = layoutInfo
     val visible = info.visibleItemsInfo
-    for (i in visible.indices) spans.add((visible[i].offset - info.viewportStartOffset).toFloat(), visible[i].size.toFloat())
+    for (i in visible.indices) spans.add(visible[i].offset - info.viewportStartOffset + by, visible[i].size.toFloat())
 }
 
 /* A grid lays its visible items out row by row, so a row is a run of items with the same top. */
-private fun LazyGridState.rowSpans(spans: Spans) {
+private fun LazyGridState.rowSpans(spans: Spans, by: Float) {
     val info = layoutInfo
     var rowTop = Int.MIN_VALUE
     var rowHeight = 0
@@ -158,45 +182,45 @@ private fun LazyGridState.rowSpans(spans: Spans) {
     for (i in visible.indices) {
         val item = visible[i]
         if (item.offset.y != rowTop) {
-            if (rowTop != Int.MIN_VALUE) spans.add((rowTop - info.viewportStartOffset).toFloat(), rowHeight.toFloat())
+            if (rowTop != Int.MIN_VALUE) spans.add(rowTop - info.viewportStartOffset + by, rowHeight.toFloat())
             rowTop = item.offset.y
             rowHeight = 0
         }
         rowHeight = maxOf(rowHeight, item.size.height)
     }
-    if (rowTop != Int.MIN_VALUE) spans.add((rowTop - info.viewportStartOffset).toFloat(), rowHeight.toFloat())
+    if (rowTop != Int.MIN_VALUE) spans.add(rowTop - info.viewportStartOffset + by, rowHeight.toFloat())
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AlignedScrolling(items: (Spans) -> Unit, key: Any, pinned: Boolean, content: @Composable (endRoom: (lastItem: Dp) -> Dp) -> Unit) {
-    val room = with(LocalDensity.current) { ScrollRoom.toPx() }
-    val spec = remember(key, room, pinned) { AlignedSpec(room, pinned, items) }
+private fun AlignedScrolling(items: (Spans, Float) -> Unit, key: Any, pinned: Boolean, underTopBar: Boolean, content: @Composable (ListRoom) -> Unit) {
+    val under = LocalUnderBars.current.run { if (underTopBar) this else copy(top = 0.dp) }
+    val density = LocalDensity.current
+    val spec = remember(key, density, under, pinned) { with(density) { AlignedSpec(ScrollRoom.toPx(), under.top.toPx(), under.bottom.toPx(), pinned, items) } }
     val layout = LocalWindowLayout.current
-    BoxWithConstraints {
-        /* Only focus moves by whole items: a list moved by a finger ends with its last one, clear of the system's bar. */
+    BoxWithConstraints(modifier = Modifier.reaching(under)) {
+        /* Only focus moves by whole items: a list moved by a finger ends with its last one, clear of the bars or the system's one. */
         val viewport = if (layout.television) maxHeight else 0.dp
-        val least = if (layout.television) ScrollRoom else maxOf(ScrollRoom, layout.edges.bottom)
-        CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
-            content { lastItem -> (viewport - ScrollRoom - lastItem).coerceAtLeast(least) }
-        }
+        val least = if (layout.television) ScrollRoom else if (under.bottom > 0.dp) under.bottom + ScrollRoom else maxOf(ScrollRoom, layout.edges.bottom)
+        CompositionLocalProvider(LocalBringIntoViewSpec provides spec) { content(ListRoom(under.top + ScrollRoom, least, viewport)) }
     }
 }
 
-/* `content` gets the bottom padding that lets any item, the last one `lastItem` tall, reach the top edge. With
-   `pinned` the focused item is always the first one shown. */
+/* `content` gets its list's room, with a bottom padding that lets any item, the last one `lastItem` tall, reach the top edge.
+   With `pinned` the focused item is always the first one shown. A list right under the page's upper end, with nothing that
+   stands still over it, goes on `underTopBar` as well. */
 @Composable
-fun AlignedScrolling(state: LazyListState, pinned: Boolean = false, content: @Composable (endRoom: (lastItem: Dp) -> Dp) -> Unit) =
-    AlignedScrolling(state::itemSpans, state, pinned, content)
+fun AlignedScrolling(state: LazyListState, pinned: Boolean = false, underTopBar: Boolean = false, content: @Composable (ListRoom) -> Unit) =
+    AlignedScrolling(state::itemSpans, state, pinned, underTopBar, content)
 
 @Composable
-fun AlignedScrolling(state: LazyGridState, pinned: Boolean = false, content: @Composable (endRoom: (lastItem: Dp) -> Dp) -> Unit) =
-    AlignedScrolling(state::rowSpans, state, pinned, content)
+fun AlignedScrolling(state: LazyGridState, pinned: Boolean = false, content: @Composable (ListRoom) -> Unit) =
+    AlignedScrolling(state::rowSpans, state, pinned, underTopBar = false, content)
 
-/* How much of the last, partly shown item shows above the bottom edge, or above what covers the list's end there. */
-fun LazyListState.bottomCut(covered: Float = 0f): Float {
+/* How much of the last, partly shown item shows above the bottom edge. */
+fun LazyListState.bottomCut(): Float {
     val info = layoutInfo
-    val end = info.viewportSize.height - covered.roundToInt()
+    val end = info.viewportSize.height
     val visible = info.visibleItemsInfo
     for (i in visible.lastIndex downTo 0) {
         val top = visible[i].offset - info.viewportStartOffset
@@ -216,23 +240,19 @@ fun LazyGridState.bottomCut(): Float {
     return 0f
 }
 
-/* Fades out exactly the part of an item cut by the bottom edge, so a cut reads as "more below". Above the
-   top item's room the previous item's last few pixels would show when items are spaced closer than that
-   room, so that strip is hidden. Nothing outside the list is drawn. A list moved by a finger rests anywhere, so there
-   only its last strip fades. Where something lies over the list's end, the bottom edge is above that. */
+/* On a television, whose lists move by whole items, fades out exactly the part of an item cut by the bottom edge, so a cut
+   reads as "more below". A list moved by a finger goes on to the window's edge, under the bars. Above the top item's room the
+   previous item's last few pixels would show when items are spaced closer than that room, so that strip is hidden, unless the
+   list goes on there `underTopBar`. */
 @Composable
-fun Modifier.scrollEdges(spacing: Dp, bottomCut: () -> Float, covered: () -> Float = { 0f }): Modifier {
-    val longestFade = if (LocalWindowLayout.current.television) Dp.Infinity else touchedFade
+fun Modifier.scrollEdges(spacing: Dp, underTopBar: Boolean = false, bottomCut: () -> Float): Modifier {
+    val hidden = if (underTopBar && LocalUnderBars.current.top > 0.dp) 0.dp else (ScrollRoom - spacing).coerceAtLeast(0.dp)
+    if (!LocalWindowLayout.current.television) return drawWithContent { clipRect(top = hidden.toPx()) { this@drawWithContent.drawContent() } }
     return fadingIntoBackground {
-        val hidden = (ScrollRoom - spacing).toPx().coerceAtLeast(0f)
-        val end = size.height - covered()
-        clipRect(top = hidden, bottom = end) { this@fadingIntoBackground.drawContent() }
-        val height = bottomCut().coerceIn(0f, minOf(end, longestFade.toPx()))
-        fadeBand(end - height, end, topAlpha = 0f, bottomAlpha = 1f)
+        clipRect(top = hidden.toPx()) { this@fadingIntoBackground.drawContent() }
+        fadeBand(size.height - bottomCut().coerceIn(0f, size.height), size.height, topAlpha = 0f, bottomAlpha = 1f)
     }
 }
-
-private val touchedFade = 48.dp
 
 private val sideFade = 32.dp
 

@@ -65,7 +65,6 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
-import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SearchAnswer
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.SourceButton
@@ -169,17 +168,17 @@ fun SearchScreen(
     }
     ReportScroll(state)
 
-    AlignedScrolling(state) { endRoom ->
+    AlignedScrolling(state, underTopBar = true) { room ->
         LazyColumn(
             state = state,
             modifier = Modifier
                 .bleedToEnd(LocalWindowLayout.current.edges.end)
                 .fillMaxSize()
-                .scrollEdges(shelfSpacing, state::bottomCut)
+                .scrollEdges(shelfSpacing, underTopBar = true, bottomCut = state::bottomCut)
                 .onFocusChanged { if (!it.hasFocus) memory.left() }
                 .focusRestorer(memory.restorer(restoreKey.takeIf { lastArea == SearchArea.Results && !entersFirstRow() }, fieldFocus))
                 .focusGroup(),
-            contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
+            contentPadding = PaddingValues(top = room.top, bottom = room.end(with(LocalDensity.current) { shelfHeight.toDp() })),
             verticalArrangement = Arrangement.spacedBy(shelfSpacing),
         ) {
             item(key = FIELD_KEY, contentType = FIELD_KEY) {

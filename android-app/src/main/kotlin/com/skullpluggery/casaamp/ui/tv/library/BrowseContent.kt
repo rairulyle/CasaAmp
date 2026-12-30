@@ -72,7 +72,6 @@ import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowMore
 import com.skullpluggery.casaamp.ui.common.RowText
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
-import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.SourceIcon
 import com.skullpluggery.casaamp.ui.common.TrackRow
@@ -276,14 +275,14 @@ private fun BrowseList(
     )
     QualitiesInView(page.items, keyOf = { page.items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.flatMap { lines.getOrNull(it.index)?.uris.orEmpty() } })
     ReportScroll(state)
-    AlignedScrolling(state, pinned = true) { endRoom ->
+    AlignedScrolling(state, pinned = true) { room ->
         LazyColumn(
             state = state,
             modifier = Modifier
                 .fillMaxSize()
-                .scrollEdges(spacing, state::bottomCut)
+                .scrollEdges(spacing, bottomCut = state::bottomCut)
                 .then(paged.list()),
-            contentPadding = PaddingValues(start = CasaSpace.control, top = ScrollRoom, end = CasaSpace.control, bottom = endRoom(ExpandableRowHeight)),
+            contentPadding = PaddingValues(start = CasaSpace.control, top = room.top, end = CasaSpace.control, bottom = room.end(ExpandableRowHeight)),
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
             itemsIndexed(lines, key = { _, line -> line.key }, contentType = { _, line -> line.cards }) { index, line ->

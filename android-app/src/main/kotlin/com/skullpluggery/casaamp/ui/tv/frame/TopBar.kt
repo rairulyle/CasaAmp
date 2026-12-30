@@ -54,7 +54,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -163,9 +162,6 @@ internal fun barsRoom(layout: WindowLayout, hasPlayer: Boolean): Dp = when (layo
     BarArrangement.ONE_AT_BOTTOM, BarArrangement.TWO_BESIDE_FOLD -> (if (hasPlayer) barHeight(layout) else BarHeight) + layout.edges.bottom + BarGap
     BarArrangement.TWO_AT_BOTTOM -> destinationsRoom(layout) + if (hasPlayer) playerRoom(layout) else 0.dp
 }
-
-/* How much of the page is under the compact player's place, with a bar at the bottom as high as `bottomBar`. */
-internal fun roomUnderPlayer(layout: WindowLayout, bottomBar: Dp): Dp = (bottomBar - destinationsRoom(layout)).coerceAtLeast(0.dp)
 
 /* What the bars show and do, in either arrangement. */
 @Immutable

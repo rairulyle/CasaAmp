@@ -15,7 +15,9 @@ private const val FOCUSED_TONE_STEP = 7.0
 private const val TONAL_TOP_TONE = 16.0
 private const val BAR_TONE = 18.0
 private const val BAR_MOST_CHROMA = 14.0
-private const val BAR_ALPHA = 0.86f
+
+/* The page goes on under a bar: enough of it shows to tell so, and too little to read there. */
+private const val BAR_ALPHA = 0.95f
 
 /* Without a hue the same tone is plain grey, and a black cover on it looks like a hole. */
 private const val GREY_TOP_TONE = 11.0

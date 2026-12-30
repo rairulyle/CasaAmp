@@ -100,7 +100,6 @@ import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.QualitiesInView
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.RowAction
-import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.SortControl
@@ -316,15 +315,15 @@ fun ItemScreen(
 
     val about = remember(header) { header.about }
     ReportScroll(state)
-    AlignedScrolling(state) { endRoom ->
+    AlignedScrolling(state, underTopBar = true) { room ->
         LazyColumn(
             state = state,
             modifier = Modifier
                 .bleedToEnd(LocalWindowLayout.current.edges.end)
                 .fillMaxSize()
-                .scrollEdges(CasaSpace.small, state::bottomCut)
+                .scrollEdges(CasaSpace.small, underTopBar = true, bottomCut = state::bottomCut)
                 .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }, fallback = playFocus),
-            contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(ExpandableRowHeight)),
+            contentPadding = PaddingValues(top = room.top, bottom = room.end(ExpandableRowHeight)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
             item(key = HEADER_KEY, contentType = HEADER_KEY) {

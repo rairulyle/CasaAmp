@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Forward30
 import androidx.compose.material.icons.rounded.Replay30
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -151,7 +152,7 @@ internal class PlayerButtonState(
 internal fun PlayerButtonState.Pills(modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(pillGap)) {
         LikeButton(pillSize)
-        track.transportActions.forEach { ActionButton(it, pillSize, pillIconSize) }
+        track.transportActions.forEach { key(it) { ActionButton(it, pillSize, pillIconSize) } }
     }
 }
 
@@ -161,7 +162,8 @@ internal fun PlayerButtonState.TransportRow(modifier: Modifier = Modifier, most:
         val shown = track.transportActions
         val sizes = rowSizes(maxWidth, shown.size, most)
         Row(horizontalArrangement = Arrangement.spacedBy(sizes.gap)) {
-            shown.forEach { ActionButton(it, DpSize(sizes.button, sizes.button), sizes.button * BUTTON_ICON, container = Color.Transparent) }
+            /* A button keeps the focus as its own where the next item brings others beside it. */
+            shown.forEach { key(it) { ActionButton(it, DpSize(sizes.button, sizes.button), sizes.button * BUTTON_ICON, container = Color.Transparent) } }
         }
     }
 }

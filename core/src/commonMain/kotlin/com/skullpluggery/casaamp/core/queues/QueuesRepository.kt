@@ -109,11 +109,11 @@ class QueuesRepository(
             ),
         )
 
-    suspend fun playPause(queueId: String) = start("play_pause", queueId, plays = _queues.value[queueId]?.state != PlaybackState.PLAYING)
+    suspend fun playPause(queueId: String) = start("play_pause", queueId, if (_queues.value[queueId]?.state == PlaybackState.PLAYING) Ask.NOTHING else Ask.PLAY)
 
     suspend fun pause(queueId: String) = command("pause", queueId)
 
-    suspend fun resume(queueId: String) = start("resume", queueId)
+    suspend fun resume(queueId: String) = start("resume", queueId, Ask.PLAY)
 
     suspend fun next(queueId: String) = start("next", queueId)
 
@@ -157,7 +157,7 @@ class QueuesRepository(
 
     /* `shuffled` also turns the queue's own shuffle on; without it the server settles that itself. */
     suspend fun playMedia(queueId: String, uris: List<String>, option: PlayOption, startItem: String?, shuffled: Boolean = false) =
-        start("play_media", queueId, plays = option == PlayOption.PLAY || option == PlayOption.REPLACE) {
+        start("play_media", queueId, if (option == PlayOption.PLAY || option == PlayOption.REPLACE) Ask.PLAY else Ask.NOTHING) {
             put("media", uris.singleOrNull()?.let(::JsonPrimitive) ?: JsonArray(uris.map(::JsonPrimitive)))
             put("option", option.wire)
             startItem?.let { put("start_item", it) }
@@ -191,26 +191,40 @@ class QueuesRepository(
         client.call("player_queues/$name", queueArgs(queueId, extra))
     }
 
-    /* `plays` is false for what leaves a queue that does not play as it is. */
-    private suspend fun start(name: String, queueId: String, plays: Boolean = true, extra: JsonObjectBuilder.() -> Unit = {}) {
-        if (plays) asked(queueId, 1)
+    private suspend fun start(name: String, queueId: String, ask: Ask = Ask.MOVE, extra: JsonObjectBuilder.() -> Unit = {}) =
+        whileAsked(queueId, ask) { client.call("player_queues/$name", queueArgs(queueId, extra), timeout = playbackStartTimeout) }
+
+    /** For a press on Play that goes to the speaker instead of its queue. */
+    suspend fun whilePlayAsked(queueId: String, command: suspend () -> Unit) = whileAsked(queueId, Ask.PLAY, command)
+
+    /* MOVE is to another track or place. NOTHING leaves a queue that does not play as it is. */
+    private enum class Ask { PLAY, MOVE, NOTHING }
+
+    private suspend fun whileAsked(queueId: String, ask: Ask, command: suspend () -> Unit) {
+        asked(queueId, ask, 1)
         try {
-            client.call("player_queues/$name", queueArgs(queueId, extra), timeout = playbackStartTimeout)
+            command()
         } finally {
-            if (plays) asked(queueId, -1)
+            asked(queueId, ask, -1)
         }
     }
 
-    private fun asked(queueId: String, more: Int) = change { all ->
-        val queue = all[queueId] ?: return@change all
-        all + (queueId to queue.copy(asked = (queue.asked + more).coerceAtLeast(0)))
+    private fun asked(queueId: String, ask: Ask, more: Int) {
+        if (ask == Ask.NOTHING) return
+        change { all ->
+            val queue = all[queueId] ?: return@change all
+            val toPlay = if (ask == Ask.PLAY) more else 0
+            all + (queueId to queue.copy(asked = (queue.asked + more).coerceAtLeast(0), askedToPlay = (queue.askedToPlay + toPlay).coerceAtLeast(0)))
+        }
     }
+
+    private fun PlayerQueue.askedAs(before: PlayerQueue?) = copy(asked = before?.asked ?: 0, askedToPlay = before?.askedToPlay ?: 0)
 
     private suspend fun follow(connection: Int) = client.followSnapshot(
         "player_queues/all",
         onSnapshot = { reply ->
             val read = decodeList<PlayerQueue>(reply)
-            change { before -> read.associate { it.queueId to it.copy(asked = before[it.queueId]?.asked ?: 0) } }
+            change { before -> read.associate { it.queueId to it.askedAs(before[it.queueId]) } }
             _readOn.value = connection
         },
         onEvent = ::apply,
@@ -255,7 +269,7 @@ class QueuesRepository(
 
     private fun put(queue: PlayerQueue) = change { all ->
         val before = all[queue.queueId]
-        all + (queue.queueId to queue.heldUntilStarted(before).copy(asked = before?.asked ?: 0))
+        all + (queue.queueId to queue.heldUntilStarted(before).askedAs(before))
     }
 
     private fun decodeQueue(data: JsonElement?): PlayerQueue? =

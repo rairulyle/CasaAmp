@@ -192,8 +192,36 @@ class TrackStartTest {
         val said = timed(100.0 to playing, 150.0 to named).later(152.5)
         assertEquals(150.0 + NAMED_SECONDS, said.startChangesAt)
         assertFalse(said.copy(gaveUpWaiting = true).timedStart(said, 153.0).showsStarting)
-        val asked = playing.copy(state = PlaybackState.IDLE, asked = 1).timedStart(null, 150.0).later(153.0)
+        val asked = pressed(PlaybackState.IDLE).later(153.0)
         assertTrue(asked.showsStarting)
-        assertFalse(asked.copy(asked = 0).timedStart(asked, 153.1).showsStarting)
+        assertFalse(asked.copy(asked = 0, askedToPlay = 0).timedStart(asked, 153.1).showsStarting)
+    }
+
+    private fun pressed(state: PlaybackState) = playing.copy(state = state).let { it.copy(asked = 1, askedToPlay = 1).timedStart(it, 150.0) }
+
+    @Test
+    fun aPressOnPlayOnAStoppedSpeakerIsAnsweredAtOnceAndUntilTheMusicIsHeard() {
+        val pressed = pressed(PlaybackState.IDLE)
+        assertTrue(pressed.showsStarting)
+        val named = told("b", elapsed = 0.0, at = 151.5, starting = true).heldUntilStarted(pressed).timedStart(pressed, 151.5)
+        assertTrue(named.showsStarting)
+        assertFalse(told("b", elapsed = 0.2, at = 152.0).heldUntilStarted(named).timedStart(named, 152.0).showsStarting)
+    }
+
+    @Test
+    fun aPausedSpeakerThatGoesOnQuicklyNeverShowsTheWait() {
+        val pressed = pressed(PlaybackState.PAUSED)
+        assertFalse(pressed.later(150.29).showsStarting)
+        val heard = told("a", elapsed = 50.4, at = 150.2).copy(asked = 1, askedToPlay = 1).heldUntilStarted(pressed).timedStart(pressed, 150.2)
+        assertFalse(heard.isStarting || heard.later(151.0).showsStarting)
+        assertTrue(pressed.later(150.3).showsStarting)
+    }
+
+    @Test
+    fun musicThatReplacesWhatIsHeardGetsTheGraceOnceItIsNamed() {
+        val asked = playing.copy(asked = 1, askedToPlay = 1)
+        val named = named.copy(asked = 1, askedToPlay = 1).heldUntilStarted(asked).timedStart(asked, 150.0)
+        assertFalse(named.later(151.9).showsStarting)
+        assertTrue(named.later(152.0).showsStarting)
     }
 }

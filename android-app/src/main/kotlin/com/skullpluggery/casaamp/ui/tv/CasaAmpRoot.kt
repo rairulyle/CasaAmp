@@ -718,7 +718,8 @@ private fun HomeRoute(playback: PlaybackViewModel, heroes: HeroViewModel, onNavi
 @Composable
 private fun rememberTouchedHero(rows: Loadable<List<HomeShelf>>, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit): TouchedHero {
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
-    val shows = remember(nowPlaying, rows) { homeHeroOf(nowPlaying, heroShelves(rows)) }
+    val awaited by playback.awaitedMusic.collectAsStateWithLifecycle()
+    val shows = remember(nowPlaying, rows, awaited) { homeHeroOf(nowPlaying, heroShelves(rows), awaited) }
     val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
     val actions = remember(playback, onNavigate) {
         HomeHeroActions(

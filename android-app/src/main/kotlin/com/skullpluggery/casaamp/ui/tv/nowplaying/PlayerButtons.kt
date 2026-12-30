@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -69,15 +71,16 @@ private val smallIconSize = 20.dp
 internal val PillsWidth = pillSize.width
 internal val BesideGap = 14.dp
 internal val MoreSize = 43.dp
-internal val BesideTitleSize = 40.dp
+private val besideTransportSize = 40.dp
 
 private const val BUTTON_GAP = 0.09f
 private const val BUTTON_ICON = 0.73f
-private val gapLeast = 22.dp
+private val gapLeast = CasaSpace.control
+private val endGap = CasaSpace.small
 private val gapMost = 40.dp
-private val spokenGap = CasaSpace.small
+private val spokenGap = CasaSpace.small / 2
 
-internal const val MOST_PILLS = 4
+internal const val MOST_PILLS = 5
 internal val stackGap = CasaSpace.medium
 private val pillsBesideTitleFrom = 500.dp
 
@@ -97,7 +100,7 @@ internal fun primaryPlace(look: NowPlayingLook, actions: List<PlayerAction>, lay
     NowPlayingLook.VINYL -> when {
         PlayerAction.SKIP_BACK in actions -> PrimaryPlace.Row
         layout.vinylOverPills != null -> PrimaryPlace.Stack
-        layout.roomAboveBar >= tallestStack && layout.besidePillsWidth >= layout.emsOf(CasaType.rowTitle, NAME_EMS) -> PrimaryPlace.StackBeside
+        layout.roomAboveBar >= layout.lowerStack && layout.besidePillsWidth >= layout.emsOf(CasaType.rowTitle, NAME_EMS) -> PrimaryPlace.StackBeside
         else -> PrimaryPlace.Row
     }
 }
@@ -112,23 +115,30 @@ internal val WindowLayout.vinylOverPills: Dp?
 
 private val WindowLayout.overPills get() = edges.top + roomAboveTitle - stackGap * 2 - stackHeight(MOST_PILLS)
 
-/* What the arrow for the rest and the pills leave to the words between them. */
-internal val WindowLayout.besidePillsWidth: Dp get() = columnWidth - MoreSize - PillsWidth - BesideGap * 2
+/* What the pills leave to the words beside them. */
+internal val WindowLayout.besidePillsWidth: Dp get() = columnWidth - PillsWidth - BesideGap
 
 internal fun stackHeight(count: Int): Dp = pillSize.height * count + pillGap * (count - 1)
 
-/* With the gap to the bar under it. */
-internal val tallestStack = stackHeight(MOST_PILLS) + CasaSpace.small
+/* What the pills need over the bar, with the gap to it. Under a turntable the highest one may stand over the platter's edge, at
+   whose other side the arm ends. */
+internal val WindowLayout.lowerStack: Dp
+    get() = stackHeight(if (artAbove && artShown && laptop == null) MOST_PILLS - 1 else MOST_PILLS) + CasaSpace.small
 
 internal class RowSizes(val button: Dp, val gap: Dp)
 
-/* Three buttons have Mochy's sizes; five share the width. */
-internal fun rowSizes(width: Dp, count: Int, button: Dp): RowSizes =
-    if (count <= 3) {
-        RowSizes(button, (width * BUTTON_GAP).coerceIn(gapLeast, gapMost))
-    } else {
-        RowSizes(minOf(button, (width - spokenGap * (count - 1)) / count).coerceAtLeast(TouchTarget), spokenGap)
-    }
+/* `count` buttons between the like and what opens the rest, which stand at the row's ends, `ends` of them. Up to three have
+   Mochy's sizes where the width allows, in the middle of the row whatever stands at its ends; five share what there is. */
+internal fun rowSizes(width: Dp, count: Int, ends: Int, button: Dp): RowSizes {
+    if (count > 3) return RowSizes(minOf(button, (width - besideTransportSize * ends - spokenGap * (count + ends - 1)) / count), spokenGap)
+    val middle = if (ends == 0) width else width - (besideTransportSize + endGap) * 2
+    val size = minOf(button, (middle - gapLeast * 2) / 3)
+    return RowSizes(size, ((middle - size * 3) / 2).coerceAtMost((width * BUTTON_GAP).coerceAtMost(gapMost)))
+}
+
+/* Seven buttons reach a little into the margins of a narrow window, rather than being too small for a finger. */
+internal fun rowWidth(width: Dp, count: Int, ends: Int): Dp =
+    maxOf(width, minOf(width + CasaSpace.control * 2, TouchTarget * (count + ends)))
 
 internal class PlayerButtonState(
     val track: NowPlaying,
@@ -139,31 +149,30 @@ internal class PlayerButtonState(
 )
 
 @Composable
-internal fun PlayerButtonState.Pills(modifier: Modifier = Modifier) {
+internal fun PlayerButtonState.Pills(menu: MoreMenu, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(pillGap)) {
+        MoreButton(menu, pillSize)
         LikeButton(pillSize)
         track.transportActions.forEach { key(it) { ActionButton(it, pillSize, pillIconSize) } }
     }
 }
 
 @Composable
-internal fun PlayerButtonState.TransportRow(modifier: Modifier = Modifier, most: Dp = LocalWindowLayout.current.transportButton) {
+internal fun PlayerButtonState.TransportRow(modifier: Modifier = Modifier, menu: MoreMenu? = null, most: Dp = LocalWindowLayout.current.transportButton) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val shown = track.transportActions
-        val sizes = rowSizes(maxWidth, shown.size, most)
-        Row(horizontalArrangement = Arrangement.spacedBy(sizes.gap)) {
-            /* A button keeps the focus as its own where the next item brings others beside it. */
-            shown.forEach { key(it) { ActionButton(it, DpSize(sizes.button, sizes.button), sizes.button * BUTTON_ICON, container = Color.Transparent) } }
+        val ends = listOfNotNull(like, menu).size
+        val width = rowWidth(maxWidth, shown.size, ends)
+        val sizes = rowSizes(width, shown.size, ends, most)
+        val end = DpSize(besideTransportSize, besideTransportSize)
+        Row(modifier = Modifier.requiredWidth(width), horizontalArrangement = if (ends == 0) Arrangement.Center else Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            if (like != null) LikeButton(end) else if (ends > 0 && shown.size <= 3) Spacer(modifier = Modifier.size(end))
+            Row(horizontalArrangement = Arrangement.spacedBy(sizes.gap)) {
+                /* A button keeps the focus as its own where the next item brings others beside it. */
+                shown.forEach { key(it) { ActionButton(it, DpSize(sizes.button, sizes.button), sizes.button * BUTTON_ICON, container = Color.Transparent) } }
+            }
+            menu?.let { MoreButton(it, end) }
         }
-    }
-}
-
-/* In a look whose transport stands in a row: the like and what opens the rest, beside the title. */
-@Composable
-internal fun PlayerButtonState.LikeAndMore(menu: MoreMenu, modifier: Modifier = Modifier) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-        LikeButton(DpSize(BesideTitleSize, BesideTitleSize))
-        MoreButton(menu, BesideTitleSize)
     }
 }
 
@@ -196,14 +205,14 @@ private fun PlayerButtonState.ActionButton(action: PlayerAction, size: DpSize, i
 
 /* The open menu draws its own in this one's place. */
 @Composable
-internal fun MoreButton(menu: MoreMenu, size: Dp, modifier: Modifier = Modifier) {
+internal fun MoreButton(menu: MoreMenu, size: DpSize, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     val layout = LocalWindowLayout.current
     TouchButton(
         icon = AppIcons.Collapse,
         label = stringResource(R.string.action_more),
         onClick = menu::show,
-        size = DpSize(size, size),
+        size = size,
         iconSize = chevronIconSize,
         modifier = modifier
             .onGloballyPositioned { menu.stands(with(density) { DpRect(it.positionInRoot().let { at -> DpOffset(at.x.toDp(), at.y.toDp()) }, it.size.toSize().toDpSize()) }, layout) }

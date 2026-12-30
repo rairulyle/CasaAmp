@@ -42,6 +42,12 @@ class MorePlaceTest {
         book to chevron(740.dp, 380.dp),
         laptop to chevron(24.dp, 540.dp),
         laptop to chevron(640.dp, 470.dp),
+        phone to pill(328.dp, 440.dp),
+        touched(360.dp, 840.dp) to pill(277.dp, 374.dp),
+        touched(416.dp, 657.dp) to pill(333.dp, 191.dp),
+        touched(360.dp, 640.dp) to pill(277.dp, 174.dp),
+        unfolded to pill(600.dp, 390.dp),
+        television to pill(853.dp, 150.dp),
         television to chevron(868.dp, 170.dp),
         television to chevron(518.dp, 262.dp),
     )
@@ -49,6 +55,8 @@ class MorePlaceTest {
     private fun touched(width: Dp, height: Dp) = WindowLayout(width, height, television = false, insets = Edges(top = 24.dp, bottom = bar))
 
     private fun chevron(left: Dp, top: Dp) = DpRect(left, top, left + 43.dp, top + 43.dp)
+
+    private fun pill(left: Dp, top: Dp) = DpRect(left, top, left + 59.dp, top + 42.dp)
 
     private fun apart(a: DpRect, b: DpRect) = a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top
 
@@ -66,6 +74,11 @@ class MorePlaceTest {
     @Test fun aListThatHoldsAllItsRowsDoesNotScrollWhereverItStands() {
         (0..40).map { chevron(740.dp, 200.dp + it.dp * 0.381f) }.forEach { assertFalse(morePlace(unfoldedSideways, it, all - 1).scrolls, "$it") }
         assertTrue(morePlace(touched(320.dp, 240.dp), chevron(260.dp, 60.dp), all).scrolls)
+    }
+
+    @Test fun fromThePillsItStandsAboveOrBesideTheTransport() = opened.filter { (_, anchor) -> anchor.width == 59.dp }.forEach { (layout, pill) ->
+        val list = morePlace(layout, pill, all).list
+        assertTrue(list.right <= pill.left || list.bottom <= pill.top, "$list by $pill in $layout")
     }
 
     @Test fun theListKeepsToTheChevronsSideOfAFold() {

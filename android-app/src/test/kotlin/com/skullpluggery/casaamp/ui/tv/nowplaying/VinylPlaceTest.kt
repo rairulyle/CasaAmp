@@ -7,8 +7,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.TurntablePlace
 import com.skullpluggery.casaamp.theme.placeIn
+import com.skullpluggery.casaamp.core.playback.PlayerAction
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.Hinge
+import com.skullpluggery.casaamp.ui.common.SystemText
 import com.skullpluggery.casaamp.ui.common.TelevisionInsets
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.test.Test
@@ -80,8 +83,25 @@ class VinylPlaceTest {
         assertTrue(arm.right <= (layout.width / 2 - handleLength / 2).value || arm.top >= (layout.handleTop + handleBottom).value, "$arm in $layout")
     }
 
+    /* The arm goes from its base at the upper right to its head at the lower left. */
+    @Test fun theHighestPillBesideTheTitleStandsClearOfTheArm() {
+        val music = listOf(PlayerAction.PREVIOUS, PlayerAction.PLAY_PAUSE, PlayerAction.NEXT)
+        listOf(320 to 568, 344 to 800, 360 to 640, 360 to 780, 360 to 840, 411 to 891, 416 to 657, 616 to 816, 701 to 841).forEach { (width, height) ->
+            listOf(1f, 1.3f).map { WindowLayout(width.dp, height.dp, television = false, insets = bars, fontScale = it, textScale = SystemText(it)) }.flatMap { listOf(it, it.withLyricsCard()) }.filter { it.artShown }.forEach { layout ->
+                val plan = columnPlan(NowPlayingLook.VINYL, music, layout)
+                if (plan.place != PrimaryPlace.StackBeside) return@forEach
+                val under = layout.edges.bottom + layout.timesHeight + ProgressBarHeight + plan.gap + if (plan.qualityBelow) plan.gap + layout.qualityHeight else 0.dp
+                val top = (layout.height - under - stackHeight(MOST_PILLS)).value
+                val left = (layout.width - layout.textEdges.end - PillsWidth).value
+                val arm = layout.place().arm
+                val along = ((top - arm.top) / arm.height).coerceIn(0f, 1f)
+                assertTrue(top >= arm.bottom || arm.right - arm.width * along <= left - 16f, "a pill at $left, $top on $arm in $layout")
+            }
+        }
+    }
+
     @Test fun noPillStandsOnTheArm() {
-        val high = WindowLayout(360.dp, 1060.dp, television = false, insets = bars)
+        val high = WindowLayout(360.dp, 1160.dp, television = false, insets = bars)
         listOf(high, high.withLyricsCard()).forEach { layout ->
             assertTrue(layout.vinylOverPills != null)
             assertTrue(layout.place().arm.bottom <= (layout.vinylHeight + stackGap).value, "$layout")

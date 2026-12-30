@@ -19,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -579,6 +580,9 @@ private fun BarArea(
     val density = LocalDensity.current
     val layout = LocalWindowLayout.current
     val track = playing?.track?.takeIf { it.hasTrack }
+    val playingNow by rememberUpdatedState(playing?.now)
+    /* Another one for another track only: the server tells of the position all the time, which must not lay out the bar again. */
+    val position = remember(playback, track) { { playback.position(playingNow) } }
     val account = accounts.firstOrNull { it.active }
     val playPause = remember(playback) { { playback.act { playPause() }; Unit } }
     Box(modifier = Modifier.fillMaxSize()) {
@@ -590,6 +594,7 @@ private fun BarArea(
                 TopBar(
                     section = section,
                     track = track,
+                    position = position,
                     tier = playing?.quality?.tier,
                     silentHere = silentHere,
                     speaker = speaker,
@@ -611,7 +616,7 @@ private fun BarArea(
                     hero = homeHeroOf(track, shelves = null),
                     heroInView = frame.heroInView,
                 )
-                BottomBar(section, track, playerShown, tier = playing?.quality?.tier, silentHere = silentHere, offersStats = offersStats, frame = frame, onPress = onPress, onPlayPause = playPause)
+                BottomBar(section, track, position, playerShown, tier = playing?.quality?.tier, silentHere = silentHere, offersStats = offersStats, frame = frame, onPress = onPress, onPlayPause = playPause)
             }
         }
         val chipBottom = if (layout.sectionsBelow) frame.bottomBarHeight else layout.edges.bottom
@@ -717,7 +722,8 @@ private fun HomeRoute(playback: PlaybackViewModel, heroes: HeroViewModel, onNavi
 
 @Composable
 private fun rememberTouchedHero(rows: Loadable<List<HomeShelf>>, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit): TouchedHero {
-    val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
+    val playingNow = playback.playingNow.collectAsStateWithLifecycle()
+    val nowPlaying by remember(playingNow) { derivedStateOf { playingNow.value?.track } }
     val awaited by playback.awaitedMusic.collectAsStateWithLifecycle()
     val shows = remember(nowPlaying, rows, awaited) { homeHeroOf(nowPlaying, heroShelves(rows), awaited) }
     val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
@@ -729,7 +735,9 @@ private fun rememberTouchedHero(rows: Loadable<List<HomeShelf>>, playback: Playb
             play = { playback.playMedia(listOf(it.uri), defaultPlayOption(it.mediaType)) },
         )
     }
-    return TouchedHero(shows, silentHere && LocalWindowLayout.current.sectionsBelow, heroes.focused, actions)
+    val standsForPlayer = LocalWindowLayout.current.sectionsBelow
+    val playing = remember(playback, playingNow, nowPlaying) { Playing(nowPlaying) { playback.position(playingNow.value) } }
+    return TouchedHero(shows, silentHere && standsForPlayer, playing.takeIf { standsForPlayer }, heroes.focused, actions)
 }
 
 @Composable

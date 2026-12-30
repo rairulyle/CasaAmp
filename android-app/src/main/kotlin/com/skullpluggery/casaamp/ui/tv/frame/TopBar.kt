@@ -171,6 +171,7 @@ internal fun roomUnderPlayer(layout: WindowLayout, bottomBar: Dp): Dp = (bottomB
 fun TopBar(
     section: Destination,
     track: NowPlaying?,
+    position: () -> Double,
     tier: QualityTier?,
     silentHere: Boolean,
     speaker: Player?,
@@ -217,7 +218,7 @@ fun TopBar(
         content = {
             Box {
                 if (track != null) {
-                    MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = wiring(BarItem.Player).fillMaxWidth())
+                    MiniPlayer(track = track, position = position, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = wiring(BarItem.Player).fillMaxWidth())
                 } else {
                     NothingPlayingChip(Modifier.fillMaxWidth())
                 }
@@ -345,7 +346,7 @@ fun TopCorner(
 /* The compact player, while there is one, over the destinations with their names. Its place is kept while it is not
    `playerShown`, so that nothing moves with it. */
 @Composable
-fun BottomBar(section: Destination, track: NowPlaying?, playerShown: Boolean, tier: QualityTier?, silentHere: Boolean, offersStats: Boolean, frame: FrameState, onPress: (BarItem) -> Unit, onPlayPause: () -> Unit) {
+fun BottomBar(section: Destination, track: NowPlaying?, position: () -> Double, playerShown: Boolean, tier: QualityTier?, silentHere: Boolean, offersStats: Boolean, frame: FrameState, onPress: (BarItem) -> Unit, onPlayPause: () -> Unit) {
     val items = barItems(section, hasPlayer = track != null, offersStats = offersStats)
     val edges = LocalWindowLayout.current.edges
     Column(
@@ -355,7 +356,7 @@ fun BottomBar(section: Destination, track: NowPlaying?, playerShown: Boolean, ti
         if (track != null) {
             if (!playerShown) MiniPlayerArtEffect(track)
             RisingPlayer(playerShown, frame) {
-                MiniPlayer(track = track, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = frame.follows(BarItem.Player).padding(end = LocalWindowLayout.current.playerEnd).fillMaxWidth())
+                MiniPlayer(track = track, position = position, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = frame.follows(BarItem.Player).padding(end = LocalWindowLayout.current.playerEnd).fillMaxWidth())
             }
         }
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -470,6 +471,7 @@ private fun TopBarPreview(
                 TopBar(
                     section = section,
                     track = track,
+                    position = { 55.0 },
                     tier = QualityTier.LOSSLESS.takeIf { track != null },
                     silentHere = false,
                     speaker = speaker,

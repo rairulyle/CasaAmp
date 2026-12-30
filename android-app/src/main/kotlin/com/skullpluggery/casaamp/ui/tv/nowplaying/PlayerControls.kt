@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import android.content.Context
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -14,7 +15,9 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,6 +49,7 @@ import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 /* What goes away with the focus can hand it on by itself, and what takes its place needs a frame to be there. */
@@ -65,15 +69,23 @@ private val remoteKeys = mapOf(
 /* Now playing's controls, which rest while no one uses them (`ControlsRest`). The key or the finger that brings them back
    does nothing else to them; what the key does to the music is `keyWhile`'s. */
 @Stable
-internal class PlayerControls(private val rest: ControlsRest, shown: State<Boolean>) {
-    val shown by shown
+internal class PlayerControls(private val rest: ControlsRest, shown: State<Boolean>, private val now: () -> Long = SystemClock::uptimeMillis) {
+    private val used by shown
+
+    /* For a finger they come once it lifts: nothing moves away under it. */
+    val shown: Boolean get() = used && !bringsBack
+    private var gone: State<Float> = mutableFloatStateOf(0f)
+
+    /* How far they are gone, 0 to 1. */
+    val rests: Float get() = gone.value
+    private var touchedAt: Long? = null
     private var uses by mutableIntStateOf(0)
     val inUse: Boolean get() = uses > 0
     private val held = mutableSetOf<Key>()
     private var release: (() -> Unit)? = null
 
     /* The finger that brought them back is still down. */
-    var bringsBack = false
+    var bringsBack by mutableStateOf(false)
         private set
 
     fun keep(): () -> Unit {
@@ -83,8 +95,29 @@ internal class PlayerControls(private val rest: ControlsRest, shown: State<Boole
 
     /* A finger that stays down, such as one that holds a slider still, uses them all the while. */
     fun touched(down: Boolean) {
+        touchedAt = now()
         if (down) release = release ?: keep() else release = release?.let { it(); null }
         if (rest.used()) bringsBack = down else if (!down) bringsBack = false
+    }
+
+    /* Until no finger has been at the buttons for a while: it may be about to press the same one again. */
+    suspend fun leftAlone() {
+        while (true) {
+            if (release != null) snapshotFlow { inUse }.first { !it }
+            val left = (touchedAt ?: return) + FINGER_MAY_RETURN_MILLIS - now()
+            if (left <= 0) return
+            delay(left)
+        }
+    }
+
+    @Composable
+    fun Rests() {
+        val motion = LocalEffects.current.motion
+        gone = animateFloatAsState(
+            targetValue = if (shown) 0f else 1f,
+            animationSpec = if (!motion) snap() else if (shown) CasaMotion.controlsCome else CasaMotion.controlsGo,
+            label = "controlsRest",
+        )
     }
 
     /* Whether the key is not for what has the focus, up to its release. */
@@ -99,6 +132,19 @@ internal class PlayerControls(private val rest: ControlsRest, shown: State<Boole
     }
 }
 
+private const val FINGER_MAY_RETURN_MILLIS = 3_000L
+
+/* `value` once no finger can be about to press a button that it would move. */
+@Composable
+internal fun <T> PlayerControls?.onceLeftAlone(value: T): T {
+    var held by remember { mutableStateOf(value) }
+    LaunchedEffect(this, value) {
+        this@onceLeftAlone?.leftAlone()
+        held = value
+    }
+    return held
+}
+
 /* Null in a preview, where nothing rests. */
 internal val LocalPlayerControls = staticCompositionLocalOf<PlayerControls?> { null }
 
@@ -111,6 +157,7 @@ fun RestingControls(rest: ControlsRest, playing: Boolean, panelOpen: Boolean, on
     val panel by rememberUpdatedState(panelOpen)
     val explored by rememberExploredByTouch()
     LaunchedEffect(rest) { rest.watch(snapshotFlow { controlsMayRest(plays, inUse = panel || controls.inUse, exploredByTouch = explored) }) }
+    controls.Rests()
     CompositionLocalProvider(LocalPlayerControls provides controls) {
         Box(
             modifier = Modifier
@@ -145,20 +192,14 @@ internal fun KeepsControls(inUse: Boolean) {
     }
 }
 
-/* On what goes while the controls rest. It keeps its place and takes no layer of its own: a layer would cut a focused
-   button that has grown past it. */
+/* On what goes while the controls rest. It takes no layer of its own: a layer would cut a focused button that has grown past
+   it. */
 @Composable
 internal fun Modifier.restsWhenUnused(): Modifier {
     val controls = LocalPlayerControls.current ?: return this
-    val motion = LocalEffects.current.motion
-    val shown = animateFloatAsState(
-        targetValue = if (controls.shown) 1f else 0f,
-        animationSpec = if (!motion) snap() else if (controls.shown) CasaMotion.controlsCome else CasaMotion.controlsGo,
-        label = "controlsRest",
-    )
     return this
         .graphicsLayer {
-            alpha = shown.value
+            alpha = 1f - smoothStep(controls.rests / CasaMotion.CONTROLS_GONE_BY)
             compositingStrategy = CompositingStrategy.ModulateAlpha
         }
         .pointerInput(controls) {

@@ -18,7 +18,7 @@ import kotlinx.coroutines.test.runTest
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerControlsTest {
     private val rest = ControlsRest()
-    private val controls = PlayerControls(rest, mutableStateOf(true))
+    private val controls = PlayerControls(rest, mutableStateOf(true)) { 0 }
 
     private val done = mutableListOf<PlayerAction>()
 
@@ -109,5 +109,28 @@ class PlayerControlsTest {
         assertTrue(controls.inUse)
         done.last()()
         assertFalse(controls.inUse)
+    }
+
+    @Test
+    fun aFingerSeesThemComeOnceItLifts() = runTest {
+        val gone = PlayerControls(rest, mutableStateOf(true)) { testScheduler.currentTime }
+        rested()
+        gone.touched(down = true)
+        assertTrue(rest.shown.value)
+        assertFalse(gone.shown, "nothing moves from under it")
+        gone.touched(down = false)
+        assertTrue(gone.shown)
+    }
+
+    @Test
+    fun whatWouldMoveThemWaitsUntilTheFingerIsGoneForAWhile() = runTest {
+        val controls = PlayerControls(rest, mutableStateOf(true)) { testScheduler.currentTime }
+        controls.leftAlone()
+        assertEquals(0, testScheduler.currentTime, "no finger was there")
+        advanceTimeBy(100)
+        controls.touched(down = true)
+        controls.touched(down = false)
+        controls.leftAlone()
+        assertEquals(3_100, testScheduler.currentTime)
     }
 }

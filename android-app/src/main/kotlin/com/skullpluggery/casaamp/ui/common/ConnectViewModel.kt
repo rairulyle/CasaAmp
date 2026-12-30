@@ -9,45 +9,67 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.server.CheckedServer
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.ServerCheck
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.server.ServerSource
 import com.skullpluggery.casaamp.core.server.checkedServers
+import com.skullpluggery.casaamp.core.session.ApprovalSignIn
+import com.skullpluggery.casaamp.core.session.BrowserMethod
+import com.skullpluggery.casaamp.core.session.BrowserSignIn
+import com.skullpluggery.casaamp.core.session.Handover
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.core.session.SignInOffer
 import com.skullpluggery.casaamp.core.session.SignInResult
+import com.skullpluggery.casaamp.core.session.SignInStop
 import com.skullpluggery.casaamp.signin.DeviceSignIn
-import com.skullpluggery.casaamp.signin.Handover
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.produceIn
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.scan
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TYPED = "typed"
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ConnectViewModel(
     private val session: MaSession,
     serverSource: ServerSource,
     confirmServer: suspend (DiscoveredServer) -> Boolean,
     serverInfo: suspend (baseUrl: String) -> ServerInfo?,
     newDeviceSignIn: (CoroutineScope) -> DeviceSignIn,
+    newBrowserSignIn: (CoroutineScope) -> BrowserSignIn,
+    private val calls: SignInCalls,
+    private val hasBrowser: Boolean,
     private val deviceName: String,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
     private val deviceSignIn = newDeviceSignIn(viewModelScope)
+    private val browserSignIn = newBrowserSignIn(viewModelScope)
+    private val approvalSignIn = ApprovalSignIn(calls, viewModelScope)
 
     data class UiState(val signingIn: Boolean = false, val error: SignInError? = null)
 
@@ -91,6 +113,63 @@ class ConnectViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, OtherDeviceUi())
 
+    private data class Offered(val server: CheckedServer, val offer: SignInOffer)
+
+    private var lastOffered: Offered? = null
+
+    /* Asked again each time the screen is shown: an administrator may have changed it since. */
+    private val offered: StateFlow<Offered?> = combine(checked, shown, ::Pair).distinctUntilChanged()
+        .transformLatest { (server, isShown) ->
+            val known = lastOffered?.takeIf { it.server == server }
+            if (known == null) emit(null)
+            if (server != null && isShown) emit(Offered(server, calls.offer(server) ?: known?.offer ?: SignInOffer()).also { lastOffered = it })
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The ways to sign in besides another device's own page. `noWay` when the server has none that works here. */
+    data class WaysUi(
+        val offer: SignInOffer = SignInOffer(),
+        val browser: BrowserSignIn.State = BrowserSignIn.State.Off,
+        val approval: ApprovalSignIn.State = ApprovalSignIn.State.Off,
+        val noWay: Boolean = false,
+    ) {
+        val stopped: SignInStop?
+            get() = (browser as? BrowserSignIn.State.Stopped)?.why ?: (approval as? ApprovalSignIn.State.Stopped)?.why
+    }
+
+    val ways: StateFlow<WaysUi> = combine(offered, browserSignIn.state, approvalSignIn.state, deviceSignIn.state) { offered, browser, approval, page ->
+        val here = offered?.offer?.without(hasBrowser) ?: SignInOffer()
+        val pageHelps = offered?.offer?.isEmpty == false && page != DeviceSignIn.State.Unavailable
+        WaysUi(here, browser, approval, noWay = here.isEmpty && !pageHelps)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, WaysUi())
+
+    /** The page to open in this device's browser, each once. */
+    val pages: Flow<BrowserSignIn.State.Waiting> = browserSignIn.state.filterIsInstance<BrowserSignIn.State.Waiting>()
+        .buffer(Channel.CONFLATED).produceIn(viewModelScope).receiveAsFlow()
+
+    fun signInWith(method: BrowserMethod) {
+        val server = readyForAnotherWay() ?: return
+        browserSignIn.start(server, method)
+    }
+
+    fun askForApproval() {
+        val server = readyForAnotherWay() ?: return
+        approvalSignIn.start(server)
+    }
+
+    /** Ends what `signInWith` or `askForApproval` began, or takes back what it said. */
+    fun cancelOtherWay() {
+        browserSignIn.cancel()
+        approvalSignIn.cancel()
+    }
+
+    private fun readyForAnotherWay(): CheckedServer? {
+        if (_ui.value.signingIn) return null
+        cancelOtherWay()
+        _ui.value = UiState()
+        return offered.value?.server
+    }
+
     private val renewals = MutableStateFlow(0)
 
     /** Whether Connect is on screen with the app in front. */
@@ -121,14 +200,15 @@ class ConnectViewModel(
            front, signed out and no sign-in under way. Every start, a retry after a failed hand-over included,
            comes from here, and the page stops the moment the answer turns to no. */
         viewModelScope.launch {
-            combine(checked, shown, session.state.map { it is SessionState.SignedOut }, _ui.map { it.signingIn }, renewals) {
-                    server, isShown, signedOut, signingIn, renewal ->
-                server.takeIf { isShown && signedOut && !signingIn } to renewal
-            }.distinctUntilChanged().collect { (server, _) ->
-                if (server == null) deviceSignIn.stop() else deviceSignIn.start(server, deviceName)
+            combine(offered, shown, session.state.map { it is SessionState.SignedOut }, _ui.map { it.signingIn }, renewals) {
+                    offered, isShown, signedOut, signingIn, renewal ->
+                offered.takeIf { isShown && signedOut && !signingIn && it?.offer?.wantsPage == true } to renewal
+            }.distinctUntilChanged().collect { (offered, _) ->
+                if (offered == null) deviceSignIn.stop() else deviceSignIn.start(offered.server, deviceName, offered.offer)
             }
         }
-        viewModelScope.launch { deviceSignIn.tokens.collect(::signInWith) }
+        viewModelScope.launch { merge(deviceSignIn.tokens, browserSignIn.tokens, approvalSignIn.tokens).collect(::signInWith) }
+        viewModelScope.launch { offered.map { it?.server }.distinctUntilChanged().drop(1).collect { cancelOtherWay() } }
         viewModelScope.launch {
             snapshotFlow { texts() }
                 .drop(1)
@@ -144,6 +224,7 @@ class ConnectViewModel(
      *  its own prefill. */
     fun discard() {
         backedOut = true
+        cancelOtherWay()
         signInJob?.cancel()
         applyPrefill()
         _ui.value = UiState()
@@ -179,6 +260,7 @@ class ConnectViewModel(
         val addressInput = address.text.toString()
         val usernameInput = username.text.toString()
         val passwordInput = password.text.toString()
+        cancelOtherWay()
         runSignIn { session.signIn(addressInput, usernameInput, passwordInput) }
     }
 
@@ -193,6 +275,9 @@ class ConnectViewModel(
             if (_ui.value.error == SignInError.CLIENT_CERTIFICATE) signIn()
         }
     }
+
+    /* Where the server itself has another device approve the sign-in, that takes the page's place. */
+    private val SignInOffer.wantsPage get() = !approval && !isEmpty
 
     private suspend fun signInWith(handover: Handover) {
         val (baseUrl, _, serverId) = handover.server

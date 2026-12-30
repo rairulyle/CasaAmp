@@ -1,6 +1,8 @@
 package com.skullpluggery.casaamp.signin
 
 import com.skullpluggery.casaamp.core.session.isPlausibleToken
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -21,7 +23,19 @@ import kotlin.concurrent.thread
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
-/** Hands one sign-in token from another device's browser to this app, through a short-lived page on the local network. */
+/** What a portal does with a browser that signs in elsewhere, such as at Home Assistant, and comes back to it. */
+interface BrowserLinks {
+    /** Shown to a browser that came back. */
+    val afterReturn: DeviceSignInPage
+
+    /** Where the browser goes for the method of this number, to come back to `returnAddress`; null if it cannot go. */
+    suspend fun start(method: Int, returnAddress: String): String?
+
+    /** What to do once the browser has its answer; null for a return that is not this sign-in's. */
+    fun returned(secret: String, query: String): (() -> Unit)?
+}
+
+/** Hands one sign-in from a browser to this app, through a short-lived page: another device's browser on the local network, or this device's own. */
 interface SignInPortal {
     class Opened(val port: Int, val code: String)
 
@@ -33,8 +47,9 @@ interface SignInPortal {
         data object Expired : Outcome
     }
 
-    /** Serves on [host]; null if it cannot listen there. [onOutcome] is called at most once, from a server thread. */
-    suspend fun open(host: String, page: (code: String) -> DeviceSignInPage, onOutcome: (Outcome) -> Unit): Opened?
+    /** Serves on [host]; null if it cannot listen there. Without a [page] it only takes a browser back. [onOutcome] is called at
+     *  most once, from a server thread. */
+    suspend fun open(host: String, page: (code: String) -> DeviceSignInPage?, links: BrowserLinks, onOutcome: (Outcome) -> Unit): Opened?
 
     fun close()
 }
@@ -47,6 +62,7 @@ const val MAX_CONNECTIONS = 8
 const val MAX_HEAD_BYTES = 8 * 1024
 const val MAX_HEADERS = 32
 const val CONNECTION_LIFETIME_MILLIS = 5_000
+private const val START_MILLIS = 4_000L
 val CODE_LIFETIME: Duration = 10.minutes
 
 private const val BACKLOG = 8
@@ -69,7 +85,8 @@ private class Run(
     val listener: ServerSocket,
     val code: String,
     val startedAt: Long,
-    val page: DeviceSignInPage,
+    val page: DeviceSignInPage?,
+    val links: BrowserLinks,
     val onOutcome: (SignInPortal.Outcome) -> Unit,
 ) {
     val wrong = AtomicInteger()
@@ -77,11 +94,13 @@ private class Run(
     val connections: MutableSet<Connection> = ConcurrentHashMap.newKeySet()
 }
 
-private class Request(val method: String, val path: String, val headers: Map<String, String>, val body: ByteArray)
+private class Request(val method: String, val path: String, val query: String, val headers: Map<String, String>, val body: ByteArray) {
+    val isGet get() = method == "GET" && body.isEmpty()
+}
 
 private class Refused : Exception()
 
-private enum class Route { PAGE, TOKEN }
+private enum class Route { PAGE, TOKEN, START, RETURN }
 
 /*
  * A deliberately small HTTP/1.1 listener, so nothing one device on the network does can hold it:
@@ -97,7 +116,8 @@ private enum class Route { PAGE, TOKEN }
  *   only with a Content-Length of at most 8 KB;
  * - when a run ends for any reason, every socket it accepted is closed.
  * Only what can test a code costs one of its MAX_WRONG_REQUESTS guesses: a request whose path starts with
- * something code-shaped but is not exactly the page or the token post for the current code, and anything
+ * something code-shaped but is not exactly the page, the token post, a method's link or this sign-in's own return
+ * for the current code, and anything
  * that sent bytes it could not finish in time or that could not be parsed. A connection that never sends a
  * byte, and a complete request for a path that is not code-shaped (a browser's /favicon.ico), cost nothing.
  * Nothing about a request is ever logged: its path holds the code, its body the token.
@@ -110,7 +130,12 @@ class DeviceSignInServer(
 
     private fun newCode() = String(CharArray(CODE_LENGTH) { CODE_ALPHABET[random.nextInt(CODE_ALPHABET.length)] })
 
-    override suspend fun open(host: String, page: (code: String) -> DeviceSignInPage, onOutcome: (SignInPortal.Outcome) -> Unit): SignInPortal.Opened? {
+    override suspend fun open(
+        host: String,
+        page: (code: String) -> DeviceSignInPage?,
+        links: BrowserLinks,
+        onOutcome: (SignInPortal.Outcome) -> Unit,
+    ): SignInPortal.Opened? {
         close()
         if (!ipv4Literal.matches(host)) return null
         val listener = try {
@@ -119,7 +144,7 @@ class DeviceSignInServer(
             return null
         }
         val code = newCode()
-        val started = Run(listener, code, now(), page(code), onOutcome)
+        val started = Run(listener, code, now(), page(code), links, onOutcome)
         synchronized(this) { run = started }
         thread(isDaemon = true, name = "casaamp-sign-in") { accept(started) }
         return SignInPortal.Opened(listener.localPort, code)
@@ -210,7 +235,9 @@ class DeviceSignInServer(
         }
         val route = routeOf(request.path, current.code)
         when {
-            route == Route.PAGE && request.method == "GET" && request.body.isEmpty() -> page(connection, current)
+            route == Route.PAGE && request.isGet && current.page != null -> respond(connection, 200, current.page, current)
+            route == Route.START && request.isGet && current.page != null -> startElsewhere(connection, current, request)
+            route == Route.RETURN && request.isGet -> comeBack(connection, current, request)
             route == Route.TOKEN && request.method == "POST" -> receiveToken(connection, current, request)
             !codeShaped(request.path) -> respond(connection, 404, current = current)
             else -> wrong(connection, current)
@@ -249,7 +276,7 @@ class DeviceSignInServer(
         if ((length ?: 0) > MAX_TOKEN_BODY_BYTES) throw Refused()
         val body = ByteArray(length ?: 0)
         body.indices.forEach { body[it] = readByte(connection, input).toByte() }
-        return Request(method, target.substringBefore('?'), headers, body)
+        return Request(method, target.substringBefore('?'), target.substringAfter('?', ""), headers, body)
     }
 
     private fun readByte(connection: Connection, input: InputStream): Int {
@@ -274,6 +301,22 @@ class DeviceSignInServer(
         respond(connection, 204) { finish(current, SignInPortal.Outcome.Token(token), connection.socket) }
     }
 
+    private fun startElsewhere(connection: Connection, current: Run, request: Request) {
+        val address = "http://${current.listener.inetAddress.hostAddress}:${current.listener.localPort}/${current.code}/return"
+        val target = request.path.substringAfterLast('/').toIntOrNull()?.let { method ->
+            runBlocking { withTimeoutOrNull(START_MILLIS) { current.links.start(method, address) } }
+        }
+        if (target == null) respond(connection, 404, current = current) else respond(connection, 303, headers = listOf("Location: $target"), current = current)
+    }
+
+    /* Answered as not found, though with a page: browsers keep no such address in their history, and a server before one-time
+       codes puts the token itself in this one. */
+    private fun comeBack(connection: Connection, current: Run, request: Request) {
+        val act = current.links.returned(request.path.substringAfterLast('/'), request.query) ?: return wrong(connection, current)
+        respond(connection, 404, current.links.afterReturn, current)
+        act()
+    }
+
     private fun tokenOf(body: ByteArray): String? {
         val json = runCatching { Json.parseToJsonElement(body.decodeToString(throwOnInvalidSequence = true)) as? JsonObject }.getOrNull()
         val token = (json?.takeIf { it.keys == setOf("token") }?.get("token") as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -285,6 +328,8 @@ class DeviceSignInServer(
         return when {
             parts.size == 2 && sameCode(parts[1], code) -> Route.PAGE
             parts.size == 3 && parts[2] == "token" && sameCode(parts[1], code) -> Route.TOKEN
+            parts.size == 4 && parts[2] == "with" && sameCode(parts[1], code) -> Route.START
+            parts.size == 4 && parts[2] == "return" && sameCode(parts[1], code) -> Route.RETURN
             else -> null
         }
     }
@@ -297,13 +342,13 @@ class DeviceSignInServer(
 
     private fun sameCode(candidate: String, code: String) = MessageDigest.isEqual(candidate.toByteArray(), code.toByteArray())
 
-    private fun page(connection: Connection, current: Run) = respond(
+    private fun respond(connection: Connection, status: Int, page: DeviceSignInPage, current: Run) = respond(
         connection,
-        200,
-        current.page.html.toByteArray(),
+        status,
+        page.html.toByteArray(),
         listOf(
             "Content-Type: text/html; charset=utf-8",
-            "Content-Security-Policy: ${current.page.contentSecurityPolicy}",
+            "Content-Security-Policy: ${page.contentSecurityPolicy}",
             "Referrer-Policy: no-referrer",
             "X-Frame-Options: DENY",
         ),
@@ -314,6 +359,7 @@ class DeviceSignInServer(
         val reason = when (status) {
             200 -> "OK"
             204 -> "No Content"
+            303 -> "See Other"
             else -> "Not Found"
         }
         return buildString {

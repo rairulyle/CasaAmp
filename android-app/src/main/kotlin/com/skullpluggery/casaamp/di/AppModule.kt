@@ -43,7 +43,10 @@ import com.skullpluggery.casaamp.core.server.ServerSource
 import com.skullpluggery.casaamp.core.server.confirmServer
 import com.skullpluggery.casaamp.core.server.discoveryHttpClient
 import com.skullpluggery.casaamp.core.server.serverInfo
+import com.skullpluggery.casaamp.core.session.AppReturnLink
+import com.skullpluggery.casaamp.core.session.BrowserSignIn
 import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SessionStore
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
@@ -73,6 +76,9 @@ import com.skullpluggery.casaamp.signin.AndroidClientKeys
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.signin.DeviceSignInServer
 import com.skullpluggery.casaamp.signin.DeviceSignInTexts
+import com.skullpluggery.casaamp.signin.LoopbackDoor
+import com.skullpluggery.casaamp.signin.afterReturnPage
+import com.skullpluggery.casaamp.signin.hasBrowser
 import com.skullpluggery.casaamp.signin.lanAddress
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AudioPathViewModel
@@ -146,6 +152,9 @@ private fun deviceSignInTexts(context: Context, serverBaseUrl: String) = DeviceS
     setup = context.getString(R.string.other_device_page_setup),
     failed = context.getString(R.string.error_sign_in_failed),
     orphaned = context.getString(R.string.other_device_page_orphaned),
+    with = { context.getString(R.string.sign_in_with, it) },
+    back = context.getString(R.string.other_device_page_back),
+    backToApp = context.getString(R.string.other_device_page_back_to_app),
 )
 
 /* A device set to a bare offset names its zone "GMT+08:00", which the server refuses. */
@@ -292,18 +301,26 @@ val appModule = module {
     viewModel {
         val http = get<HttpClient>(discoveryHttp)
         val context = androidContext()
+        val calls = SignInCalls(get(), SESSION_DEVICE_NAME)
+        val links = get<AppReturnLink>()
         ConnectViewModel(
             session = get(),
             serverSource = get(),
             confirmServer = { http.confirmServer(it) },
             serverInfo = { http.serverInfo(it) },
             newDeviceSignIn = { scope ->
-                DeviceSignIn(DeviceSignInServer(), lanAddress = { lanAddress(context) }, texts = { deviceSignInTexts(context, it) }, scope = scope)
+                DeviceSignIn(DeviceSignInServer(), lanAddress = { lanAddress(context) }, texts = { deviceSignInTexts(context, it) }, calls = calls, scope = scope)
             },
+            newBrowserSignIn = { scope ->
+                BrowserSignIn(calls, LoopbackDoor(DeviceSignInServer(), pageAfter = { afterReturnPage(deviceSignInTexts(context, ""), links.next()) }), scope)
+            },
+            calls = calls,
+            hasBrowser = hasBrowser(context),
             deviceName = SESSION_DEVICE_NAME,
             savedState = get(),
         )
     }
+    single { AppReturnLink(scheme = androidContext().packageName) }
     single { TagTaps(get(), get(), get(), get()) }
     viewModelOf(::PlaybackViewModel)
     viewModelOf(::HeroViewModel)

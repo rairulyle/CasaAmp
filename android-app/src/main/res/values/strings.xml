@@ -29,6 +29,17 @@
     <string name="other_device_page_expired">This code has expired. Show a new one in CasaAmp.</string>
     <string name="other_device_page_orphaned">CasaAmp didn\'t confirm the sign-in. If it isn\'t signed in, show a new code there. The server may keep an unused sign-in, which you can remove in Music Assistant\'s settings.</string>
     <string name="other_device_page_setup">This Music Assistant server isn\'t set up yet. Finish its setup, then try again.</string>
+    <string name="other_device_page_back">You can go back to CasaAmp now.</string>
+    <string name="other_device_page_back_to_app">Go back to CasaAmp</string>
+    <string name="sign_in_with">Sign in with %1$s</string>
+    <string name="sign_in_in_browser">Finish signing in in your browser, then come back here.</string>
+    <string name="sign_in_cancel">Cancel</string>
+    <string name="sign_in_refused">The sign-in was refused.</string>
+    <string name="sign_in_expired">The sign-in took too long. Try again.</string>
+    <string name="sign_in_no_way">This server has no way to sign in that works on this device. Ask its administrator.</string>
+    <string name="approve_elsewhere">Approve from another device</string>
+    <string name="approve_elsewhere_help">Scan this with a device that is signed in to Music Assistant, or enter the code there, and approve it.</string>
+    <string name="approve_elsewhere_left">Expires in %1$s</string>
     <string name="accounts_title">Who\'s listening?</string>
     <string name="accounts_add">Add account</string>
     <string name="accounts_signed_out">Signed out</string>

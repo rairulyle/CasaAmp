@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -75,6 +76,7 @@ import com.skullpluggery.casaamp.core.statistics.offersStatistics
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
+import com.skullpluggery.casaamp.signin.openInBrowser
 import com.skullpluggery.casaamp.signin.rememberCertificateChooser
 import com.skullpluggery.casaamp.tags.rememberOffersTagWriting
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -133,6 +135,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.accounts.AccountPickerScreen
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
+import com.skullpluggery.casaamp.ui.tv.connect.OtherWaysActions
 import com.skullpluggery.casaamp.ui.tv.frame.BarAction
 import com.skullpluggery.casaamp.ui.tv.frame.BarFacts
 import com.skullpluggery.casaamp.ui.tv.frame.BarGap
@@ -276,7 +279,12 @@ private fun ConnectRoute(adding: Boolean, onBack: (() -> Unit)?) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val servers by viewModel.servers.collectAsStateWithLifecycle()
     val otherDevice by viewModel.otherDevice.collectAsStateWithLifecycle()
+    val ways by viewModel.ways.collectAsStateWithLifecycle()
     val chooser = rememberCertificateChooser()
+    val activity = LocalActivity.current
+    LaunchedEffect(viewModel, activity) {
+        viewModel.pages.collect { page -> if (activity?.openInBrowser(page.url, keepNothing = page.bringsToken) != true) viewModel.cancelOtherWay() }
+    }
     LifecycleStartEffect(viewModel) {
         viewModel.setShown(true)
         onStopOrDispose { viewModel.setShown(false) }
@@ -293,6 +301,8 @@ private fun ConnectRoute(adding: Boolean, onBack: (() -> Unit)?) {
         ui = ui,
         servers = servers,
         otherDevice = otherDevice,
+        ways = ways,
+        waysActions = remember(viewModel) { OtherWaysActions(viewModel::signInWith, viewModel::askForApproval, viewModel::cancelOtherWay) },
         onFindServers = viewModel::findServers,
         onSignIn = viewModel::signIn,
         onNewCode = viewModel::newCode,

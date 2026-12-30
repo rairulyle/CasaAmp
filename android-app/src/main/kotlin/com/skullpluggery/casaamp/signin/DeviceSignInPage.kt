@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.signin
 
+import com.skullpluggery.casaamp.core.session.SignInOffer
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -22,6 +23,9 @@ data class DeviceSignInTexts(
     val setup: String,
     val failed: String,
     val orphaned: String,
+    val with: (method: String) -> String,
+    val back: String,
+    val backToApp: String,
 )
 
 class DeviceSignInPage(val html: String, val contentSecurityPolicy: String)
@@ -41,6 +45,7 @@ private val style = """
     input { box-sizing: border-box; width: 100%; padding: 12px; font-size: 1rem; border-radius: 8px; border: 1px solid rgba(127, 127, 127, 0.6); }
     button { margin-top: 24px; width: 100%; padding: 14px; font-size: 1rem; font-weight: 600; border: 0; border-radius: 999px; background: #3a6df0; color: #fff; }
     button:disabled { opacity: 0.6; }
+    a { display: block; box-sizing: border-box; margin-top: 16px; width: 100%; padding: 14px; font-weight: 600; text-align: center; text-decoration: none; border-radius: 999px; border: 1px solid #3a6df0; color: inherit; }
     #m { min-height: 1.4em; font-weight: 600; }
 """.trimIndent()
 
@@ -92,6 +97,8 @@ private val script = """
     })();
 """.trimIndent()
 
+private val goBack = "location.replace(document.getElementById('a').href);"
+
 private fun sha256(text: String) = "'sha256-" + Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(text.toByteArray())) + "'"
 
 private fun String.escapeHtml() = buildString {
@@ -110,12 +117,60 @@ private fun String.escapeHtml() = buildString {
 /* JSON inside a script element ends at the first "</script", so the characters that could start a tag are escaped too. */
 private fun String.escapeForScriptElement() = replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
+private fun page(texts: DeviceSignInTexts, body: List<String>, script: String?, connectTo: String): DeviceSignInPage {
+    val language = texts.language.takeIf { languageTag.matches(it) } ?: "en"
+    val html = listOf(
+        "<!DOCTYPE html>",
+        "<html lang=\"$language\">",
+        "<head>",
+        "<meta charset=\"utf-8\">",
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<meta name=\"referrer\" content=\"no-referrer\">",
+        "<title>${texts.title.escapeHtml()}</title>",
+        "<style>$style</style>",
+        "</head>",
+        "<body>",
+        "<main>",
+        "<h1>${texts.title.escapeHtml()}</h1>",
+    ) + body + listOfNotNull(script?.let { "<script>$it</script>" }, "</body>", "</html>")
+    val policy = listOf(
+        "default-src 'none'",
+        "script-src ${script?.let(::sha256) ?: "'none'"}",
+        "style-src ${sha256(style)}",
+        "connect-src $connectTo",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+        "base-uri 'none'",
+    ).joinToString("; ")
+    return DeviceSignInPage(html.joinToString("\n"), policy)
+}
+
+/** Shown to a browser that came back from signing in elsewhere: the app says how it went. With an [appLink] the browser is on the app's own device. */
+fun afterReturnPage(texts: DeviceSignInTexts, appLink: String? = null): DeviceSignInPage = page(
+    texts,
+    listOfNotNull(
+        "<p>${texts.back.escapeHtml()}</p>",
+        appLink?.let { "<a id=\"a\" href=\"${it.escapeHtml()}\">${texts.backToApp.escapeHtml()}</a>" },
+        "</main>",
+    ),
+    script = goBack.takeIf { appLink != null },
+    connectTo = "'none'",
+)
+
 /**
  * The page another device opens to sign in for CasaAmp: one self-contained document with no external
  * resource. [serverBaseUrl] is an address `ServerAddress` produced (scheme, host and port only), so it is
- * also the origin the policy lets the page connect to.
+ * also the origin the policy lets the page connect to. The [offer]'s methods in a browser are links to this
+ * app, which sends the browser on.
  */
-fun deviceSignInPage(serverName: String, serverBaseUrl: String, deviceName: String, code: String, texts: DeviceSignInTexts): DeviceSignInPage {
+fun deviceSignInPage(
+    serverName: String,
+    serverBaseUrl: String,
+    deviceName: String,
+    code: String,
+    texts: DeviceSignInTexts,
+    offer: SignInOffer = SignInOffer(),
+): DeviceSignInPage {
     val config = buildJsonObject {
         put("server", serverBaseUrl)
         put("tokenPath", "/$code/token")
@@ -132,22 +187,7 @@ fun deviceSignInPage(serverName: String, serverBaseUrl: String, deviceName: Stri
             put("orphaned", texts.orphaned)
         }
     }.toString().escapeForScriptElement()
-    val language = texts.language.takeIf { languageTag.matches(it) } ?: "en"
-    val html = listOf(
-        "<!DOCTYPE html>",
-        "<html lang=\"$language\">",
-        "<head>",
-        "<meta charset=\"utf-8\">",
-        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
-        "<meta name=\"referrer\" content=\"no-referrer\">",
-        "<title>${texts.title.escapeHtml()}</title>",
-        "<style>$style</style>",
-        "</head>",
-        "<body>",
-        "<main>",
-        "<h1>${texts.title.escapeHtml()}</h1>",
-        "<p>${texts.intro.escapeHtml()}</p>",
-        "<p class=\"server\">${serverName.escapeHtml()}<span>${serverBaseUrl.escapeHtml()}</span></p>",
+    val form = listOf(
         "<form id=\"f\" novalidate>",
         "<label for=\"u\">${texts.username.escapeHtml()}</label>",
         "<input id=\"u\" autocomplete=\"username\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\" required>",
@@ -156,20 +196,12 @@ fun deviceSignInPage(serverName: String, serverBaseUrl: String, deviceName: Stri
         "<button id=\"b\" type=\"submit\">${texts.signIn.escapeHtml()}</button>",
         "</form>",
         "<p id=\"m\" role=\"status\" aria-live=\"polite\"></p>",
-        "</main>",
-        "<script type=\"application/json\" id=\"casaamp\">$config</script>",
-        "<script>$script</script>",
-        "</body>",
-        "</html>",
-    ).joinToString("\n")
-    val policy = listOf(
-        "default-src 'none'",
-        "script-src ${sha256(script)}",
-        "style-src ${sha256(style)}",
-        "connect-src 'self' $serverBaseUrl",
-        "form-action 'none'",
-        "frame-ancestors 'none'",
-        "base-uri 'none'",
-    ).joinToString("; ")
-    return DeviceSignInPage(html, policy)
+    )
+    val body = listOfNotNull(
+        texts.intro.takeIf { offer.password }?.let { "<p>${it.escapeHtml()}</p>" },
+        "<p class=\"server\">${serverName.escapeHtml()}<span>${serverBaseUrl.escapeHtml()}</span></p>",
+    ) + form.takeIf { offer.password }.orEmpty() +
+        offer.inBrowser.mapIndexed { number, method -> "<a href=\"/$code/with/$number\">${texts.with(method.name).escapeHtml()}</a>" } +
+        listOfNotNull("</main>", "<script type=\"application/json\" id=\"casaamp\">$config</script>".takeIf { offer.password })
+    return page(texts, body, script.takeIf { offer.password }, connectTo = "'self' $serverBaseUrl")
 }

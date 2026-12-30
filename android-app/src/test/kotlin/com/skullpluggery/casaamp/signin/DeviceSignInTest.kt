@@ -1,7 +1,13 @@
 package com.skullpluggery.casaamp.signin
 
+import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.server.CheckedServer
+import com.skullpluggery.casaamp.core.session.BrowserMethod
+import com.skullpluggery.casaamp.core.session.Handover
+import com.skullpluggery.casaamp.core.session.SignInCalls
+import com.skullpluggery.casaamp.core.session.SignInOffer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -17,11 +23,44 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceSignInTest {
     private val portal = FakePortal()
+    private val server = FakeSignInServer()
     private var lan: String? = "192.0.2.20"
 
-    private fun TestScope.newSignIn() = DeviceSignIn(portal, { lan }, { testTexts }, backgroundScope, StandardTestDispatcher(testScheduler))
+    private fun TestScope.newSignIn() = DeviceSignIn(portal, { lan }, { testTexts }, SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test"), backgroundScope, StandardTestDispatcher(testScheduler))
 
     private fun DeviceSignIn.startHome() = start(CheckedServer("https://music.example.com", "Home", "srv"), "CasaAmp on Test")
+
+    private val withHomeAssistant = SignInOffer(password = false, inBrowser = listOf(BrowserMethod("homeassistant", "Home Assistant")))
+
+    private fun TestScope.signingInElsewhere(): DeviceSignIn = newSignIn().also {
+        it.start(CheckedServer("https://music.example.com", "Home", "srv"), "CasaAmp on Test", withHomeAssistant)
+        runCurrent()
+        backgroundScope.launch { target = portal.links!!.start(0, "http://192.0.2.20:40001/CODE0001/return") }
+        advanceTimeBy(1); runCurrent()
+        assertEquals("https://ha.example.com/authorize", target)
+    }
+
+    private var target: String? = null
+
+    @Test fun anotherDeviceSignsInElsewhereAndComesBack() = runTest {
+        val signIn = signingInElsewhere()
+        val secret = server.returnUrl!!.removePrefix("http://192.0.2.20:40001/CODE0001/return/")
+        assertNull(portal.links!!.returned("made-up", "code=stolen"))
+        assertEquals(true, portal.open)
+        portal.links!!.returned(secret, "code=tok-1")!!()
+        assertEquals("tok-1", signIn.tokens.first().token)
+        assertEquals(DeviceSignIn.State.Received, signIn.state.value)
+        assertEquals(false, portal.open)
+        assertNull(portal.links!!.returned(secret, "code=tok-2"))
+    }
+
+    @Test fun aRefusalElsewhereLeavesTheCodeForAnotherTry() = runTest {
+        val signIn = signingInElsewhere()
+        portal.links!!.returned(server.returnUrl!!.substringAfterLast('/'), "error=access_denied")!!()
+        runCurrent()
+        assertIs<DeviceSignIn.State.Waiting>(signIn.state.value)
+        assertEquals(null, portal.links!!.start(7, "http://192.0.2.20:40001/CODE0001/return"))
+    }
 
     @Test fun unavailableWithoutALanAddress() = runTest {
         lan = null
@@ -144,7 +183,7 @@ class DeviceSignInTest {
         portal.end(SignInPortal.Outcome.Token("tok")); runCurrent()
         assertEquals(DeviceSignIn.State.Received, signIn.state.value)
         assertEquals(listOf("srv" to "tok"), received.map { it.server.serverId to it.token })
-        assertEquals("Handover(https://music.example.com, …)", received.single().toString())
+        assertEquals("Handover(…)", received.single().toString())
         signIn.startHome(); runCurrent()
         assertEquals("CODE0002", assertIs<DeviceSignIn.State.Waiting>(signIn.state.value).code)
     }

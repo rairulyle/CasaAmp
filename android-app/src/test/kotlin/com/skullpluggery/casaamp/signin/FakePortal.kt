@@ -5,14 +5,16 @@ class FakePortal : SignInPortal {
     val hosts = mutableListOf<String>()
     var open = false
     var page: DeviceSignInPage? = null
+    var links: BrowserLinks? = null
     private var onOutcome: ((SignInPortal.Outcome) -> Unit)? = null
     private var codes = 0
 
-    override suspend fun open(host: String, page: (code: String) -> DeviceSignInPage, onOutcome: (SignInPortal.Outcome) -> Unit): SignInPortal.Opened? {
+    override suspend fun open(host: String, page: (code: String) -> DeviceSignInPage?, links: BrowserLinks, onOutcome: (SignInPortal.Outcome) -> Unit): SignInPortal.Opened? {
         hosts += host
         if (refuse) return null
         val code = "CODE%04d".format(++codes)
         this.page = page(code)
+        this.links = links
         this.onOutcome = onOutcome
         open = true
         return SignInPortal.Opened(40_000 + codes, code)

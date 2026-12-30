@@ -1,5 +1,7 @@
 package com.skullpluggery.casaamp.signin
 
+import com.skullpluggery.casaamp.core.session.BrowserMethod
+import com.skullpluggery.casaamp.core.session.SignInOffer
 import java.security.MessageDigest
 import java.util.Base64
 import kotlin.test.Test
@@ -22,6 +24,9 @@ val testTexts = DeviceSignInTexts(
     setup = "This server isn't set up yet.",
     failed = "Couldn't sign in. Try again.",
     orphaned = "CasaAmp did not confirm the sign-in.",
+    with = { "Sign in with $it" },
+    back = "You can go back to CasaAmp now.",
+    backToApp = "Go back to CasaAmp",
 )
 
 class DeviceSignInPageTest {
@@ -39,6 +44,31 @@ class DeviceSignInPageTest {
         val config = configOf(page.html)
         assertEquals(setOf("https://music.example.com"), Regex("https?://[A-Za-z0-9.:-]*[A-Za-z0-9]").findAll(config).map { it.value }.toSet())
         assertTrue("\"tokenPath\":\"/ABCDEFGH/token\"" in config)
+    }
+
+    private val homeAssistant = SignInOffer(inBrowser = listOf(BrowserMethod("homeassistant", "Home Assistant"), BrowserMethod("oidc", "<b>Us</b>")))
+
+    private fun pageFor(offer: SignInOffer) = deviceSignInPage("Home", "https://music.example.com", "CasaAmp on Test", "ABCDEFGH", testTexts, offer)
+
+    @Test fun linksToTheOtherWaysThroughTheApp() {
+        val html = pageFor(homeAssistant).html
+        assertTrue("<a href=\"/ABCDEFGH/with/0\">Sign in with Home Assistant</a>" in html)
+        assertTrue("<a href=\"/ABCDEFGH/with/1\">Sign in with &lt;b&gt;Us&lt;/b&gt;</a>" in html)
+        assertTrue("<form" in html)
+    }
+
+    @Test fun withoutPasswordsThereIsNoFormAndNoScript() {
+        val page = pageFor(homeAssistant.copy(password = false))
+        assertFalse("<form" in page.html || "<script" in page.html || testTexts.intro in page.html)
+        assertTrue("script-src 'none'" in page.contentSecurityPolicy)
+    }
+
+    @Test fun aBrowserThatCameBackIsSentToTheAppOnlyOnItsOwnDevice() {
+        val elsewhere = afterReturnPage(testTexts)
+        assertFalse("<a" in elsewhere.html || "<script" in elsewhere.html)
+        val here = afterReturnPage(testTexts, "com.example.app://sign-in/word")
+        assertTrue("<a id=\"a\" href=\"com.example.app://sign-in/word\">Go back to CasaAmp</a>" in here.html)
+        assertTrue("connect-src 'none'" in here.contentSecurityPolicy)
     }
 
     @Test fun escapesTheServerNameAndAddress() {

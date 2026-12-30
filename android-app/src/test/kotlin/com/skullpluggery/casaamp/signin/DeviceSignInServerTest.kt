@@ -10,6 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -52,7 +53,55 @@ class DeviceSignInServerTest {
 
     private fun open(): SignInPortal.Opened = runBlocking {
         earlier += asked.keys
-        checkNotNull(server.open("127.0.0.1", { code -> deviceSignInPage("Home", "https://music.example.com", "CasaAmp on Test", code, testTexts) }) { outcomes += it })
+        checkNotNull(server.open("127.0.0.1", { code -> deviceSignInPage("Home", "https://music.example.com", "CasaAmp on Test", code, testTexts) }, links) { outcomes += it })
+    }
+
+    private val returns = CopyOnWriteArrayList<String>()
+    private val links = object : BrowserLinks {
+        override val afterReturn = afterReturnPage(testTexts)
+
+        override suspend fun start(method: Int, returnAddress: String) = "https://ha.example.com/authorize?back=$returnAddress".takeIf { method == 0 }
+
+        override fun returned(secret: String, query: String): (() -> Unit)? = if (secret == "secret") ({ returns += query }) else null
+    }
+
+    @Test fun aBrowserIsSentElsewhereAndTakenBack() {
+        val opened = open()
+        val sent = get(opened.port, "/${opened.code}/with/0")
+        assertEquals(303, sent.status)
+        assertEquals("https://ha.example.com/authorize?back=http://127.0.0.1:${opened.port}/${opened.code}/return", sent.headers["location"])
+        assertEquals("no-store", sent.headers["cache-control"])
+        val back = get(opened.port, "/${opened.code}/return/secret?code=tok&state=s")
+        /* No browser keeps an address in its history that was not found, and this one may hold a token. */
+        assertEquals(404, back.status)
+        assertTrue(testTexts.back in back.body)
+        assertFalse("tok" in back.body)
+        await { returns.toList() == listOf("code=tok&state=s") }
+        assertEquals(emptyList(), outcomes)
+    }
+
+    @Test fun aMethodThatIsNotThereAndAForgedReturnGetNothing() {
+        val opened = open()
+        listOf("with/1", "with/x", "with/").forEach { assertEmpty404(get(opened.port, "/${opened.code}/$it")) }
+        repeat(MAX_WRONG_REQUESTS) { assertEmpty404(get(opened.port, "/${opened.code}/return/made-up?code=stolen")) }
+        assertEquals(emptyList(), returns)
+        assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
+    }
+
+    @Test fun withoutAPageItOnlyTakesABrowserBack() {
+        val door = LoopbackDoor(server, { afterReturnPage(testTexts, "com.example.app://sign-in/word") })
+        val seen = CopyOnWriteArrayList<Pair<String, String>>()
+        val address = runBlocking { door.open { secret, query -> ({ seen += secret to query; Unit }).takeIf { secret == "secret" } } }!!
+        val port = address.substringAfter("127.0.0.1:").substringBefore('/').toInt()
+        val path = "/" + address.substringAfter("$port/")
+        val code = path.split('/')[1]
+        assertEmpty404(get(port, "/$code"))
+        assertEmpty404(get(port, "/$code/with/0"))
+        assertEmpty404(get(port, "$path/made-up?code=stolen"))
+        assertTrue("com.example.app://sign-in/word" in get(port, "$path/secret?code=tok").body)
+        await { seen.toList() == listOf("secret" to "code=tok") }
+        door.close()
+        assertClosed(port)
     }
 
     /* Raw requests, so any method and path shape can be sent as written. */
@@ -518,6 +567,6 @@ class DeviceSignInServerTest {
     }
 
     @Test fun cannotListenOnAnAddressThisMachineDoesNotHave() = runBlocking {
-        assertEquals(null, server.open("192.0.2.1", { deviceSignInPage("Home", "https://music.example.com", "x", it, testTexts) }) { outcomes += it })
+        assertEquals(null, server.open("192.0.2.1", { deviceSignInPage("Home", "https://music.example.com", "x", it, testTexts) }, links) { outcomes += it })
     }
 }

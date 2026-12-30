@@ -29,10 +29,10 @@ class AppReleaseTest {
 
     @Test
     fun theInstalledReleaseHasItsOwnPageAndOtherBuildsTheList() {
-        assertEquals("https://github.com/rairulyle/CasaAmp/releases/tag/v0.2.0", site.pageOfInstalled("0.2.0", isRelease = true))
-        assertEquals("https://github.com/rairulyle/CasaAmp/releases/tag/v0.2.0-beta.1", site.pageOfInstalled("0.2.0-beta.1", isRelease = true))
-        assertEquals("https://github.com/rairulyle/CasaAmp/releases", site.pageOfInstalled("0.2.0", isRelease = false))
-        assertEquals("https://github.com/rairulyle/CasaAmp/releases", site.pageOfInstalled("0.0.812-2a1bb8ca8", isRelease = true))
+        assertEquals("https://github.com/rairulyle/CasaAmp/releases/tag/v0.2.0", site.pageOfInstalled(AppBuild("0.2.0", 1, "release", "f39db582", dirty = false, versionGiven = true)))
+        assertEquals("https://github.com/rairulyle/CasaAmp/releases/tag/v0.2.0-beta.1", site.pageOfInstalled(AppBuild("0.2.0-beta.1", 1, "release", "f39db582", dirty = false, versionGiven = true)))
+        assertEquals("https://github.com/rairulyle/CasaAmp/releases", site.pageOfInstalled(AppBuild("0.2.0", 1, "debug", "f39db582", dirty = false, versionGiven = true)))
+        assertEquals("https://github.com/rairulyle/CasaAmp/releases", site.pageOfInstalled(AppBuild("0.0.812-2a1bb8ca8", 1, "release", "f39db582", dirty = false, versionGiven = true)))
     }
 
     @Test

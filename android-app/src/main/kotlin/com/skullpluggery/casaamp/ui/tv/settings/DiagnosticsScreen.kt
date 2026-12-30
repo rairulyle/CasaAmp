@@ -62,7 +62,7 @@ fun DiagnosticsRoute(viewModel: DiagnosticsViewModel) {
     )
 }
 
-private val thisBuild = AppBuild(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, isRelease = BuildConfig.BUILD_TYPE == "release")
+private val thisBuild = AppBuild(com.skullpluggery.casaamp.update.thisBuild.identity, BuildConfig.VERSION_CODE, isRelease = BuildConfig.BUILD_TYPE == "release")
 
 private fun thisDevice(wide: Boolean) = DeviceFacts(Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, wide)
 

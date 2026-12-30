@@ -14,7 +14,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.BuildConfig
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.update.AppRelease
 import com.skullpluggery.casaamp.core.update.ReleaseSite
@@ -23,13 +22,14 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.update.thisBuild
 
 internal data class ReleasePage(@StringRes val title: Int, val version: String, val url: String)
 
 internal val installedPage = ReleasePage(
     title = R.string.release_whats_new,
-    version = BuildConfig.VERSION_NAME,
-    url = ReleaseSite.github.pageOfInstalled(BuildConfig.VERSION_NAME, isRelease = BuildConfig.BUILD_TYPE == "release"),
+    version = thisBuild.identity,
+    url = ReleaseSite.github.pageOfInstalled(thisBuild),
 )
 
 internal fun pageOf(release: AppRelease) = ReleasePage(R.string.release_title, release.version, release.page)

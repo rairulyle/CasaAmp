@@ -227,6 +227,7 @@ import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsValues
 import com.skullpluggery.casaamp.ui.tv.stats.StatsScreen
 import com.skullpluggery.casaamp.update.openPage
+import com.skullpluggery.casaamp.update.thisBuild
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -1134,7 +1135,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             streamFormat = streamFormat,
             speakerDelayMs = speakerDelayMs,
             autoSignIn = autoSignIn,
-            appVersion = BuildConfig.VERSION_NAME,
+            appVersion = thisBuild.identity,
             speakerNameFixed = speakerNameFixed,
             renameFailure = renameFailure,
             clientCertificate = clientCertificate,

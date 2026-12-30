@@ -1,3 +1,4 @@
+import java.io.ByteArrayOutputStream
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -13,6 +14,8 @@ private val target = (findProperty("casaamp.targetSdk") as String? ?: libs.versi
    target not to declare the permission. */
 private val localNetworkGuarded = target >= 37
 
+private val givenVersion = findProperty("casaamp.versionName") as String?
+
 android {
     namespace = "com.skullpluggery.casaamp"
     compileSdk {
@@ -26,7 +29,7 @@ android {
         targetSdk = target
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = (findProperty("casaamp.versionCode") as String?)?.toInt() ?: 1
-        versionName = findProperty("casaamp.versionName") as String? ?: "0.1.0"
+        versionName = givenVersion ?: "0.1.0"
     }
 
     buildTypes {
@@ -227,6 +230,37 @@ private val namesBundle = gradle.startParameter.taskNames.any { it.substringAfte
 /* A Google Play build tells of no releases on GitHub and links to none: they offer an APK. */
 private val playStoreAsked = (findProperty("casaamp.playStore") as String?)?.toBooleanStrict()
 
+/* The commit this is built from, and whether files under git differ from it. Without git, or outside a clone, it is empty. */
+abstract class GitFact : ValueSource<String, GitFact.Asked> {
+    interface Asked : ValueSourceParameters {
+        val folder: DirectoryProperty
+        val command: ListProperty<String>
+    }
+
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    override fun obtain(): String = runCatching {
+        val said = ByteArrayOutputStream()
+        val result = exec.exec {
+            workingDir(parameters.folder)
+            commandLine(listOf("git") + parameters.command.get())
+            standardOutput = said
+            errorOutput = ByteArrayOutputStream()
+            isIgnoreExitValue = true
+        }
+        if (result.exitValue == 0) said.toString().trim() else ""
+    }.getOrDefault("")
+}
+
+private fun git(vararg asked: String): Provider<String> = providers.of(GitFact::class) {
+    parameters.folder.set(rootProject.layout.projectDirectory)
+    parameters.command.set(asked.toList())
+}
+
+private val commit = git("rev-parse", "--short=8", "HEAD")
+private val changes = git("status", "--porcelain", "--untracked-files=no")
+
 /* Fails a build whose manifest does not have what `expected` says of the templates: all of it, or nothing. */
 abstract class CarTemplatesCheck : DefaultTask() {
     @get:InputFile
@@ -257,6 +291,10 @@ androidComponents {
         }
         val playStore = playStoreAsked ?: (isRelease && namesBundle)
         variant.buildConfigFields?.put("PLAY_STORE", com.android.build.api.variant.BuildConfigField("boolean", playStore.toString(), null))
+        variant.buildConfigFields?.put("CAR_TEMPLATES", com.android.build.api.variant.BuildConfigField("boolean", carTemplates.toString(), null))
+        variant.buildConfigFields?.put("COMMIT", commit.map { com.android.build.api.variant.BuildConfigField("String", "\"$it\"", null) })
+        variant.buildConfigFields?.put("DIRTY", changes.map { com.android.build.api.variant.BuildConfigField("boolean", it.isNotEmpty().toString(), null) })
+        variant.buildConfigFields?.put("VERSION_GIVEN", com.android.build.api.variant.BuildConfigField("boolean", (givenVersion != null).toString(), null))
         if (localNetworkGuarded) variant.sources.manifests.addStaticManifestFile("src/localNetwork/AndroidManifest.xml")
         fun check(of: String, templates: Boolean) = tasks.register<CarTemplatesCheck>("check$name${of}CarTemplates") {
             manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))

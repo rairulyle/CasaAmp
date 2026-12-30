@@ -15,6 +15,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.update.VersionChange
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.update.thisBuild
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
@@ -34,7 +35,7 @@ internal fun UpdatedPill(onHome: Boolean, onOpenNotes: () -> Unit) {
         delay(updatedDuration)
         told = false
     }
-    MessagePill(BuildConfig.VERSION_NAME.takeIf { told && onHome }) { version ->
+    MessagePill(thisBuild.identity.takeIf { told && onHome }) { version ->
         Text(text = stringResource(R.string.release_updated, version), style = pillText, color = CasaTheme.colors.textSecondary)
         PillLink(stringResource(R.string.release_whats_new), onOpenNotes, Modifier.onFocusChanged { focused = it.hasFocus })
     }

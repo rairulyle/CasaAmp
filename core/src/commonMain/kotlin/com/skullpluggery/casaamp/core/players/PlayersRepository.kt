@@ -10,6 +10,9 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.playback.SleepTimer
+import com.skullpluggery.casaamp.core.playback.levelsAfterStep
+import com.skullpluggery.casaamp.core.playback.takesVolume
+import com.skullpluggery.casaamp.core.playback.volumeMembersOf
 import com.skullpluggery.casaamp.core.queues.playbackStartTimeout
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -36,12 +39,16 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val volumeMaskHold = 2.seconds
 
+/* The server steps by a size of its own if one is set there, so a step's level is a guess: not to stand for long. */
+private val steppedMaskHold = 1.seconds
+
 /* The last level requested for a player, shown over what the server reports until the server reports
-   that level or `volumeMaskHold` has passed since the last reply: a speaker can report the level of an
+   that level or a while has passed since the last reply: a speaker can report the level of an
    earlier press from a device callback that lands after the reply to a later one. */
 private data class VolumeMask(
     val level: Int,
@@ -81,31 +88,52 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
 
     suspend fun setVolume(playerId: String, level: Int) {
         val target = level.coerceIn(0, 100)
-        val request = lock.withLock {
-            val previous = masks[playerId]
-            val shown = _players.value.firstOrNull { it.playerId == playerId }?.volumeLevel
-            val mask = VolumeMask(target, previous?.serverLevel ?: shown, (previous?.inFlight ?: 0) + 1, ++requests)
-            masks[playerId] = mask
-            showLevel(playerId, target)
-            mask.request
-        }
-        var failed = true
-        try {
+        showing({ mapOf(playerId to target) }, volumeMaskHold) {
             client.call("players/cmd/volume_set", playerArgs(playerId) { put("volume_level", target) })
-            failed = false
-        } finally {
-            withContext(NonCancellable) { settle(playerId, request, failed) }
         }
     }
 
-    /* The server's own step, from the levels it last sent to the members: what they report can be older. It moves them
-       all, keeping the balance between them. */
-    suspend fun stepGroupVolume(leaderId: String, up: Boolean) {
+    /* The server's own step, from the level it last sent to the speaker: what that reports can be older. */
+    suspend fun stepVolume(playerId: String, up: Boolean) =
+        showing({ all -> levelsAfterStep(all.filter { it.playerId == playerId && takesVolume(it) }, up) }, steppedMaskHold) {
+            client.call("players/cmd/volume_${if (up) "up" else "down"}", playerArgs(playerId))
+        }
+
+    /* It moves all the members, keeping the balance between them. */
+    suspend fun stepGroupVolume(leaderId: String, up: Boolean) = showing(
+        levels = { all -> all.firstOrNull { it.playerId == leaderId }?.let { levelsAfterStep(volumeMembersOf(it, all), up) }.orEmpty() },
+        hold = steppedMaskHold,
+    ) {
         client.call("players/cmd/group_volume_${if (up) "up" else "down"}", playerArgs(leaderId))
+    }
+
+    /* Shows the levels a command asks for at once, until the server has told of its own. */
+    private suspend fun showing(levels: (List<Player>) -> Map<String, Int>, hold: Duration, command: suspend () -> Unit) {
+        val asked = lock.withLock {
+            levels(_players.value).mapValues { (playerId, level) ->
+                val previous = masks[playerId]
+                val shown = _players.value.firstOrNull { it.playerId == playerId }?.volumeLevel
+                val mask = VolumeMask(level, previous?.serverLevel ?: shown, (previous?.inFlight ?: 0) + 1, ++requests)
+                masks[playerId] = mask
+                showLevel(playerId, level)
+                mask.request
+            }
+        }
+        var failed = true
+        try {
+            command()
+            failed = false
+        } finally {
+            withContext(NonCancellable) { asked.forEach { (playerId, request) -> settle(playerId, request, failed, hold) } }
+        }
     }
 
     suspend fun setMuted(playerId: String, muted: Boolean) {
         client.call("players/cmd/volume_mute", playerArgs(playerId) { put("muted", muted) })
+    }
+
+    suspend fun setGroupMuted(leaderId: String, muted: Boolean) {
+        client.call("players/cmd/group_volume_mute", playerArgs(leaderId) { put("muted", muted) })
     }
 
     suspend fun setMembers(targetId: String, add: List<String> = emptyList(), remove: List<String> = emptyList()) {
@@ -209,7 +237,7 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
         return player.copy(volumeLevel = mask.level)
     }
 
-    private suspend fun settle(playerId: String, request: Int, failed: Boolean) = lock.withLock {
+    private suspend fun settle(playerId: String, request: Int, failed: Boolean, hold: Duration) = lock.withLock {
         val mask = masks[playerId] ?: return@withLock
         val settled = mask.copy(inFlight = mask.inFlight - 1, failed = mask.failed || (failed && request == mask.request))
         when {
@@ -218,7 +246,7 @@ class PlayersRepository(private val client: MaClient, session: MaSession, privat
             else -> {
                 masks[playerId] = settled
                 scope.launch {
-                    delay(volumeMaskHold)
+                    delay(hold)
                     lock.withLock { masks[playerId]?.takeIf { it.request == settled.request }?.let { unmask(playerId, it) } }
                 }
             }

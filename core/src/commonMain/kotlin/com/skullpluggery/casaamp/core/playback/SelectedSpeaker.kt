@@ -292,6 +292,11 @@ class SelectedSpeaker(
             chosen?.let { speakerGroupOf(it, listed, all, queueMap, ownId, changes) }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** What the volume keys change while the app is open; null while they are the system's. */
+    val volumeTarget: StateFlow<VolumeTarget?> = combine(selected, ownPlayerId, players.players, session.state) { chosen, ownId, all, state ->
+        if (state is SessionState.Ready) volumeTargetOf(chosen, ownId, all) else null
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
     fun select(playerId: String) {
         if (speakers.value.any { it.playerId == playerId && it.available }) choose(playerId)
     }
@@ -522,6 +527,12 @@ class SelectedSpeaker(
         val shown = group.value?.takeIf { it.volume != null } ?: return
         players.stepGroupVolume(shown.leader.playerId, up)
     }
+
+    suspend fun stepVolume(target: VolumeTarget, up: Boolean) =
+        if (target.grouped) players.stepGroupVolume(target.playerId, up) else players.stepVolume(target.playerId, up)
+
+    suspend fun setMuted(target: VolumeTarget, muted: Boolean) =
+        if (target.grouped) players.setGroupMuted(target.playerId, muted) else players.setMuted(target.playerId, muted)
 
     suspend fun toggleMuted(playerId: String) {
         if (selected.value == null) return

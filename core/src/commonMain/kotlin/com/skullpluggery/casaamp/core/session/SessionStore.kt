@@ -4,6 +4,18 @@ import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.api.maJson
 import kotlinx.serialization.Serializable
 
+/** How an account was signed in to here. */
+enum class SignInMethod(internal val stored: String) { PASSWORD("password"), HOME_ASSISTANT("home_assistant"), OTHER_BROWSER("browser"), ANOTHER_DEVICE("another_device"), APPROVAL("approval") }
+
+/** How and when an account was signed in to, by the clock of this device. */
+@Serializable
+data class SignInMark(private val by: String, val at: Long) {
+    constructor(method: SignInMethod, at: Long) : this(method.stored, at)
+
+    /* Null for a way that only a newer version knows. */
+    val method: SignInMethod? get() = SignInMethod.entries.firstOrNull { it.stored == by }
+}
+
 /* `serverId` is the server the token belongs to: the session sends the token only to a server reporting this id.
    The audio connection does not check it: it goes to the address of the checked session, and after a drop it sends
    the token there again without asking which server answers. `clientCertificate` is only a name in the device's
@@ -17,6 +29,7 @@ data class StoredSession(
     val displayName: String? = null,
     val avatarUrl: String? = null,
     val clientCertificate: String? = null,
+    val signedIn: SignInMark? = null,
 ) {
     val id: String get() = "${serverId?.ifBlank { null } ?: baseUrl}/$username"
 

@@ -121,6 +121,9 @@ data class WindowLayout(
     val compact = width < compactBelow
     private val short = height < shortBelow
 
+    /* Over a keyboard a low window has room for a field and little else. */
+    fun panelTitleShown(keyboard: Boolean) = television || !short || !keyboard
+
     /* What content keeps clear of: the screen's margins, or the system's bars where those reach further. */
     val edges = marginsOf(
         across = when {

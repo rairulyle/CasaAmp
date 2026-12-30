@@ -13,10 +13,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -66,7 +63,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -77,6 +73,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsBrief
 import com.skullpluggery.casaamp.core.lyrics.lyricsBriefAt
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -93,9 +90,6 @@ private val lineFade = 18.dp
 private const val QUIET_ALPHA = 0.55f
 internal val cardLineStyle = CasaType.rowTitle.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
 
-private val rollSpring = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessLow, visibilityThreshold = IntOffset.VisibilityThreshold)
-private val rollFade = spring<Float>(stiffness = Spring.StiffnessMediumLow)
-private val slideSpring = spring<Float>(stiffness = Spring.StiffnessVeryLow)
 
 private val lyricsCardRoom = TouchTarget
 internal val lyricsCardTakes = lyricsCardRoom + CasaSpace.small
@@ -184,7 +178,7 @@ private fun CardLine(stage: LyricsStage, lyrics: Lyrics, shiftMs: Int, position:
             targetState = lyrics to brief,
             transitionSpec = {
                 val roll = if (motion) {
-                    (slideInVertically(rollSpring) { it } + fadeIn(rollFade)) togetherWith (slideOutVertically(rollSpring) { -it } + fadeOut(rollFade))
+                    (slideInVertically(CasaMotion.lineRolls) { it } + fadeIn(CasaMotion.lineFades)) togetherWith (slideOutVertically(CasaMotion.lineRolls) { -it } + fadeOut(CasaMotion.lineFades))
                 } else {
                     EnterTransition.None togetherWith ExitTransition.None
                 }
@@ -233,7 +227,7 @@ private fun SlidingLine(text: String, sung: () -> Float) {
     val hidden = (length - room).coerceAtLeast(0)
     val still = LocalStillPlayer.current
     val target = remember(hidden, sung, still) { derivedStateOf { if (hidden == 0 || still) 0f else hidden * lineSlid(sung()) } }
-    val slid = animateFloatAsState(target.value, slideSpring, label = "lineSlides")
+    val slid = animateFloatAsState(target.value, CasaMotion.lineSlides, label = "lineSlides")
     Box(
         modifier = Modifier
             .fillMaxSize()

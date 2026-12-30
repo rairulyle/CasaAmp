@@ -68,15 +68,6 @@ import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-private const val FLING_DECIDES = 1.4f
-private const val PROJECTED_SECONDS = 0.14f
-private const val OPENS_FROM = 0.38f
-private const val MAX_CARRIED_SPEED = 4.5f
-/* The player is gone before the page comes, but for the line that flies: their words would be seen over each other, under a
-   finger that holds them there. */
-private const val PLAYER_GONE_BY = 0.3f
-private const val PAGE_COMES_FROM = 0.3f
-private const val PAGE_COMES_OVER = 0.45f
 private const val DIM_PEAK = 0.22f
 private const val CARD_FILL = 0.025f
 private const val CARD_OUTLINE = 0.08f
@@ -90,7 +81,7 @@ internal val lyricsCardCorner = 24.dp
 /* Whether the lyrics end up open when a finger lets go of them at `progress`, moving at `speed` a second. Either way it
    has to bring them the same part of the way. */
 internal fun opensWhenLetGo(progress: Float, speed: Float, wasOpen: Boolean): Boolean =
-    if (abs(speed) > FLING_DECIDES) speed > 0f else progress + speed * PROJECTED_SECONDS > if (wasOpen) 1f - OPENS_FROM else OPENS_FROM
+    if (abs(speed) > CasaMotion.LYRICS_FLING) speed > 0f else progress + speed * CasaMotion.LYRICS_PROJECTED_SECONDS > if (wasOpen) 1f - CasaMotion.LYRICS_COMMIT else CasaMotion.LYRICS_COMMIT
 
 internal fun smoothStep(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 
@@ -121,7 +112,7 @@ class LyricsStage internal constructor(private val scope: CoroutineScope, open: 
 
     /* While a finger holds the card, the player under it must stay for the card to follow the finger; and before the page goes back
        it must be laid out for the cover to know its place in it, which it may never have been. */
-    internal val playerGone: Boolean by derivedStateOf { !held && !readying && progress >= PLAYER_GONE_BY }
+    internal val playerGone: Boolean by derivedStateOf { !held && !readying && progress >= CasaMotion.LYRICS_PLAYER_GONE_BY }
 
     internal var screen: LayoutCoordinates? = null
     internal var column by mutableStateOf<Rect?>(null)
@@ -153,7 +144,7 @@ class LyricsStage internal constructor(private val scope: CoroutineScope, open: 
     }
 
     fun letGo(speed: Float) {
-        if (held) goTo(opensWhenLetGo(progress, speed, wasOpen = open), speed.coerceIn(-MAX_CARRIED_SPEED, MAX_CARRIED_SPEED))
+        if (held) goTo(opensWhenLetGo(progress, speed, wasOpen = open), speed.coerceIn(-CasaMotion.LYRICS_FASTEST, CasaMotion.LYRICS_FASTEST))
     }
 
     private fun goTo(open: Boolean, speed: Float = 0f) {
@@ -211,7 +202,7 @@ private fun LyricsStage.placeOf(part: LayoutCoordinates): Rect? = screen?.takeIf
 internal fun Modifier.behindLyrics(stage: LyricsStage): Modifier = onPlaced { stage.screen = it }.layout { measurable, constraints ->
     val player = measurable.measure(constraints)
     layout(player.width, player.height) {
-        if (!stage.playerGone) player.placeWithLayer(0, 0) { alpha = 1f - smoothStep(stage.progress / PLAYER_GONE_BY) }
+        if (!stage.playerGone) player.placeWithLayer(0, 0) { alpha = 1f - smoothStep(stage.progress / CasaMotion.LYRICS_PLAYER_GONE_BY) }
     }
 }
 
@@ -305,14 +296,13 @@ internal fun Modifier.insideGrowingCard(stage: LyricsStage): Modifier {
 internal fun Modifier.risesWithLyrics(stage: LyricsStage, step: () -> Int): Modifier = graphicsLayer { rise(stage.progress, step()) }
 
 /* On the names beside the small cover: that lies over their place until it is nearly as small as it gets. */
-internal fun Modifier.comesWithCover(stage: LyricsStage): Modifier = graphicsLayer { alpha = smoothStep((stage.progress - NAMES_COME_FROM) / (1f - NAMES_COME_FROM)) }
+internal fun Modifier.comesWithCover(stage: LyricsStage): Modifier = graphicsLayer { alpha = smoothStep((stage.progress - CasaMotion.LYRICS_NAMES_FROM) / (1f - CasaMotion.LYRICS_NAMES_FROM)) }
 
-private const val NAMES_COME_FROM = 0.8f
 
 internal fun GraphicsLayerScope.rise(progress: Float, step: Int, from: Float = rowRise.toPx()) {
     if (progress == 1f) return
     translationY = (from + rowRiseStep.toPx() * step.coerceIn(0, MAX_RISE_STEPS)) * (1f - progress)
-    alpha = smoothStep((progress - PAGE_COMES_FROM) / PAGE_COMES_OVER)
+    alpha = smoothStep((progress - CasaMotion.LYRICS_PAGE_FROM) / (CasaMotion.LYRICS_PAGE_THERE_BY - CasaMotion.LYRICS_PAGE_FROM))
 }
 
 /* The card's line and the page's own copy of it travel the same way at the same time, and the first hands over to the

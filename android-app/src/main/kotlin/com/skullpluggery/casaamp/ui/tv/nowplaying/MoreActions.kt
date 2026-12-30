@@ -15,7 +15,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -64,6 +63,7 @@ import com.skullpluggery.casaamp.core.playback.MoreAction
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.StopReach
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -81,7 +81,6 @@ import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private const val DIM = 0.98f
-private const val RISE_MILLIS = 260
 private val riseBy = 24.dp
 private val circleSize = 40.dp
 private val circleIconSize = 22.dp
@@ -125,7 +124,7 @@ internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreS
         /* One whose last press made it useless stays until the menu is opened again: nothing moves under the finger. */
         val listed = remember(state.playingItem?.uri) { actions }
         val motion = LocalEffects.current.motion
-        val dim by transition.animateFloat(transitionSpec = { if (motion) tween(RISE_MILLIS) else snap() }, label = "moreDim") { if (it == EnterExitState.Visible) DIM else 0f }
+        val dim by transition.animateFloat(transitionSpec = { if (motion) CasaMotion.moreDims else snap() }, label = "moreDim") { if (it == EnterExitState.Visible) DIM else 0f }
         val background = CasaTheme.colors.background
         Box(modifier = Modifier.fillMaxSize().drawBehind { drawRect(background, alpha = dim) })
         Placed(menu, listed) { index, action ->
@@ -177,14 +176,14 @@ private fun faceOf(action: MoreAction, state: MoreState): ActionFace = when (act
 private fun Modifier.risen(transition: Transition<EnterExitState>, order: Int, motion: Boolean): Modifier {
     val come = moreRowCome(order)
     val stays by transition.animateFloat(
-        transitionSpec = { if (!motion || targetState == EnterExitState.Visible) snap() else moreLeaves },
+        transitionSpec = { if (!motion || targetState == EnterExitState.Visible) snap() else CasaMotion.moreLeaves },
         label = "moreRow",
     ) { if (it == EnterExitState.PostExit) 0f else 1f }
     return graphicsLayer {
         val shown = come.value * stays
         alpha = shown.coerceIn(0f, 1f)
         translationY = (1f - shown) * riseBy.toPx()
-        scaleX = MORE_START_SCALE + (1f - MORE_START_SCALE) * shown
+        scaleX = CasaMotion.MORE_FROM + (1f - CasaMotion.MORE_FROM) * shown
         scaleY = scaleX
     }
 }

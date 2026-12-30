@@ -11,7 +11,6 @@
 package com.skullpluggery.casaamp.theme
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -43,11 +42,11 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.model.formatTime
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /* What dragging the arm does to the music. One is there only for a track of a known length that can be sought in. */
 interface ArmDrag {
@@ -69,9 +68,6 @@ private const val ARM_SLOP = 0.5f
 
 /* Less than this is a finger that only touched the arm. */
 private const val LEAST_TURN_DEGREES = 0.4f
-private const val LIFT_MILLIS = 180
-private const val STAYS_MILLIS = 450L
-private const val SINK_MILLIS = 320
 private const val SECONDS_PER_TICK = 10
 
 /* In arm units, from the pivot: just outside the stylus's path. */
@@ -111,10 +107,10 @@ internal class ArmHold {
 
     suspend fun ease(motion: Boolean) {
         when {
-            held -> if (motion) lift.animateTo(1f, tween(LIFT_MILLIS)) else lift.snapTo(1f)
+            held -> if (motion) lift.animateTo(1f, CasaMotion.armLifts) else lift.snapTo(1f)
             lift.value > 0f -> {
-                delay(STAYS_MILLIS)
-                if (motion) lift.animateTo(0f, tween(SINK_MILLIS)) else lift.snapTo(0f)
+                delay(CasaMotion.ARM_STAYS_MILLIS)
+                if (motion) lift.animateTo(0f, CasaMotion.armSinks) else lift.snapTo(0f)
             }
         }
     }

@@ -1,14 +1,16 @@
 /*
- * Contains values adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, licensed under the GNU General Public License, version 3: the durations,
- * easings, springs and distances that its own pages, bars and player move with. Changed for CasaAmp, 2026: the values
- * alone, on its own parts.
+ * Contains values adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commits
+ * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75 and 7fdce1d79c68f3be92aa0673cb66480d93a27218, licensed under the GNU General
+ * Public License, version 3: the durations, easings, springs and distances that its own pages, bars, player and lyrics
+ * move with. Changed for CasaAmp, 2026: the values alone, on its own parts.
  */
 package com.skullpluggery.casaamp.theme
 
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -16,8 +18,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
-/* How Home's hero, the compact player, the bars and the pages move, the same on every screen and device. The numbers are
-   Mochy Music's, except where a comment says so. */
+/* How everything in the app moves, the same on every screen and device: plain springs, times and parts of the way, which any
+   platform can take. "Motion" in docs/theming.md says what each is used with. Most of the numbers for the hero, the bars, the
+   pages, the player and the lyrics are Mochy Music's; the rest are CasaAmp's own. */
 object CasaMotion {
     private val pageEasing = CubicBezierEasing(0.32f, 0f, 0.15f, 1f)
     private const val PAGE_MILLIS = 1150
@@ -36,6 +39,16 @@ object CasaMotion {
 
     internal fun <T> pictureChange(): AnimationSpec<T> = tween(PAGE_MILLIS, easing = pageEasing)
     fun <T> pageTurn(): AnimationSpec<T> = tween(ASKED_PAGE_MILLIS, easing = pageEasing)
+
+    /* Another picture on the page in view while it is still changing, and pages and pictures without motion. */
+    internal val pictureHurries: AnimationSpec<Float> = tween(150)
+    val pictureOnlyFades: AnimationSpec<Float> = tween(300)
+
+    /* The words of a page that changes in its place: the new ones rise a third of their height, the old leave upward. */
+    val wordsRise: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 0.8f, stiffness = 420f)
+    val wordsCome: FiniteAnimationSpec<Float> = tween(220)
+    val wordsLeave: FiniteAnimationSpec<IntOffset> = tween(160)
+    val wordsGo: FiniteAnimationSpec<Float> = tween(140)
 
     /* The compact player as it comes and goes. */
     fun <T> barRise(): AnimationSpec<T> = spring(dampingRatio = 0.9f, stiffness = 300f)
@@ -81,6 +94,10 @@ object CasaMotion {
     val pageSlides: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 0.95f, stiffness = 246.7f, visibilityThreshold = IntOffset.VisibilityThreshold)
     val pageFades: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 304.6f)
 
+    /* A page while effects are reduced. */
+    val pageOnlyComes: FiniteAnimationSpec<Float> = tween(220, easing = LinearOutSlowInEasing)
+    val pageOnlyGoes: FiniteAnimationSpec<Float> = tween(90)
+
     /* A page carried back by a finger shrinks toward this size, most of the way within this part of the window's short side,
        and goes home like this when the finger thinks better of it. */
     const val CARRIED_SMALLEST = 0.42f
@@ -92,15 +109,70 @@ object CasaMotion {
     val coverGrows: FiniteAnimationSpec<Rect> = spring(dampingRatio = 0.88f, stiffness = 150f, visibilityThreshold = Rect.VisibilityThreshold)
     val coverReturns: FiniteAnimationSpec<Rect> = tween(600, easing = CubicBezierEasing(0.26f, 0.04f, 0f, 1f))
 
+    /* A side panel coming in from its side, and going back there. */
+    val panelSlides: FiniteAnimationSpec<Float> = tween(240)
+
     /* A side panel under a finger goes on to its side or back to its place like this, as fast as the finger was. */
     val panelSettles: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 1500f)
 
-    /* The lyrics' card growing into their page, and the page going back into its card. */
+    /* The lyrics' card growing into their page, and the page going back into its card. Let go by a finger, a speed over
+       LYRICS_FLING decides alone (all speeds are ways a second), and else where the lyrics would be after the projected time: they
+       change once they have come this part of the way. They never set out faster than LYRICS_FASTEST. */
     val lyricsOpen: AnimationSpec<Float> = spring(dampingRatio = 0.92f, stiffness = 230f, visibilityThreshold = 0.0005f)
     val lyricsClose: AnimationSpec<Float> = spring(dampingRatio = 0.98f, stiffness = 260f, visibilityThreshold = 0.0005f)
 
+    const val LYRICS_FLING = 1.4f
+    const val LYRICS_PROJECTED_SECONDS = 0.14f
+    const val LYRICS_COMMIT = 0.38f
+    const val LYRICS_FASTEST = 4.5f
+
+    /* The player is gone before the page comes, but for the line that flies: their words would be seen over each other, under a
+       finger that holds them there. The names come last, once the cover has made room for them. */
+    const val LYRICS_PLAYER_GONE_BY = 0.3f
+    const val LYRICS_PAGE_FROM = 0.3f
+    const val LYRICS_PAGE_THERE_BY = 0.75f
+    const val LYRICS_NAMES_FROM = 0.8f
+
+    /* A line of the lyrics: rolling into the card, sliding there when it is too long, and on the page moving on to the next one
+       and lighting up. */
+    val lineRolls: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 0.86f, stiffness = 200f, visibilityThreshold = IntOffset.VisibilityThreshold)
+    val lineFades: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 400f)
+    val lineSlides: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 50f)
+    val linesMoveOn: AnimationSpec<Float> = tween(950, easing = CubicBezierEasing(0.42f, 0f, 0.16f, 1f))
+    val lineLights: AnimationSpec<Float> = tween(420)
+
     /* The player shrinking to a card among the looks' cards and growing back, and a card coming to the middle. */
     val cardsMove: AnimationSpec<Float> = spring(dampingRatio = 0.88f, stiffness = 210f)
+
+    /* The chosen look's card fading off the player that has been built behind it. */
+    val chosenCardFades: AnimationSpec<Float> = tween(280, easing = LinearOutSlowInEasing)
+
+    /* The glyph of a player's button going in under a press. */
+    const val PRESSED_GLYPH = 0.84f
+    val glyphGivesWay: AnimationSpec<Float> = spring(dampingRatio = 0.77f, stiffness = 720f)
+
+    /* The list behind the chevron: its rows come one after the other from this part of their size, and leave together, while
+       what is behind them dims. */
+    const val MORE_FROM = 0.7f
+    const val MORE_STEP_MILLIS = 40L
+    val moreComes: AnimationSpec<Float> = spring(dampingRatio = 0.76f, stiffness = 260f)
+    val moreLeaves: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 380f)
+    val moreDims: FiniteAnimationSpec<Float> = tween(260)
+
+    /* A switch in the settings. */
+    val switchMoves: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 1500f)
+
+    /* Covers, the hero and the backdrop changing with the track. */
+    internal val artworkFades: AnimationSpec<Float> = tween(600)
+
+    /* The turntable: the record reaching its speed and losing it, the arm swinging on and off, and the arm in a hand, lifted,
+       staying up a moment and sinking again. */
+    internal const val RECORD_SECONDS_PER_TURN = 360 / 26f
+    internal val recordSpins: AnimationSpec<Float> = tween(600)
+    internal val armSwings: AnimationSpec<Float> = tween(900, easing = FastOutSlowInEasing)
+    internal val armLifts: AnimationSpec<Float> = tween(180)
+    internal const val ARM_STAYS_MILLIS = 450L
+    internal val armSinks: AnimationSpec<Float> = tween(320)
 
     /* A small menu grows out of its control from this part of its size and goes back there faster, never past its place. Its rows
        come one after the other, each this part of the way behind the one before; how far they rise, and by when the page no longer

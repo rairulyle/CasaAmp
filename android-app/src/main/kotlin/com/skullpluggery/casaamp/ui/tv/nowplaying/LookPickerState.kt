@@ -14,9 +14,7 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +40,6 @@ private const val CARD_MIDDLE_SHORT = 0.485f
 
 private const val FRAMES_TO_BUILD_CARDS = 2
 private const val FRAMES_TO_BUILD_CHOICE = 3
-private const val COVER_FADE_MILLIS = 280
 
 /* Where the cards stand while the player has shrunk by `shrink`: 0 is the whole window, 1 a card. `page` is the card in
    the middle, with fractions between two. */
@@ -121,7 +118,7 @@ internal class LookPickerState(private val scope: CoroutineScope, private val tu
             prepare()
             coroutineScope {
                 launch { shrink.move(0f) }
-                launch { cover.move(0f, tween(COVER_FADE_MILLIS, easing = LinearOutSlowInEasing)) }
+                launch { cover.move(0f, CasaMotion.chosenCardFades) }
             }
             turning.join()
             engaged = false

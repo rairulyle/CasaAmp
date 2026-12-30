@@ -11,7 +11,6 @@
 package com.skullpluggery.casaamp.theme
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
@@ -39,8 +38,6 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 
-private const val SPIN_EASE_MILLIS = 600
-private const val SECONDS_PER_TURN = 360 / 26f
 private const val NANOS_PER_SECOND = 1_000_000_000f
 
 /* As fractions of the record's radius. */
@@ -58,7 +55,7 @@ private val vinyl = Color(0xFF09090A)
 internal const val LABEL_ALPHA = 0.9f
 
 internal fun advanceRecordAngle(angle: Float, elapsedNanos: Long, speed: Float): Float =
-    (angle + elapsedNanos / NANOS_PER_SECOND / SECONDS_PER_TURN * 360f * speed) % 360f
+    (angle + elapsedNanos / NANOS_PER_SECOND / CasaMotion.RECORD_SECONDS_PER_TURN * 360f * speed) % 360f
 
 /* What turns with the record, square: the artwork as its label and the lettering around it. The vinyl looks the same
    at every angle and its light stays still, so it is drawn with the turntable and a frame only turns this layer. */
@@ -80,7 +77,7 @@ private fun TurnRecord(angle: MutableFloatState, spinning: Boolean) {
     val speed = remember { Animatable(if (spinning) 1f else 0f) }
     LaunchedEffect(angle, spinning) {
         if (!spinning && speed.value == 0f) return@LaunchedEffect
-        launch { speed.animateTo(if (spinning) 1f else 0f, tween(SPIN_EASE_MILLIS)) }
+        launch { speed.animateTo(if (spinning) 1f else 0f, CasaMotion.recordSpins) }
         var last = withFrameNanos { it }
         while (spinning || speed.isRunning || speed.value > 0f) {
             withFrameNanos { now ->

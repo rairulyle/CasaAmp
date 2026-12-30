@@ -238,7 +238,7 @@ fun TopBar(
                     }
                 }
             }
-            SpeakerAndProfile(speaker, playing = track?.isPlaying == true, noSpeaker, account, section, onPress, wiring)
+            SpeakerAndProfile(speaker, playing = track?.isHeard == true, noSpeaker, account, section, onPress, wiring)
         },
     ) { measurables, constraints ->
         val (leftGroup, centreGroup, rightGroup) = measurables

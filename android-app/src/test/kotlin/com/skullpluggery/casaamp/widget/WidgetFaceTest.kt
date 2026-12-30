@@ -31,6 +31,10 @@ class WidgetFaceTest {
         assertEquals(listOf(WidgetButton.PLAY, WidgetButton.NEXT), buttons)
     }
 
+    @Test fun musicThatIsNotHeardYetOffersNoPause() = listOf(true, false).forEach { isPlaying ->
+        assertEquals(WidgetButton.STARTING, widgetFaceOf(track.copy(isPlaying = isPlaying, isStarting = true), WidgetSize.ROW).buttons.first())
+    }
+
     @Test fun aLoneStationOffersNoSkips() = WidgetSize.entries.forEach { size ->
         assertEquals(listOf(WidgetButton.PAUSE), widgetFaceOf(track.copy(canSkip = false), size).buttons)
     }
@@ -44,7 +48,7 @@ class WidgetFaceTest {
 
     @Test fun everyButtonSendsItsOwnCommand() {
         assertEquals(
-            listOf(GlanceCommand.PREVIOUS, GlanceCommand.PLAY, GlanceCommand.PAUSE, GlanceCommand.NEXT),
+            listOf(GlanceCommand.PREVIOUS, GlanceCommand.PLAY, GlanceCommand.PLAY, GlanceCommand.PAUSE, GlanceCommand.NEXT),
             WidgetButton.entries.map { widgetCommandOf(widgetActionOf(it.command)) },
         )
     }

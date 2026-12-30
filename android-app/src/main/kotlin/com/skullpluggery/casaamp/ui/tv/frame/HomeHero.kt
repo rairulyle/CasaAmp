@@ -27,9 +27,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +67,7 @@ import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.heroDetails
+import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.tappable
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import kotlinx.coroutines.flow.filterNotNull
@@ -122,16 +120,17 @@ fun NoHeroEffect() {
     LaunchedEffect(frame) { frame.heroInView = false }
 }
 
-private class Shown(val label: String, val title: String, val byline: String, val playing: Boolean, val opens: String?, val onOpen: () -> Unit, val onButton: () -> Unit)
+private class Shown(val label: String, val title: String, val byline: String, val playing: Boolean, val starting: Boolean, val opens: String?, val onOpen: () -> Unit, val onButton: () -> Unit)
 
 @Composable
 private fun shown(hero: HomeHero, silentHere: Boolean, actions: HomeHeroActions): Shown? = when (hero) {
     HomeHero.Awaited -> null
     is HomeHero.Track -> Shown(
-        label = stringResource(if (hero.isPlaying) R.string.queue_now_playing else R.string.speaker_paused),
+        label = stringResource(if (hero.isStarting) R.string.playback_starting else if (hero.isPlaying) R.string.queue_now_playing else R.string.speaker_paused),
         title = hero.title,
         byline = if (silentHere) stringResource(R.string.speaker_silent_here) else hero.byline,
         playing = hero.isPlaying,
+        starting = hero.isStarting,
         opens = stringResource(R.string.queue_now_playing),
         onOpen = actions.openPlaying,
         onButton = actions.playPause,
@@ -141,6 +140,7 @@ private fun shown(hero: HomeHero, silentHere: Boolean, actions: HomeHeroActions)
         title = hero.item.name,
         byline = detailsLine(heroDetails(hero.item)),
         playing = false,
+        starting = false,
         opens = null,
         onOpen = { actions.open(hero.item) },
         onButton = { actions.play(hero.item) },
@@ -194,21 +194,22 @@ private fun HeroWords(text: Shown, modifier: Modifier) {
                 }
             }
         }
-        PlayButton(text.playing, text.onButton)
+        PlayButton(text.playing, text.starting, text.onButton)
     }
 }
 
 /* A finger that lands just beside the button means it, not the hero under it. */
 @Composable
-private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
+private fun PlayButton(playing: Boolean, starting: Boolean, onClick: () -> Unit) {
     val colors = CasaTheme.colors
+    val (icon, label) = playPauseFace(playing, starting)
     Box(
         modifier = Modifier.padding(top = CasaSpace.small).heightIn(min = TouchTarget).tappable(remember { MutableInteractionSource() }, enabled = true, onTap = onClick),
         contentAlignment = Alignment.Center,
     ) {
         CasaPill(
-            text = stringResource(if (playing) R.string.action_pause else R.string.action_play),
-            icon = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            text = stringResource(if (starting) R.string.library_loading else label),
+            icon = icon.takeUnless { starting },
             onClick = onClick,
             colors = CasaFocus.colors(container = colors.text.copy(alpha = BUTTON_ALPHA), content = colors.background),
         )

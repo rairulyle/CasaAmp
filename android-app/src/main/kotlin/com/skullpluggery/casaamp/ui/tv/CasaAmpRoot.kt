@@ -1,5 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv
 
+import com.skullpluggery.casaamp.core.playback.AskedMusic
+import com.skullpluggery.casaamp.ui.common.LocalTrackStarts
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.ContentTransform
@@ -470,6 +472,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalProviderNames provides providerNames,
         LocalItemQualities provides koinInject<ItemQualities>(),
         LocalPlayingItem provides nowPlaying?.playingItem,
+        LocalTrackStarts provides (nowPlaying?.run { isPlaying && isStarting } == true),
         LocalLikes provides likes,
         LocalEmptyItems provides emptyItems,
         LocalMessageShown provides playback.messageShown,
@@ -582,7 +585,7 @@ private fun BarArea(
         Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
             if (layout.sectionsBelow) {
                 val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-                TopCorner(section, onBack = { back?.onBackPressed(); Unit }.takeIf { subpage || frame.innerPage != null }, playing = track?.isPlaying == true, speaker = speaker, noSpeaker = noSpeaker, account = account, frame = frame, onPress = onPress)
+                TopCorner(section, onBack = { back?.onBackPressed(); Unit }.takeIf { subpage || frame.innerPage != null }, playing = track?.isHeard == true, speaker = speaker, noSpeaker = noSpeaker, account = account, frame = frame, onPress = onPress)
             } else {
                 TopBar(
                     section = section,
@@ -851,6 +854,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val trackRows by viewModel.trackRows.collectAsStateWithLifecycle()
     val genre by viewModel.genre.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel, onTop) { if (onTop) viewModel.shown() }
+    val awaited by playback.awaitedMusic.collectAsStateWithLifecycle()
     val playingNow by playback.playingNow.collectAsStateWithLifecycle()
     val nowPlaying = playingNow?.track
     LaunchedEffect(viewModel, nowPlaying?.playingItem?.uri, nowPlaying?.isPlaying, tracks is Loadable.Ready) { viewModel.playingChanged(nowPlaying) }
@@ -894,6 +898,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
         albumRows = albumRows,
         trackRows = trackRows,
         genre = genre,
+        starting = awaited == AskedMusic.Media(listOf(uri), defaultPlayOption(destination.mediaType)),
         playing = remember(playback, playingNow) { playingNow.let { now -> Playing(now?.track) { playback.position(now) } } },
     )
 }

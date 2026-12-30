@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,6 +24,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -58,6 +63,13 @@ fun CasaIconButton(
             modifier = iconModifier.size(iconSize).align(Alignment.Center),
         )
     }
+}
+
+/* The face of every play and pause button, and what it is called. While nothing is heard yet it says so. */
+internal fun playPauseFace(isPlaying: Boolean, isStarting: Boolean): Pair<ImageVector, Int> = when {
+    isStarting -> Icons.Rounded.HourglassEmpty to R.string.playback_starting
+    isPlaying -> Icons.Rounded.Pause to R.string.action_pause
+    else -> Icons.Rounded.PlayArrow to R.string.action_play
 }
 
 @Composable

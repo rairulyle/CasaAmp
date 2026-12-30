@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.widget
 
+import com.skullpluggery.casaamp.core.image.Placeholder
 import com.skullpluggery.casaamp.core.playback.Glance
 import com.skullpluggery.casaamp.core.playback.GlanceCommand
 import kotlin.test.Test
@@ -13,6 +14,7 @@ private val track = Glance.Track(
     isPlaying = true,
     canSkip = true,
     artUrl = null,
+    placeholder = Placeholder.MUSIC,
 )
 
 class WidgetFaceTest {

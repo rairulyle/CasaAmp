@@ -1,6 +1,8 @@
 package com.skullpluggery.casaamp.core.car
 
 import com.skullpluggery.casaamp.core.library.LibraryKind
+import com.skullpluggery.casaamp.core.image.Placeholder
+import com.skullpluggery.casaamp.core.image.placeholderOf
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaType
 import kotlinx.serialization.SerialName
@@ -65,6 +67,15 @@ data class CarItem(
     val image: MediaImage? = null,
     val section: CarSection? = null,
 ) {
+    val placeholder: Placeholder
+        get() = placeholderOf(
+            when (node) {
+                is CarNode.Page -> node.type
+                is CarNode.Play -> node.type
+                else -> null
+            },
+        )
+
     /* Known by its picture, so shown as a tile; what is known by its name is a row. */
     val isTile: Boolean
         get() = when (node) {

@@ -83,6 +83,7 @@ import com.skullpluggery.casaamp.ui.common.ServerPicker
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
 import com.skullpluggery.casaamp.ui.common.VoiceButton
 import com.skullpluggery.casaamp.ui.common.bottomCut
+import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.rememberConfirming
 import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.rememberVoiceInput
@@ -427,8 +428,10 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.ShowLyrics -> toggle(R.string.settings_show_lyrics_help, values.showLyrics, actions.setShowLyrics)
         Setting.Colors -> LookSetting(icon, label, ColorSource.entries, values.colorSource, { it.words }, actions.setColorSource, modifier)
         Setting.HomeLook -> LookSetting(icon, label, HomeLook.entries, values.homeLook, { it.words }, actions.setHomeLook, modifier)
-        Setting.NowPlayingLook ->
-            LookSetting(icon, label, NowPlayingLook.entries, values.nowPlayingLook, { it.words }, actions.setNowPlayingLook, modifier)
+        Setting.NowPlayingLook -> {
+            val tip = stringResource(if (byTouch()) R.string.settings_look_tip else R.string.settings_look_tip_ok)
+            LookSetting(icon, label, NowPlayingLook.entries, values.nowPlayingLook, { it.words }, actions.setNowPlayingLook, modifier, tip)
+        }
         Setting.LibraryLook -> LookSetting(icon, label, LibraryLook.entries, values.libraryLook, { it.words }, actions.setLibraryLook, modifier)
         Setting.ReduceEffects -> toggle(R.string.settings_reduce_effects_help, values.reduceEffects, actions.setReduceEffects)
         Setting.UseAsSpeaker -> toggle(R.string.settings_use_as_speaker_help, values.useAsSpeaker, actions.setUseAsSpeaker)

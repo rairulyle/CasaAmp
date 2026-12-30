@@ -104,13 +104,6 @@ class TurntableGeometryTest {
     }
 
     @Test
-    fun theWidthForAHeightIsTheLeastWithTheLargestTurntable() {
-        val least = fits[1].widthFor(500.dp).value
-        assertEquals(460f, fits[1].placeIn(Size(least, 500f), density).height, ROUNDING)
-        assertTrue(fits[1].placeIn(Size(least - 10f, 500f), density).height < 455f)
-    }
-
-    @Test
     fun theFadeSparesWhatTheTurntableNeedsAndEndsBeforeTheText() {
         assertTrue(fadeBeside.start > spindle.x + RECORD_RADIUS && fadeBeside.endInclusive <= 518f / 540f, "the record beside the text is whole")
         assertTrue(fadeAbove.start > spindle.y + LETTERING_OUTER * RECORD_RADIUS, "what turns is not faded")

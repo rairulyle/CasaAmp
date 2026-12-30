@@ -103,7 +103,7 @@ class LyricsStageTest {
 
     @Test
     fun aLineAtEitherEndGoesAsAWhole() {
-        fun shows(top: Int, rows: Int = 1) = pageLineShows(top.dp, top.dp + 40.dp * rows, room = 400.dp)
+        fun shows(top: Int, rows: Int = 1) = lineShows(top.dp, top.dp + 40.dp * rows, room = 400.dp)
         assertEquals(1f, shows(top = 100))
         assertEquals(1f, shows(top = 16))
         assertEquals(0.5f, shows(top = 4))
@@ -112,6 +112,20 @@ class LyricsStageTest {
         assertEquals(0.5f, shows(top = 284), 0.01f)
         assertEquals(0f, shows(top = 360))
         assertEquals(0f, shows(top = 330, rows = 2), "the first row alone would read as cut")
+    }
+
+    @Test
+    fun inTheColumnTheLinesAreAsLargeAsItsWidthTakes() {
+        assertEquals(32f, linesTypeIn(554.dp).size)
+        assertEquals(1f, linesTypeIn(554.dp).toPage)
+        assertTrue(linesTypeIn(394.dp).size in 25f..27f)
+        assertEquals(22f, linesTypeIn(200.dp).size)
+    }
+
+    @Test
+    fun aPassedLineIsShownInTheColumnOnlyWhereManyFit() {
+        assertEquals(80.dp, restIn(high = 500.dp, row = 30.dp, space = 10.dp))
+        assertEquals(0.dp, restIn(high = 310.dp, row = 32.dp, space = 11.dp))
     }
 
     @Test

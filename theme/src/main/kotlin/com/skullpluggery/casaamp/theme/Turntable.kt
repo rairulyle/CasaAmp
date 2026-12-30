@@ -136,9 +136,6 @@ val ArmEnds: Float get() = armReach.bottom
 /* The least height in which a section of this width has the largest turntable. */
 fun TurntableFit.heightFor(width: Dp): Dp = top + bottom + (width - end) / PLINTH_RIGHT
 
-/* The least width in which a section of this height has the largest turntable. */
-fun TurntableFit.widthFor(height: Dp): Dp = end + (height - top - bottom) * PLINTH_RIGHT
-
 /* It is laid out and drawn into its images once, as `fit` says. While it has another size, `drawn` is its place then, one
    between those of `reaches`, and only its layer changes. With a `drag` the arm can be taken and laid on another place in
    the track. The record's label is empty, without the spindle through it, while `labelShows` says so, for a cover on its way

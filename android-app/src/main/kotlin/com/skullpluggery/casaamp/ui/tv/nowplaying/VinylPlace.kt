@@ -22,24 +22,18 @@ internal data class VinylPlace(val fit: TurntableFit, val section: DpSize) {
 /* The turntable while the buttons show, and above the text `grown` into the room they leave, down to the words. Beside the text
    it keeps its section, and the room is the lyrics'. */
 internal class VinylDeck(val shown: VinylPlace, val grown: VinylPlace) {
-    /* How far the text moves aside for it. */
-    val aside: Dp get() = grown.section.width - shown.section.width
-
     fun turntable(rest: Float, density: Density): TurntablePlace = lerp(shown.turntable(density), grown.turntable(density), rest)
 }
 
-internal fun WindowLayout.vinylDeck(place: PrimaryPlace): VinylDeck {
-    val shown = vinylPlace
-    val grown = when {
-        artAbove && laptop == null -> vinylColumn.let { column ->
-            val room = (height - belowBar - armGap * 2 - columnIn(column.place).heightOf(column.words) - edges.bottom) / ArmEnds
-            val turntable = room.coerceIn(column.turntable, maxOf(column.turntable, vinylInFull * PAST_THE_EDGE))
-            shown.copy(fit = shown.fit.copy(bottom = height - belowBar - turntable, larger = PAST_THE_EDGE))
-        }
-        else -> shown
+internal val WindowLayout.vinylDeck: VinylDeck
+    get() {
+        val shown = vinylPlace
+        if (!artAbove || laptop != null) return VinylDeck(shown, shown)
+        val column = vinylColumn
+        val room = (height - belowBar - armGap * 2 - columnIn(column.place).heightOf(column.words) - edges.bottom) / ArmEnds
+        val turntable = room.coerceIn(column.turntable, maxOf(column.turntable, vinylInFull * PAST_THE_EDGE))
+        return VinylDeck(shown, shown.copy(fit = shown.fit.copy(bottom = height - belowBar - turntable, larger = PAST_THE_EDGE)))
     }
-    return VinylDeck(shown, grown)
-}
 
 /* A record that already fills the window's width can still grow a little past the edge: more, and its label would leave the
    window. */

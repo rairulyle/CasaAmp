@@ -54,8 +54,8 @@ internal class TurntableWays(private val withoutCard: Pair<TurntablePlace, Turnt
 }
 
 /* A turntable beside the text keeps its size with the card. */
-internal fun WindowLayout.turntableWays(place: PrimaryPlace, density: Density): TurntableWays {
-    fun WindowLayout.ways() = vinylDeck(place).run { shown.turntable(density) to grown.turntable(density) }
+internal fun WindowLayout.turntableWays(density: Density): TurntableWays {
+    fun WindowLayout.ways() = vinylDeck.run { shown.turntable(density) to grown.turntable(density) }
     if (!vinylAbove) return ways().let { TurntableWays(it, it) }
     return TurntableWays(withoutLyricsCard.ways(), withoutLyricsCard.withLyricsCard().ways())
 }

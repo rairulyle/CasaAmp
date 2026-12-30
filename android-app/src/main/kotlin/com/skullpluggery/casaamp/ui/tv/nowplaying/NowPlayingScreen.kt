@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -60,8 +61,8 @@ import com.skullpluggery.casaamp.core.audio.FormatParts
 import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
-import com.skullpluggery.casaamp.core.library.PlayingLike
 import com.skullpluggery.casaamp.core.image.placeholderOf
+import com.skullpluggery.casaamp.core.library.PlayingLike
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.model.Chapter
@@ -231,9 +232,9 @@ fun NowPlayingScreen(
             val carded = lyricsStage != null && layout.lyricsCard > 0.dp && lyrics.offeredFor(track)
             val taken = LocalPlayerControls.current.onceLeftAlone(carded)
             TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, message, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine, volume)
-                .ColumnLayout(look, cardEase, withLyrics = taken) { stand, places, comes ->
+                .ColumnLayout(look, cardEase, withLyrics = taken) { places, linesHigh, comes ->
                     if (lyricsStage != null && carded && taken) Box(modifier = Modifier.fillMaxSize().cardComesIn(comes)) {
-                        LyricsCard(lyricsStage, look, lyrics.lyrics, lyrics.shiftMs, position, linesWidth = stand.linesWidth.takeIf { stand.lyricsFill }, place = places)
+                        LyricsCard(lyricsStage, look, lyrics.lyrics, lyrics.shiftMs, position, linesHigh = linesHigh, place = places)
                     }
                 }
         } else {
@@ -324,7 +325,7 @@ private class TrackView(
 /* The artwork, and over the whole window the column with the text and the controls (`ColumnStand`). A cover is drawn behind
    both and leaves its place empty. `card` stands with the column: it gets its place for how far the lyrics have come. */
 @Composable
-private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase, withLyrics: Boolean, card: @Composable (ColumnStand, () -> DpRect, State<Float>) -> Unit) {
+private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase, withLyrics: Boolean, card: @Composable (place: () -> DpRect, linesHigh: (() -> Dp)?, State<Float>) -> Unit) {
     val layout = LocalWindowLayout.current
     val density = LocalDensity.current
     val travel = LocalCoverTravel.current
@@ -333,7 +334,7 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase, wit
     val plan = columnPlan(look, track.transportActions, layout, timed = (track.duration ?: 0) > 0)
     val deck = when (look) {
         NowPlayingLook.COVER -> null
-        NowPlayingLook.VINYL -> remember(layout, plan.place) { layout.vinylDeck(plan.place) }.takeIf { layout.vinylShown }
+        NowPlayingLook.VINYL -> remember(layout) { layout.vinylDeck }.takeIf { layout.vinylShown }
     }
     val artUrl = track.artUrl(ArtSize.S1024)
     when (look) {
@@ -342,7 +343,7 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase, wit
             Spacer(modifier = Modifier.fillMaxSize().lyricsArt(look))
         }
         NowPlayingLook.VINYL -> if (deck != null) {
-            val ways = remember(layout, plan.place, density) { layout.turntableWays(plan.place, density) }
+            val ways = remember(layout, density) { layout.turntableWays(density) }
             Turntable(
                 artUrl = artUrl,
                 missing = track.placeholder,
@@ -367,7 +368,7 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase, wit
     CompositionLocalProvider(LocalWindowLayout provides layout.columnIn(plan.place)) {
         PlayerColumn(plan, words, start = layout.columnStart, places = { stand.at(rest(), taken.value, wordsHigh()) }, modifier = Modifier.fillMaxSize().outsideGrowingCard())
     }
-    card(stand, { stand.card(rest(), taken.value, wordsHigh()) }, taken)
+    card({ stand.card(rest(), taken.value, wordsHigh()) }, if (stand.lyricsFill) ({ stand.card(1f, 1f, wordsHigh()).height }) else null, taken)
 }
 
 private enum class ColumnPart { Buttons, Playback, Message, Words }
@@ -404,15 +405,14 @@ private fun TrackView.PlayerColumn(plan: ColumnPlan, words: WordsRoom, start: Dp
         layout(constraints.maxWidth, constraints.maxHeight) {
             val at = places()
             val left = start.roundToPx()
-            val aside = left + at.aside.roundToPx()
             val end = left + (column.columnWidth + column.pillsTake).roundToPx()
             /* Fewer pills than the most stand at the end of their room, by the words under them. */
             val spare = if (plan.place == PrimaryPlace.Stack || plan.place == PrimaryPlace.StackBeside && column.artAbove) stackHeight(MOST_PILLS).roundToPx() - pills.height else 0
             pills.place(if (plan.place == PrimaryPlace.PillRow) left else end - pills.width, at.buttons.roundToPx() + spare)
             playback.place(left, at.playback.roundToPx())
-            text.place(aside, at.words.roundToPx())
+            text.place(left, at.words.roundToPx())
             val over = minOf(at.words, if (plan.place == PrimaryPlace.Row) at.words else at.buttons).roundToPx() - message.height
-            message.place(aside, if (over >= column.textEdges.top.roundToPx()) over else constraints.maxHeight - column.withoutLyricsCard.edges.bottom.roundToPx() - message.height)
+            message.place(left, if (over >= column.textEdges.top.roundToPx()) over else constraints.maxHeight - column.withoutLyricsCard.edges.bottom.roundToPx() - message.height)
         }
     }
 }

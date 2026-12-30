@@ -3,10 +3,10 @@ package com.skullpluggery.casaamp.core.playback
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -16,7 +16,7 @@ import kotlinx.coroutines.test.runTest
 @OptIn(ExperimentalCoroutinesApi::class)
 class ControlsRestTest {
     private val mayRest = MutableStateFlow(true)
-    private val rest = ControlsRest()
+    private val rest = ControlsRest(flowOf(ControlsStay.SECONDS_30))
 
     private fun TestScope.watching() = backgroundScope.launch { rest.watch(mayRest) }.also { runCurrent() }
 
@@ -72,16 +72,38 @@ class ControlsRestTest {
         assertTrue(rest.shown.value)
     }
 
-    @Test fun whileTheyRestTheCenterPausesAndLeftAndRightSeek() {
-        assertEquals(PlayerAction.PLAY_PAUSE, actionWhileResting(RemoteKey.CENTER, canSeek = true))
-        assertEquals(PlayerAction.SKIP_BACK, actionWhileResting(RemoteKey.LEFT, canSeek = true))
-        assertEquals(PlayerAction.SKIP_FORWARD, actionWhileResting(RemoteKey.RIGHT, canSeek = true))
-        listOf(RemoteKey.UP, RemoteKey.DOWN).forEach { assertNull(actionWhileResting(it, canSeek = true)) }
+    @Test fun theyStayForTheTimeChosenAndForeverIfThatIsChosen() = ControlsStay.entries.forEach { stay ->
+        runTest {
+            val rest = ControlsRest(flowOf(stay))
+            backgroundScope.launch { rest.watch(mayRest) }
+            runCurrent()
+            val time = stay.time?.inWholeMilliseconds
+            advanceTimeBy(time ?: 3_600_000)
+            assertTrue(rest.shown.value, "$stay")
+            runCurrent()
+            assertEquals(time == null, rest.shown.value, "$stay")
+        }
     }
 
-    @Test fun aLiveStationPausesButIsNotSought() {
-        assertEquals(PlayerAction.PLAY_PAUSE, actionWhileResting(RemoteKey.CENTER, canSeek = false))
-        listOf(RemoteKey.LEFT, RemoteKey.RIGHT).forEach { assertNull(actionWhileResting(it, canSeek = false)) }
+    @Test fun aTimeChosenMeanwhileCounts() = runTest {
+        val stay = MutableStateFlow(ControlsStay.ALWAYS)
+        val rest = ControlsRest(stay)
+        backgroundScope.launch { rest.watch(mayRest) }
+        advanceTimeBy(60_000)
+        assertTrue(rest.shown.value)
+        stay.value = ControlsStay.SECONDS_3
+        advanceTimeBy(3_001)
+        assertFalse(rest.shown.value)
+    }
+
+    @Test fun whileTheyRestTheCenterPausesAndAnArrowOnlyShowsThem() {
+        assertEquals(RestingKey.Shows(PlayerAction.PLAY_PAUSE), keyWhile(resting = true, RemoteKey.CENTER))
+        (RemoteKey.entries - RemoteKey.CENTER).forEach { assertEquals(RestingKey.Shows(null), keyWhile(resting = true, it), "$it") }
+    }
+
+    @Test fun aKeyThatIsNoRemotesOwnAndEveryKeyWhileTheyShowGoesOn() {
+        assertEquals(RestingKey.Goes, keyWhile(resting = true, key = null))
+        (RemoteKey.entries + null).forEach { assertEquals(RestingKey.Goes, keyWhile(resting = false, it), "$it") }
     }
 
     @Test fun theyRestOnlyWhileMusicPlaysAndNothingElseIsGoingOn() {

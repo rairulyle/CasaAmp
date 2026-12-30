@@ -65,7 +65,7 @@ adb logcat -v threadtime > casaamp-session.log
 
 ## 5. "This device" is the selected speaker
 
-1. Look at the mini player's speaker name and the check mark in the Speakers panel.
+1. Look at the check mark in the Speakers panel.
 2. Expected: on this fresh install, "This device" becomes the selected speaker by itself as soon as it is listed (you have not picked another speaker yet). The log has `default speaker waits for this TV: false`.
 3. Failure: another room stays selected after the TV is listed. The own player's id was not stored, or the selection rule did not see it as this TV's: note the time.
 4. (Later starts, for reference: when the app starts cold and nothing was ever picked, the mini player reads "Connecting…" for up to 8 seconds until this TV is listed, rather than picking another room first. Once you pick a speaker yourself, that pick always wins.)
@@ -305,6 +305,7 @@ The perf build is the release build (R8, shrunk, the libraries' baseline profile
 1. Build it: `./gradlew :android-app:assemblePerf`. Run the unit tests first; only a build whose tests pass goes on the TV.
 2. Install it and compile it as Android does after its idle maintenance: `adb -s <tv serial> install -r android-app/build/outputs/apk/perf/android-app-perf.apk`, then `adb -s <tv serial> shell cmd package compile -m speed-profile -f com.skullpluggery.casaamp.dev`. Never uninstall or clear the app's data: that signs it out and orphans its speaker.
 3. For each leg below, the computer runs `sh scripts/tv-frames.sh watch <tv serial> <seconds> <label> | tee -a tv-frames.txt` and says "go"; you do the leg with the remote until the seconds are up:
+   - `home-pages` (20 s): Home at its top, focus on the hero's button, going through its pages with Right and back with Left.
    - `home-moving` (20 s): Home, moving left and right along shelves and down and up between them.
    - `open-album` (10 s): opening an album from a shelf and waiting until its page has its artwork and tracks.
    - `library` (15 s): Library from the top bar, moving through the grid.
@@ -386,7 +387,7 @@ Use the debug or perf build.
 
 Needs Music Assistant 2.11 or newer and a few finished tracks: the server counts a track once about 90% of it has played, and only since its upgrade to 2.11.
 
-1. Look at the top bar with something queued, then with no speaker chosen. Expected: Home, Search, Library and Stats, with an icon only on the current one; nothing overlaps and "No speaker" is not cut.
+1. Look at the top bar with something queued, then with no speaker chosen. Expected: Home, Search, Library and Stats, each with its icon and its name, and a fill behind the current one that slides to the next when you choose it; nothing overlaps and "No speaker" is not cut.
 2. Press OK on Stats, then Down. Expected: focus on the selected period ("Last 30 days" the first time). Under it: plays, busiest day and "Counting since", the bars with a date at each end, and the start of "Top tracks". The colors are the playing track's and there is no large artwork.
 3. Move along the periods. Expected: nothing changes until OK; then the page loads that period with focus still on it. "Last 12 months" and "All time" show months and no busiest day.
 4. Press Down through "Top tracks", "Top artists by listening time" and "Top albums". Expected: each shelf shows whole, and with the last one "Your library" shows under it. Artist names appear on the tracks within a moment. Press Up back to the periods: the numbers and the bars are in view again.
@@ -460,7 +461,18 @@ None of this has been seen on a screen yet: it was built with tests and previews
 15. Library, Genres. Expected: names on tiles, and all six tabs, the heart and the order fit on one line on every tab. OK opens a page with Play and shelves of what the genre holds; Play plays the genre. Write down whether the list is useful: it is as good as the tags and services behind it.
 16. With a guest account, press the heart, "Add to playlist" and Save. Expected: "This account can't change the library." each time, and nothing changes.
 
-## 38. Wrap up
+## 38. Home's hero and the compact player
+
+1. Open the app with something paused on the chosen speaker. Expected: Home, with the track's artwork behind the top of the screen, focus on the button under its title, dots beside it, and no compact player at the top left, whose place is empty. The first shelf stands whole under the hero.
+2. Press OK. Expected: the button answers at once, and the music plays.
+3. Press Right five times, slowly, then hold Left. Expected: one page after the other, each an item of a shelf under that shelf's name; the artwork moves less than the words, and nothing stutters. The compact player is there on every page but the first. The colors follow within a second.
+4. On an album's page of the hero press Up, then OK. Expected: a ring around the words, then the album's page. Back: focus is on the hero's button, on the same page of the hero. On the first page the same opens now playing.
+5. Press OK on the button of a suggestion. Expected: it says "Loading…" at once and the music starts; the hero goes to its first page, which shows it.
+6. Press Down from the button. Expected: the first shelf at the top, the hero gone, the compact player there. Up again: the hero, with focus on its button. Up twice more: the words, then the bar's Home.
+7. From the bar's Home press Left with the compact player there (from Search, for instance). Expected: focus on the compact player; OK opens now playing. Right from it goes to its play button, to Next, then to Home, and both buttons do what they say.
+8. Turn on "Reduce effects" and turn the pages. Expected: they fade in place.
+
+## 39. Wrap up
 
 1. With music still playing, collect the second set of snapshots:
    - `adb shell dumpsys activity services com.skullpluggery.casaamp.dev > dump-2-services.txt`

@@ -75,9 +75,9 @@ import com.skullpluggery.casaamp.ui.common.SourceButton
 import com.skullpluggery.casaamp.ui.common.VoiceButton
 import com.skullpluggery.casaamp.ui.common.VoiceInput
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
+import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
-import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewSourceOptions
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
@@ -226,7 +226,6 @@ fun SearchScreen(
                             onItem(item)
                         },
                         cardWidth = searchCardWidth,
-                        showsFocusedQuality = true,
                         modifier = memory.child(shelf.key, restoreKey)
                             .onFocusChanged { if (it.hasFocus) lastArea = SearchArea.Results }
                             .graphicsLayer { this.alpha = alpha }

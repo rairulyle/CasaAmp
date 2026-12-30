@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,13 +62,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ClickableSurfaceScale
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.core.audio.hasFormat
+import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -76,7 +78,6 @@ import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.theme.qualityBadgeHeight
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import kotlin.math.floor
@@ -108,7 +109,6 @@ fun MediaCard(
     modifier: Modifier = Modifier,
     secondLine: String? = null,
     source: ProviderSource? = null,
-    showsFocusedQuality: Boolean = false,
 ) {
     val shape = shapeOf(item)
     val centred = item.mediaType == MediaType.ARTIST
@@ -148,12 +148,7 @@ fun MediaCard(
         }
         Spacer(modifier = Modifier.height(CasaSpace.control))
         CardName(item.name, if (playing) CasaTheme.colors.accent else CasaTheme.colors.text, centred, focused)
-        if (source == null) {
-            CardText(secondLine ?: secondLineOf(item), CasaType.caption, CasaTheme.colors.textSecondary, centred)
-        } else {
-            CardLineWithSource(secondLine ?: secondLineOf(item), source)
-        }
-        if (showsFocusedQuality && item.hasFormat) CardQuality(item, focused)
+        CardDetails(secondLine ?: secondLineOf(item), source, badgeOf(item), centred)
     }
 }
 
@@ -170,21 +165,12 @@ private fun CardName(name: String, color: Color, centred: Boolean, focused: Stat
     )
 }
 
-/* Its room is kept without focus too, so a shelf does not change height. */
 @Composable
-private fun CardQuality(item: MediaItem, focused: State<Boolean>) {
-    val quality = qualityOf(item.takeIf { focused.value })
-    Box(modifier = Modifier.padding(top = CasaSpace.small / 2).height(qualityBadgeHeight())) {
-        quality?.let { FittedQualityMark(it, style = CasaType.caption) }
-    }
-}
-
-@Composable
-private fun CardLineWithSource(text: String, source: ProviderSource) {
+private fun CardDetails(text: String, source: ProviderSource?, tier: QualityTier?, centred: Boolean) {
     val color = CasaTheme.colors.textSecondary
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+        modifier = Modifier.fillMaxWidth().heightIn(min = with(LocalDensity.current) { CasaType.caption.lineHeight.toDp() }),
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small, if (centred) Alignment.CenterHorizontally else Alignment.Start),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (text.isNotEmpty()) {
@@ -197,21 +183,15 @@ private fun CardLineWithSource(text: String, source: ProviderSource) {
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
-        SourceIcon(source, sourceIconSize(CasaType.caption), color)
+        source?.let { SourceIcon(it, sourceIconSize(CasaType.caption), color) }
+        tier?.let { ListBadge(it, Modifier.withoutHeight()) }
     }
 }
 
-@Composable
-private fun CardText(text: String, style: TextStyle, color: Color, centred: Boolean) {
-    Text(
-        text = text,
-        style = style,
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        textAlign = if (centred) TextAlign.Center else TextAlign.Start,
-        modifier = Modifier.fillMaxWidth(),
-    )
+/* What is a little taller than the line it stands in reaches over both its edges, so the line does not grow when it comes. */
+private fun Modifier.withoutHeight() = layout { measurable, _ ->
+    val placeable = measurable.measure(Constraints())
+    layout(placeable.width, 0) { placeable.place(0, -placeable.height / 2) }
 }
 
 @Composable
@@ -265,7 +245,6 @@ fun MediaShelf(
     titleLink: ShelfLink? = null,
     order: String? = null,
     rowModifier: Modifier = Modifier,
-    showsFocusedQuality: Boolean = false,
 ) {
     val memory = rememberFocusMemory()
     val restoreKey = memory.savedKey { key -> items.any { it.uri == key } } ?: items.firstOrNull()?.uri
@@ -273,9 +252,7 @@ fun MediaShelf(
     val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }
     val spec = remember(density, pitch) { SlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
     val state = rememberLazyListState()
-    if (showsFocusedQuality) {
-        QualitiesNearView(items, keyOf = { items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
-    }
+    QualitiesInView(items, keyOf = { items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
     /* A new `order` (the artist page's sort) starts again at the first card, and Down enters that card: a lazy
        row keeps the card it showed first in view wherever it moved. */
     var lastOrder by rememberSaveable { mutableStateOf(order) }
@@ -329,7 +306,6 @@ fun MediaShelf(
                             .then(memory.child(item.uri, restoreKey)),
                         secondLine = secondLine?.invoke(item),
                         source = source?.invoke(item),
-                        showsFocusedQuality = showsFocusedQuality,
                     )
                 }
             }

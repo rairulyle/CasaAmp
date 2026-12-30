@@ -68,6 +68,7 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.MediaCard
 import com.skullpluggery.casaamp.ui.common.PlayBlock
+import com.skullpluggery.casaamp.ui.common.QualitiesInView
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowActions
@@ -114,6 +115,7 @@ internal fun backGoesUp(inFolder: Boolean, inContent: Boolean, touch: Boolean): 
 /* A line of the list: a folder or a track on its own, or as many cards as stand beside each other. */
 internal data class BrowseLine(val items: List<MediaItem>, val cards: Boolean) {
     val key: String get() = items.first().uri
+    val uris: List<String> get() = items.map { it.uri }
 }
 
 private val MediaItem.isCard get() = mediaType != MediaType.FOLDER && mediaType != MediaType.TRACK && mediaType != MediaType.PODCAST_EPISODE
@@ -276,6 +278,7 @@ private fun BrowseList(
         onItem = { if (it.mediaType == MediaType.FOLDER) actions.open(it) else onItem(it) },
         paging = Paging(more = actions.loadMore, before = {}, toTop = {}),
     )
+    QualitiesInView(page.items, keyOf = { page.items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.flatMap { lines.getOrNull(it.index)?.uris.orEmpty() } })
     ReportScroll(state)
     AlignedScrolling(state, pinned = true) { endRoom ->
         LazyColumn(
@@ -372,7 +375,7 @@ private fun FolderRow(folder: MediaItem, onOpen: () -> Unit, actions: MediaActio
                     SourceIcon(source = source, size = rowIconSize, color = CasaTheme.colors.textSecondary)
                 }
             }
-            RowText(line = null, focused = focused, title = folder.name, details = "", modifier = Modifier.weight(1f))
+            RowText(tier = null, focused = focused, title = folder.name, details = "", modifier = Modifier.weight(1f))
             if (inRow.isNotEmpty()) RowChevron(visible = focused)
         }
     }

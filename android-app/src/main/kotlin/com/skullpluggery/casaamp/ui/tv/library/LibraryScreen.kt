@@ -87,6 +87,7 @@ import com.skullpluggery.casaamp.ui.common.LibraryTab
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.MediaCard
+import com.skullpluggery.casaamp.ui.common.QualitiesInView
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
@@ -583,6 +584,7 @@ internal fun CardGrid(
         onItem = onItem,
         paging = paging,
     )
+    QualitiesInView(page.items, keyOf = { page.items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
     val columns = LocalWindowLayout.current.libraryColumns
     val lead = leadOf(page.addedBefore, columns)
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
@@ -657,6 +659,7 @@ private fun TrackList(
         onItem = onItem,
         paging = paging,
     )
+    QualitiesInView(page.items, keyOf = { page.items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
     ReportTop(page, paging) { ReportScroll(state) }
     AlignedScrolling(state, pinned = true) { endRoom ->
         LazyColumn(

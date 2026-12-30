@@ -113,7 +113,7 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
             Artwork(url = artUrl, modifier = Modifier.size(leadSize), shape = CasaTheme.shapes.thumb)
         }
         RowText(
-            line = qualityOf(track.takeIf { focused }),
+            tier = badgeOf(track),
             focused = focused,
             title = track.name,
             details = secondLine,

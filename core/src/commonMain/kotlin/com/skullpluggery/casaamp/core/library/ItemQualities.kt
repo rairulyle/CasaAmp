@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.audio.PlayingPath
 import com.skullpluggery.casaamp.core.audio.QualityLine
+import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.audio.albumQualityOf
 import com.skullpluggery.casaamp.core.audio.hasFormat
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
@@ -42,7 +43,6 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal val LOOKUP_REST: Duration = 400.milliseconds
 internal val VIEW_REST: Duration = 200.milliseconds
-internal const val LOOK_AHEAD = 5
 internal const val LOOKUPS_AT_ONCE = 2
 internal const val KEPT_ITEMS = 1_000
 
@@ -67,18 +67,10 @@ private val MediaItem.listsWhatPlays: Boolean
 /* What a page is opened with and what other items name: it says nothing of its sources. */
 private val MediaItem.isShortForm: Boolean get() = providerMappings.isEmpty() && provider != EXTERNAL
 
-/* The places in view, then the next ones the way the list moves, nearest first. Before any came into view, as under
-   a tall header, the first ones. */
-internal fun placesNear(seen: IntRange, before: IntRange): List<Int> = when {
-    seen.isEmpty() -> if (before.isEmpty()) (0 until LOOK_AHEAD).toList() else emptyList()
-    !before.isEmpty() && seen.first < before.first -> seen + (1..LOOK_AHEAD).map { seen.first - it }
-    else -> seen + (1..LOOK_AHEAD).map { seen.last + it }
-}
-
 /* The source and original quality of any item, wherever it is listed: of what streams while it plays, then of what it last
    streamed as, and until either is known of what would play: what a full listing of it says, before what was looked up.
-   What its own listing leaves out of that is looked up: an album's formats on its tracks and a service's album in the
-   library once it has focus, a service's track there already when it comes near the view. */
+   What its own listing leaves out of that is looked up: an album's formats on its tracks, and what a service lists in
+   the library. A page asks for its own item, a list for what is in view. */
 class ItemQualities(
     private val library: LibraryRepository,
     private val session: MaSession,
@@ -103,12 +95,20 @@ class ItemQualities(
     fun now(item: MediaItem, plays: Boolean = false): QualityLine? =
         playingPath(item)?.path?.line?.takeIf { plays } ?: streamed(item) ?: expected(item)
 
-    /* The same, and what is still found out. The caller cancels this when focus moves on, so passing over an item asks the
-       server nothing. */
-    fun of(item: MediaItem, plays: Boolean = false): Flow<QualityLine?> = channelFlow {
+    /* The badge of a row or card in a list: none for what is lossy, nor for what has no quality on its page either. */
+    fun badge(item: MediaItem, plays: Boolean = false): QualityTier? = now(item, plays)?.tier?.takeIf { plays || item.hasFormat }
+
+    /* The same as it becomes known. It asks the server nothing itself: `follow` does, for the rows in view. */
+    fun badges(item: MediaItem, plays: Boolean = false): Flow<QualityTier?> = changes { badge(item, plays) }
+
+    /* What is known of it, and what is still found out. The caller cancels this when focus moves on, so passing over an
+       item asks the server nothing. */
+    fun of(item: MediaItem): Flow<QualityLine?> = channelFlow {
         launch { providers.collectLatest { if (streamed(item) == null) predict(item) } }
-        combine(playing, streams, kept, providers) { _, _, _, _ -> now(item, plays) }.distinctUntilChanged().collect { send(it) }
+        changes { now(item) }.collect { send(it) }
     }
+
+    private fun <T> changes(read: () -> T): Flow<T> = combine(playing, streams, kept, providers) { _, _, _, _ -> read() }.distinctUntilChanged()
 
     private fun playingPath(item: MediaItem): PlayingPath? = playing.value?.takeIf { it.stream.item?.matches(item) == true }
 
@@ -145,20 +145,18 @@ class ItemQualities(
         return known[key].also { keep(key, it) }
     }
 
-    /* Looks up the tracks near the view until cancelled, a few at a time and only where the list comes to rest. One
-       that is still near when the list moves on is not asked for again; one that is not, is given up. */
+    /* Looks up the items in view until cancelled, a few at a time and only where the list comes to rest. One that is
+       still in view when the list moves on is not asked for again; one that is not, is given up. */
     suspend fun follow(items: List<MediaItem?>, inView: Flow<IntRange>): Unit = coroutineScope {
         loadedProviders()
         val lookups = mutableMapOf<String, Job>()
-        var before = IntRange.EMPTY
-        inView.distinctUntilChanged().collectLatest { seen ->
-            val near = placesNear(seen, before).mapNotNull(items::getOrNull)
-                .filter { it.mediaType == MediaType.TRACK && !it.listsWhatPlays }
-                .associateBy { it.uri }
-            before = seen
-            (lookups.keys - near.keys).forEach { lookups.remove(it)?.cancel() }
+        inView.distinctUntilChanged().collectLatest { places ->
+            val (told, untold) = places.mapNotNull(items::getOrNull).filter { it.hasFormat }.partition { it.listsWhatPlays }
+            val asked = untold.associateBy { it.uri }
+            (lookups.keys - asked.keys).forEach { lookups.remove(it)?.cancel() }
             delay(VIEW_REST)
-            near.filterKeys { lookups[it]?.isActive != true }.forEach { (uri, item) ->
+            told.forEach { learn(it, listedQualityOf(it, providers.value)) }
+            asked.filterKeys { lookups[it]?.isActive != true }.forEach { (uri, item) ->
                 val key = keyOf(item)?.takeIf { it !in kept.value } ?: return@forEach
                 lookups[uri] = launch { permits.withPermit { lookUp(key, item) } }
             }

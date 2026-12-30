@@ -116,14 +116,14 @@ private fun libraryAction(item: MediaItem, inLibrary: Boolean, actions: MediaAct
     RowAction(AppIcons.AddToLibrary, R.string.action_add_to_library, { actions.addToLibrary(item) })
 }
 
-/* What is known of an item besides its likes, for what its menu offers to change. `inLibrary` is null for what the library
-   cannot hold. */
+/* What is known of an item besides its likes, for what its menu offers to change. `inLibrary` is null where
+   there is nothing to change about that. */
 internal data class ItemStanding(val marks: List<PlayedMark> = emptyList(), val inLibrary: Boolean? = null)
 
 @Composable
 internal fun standingOf(item: MediaItem) = ItemStanding(
     marks = playedMarksFor(item, LocalListened.current.of(item), isOn = isPlayingItem(item)),
-    inLibrary = LocalLibraryMembers.current.isInLibrary(item),
+    inLibrary = LocalLibraryMembers.current.changeable(item),
 )
 
 /* What an item's menu offers to change about it, in a row or card and on its own page alike. */

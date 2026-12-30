@@ -105,7 +105,6 @@ private const val APPEARS_ON_LIMIT = 50
 private const val SIMILAR_LIMIT = 20
 private const val SHELF_LIMIT = 25
 private const val FIRST_PLAYLISTS = 500
-private const val ADMIN_ROLE = "admin"
 
 private const val BROWSE = "music/browse"
 private const val PARENT_FOLDER = ".."
@@ -532,14 +531,11 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         }
     }
 
-    /* The playlists this user can add a track to, the last played first. `is_editable` is about the playlist alone: another
-       user's is only theirs to change, unless it is collaborative or the user is an admin. */
+    /* The playlists this user can add a track to, the last played first. `is_editable` is about the playlist alone. */
     suspend fun editablePlaylists(): List<MediaItem> = coroutineScope {
-        val user = async { attempt { client.call("auth/me") } as? JsonObject }
+        val rights = async { attempt { client.playlistRights() } }
         val playlists = library(LibraryKind.PLAYLISTS, 0, FIRST_PLAYLISTS, SortOrder.RECENTLY_PLAYED).items.filter { it.isEditable }
-        val userId = user.await()?.text("user_id")
-        val isAdmin = user.await()?.text("role") == ADMIN_ROLE
-        playlists.filter { userId == null || isAdmin || it.access == null || it.access.collaborative || it.access.owner == userId }
+        playlists.filter { rights.await()?.mayAddTo(it.access) != false }
     }
 
     private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull

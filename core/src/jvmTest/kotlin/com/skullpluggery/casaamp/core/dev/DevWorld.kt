@@ -153,7 +153,7 @@ class DevWorld(
     private val emit: (JsonObject) -> Unit = {},
 ) {
     private val lock = Any()
-    val library = DevLibrary(bigLibrary)
+    val library = DevLibrary(bigLibrary, is210)
 
     private val everySpeaker = listOf(
         Speaker(LIVING_ROOM, "Living Room", groupsWith = listOf(SPEAKERS_PROVIDER), protocol = "AirPlay", volume = 35),

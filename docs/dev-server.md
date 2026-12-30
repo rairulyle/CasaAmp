@@ -66,7 +66,7 @@ Generated from a fixed seed, so every start (and every screenshot) is the same. 
 - `demo` starts with likes: artists 2 and 5, albums 3 and 12, playlist 2, radio station 1 and every fortieth track from track 4 on (Living Room's). On 2.10 these are everyone's; from 2.11 the other users start with none.
 - Every ninth track from track 4 on, and "Hollow Gardens" (album 3), are marked explicit. "Hollow Gardens", "Hollin Vey" (artist 2) and "Oskar Vellmond" (artist 5, one line) have a description, in HTML.
 - What is marked as played or unplayed, added to or removed from the library, and new playlists (Music Assistant and Spotify can make one) last until the server stops. Removing an artist takes the albums and tracks along, and an album its tracks; adding the item again brings back only the item itself.
-- Playlist 3 ("Quill & Ink: Songs for Writing") cannot be edited; every other can.
+- Playlist 3 ("Quill & Ink: Songs for Writing") cannot be edited; every other can. From 2.11, playlist 5 ("Seven Small Studies") is `demo`'s own: `guest` gets error 22 for adding to it and for removing it.
 - Artists with an even number have 12 similar artists (Hollin Vey, for one), the others none. Tamsin Gale-Ferrow appears on the compilations.
 - The search word "quill" finds something of every kind.
 

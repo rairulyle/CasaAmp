@@ -4,7 +4,9 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.PlaylistAccess
 import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.accountEnds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -13,6 +15,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
@@ -35,11 +40,27 @@ private val MediaItem.uriToAdd: String
         ?: uri
 
 /* What the server has said about being in the library, over what the lists that hold the items said. */
-data class KnownMembers(private val byUri: Map<String, Boolean> = emptyMap()) {
+data class KnownMembers internal constructor(
+    private val byUri: Map<String, Boolean>,
+    private val rights: PlaylistRights?,
+    private val accessByUri: Map<String, PlaylistAccess?>,
+) {
+    constructor() : this(emptyMap(), null, emptyMap())
+
     /** Null for what the library cannot hold. */
     fun isInLibrary(item: MediaItem): Boolean? = if (item.canBeInLibrary) byUri[item.uri] ?: item.saysInLibrary else null
 
-    internal fun with(uris: Collection<String>, member: Boolean) = KnownMembers(byUri + uris.associateWith { member })
+    /** `isInLibrary` for what offers to change it: null also for a playlist that is another user's to remove. */
+    fun changeable(item: MediaItem): Boolean? = isInLibrary(item).takeUnless { it == true && !mayRemove(item) }
+
+    /* `isEditable` is no part of it: a playlist followed on a service cannot be edited, and can be removed. */
+    private fun mayRemove(item: MediaItem) =
+        item.mediaType != MediaType.PLAYLIST || rights?.mayManage(item.access ?: accessByUri[item.uri]) != false
+
+    internal fun with(uris: Collection<String>, member: Boolean, access: PlaylistAccess?) =
+        copy(byUri = byUri + uris.associateWith { member }, accessByUri = if (access == null) accessByUri else accessByUri + uris.associateWith { access })
+
+    internal fun with(rights: PlaylistRights?) = copy(rights = rights)
 }
 
 /* What goes with an item that leaves the library. DELETED is for a playlist that Music Assistant itself keeps: it is then
@@ -95,6 +116,12 @@ class LibraryMembers(private val client: MaClient, session: MaSession, scope: Co
                 waysBack.value = emptyMap()
             }
         }
+        scope.launch {
+            session.state.mapNotNull { (it as? SessionState.Ready)?.seq }.distinctUntilChanged().collectLatest {
+                val rights = attempt { client.playlistRights() }
+                _known.update { it.with(rights) }
+            }
+        }
     }
 
     /* For an item that may be older than a change, or that does not say. */
@@ -131,5 +158,5 @@ class LibraryMembers(private val client: MaClient, session: MaSession, scope: Co
     }
 
     private fun learn(item: MediaItem, stored: MediaItem?, member: Boolean) =
-        _known.update { it.with(listOfNotNull(item.uri, stored?.uri), member) }
+        _known.update { it.with(listOfNotNull(item.uri, stored?.uri), member, stored?.access) }
 }

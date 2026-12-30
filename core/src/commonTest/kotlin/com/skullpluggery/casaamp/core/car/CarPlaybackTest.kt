@@ -224,6 +224,13 @@ class CarPlaybackTest {
         assertEquals("own", sent.single().second!!.text("queue_id"))
     }
 
+    @Test fun whatPlaysAlreadyIsNotStartedAgain() = runTest {
+        queues = "[${OWN_QUEUE.replace("\"state\":\"paused\"", "\"state\":\"playing\"")}]"
+        stack().car.start(CarAsk.Spoken(""))
+        runCurrent()
+        assertEquals(emptyList(), commands())
+    }
+
     @Test fun withoutAQueueTheFirstOfHomePlays() = runTest {
         reply("music/recommendations/items") { args -> if (args!!.text("item_id") == "made_for_you") "[${Fixtures.PLAYLIST_SUMMARY}]" else "[]" }
         stack().car.resume()

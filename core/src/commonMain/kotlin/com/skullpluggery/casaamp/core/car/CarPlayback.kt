@@ -178,7 +178,9 @@ class CarPlayback(
             ?: throw CarTroubleException(CarTrouble.NOTHING_FOUND)
 
     private suspend fun goOnOrSuggest(ownId: String) {
-        if (speaker.tapSpeaker(ownId)?.holdsMusic == true) return speaker.playOwn()
+        val own = speaker.tapSpeaker(ownId)
+        if (own?.isPlaying == true) return
+        if (own?.holdsMusic == true) return speaker.playOwn()
         play(catalog.children(CarNode.Home).firstOrNull()?.node ?: throw CarTroubleException(CarTrouble.NOTHING_FOUND), ownId)
     }
 

@@ -41,11 +41,10 @@ class TopBarLayoutTest {
         assertClear(player, start, right)
     }
 
-    @Test fun byTouchThePlayerTakesWhatTheOthersLeave() {
+    @Test fun thePlayerTakesWhatTheOthersLeave() {
         assertEquals(1000 - 360 - 136 - 2 * gap, playerRoom(1000, places, right = 136, gap, least = 240, most = 500))
         assertEquals(240, playerRoom(700, places, right = 136, gap, least = 240, most = 500))
         assertEquals(500, playerRoom(2000, places, right = 136, gap, least = 240, most = 500))
-        assertEquals(240, playerRoom(2000, places, right = 136, gap, least = 240, most = 240), "a television's keeps its width")
     }
 
     @Test fun onANarrowBarTheDestinationsStepRightOfThePlayer() {

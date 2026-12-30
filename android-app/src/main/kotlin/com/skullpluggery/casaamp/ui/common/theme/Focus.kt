@@ -28,7 +28,6 @@ import androidx.tv.material3.ClickableSurfaceScale
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.ui.common.byTouch
-import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.theme.overArtFocused
 import kotlinx.coroutines.flow.first
 
@@ -83,9 +82,8 @@ object CasaFocus {
     /* For the top bar's items, which sit over the hero: their own dark backing keeps their text readable
        over any artwork. */
     @Composable
-    fun overArt(current: Boolean = false): ClickableSurfaceColors {
+    fun overArt(resting: Color = CasaTheme.colors.overArt): ClickableSurfaceColors {
         val colors = CasaTheme.colors
-        val resting = if (current) colors.overArtCurrent else colors.overArt
         return ClickableSurfaceDefaults.colors(
             containerColor = resting,
             contentColor = colors.text,

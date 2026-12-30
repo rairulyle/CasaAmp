@@ -44,6 +44,7 @@ import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.rememberKeyThrottle
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -164,7 +165,8 @@ fun ElapsedTime(position: State<Double>, duration: Int, scrub: Scrub, modifier: 
 private fun Modifier.scrubs(scrub: Scrub, playing: () -> Double, onSeek: (Double) -> Unit): Modifier = pointerInput(scrub) {
     try {
         coroutineScope {
-            launch { detectTapGestures { at -> onSeek(scrub.goTo((at.x / size.width).toDouble())) } }
+            /* The gestures are first asked for by the first finger itself: one started later than that would miss it. */
+            launch(start = CoroutineStart.UNDISPATCHED) { detectTapGestures { at -> onSeek(scrub.goTo((at.x / size.width).toDouble())) } }
             detectHorizontalDragGestures(
                 onDragStart = { scrub.hold(playing()) },
                 onDragEnd = { scrub.letGo()?.let(onSeek) },

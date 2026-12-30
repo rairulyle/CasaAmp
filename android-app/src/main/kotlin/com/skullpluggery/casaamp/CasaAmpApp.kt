@@ -22,6 +22,7 @@ import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.playback.PresenceDriver
 import com.skullpluggery.casaamp.playback.RingLogWriter
+import com.skullpluggery.casaamp.playback.ServiceHold
 import com.skullpluggery.casaamp.playback.playbackLog
 import com.skullpluggery.casaamp.ui.common.ProviderIconFetcher
 import com.skullpluggery.casaamp.ui.common.ProviderIconKeyer
@@ -34,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import okhttp3.OkHttpClient
 import org.koin.android.ext.android.get
@@ -69,6 +71,7 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         accountEnds(session.state, session.accounts)
             .onEach { forgetProviderIcons(SingletonImageLoader.get(this)) }.launchIn(scope)
         selected.waitingForOwn.onEach { playbackLog("Selection").i { "default speaker waits for this device: $it" } }.launchIn(scope)
+        scope.launch(Dispatchers.Main) { ServiceHold.of(this@CasaAmpApp).follow(get<PresenceDriver>().serviceWanted) }
         if (hasHomeScreenWidgets(this)) get<PlaybackWidgets>().start()
     }
 

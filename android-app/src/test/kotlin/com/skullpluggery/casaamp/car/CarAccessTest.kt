@@ -28,11 +28,16 @@ class CarAccessTest {
     @Test
     fun buttonsStartTheServiceOnlyWithThisSessionsAddress() {
         listOf(BUTTON, CUSTOM).forEach { action ->
-            assertTrue(isOwnStart(action, "androidx://media3.session/abc", "abc"))
+            assertTrue(isOwnStart(action, "androidx://media3.session/abc", mark = null, sessionId = "abc"))
             listOf(null, "", "androidx://media3.session/", "androidx://media3.session/abd", "androidx://media3.session/abc/x", "https://media3.session/abc")
-                .forEach { assertFalse(isOwnStart(action, it, "abc"), "$action $it") }
+                .forEach { assertFalse(isOwnStart(action, it, mark = null, sessionId = "abc"), "$action $it") }
         }
-        assertTrue(isOwnStart(null, null, "abc"), "the app's own start presses nothing")
+    }
+
+    @Test
+    fun aStartWithoutThisAppsMarkIsForeign() {
+        listOf(null, "", "guess", "true").forEach { mark -> assertFalse(isOwnStart(null, null, mark, "abc"), mark) }
+        assertFalse(isOwnStart("androidx.media3.session.MediaLibraryService", "androidx://media3.session/abc", null, "abc"))
     }
 
     private val secret = CarNode.Play("builtin://radio/https://user:hunter2@radio.example.com/live", MediaType.RADIO, "Night Radio")

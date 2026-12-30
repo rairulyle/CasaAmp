@@ -213,7 +213,7 @@ A TV box has little GPU to spare, and a dropped frame is a failure. On the owner
 
 ## Motion
 
-Every motion of the app, for whoever builds the same thing on another platform. The values are in `CasaMotion` (`theme/Motion.kt`), named by what they are. Springs are given here as their response and bounce, which Apple's `spring(duration:bounce:)` takes as they are; Compose's stiffness is (2π / response)² and its damping ratio 1 − bounce. "Way" is the whole distance a change goes. Where a finger drives a change, it can take it at any moment, and a spring goes on from there at the finger's speed.
+Every motion of the app, for whoever builds the same thing on another platform. The values are in `CasaMotion` (`theme/Motion.kt`), named by what they are. Springs are given here as their response and bounce, which Apple's `spring(duration:bounce:)` takes as they are; Compose's stiffness is (2π / response)² and its damping ratio 1 − bounce. "Way" is the whole distance a change goes. A time without an easing has (0.4, 0, 0.2, 1). Where a finger drives a change, it can take it at any moment, and a spring goes on from there at the finger's speed.
 
 With "reduce effects" whatever travels, grows or springs is in its place at once; pages, menus and pictures only fade.
 
@@ -236,6 +236,7 @@ With "reduce effects" whatever travels, grows or springs is in its place at once
 | The list behind the chevron | the chevron | an animated entry | from 70% of its size, rows 40 ms apart, 0.39 s, bounce 0.24; leaves in 0.32 s; dims in 0.26 s | `.transition(.scale)`, with a delay for each row | Web Animations with a delay |
 | The compact player comes, and joins the bar on a wide window | something plays | animated values | rises 0.36 s, bounce 0.1; joins 0.32 s, bounce 0.14, seen from 40% of the way | `.transition(.move(edge:))`; `matchedGeometryEffect` for the bar's mark | CSS transitions |
 | The mark of the current destination | navigation | two animated edges, the front one ahead | front 0.27 s, bounce 0.07; back 0.38 s, bounce 0.05 | `matchedGeometryEffect` | CSS transitions on both edges |
+| The player's buttons hide, and come back | nobody used them for the time chosen in Settings; any use | an animated value | go in 0.6 s, come in 0.2 s | `.opacity`, animated | CSS transitions |
 | A button is pressed | touch, OK | an animated scale | glyph to 84%, 0.23 s, bounce 0.23; in the compact player to 86%, bounce 0.46 | a `ButtonStyle` with a spring | a CSS transition |
 
 These the app draws itself, as no platform has them. What says where they are is plain functions without drawing, to be ported as they are:

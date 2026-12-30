@@ -154,6 +154,10 @@ object CasaMotion {
     const val PRESSED_GLYPH = 0.84f
     val glyphGivesWay: AnimationSpec<Float> = spring(dampingRatio = 0.77f, stiffness = 720f)
 
+    /* The player's buttons as they are used again, and as they go once nobody uses them. */
+    val controlsCome: AnimationSpec<Float> = tween(200)
+    val controlsGo: AnimationSpec<Float> = tween(600)
+
     /* The list behind the chevron: its rows come one after the other from this part of their size, and leave together, while
        what is behind them dims. */
     const val MORE_FROM = 0.7f

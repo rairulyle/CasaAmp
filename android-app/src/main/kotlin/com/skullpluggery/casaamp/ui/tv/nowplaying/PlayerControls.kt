@@ -4,7 +4,6 @@ import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -43,13 +42,11 @@ import com.skullpluggery.casaamp.core.playback.RemoteKey
 import com.skullpluggery.casaamp.core.playback.RestingKey
 import com.skullpluggery.casaamp.core.playback.controlsMayRest
 import com.skullpluggery.casaamp.core.playback.keyWhile
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.flow.first
-
-private const val COME_MILLIS = 200
-private const val GO_MILLIS = 600
 
 /* What goes away with the focus can hand it on by itself, and what takes its place needs a frame to be there. */
 private const val FRAMES_BEFORE_FOCUS = 2
@@ -156,7 +153,7 @@ internal fun Modifier.restsWhenUnused(): Modifier {
     val motion = LocalEffects.current.motion
     val shown = animateFloatAsState(
         targetValue = if (controls.shown) 1f else 0f,
-        animationSpec = if (motion) tween(if (controls.shown) COME_MILLIS else GO_MILLIS) else snap(),
+        animationSpec = if (!motion) snap() else if (controls.shown) CasaMotion.controlsCome else CasaMotion.controlsGo,
         label = "controlsRest",
     )
     return this

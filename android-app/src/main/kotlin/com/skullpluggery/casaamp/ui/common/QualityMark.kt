@@ -28,6 +28,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalConnection
+import com.skullpluggery.casaamp.theme.InlineQualityBadge
 import com.skullpluggery.casaamp.theme.QualityBadge
 import com.skullpluggery.casaamp.theme.QualityIcon
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +55,13 @@ fun badgeOf(item: MediaItem?, plays: Boolean = false): QualityTier? {
     return followed(qualities, item to plays, now = { qualities.badge(item, plays) }, later = { qualities.badges(item, plays) })
 }
 
+/* `item` with its artists, for a list that names it without them. */
+@Composable
+fun creditedOf(item: MediaItem): MediaItem {
+    val qualities = LocalItemQualities.current ?: return item
+    return followed(qualities, item, now = { qualities.credited(item) }, later = { qualities.credits(item) }) ?: item
+}
+
 @Composable
 private fun <T> followed(qualities: ItemQualities, key: Any, now: () -> T?, later: () -> Flow<T?>): T? {
     val shown = remember(qualities, key) { mutableStateOf(now()) }
@@ -73,8 +81,14 @@ fun QualitiesInView(items: List<MediaItem?>, keyOf: (Int) -> Any, visibleKeys: (
     }
 }
 
+/* The badge at the end of the `words` of a card or row, no higher than they are. None where there are no words: it never
+   stands by itself. */
 @Composable
-fun ListBadge(tier: QualityTier, modifier: Modifier = Modifier) = QualityIcon(tier = tier, label = stringResource(tierLabel(tier)), modifier = modifier)
+internal fun BadgeAfter(words: String, tier: QualityTier?, style: TextStyle) {
+    badgeAfter(words, tier)?.let { InlineQualityBadge(tier = it, label = stringResource(tierLabel(it)), text = style) }
+}
+
+internal fun badgeAfter(words: String, tier: QualityTier?): QualityTier? = tier.takeIf { words.isNotBlank() }
 
 @Composable
 fun QualityMark(
@@ -112,9 +126,9 @@ fun FittedQualityMark(line: QualityLine, style: TextStyle, from: FormatLevel = F
     }
 }
 
-/* A list row's title and details, with its badge centered at their right. A line that reaches the badge is cut shorter, and
-   under focus a title too long for its room scrolls once. The mark of an `explicit` item stands after the title, `mark` before
-   the details. */
+/* A list row's title and details, with its badge at the end of the details, or of the title where there are none. The words
+   are cut shorter to leave it its room, and under focus a title too long for that scrolls once. The mark of an `explicit` item
+   stands after the title, `mark` before the details. */
 @Composable
 fun RowText(
     tier: QualityTier?,
@@ -127,23 +141,22 @@ fun RowText(
     explicit: Boolean = false,
     mark: (@Composable () -> Unit)? = null,
 ) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
-                MarqueeText(
-                    text = title,
-                    style = CasaType.body,
-                    group = rememberMarqueeGroup(round = title.takeIf { focused }),
-                    color = titleColor,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (explicit) ExplicitMark()
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
-                mark?.invoke()
-                if (details.isNotEmpty()) Text(text = details, style = CasaType.caption, color = detailsColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+    Column(modifier = modifier) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+            MarqueeText(
+                text = title,
+                style = CasaType.body,
+                group = rememberMarqueeGroup(round = title.takeIf { focused }),
+                color = titleColor,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (explicit) ExplicitMark()
+            if (details.isEmpty()) BadgeAfter(title, tier, CasaType.body)
         }
-        tier?.let { ListBadge(it) }
+        Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+            mark?.invoke()
+            if (details.isNotEmpty()) Text(text = details, style = CasaType.caption, color = detailsColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            BadgeAfter(details, tier, CasaType.caption)
+        }
     }
 }

@@ -55,11 +55,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -68,6 +68,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.library.cardLineOf
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.providers.ProviderSource
@@ -92,16 +93,8 @@ private val MediaItem.playsOnClick get() = mediaType == MediaType.TRACK || media
 @Composable
 private fun shapeOf(item: MediaItem): Shape = if (item.mediaType == MediaType.ARTIST) CircleShape else CasaTheme.shapes.card
 
-private fun secondLineOf(item: MediaItem): String = when (item.mediaType) {
-    MediaType.PLAYLIST -> item.owner
-    else -> item.byline.ifEmpty { item.year?.toString().orEmpty() }
-}
-
-/* Where a card stands. Home is for choosing what to play, so its cards say nothing of the quality. */
-enum class CardPlace(val showsQuality: Boolean) { HOME(showsQuality = false), LIST(showsQuality = true) }
-
-/* The badge only ever stands behind words or a source, which make room for it: on a line of its own it would read as wrapped. */
-internal fun cardBadge(tier: QualityTier?, details: String, hasSource: Boolean): QualityTier? = tier.takeIf { details.isNotEmpty() || hasSource }
+@Composable
+private fun secondLineOf(item: MediaItem): String = cardLineOf(creditedOf(item), kind = cardKindOf(item)?.let { stringResource(it) }.orEmpty())
 
 // The caller sets the width: shelves use MediaCardWidth, a grid fills its cell.
 @Composable
@@ -112,7 +105,6 @@ fun MediaCard(
     modifier: Modifier = Modifier,
     secondLine: String? = null,
     source: ProviderSource? = null,
-    place: CardPlace = CardPlace.LIST,
 ) {
     val shape = shapeOf(item)
     val centred = item.mediaType == MediaType.ARTIST
@@ -157,7 +149,7 @@ fun MediaCard(
         }
         Spacer(modifier = Modifier.height(CasaSpace.control))
         CardName(item.name, if (playing) CasaTheme.colors.accent else CasaTheme.colors.text, centred, item.isExplicit, focused)
-        CardDetails(secondLine ?: secondLineOf(item), source, if (place.showsQuality) badgeOf(item) else null, centred)
+        CardDetails(secondLine?.ifEmpty { null } ?: secondLineOf(item), source, badgeOf(item), centred)
     }
 }
 
@@ -196,14 +188,8 @@ private fun CardDetails(text: String, source: ProviderSource?, tier: QualityTier
             )
         }
         source?.let { SourceIcon(it, sourceIconSize(CasaType.caption), color) }
-        cardBadge(tier, text, hasSource = source != null)?.let { ListBadge(it, Modifier.withoutHeight()) }
+        BadgeAfter(text, tier, CasaType.caption)
     }
-}
-
-/* What is a little taller than the line it stands in reaches over both its edges, so the line does not grow when it comes. */
-private fun Modifier.withoutHeight() = layout { measurable, _ ->
-    val placeable = measurable.measure(Constraints())
-    layout(placeable.width, 0) { placeable.place(0, -placeable.height / 2) }
 }
 
 @Composable
@@ -257,7 +243,6 @@ fun MediaShelf(
     titleLink: ShelfLink? = null,
     order: String? = null,
     rowModifier: Modifier = Modifier,
-    place: CardPlace = CardPlace.LIST,
 ) {
     val memory = rememberFocusMemory()
     val restoreKey = memory.savedKey { key -> items.any { it.uri == key } } ?: items.firstOrNull()?.uri
@@ -265,7 +250,7 @@ fun MediaShelf(
     val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }
     val spec = remember(density, pitch) { SlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
     val state = rememberLazyListState()
-    if (place.showsQuality) QualitiesInView(items, keyOf = { items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
+    QualitiesInView(items, keyOf = { items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
     /* A new `order` (the artist page's sort) starts again at the first card, and Down enters that card: a lazy
        row keeps the card it showed first in view wherever it moved. */
     var lastOrder by rememberSaveable { mutableStateOf(order) }
@@ -319,7 +304,6 @@ fun MediaShelf(
                             .then(memory.child(item.uri, restoreKey)),
                         secondLine = secondLine?.invoke(item),
                         source = source?.invoke(item),
-                        place = place,
                     )
                 }
             }

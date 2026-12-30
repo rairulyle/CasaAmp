@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -86,9 +87,35 @@ fun QualityIcon(tier: QualityTier, label: String, modifier: Modifier = Modifier)
     }
 }
 
+/* How high Roboto's capitals are, as a part of the font's size. */
+private const val CAP_HEIGHT = 0.711f
+
+/* As high as the capitals of the text it follows, however large the font is. */
+internal fun inlineBadgeHeight(fontSize: Dp): Dp = fontSize * CAP_HEIGHT
+
+/* The badge at the end of a line of `text`: as high as its letters. At that size an edge would only make it heavy, so the
+   silver one is filled as well. */
 @Composable
-private fun Waveform(color: Color) {
-    Canvas(modifier = Modifier.size(glyphSize)) {
+fun InlineQualityBadge(tier: QualityTier, label: String, text: TextStyle, modifier: Modifier = Modifier) {
+    val height = inlineBadgeHeight(with(LocalDensity.current) { text.fontSize.toDp() })
+    Box(
+        modifier = modifier
+            .size(height * INLINE_ASPECT, height)
+            .background(if (tier == QualityTier.HI_RES) QualityBadgeColors.goldFill else QualityBadgeColors.silverEdge, RoundedCornerShape(height * INLINE_CORNER))
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Waveform(QualityBadgeColors.goldText, height * INLINE_GLYPH)
+    }
+}
+
+private const val INLINE_ASPECT = 1.3f
+private const val INLINE_CORNER = 0.25f
+private const val INLINE_GLYPH = 0.7f
+
+@Composable
+private fun Waveform(color: Color, height: Dp = glyphSize) {
+    Canvas(modifier = Modifier.size(height)) {
         val gap = size.width / (barHeights.size * 2 - 1)
         barHeights.forEachIndexed { index, fraction ->
             val barHeight = size.height * fraction

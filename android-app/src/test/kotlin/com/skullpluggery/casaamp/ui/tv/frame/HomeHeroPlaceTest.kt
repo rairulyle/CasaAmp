@@ -28,8 +28,8 @@ class HomeHeroPlaceTest {
 
     @Test fun aTvsHeroHoldsItsWordsAndItsButton() {
         val tv = WindowLayout(960.dp, 540.dp, television = true)
-        val words = tv.lineOf(CasaType.body) * 2 + tv.lineOf(CasaType.trackTitle) + CasaSpace.small + PlayedLineHeight
-        val underBar = CasaSpace.edgeVertical + BarItemHeight + BarGap
+        val words = tv.lineOf(CasaType.body) * 2 + tv.lineOf(CasaType.trackTitle) + CasaSpace.small / 2 + PlayedLineHeight
+        val underBar = CasaSpace.edgeVertical + BarHeight + BarGap
         assertTrue(words + controlsHeight <= tv.homeHeroItemHeight(above = underBar + ScrollRoom))
     }
 

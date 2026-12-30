@@ -126,7 +126,7 @@ private val currentDotWidth = 18.dp
 private const val DOT_ALPHA = 0.4f
 
 /* What the button and the dots take under the words. */
-internal val controlsHeight = CasaSpace.small + TouchTarget + CasaSpace.medium
+internal val controlsHeight = CasaSpace.small / 2 + TouchTarget + CasaSpace.medium
 
 /* The part of the width, from the content's start, that the text keeps to where the window is wider than a column. The
    artwork stays bright beside what the text takes of it. */
@@ -244,7 +244,7 @@ private fun shown(page: HeroPage, silentHere: Boolean, actions: HomeHeroActions)
 }
 
 /* Home's hero, as the first item of its list: the artwork is behind the list (see HomeHeroBackground), this is the words of
-   each page and, under them, the one button and the dots, which stay where they are while the pages turn. A finger turns
+   each page and, under them, the one button and at the other side the dots, which stay where they are while the pages turn. A finger turns
    them and opens what a page shows by a touch anywhere but on the button. With keys Left and Right turn them from either
    of the two stops, which stand one above the other: the words open what they name, the button plays. Whichever way focus
    comes in, it comes to the button. */
@@ -293,8 +293,8 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: H
                 }
             }
             Row(
-                modifier = Modifier.onSizeChanged { place.controls = it.height }.heightIn(min = controlsHeight).padding(start = CasaSpace.control, end = CasaSpace.control, top = CasaSpace.small, bottom = CasaSpace.medium),
-                horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+                modifier = Modifier.onSizeChanged { place.controls = it.height }.heightIn(min = controlsHeight).fillMaxWidth().padding(start = CasaSpace.control, end = CasaSpace.control + LocalWindowLayout.current.edges.end, top = CasaSpace.small / 2, bottom = CasaSpace.medium),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PlayButton(current.playing, current.starting, current.onButton, Modifier.focusRequester(button))
@@ -340,7 +340,7 @@ private fun HeroWords(text: Shown, playing: Playing?, onSize: (IntSize) -> Unit)
             }
         }
         /* Its room is there on every page, so the words of all of them stand at one height. */
-        Box(modifier = Modifier.padding(top = CasaSpace.small).heightIn(min = PlayedLineHeight)) {
+        Box(modifier = Modifier.padding(top = CasaSpace.small / 2).heightIn(min = PlayedLineHeight)) {
             playing?.now?.let { PlayedLine(it, playing.position) }
         }
     }

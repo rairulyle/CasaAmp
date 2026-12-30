@@ -3,10 +3,12 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,10 +29,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -38,9 +46,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /* Room kept between a focused item and the edges, for its focus ring and scale. */
 val ScrollRoom = CasaSpace.control
@@ -428,3 +438,26 @@ fun ReportScroll(restart: () -> Unit) = ReportScroll(
 /* Whether focus coming into the screen should go to its first row rather than back where it was. */
 @Composable
 fun entersFirstRow(): Boolean = LocalContentScroll.current?.jumpedToTop == true
+
+private const val SCROLL_STEP_FRACTION = 0.6f
+
+/* On a list of text: it takes focus itself, and Up and Down scroll it until it ends, where they go on. */
+@Composable
+internal fun Modifier.scrolledByKeys(list: LazyListState): Modifier {
+    val scope = rememberCoroutineScope()
+    val motion = LocalEffects.current.motion
+    return onKeyEvent { event ->
+        val step = list.layoutInfo.viewportSize.height * SCROLL_STEP_FRACTION
+        val distance = when (event.key) {
+            Key.DirectionDown -> step.takeIf { list.canScrollForward }
+            Key.DirectionUp -> (-step).takeIf { list.canScrollBackward }
+            else -> null
+        } ?: return@onKeyEvent false
+        if (event.type == KeyEventType.KeyDown) scope.launch { list.scrollStep(distance, motion) }
+        true
+    }.focusable()
+}
+
+private suspend fun LazyListState.scrollStep(distance: Float, motion: Boolean) {
+    if (motion) animateScrollBy(distance) else scrollBy(distance)
+}

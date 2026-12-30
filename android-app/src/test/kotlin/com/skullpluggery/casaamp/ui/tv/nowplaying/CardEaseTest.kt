@@ -14,6 +14,15 @@ class CardEaseTest {
         assertEquals(phone, phone.withoutLyricsCard)
     }
 
+    @Test fun theCardsRoomStaysForTheTracksWithoutLyrics() {
+        val room = CardRoom()
+        assertEquals(false, room.kept(card = false, canStand = true), "nothing is kept free before a track had lyrics")
+        assertEquals(true, room.kept(card = true, canStand = true))
+        assertEquals(true, room.kept(card = false, canStand = true), "Next stays under the finger")
+        assertEquals(false, room.kept(card = false, canStand = false), "the lyrics are off, or the window is too low")
+        assertEquals(false, room.kept(card = false, canStand = true))
+    }
+
     @Test fun theColumnStartsWhereItStoodAndEndsInItsPlace() {
         assertEquals(lyricsCardTakes, columnLift(taken = 0f, card = lyricsCardTakes))
         assertEquals(0.dp, columnLift(taken = 1f, card = lyricsCardTakes))

@@ -12,7 +12,6 @@ import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.update.AppReleases
 import com.skullpluggery.casaamp.core.update.ReleaseSite
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
-import com.skullpluggery.casaamp.ui.tv.frame.linearSearchSelected
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.koin.core.context.loadKoinModules
@@ -35,7 +34,6 @@ class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
         if (intent.hasExtra("match_output")) preferences.setMatchOutput(intent.getBooleanExtra("match_output", true))
         if (intent.hasExtra("open_now_playing_on_play")) preferences.setOpenNowPlayingOnPlay(intent.getBooleanExtra("open_now_playing_on_play", true))
         if (intent.hasExtra("now_playing_when_idle")) preferences.setShowNowPlayingWhenIdle(intent.getBooleanExtra("now_playing_when_idle", true))
-        if (intent.hasExtra("linear_search")) linearSearchSelected = intent.getBooleanExtra("linear_search", false)
         if (intent.hasExtra("in_car")) car.pretend(intent.getBooleanExtra("in_car", false))
         if (intent.hasExtra("dev_servers")) {
             val announce = intent.getBooleanExtra("dev_servers", false)

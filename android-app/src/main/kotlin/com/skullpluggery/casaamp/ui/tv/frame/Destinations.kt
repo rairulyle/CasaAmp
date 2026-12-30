@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -45,7 +44,6 @@ import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.LocalEffects
-import com.skullpluggery.casaamp.theme.LocalIconStroke
 import com.skullpluggery.casaamp.theme.barMark
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
@@ -77,11 +75,6 @@ internal val DestinationsWidth = DestinationWidth * places.size + DestinationGap
 
 /* How strong the icon of a destination is that is not the current one. */
 private const val UNLIT = 0.7f
-
-/* For the owner's choice of the selected Search, by the debug build's switch (DebugPreferencesReceiver): the Linear glass
-   with thicker lines in place of the Bold disc. */
-internal var linearSearchSelected by mutableStateOf(false)
-private const val SELECTED_LINE = 1.6f
 
 /* The destinations, in either arrangement of the bars: an icon each, whose name is told to a screen reader, and a
    mark behind the current one that moves to the next. They stand on their bar and have no backing of their own. In a bar of
@@ -128,10 +121,7 @@ private fun DestinationItem(place: Place, current: Boolean, onClick: () -> Unit,
         scale = CasaFocus.still,
     ) {
         CasaIcon(place.icon, contentDescription = null, modifier = Modifier.align(Alignment.Center).size(iconSize).graphicsLayer { alpha = UNLIT * (1f - lit) })
-        val linear = linearSearchSelected && place.item == BarItem.Search
-        CompositionLocalProvider(LocalIconStroke provides LocalIconStroke.current * if (linear) SELECTED_LINE else 1f) {
-            CasaIcon(if (linear) place.icon else place.currentIcon, contentDescription = null, modifier = Modifier.align(Alignment.Center).size(iconSize).graphicsLayer { alpha = lit })
-        }
+        CasaIcon(place.currentIcon, contentDescription = null, modifier = Modifier.align(Alignment.Center).size(iconSize).graphicsLayer { alpha = lit })
     }
 }
 

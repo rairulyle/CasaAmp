@@ -95,6 +95,10 @@ object CasaMotion {
     /* A side panel under a finger goes on to its side or back to its place like this, as fast as the finger was. */
     val panelSettles: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 1500f)
 
+    /* The lyrics' card growing into their page, and the page going back into its card. */
+    val lyricsOpen: AnimationSpec<Float> = spring(dampingRatio = 0.92f, stiffness = 230f, visibilityThreshold = 0.0005f)
+    val lyricsClose: AnimationSpec<Float> = spring(dampingRatio = 0.98f, stiffness = 260f, visibilityThreshold = 0.0005f)
+
     /* A small menu grows out of its control from this part of its size and goes back there faster, never past its place. Its rows
        come one after the other, each this part of the way behind the one before; how far they rise, and by when the page no longer
        shows through, is CasaAmp's own. */

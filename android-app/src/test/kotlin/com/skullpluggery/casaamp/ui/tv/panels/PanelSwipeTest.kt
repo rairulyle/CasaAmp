@@ -4,15 +4,14 @@ import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.snapTo
-import androidx.compose.runtime.MonotonicFrameClock
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.ui.common.Settling
+import com.skullpluggery.casaamp.ui.common.frameClock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -29,7 +28,7 @@ class PanelSwipeTest {
     private var closed = 0
 
     /* What the panel's modifier does with a finger: its pulls and then its fling, each once it has the panel to itself. */
-    private suspend fun TestScope.swipe(vararg pulls: Float, speed: Float) = withContext(clock()) {
+    private suspend fun TestScope.swipe(vararg pulls: Float, speed: Float) = withContext(frameClock()) {
         swiped.anchoredDrag { pulls.forEach { dragTo((swiped.requireOffset() + it).coerceIn(0f, WIDTH)) } }
         swiped.anchoredDrag {
             val by = object : ScrollScope {
@@ -39,13 +38,6 @@ class PanelSwipeTest {
                 }
             }
             with(Settling(swiped, CasaMotion.panelSettles) { offset, pace -> swipedAway(offset, pace, WIDTH, FAST).also { if (it) closed++ } }) { by.performFling(speed) }
-        }
-    }
-
-    private fun TestScope.clock() = object : MonotonicFrameClock {
-        override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
-            delay(16)
-            return onFrame(testScheduler.currentTime * 1_000_000)
         }
     }
 

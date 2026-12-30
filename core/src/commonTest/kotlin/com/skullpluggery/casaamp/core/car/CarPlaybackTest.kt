@@ -436,6 +436,14 @@ class CarPlaybackTest {
         assertEquals(listOf(CarTrouble.SIGNED_OUT), troubles)
     }
 
+    @Test fun aCarIsToldWhenTheLocalNetworkIsWhatIsMissing() = runTest {
+        val stack = stack()
+        server.localNetworkDenied = true
+        server.drop()
+        runCurrent()
+        assertEquals(CarTrouble.LOCAL_NETWORK_WANTED, assertFailsWith<CarTroubleException> { stack.car.children(CarNode.Library) }.trouble)
+    }
+
     @Test fun withoutAConnectionTheWaitEnds() = runTest {
         val stack = stack()
         server.refuse = true

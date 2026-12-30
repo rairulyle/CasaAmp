@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.transformLatest
 
 /* What the app says of a connection that is not there. One place on the screen says it, in words; everything else
    that has to wait for the connection only shows that it waits. */
-enum class ConnectionNotice { CONNECTING, RECONNECTING, CERTIFICATE_WANTED }
+enum class ConnectionNotice { CONNECTING, RECONNECTING, CERTIFICATE_WANTED, LOCAL_NETWORK_WANTED }
 
 /* A connection that comes back sooner is not worth a word. */
 internal val noticeAfter = 2.seconds
@@ -22,6 +22,7 @@ private fun SessionState.notice(): ConnectionNotice? = when (this) {
     is SessionState.Ready, is SessionState.SignedOut -> null
     is SessionState.Connecting -> when {
         certificateWanted -> ConnectionNotice.CERTIFICATE_WANTED
+        localNetworkWanted -> ConnectionNotice.LOCAL_NETWORK_WANTED
         server != null -> ConnectionNotice.RECONNECTING
         else -> ConnectionNotice.CONNECTING
     }

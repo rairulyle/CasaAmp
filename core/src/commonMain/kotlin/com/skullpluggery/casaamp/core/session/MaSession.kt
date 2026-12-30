@@ -89,12 +89,14 @@ private fun StoredAccounts.listed(): List<Account> = accounts.map {
 
 sealed interface SessionState {
     data class SignedOut(val prefill: Prefill? = null) : SessionState
-    /** `certificateWanted` while the server refuses the connection for want of a client certificate it accepts. */
+    /** `certificateWanted` while the server refuses the connection for want of a client certificate it accepts,
+     *  `localNetworkWanted` while the system does because the app may not use the local network. */
     data class Connecting(
         val baseUrl: String,
         val username: String,
         val server: ServerInfo? = null,
         val certificateWanted: Boolean = false,
+        val localNetworkWanted: Boolean = false,
     ) : SessionState
     data class Ready(val server: ServerInfo, val username: String, val seq: Int, val baseUrl: String) : SessionState
 }
@@ -119,14 +121,14 @@ val SessionState.baseUrl: String
         is SessionState.SignedOut -> ""
     }
 
-enum class SignInError { INVALID_ADDRESS, UNREACHABLE, CLIENT_CERTIFICATE, SERVER_TOO_OLD, WRONG_CREDENTIALS, FAILED, BUSY }
+enum class SignInError { INVALID_ADDRESS, UNREACHABLE, CLIENT_CERTIFICATE, LOCAL_NETWORK, SERVER_TOO_OLD, WRONG_CREDENTIALS, FAILED, BUSY }
 
 sealed interface SignInResult {
     data object Success : SignInResult
     data class Failed(val error: SignInError) : SignInResult
 }
 
-enum class ChangeAddressError { INVALID_ADDRESS, UNREACHABLE, CLIENT_CERTIFICATE, SERVER_TOO_OLD, NOT_ENCRYPTED, DIFFERENT_SERVER, NOT_ACCEPTED, NOT_SIGNED_IN, BUSY }
+enum class ChangeAddressError { INVALID_ADDRESS, UNREACHABLE, CLIENT_CERTIFICATE, LOCAL_NETWORK, SERVER_TOO_OLD, NOT_ENCRYPTED, DIFFERENT_SERVER, NOT_ACCEPTED, NOT_SIGNED_IN, BUSY }
 
 sealed interface ChangeAddressResult {
     data object Success : ChangeAddressResult
@@ -165,11 +167,12 @@ private fun JsonElement?.user(): User? = ((this as? JsonObject)?.get("user") as?
 
 private class Accepted(val server: ServerInfo, val user: User?)
 
-/* Ends as soon as the server demands a certificate: trying again would only be refused again. Null in that case. */
-private suspend fun MaClient.connected(): ConnectionState.Connected? =
-    state.first { it is ConnectionState.Connected || it.certificateWanted } as? ConnectionState.Connected
+/* Ends as soon as a certificate or the local network is wanted: trying again would only be refused again. */
+private suspend fun MaClient.settled(): ConnectionState =
+    state.first { it is ConnectionState.Connected || it.certificateWanted || it.localNetworkWanted }
 
 private val ConnectionState.certificateWanted get() = this is ConnectionState.Connecting && certificateWanted
+private val ConnectionState.localNetworkWanted get() = this is ConnectionState.Connecting && localNetworkWanted
 
 private class ChangeAddressFailure(val error: ChangeAddressError) : Exception()
 
@@ -262,6 +265,11 @@ class MaSession(
         save(store.load().presenting(endpoint, alias))
         current.value = session.copy(clientCertificate = alias)
         client.reconnect()
+    }
+
+    /** The app may use the local network from now on: what waited for that is tried again at once. */
+    fun localNetworkAllowed() {
+        if ((state.value as? SessionState.Connecting)?.localNetworkWanted == true) client.reconnect()
     }
 
     suspend fun signIn(addressInput: String, username: String, password: String): SignInResult {
@@ -465,7 +473,7 @@ class MaSession(
             withTimeoutOrNull(revokeTimeout) {
                 client.withSecondClient { second ->
                     second.connect(address)
-                    val connected = second.connected() ?: return@withSecondClient
+                    val connected = second.settled() as? ConnectionState.Connected ?: return@withSecondClient
                     if (!session.mayGoTo(connected.server)) return@withSecondClient
                     try {
                         second.auth(session.token, connected)
@@ -560,7 +568,9 @@ class MaSession(
         client.state.first { it == ConnectionState.Disconnected }
         client.connect(address)
         val connected = withTimeoutOrNull(connectTimeout) {
-            client.connected() ?: throw SignInFailure(SignInError.CLIENT_CERTIFICATE)
+            client.settled().let { state ->
+                state as? ConnectionState.Connected ?: throw SignInFailure(if (state.certificateWanted) SignInError.CLIENT_CERTIFICATE else SignInError.LOCAL_NETWORK)
+            }
         } ?: throw SignInFailure(SignInError.UNREACHABLE)
         if (!isServerSupported(connected.server)) throw SignInFailure(SignInError.SERVER_TOO_OLD)
         // Without an id nothing could tell later whether the token still goes to the server that issued it.
@@ -666,7 +676,9 @@ class MaSession(
 
     private suspend fun tryAddress(client: MaClient, address: ServerAddress, token: String, serverId: String?): Accepted {
         client.connect(address)
-        val connected = client.connected() ?: throw ChangeAddressFailure(ChangeAddressError.CLIENT_CERTIFICATE)
+        val connected = client.settled().let { state ->
+            state as? ConnectionState.Connected ?: throw ChangeAddressFailure(if (state.certificateWanted) ChangeAddressError.CLIENT_CERTIFICATE else ChangeAddressError.LOCAL_NETWORK)
+        }
         if (!isServerSupported(connected.server)) throw ChangeAddressFailure(ChangeAddressError.SERVER_TOO_OLD)
         if (!isServer(serverId, connected.server)) throw ChangeAddressFailure(ChangeAddressError.DIFFERENT_SERVER)
         val user = try {
@@ -692,7 +704,7 @@ class MaSession(
     private suspend fun follow(connection: ConnectionState, session: StoredSession) {
         when {
             connection !is ConnectionState.Connected ->
-                publish(session) { SessionState.Connecting(session.baseUrl, session.username, lastServer(), connection.certificateWanted) }
+                publish(session) { SessionState.Connecting(session.baseUrl, session.username, lastServer(), connection.certificateWanted, connection.localNetworkWanted) }
             connection.baseUrl != session.baseUrl -> Unit
             lock.withLock { isReadyOn(_state.value, connection) } -> Unit
             else -> authenticate(connection, session)

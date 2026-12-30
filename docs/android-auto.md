@@ -18,7 +18,7 @@ What a car may list, hear and do is decided in `core` (`core/.../car`), without 
 The app offers that in two ways, and the car picks:
 
 1. **The browse tree** of the media session: `PlaybackService` is a `MediaLibraryService`, and `CarSessionCallback` and `CarTree` give the car its items. Every car has this.
-2. **Screens of its own**, in builds with `casaamp.carTemplates` (below), from the Car App Library's media templates (`CasaCarAppService`, `CarTabsScreen`, `CarListScreen`, `CarPlayerScreens`), where Android Auto supports Car API level 8: shelves as tiles, shuffle on a list, and lyrics. They are adapted from Mochy Music (see `NOTICE`).
+2. **Screens of its own**, in builds with `casaamp.carTemplates` (below), from the Car App Library's media templates (`CasaCarAppService`, `CarTabsScreen`, `CarListScreen`, `CarPlayerScreens`), where Android Auto supports Car API level 8: shelves as tiles, shuffle on a list, and lyrics. Parts of them are adapted from another project (see `NOTICE`).
 
 Covers go through `CarArtProvider`, as a car loads pictures only from an app on the same device.
 

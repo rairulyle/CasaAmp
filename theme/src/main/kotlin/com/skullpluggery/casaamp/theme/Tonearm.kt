@@ -54,7 +54,7 @@ internal val armPivot = Offset(0.786f, 0.1f)
 /* At this angle (0 = right, 90 = down) the arm hangs clear of the platter. */
 internal const val ARM_REST_DEGREES = 86f
 
-/* The arm's parts are measured in arm units, as in Mochy's drawing. */
+/* The arm's parts are measured in arm units. */
 internal const val ARM_UNIT = RECORD_RADIUS / 0.703f
 private const val ARM_LENGTH = 0.876f
 private const val HEAD_BEND = 27f

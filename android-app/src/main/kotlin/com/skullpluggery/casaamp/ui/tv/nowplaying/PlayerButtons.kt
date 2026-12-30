@@ -118,7 +118,7 @@ internal val tallestStack = stackHeight(MOST_PILLS) + CasaSpace.small
 internal class RowSizes(val button: Dp, val gap: Dp)
 
 /* `count` buttons between the like and what opens the rest, which stand at the row's ends, `ends` of them. Up to three have
-   Mochy's sizes where the width allows, in the middle of the row whatever stands at its ends; five share what there is. */
+   their full sizes where the width allows, in the middle of the row whatever stands at its ends; five share what there is. */
 internal fun rowSizes(width: Dp, count: Int, ends: Int, button: Dp): RowSizes {
     if (count > 3) return RowSizes(minOf(button, (width - besideTransportSize * ends - spokenGap * (count + ends - 1)) / count), spokenGap)
     val middle = if (ends == 0) width else width - (besideTransportSize + endGap) * 2

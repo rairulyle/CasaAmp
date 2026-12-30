@@ -19,8 +19,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
 /* How everything in the app moves, the same on every screen and device: plain springs, times and parts of the way, which any
-   platform can take. "Motion" in docs/theming.md says what each is used with. Most of the numbers for the hero, the bars, the
-   pages, the player and the lyrics are Mochy Music's; the rest are CasaAmp's own. */
+   platform can take. "Motion" in docs/theming.md says what each is used with. */
 object CasaMotion {
     private val pageEasing = CubicBezierEasing(0.32f, 0f, 0.15f, 1f)
     private const val PAGE_MILLIS = 1150

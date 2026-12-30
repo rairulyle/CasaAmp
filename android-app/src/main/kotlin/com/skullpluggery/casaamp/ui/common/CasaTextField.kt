@@ -5,6 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
@@ -85,6 +87,7 @@ fun CasaTextField(
     modifier: Modifier = Modifier,
     label: String? = null,
     placeholder: String? = null,
+    shortPlaceholder: String? = null,
     leadingIcon: AppIcon? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
     onImeAction: (() -> Unit)? = null,
@@ -152,7 +155,7 @@ fun CasaTextField(
             }
             Box(modifier = Modifier.weight(1f)) {
                 if (placeholder != null && state.text.isEmpty()) {
-                    Text(text = placeholder, style = CasaType.rowTitle, color = CasaTheme.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Placeholder(placeholder, shortPlaceholder)
                 }
                 innerTextField()
             }
@@ -187,4 +190,13 @@ fun CasaTextField(
             )
         }
     }
+}
+
+/* The hint whole, else the short one: cut in the middle of a list it would say something else. */
+@Composable
+private fun Placeholder(hint: String, short: String?) = BoxWithConstraints {
+    val measurer = rememberTextMeasurer()
+    val room = constraints.maxWidth
+    val shown = remember(hint, short, room, measurer) { if (short == null || measurer.measure(hint, CasaType.rowTitle, maxLines = 1, softWrap = false).size.width <= room) hint else short }
+    Text(text = shown, style = CasaType.rowTitle, color = CasaTheme.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

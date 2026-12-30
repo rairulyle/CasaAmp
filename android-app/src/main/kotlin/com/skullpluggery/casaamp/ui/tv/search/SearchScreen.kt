@@ -285,7 +285,8 @@ private fun SearchField(
         CasaTextField(
             state = query,
             focusRequester = fieldFocus,
-            placeholder = stringResource(if (voice.listening) R.string.voice_listening else if (narrow) R.string.search_placeholder_short else R.string.search_placeholder),
+            placeholder = stringResource(if (voice.listening) R.string.voice_listening else R.string.search_placeholder),
+            shortPlaceholder = stringResource(R.string.nav_search),
             leadingIcon = AppIcons.Search.takeUnless { narrow },
             imeAction = ImeAction.Search,
             onImeAction = onSearchNow,

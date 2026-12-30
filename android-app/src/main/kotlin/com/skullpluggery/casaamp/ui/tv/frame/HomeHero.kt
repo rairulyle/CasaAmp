@@ -115,7 +115,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /* The hero's own spaces; its height is WindowLayout's. */
-private const val LOW_TEXT_WIDTH = 0.45f
 private const val WIDE_TEXT_WIDTH = 0.5f
 
 /* Around the words, for the ring that says they have focus. */
@@ -131,7 +130,7 @@ internal val controlsHeight = CasaSpace.small + TouchTarget + CasaSpace.medium
 
 /* The part of the width, from the content's start, that the text keeps to where the window is wider than a column. The
    artwork stays bright beside what the text takes of it. */
-private val WindowLayout.heroTextWidth: Float? get() = if (homeHeroLow) LOW_TEXT_WIDTH else WIDE_TEXT_WIDTH.takeUnless { compact }
+private val WindowLayout.heroTextWidth: Float? get() = WIDE_TEXT_WIDTH.takeUnless { compact }
 
 /* The scroll over which the text is gone, as a part of the hero's height: before it runs under the bar at the top. */
 private const val TEXT_GONE_BY = 0.4f

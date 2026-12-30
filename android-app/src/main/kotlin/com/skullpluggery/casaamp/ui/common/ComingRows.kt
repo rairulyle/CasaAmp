@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.LocalEffects
 
+/* Whether the panel around is still on its way in: what is in it is then just there, as the panel moves already. */
+val LocalPanelComes = compositionLocalOf { false }
+
 /* A row that is still taking its room: what is under it has not come out from behind it yet. */
 val LocalOpens = compositionLocalOf { false }
 
@@ -42,7 +45,7 @@ val LocalOpens = compositionLocalOf { false }
    it, which comes and goes with it as the column's own spacing would not. */
 @Composable
 fun ComingRow(visible: Boolean, modifier: Modifier = Modifier, gap: Dp = 0.dp, content: @Composable () -> Unit) {
-    val (comes, goes) = rowChange(LocalEffects.current.motion)
+    val (comes, goes) = rowChange(LocalEffects.current.motion && !LocalPanelComes.current)
     AnimatedVisibility(visible, modifier, comes, goes, label = "comingRow") { ComingPlace(Modifier.padding(top = gap), leaves = !visible, opens = visible && transition.isRunning, content = content) }
 }
 
@@ -63,7 +66,7 @@ fun ComingBeside(visible: Boolean, modifier: Modifier = Modifier, gap: Dp = 0.dp
    others changes goes there. `rowModifier` is for the place a row takes among the others, which the row itself does not know. */
 @Composable
 fun <T> ComingRows(rows: List<T>, key: (T) -> Any, gap: Dp, rowModifier: @Composable () -> Modifier = { Modifier }, row: @Composable (T) -> Unit) {
-    val (comes, goes) = rowChange(LocalEffects.current.motion)
+    val (comes, goes) = rowChange(LocalEffects.current.motion && !LocalPanelComes.current)
     val now = rows.map(key)
     val order = rememberRowOrder(now)
     var held by remember { mutableStateOf(rows) }

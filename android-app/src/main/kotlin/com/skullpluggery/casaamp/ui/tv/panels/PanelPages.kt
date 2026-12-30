@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.LocalLeaves
+import com.skullpluggery.casaamp.ui.common.LocalPanelComes
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.tv.nav.PageChange
 import com.skullpluggery.casaamp.ui.tv.nav.PageWay
@@ -38,9 +38,6 @@ import com.skullpluggery.casaamp.ui.tv.nav.transform
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-
-/* Whether the panel itself is still on its way in: its page is then just there, as at the party a panel opens with. */
-internal val LocalPanelComes = compositionLocalOf { false }
 
 /* The pages of a panel: the `first`, or one opened from there, `front` being the one in use. They change as the app's own do,
    and a finger that swipes back holds the change anywhere. The parts of a page share the one transition, so they move as one.
@@ -102,10 +99,11 @@ internal fun <P> rememberPanelPages(first: P, front: P): PanelPages<P> {
 /* What stands in for a list in a panel, and the list itself: loading, nothing there, failed. Each fades into the other. */
 @Composable
 internal fun <S> ColumnScope.PanelState(state: S, content: @Composable ColumnScope.(state: S, inFront: Boolean) -> Unit) {
+    val comes = LocalPanelComes.current
     AnimatedContent(
         targetState = state,
         modifier = Modifier.weight(1f, fill = false),
-        transitionSpec = { PageChange.Fade.transform(PageWay.Forward) using null },
+        transitionSpec = { (if (comes) atOnce else PageChange.Fade.transform(PageWay.Forward)) using null },
         label = "panelState",
     ) { shown ->
         val inFront = shown == state

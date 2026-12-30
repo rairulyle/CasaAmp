@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.prefs
 
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.audio.StreamFormat
+import com.skullpluggery.casaamp.core.playback.ControlsStay
 import com.skullpluggery.casaamp.core.statistics.StatsPeriod
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
@@ -63,6 +64,14 @@ class PreferencesTest {
         preferences.setStreamFormat(StreamFormat.SMALLER)
         assertEquals("smaller", settings.getStringOrNull("stream_format"))
         assertEquals(StreamFormat.SMALLER, Preferences(settings).streamFormat.value)
+    }
+
+    @Test fun thePlayersControlsGoAfterThreeSecondsUntilAnotherTimeIsChosen() {
+        val preferences = Preferences(settings)
+        assertEquals(ControlsStay.SECONDS_3, preferences.controlsStay.value)
+        preferences.setControlsStay(ControlsStay.ALWAYS)
+        assertEquals("always", settings.getStringOrNull("player_controls_stay"))
+        assertEquals(ControlsStay.ALWAYS, Preferences(settings).controlsStay.value)
     }
 
     @Test fun autoSignInDefaultsOnAndIsStored() {

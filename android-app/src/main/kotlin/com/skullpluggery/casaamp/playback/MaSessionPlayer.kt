@@ -12,6 +12,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
@@ -21,6 +22,7 @@ import com.google.common.util.concurrent.SettableFuture
 import com.skullpluggery.casaamp.core.car.CarNode
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
+import com.skullpluggery.casaamp.core.playback.NORMAL_SPEED
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
@@ -141,6 +143,7 @@ class MaSessionPlayer(
                 .addIf(Player.COMMAND_PLAY_PAUSE, chosen != null).build())
             .setPlayWhenReady(session.playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)
             .setPlaybackState(if (now?.track?.isStarting == true && session.playbackState == Player.STATE_READY) Player.STATE_BUFFERING else session.playbackState)
+            .setPlaybackParameters(PlaybackParameters((now?.track?.speed ?: NORMAL_SPEED).toFloat()))
             .setSeekForwardIncrementMs(skipSeconds * MS_PER_SECOND)
             .setSeekBackIncrementMs(skipSeconds * MS_PER_SECOND)
         if (track == null) return builder.build()

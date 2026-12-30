@@ -7,7 +7,7 @@
  * tubeDegreesFor, which turns the arm to put the stylus a given distance from the record's centre) and
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt (the turntable's record size, which sets
  * the arm's size against the record), licensed under the GNU General Public License, version 3. Changed for
- * CasaAmp: laid out on a plinth, with a rest beside the platter and a cartridge
+ * CasaAmp, 2026: laid out on a plinth, with a rest beside the platter and a cartridge
  * under the headshell; held and dragged in ArmDrag.kt; the arm follows the track only in visible steps; the arm and its
  * shadow are baked into images that only turn.
  */

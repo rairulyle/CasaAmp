@@ -1,7 +1,7 @@
 /*
  * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
  * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, directory app/src/main/kotlin/com/mochyy/mochymusic/car/, files MochyCarAppService.kt and CarSession.kt (the hosts that are let in, and one run of the app in a car),
- * licensed under the GNU General Public License, version 3. Changed for CasaAmp: the media service is held by a media controller, and the player it
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: the media service is held by a media controller, and the player it
  * shows is the one of CasaAmp's own media session.
  */
 package com.skullpluggery.casaamp.car

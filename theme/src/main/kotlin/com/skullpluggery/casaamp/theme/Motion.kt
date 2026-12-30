@@ -1,3 +1,9 @@
+/*
+ * Contains values adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
+ * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, licensed under the GNU General Public License, version 3: the durations,
+ * easings, springs and distances that its own pages, bars and player move with. Changed for CasaAmp, 2026: the values
+ * alone, on its own parts.
+ */
 package com.skullpluggery.casaamp.theme
 
 import androidx.compose.animation.core.AnimationSpec
@@ -10,8 +16,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
-/* How Home's hero, the compact player, the bars and the pages move, the same on every screen and device. The numbers are those that
-   Mochy Music (commit 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75) moves its own with, except where a comment says so. */
+/* How Home's hero, the compact player, the bars and the pages move, the same on every screen and device. The numbers are
+   Mochy Music's, except where a comment says so. */
 object CasaMotion {
     private val pageEasing = CubicBezierEasing(0.32f, 0f, 0.15f, 1f)
     private const val PAGE_MILLIS = 1150

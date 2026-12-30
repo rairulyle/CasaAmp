@@ -1,7 +1,7 @@
 /*
  * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
  * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, directory app/src/main/kotlin/com/mochyy/mochymusic/car/, files screens/CarRows.kt, screens/CarCollectionsScreen.kt and screens/CarSongsScreen.kt (rows, large tiles, round artists, the button for the player and the shuffle of a list),
- * licensed under the GNU General Public License, version 3. Changed for CasaAmp: one screen shows every list,
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: one screen shows every list,
  * under the headings CasaAmp's core gives it, with covers the car loads by itself and a way to the rest of a long one.
  */
 package com.skullpluggery.casaamp.car

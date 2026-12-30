@@ -3,7 +3,7 @@
  * 7fdce1d79c68f3be92aa0673cb66480d93a27218, files app/src/main/kotlin/com/mochyy/mochymusic/ui/player/
  * TurntableControls.kt (the pills' size and gap, the chevron's size, and from which width the pills stand beside the
  * title) and PlayerControls.kt (PlayerTransportRow: the buttons, glyphs and gaps as parts of the row's width), licensed
- * under the GNU General Public License, version 3. Changed for CasaAmp: written anew on its own buttons, with room for
+ * under the GNU General Public License, version 3. Changed for CasaAmp, 2026: written anew on its own buttons, with room for
  * the skips of spoken items and rules for windows that do not hold the stack.
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying

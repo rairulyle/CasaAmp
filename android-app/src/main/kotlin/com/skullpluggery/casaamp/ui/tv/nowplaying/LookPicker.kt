@@ -4,7 +4,7 @@
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/studio/PlayerSelector.kt (studioSheetLayer, which turns the player
  * into a card, and the cards beside it with their corner, gap and hairline) and
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/studio/StudioHaptics.kt (holdAnywhere, the hold on what nothing
- * else takes), licensed under the GNU General Public License, version 3. Changed for CasaAmp: the cards hold CasaAmp's
+ * else takes), licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: the cards hold CasaAmp's
  * own now playing, one pill names the look and chooses it, and a line of text tells of the hold once.
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying

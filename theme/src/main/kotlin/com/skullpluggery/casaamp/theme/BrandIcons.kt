@@ -1,7 +1,7 @@
 /*
  * The Home Assistant logomark is from src/resources/home-assistant-logo-svg.ts of the Home Assistant frontend
  * (https://github.com/home-assistant/frontend, commit aa0419e7839590f5638b57e01093f5377c0b69c3), Apache License 2.0.
- * Changed: only how the path is written, with the flags of its arcs set apart. The mark is a trademark of the Open Home
+ * Changed for CasaAmp, 2026: only how the path is written, with the flags of its arcs set apart. The mark is a trademark of the Open Home
  * Foundation, which that licence does not cover: it stands only beside the name of the service it is for, whole and in one color.
  */
 package com.skullpluggery.casaamp.theme

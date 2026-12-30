@@ -5,7 +5,7 @@
  * grooveBands and fineGrooves: the record's grooves, the light on them, the gaps between tracks, the run-out and the
  * lip) and
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt (the size of the label against the
- * record), licensed under the GNU General Public License, version 3. Changed for CasaAmp: baked into the turntable's
+ * record), licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: baked into the turntable's
  * image, with the light turned to where the tonearm leaves the record free.
  */
 package com.skullpluggery.casaamp.theme

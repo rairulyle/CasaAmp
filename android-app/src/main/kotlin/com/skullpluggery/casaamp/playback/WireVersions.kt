@@ -1,3 +1,10 @@
+/*
+ * Adapted from Music Assistant's mobile app (https://github.com/music-assistant/mobile-app), commit
+ * 21a09006ead556b2f3d912fcafdc563cb08cffc4, file
+ * composeApp/src/commonMain/kotlin/io/music_assistant/client/data/model/server/EncryptedSendspinSupport.kt
+ * (sendspinWireFor), licensed under the Apache License 2.0. Changed for CasaAmp, 2026: the wire follows from the
+ * server's version alone.
+ */
 package com.skullpluggery.casaamp.playback
 
 import io.music_assistant.sendspin.api.WireVersion

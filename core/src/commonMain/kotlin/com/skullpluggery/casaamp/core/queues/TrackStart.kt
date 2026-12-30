@@ -45,14 +45,42 @@ internal fun PlayerQueue.heldUntilStarted(before: PlayerQueue?): PlayerQueue {
     return copy(startsBy = waitsUntil, gaveUpWaiting = before.gaveUpWaiting && waitsUntil == before.startsBy)
 }
 
+/* The queue while a command that starts the music is on its way. `toPlay` is for a press on Play, not a skip or a seek. */
+internal fun PlayerQueue.askedFor(toPlay: Boolean): PlayerQueue = copy(asked = asked + 1, askedToPlay = if (toPlay) askedToPlay + 1 else askedToPlay)
+
+/* The queue once that was answered. Where the server agreed to play, its reply may overtake its word of the start, and it may tell
+   of the queue once more as it stood before: until the start the music is still on its way. */
+internal fun PlayerQueue.answered(toPlay: Boolean, agreed: Boolean, now: Double): PlayerQueue = copy(
+    asked = (asked - 1).coerceAtLeast(0),
+    askedToPlay = if (toPlay) (askedToPlay - 1).coerceAtLeast(0) else askedToPlay,
+    agreedUntil = if (toPlay && agreed && askedToPlay > 0 && state != PlaybackState.PLAYING) now + NAMED_SECONDS else agreedUntil,
+)
+
+/* What was asked for here, carried over to what the server says next. A start answers every press on Play before it. */
+internal fun PlayerQueue.askedAs(before: PlayerQueue?): PlayerQueue {
+    val started = state == PlaybackState.PLAYING
+    return copy(
+        asked = before?.asked ?: 0,
+        askedToPlay = if (started && before?.state != PlaybackState.PLAYING) 0 else before?.askedToPlay ?: 0,
+        agreedUntil = before?.agreedUntil.takeUnless { started },
+    )
+}
+
+/* At `now` the waits that are over end, though nothing was heard from the server. */
+internal fun PlayerQueue.waitedUntil(now: Double): PlayerQueue = when {
+    !isStarting -> this
+    state == PlaybackState.PLAYING -> if (startsBy!! <= now) copy(gaveUpWaiting = true) else this
+    else -> copy(agreedUntil = agreedUntil?.takeIf { it > now })
+}
+
 /* Whether nothing is heard yet of music that is on its way. While another track still plays, that one is heard and this
    is false. The server flags a stop as it does a start, and stops what has been paused for a while by itself: in a pause
    only a start that was asked for here counts. */
 internal val PlayerQueue.isStarting: Boolean
     get() = when (state) {
         PlaybackState.PLAYING -> startsBy != null && !gaveUpWaiting
-        PlaybackState.PAUSED -> asked > 0
-        else -> asked > 0 || extras.starting
+        PlaybackState.PAUSED -> asked > 0 || agreedUntil != null
+        else -> asked > 0 || agreedUntil != null || extras.starting
     }
 
 /* The same queue with from when on its start shows. Going on from track to track begins anew with each, unless the wait
@@ -77,7 +105,7 @@ private val PlayerQueue.graceOfPress: Double?
 /* When `timedStart` or the wait itself next comes out differently though nothing is heard from the server. */
 internal val PlayerQueue.startChangesAt: Double?
     get() = if (!isStarting) null else listOfNotNull(
-        startsBy?.takeIf { state == PlaybackState.PLAYING },
+        if (state == PlaybackState.PLAYING) startsBy else agreedUntil,
         showsStartingAt?.takeUnless { showsStarting },
     ).minOrNull()
 

@@ -1163,8 +1163,10 @@ class SelectedSpeakerTest {
         assertEquals("living", speaker.selectedId())
         speaker.pauseSelected()
         speaker.playPauseSpeaker("living")
-        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\""))
+        val paused = Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\"")
+        event("queue_updated", "living", paused)
         speaker.playSelected()
+        listOf(Fixtures.PLAYING_QUEUE, paused).forEach { event("queue_updated", "living", it) }
         speaker.playPauseSpeaker("living")
         assertEquals(listOf("pause", "pause", "play", "play").map { "players/cmd/$it" }, commands())
         assertTrue(sent.filter { it.first.startsWith("players/cmd/") }.all { it.second!!.string("player_id") == "living" })
@@ -1447,6 +1449,60 @@ class SelectedSpeakerTest {
             runCurrent()
             assertFalse(speaker.nowPlaying.value!!.showsStarting)
         }
+    }
+
+    /* The reply is heard of on its own way, and the server may still tell of the stopped queue after it. */
+    @Test fun aPlayThatWasTakenShowsTheWaitUntilTheSpeakerPlays() = runTest {
+        listOf("idle", "paused").forEach { state ->
+            val stopped = Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"$state\"")
+            queuesJson = "[$stopped]"
+            val presses = listOf<suspend SelectedSpeaker.() -> Unit>(
+                { playPause() },
+                { playSelected() },
+                { playPauseSpeaker("living") },
+                { playMedia(playlist.uris, playlist.option) },
+            )
+            presses.forEach { press ->
+                val speaker = stack(MapSettings()).speaker
+                speaker.press()
+                advanceTimeBy(400)
+                assertTrue(speaker.nowPlaying.value!!.showsStarting, state)
+                event("queue_updated", "living", stopped)
+                assertTrue(speaker.nowPlaying.value!!.showsStarting, state)
+                event("queue_updated", "living", Fixtures.PLAYING_QUEUE)
+                assertTrue(speaker.nowPlaying.value!!.isHeard, state)
+                event("queue_updated", "living", stopped)
+                assertFalse(speaker.nowPlaying.value!!.isStarting, state)
+            }
+        }
+    }
+
+    @Test fun aPlayThatWasTakenAndIsNeverHeardIsNotAwaitedForEver() = runTest {
+        queuesJson = "[${Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"idle\"")}]"
+        val speaker = speaker()
+        speaker.playPause()
+        runCurrent()
+        assertTrue(speaker.nowPlaying.value!!.showsStarting)
+        advanceTimeBy(3_100)
+        val now = speaker.nowPlaying.value!!
+        assertFalse(now.isStarting || now.showsStarting || now.isPlaying)
+        speaker.playPause()
+        assertEquals(List(2) { "player_queues/play_pause" }, commands())
+    }
+
+    @Test fun aPauseHeardBeforeTheReplyToPlayEndsTheWaitWithIt() = runTest {
+        val stopped = Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\"")
+        queuesJson = "[$stopped]"
+        silent("player_queues/play_pause")
+        val speaker = speaker()
+        backgroundScope.launch { speaker.playPause() }
+        runCurrent()
+        assertTrue(speaker.nowPlaying.value!!.isStarting)
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE)
+        event("queue_updated", "living", stopped)
+        server.push("""{"message_id":${server.received.last { it.string("command") == "player_queues/play_pause" }.getValue("message_id")},"result":null}""")
+        runCurrent()
+        assertFalse(speaker.nowPlaying.value!!.isStarting)
     }
 
     @Test fun aSkipOnAStoppedSpeakerKeepsTheGrace() = runTest {

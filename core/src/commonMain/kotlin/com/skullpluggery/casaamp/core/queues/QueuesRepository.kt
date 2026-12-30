@@ -89,7 +89,7 @@ class QueuesRepository(
     private suspend fun passTime(at: Double) {
         while (clock.now() < at) delay((at - clock.now()).coerceAtMost(1.0).seconds + 1.milliseconds)
         change { all ->
-            all.mapValues { (_, queue) -> if (queue.isStarting && queue.state == PlaybackState.PLAYING && queue.startsBy!! <= at) queue.copy(gaveUpWaiting = true) else queue }
+            all.mapValues { (_, queue) -> queue.waitedUntil(at) }
         }
     }
 
@@ -201,24 +201,20 @@ class QueuesRepository(
     private enum class Ask { PLAY, MOVE, NOTHING }
 
     private suspend fun whileAsked(queueId: String, ask: Ask, command: suspend () -> Unit) {
-        asked(queueId, ask, 1)
+        if (ask == Ask.NOTHING) return command()
+        val toPlay = ask == Ask.PLAY
+        var agreed = false
+        changeQueue(queueId) { it.askedFor(toPlay) }
         try {
             command()
+            agreed = true
         } finally {
-            asked(queueId, ask, -1)
+            changeQueue(queueId) { it.answered(toPlay, agreed, clock.now()) }
         }
     }
 
-    private fun asked(queueId: String, ask: Ask, more: Int) {
-        if (ask == Ask.NOTHING) return
-        change { all ->
-            val queue = all[queueId] ?: return@change all
-            val toPlay = if (ask == Ask.PLAY) more else 0
-            all + (queueId to queue.copy(asked = (queue.asked + more).coerceAtLeast(0), askedToPlay = (queue.askedToPlay + toPlay).coerceAtLeast(0)))
-        }
-    }
-
-    private fun PlayerQueue.askedAs(before: PlayerQueue?) = copy(asked = before?.asked ?: 0, askedToPlay = before?.askedToPlay ?: 0)
+    private fun changeQueue(queueId: String, next: (PlayerQueue) -> PlayerQueue) =
+        change { all -> all[queueId]?.let { all + (queueId to next(it)) } ?: all }
 
     private suspend fun follow(connection: Int) = client.followSnapshot(
         "player_queues/all",

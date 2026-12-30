@@ -656,6 +656,36 @@ class DevServerTest {
     }
 
     @Test
+    fun aStoppedSpeakerGoesFromTheWaitStraightToPlaying() = devTest { followStarts(server, presses = 20) }
+
+    @Test
+    fun aStoppedSpeakerWaitsForAStartThatIsToldLate() = devTest {
+        val late = DevServer(0, eventDelayMillis = 100).apply { start() }
+        try {
+            followStarts(late, presses = 5)
+        } finally {
+            late.stop()
+        }
+    }
+
+    private suspend fun followStarts(on: DevServer, presses: Int) {
+        signIn(on)
+        speaker.nowPlaying.awaitFirst { it?.isHeard == true && it.hasQueue }
+        repeat(presses) { press ->
+            speaker.playPause()
+            speaker.nowPlaying.awaitFirst { it?.isPlaying == false && !it.isStarting }
+            val seen = MutableStateFlow(emptyList<String>())
+            val watching = scope.launch(Dispatchers.Unconfined) {
+                speaker.nowPlaying.collect { now -> now?.let { seen.update { all -> all + if (it.isStarting) "waits" else if (it.isPlaying) "plays" else "stopped" } } }
+            }
+            speaker.playPause()
+            speaker.nowPlaying.awaitFirst { it?.isHeard == true }
+            watching.cancel()
+            assertFalse("stopped" in seen.value.dropWhile { it == "stopped" }, "press $press: ${seen.value}")
+        }
+    }
+
+    @Test
     fun groupingKitchenWithLivingRoom() = devTest {
         signIn()
         speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.LIVING_ROOM }

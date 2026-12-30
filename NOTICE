@@ -37,8 +37,8 @@ Mochy Music
     the turntable are the same in 7fdce1d79c68f3be92aa0673cb66480d93a27218
   Licence: GNU General Public License, version 3
   Adapted, and changed for CasaAmp, for the turntable of vinyl mode, the hero
-  of Home, choosing now playing's look by holding it, and the buttons and the
-  lyrics of now playing by touch. Each file names what it took, and from which
+  of Home, choosing now playing's look by holding it, the buttons and the
+  lyrics of now playing by touch, and the screens in a car. Each file names what it took, and from which
   commit where it is not the one above, in its header. Nothing else from Mochy
   Music is used.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Tonearm.kt
@@ -116,3 +116,24 @@ Mochy Music
   android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/frame/PlayerSheet.kt
     (the same commit) the corner and the hairline of the player's sheet, from
     app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt.
+  From commit 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, directory
+  app/src/main/kotlin/com/mochyy/mochymusic/car/, to the directory
+  android-app/src/main/kotlin/com/skullpluggery/casaamp/car/:
+  CasaCarAppService.kt
+    the hosts that are let in and one run of the app in a car, from
+    MochyCarAppService.kt and CarSession.kt.
+  CarApp.kt
+    what the screens share, how the player opens and how deep the screens go,
+    from CarApp.kt.
+  CarListScreen.kt
+    the rows, the large tiles, the round artists, the button for the player and
+    the shuffle of a list, from screens/CarRows.kt,
+    screens/CarCollectionsScreen.kt and screens/CarSongsScreen.kt.
+  CarTabsScreen.kt
+    the tabs and when they take newer lists, from screens/CarTabsScreen.kt and
+    screens/CarTab.kt.
+  CarPlayerScreens.kt
+    the way into the lyrics and the lyrics as a list, from
+    screens/CarNowPlayingScreen.kt and screens/CarLyricsScreen.kt.
+  CarArtProvider.kt
+    the size of a cover and of its corners, from CarImages.kt.

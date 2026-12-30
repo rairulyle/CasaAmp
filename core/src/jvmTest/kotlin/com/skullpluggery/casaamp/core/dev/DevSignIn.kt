@@ -149,7 +149,7 @@ internal class DevSignIn(
 
     /* Before schema 142 a private address was trusted too, and so was not asked about. */
     private fun isTrusted(returnUrl: String, host: String) = returnUrl.startsWith("musicassistant://") || Url(returnUrl).let {
-        it.host in trustedHosts || "${it.host}:${it.port}" == host || (schema < 142 && it.host.startsWith("192.168."))
+        it.host in trustedHosts || "${it.host}:${it.port}" == host || (schema < 142 && listOf("10.", "192.168.").any(it.host::startsWith))
     }
 
     private fun exchange(args: JsonObject): JsonObject {

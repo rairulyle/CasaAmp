@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.materialkolor.hct.Hct
 import com.skullpluggery.casaamp.core.theme.ThemeColors
 
@@ -12,6 +13,9 @@ private const val OVER_ART_ON_BLACK_ALPHA = 0.85f
 private const val OVER_ART_CURRENT_LIGHTENING = 0.14f
 private const val FOCUSED_TONE_STEP = 7.0
 private const val TONAL_TOP_TONE = 16.0
+private const val BAR_TONE = 18.0
+private const val BAR_MOST_CHROMA = 14.0
+private const val BAR_ALPHA = 0.86f
 
 /* Without a hue the same tone is plain grey, and a black cover on it looks like a hole. */
 private const val GREY_TOP_TONE = 11.0
@@ -88,6 +92,15 @@ internal val CasaColors.pureBlack: Boolean get() = tonalTop == Color.Black && ba
 /* Derived, so a palette whose dark is not black still works. */
 internal val CasaColors.shade: Color get() = scrim.copy(alpha = 1f)
 
+/* What the compact player and the destinations stand on, the same for both: the artwork's hue, dark, with a little of the
+   artwork under it showing through; and black where the user wants black. */
+val CasaColors.barSurface: Color
+    get() = if (pureBlack) Color.Black else inHueOf(tint.toArgb(), BAR_TONE, BAR_MOST_CHROMA).copy(alpha = BAR_ALPHA)
+
+/* Behind the current destination, on that. */
+val CasaColors.barMark: Color get() = text.copy(alpha = BAR_MARK_ALPHA)
+private const val BAR_MARK_ALPHA = 0.1f
+
 /* The current destination is opaque, so it stands apart in every theme; the focused item steps up from it. */
 val CasaColors.overArtCurrent: Color get() = mix(surfaceFocused, tint, OVER_ART_CURRENT_LIGHTENING)
 val CasaColors.overArtFocused: Color get() = fillFocused
@@ -97,8 +110,8 @@ private fun tonalTopOf(accent: Int): Color =
     inHueOf(accent, if (Hct.fromInt(accent).chroma < GREY_CHROMA) GREY_TOP_TONE else TONAL_TOP_TONE)
 
 /* Calm: a dark tone at the tint's full chroma would glow. */
-private fun inHueOf(tint: Int, tone: Double): Color =
-    Hct.fromInt(tint).let { Color(Hct.from(it.hue, it.chroma.coerceAtMost(TINT_MAX_CHROMA), tone).toInt()) }
+private fun inHueOf(tint: Int, tone: Double, mostChroma: Double = TINT_MAX_CHROMA): Color =
+    Hct.fromInt(tint).let { Color(Hct.from(it.hue, it.chroma.coerceAtMost(mostChroma), tone).toInt()) }
 
 /* In sRGB, as the tokens these replace were picked and as a gradient interpolates; Compose's `lerp` mixes in
    Oklab. */

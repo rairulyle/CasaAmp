@@ -91,6 +91,9 @@ data class NowPlaying(
 
     val subtitle: String get() = detailsLine(chapter?.name, artist, album)
 
+    /* Where the whole of that does not fit: without the album, unless that is all there is. */
+    val shortSubtitle: String get() = detailsLine(chapter?.name, artist).ifEmpty { album }
+
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
 }
 

@@ -28,7 +28,7 @@ class TopBarSpeakerLabelTest {
     private fun pill(text: Int) = padding + text + padding
 
     private fun speakerTextRoom(): Int {
-        val bar = DestinationWidth * 4 + DestinationGap * 3 + MiniPlayerWidth + barInset * 3
+        val bar = DestinationsWidth + MiniPlayerWidth
         val right = barWidth - bar.value.toInt() - barGap
         val pillRoom = right - BarItemHeight.value.toInt() - barGap
         return minOf(pillRoom - pill(0), speakerTextMaxWidth.value.toInt())

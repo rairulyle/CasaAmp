@@ -31,6 +31,12 @@ class HomeHeroTest {
 
     private fun shelf(name: String, size: Int) = HeroShelf(name, List(size) { item("$name $it") })
 
+    @Test fun theShortLineLeavesOutTheAlbumUnlessThatIsAllThereIs() {
+        assertEquals("The Example Band", track().shortSubtitle)
+        assertEquals("Quiet Hours", track(artist = "").shortSubtitle)
+        assertEquals("", track(artist = "", album = "").shortSubtitle)
+    }
+
     private fun track(isPlaying: Boolean = true, title: String = "Northern Lights", artist: String = "The Example Band", album: String = "Quiet Hours") = NowPlaying(
         speakerId = "living",
         speakerName = "Living Room",

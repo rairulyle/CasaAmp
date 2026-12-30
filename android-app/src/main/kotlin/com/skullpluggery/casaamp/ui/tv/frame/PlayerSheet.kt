@@ -197,7 +197,7 @@ fun PlayerSheetHost(sheet: PlayerSheet, panelOpen: () -> Boolean, look: NowPlayi
                 .graphicsLayer {
                     sheet.from?.let { from ->
                         if (sheet.offset > 0f) {
-                            shape = grownShape(from, size, 1f - sheet.offset, compactCorner.toPx())
+                            shape = grownShape(from, size, 1f - sheet.offset, from.height / 2)
                             clip = true
                         }
                         return@graphicsLayer

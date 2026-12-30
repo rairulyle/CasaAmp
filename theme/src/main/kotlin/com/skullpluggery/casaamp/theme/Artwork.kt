@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,18 +21,8 @@ import kotlinx.coroutines.withContext
 
 internal const val ART_PX = 80
 
-/* The part of the artwork behind now playing's title block, in the cover's lower part: with the lyrics
-   beside it, the cover fills the left half of the screen and the details column covers most of its width;
-   without, the cover stands in the middle and the centred column covers all but its edges. */
-private val textBlockOfArtwork = TextRegion(left = 0f, top = 0.42f, right = 0.9f, bottom = 1f)
-private val centredTextBlockOfArtwork = TextRegion(left = 0.05f, top = 0.42f, right = 0.95f, bottom = 1f)
-
 @Immutable
-internal class ArtworkLook(
-    val textLuminance: Float,
-    val centredTextLuminance: Float,
-    val palette: ThemeColors,
-)
+internal class ArtworkLook(val palette: ThemeColors)
 
 @Immutable
 internal sealed interface ArtworkStatus {
@@ -54,10 +43,7 @@ internal fun artworkStatus(url: String?, latest: ArtworkReading?): ArtworkStatus
     else -> ArtworkStatus.Loading(previous = latest?.look)
 }
 
-internal val LocalArtwork = compositionLocalOf<ArtworkStatus> { ArtworkStatus.None }
-
-/* One request per track for the small artwork, read off the main thread. Its pixels give the palette
-   and the brightness behind the title block. */
+/* One request per track for the small artwork, read off the main thread. Its pixels give the palette. */
 @Composable
 internal fun rememberArtwork(artUrl: String?): ArtworkStatus {
     val context = LocalContext.current
@@ -98,11 +84,7 @@ private suspend fun loadLook(context: Context, url: String): ArtworkLook? = orNo
     withContext(Dispatchers.Default) {
         val pixels = IntArray(bitmap.width * bitmap.height)
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        ArtworkLook(
-            textLuminance = brightestLuminance(pixels, bitmap.width, bitmap.height, textBlockOfArtwork),
-            centredTextLuminance = brightestLuminance(pixels, bitmap.width, bitmap.height, centredTextBlockOfArtwork),
-            palette = artworkLookPalette(pixels),
-        )
+        ArtworkLook(artworkLookPalette(pixels))
     }
 }
 

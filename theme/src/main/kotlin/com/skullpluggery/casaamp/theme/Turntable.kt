@@ -155,7 +155,7 @@ fun TurntableFit.heightFor(width: Dp): Dp = top + bottom + (width - start - end)
 
 /* While the area's height changes, `drawnHeight` is the height it is drawn for on the way, in pixels. */
 @Composable
-internal fun Turntable(
+fun Turntable(
     artUrl: String?,
     names: List<String>,
     playing: Boolean,

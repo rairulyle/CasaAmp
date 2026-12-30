@@ -47,7 +47,7 @@ internal data class ColumnPlan(val place: PrimaryPlace, val words: ColumnWords, 
 }
 
 /*
- * What gives way where a touch layout's column is too low for all of it, so that play and its neighbors always stand whole:
+ * What gives way where the column is too low for all of it, so that play and its neighbors always stand whole:
  * the empty space, the artwork above it (WindowLayout.artMaxHeight), what the music plays from, the third line of the title
  * and the names, the gaps and the size of the transport, the lyrics' card (holdsLyricsCard), the quality, and last the names.
  * What is not `timed`, a radio station, has no bar: its room, which every plan counts, pays for a gap that never goes.

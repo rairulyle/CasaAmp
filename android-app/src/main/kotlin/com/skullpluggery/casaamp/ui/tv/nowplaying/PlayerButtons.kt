@@ -95,7 +95,7 @@ private const val NAME_EMS = 8f
 private const val BUTTON_FILL = 0.12f
 private val speakerIconSize = 18.dp
 
-/* Where a touch layout has play and its neighbors: large in a row under the bar, or in a stack of pills above the title or
+/* Where a window has play and its neighbors: large in a row under the bar, or in a stack of pills above the title or
    beside it, always clear of the turntable's plinth. */
 internal enum class PrimaryPlace { Row, Stack, StackBeside }
 

@@ -63,6 +63,7 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.formatTime
+import com.skullpluggery.casaamp.core.playback.ArmPlace
 import com.skullpluggery.casaamp.core.playback.MoreAction
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.PlayerAction
@@ -80,9 +81,9 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.CoverStage
-import com.skullpluggery.casaamp.theme.NowPlayingArt
 import com.skullpluggery.casaamp.theme.RunsOff
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
+import com.skullpluggery.casaamp.theme.Turntable
 import com.skullpluggery.casaamp.theme.TurntableFit
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
@@ -338,8 +339,7 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
         art = { fit, modifier ->
             when (look) {
                 NowPlayingLook.COVER -> Spacer(modifier = modifier.fillMaxSize().lyricsArt())
-                NowPlayingLook.VINYL -> NowPlayingArt(
-                    look = look,
+                NowPlayingLook.VINYL -> Turntable(
                     artUrl = artUrl,
                     playing = track.isHeard,
                     fit = fit,
@@ -352,14 +352,14 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
             }
         },
     ) { modifier ->
-        TouchColumn(look, modifier.lyricsColumn().easedOverCard(cardEase, LocalWindowLayout.current))
+        PlayerColumn(look, modifier.lyricsColumn().easedOverCard(cardEase, LocalWindowLayout.current))
     }
 }
 
 /* The column: all of it stands at the bottom, right over the lyrics' card, and what is left above is free
    for a message, which may reach over the artwork. */
 @Composable
-private fun TrackView.TouchColumn(look: NowPlayingLook, modifier: Modifier) {
+private fun TrackView.PlayerColumn(look: NowPlayingLook, modifier: Modifier) {
     val layout = LocalWindowLayout.current
     val plan = columnPlan(look, track.transportActions, layout, timed = (track.duration ?: 0) > 0)
     Column(modifier = modifier) {
@@ -367,7 +367,7 @@ private fun TrackView.TouchColumn(look: NowPlayingLook, modifier: Modifier) {
         when (plan.place) {
             /* The controls get their height first, however high the words turn out to be. */
             PrimaryPlace.Row -> Column(modifier = free) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) { TouchMessage() }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) { ColumnMessage() }
                 Column(modifier = Modifier.reachingUp()) {
                     if (plan.source) Source(plan)
                     TitleAndButtons(plan)
@@ -375,7 +375,7 @@ private fun TrackView.TouchColumn(look: NowPlayingLook, modifier: Modifier) {
             }
             PrimaryPlace.Stack -> {
                 Box(modifier = free) {
-                    TouchMessage(Modifier.padding(end = PillsWidth + BesideGap))
+                    ColumnMessage(Modifier.padding(end = PillsWidth + BesideGap))
                     buttons.Pills(Modifier.restsWhenUnused().align(Alignment.BottomEnd).wrapContentHeight(Alignment.Bottom, unbounded = true))
                 }
                 Spacer(modifier = Modifier.height(stackGap))
@@ -384,20 +384,20 @@ private fun TrackView.TouchColumn(look: NowPlayingLook, modifier: Modifier) {
             PrimaryPlace.StackBeside -> {
                 Row(modifier = free, horizontalArrangement = Arrangement.spacedBy(BesideGap), verticalAlignment = Alignment.Bottom) {
                     Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) { TouchMessage() }
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) { ColumnMessage() }
                         MoreAndTitle(plan, Modifier.reachingUp())
                     }
                     buttons.Pills(Modifier.restsWhenUnused())
                 }
-                if (plan.qualityBelow) Box(modifier = Modifier.padding(start = MoreSize + BesideGap)) { TouchQuality(plan) }
+                if (plan.qualityBelow) Box(modifier = Modifier.padding(start = MoreSize + BesideGap)) { ColumnQuality(plan) }
             }
         }
-        Column(modifier = Modifier.restsWhenUnused()) { TouchPlayback(plan) }
+        Column(modifier = Modifier.restsWhenUnused()) { ColumnPlayback(plan) }
     }
 }
 
 @Composable
-private fun TrackView.TouchMessage(modifier: Modifier = Modifier) =
+private fun TrackView.ColumnMessage(modifier: Modifier = Modifier) =
     Message(modifier.fillMaxSize().wrapContentHeight(Alignment.Bottom, unbounded = true).padding(vertical = CasaSpace.small))
 
 /* Words higher than their room pass its top, and none of them is cut. */
@@ -406,17 +406,17 @@ private fun Modifier.reachingUp() = wrapContentHeight(Alignment.Bottom, unbounde
 @Composable
 private fun TrackView.TitleAndButtons(plan: ColumnPlan) {
     Row(horizontalArrangement = Arrangement.spacedBy(BesideGap)) {
-        Box(modifier = Modifier.weight(1f)) { TouchTitle(plan) }
+        Box(modifier = Modifier.weight(1f)) { ColumnTitle(plan) }
         buttons.LikeAndMore(more, Modifier.restsWhenUnused().focusProperties { down = belowWords(plan) })
     }
-    if (plan.words.quality) TouchQuality(plan)
+    if (plan.words.quality) ColumnQuality(plan)
 }
 
 @Composable
-private fun TrackView.TouchTitle(plan: ColumnPlan) = Title(fits = plan.words.title, blockLines = plan.words.lines, withNames = plan.words.names, nameStyle = plan.words.nameStyle, titleGap = plan.words.titleGap, beside = besideWords(plan), below = belowWords(plan))
+private fun TrackView.ColumnTitle(plan: ColumnPlan) = Title(fits = plan.words.title, blockLines = plan.words.lines, withNames = plan.words.names, nameStyle = plan.words.nameStyle, titleGap = plan.words.titleGap, beside = besideWords(plan), below = belowWords(plan))
 
 @Composable
-private fun TrackView.TouchQuality(plan: ColumnPlan) = Quality(below = barFocus.takeIf { seekable } ?: speakerFocus, alone = plan.place == PrimaryPlace.Row, gap = plan.gap)
+private fun TrackView.ColumnQuality(plan: ColumnPlan) = Quality(below = barFocus.takeIf { seekable } ?: speakerFocus, alone = plan.place == PrimaryPlace.Row, gap = plan.gap)
 
 @Composable
 private fun TrackView.MoreAndTitle(plan: ColumnPlan, modifier: Modifier = Modifier) {
@@ -424,14 +424,14 @@ private fun TrackView.MoreAndTitle(plan: ColumnPlan, modifier: Modifier = Modifi
         MoreButton(more, MoreSize, Modifier.restsWhenUnused().focusProperties { up = playPauseFocus })
         Column(modifier = Modifier.weight(1f)) {
             if (plan.source) Source(plan)
-            TouchTitle(plan)
-            if (plan.words.quality && !plan.qualityBelow) TouchQuality(plan)
+            ColumnTitle(plan)
+            if (plan.words.quality && !plan.qualityBelow) ColumnQuality(plan)
         }
     }
 }
 
 @Composable
-private fun TrackView.TouchPlayback(plan: ColumnPlan) {
+private fun TrackView.ColumnPlayback(plan: ColumnPlan) {
     val row = plan.place == PrimaryPlace.Row
     val duration = track.duration?.takeIf { it > 0 }
     val elapsed = rememberPosition(position)
@@ -638,7 +638,7 @@ private fun NothingPlaying(title: String, look: NowPlayingLook, onBrowse: () -> 
     when (look) {
         NowPlayingLook.VINYL -> ArtAndColumn(
             look = NowPlayingLook.VINYL,
-            art = { fit, modifier -> NowPlayingArt(look = NowPlayingLook.VINYL, artUrl = null, playing = false, fit = fit, modifier = modifier) },
+            art = { fit, modifier -> Turntable(artUrl = null, names = emptyList(), playing = false, arm = ArmPlace.AT_REST, progress = { 0f }, fit = fit, modifier = modifier) },
             margins = false,
         ) { modifier ->
             Column(

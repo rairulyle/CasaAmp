@@ -4,8 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ArtworkStatusTest {
-    private val first = ArtworkLook(textLuminance = 0.1f, centredTextLuminance = 0.1f, palette = artworkPalette(0xFF336699.toInt()))
-    private val second = ArtworkLook(textLuminance = 0.9f, centredTextLuminance = 0.9f, palette = artworkPalette(0xFF993366.toInt()))
+    private val first = ArtworkLook(palette = artworkPalette(0xFF336699.toInt()))
+    private val second = ArtworkLook(palette = artworkPalette(0xFF993366.toInt()))
 
     @Test
     fun noArtworkIsNone() {

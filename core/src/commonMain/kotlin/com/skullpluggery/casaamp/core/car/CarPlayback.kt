@@ -11,6 +11,7 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.awaitWorking
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
 
 /* A car wants its lists within ten seconds, and is to be told by then why there are none. */
@@ -53,7 +55,7 @@ class CarPlayback(
     private val verify: suspend () -> Boolean,
     private val scope: CoroutineScope,
 ) {
-    private var starts: Job? = null
+    @Volatile private var starts: Job? = null
 
     private val _asked = MutableStateFlow(false)
 
@@ -87,7 +89,11 @@ class CarPlayback(
     /** Goes on with what this device played last. */
     fun resume() = begin(null, ::goOnOrSuggest)
 
-    fun pause() = act(CarAct.PAUSE) { speaker.pauseOwn() }
+    /** Also gives up what was asked for and is not heard yet. */
+    fun pause(): Job {
+        starts?.cancel()
+        return act(CarAct.PAUSE) { speaker.pauseOwn() }
+    }
 
     /** A step, a seek or a change of the order. */
     fun change(command: suspend SelectedSpeaker.() -> Unit) = act(CarAct.CHANGE) { speaker.command() }
@@ -104,7 +110,7 @@ class CarPlayback(
                         if (speaker.ownNowPlaying.value?.isPlaying == true) go()
                     }
                     CarMove.REFUSE -> throw CarTroubleException(CarTrouble.PLAYS_WITH_OTHERS)
-                    CarMove.UNAVAILABLE -> throw CarTroubleException(CarTrouble.NOT_ON_THIS_DEVICE)
+                    CarMove.UNAVAILABLE -> if (act != CarAct.PAUSE) throw CarTroubleException(CarTrouble.NOT_ON_THIS_DEVICE)
                 }
             }
         }
@@ -114,23 +120,25 @@ class CarPlayback(
         starts?.cancel()
         _asked.value = true
         _starting.value = shown
-        return scope.launch {
-            val job = coroutineContext[Job]
-            try {
-                telling {
-                    connected {
-                        val ownId = ownPlayer()
-                        if (moveFor(CarAct.START) == CarMove.ALONE) leaveOthers()
-                        play(ownId)
-                    }
-                }
-            } finally {
-                if (starts == job) {
-                    _asked.value = false
-                    _starting.value = null
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            telling {
+                connected {
+                    val ownId = ownPlayer()
+                    if (moveFor(CarAct.START) == CarMove.ALONE) leaveOthers()
+                    play(ownId)
                 }
             }
-        }.also { starts = it }
+        }
+        starts = job
+        /* Not in a `finally`: one that is given up before it runs has none. */
+        job.invokeOnCompletion {
+            if (starts == job) {
+                _asked.value = false
+                _starting.value = null
+            }
+        }
+        job.start()
+        return job
     }
 
     private suspend fun telling(block: suspend () -> Unit) {

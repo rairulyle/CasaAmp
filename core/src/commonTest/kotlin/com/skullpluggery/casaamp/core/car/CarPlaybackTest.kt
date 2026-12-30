@@ -185,6 +185,24 @@ class CarPlaybackTest {
         assertEquals("own", played.text("queue_id"))
     }
 
+    @Test fun aPauseGivesUpWhatWasNotHeardYet() = runTest {
+        players = "[${Fixtures.LIVING_ROOM},$OWN_AWAY]"
+        val car = stack().car
+        car.start(CarAsk.Item(playlist))
+        advanceTimeBy(1_000)
+        car.pause()
+        runCurrent()
+        assertFalse(car.asked.value)
+        car.start(CarAsk.Item(playlist))
+        car.pause()
+        runCurrent()
+        assertFalse(car.asked.value, "given up before it began")
+        server.push("""{"event":"player_updated","object_id":"own","data":$OWN}""")
+        advanceTimeBy(20_000)
+        assertEquals(emptyList(), commands())
+        assertEquals(emptyList(), troubles)
+    }
+
     @Test fun switchedOffAsASpeakerItSaysSoAtOnce() = runTest {
         stack(MapSettings("own_player_id" to "own", "use_as_speaker" to false)).car.start(CarAsk.Item(playlist))
         runCurrent()

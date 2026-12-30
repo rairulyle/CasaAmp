@@ -61,6 +61,7 @@
     <string name="home_failed">Couldn\'t load your music.</string>
     <string name="home_top_artists">Top artists, last 30 days</string>
     <string name="search_placeholder">Music, audiobooks and podcasts</string>
+    <string name="search_placeholder_short">Music and more</string>
     <string name="search_by_voice">Search by voice</string>
     <string name="search_voice_prompt">Say an artist, album, track or station</string>
     <string name="voice_listening">Listening…</string>

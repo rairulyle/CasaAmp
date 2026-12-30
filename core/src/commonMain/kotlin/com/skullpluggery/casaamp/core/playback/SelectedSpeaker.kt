@@ -42,7 +42,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private const val DEVICE_CHOICE_KEY = "selected_player"
@@ -271,7 +270,9 @@ class SelectedSpeaker(
         if (player != null && playTogether(player.playerId, ownPlayerId.value, players.players.value)) _playsAskedHere.update { it + 1 }
     }
 
+    /* While music is on its way a second press would start it over once it plays, or stop it. */
     private suspend fun toggle(source: PlaybackSource) {
+        if (source.isStarting) return
         if (!source.isPlaying) asked(source.player)
         transport.playPause(source)
     }
@@ -351,9 +352,6 @@ class SelectedSpeaker(
 
     fun ownPosition(of: PlayingNow? = ownPlayingNow.value): Double = positionOf(of, lastOwnPosition).also { lastOwnPosition = it }?.seconds ?: 0.0
 
-    /** How long this device's track may still wait to start; zero once it plays. */
-    fun ownStartsIn(of: PlayingNow?): Duration = of?.progress?.startsBy?.let { it - clock.now() }?.coerceAtLeast(0.0)?.seconds ?: Duration.ZERO
-
     private fun positionOf(now: PlayingNow?, last: ShownPosition?): ShownPosition? = now?.let { positionOf(it.track.speakerId, it.progress, last) }
 
     private data class ShownPosition(val playerId: String, val progress: Progress?, val seconds: Double)
@@ -384,13 +382,14 @@ class SelectedSpeaker(
 
     /** For the button on a speaker's own row, which leaves the selection as it is. */
     suspend fun playPauseSpeaker(playerId: String) {
-        val source = sourceOf(playerId)?.takeIf { it.player.available } ?: return
+        val source = sourceOf(playerId)?.takeIf { it.player.available && !it.isStarting } ?: return
         if (source.isPlaying) players.pause(playerId) else playSpeaker(playerId)
     }
 
     /* The server goes on with a paused speaker, starts the queue of a stopped one again and leaves one that plays alone,
        where resuming the queue would start its stream afresh each time. */
     suspend fun playSpeaker(playerId: String) {
+        if (sourceOf(playerId)?.isStarting == true) return
         asked(player(playerId))
         players.play(playerId)
     }
@@ -433,8 +432,10 @@ class SelectedSpeaker(
 
     /** For the user; `resumeOwn` is for the app itself. */
     suspend fun playOwn() = onOwn {
-        asked(it.player)
-        transport.resume(it)
+        if (!it.isStarting) {
+            asked(it.player)
+            transport.resume(it)
+        }
     }
 
     suspend fun playPauseOwn() = onOwn { toggle(it) }

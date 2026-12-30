@@ -691,6 +691,7 @@ internal fun CompactVolume(level: Int?, muted: Boolean) {
 @Composable
 private fun speakerStatus(status: SpeakerStatus): String = when (status) {
     is SpeakerStatus.Playing -> status.title ?: stringResource(R.string.speaker_playing)
+    SpeakerStatus.Starting -> stringResource(R.string.playback_starting)
     SpeakerStatus.Paused -> stringResource(R.string.speaker_paused)
     SpeakerStatus.Idle -> stringResource(R.string.speaker_idle)
     SpeakerStatus.Unavailable -> stringResource(R.string.speaker_unavailable)

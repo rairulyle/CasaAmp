@@ -221,6 +221,9 @@ data class PlayerQueue(
     @SerialName("extra_attributes") val extras: QueueExtras = QueueExtras(),
     /* Not from the server: see `heldUntilStarted`. */
     @Transient val startsBy: Double? = null,
+    @Transient val gaveUpWaiting: Boolean = false,
+    /* How many commands that start the music were sent from here and not answered yet. */
+    @Transient val asked: Int = 0,
 ) {
     val progress: Progress
         get() = Progress(

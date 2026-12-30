@@ -132,6 +132,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -254,7 +255,7 @@ class DevServerTest {
         signIn(on)
         speaker.selected.awaitFirst { it?.playerId == DevWorld.LIVING_ROOM }
         suspend fun awaitBedroom(playing: Boolean) = speaker.speakerRows.awaitFirst { rows ->
-            rows.any { it.player.playerId == DevWorld.BEDROOM && it.canPlayPause && it.isPlaying == playing }
+            rows.any { it.player.playerId == DevWorld.BEDROOM && it.canPlayPause && it.isPlaying == playing && !it.isStarting }
         }
         awaitBedroom(playing = false)
         speaker.playPauseSpeaker(DevWorld.BEDROOM)
@@ -593,6 +594,32 @@ class DevServerTest {
                 playing.await()
                 reply.await()
             }
+        }
+    }
+
+    @Test
+    fun switchingMusicKeepsWhatIsHeardThenWaitsAndThenGoesOn() = devTest {
+        val found = CompletableDeferred<Unit>()
+        val asked = MutableStateFlow(emptyList<String>())
+        val slow = DevServer(0, bufferSeconds = 1.0, beforePlayback = { command -> asked.update { it + command }; found.await() }).apply { start() }
+        try {
+            signIn(slow)
+            val before = speaker.nowPlaying.awaitFirst { it?.isHeard == true && it.hasQueue }!!
+            coroutineScope {
+                repeat(3) { launch { speaker.playMedia(listOf("library://track/5", "library://track/6"), PlayOption.REPLACE) } }
+                asked.awaitFirst { it.isNotEmpty() }
+                speaker.askedMusic.awaitFirst { it != null }
+                assertEquals(before, speaker.nowPlaying.value)
+                found.complete(Unit)
+                val named = speaker.nowPlaying.awaitFirst { it?.title != before.title }!!
+                assertTrue(named.isStarting && !named.isHeard)
+                assertEquals(0.0, speaker.position())
+            }
+            speaker.nowPlaying.awaitFirst { it?.isHeard == true }
+            assertEquals(listOf("player_queues/play_media"), asked.value)
+            assertNull(speaker.askedMusic.awaitFirst { it == null })
+        } finally {
+            slow.stop()
         }
     }
 

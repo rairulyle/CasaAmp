@@ -1376,6 +1376,53 @@ class SelectedSpeakerTest {
         assertNull(speaker.askedMusic.value)
     }
 
+    @Test fun theTrackThatIsStillHeardKeepsPlayingWhileOtherMusicIsLookedUp() = runTest {
+        silent("player_queues/play_media")
+        val speaker = speaker()
+        val before = speaker.nowPlaying.value
+        backgroundScope.launch { runCatching { speaker.playPlaylist() } }
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"extra_attributes\":{},\"radio", "\"extra_attributes\":{\"play_action_in_progress\":true},\"radio"))
+        assertEquals(before, speaker.nowPlaying.value)
+        assertTrue(speaker.nowPlaying.value!!.isHeard)
+        speaker.playPause()
+        assertEquals("player_queues/play_pause", commands().last())
+    }
+
+    @Test fun aStoppedSpeakerIsStartingFromThePressUntilTheServerRefuses() = runTest {
+        queuesJson = "[${Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"idle\"")}]"
+        silent("player_queues/play_media")
+        val speaker = speaker()
+        val press = async { runCatching { speaker.playPlaylist() } }
+        runCurrent()
+        val now = speaker.nowPlaying.value!!
+        assertTrue(now.isStarting && !now.isPlaying)
+        assertEquals(SpeakerStatus.Starting, speaker.speakerRows.value.first { it.player.playerId == "living" }.status)
+        speaker.playPause()
+        speaker.playPauseSpeaker("living")
+        speaker.playSelected()
+        assertEquals(listOf("player_queues/play_media"), commands())
+        advanceTimeBy(76_000)
+        assertIs<NoReplyException>(press.await().exceptionOrNull())
+        runCurrent()
+        assertFalse(speaker.nowPlaying.value!!.isStarting)
+    }
+
+    @Test fun aTrackThatIsNeverHeardIsNotAwaitedForEver() = runTest {
+        val speaker = speaker()
+        val named = Fixtures.PLAYING_QUEUE
+            .replace(Regex("\"queue_item_id\":\"[^\"]*\""), "\"queue_item_id\":\"next-one\"")
+            .replace(Regex("\"elapsed_time\":[0-9.]+"), "\"elapsed_time\":0")
+            .replace(Regex("\"elapsed_time_last_updated\":[0-9.]+"), "\"elapsed_time_last_updated\":$SERVER_TIME")
+        event("queue_updated", "living", named)
+        assertTrue(speaker.nowPlaying.value!!.isStarting)
+        speaker.playPause()
+        assertEquals(emptyList(), commands())
+        advanceTimeBy(5_000)
+        assertTrue(speaker.nowPlaying.value!!.isHeard)
+        speaker.playPause()
+        assertEquals(listOf("player_queues/play_pause"), commands())
+    }
+
     @Test fun playMediaWithNoSpeakerReturnsFalseAndSendsNothing() = runTest {
         playersJson = players(Fixtures.OFFICE_HIDDEN)
         val speaker = speaker()

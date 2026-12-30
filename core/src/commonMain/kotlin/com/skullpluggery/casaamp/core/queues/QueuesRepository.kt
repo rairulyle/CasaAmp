@@ -8,13 +8,16 @@ import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.followSnapshot
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.PlayOption
+import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.PlayerQueue
+import com.skullpluggery.casaamp.core.model.QueueExtras
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.decodeList
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -22,6 +25,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
@@ -33,6 +38,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /* The server allows itself 60 s to look up what to play, then 5 s for the speaker to start. */
@@ -67,10 +73,24 @@ class QueuesRepository(
                 when (state) {
                     is SessionState.Ready -> follow(state.seq)
                     is SessionState.SignedOut -> _queues.value = emptyMap()
-                    is SessionState.Connecting -> Unit
+                    /* The end of a start is then not heard of. */
+                    is SessionState.Connecting -> _queues.update { all -> all.mapValues { (_, queue) -> queue.copy(extras = QueueExtras()) } }
                 }
             }
         }
+        scope.launch {
+            _queues.map { all -> all.values.filter { it.isWaited }.minOfOrNull { it.startsBy!! } }.distinctUntilChanged().collectLatest { end ->
+                if (end != null) giveUpAt(end)
+            }
+        }
+    }
+
+    private val PlayerQueue.isWaited: Boolean get() = startsBy != null && !gaveUpWaiting
+
+    /* In steps, as the clock can still be set right. */
+    private suspend fun giveUpAt(end: Double) {
+        while (clock.now() < end) delay((end - clock.now()).coerceAtMost(1.0).seconds + 1.milliseconds)
+        _queues.update { all -> all.mapValues { (_, queue) -> if (queue.isWaited && queue.startsBy!! <= end) queue.copy(gaveUpWaiting = true) else queue } }
     }
 
     suspend fun items(queueId: String, offset: Int, limit: Int = 500): List<QueueItem> =
@@ -84,7 +104,7 @@ class QueuesRepository(
             ),
         )
 
-    suspend fun playPause(queueId: String) = start("play_pause", queueId)
+    suspend fun playPause(queueId: String) = start("play_pause", queueId, plays = _queues.value[queueId]?.state != PlaybackState.PLAYING)
 
     suspend fun pause(queueId: String) = command("pause", queueId)
 
@@ -132,7 +152,7 @@ class QueuesRepository(
 
     /* `shuffled` also turns the queue's own shuffle on; without it the server settles that itself. */
     suspend fun playMedia(queueId: String, uris: List<String>, option: PlayOption, startItem: String?, shuffled: Boolean = false) =
-        start("play_media", queueId) {
+        start("play_media", queueId, plays = option == PlayOption.PLAY || option == PlayOption.REPLACE) {
             put("media", uris.singleOrNull()?.let(::JsonPrimitive) ?: JsonArray(uris.map(::JsonPrimitive)))
             put("option", option.wire)
             startItem?.let { put("start_item", it) }
@@ -166,14 +186,26 @@ class QueuesRepository(
         client.call("player_queues/$name", queueArgs(queueId, extra))
     }
 
-    private suspend fun start(name: String, queueId: String, extra: JsonObjectBuilder.() -> Unit = {}) {
-        client.call("player_queues/$name", queueArgs(queueId, extra), timeout = playbackStartTimeout)
+    /* `plays` is false for what leaves a queue that does not play as it is. */
+    private suspend fun start(name: String, queueId: String, plays: Boolean = true, extra: JsonObjectBuilder.() -> Unit = {}) {
+        if (plays) asked(queueId, 1)
+        try {
+            client.call("player_queues/$name", queueArgs(queueId, extra), timeout = playbackStartTimeout)
+        } finally {
+            if (plays) asked(queueId, -1)
+        }
+    }
+
+    private fun asked(queueId: String, change: Int) = _queues.update { all ->
+        val queue = all[queueId] ?: return@update all
+        all + (queueId to queue.copy(asked = (queue.asked + change).coerceAtLeast(0)))
     }
 
     private suspend fun follow(connection: Int) = client.followSnapshot(
         "player_queues/all",
         onSnapshot = { reply ->
-            _queues.value = decodeList<PlayerQueue>(reply).associateBy { it.queueId }
+            val read = decodeList<PlayerQueue>(reply)
+            _queues.update { before -> read.associate { it.queueId to it.copy(asked = before[it.queueId]?.asked ?: 0) } }
             _readOn.value = connection
         },
         onEvent = ::apply,
@@ -198,7 +230,7 @@ class QueuesRepository(
                 begunAfter.remove(queueId)
                 _queues.update { queues ->
                     val queue = queues[queueId] ?: return@update queues
-                    queues + (queueId to queue.copy(elapsedTime = elapsed, elapsedTimeLastUpdated = stamp, startsBy = null))
+                    queues + (queueId to queue.copy(elapsedTime = elapsed, elapsedTimeLastUpdated = stamp, startsBy = null, gaveUpWaiting = false))
                 }
             }
         }
@@ -216,7 +248,10 @@ class QueuesRepository(
         return justBegan && begunAfter.put(queue.queueId, itemId) != itemId
     }
 
-    private fun put(queue: PlayerQueue) = _queues.update { it + (queue.queueId to queue.heldUntilStarted(it[queue.queueId])) }
+    private fun put(queue: PlayerQueue) = _queues.update { all ->
+        val before = all[queue.queueId]
+        all + (queue.queueId to queue.heldUntilStarted(before).copy(asked = before?.asked ?: 0))
+    }
 
     private fun decodeQueue(data: JsonElement?): PlayerQueue? =
         runCatching { maJson.decodeFromJsonElement(PlayerQueue.serializer(), data as JsonObject) }.getOrNull()

@@ -19,7 +19,7 @@ APP=com.skullpluggery.casaamp.dev
 KEY_PAUSE=0.4
 SETTLE=2
 LOAD=5
-REST=10
+CONTROLS_REST=36
 
 usage() {
     echo "usage: $0 watch <adb serial> <seconds> <label>" >&2
@@ -99,12 +99,16 @@ expect_home() {
 }
 
 # Some node on screen has this text or description.
+is_shown() {
+    screen | awk -F'|' -v want="$1" '$2 == want || $3 == want { found = 1 } END { exit !found }'
+}
+
 expect_shown() {
-    screen | awk -F'|' -v want="$1" '$2 == want || $3 == want { found = 1 } END { exit !found }' || stop "expected '$1' on screen"
+    is_shown "$1" || stop "expected '$1' on screen"
 }
 
 expect_gone() {
-    if screen | awk -F'|' -v want="$1" '$2 == want || $3 == want { found = 1 } END { exit !found }'; then
+    if is_shown "$1"; then
         stop "did not expect '$1' on screen"
     fi
 }
@@ -147,7 +151,6 @@ run() {
 
 leg() { name=$1; shift; run "$name" "$SETTLE" "$@"; }
 load() { name=$1; shift; run "$name" "$LOAD" "$@"; }
-rest() { run "$1" "$REST"; }
 
 header
 expect_shown "Recently played"
@@ -170,18 +173,35 @@ leg to-mini DPAD_LEFT
 expect_focus_tag "mini-player"
 load now-playing DPAD_CENTER
 expect_gone "Library"
-rest np-rest
+# Paused, or a next track without lyrics could close them first.
+leg np-pause MEDIA_PAUSE
+# Lyrics open by themselves. Closed they stay closed, and the player opened again has focus on play.
+if is_shown "Close lyrics"; then
+    leg lyrics-close BACK
+    leg np-close BACK
+    expect_focus_tag "mini-player"
+    load np-again DPAD_CENTER
+    expect_gone "Close lyrics"
+fi
+# The controls go after 30 s without a key; the first one after that only brings them back.
+leg np-play MEDIA_PLAY
+run np-rest "$CONTROLS_REST"
+expect_gone "Next"
 leg controls DPAD_UP DPAD_RIGHT DPAD_LEFT
-# No settling here: the controls hide 5 s after the last key, and the check below needs them.
-run to-queue 0 DPAD_RIGHT DPAD_RIGHT
+expect_shown "Next"
+# Paused, or the next track could lay out the rows of the way to the queue anew.
+leg np-pause-again MEDIA_PAUSE
+# Over the speaker, the bar and the quality to the names, and past the heart.
+leg to-more DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT
+expect_focus "More"
+leg more-open DPAD_CENTER
+leg to-queue DPAD_DOWN
 expect_focus "Queue"
 load queue-open DPAD_CENTER
 expect_shown "Clear"
 leg queue-close BACK
-# The controls hide by themselves after 5 s, so the next Back leaves now playing.
-rest np-after-queue
-expect_gone "Library"
 expect_gone "Clear"
+expect_gone "Library"
 leg leave-np BACK
 # The album page again, with focus back on the compact player; Back from the bar of a page goes back.
 expect_focus_tag "mini-player"

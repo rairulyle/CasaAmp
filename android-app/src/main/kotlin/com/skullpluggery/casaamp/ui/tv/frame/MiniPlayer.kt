@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -157,6 +158,7 @@ fun MiniPlayer(track: NowPlaying, position: () -> Double, tier: QualityTier?, si
                     modifier = Modifier
                         .height(fit.height)
                         .padding(start = artInset, end = artInset + layout.playerButton * if (track.canSkip) 2 else 1)
+                        .clipToBounds()
                         .graphicsLayer {
                             translationX = songs.shift
                             alpha = songs.alpha

@@ -144,16 +144,16 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
     val state = rememberLazyListState()
     val shelfHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.size ?: 0 } }
     val pages = hero.shows?.pages.orEmpty()
-    val place = rememberHomeHeroPlace(state, pages)
+    val (place, page) = rememberHomeHeroPlace(state, pages)
     val layout = LocalWindowLayout.current
     val overPlayer = layout.sectionsBelow
     val roomForPlayer = with(LocalDensity.current) { playerRoom(layout).toPx() }
     val covered = { if (overPlayer) frame.playerRisen * roomForPlayer else 0f }
-    if (hero.shows == null) NoHeroEffect() else HeroInViewEffect(place)
-    SuggestedItemEffect(pages.getOrNull(place.pager.targetPage), hero.focused)
+    if (hero.shows == null) NoHeroEffect() else HeroInViewEffect(place, page)
+    SuggestedItemEffect(pages.getOrNull(page), hero.focused)
     ReportScroll(state)
     Box(modifier = Modifier.fillMaxSize()) {
-        hero.shows?.let { HomeHeroBackground(it, hero.playing, baseUrl, place, hero.focused) }
+        hero.shows?.let { HomeHeroBackground(it, hero.playing, baseUrl, place, page, hero.focused) }
         Box(modifier = if (overPlayer) Modifier.bleedToBottom(roomUnderPlayer(layout, frame.bottomBarHeight)) else Modifier) {
             AlignedScrolling(state, pinned = true) { endRoom ->
                 LazyColumn(
@@ -168,7 +168,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                 ) {
                     hero.shows?.let { shows ->
                         item(key = HERO_KEY, contentType = HERO_KEY) {
-                            HomeHeroItem(shows, hero.silentHere, hero.playing, place, hero.actions.leaving { memory.opened(HERO_KEY) }, memory.child(HERO_KEY, restoreKey))
+                            HomeHeroItem(shows, hero.silentHere, hero.playing, place, page, hero.actions.leaving { memory.opened(HERO_KEY) }, memory.child(HERO_KEY, restoreKey))
                         }
                     }
                     if (shelves.isEmpty()) {

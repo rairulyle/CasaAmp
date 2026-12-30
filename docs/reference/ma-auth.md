@@ -66,7 +66,7 @@ The logic is in `core/session`: `SignInOffer` (what the server offers), `SignInC
 - **Approve from another device** shows the code, the QR code and the time left, where the server has it. It takes the place of the page below.
 - **Sign in from another device**, for servers without approval: a page CasaAmp itself serves on the home network, with a code of 8 characters and ten wrong tries. The other device's browser signs in to the server and hands over only the token. It also links to Home Assistant; the browser then returns to that page, on this device's private address.
   - The page has no encryption, and the screen says so: the token crosses the home network once in the clear. With one-time codes, Home Assistant brings only a code there that is useless to others.
-  - Once a browser was sent to Home Assistant from the page, its port is kept for ten minutes after the page has ended, for the same reason as above. A 2.10 server sets no limit to how late a browser may come back.
+  - Once a browser was sent to Home Assistant from the page, its port is kept for ten minutes after the page has ended, for the same reason as above. If wrong tries ended the page, that browser still signs in, as its secret is not the code; once the page was closed or renewed, its token is ended. A 2.10 server sets no limit to how late a browser may come back.
   - Several devices may use the page at once: the first one back signs in, and the tokens of the others are ended.
   - What stays in the browser is the same as above, on a device that may be somebody else's, so the page suggests a private tab.
 - An address without encryption (`http`) is allowed, as many servers at home have none. The sign-in screen says that others on the network could read the sign-in.

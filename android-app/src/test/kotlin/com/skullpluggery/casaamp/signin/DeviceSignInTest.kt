@@ -75,6 +75,16 @@ class DeviceSignInTest {
         assertEquals(false, links.awaited)
     }
 
+    /* Its secret cannot be guessed, so whoever spends the code's guesses does not take the sign-in away with it. */
+    @Test fun aBrowserThatWasSentElsewhereStillSignsInOnceTheCodeWasSpent() = runTest {
+        val signIn = signingInElsewhere()
+        portal.end(SignInPortal.Outcome.Expired); runCurrent()
+        assertEquals(DeviceSignIn.State.Expired, signIn.state.value)
+        portal.links!!.returned(server.returnUrl!!.substringAfterLast('/'), "code=tok-1")!!()
+        assertEquals("tok-1", signIn.tokens.first().token)
+        assertEquals(emptyList(), ended)
+    }
+
     @Test fun aTokenThatComesOnceTheScreenIsGoneIsEnded() = runTest {
         val screen = CoroutineScope(backgroundScope.coroutineContext + Job())
         val signIn = DeviceSignIn(portal, { lan }, { testTexts }, SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test"), { ended += it.token }, screen, StandardTestDispatcher(testScheduler))

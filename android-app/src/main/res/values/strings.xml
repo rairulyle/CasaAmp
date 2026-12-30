@@ -621,4 +621,5 @@
     <string name="library_remove_confirm_playlist">Press again to delete it</string>
     <string name="playback_added_to_library">Added to your library</string>
     <string name="playback_removed_from_library">Removed from your library</string>
+    <string name="queue_move_to_end">Move to end</string>
 </resources>

@@ -5,8 +5,10 @@ import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class HomeHeroTest {
     private val album = item("Quiet Hours", MediaType.ALBUM)
@@ -73,5 +75,24 @@ class HomeHeroTest {
     @Test fun nothingPlayingAndNothingInTheLibraryLeavesNoHero() {
         assertNull(homeHeroOf(null, emptyList()))
         assertNull(homeHeroOf(null, listOf(HeroShelf("Recently played", emptyList()))))
+    }
+
+    private val heroes = listOf(homeHeroOf(track(isPlaying = true), shelves), homeHeroOf(track(isPlaying = false), shelves), homeHeroOf(null, shelves), HomeHero.Awaited, null)
+
+    @Test fun theCompactPlayerIsAwayWhileHomesHeroShowsTheSameTrack() {
+        listOf(true, false).forEach { playing ->
+            assertFalse(compactPlayerShown(atBottom = true, onHome = true, homeHeroOf(track(playing), shelves), heroInView = true))
+        }
+    }
+
+    @Test fun theCompactPlayerIsThereOnceTheHeroIsOutOfView() =
+        heroes.forEach { assertTrue(compactPlayerShown(atBottom = true, onHome = true, it, heroInView = false), "$it") }
+
+    @Test fun aHeroWithoutTheTrackLeavesTheCompactPlayerAlone() =
+        heroes.filterNot { it is HomeHero.Track }.forEach { assertTrue(compactPlayerShown(atBottom = true, onHome = true, it, heroInView = true), "$it") }
+
+    @Test fun theCompactPlayerStaysOnEveryOtherPageAndInTheBarAtTheTop() = heroes.forEach {
+        assertTrue(compactPlayerShown(atBottom = true, onHome = false, it, heroInView = true), "$it")
+        assertTrue(compactPlayerShown(atBottom = false, onHome = true, it, heroInView = true), "$it")
     }
 }

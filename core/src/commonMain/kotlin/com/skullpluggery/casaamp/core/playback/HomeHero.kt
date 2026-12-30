@@ -25,3 +25,8 @@ fun homeHeroOf(nowPlaying: NowPlaying?, shelves: List<HeroShelf>?): HomeHero? {
     val first = shelves.firstOrNull { it.items?.isEmpty() != true } ?: return null
     return first.items?.let { HomeHero.Suggestion(first.name, it.first()) } ?: HomeHero.Awaited
 }
+
+/* The compact player at the bottom would only repeat a hero that shows the track with its own play button. In a bar at the
+   top it stays, as the destinations beside it would move. */
+fun compactPlayerShown(atBottom: Boolean, onHome: Boolean, hero: HomeHero?, heroInView: Boolean): Boolean =
+    !(atBottom && onHome && hero is HomeHero.Track && heroInView)

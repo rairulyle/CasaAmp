@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.queues
 
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.PlayerQueue
+import kotlin.math.abs
 
 /* The server starts a track a second after it named it. Without a word by then the position counts all the same. */
 internal const val NAMED_SECONDS = 3.0
@@ -12,17 +13,23 @@ internal const val STARTING_SECONDS = 10.0
 /* A time further than this from where a track waits to start is of the one that still sounds. */
 private const val START_NEAR_SECONDS = 5.0
 
+/* A track that plays is told of again within this of where it was expected. */
+private const val SAME_PLACE_SECONDS = 2.0
+
 /* The server gives a track a position before it plays: 0 on next and previous, the place asked for on a seek or a resume.
    It takes the position from the speaker, never at exactly 0, once the track is heard, and also where a track runs into
    the next one by itself. So a position that is new waits when it is 0 or was given while something is being started, and
    goes on waiting until there is another one. `before` is what was known of the queue. */
 internal fun PlayerQueue.heldUntilStarted(before: PlayerQueue?): PlayerQueue {
     if (before == null || state != PlaybackState.PLAYING) return this
+    val goesOn = before.state == PlaybackState.PLAYING && before.startsBy == null && elapsedTime > 0.0 &&
+        before.currentItem?.queueItemId == currentItem?.queueItemId &&
+        abs(before.positionAt(elapsedTimeLastUpdated) - elapsedTime) < SAME_PLACE_SECONDS
     val samePosition = before.currentItem?.queueItemId == currentItem?.queueItemId &&
         before.elapsedTime == elapsedTime && before.elapsedTimeLastUpdated == elapsedTimeLastUpdated
     return copy(
         startsBy = when {
-            samePosition && before.startsBy == null && before.state == PlaybackState.PLAYING -> null
+            goesOn || samePosition && before.startsBy == null && before.state == PlaybackState.PLAYING -> null
             extras.starting -> elapsedTimeLastUpdated + STARTING_SECONDS
             samePosition -> before.startsBy
             elapsedTime == 0.0 -> elapsedTimeLastUpdated + NAMED_SECONDS

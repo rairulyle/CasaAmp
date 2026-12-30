@@ -92,4 +92,12 @@ class TrackStartTest {
         assertFalse(after(playing, named, *beingStarted).startedBy(0.0), "the server has yet to say that it plays")
         assertTrue(playing.startedBy(101.0))
     }
+
+    /* The app corrects the position by the bare times, so the server's own numbers in the next update are others. */
+    @Test
+    fun theTrackThatPlaysGoesOnWhenTheServerTellsItsPlaceAnewWhileSomethingElseIsLookedUp() {
+        val asked = after(playing, told("a", elapsed = 70.4, at = 120.0, starting = true))
+        assertEquals(75.4, asked.positionAt(125.0), 1e-9)
+        assertTrue(asked.startedBy(75.4))
+    }
 }

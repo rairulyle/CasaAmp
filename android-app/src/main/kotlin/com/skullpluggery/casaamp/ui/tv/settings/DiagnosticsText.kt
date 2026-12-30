@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.tv.settings
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.diagnostics.LogLine
 import com.skullpluggery.casaamp.core.diagnostics.RoundTrip
+import com.skullpluggery.casaamp.core.network.LocalNetworkAccess
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
@@ -55,6 +56,7 @@ internal fun diagnosticsOf(app: AppBuild, device: DeviceFacts, facts: Facts, s: 
                 row(R.string.diagnostics_model, device.model),
                 row(R.string.diagnostics_android, s.get(R.string.diagnostics_android_value, device.androidVersion, device.sdk)),
                 row(R.string.diagnostics_layout, s.get(if (device.wide) R.string.diagnostics_layout_wide else R.string.diagnostics_layout_narrow)),
+                row(R.string.local_network_title, s.get(accessText(facts.localNetwork))),
                 row(R.string.diagnostics_speaker, yesOrNo(facts.useAsSpeaker)),
                 row(R.string.diagnostics_audio_output, facts.output?.let { outputLine(it, s) } ?: unknown),
             ),
@@ -66,6 +68,12 @@ private fun connectionText(session: SessionState): Int = when (session) {
     is SessionState.Ready -> R.string.diagnostics_connected
     is SessionState.Connecting -> R.string.diagnostics_not_connected
     is SessionState.SignedOut -> R.string.diagnostics_signed_out
+}
+
+private fun accessText(access: LocalNetworkAccess): Int = when (access) {
+    LocalNetworkAccess.GRANTED -> R.string.diagnostics_granted
+    LocalNetworkAccess.MISSING -> R.string.diagnostics_not_granted
+    LocalNetworkAccess.NOT_NEEDED -> R.string.diagnostics_not_needed
 }
 
 private fun roundTripText(trip: RoundTrip, s: Strings) =

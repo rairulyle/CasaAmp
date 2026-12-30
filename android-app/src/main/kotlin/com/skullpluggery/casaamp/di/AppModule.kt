@@ -402,6 +402,7 @@ val appModule = module {
             output = get<OutputDetector>().output,
             accounts = get<MaSession>().accounts,
             log = get<LogRing>().lines,
+            localNetwork = get<LocalNetworkPermission>().state,
         )
     }
     single { VolumeKeys(get(), get()) }

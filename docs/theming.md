@@ -168,7 +168,7 @@ Android TV has no wallpaper colors to follow, so the palette follows the music, 
 1. Open `core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/theme/Themes.kt` and change `Themes.dynamic`, or write another `ThemeSpec` with one value for each field and give it to `CasaTheme` in `CasaAmpRoot`. Settings offers the colors and the looks, not whole themes.
 2. Any opaque color can be the fallback seed; the contrast of the palettes made from a seed is tested.
 3. Run `./gradlew :core:jvmTest :theme:testDebugUnitTest`.
-4. Look at it on the emulator: Home, an album page, now playing in both looks, the card and the page of the lyrics, a side panel, the top bar, and Home with an item under focus (the hero), over a very bright, a very dark and a missing artwork.
+4. Look at it on the emulator: Home, an album page, now playing in both looks, the card and the page of the lyrics, a side panel, the bars, and Home on several pages of its hero, over a very bright, a very dark and a missing artwork.
 
 The test `ThemeMappingTest.anotherThemeNeedsOnlyASpec` maps another theme, and every role comes out set.
 

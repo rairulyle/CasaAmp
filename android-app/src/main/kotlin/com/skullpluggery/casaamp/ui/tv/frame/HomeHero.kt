@@ -5,18 +5,8 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -110,6 +100,7 @@ import com.skullpluggery.casaamp.ui.common.heroDetails
 import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.tappable
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.common.wordsChange
 import com.skullpluggery.casaamp.ui.tv.item.Playing
 import kotlin.math.abs
 import kotlin.math.floor
@@ -339,7 +330,7 @@ private fun HeroWords(text: Shown, playing: Playing?, onSize: (IntSize) -> Unit)
             .clearAndSetSemantics { },
     ) {
         Text(text = text.label, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        AnimatedContent(targetState = text.title to text.byline, transitionSpec = { if (motion) wordsChange() else atOnce() }, label = "homeHeroWords") { (title, byline) ->
+        AnimatedContent(targetState = text.title to text.byline, transitionSpec = { wordsChange(motion) }, label = "homeHeroWords") { (title, byline) ->
             Column {
                 Text(
                     text = title,
@@ -413,15 +404,6 @@ private fun PlayButton(playing: Boolean, starting: Boolean, onClick: () -> Unit,
 }
 
 private const val BUTTON_ALPHA = 0.8f
-
-/* The new words rise into place while the old ones leave upward. */
-private fun <S> AnimatedContentTransitionScope<S>.wordsChange(): ContentTransform =
-    (slideInVertically(CasaMotion.wordsRise) { it / 3 } + fadeIn(CasaMotion.wordsCome))
-        .togetherWith(slideOutVertically(CasaMotion.wordsLeave) { -it / 3 } + fadeOut(CasaMotion.wordsGo))
-        .using(SizeTransform(clip = false))
-
-private fun <S> AnimatedContentTransitionScope<S>.atOnce(): ContentTransform =
-    (EnterTransition.None togetherWith ExitTransition.None).using(null)
 
 /* The hero's artwork, from edge to edge of the window and up under the bar at the top. It stands behind the list, which
    is cut off under that bar, and moves with it. */

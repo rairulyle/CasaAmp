@@ -384,6 +384,8 @@
     <string name="settings_sign_out_confirm_help">Press again to sign out, or Back to stay signed in.</string>
     <string name="settings_signing_out">Signing out…</string>
     <string name="settings_colours">Colors</string>
+    <string name="settings_look_tip">Touch and hold now playing to change its look.</string>
+    <string name="settings_look_tip_ok">Hold OK on now playing to change its look.</string>
     <string name="settings_look_current">Current choice</string>
     <string name="settings_open_now_playing_on_play">Open now playing when music starts</string>
     <string name="settings_open_now_playing_on_play_help">When you start something to play in this app</string>

@@ -121,6 +121,7 @@ internal fun <T : Any> LookSetting(
     words: (T) -> LookWords,
     onChoose: (T) -> Unit,
     modifier: Modifier = Modifier,
+    tip: String? = null,
     initiallyOpen: Boolean = false,
 ) {
     if (looks.size == 1) {
@@ -128,7 +129,7 @@ internal fun <T : Any> LookSetting(
         return
     }
     val currentFocus = remember { FocusRequester() }
-    SettingChoices(icon, label, currentFocus, modifier, detail = stringResource(words(current).name), initiallyOpen = initiallyOpen) {
+    SettingChoices(icon, label, currentFocus, modifier, detail = stringResource(words(current).name), note = tip?.let { RowNote(it) }, initiallyOpen = initiallyOpen) {
         looks.forEach { look ->
             LookOption(
                 words = words(look),

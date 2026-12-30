@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.HomeRow
@@ -39,6 +40,7 @@ import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.ShelfLink
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.skeletonOverflow
+import com.skullpluggery.casaamp.ui.common.bleedToBottom
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
@@ -47,6 +49,7 @@ import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.tv.frame.HeroInViewEffect
 import com.skullpluggery.casaamp.ui.tv.frame.HeroText
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroActions
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroBackground
@@ -54,8 +57,11 @@ import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroItem
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroPlace
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
+import com.skullpluggery.casaamp.ui.tv.frame.NoHeroEffect
 import com.skullpluggery.casaamp.ui.tv.frame.SuggestedItemEffect
 import com.skullpluggery.casaamp.ui.tv.frame.heroTextHeight
+import com.skullpluggery.casaamp.ui.tv.frame.playerRoom
+import com.skullpluggery.casaamp.ui.tv.frame.roomUnderPlayer
 
 private const val SKELETON_SHELVES = 3
 private const val TOP_ARTISTS_KEY = "top_artists"
@@ -78,8 +84,9 @@ private class Shelf(val key: String, val title: String, val items: Loadable<List
 /* While it is not known which shelves there are. */
 private val awaitedShelves = List(SKELETON_SHELVES) { Shelf("awaited$it", "", Loadable.Loading, onTitle = null) }
 
-/* Home's own hero on a device used by touch: what it shows (null for no hero), and what draws and does it. */
-class TouchedHero(val shows: HomeHero?, val focused: FocusedItem, val actions: HomeHeroActions)
+/* Home's own hero on a device used by touch: what it shows (null for no hero), whether it has to say that the music is not
+   heard here, and what draws and does it. */
+class TouchedHero(val shows: HomeHero?, val silentHere: Boolean, val focused: FocusedItem, val actions: HomeHeroActions)
 
 /* Without a `hero` the focused item's stands at the top. */
 @Composable
@@ -99,6 +106,7 @@ fun HomeScreen(
         if (shown.isEmpty() && hero.shows == null) ScreenMessage(stringResource(R.string.home_empty)) else Shelves(shown, baseUrl, onItem, hero)
         return
     }
+    if (hero != null) NoHeroEffect()
     when (rows) {
         Loadable.Loading -> Column(
             modifier = Modifier
@@ -131,31 +139,37 @@ private fun shelvesOf(rows: List<HomeShelf>, topArtists: List<MediaItem>, onRow:
 
 @Composable
 private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -> Unit, own: TouchedHero? = null) {
+    val frame = LocalFrame.current
     val memory = rememberFocusMemory()
     val restoreKey = memory.savedKey { key -> shelves.any { it.has(key) } }
     val state = rememberLazyListState()
     val shelfHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.size ?: 0 } }
     val hero = LocalHero.current
-    val heroHeight = if (own == null) heroTextHeight(LocalFrame.current.barHeight) else ScrollRoom
+    val heroHeight = if (own == null) heroTextHeight(frame.barHeight) else ScrollRoom
     val place = remember(state) { HomeHeroPlace(state) }
+    val layout = LocalWindowLayout.current
+    val overPlayer = own != null && layout.sectionsBelow
+    val roomForPlayer = with(LocalDensity.current) { playerRoom(layout).toPx() }
+    val covered = { if (overPlayer) frame.playerRisen * roomForPlayer else 0f }
+    if (own != null) HeroInViewEffect(place)
     ReportScroll(state)
     Box(modifier = Modifier.fillMaxSize()) {
         if (own == null) HeroText(hero = hero(), height = heroHeight) else if (own.shows != null) HomeHeroBackground(place, own.focused)
         /* Only what is under the hero scrolls. The list's room for the focus ring reaches into the space under the text. */
-        Box(modifier = Modifier.padding(top = heroHeight - ScrollRoom)) {
+        Box(modifier = Modifier.padding(top = heroHeight - ScrollRoom).then(if (overPlayer) Modifier.bleedToBottom(roomUnderPlayer(layout, frame.bottomBarHeight)) else Modifier)) {
             AlignedScrolling(state, pinned = true) { endRoom ->
                 LazyColumn(
                     state = state,
                     modifier = Modifier
                         .bleedToEnd(LocalWindowLayout.current.edges.end)
                         .fillMaxSize()
-                        .scrollEdges(shelfSpacing, state::bottomCut)
+                        .scrollEdges(shelfSpacing, bottomCut = { state.bottomCut(covered()) }, covered = covered)
                         .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),
-                    contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() })),
+                    contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() }) + if (overPlayer) playerRoom(layout) else 0.dp),
                     verticalArrangement = Arrangement.spacedBy(shelfSpacing),
                 ) {
                     own?.shows?.let { shows ->
-                        item(key = HERO_KEY, contentType = HERO_KEY) { HomeHeroItem(shows, place, own.actions) }
+                        item(key = HERO_KEY, contentType = HERO_KEY) { HomeHeroItem(shows, own.silentHere, place, own.actions) }
                     }
                     if (shelves.isEmpty()) {
                         item(key = EMPTY_KEY) { Text(text = stringResource(R.string.home_empty), style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(CasaSpace.control)) }

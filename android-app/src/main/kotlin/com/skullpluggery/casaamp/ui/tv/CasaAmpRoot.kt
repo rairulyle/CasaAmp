@@ -155,6 +155,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.MessageArea
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
 import com.skullpluggery.casaamp.ui.tv.frame.OpeningBack
 import com.skullpluggery.casaamp.ui.tv.frame.PillOver
+import com.skullpluggery.casaamp.ui.tv.frame.PlayerGrows
 import com.skullpluggery.casaamp.ui.tv.frame.PlayerSheetHost
 import com.skullpluggery.casaamp.ui.tv.frame.TopBar
 import com.skullpluggery.casaamp.ui.tv.frame.TopCorner
@@ -178,7 +179,10 @@ import com.skullpluggery.casaamp.ui.tv.library.RowScreen
 import com.skullpluggery.casaamp.ui.tv.nav.CarriedPage
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nav.PageBack
+import com.skullpluggery.casaamp.ui.tv.nav.PageRequests
 import com.skullpluggery.casaamp.ui.tv.nav.PagesBack
+import com.skullpluggery.casaamp.ui.tv.nav.activityResumed
+import com.skullpluggery.casaamp.ui.tv.nav.askedOf
 import com.skullpluggery.casaamp.ui.tv.nav.opening
 import com.skullpluggery.casaamp.ui.tv.nav.openingOver
 import com.skullpluggery.casaamp.ui.tv.nav.pageChange
@@ -189,9 +193,6 @@ import com.skullpluggery.casaamp.ui.tv.nav.transform
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LookPicker
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
-import com.skullpluggery.casaamp.ui.tv.nav.PageRequests
-import com.skullpluggery.casaamp.ui.tv.nav.activityResumed
-import com.skullpluggery.casaamp.ui.tv.nav.askedOf
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
 import com.skullpluggery.casaamp.ui.tv.nowplaying.PlayerFacts
 import com.skullpluggery.casaamp.ui.tv.nowplaying.RestingControls
@@ -589,7 +590,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                     onBack = closeNowPlaying,
                 )
             }
-            Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
+            PlayerGrows(sheet, nowPlaying?.takeIf { it.hasTrack }) { Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
                 PagesBack { back -> CoverFlights(flies = { back?.carried == null }) {
                     SignedInNavigation(back, backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, openAbout = openAbout, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null }, newRelease = newRelease, onNewRelease = {
                         if (panel == null && backStack.lastOrNull() == Destination.Settings) openNewRelease()
@@ -597,7 +598,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 } }
                 if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
             }
-            PlayerSheetHost(sheet, panelOpen = { panel != null }, look = preferences.nowPlayingLook.collectAsStateWithLifecycle().value, player)
+            PlayerSheetHost(sheet, panelOpen = { panel != null }, player) }
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
                 playback = playback,

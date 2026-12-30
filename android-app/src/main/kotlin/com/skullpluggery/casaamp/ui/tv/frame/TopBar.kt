@@ -251,7 +251,7 @@ private fun JoinedBar(facts: BarFacts, frame: FrameState, wiring: (BarItem) -> M
     if (track != null && !shown) MiniPlayerArtEffect(track)
     val policy = remember { JoinedBarPolicy { joining.value.coerceIn(0f, 1f) } }
     Layout(
-        modifier = Modifier.barSurface(),
+        modifier = Modifier.barWithPlayer(frame.playerSheet, hasPlayer = shown),
         content = {
             Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.padding(BarInset))
             if (track != null && player) {
@@ -365,10 +365,10 @@ internal fun BottomBar(facts: BarFacts, frame: FrameState) = BarColors(facts.tra
         facts.track?.let { track ->
             if (!facts.playerShown) MiniPlayerArtEffect(track)
             RisingPlayer(facts.playerShown, frame) {
-                MiniPlayer(facts, track, frame, wiring, Modifier.padding(end = (layout.playerEnd - twoBarsMargin).coerceAtLeast(0.dp)).fillMaxWidth().barSurface())
+                MiniPlayer(facts, track, frame, wiring, Modifier.padding(end = (layout.playerEnd - twoBarsMargin).coerceAtLeast(0.dp)).fillMaxWidth().barWithPlayer(frame.playerSheet, hasPlayer = true))
             }
         }
-        Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.fillMaxWidth().barSurface().padding(BarInset))
+        Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.fillMaxWidth().makesWayForPlayer(below = edges.bottom).barSurface().padding(BarInset))
     }
 }
 

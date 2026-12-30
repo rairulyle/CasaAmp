@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,11 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -162,9 +158,8 @@ internal fun MiniPlayer(facts: BarFacts, track: NowPlaying, frame: FrameState, w
     val showsPrevious = showsNext && holdsPrevious(layout)
     val shown = 1 + listOf(showsNext, showsPrevious).count { it }
     val buttons by animateDpAsState(playerButton.width * shown, if (LocalEffects.current.motion) CasaMotion.barJoins() else snap(), label = "playerButtons")
-    var cover by remember { mutableStateOf(Rect.Zero) }
-    val color = CasaTheme.colors.barSurface.copy(alpha = 1f)
-    Box(modifier = modifier.height(fit.height).growsIntoPlayer(sheet, track, color, cover).pulledBy(songs).pulledOut(sheet, enter = { onPress(BarItem.Player) })) {
+    val growth = LocalPlayerGrowth.current
+    Box(modifier = modifier.height(fit.height).pulledBy(songs).pulledOut(sheet, enter = { onPress(BarItem.Player) })) {
         CasaSurface(
             onClick = { onPress(BarItem.Player) },
             modifier = wiring(BarItem.Player).onFocusChanged { if (it.isFocused) timesFocused++ }.matchParentSize().testTag(MINI_PLAYER_TAG),
@@ -187,15 +182,17 @@ internal fun MiniPlayer(facts: BarFacts, track: NowPlaying, frame: FrameState, w
                 horizontalArrangement = Arrangement.spacedBy(wordsAfterCover),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize).onGloballyPositioned { cover = it.boundsInRoot() }, shape = CasaTheme.shapes.inBar)
-                Column(modifier = Modifier.weight(1f)) {
+                Box(modifier = Modifier.size(artSize)) { CompactCover { Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.matchParentSize(), shape = CasaTheme.shapes.inBar) } }
+                Column(modifier = Modifier.weight(1f).graphicsLayer { growth?.let { makesWay(it) } }) {
                     MarqueeText(text = track.title, style = titleStyle, group = marquee)
                     if (fit.details) {
                         if (facts.silentHere) MarqueeText(stringResource(R.string.speaker_silent_here), lineStyle, marquee, color = CasaTheme.colors.textSecondary) else Byline(track, marquee)
                     }
                 }
             }
-            PlayedLine(track, facts.position, Modifier.align(Alignment.BottomCenter).padding(start = BarInset + artSize + wordsAfterCover, end = BarInset + buttons + wordsBeforeButtons, bottom = BarInset))
+            Box(modifier = Modifier.align(Alignment.BottomCenter).padding(start = BarInset + artSize + wordsAfterCover, end = BarInset + buttons + wordsBeforeButtons, bottom = BarInset).clipToBounds()) {
+                PlayedLine(track, facts.position, Modifier.graphicsLayer { growth?.let { makesWay(it) } })
+            }
         }
         /* A surface with focus comes before what lies on it. */
         Row(modifier = Modifier.zIndex(1f).align(Alignment.CenterEnd).padding(end = BarInset).width(buttons)) {

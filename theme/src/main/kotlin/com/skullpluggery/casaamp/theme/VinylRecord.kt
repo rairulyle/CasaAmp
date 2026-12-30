@@ -16,15 +16,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -33,13 +31,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 private const val SPIN_EASE_MILLIS = 600
 private const val SECONDS_PER_TURN = 360 / 26f
@@ -57,7 +55,7 @@ private const val SHEEN_TURN = 0.11f
 private val vinyl = Color(0xFF09090A)
 
 /* The label under the same light as the record: at full strength a white cover glares out of it. */
-private const val LABEL_ALPHA = 0.9f
+internal const val LABEL_ALPHA = 0.9f
 
 internal fun advanceRecordAngle(angle: Float, elapsedNanos: Long, speed: Float): Float =
     (angle + elapsedNanos / NANOS_PER_SECOND / SECONDS_PER_TURN * 360f * speed) % 360f
@@ -65,12 +63,12 @@ internal fun advanceRecordAngle(angle: Float, elapsedNanos: Long, speed: Float):
 /* What turns with the record, square: the artwork as its label and the lettering around it. The vinyl looks the same
    at every angle and its light stays still, so it is drawn with the turntable and a frame only turns this layer. */
 @Composable
-internal fun VinylRecord(artUrl: String?, names: List<String>, spinning: Boolean, modifier: Modifier = Modifier) {
-    val angle = rememberRecordAngle(spinning)
+internal fun VinylRecord(artUrl: String?, names: List<String>, spinning: Boolean, angle: MutableFloatState, labelShows: () -> Boolean, modifier: Modifier = Modifier) {
+    TurnRecord(angle, spinning)
     val plainLabel = CasaTheme.colors.fill
     Box(modifier = modifier.graphicsLayer { rotationZ = angle.floatValue }, contentAlignment = Alignment.Center) {
         RecordLettering(names, Modifier.fillMaxSize())
-        val label = Modifier.fillMaxSize(LABEL_RADIUS).clip(CircleShape)
+        val label = Modifier.fillMaxSize(LABEL_RADIUS).graphicsLayer { alpha = if (labelShows()) 1f else 0f }.clip(CircleShape)
         HeldArtwork(artUrl, label, alpha = LABEL_ALPHA) { drawPlainLabel(plainLabel) }
     }
 }
@@ -78,10 +76,9 @@ internal fun VinylRecord(artUrl: String?, names: List<String>, spinning: Boolean
 /* The angle lives in a state read only by the record's layer, and the speed is read only in the effect, so turning
    and easing redraw one layer and recompose nothing. Pausing eases the speed to zero and keeps the angle. */
 @Composable
-private fun rememberRecordAngle(spinning: Boolean): FloatState {
-    val angle = remember { mutableFloatStateOf(0f) }
+private fun TurnRecord(angle: MutableFloatState, spinning: Boolean) {
     val speed = remember { Animatable(if (spinning) 1f else 0f) }
-    LaunchedEffect(spinning) {
+    LaunchedEffect(angle, spinning) {
         if (!spinning && speed.value == 0f) return@LaunchedEffect
         launch { speed.animateTo(if (spinning) 1f else 0f, tween(SPIN_EASE_MILLIS)) }
         var last = withFrameNanos { it }
@@ -92,7 +89,6 @@ private fun rememberRecordAngle(spinning: Boolean): FloatState {
             }
         }
     }
-    return angle
 }
 
 private fun DrawScope.drawPlainLabel(plainLabel: Color) {

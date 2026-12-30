@@ -31,13 +31,13 @@ import androidx.compose.ui.unit.IntSize
 import coil3.decode.DataSource
 import coil3.toBitmap
 import coil3.transform.Transformation
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlin.math.abs
 import kotlin.math.cbrt
 import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /* The surface is blurred at this many pixels on its shorter side, where a wide blur costs little, and then enlarged and
    dithered: stretched from this size at once, the steps between its few dark shades would show as lines. */
@@ -72,9 +72,9 @@ data class CoverPlace(val width: Float, val height: Float) {
    surface made of itself, blurred and dark enough for text; on pure black it melts into the black. A null `place` leaves
    only the surface. Both are baked once per track off the main thread, on every Android version alike, so a frame draws
    two images and no blur. They change together, and the previous ones stay until then, also when it is the place that
-   changes. */
+   changes. `pictures` gets the melting cover, for one that travels here, and the place is empty while `coverShows` says so. */
 @Composable
-fun CoverStage(artUrl: String?, place: CoverPlace?, statusBar: Dp, modifier: Modifier = Modifier) {
+fun CoverStage(artUrl: String?, place: CoverPlace?, statusBar: Dp, modifier: Modifier = Modifier, pictures: CoverPictures? = null, coverShows: () -> Boolean = { true }) {
     val context = LocalContext.current
     val colors = CasaTheme.colors
     val backdrop = LocalBackdrop.current
@@ -93,8 +93,10 @@ fun CoverStage(artUrl: String?, place: CoverPlace?, statusBar: Dp, modifier: Mod
         val bare = artUrl == null || if (place == null) surface == null && !colors.pureBlack else cover == null
         retry.failed = bare && artUrl != null
         if (bare && images.above?.keeps(artUrl, place) == true) return@LaunchedEffect
+        val melting = cover?.image?.toBitmap()?.asImageBitmap()
+        if (place != null) pictures?.melted = artUrl to melting
         images.begin(
-            StageImages(artUrl, window, place, surface?.image?.toBitmap()?.asImageBitmap(), cover?.image?.toBitmap()?.asImageBitmap(), bare),
+            StageImages(artUrl, window, place, surface?.image?.toBitmap()?.asImageBitmap(), melting, bare),
             crossfade = motion,
             fromNothing = !bare && (cover ?: surface)?.dataSource != DataSource.MEMORY_CACHE,
         )
@@ -114,9 +116,9 @@ fun CoverStage(artUrl: String?, place: CoverPlace?, statusBar: Dp, modifier: Mod
                         }
                         /* In a window of another shape the cover would be stretched; the surface does not show it. */
                         if (shown.place == null || shown.window != whole) return@asOne
-                        if (shown.bare) drawPlaceholder(shown.place.melt, IntRect(IntOffset.Zero, shown.place.within(whole)), colors)
+                        if (shown.bare && coverShows()) drawPlaceholder(shown.place.melt, IntRect(IntOffset.Zero, shown.place.within(whole)), colors)
                         if (shown.cover == null) return@asOne
-                        drawImage(shown.cover, dstOffset = IntOffset.Zero, dstSize = shown.place.within(whole))
+                        if (coverShows()) drawImage(shown.cover, dstOffset = IntOffset.Zero, dstSize = shown.place.within(whole))
                         statusShade?.let { drawRect(it, size = size.copy(height = statusBar.toPx() * STATUS_SHADE_REACH)) }
                     }
                 }

@@ -23,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -339,27 +340,30 @@ private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (TurntableFit, M
 @Composable
 private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
     val artUrl = track.artUrl(ArtSize.S1024)
-    if (look == NowPlayingLook.COVER) LocalWindowLayout.current.let { CoverStage(artUrl = artUrl, place = coverPlace(it), statusBar = it.insets.top) }
+    val travel = LocalCoverTravel.current
+    if (look == NowPlayingLook.COVER) LocalWindowLayout.current.let { CoverStage(artUrl = artUrl, place = coverPlace(it), statusBar = it.insets.top, pictures = travel.pictures, coverShows = { !travel.travels }) }
     ArtAndColumn(
         look = look,
         art = { fit, modifier ->
             when (look) {
-                NowPlayingLook.COVER -> Spacer(modifier = modifier.fillMaxSize().lyricsArt())
+                NowPlayingLook.COVER -> Spacer(modifier = modifier.fillMaxSize().lyricsArt(look))
                 NowPlayingLook.VINYL -> Turntable(
                     artUrl = artUrl,
-                    playing = track.isHeard,
+                    playing = track.isHeard && !travel.travels,
                     fit = fit,
                     arm = track.armPlace,
                     drawnHeight = easedTurntableHeight(cardEase, LocalWindowLayout.current),
                     progress = { track.duration?.takeIf { it > 0 }?.let { (scrub.place ?: (position() / it)).toFloat() } ?: 0f },
                     drag = rememberArmSeek(track, scrub, actions.seek),
                     names = listOf(track.title, track.artist).filter { it.isNotEmpty() },
-                    modifier = modifier.lyricsArt(),
+                    turned = LocalLyricsStage.current?.turned ?: remember { mutableFloatStateOf(0f) },
+                    labelShows = { !travel.travels },
+                    modifier = modifier.lyricsArt(look),
                 )
             }
         },
     ) { modifier ->
-        PlayerColumn(look, modifier.lyricsColumn().easedOverCard(cardEase, LocalWindowLayout.current))
+        PlayerColumn(look, modifier.lyricsColumn().outsideGrowingCard().easedOverCard(cardEase, LocalWindowLayout.current))
     }
 }
 

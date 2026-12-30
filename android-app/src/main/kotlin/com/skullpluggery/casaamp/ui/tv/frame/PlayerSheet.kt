@@ -59,7 +59,7 @@ private val corner = 20.dp
 private const val EDGE_BY = 0.08f
 private const val PAGE_DIM = 0.4f
 
-/* Now playing on a device used by touch: a sheet over the page it was opened from. That page stays as it is under it, so
+/* Now playing: a sheet over the page it was opened from. That page stays as it is under it, so
    it is there from the first moment the sheet is pulled down. */
 @Stable
 class PlayerSheet(open: Boolean) {
@@ -149,8 +149,9 @@ fun Modifier.underPlayer(sheet: PlayerSheet): Modifier = this
     }
     .then(if (sheet.open) Modifier.clearAndSetSemantics { } else Modifier)
 
+/* Focus stays in it while it is open, and leaves only for a panel over it. */
 @Composable
-fun PlayerSheetHost(sheet: PlayerSheet, player: @Composable () -> Unit) {
+fun PlayerSheetHost(sheet: PlayerSheet, panelOpen: () -> Boolean, player: @Composable () -> Unit) {
     if (sheet.gone) return
     val outline = CasaTheme.colors.outline
     CompositionLocalProvider(LocalPlayerSheet provides sheet) {
@@ -170,7 +171,7 @@ fun PlayerSheetHost(sheet: PlayerSheet, player: @Composable () -> Unit) {
                     val edge = sheetEdge(sheet.offset)
                     if (edge > 0f) hairline(outline, edge)
                 }
-                .focusProperties { onExit = { if (sheet.open) cancelFocusChange() } }
+                .focusProperties { onExit = { if (sheet.open && !panelOpen()) cancelFocusChange() } }
                 .focusGroup(),
         ) { CarriedBackdrop(player) }
     }

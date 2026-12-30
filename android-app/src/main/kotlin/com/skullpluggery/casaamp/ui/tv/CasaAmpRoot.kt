@@ -355,10 +355,10 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val backStack = rememberNavBackStack(*start)
     val top = backStack.lastOrNull()
     val layout = LocalWindowLayout.current
-    val pages = if (layout.television) backStack else backStack.filter { it != Destination.NowPlaying }
+    val pages = backStack.filter { it != Destination.NowPlaying }
     /* The page in front, or right under now playing. */
     val page = pages.lastOrNull()
-    val sheet = rememberPlayerSheet(open = top == Destination.NowPlaying && !layout.television)
+    val sheet = rememberPlayerSheet(open = top == Destination.NowPlaying)
     val touch = byTouch()
     LaunchedEffect(top, layout) {
         onTop(top)
@@ -387,7 +387,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         val from = frame.focusedBarItem
         if (backStack.navigate(Destination.NowPlaying)) {
             nowPlayingOpenedFrom = from
-            if (!layout.television) openingBack?.take()
+            openingBack?.take()
         }
     }
     LaunchedEffect(playback) {
@@ -519,10 +519,10 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             }
             Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
                 FocusedHeroImage(target = if (heroOnTop) heroTarget.takeUnless { ownHero } else heroShown, shown = heroShown, visible = focusedHero, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
-                SignedInNavigation(backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, player = player, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
+                SignedInNavigation(backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
                 if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
             }
-            PlayerSheetHost(sheet, player)
+            PlayerSheetHost(sheet, panelOpen = { panel != null }, player)
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
                 playback = playback,
@@ -633,7 +633,6 @@ private fun SignedInNavigation(
     panelOpen: Boolean,
     underPlayer: Boolean,
     openTag: ((TagSubject) -> Unit)?,
-    player: @Composable () -> Unit,
     settingsStart: Setting?,
     onSettingsStarted: () -> Unit,
 ) {
@@ -698,7 +697,6 @@ private fun SignedInNavigation(
                 BackHandler(enabled = open, onBack = close)
                 AccountsRoute(accounts, onClose = close)
             }
-            entry<Destination.NowPlaying> { player() }
         },
     )
 }
